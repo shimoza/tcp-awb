@@ -40,7 +40,7 @@ control), so a partner can switch on Track Changes and edit every line:
 
 The folder and link rules are those of `awb pdf` (its allowed, _screen, _read and _publish): the
 input and the DOCX inside the project folder of the current folder or the session scratch folder, the encoding of the
-text checked and no content check (B-089) before it is written, the file private (0600) and published atomically. What a figure cannot show is left out and
+text checked and no content check (B-089) before it is written, the file 0664 in a project folder (0600 in the scratch folder) and published atomically. What a figure cannot show is left out and
 counted in one stderr line, as in the PDF. A character XML cannot hold (a control character) is written as "?" and
 counted. Exit codes: 0 written, 2 usage or error.
 """
@@ -809,7 +809,7 @@ def render(blocks: list, title: str, author: str = pdf.AUTHOR, css: str = "",
 
 def convert(path: Path, out: Path | None = None, title: str | None = None, start: Path | None = None,
             author: str = pdf.AUTHOR, h1_page: bool = False) -> tuple[Path, dict, dict]:
-    """Write a checked, private DOCX atomically; (DOCX, counts, what the figures left out)."""
+    """Write a DOCX atomically (0664 in a project, 0600 in the scratch folder, as `awb pdf`); (DOCX, counts, what the figures left out)."""
     try:
         path = Path(path)
         kind = pdf.SUFFIXES.get(path.suffix.lower())

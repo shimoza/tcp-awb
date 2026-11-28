@@ -155,13 +155,14 @@ def commands_text() -> str:
 def _invented_tenants(text: str) -> str:
     """The help of a command names the lab tenants of this host (test-10491 and so on, B-112 keeps them in the
     help); the public reference names invented ones in the order they first appear (test-10001, test-10002, ...), as
-    the guide does."""
-    seen: dict[str, str] = {}
+    the guide does. The new form tcp-10491 is the same tenant and gets the same invented number with its own prefix
+    (tcp-10001), so a help in either form never puts a real number into COMMANDS.md (review 2026-11-28, C-48)."""
+    seen: dict[str, int] = {}
 
     def swap(m: re.Match) -> str:
-        return seen.setdefault(m.group(1), "test-%d" % (10001 + len(seen)))
+        return "%s-%d" % (m.group(1), seen.setdefault(m.group(2), 10001 + len(seen)))
 
-    return re.sub(r"(?<![\w-])test-(\d{5,6})(?!\d)", swap, text)
+    return re.sub(r"(?<![\w-])(test|tcp)-(\d{5,6})(?!\d)", swap, text)
 
 
 def hook_text(prefix: str, with_deny: bool) -> str:

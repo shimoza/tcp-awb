@@ -943,7 +943,8 @@ def _build() -> argparse.ArgumentParser:
     s.set_defaults(func=_cmd_projects_check)
     s = psub.add_parser("sync", help="bring the template lines of CLAUDE.md and STATE.md of every active project "
                                      "up to the current rules, every other line kept; the disk image lines go into "
-                                     ".git/info/exclude where they are missing")
+                                     ".git/info/exclude where they are missing and the installed workflows folder "
+                                     "into permissions.additionalDirectories of .claude/settings.json, every hook kept")
     s.add_argument("codes", nargs="*", metavar="CODE")
     s.set_defaults(func=_cmd_projects_sync)
     s = psub.add_parser("note", help="a note from development into a project: notes/from-dev/<date>-<n>.md, shown "

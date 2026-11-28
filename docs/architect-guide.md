@@ -216,7 +216,7 @@ for all projects.
 
 Partners who edit a guide with tracked changes need Word, so `awb docx FILE [--out DOCX] [--title T] [--h1-page]`
 writes a `.docx` of the same Markdown or HTML deliverable, with the structure of its PDF and with the standard
-library only (`awb/docx.py`). It reads the file with the parser of `awb pdf` and keeps its folder and link rules (no content check). Headings are the Word styles Heading 1 to 3 in the colour of the page; numbers in the headings that
+library only (`awb/docx.py`). It reads the file with the parser of `awb pdf` and keeps its folder and link rules (no content check). Headings are the Word styles Heading 1 to 6 (h4 to h6 keep their level, the PDF draws them as h3) in the colour of the page; numbers in the headings that
 count up without a gap become a Word numbering, so a heading a partner adds is numbered by Word. A line
 `<!-- toc -->` becomes a Word contents field that already lists the headings and is updated by Word on open (page
 numbers then). A PNG or JPEG is an inline picture with its own bytes, an inline SVG an SVG picture with a PNG

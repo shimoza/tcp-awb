@@ -2075,7 +2075,8 @@ def main(argv: list[str] | None = None) -> int:
 
     ap = SafeParser(
         prog="awb gate",
-        description="Refuse names, secrets, home paths, blocked words and ids. Prints class and file:line only.",
+        description="Refuse names, secrets, home paths, blocked words and ids (a push and a project folder report no id). "
+                    "Prints class and file:line only.",
     )
     ap.add_argument("--staged", action="store_true", help="scan the staged content; new owner items in project OPEN.md need an ISO date")
     ap.add_argument("--pushed", action="store_true",
