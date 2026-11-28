@@ -1686,7 +1686,7 @@ def _publish(target: Path, data: bytes) -> None:
 def convert(path: Path, out: Path | None = None, title: str | None = None, replace: bool = False,
             start: Path | None = None, author: str = AUTHOR, unicode: bool = False,
             h1_page: bool = False) -> tuple[Path, int, int]:
-    """Write a checked, private PDF atomically; (PDF, pages, replaced character count). Text outside WinAnsi
+    """Write a PDF atomically (0664 in a project, 0600 in the scratch folder); (PDF, pages, replaced character count). Text outside WinAnsi
     embeds the fonts of the host, unless `replace` alone asks for the standard fonts with ? (`unicode` and
     `replace` together embed and replace only what the embedded fonts lack)."""
     try:

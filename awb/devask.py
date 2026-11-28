@@ -579,7 +579,8 @@ def main(argv: list[str] | None = None) -> int:
 
     ap = AskParser(prog="awb dev", description="Requests from a project to development.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    ask = sub.add_parser("ask", help="write a checked request from the current project")
+    ask = sub.add_parser("ask", help="write a request from the current project for what must be fixed or changed in the Workbench (a tooling bug, "
+                                     "a missing shared tool or package, a tool permission); no content check")
     ask.add_argument("text", metavar="TEXT")
     ask.add_argument("--blocks", action="store_true", help="mark the request as blocking the project task")
     ask.add_argument("--command", default="not supplied", help="the command that failed, recorded without running it")

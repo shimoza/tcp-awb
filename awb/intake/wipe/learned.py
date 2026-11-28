@@ -132,7 +132,7 @@ class _Learned:
                 if _letters(part) < 3 or not part[0].isalpha() or not _name_shaped(part):
                     continue
                 if part.isupper() and (len(part) <= 3 or cls != "person" and len(part) <= 5) and not value.isupper():
-                    continue   # an acronym is no company word; a surname in capitals (ZRBL, QWERTZUIO) is learned
+                    continue   # an acronym (3 capitals, 5 outside a person) is not learned unless the whole value is in capitals; a longer surname in capitals (ZRBL, QWERTZUIO) is
                 if codes.is_code(part) or codes.is_project_code(part):
                     continue
                 if "-" in part and all(_known_word(x) or _letters(x) < 3 for x in part.split("-")):
@@ -153,7 +153,7 @@ class _Learned:
                     continue
                 if cls != "company" and _person_known(part):
                     if cls == "person" and part[:1].isupper() and not unknown_only and len(value.split()) <= 2:
-                        caps_only = True   # Herr Lang, Frau Klein: learned, matched capitalised only
+                        caps_only = True   # Herr Lang, Frau Klein (a person of one or two words): learned, matched capitalised only and where it stands as a name
                     else:
                         continue
                 if unknown_only and (part[:1].islower() or _letters(part) < 4):

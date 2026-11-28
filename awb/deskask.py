@@ -154,7 +154,9 @@ def main(argv: list[str] | None = None) -> int:
 
     ap = AskParser(prog="awb desk", description="Requests from a project to the desk.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    ask = sub.add_parser("ask", help="write a checked request for desk work from the current project")
+    ask = sub.add_parser("ask", help="write a request for the desk from the current project: data movement between projects, permissions on "
+                                     "data of another project, web lookups, DNS, Cloudflare, EIPs and tenant steps; "
+                                     "no content check")
     ask.add_argument("text", metavar="TEXT")
     ask.add_argument("--blocks", action="store_true", help="mark the request as blocking the project task")
     sub.add_parser("list", help="the open desk asks: handle, project, blocks, title")

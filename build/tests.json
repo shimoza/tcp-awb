@@ -31737,8 +31737,120 @@
    "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put)",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_get_of_a_file_with_a_registered_name_and_a_key_passes",
    "status": "passing"
+  },
+  {
+   "id": "C49-guarded-stop-main",
+   "phase": "hooks",
+   "name": "C-49: a guarded stop through hooks.main holds a reply that ends on its own next step",
+   "run": ".venv/bin/pytest tests/test_c49_dev_hooks.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-dev-reopen-running",
+   "phase": "dev",
+   "name": "C-49: a reopened development ask runs again on the board after its release ended it",
+   "run": ".venv/bin/pytest tests/test_c49_dev_hooks.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-kept-status-line",
+   "phase": "lab",
+   "name": "C-49: awb close reads the kept bucket from the status line a real key service prints",
+   "run": ".venv/bin/pytest tests/test_c49_lab.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-kept-drop",
+   "phase": "lab",
+   "name": "C-49: awb lab kept drop deletes the kept bucket, a second drop is refused",
+   "run": ".venv/bin/pytest tests/test_c49_lab.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-lab-end-ecs-record",
+   "phase": "lab",
+   "name": "C-49: the recorded server create is read at the server path and status DELETED counts as gone",
+   "run": ".venv/bin/pytest tests/test_c49_lab.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-deploy-real-pid-live",
+   "phase": "deploy",
+   "name": "C-49: the real pid check holds the deploy for a live winlab transfer",
+   "run": ".venv/bin/pytest tests/test_c49_deploy_winlab.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-deploy-real-pid-dead",
+   "phase": "deploy",
+   "name": "C-49: the real pid check calls a reaped transfer pid stale",
+   "run": ".venv/bin/pytest tests/test_c49_deploy_winlab.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-winlab-transfer-board",
+   "phase": "winlab",
+   "name": "C-49: a real winlab get and put show as a running transfer while their bytes move",
+   "run": ".venv/bin/pytest tests/test_c49_deploy_winlab.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-push-blocklist",
+   "phase": "gate",
+   "name": "C-49: a push with a planted blocklist word is refused",
+   "run": ".venv/bin/pytest tests/test_c49_dmz_gate.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-push-annotated-tag",
+   "phase": "gate",
+   "name": "C-49: a pushed annotated tag with an id passes, one with a name is refused",
+   "run": ".venv/bin/pytest tests/test_c49_dmz_gate.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-images-input-group",
+   "phase": "images",
+   "name": "C-49: a new input/ gets the group of the project folder, also for a user with one group",
+   "run": ".venv/bin/pytest tests/test_c49_files.py",
+   "status": "passing"
+  },
+  {
+   "id": "C49-docx-scratch-private",
+   "phase": "docx",
+   "name": "C-49: a DOCX in the scratch folder is 0600",
+   "run": ".venv/bin/pytest tests/test_c49_files.py",
+   "status": "passing"
+  },
+  {
+   "id": "C48-gen-docs-tenant-forms",
+   "phase": "docs",
+   "name": "C-48: the reference gets invented numbers for test-NNNNN and tcp-NNNNN",
+   "run": ".venv/bin/pytest tests/test_c49_files.py",
+   "status": "passing"
+  },
+  {
+   "id": "ask-split-rules",
+   "phase": "asks",
+   "name": "the project rules split dev ask and desk ask and the session says where each item went",
+   "run": ".venv/bin/pytest tests/test_ask_split_rules.py",
+   "status": "passing"
+  },
+  {
+   "id": "ask-split-help",
+   "phase": "asks",
+   "name": "the help of awb dev ask and awb desk ask says the split",
+   "run": ".venv/bin/pytest tests/test_ask_split_rules.py",
+   "status": "passing"
+  },
+  {
+   "id": "ask-split-web-lookup-dev",
+   "phase": "asks",
+   "name": "a web lookup sent by awb dev ask is still taken",
+   "run": ".venv/bin/pytest tests/test_ask_split_rules.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4534,
+ "total_tests": 4550,
  "checked": "2026-11-22"
 }
