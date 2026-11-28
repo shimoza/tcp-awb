@@ -179,11 +179,13 @@ script it renders for the `user_data_script` of a server create (a helper ECS th
 the tenant)."""
 USER_DATA_TEXT = "user_data_text"
 USER_DATA_SCRIPT = "user_data_script"
-USER_DATA_SCRIPTS = ("diskreader",)
-"""The scripts the service renders for `user_data_script` (awb/tcp/diskreader.py)."""
+USER_DATA_SCRIPTS = ("diskreader", "sqlbackup")
+"""The scripts the service renders for `user_data_script` (awb/tcp/diskreader.py, awb/tcp/sqlbackup.py)."""
+RUN_BUCKET_LINE = ("user_data_script %s puts only into the bucket of this run (one the open lab run made and still "
+                   "holds; a recipe run names it %s-lab-YYYYMMDD-xxxx)")
 USER_DATA_LOG = "user data with the tenant key"
 KEYED_LEASE_LINE = ("refused: %s still holds %d server(s) whose user data carries the key of the tenant (a disk "
-                    "reader); a leased key could read it, so no lease until they are deleted")
+                    "reader or a SQL backup test); a leased key could read it, so no lease until they are deleted")
 LEASE_DENIED_READS = ("ecs:cloudServers:get", "ecs:cloudServers:list", "ecs:servers:get", "ecs:servers:list")
 """G1 of the review of 2026-11-28: the reads of a server that answer its user data. A leased key calls ECS past the
 key service, where nothing strips the answer, so every lease denies them, whenever it was taken."""
@@ -411,25 +413,33 @@ def _user_data_refs(obj) -> bool:
     return False
 
 
-def script_text(spec, project: str | None = None, region: str | None = None) -> str:
+def script_text(spec, project: str | None = None, region: str | None = None,
+                run_buckets: set[str] | None = None) -> str:
     """The plain text of the script a `user_data_script` names ({"name": NAME, "params": {...}}), the two key
     references unfilled. The name is one of USER_DATA_SCRIPTS and every parameter is checked by its pattern
-    (diskreader.from_params); with `project` the bucket is one of the project (<code>-...), with `region` the region
-    is the one of the call."""
-    from awb.tcp import diskreader
+    (diskreader.from_params, sqlbackup.from_params); with `project` the bucket is one of the project (<code>-...),
+    with `region` the region is the one of the call. The SQL backup test (dev ask 2026-11-28-tcp-j5sy-1) puts only
+    into the bucket of the run: for a lab run of the project's own scripts one of `run_buckets` (the live buckets
+    the open run made), for a recipe run the name it gives its bucket (<code>-lab-YYYYMMDD-xxxx)."""
+    from awb.tcp import diskreader, sqlbackup
 
     if not isinstance(spec, dict) or set(spec) != {"name", "params"}:
         raise Refused('user_data_script is {"name": NAME, "params": {...}}')
     if spec["name"] not in USER_DATA_SCRIPTS:
         raise Refused("user_data_script names a script of the key service: %s" % ", ".join(USER_DATA_SCRIPTS))
     params = spec["params"]
+    module = sqlbackup if spec["name"] == "sqlbackup" else diskreader
     try:
-        text = diskreader.from_params(params)
-    except diskreader.ReaderError as exc:
+        text = module.from_params(params)
+    except (diskreader.ReaderError, sqlbackup.BackupError) as exc:
         raise Refused("user_data_script %s: %s" % (spec["name"], exc)) from None
     if project is not None and not params["bucket"].startswith(project + "-"):
         raise Refused("user_data_script %s puts only into a bucket named after the project (%s-...)"
                       % (spec["name"], project))
+    if spec["name"] == "sqlbackup" and (project is None or (
+            params["bucket"] not in run_buckets if run_buckets is not None
+            else not re.fullmatch(r"%s-lab-[0-9]{8}-[a-z0-9]{4}" % re.escape(project), params["bucket"]))):
+        raise Refused(RUN_BUCKET_LINE % (spec["name"], project or "<code>"))
     if region is not None and params["region"] != region:
         raise Refused("user_data_script %s puts only into the region of the call" % spec["name"])
     return text
@@ -487,7 +497,7 @@ def keyed_name_check(body) -> None:
 
 
 def with_user_data(body, method: str, service: str, path: str, pair: dict | None, *, project: str | None = None,
-                   region: str | None = None, endpoint: str | None = None):
+                   region: str | None = None, endpoint: str | None = None, run_buckets: set[str] | None = None):
     """(body, filled): a server create body whose `server.user_data_script` names a script of the service and its
     parameters gets that script, rendered here (script_text) with `{{secret:obs-ak}}` and `{{secret:obs-sk}}` filled
     with the two keys of the call, base64-encoded as `server.user_data`; `filled` is true then. A
@@ -516,7 +526,7 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
             raise Refused("user_data_text takes no reference: {{secret:obs-ak}} and {{secret:obs-sk}} are filled "
                           "only into a script the key service renders (user_data_script)")
     else:
-        text = script_text(server[USER_DATA_SCRIPT], project, region)
+        text = script_text(server[USER_DATA_SCRIPT], project, region, run_buckets)
         keyed_server_check(server)
         if not pair:
             raise Refused("the key of the call is not there to fill the user data")
