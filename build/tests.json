@@ -31604,8 +31604,15 @@
    "name": "C-44: awb calc with a relative project in a side worktree records into the project",
    "run": ".venv/bin/pytest tests/test_calc_relative_side.py",
    "status": "passing"
+  },
+  {
+   "id": "R6-guard-loops-substitution-1128",
+   "phase": "guard",
+   "name": "R-6: a computed loop item read through a substitution, a redirect or a pipe is refused; counter and echo loops pass",
+   "run": ".venv/bin/pytest tests/test_guard_loops_substitution.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4515,
+ "total_tests": 4516,
  "checked": "2026-11-22"
 }
