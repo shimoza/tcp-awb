@@ -153,19 +153,6 @@ teardown entry for it and its row in `RESOURCES.md` says kept with the reason, t
 not hold `awb close` and does not make the exit code 4). `disk-reader` keeps its bucket this way, because the bucket
 holds the files it read. A create whose answer is lost is still looked up by its name and placed first.
 
-A whole `${script:sqlbackup}` names the SQL Server backup script of `awb/tcp/sqlbackup.py` (recipe `sql-backup-obs`,
-dev ask 2026-11-28-tcp-j5sy-1): the run sends `{"name": "sqlbackup", "params": {"bucket": ..., "region": ..., "key":
-..., "size_mb": ...}}`, the bucket being the run's (`${name}`), the object key 1 to 120 characters ending in `.bak` and
-the size 1 to 10240 MB. The key service refuses any other bucket than the run's (for a recipe run the name
-`<code>-lab-YYYYMMDD-xxxx`, for a lab run of the project's own scripts a bucket that open run made and still holds),
-renders the template, fills the key of the call into it and sends it as user_data. The server runs SQL Server 2022 in
-a container, fills a test database, makes a CREATE CREDENTIAL with the key (on standard input of sqlcmd only), runs
-BACKUP TO URL and RESTORE VERIFYONLY against `s3://obs.REGION.otc.t-systems.com/BUCKET/KEY`, drops the credential,
-removes the container and cloud-init's copies of the user data and puts `KEY.result.json` (result `verified` or
-`failed`, the reason, the durations, the key replaced by `[secret]`) last. The subnet needs outbound internet for the
-package source and the image. From a project: `awb lab dry-run sql-backup-obs --param subnet_id=ID` first, then
-`awb lab run sql-backup-obs --param subnet_id=ID [--param size_mb=N] [--param key=K.bak]`.
-
 A whole `${script:diskreader}` names the reader script of `awb/tcp/diskreader.py` for `user_data_script` of a server
 create (the bucket is `${name}`, the region, `${sys_volume}` and the parameter `files`): the run sends
 `{"name": "diskreader", "params": {"bucket": ..., "region": ..., "volume": ..., "files": ...}}` from the same values

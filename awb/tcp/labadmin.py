@@ -1237,11 +1237,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     # customer tenant, else the lab key of the tenant
     pair = login if "ak" in login else (tenant.get("roles") or {}).get("lab")
     if isinstance(body, (dict, list)):
-        # the buckets the open run made and still holds: a SQL backup test puts only into one of them
-        mine = {entry_id(c) for c in run.get("created", []) if c.get("label") == "obs bucket"
-                and c.get("state") in ("live", "kept") and (c.get("delete") or {}).get("service") == "obs"}
-        body, with_key = keys.with_user_data(body, method, service, path, pair, project=project, region=region,
-                                             run_buckets=mine)
+        body, with_key = keys.with_user_data(body, method, service, path, pair, project=project, region=region)
         if with_key:
             keys.keyed_name_check(body)
         body = keys.fill(body, tenant.get("secrets", {}), drawn=drawn)

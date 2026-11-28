@@ -85,9 +85,8 @@ Things a recipe may do that take, keep or render something (recipe `disk-reader`
   named in `keep` are not deleted, because deleting a server that still holds the volume would delete the volume.
 - `${userdata:NAME}` is gone (C-34 of the review of 2026-11-28): the key service refuses every user data that holds
   the key references, so the run stops with a line that names `${script:NAME}`.
-- A whole `${script:NAME}` names a script of the key service for `server.user_data_script` of a server create: the
-  name and the parameters from the values of the run (diskreader: bucket, region, volume and files; sqlbackup of
-  awb/tcp/sqlbackup.py: the bucket of the run, region, key and size_mb). The key service renders the script
+- A whole `${script:NAME}` is the same script named, for `server.user_data_script` of a server create: the name and
+  the parameters (bucket, region, volume and files, from the values of the run). The key service renders the script
   itself, fills `{{secret:obs-ak}}` and `{{secret:obs-sk}}` with the key of the call (the lab key of the tenant) and
   sends it as base64 user_data; it never fills a text the run wrote (findings F1 and F2 of the attacker review of
   2026-11-26). The two names are no tenant secrets: the run does not ask for them. The answers of the run never carry
@@ -841,8 +840,8 @@ def tags_of(project: str, expiry: str, form: str):
 
 USERDATA_GONE_LINE = ("${userdata:NAME} is gone: the key service refuses user data with the key references; a server "
                       "create names the script as \"user_data_script\": \"${script:NAME}\"")
-USERDATA = ("diskreader", "sqlbackup")
-"""The scripts `${script:NAME}` names for `server.user_data_script` (awb/tcp/diskreader.py, awb/tcp/sqlbackup.py)."""
+USERDATA = ("diskreader",)
+"""The scripts `${script:NAME}` names for `server.user_data_script` (awb/tcp/diskreader.py)."""
 
 
 def script_of(name: str, env: dict[str, str], loose: bool):
@@ -853,13 +852,12 @@ def script_of(name: str, env: dict[str, str], loose: bool):
         raise Stop("no script of that name")
     if loose:
         return "<user_data of %s>" % name
-    from awb.tcp import diskreader, sqlbackup
+    from awb.tcp import diskreader
 
-    module = sqlbackup if name == "sqlbackup" else diskreader
     try:
-        params = module.params_of(env)
-        module.from_params(params)
-    except (diskreader.ReaderError, sqlbackup.BackupError) as exc:
+        params = diskreader.params_of(env)
+        diskreader.from_params(params)
+    except diskreader.ReaderError as exc:
         raise Stop("the script %s cannot be made: %s" % (name, exc)) from None
     return {"name": name, "params": params}
 

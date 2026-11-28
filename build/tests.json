@@ -31765,15 +31765,8 @@
    "name": "C-424: a lab OBS job record replaced by the worker while status reads it is read again (two links stay refused) and a job that ended after the status snapshot keeps its end state",
    "run": ".venv/bin/pytest tests/test_bytg_obs_record_replaced.py",
    "status": "passing"
-  },
-  {
-   "id": "SQLB-j5sy-1128",
-   "phase": "lab",
-   "name": "j5sy-1: the SQL Server backup script of the key service: the key filled only into its template, a project text with a reference refused, a bucket other than the run's refused, parameters by pattern, key on stdin only and scrubbed, recipe dry run",
-   "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py",
-   "status": "passing"
   }
  ],
- "total_tests": 4539,
+ "total_tests": 4538,
  "checked": "2026-11-22"
 }
