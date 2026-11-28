@@ -274,15 +274,32 @@ def _directory(path: Path, create: bool = False):
         os.close(fd)
 
 
+REPLACED_RETRIES = 3
+
+
+def _read_single_link(folder: int, name: str, limit: int, what: str) -> bytes:
+    """The bytes of a regular file with exactly one link, read through the descriptor that was checked.
+
+    A writer saves with os.replace, so a reader that opened the old inode just before the swap holds a file
+    with no link left (st_nlink 0). That is the old copy, not a hard link: open the name again and read the
+    new copy. Two links or more stay refused, every time."""
+    for _ in range(REPLACED_RETRIES):
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        with os.fdopen(fd, "rb") as fh:
+            st = os.fstat(fh.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink > 1 or st.st_size > limit:
+                raise ValueError("unsafe " + what)
+            if st.st_nlink == 0:
+                continue
+            raw = fh.read(limit + 1)
+            if len(raw) > limit:
+                raise ValueError("oversized " + what)
+            return raw
+    raise ValueError("unsafe %s: replaced while it was read" % what)
+
+
 def _read_record(folder: int, name: str) -> dict | None:
-    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
-    with os.fdopen(fd, "rb") as fh:
-        st = os.fstat(fh.fileno())
-        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > MAX_RECORD:
-            raise ValueError("unsafe job record")
-        raw = fh.read(MAX_RECORD + 1)
-        if len(raw) > MAX_RECORD:
-            raise ValueError("oversized job record")
+    raw = _read_single_link(folder, name, MAX_RECORD, "job record")
     job = json.loads(raw)
     if not isinstance(job, dict) or job.get("id") != name[:-5]:
         return None
@@ -367,11 +384,28 @@ def _alive(pid) -> bool:
     return True
 
 
+def _load_job(p, job_id: str) -> dict | None:
+    """The record of one job as it is on disk now, None when it is gone or unreadable."""
+    try:
+        with _directory(jobs_dir(p)) as folder:
+            return _read_record(folder, job_id + ".json")
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        return None
+
+
 def _settle(svc, p, job: dict) -> dict:
-    """A job record as it stands: one in an active state that no process runs any longer is saved as interrupted."""
+    """A job record as it stands: one in an active state that no process runs any longer is saved as interrupted.
+
+    The job given is a snapshot taken without the lock. The worker may have saved its end state and left the
+    live table since, so the record is read again under the lock before it is called interrupted."""
+    def orphan(j):
+        return j.get("state") in ACTIVE and j["id"] not in _LIVE_IDS and j["id"] not in svc.obs_jobs.live and \
+            (j.get("pid") == os.getpid() or not _alive(j.get("pid")))
+
     with svc.obs_jobs.lock:
-        if job.get("state") in ACTIVE and job["id"] not in _LIVE_IDS and job["id"] not in svc.obs_jobs.live and \
-                (job.get("pid") == os.getpid() or not _alive(job.get("pid"))):
+        if orphan(job):
+            job = _load_job(p, job["id"]) or job
+        if orphan(job):
             job["state"] = "interrupted"
             job["error"] = "the key service restarted during the job: %s" % (
                 RESUME_LINE % (job.get("action") or "get"))
@@ -1006,16 +1040,9 @@ def vendor_hosts(path: Path | None = None) -> tuple[list[str], list[str]]:
     path = Path(path or VENDOR_FILE)
     try:
         with _directory(path.parent) as folder:
-            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
-            with os.fdopen(fd, "rb") as fh:
-                st = os.fstat(fh.fileno())
-                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > 65536:
-                    return [], []
-                raw = fh.read(65537)
-                if len(raw) > 65536:
-                    return [], []
+            raw = _read_single_link(folder, path.name, 65536, "vendor host list")
         text = raw.decode("utf-8")
-    except (OSError, UnicodeError):
+    except (OSError, UnicodeError, ValueError):
         return [], []
     hosts, portals = [], []
     for line in text.splitlines():

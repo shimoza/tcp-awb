@@ -31604,8 +31604,15 @@
    "name": "C-44: awb calc with a relative project in a side worktree records into the project",
    "run": ".venv/bin/pytest tests/test_calc_relative_side.py",
    "status": "passing"
+  },
+  {
+   "id": "C424-obs-record-replaced-1128",
+   "phase": "lab",
+   "name": "C-424: a lab OBS job record replaced by the worker while status reads it is read again (two links stay refused) and a job that ended after the status snapshot keeps its end state",
+   "run": ".venv/bin/pytest tests/test_bytg_obs_record_replaced.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4515,
+ "total_tests": 4516,
  "checked": "2026-11-22"
 }
