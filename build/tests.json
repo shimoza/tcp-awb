@@ -14087,15 +14087,15 @@
   {
    "id": "b037-wl-3",
    "phase": "b037-wl",
-   "name": "WL: a command, a job, a VM name or a path on the machine with a registered invented name is refused, nothing sent, the refusal logged without the name",
-   "run": ".venv/bin/pytest tests/test_wl_session.py::test_wl_a_command_with_a_registered_name_is_refused",
+   "name": "WL, F5: a command, a job, a VM name or a put path with a registered invented name is refused by the exit check, nothing opened, the refusal logged with the class and without the name; a get of such a path passes (replaces test_wl_a_command_with_a_registered_name_is_refused)",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_run_and_start_text_with_a_registered_name_is_refused",
    "status": "passing"
   },
   {
    "id": "b037-wl-4",
    "phase": "b037-wl",
-   "name": "WL: a command carrying a password, a key pair of the cloud or a password typed into ConvertTo-SecureString or -Password is refused, nothing sent, no secret logged",
-   "run": ".venv/bin/pytest tests/test_wl_session.py::test_wl_a_command_carrying_a_secret_is_refused",
+   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused)",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_run_text_with_a_secret_is_refused",
    "status": "passing"
   },
   {
@@ -14178,8 +14178,8 @@
   {
    "id": "b037-wl-16",
    "phase": "b037-wl",
-   "name": "WL: put refuses a file of winlab-out/ with a registered name or a secret",
-   "run": ".venv/bin/pytest tests/test_wl_session.py::test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check",
+   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check)",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_put_of_a_text_file_with_a_registered_name_is_refused_before_the_transport_opens",
    "status": "passing"
   },
   {
@@ -31646,8 +31646,99 @@
    "name": "R-6: a computed loop item read through a substitution, a redirect or a pipe is refused; counter and echo loops pass",
    "run": ".venv/bin/pytest tests/test_guard_loops_substitution.py",
    "status": "passing"
+  },
+  {
+   "id": "F5-exit-ids-1128",
+   "phase": "F5",
+   "name": "F5: an id, an IP and a UUID pass the exit check of WinLab in a command and in a put",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_an_id_an_ip_and_a_uuid_pass_in_a_command_and_in_a_file",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-unread-1128",
+   "phase": "F5",
+   "name": "F5: a put of a file over 8 MiB and of a binary passes and no scan sees its bytes",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_file_over_the_text_limit_and_a_binary_pass_unread",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-register-1128",
+   "phase": "F5",
+   "name": "F5: a register that cannot be read refuses a command and a put, nothing opened",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_register_that_cannot_be_read_refuses",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-put-1128",
+   "phase": "F5",
+   "name": "F5: a put with a registered name or a key pair sent straight to Broker.handle is refused, nothing reaches the machine",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_refuses_a_put_with_a_registered_name_sent_straight_to_it",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-run-1128",
+   "phase": "F5",
+   "name": "F5: the broker refuses run text with a registered name or a secret, also inside the base64 of a job start",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_refuses_run_text_with_a_registered_name_or_a_secret",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-border-1128",
+   "phase": "F5",
+   "name": "F5: a name split over two chunks is found by the broker and the part on the machine is deleted",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_finds_a_name_split_over_two_chunks_and_deletes_the_part",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-journal-1128",
+   "phase": "F5",
+   "name": "F5 option B: the broker journal carries the length and SHA-256 of a run text, of every chunk with how it was read and of the whole file, never a path or a text",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_passes_ids_and_journals_the_size_and_the_hash",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-unread-1128",
+   "phase": "F5",
+   "name": "F5: the broker passes an opaque put and a put over 8 MiB unread and journals exit=opaque or exit=large",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_passes_a_binary_and_a_put_over_the_text_limit_unread",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-get-1128",
+   "phase": "F5",
+   "name": "F5: the broker serves a get of a file with a registered name and a key, with no exit line in the journal",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_serves_a_get_of_a_file_with_a_registered_name",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-register-1128",
+   "phase": "F5",
+   "name": "F5: the broker refuses a run and a put when the register cannot be read",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_refuses_when_the_register_cannot_be_read",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-client-1128",
+   "phase": "F5",
+   "name": "F5: over the socket the session gets the exit refusal line as it is and a put declares its size",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_the_session_reads_the_broker_refusal_and_sends_the_size_of_its_put",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-deploy-1128",
+   "phase": "F5",
+   "name": "F5: a change of awb/winlabexit.py restarts awb-winlab with the deploy",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_the_broker_unit_restarts_when_the_exit_check_changes",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-get-1128",
+   "phase": "F5",
+   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put)",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_get_of_a_file_with_a_registered_name_and_a_key_passes",
+   "status": "passing"
   }
  ],
- "total_tests": 4521,
+ "total_tests": 4534,
  "checked": "2026-11-22"
 }

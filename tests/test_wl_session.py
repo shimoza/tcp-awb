@@ -185,40 +185,6 @@ def test_wl_run_returns_3_for_a_command_that_failed_on_the_machine(lab, capsys):
     assert "it failed" in capsys.readouterr().err and "exit 2" in logs(lab.root)
 
 
-def test_wl_a_command_with_a_registered_name_is_refused(lab, capsys):
-    """No name check of a command any more: it is sent as it is, a job, a VM name and a path pass the same way."""
-    command = "Get-ADUser -Filter \"Company -eq '%s'\"" % fixtures.CUSTOMER_FORMS[0]
-    assert cli.main(["winlab", "run", MACHINE, "--", command]) == 0
-    err = capsys.readouterr().err
-    assert "registered name" not in err and "nothing was sent" not in err
-    assert len(lab.sent) == 1 and command in lab.sent[-1]
-    assert "refused" not in logs(lab.root)
-    job = winlabsession.start(MACHINE, command)["job"]
-    encoded = re.search(r"FromBase64String\('([^']+)'\)", lab.jobs[job]["script"]).group(1)
-    assert command in base64.b64decode(encoded).decode("utf-8")
-    winlabsession.run(MACHINE, "Get-VM", vm=fixtures.CUSTOMER_FORMS[1])
-    assert "$awbVm = '%s'" % fixtures.CUSTOMER_FORMS[1] in lab.sent[-1]
-    winpath = WINDIR + fixtures.CUSTOMER_FORMS[1] + ".txt"
-    lab.files[winpath.lower()] = bytearray(b"result\n")
-    assert cli.main(["winlab", "get", winpath, "out.txt"]) == 0
-    assert (lab.root / "out.txt").read_bytes() == b"result\n"
-
-
-@pytest.mark.parametrize("command", [
-    "password = %s" % WORD,
-    "$pw = \"%s\"" % WORD,
-    "$p = ConvertTo-SecureString '%s' -AsPlainText -Force" % WORD,
-    "New-LocalUser -Name lab -Password '%s'" % WORD,
-    "$env:AK=\"%s\"\n$env:SK=\"%s\"" % (KEY_ID, KEY_SECRET),
-    "aws configure set aws_secret_access_key %s" % KEY_SECRET + "\nak = %s" % KEY_ID,
-])
-def test_wl_a_command_carrying_a_secret_is_refused(lab, capsys, command):
-    """No secret check of a command any more: it is sent as it is."""
-    assert cli.main(["winlab", "run", MACHINE, "--", command]) == 0
-    err = capsys.readouterr().err
-    assert "secret(s)" not in err and "nothing was sent" not in err and "exit 0 on lab-1" in err
-    assert len(lab.sent) == 1 and command in lab.sent[-1]
-    assert "refused:" not in logs(lab.root)
 
 
 def test_wl_no_secret_reference_is_filled_and_the_machine_state_is_out_of_reach(lab, capsys):
@@ -386,24 +352,6 @@ def test_wl_a_put_from_input_is_refused(lab, capsys):
     assert lab.sent == [] and lab.chunks == [] and lab.files == {}
     assert "refused: a file of input/" in logs(root)
 
-
-def test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check(lab, capsys):
-    """No content check of a put any more: a file with a registered name and a file with a secret arrive whole,
-    with their SHA-256."""
-    out = lab.root / "winlab-out"
-    named = ("for %s\n" % fixtures.CUSTOMER_FORMS[0]).encode()
-    keyed = ("password = %s\n" % WORD).encode()
-    (out / "named.txt").write_bytes(named)
-    (out / "keyed.ps1").write_bytes(keyed)
-    assert cli.main(["winlab", "put", "winlab-out/named.txt", WINDIR + "named.txt"]) == 0
-    assert "sha256 matches" in capsys.readouterr().out
-    assert cli.main(["winlab", "put", "winlab-out/keyed.ps1", WINDIR + "keyed.ps1"]) == 0
-    assert "sha256 matches" in capsys.readouterr().out
-    assert bytes(lab.files[(WINDIR + "named.txt").lower()]) == named
-    assert bytes(lab.files[(WINDIR + "keyed.ps1").lower()]) == keyed
-    assert not [path for path in lab.files if path.endswith(winlabsession.PART)]
-    text = logs(lab.root)
-    assert hashlib.sha256(named).hexdigest() in text and hashlib.sha256(keyed).hexdigest() in text
 
 
 def test_wl_put_reads_a_large_file_in_pieces_and_refuses_a_compressed_one(lab, capsys, monkeypatch):
