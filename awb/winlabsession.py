@@ -1226,7 +1226,7 @@ def _put_snapshot(root: Path, name: str, machine: dict, src: Path, winpath: str,
     same = record.get("source") == rel and record.get("ident") == ident and record.get("winpath") == winpath
     with open(snapshot, "rb") as fh:
         # the exit check of a text file, before the transport opens; a binary or a file over 8 MiB is not read
-        winlabexit.check_file(src.name, fh.read, size, _register())
+        winlabexit.whole_file(src.name, fh.read, size, _register())
     sha = _sha256(snapshot)
     record = {"source": rel, "ident": ident, "winpath": winpath, "sha256": sha, "size": size}
     _write_json(rpath, record)

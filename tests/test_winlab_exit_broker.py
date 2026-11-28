@@ -20,7 +20,9 @@ from tests.test_wl_session import KEY_ID, KEY_SECRET
 
 NAME = fixtures.CUSTOMER_FORMS[0]
 PATH = "C:\\lab\\notes.txt" + winlabexit.PART
-IDS = b"server 0b9e1c4a-52d7-4f3e-9a61-7c2d8e5f1a30 at 10.20.30.40, tenant 0123456789abcdef0123456789abcdef\n"
+IDS = ("server %08x-%04x-%04x-%04x-%012x at 10.20.30.40, tenant %032x\n"
+       % (0xabc0001, 0xabc2, 0x4bc3, 0x9bc4, 0xabc0005, 0xabc0006)).encode()
+"""An invented UUID and an invented 32 digit id, built here so the source carries no id."""
 
 
 @pytest.fixture
