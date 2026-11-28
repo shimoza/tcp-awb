@@ -151,15 +151,17 @@ def test_a_register_row_named_like_a_project_is_not_a_tenant(home, old_register)
     assert [t.alias for t in tenants.load(home)] == [OLD]
 
 
-def test_the_key_service_takes_either_name_for_the_tenant_keys_conf_holds(tmp_path, monkeypatch, capsys):
-    until = window(tmp_path, monkeypatch, 0)
+def test_the_key_service_takes_either_name_silently_for_the_tenant_keys_conf_holds(tmp_path, monkeypatch, capsys):
+    """Replaces test_the_key_service_takes_either_name_for_the_tenant_keys_conf_holds: the service maps the old name
+    without the warning line on its own stderr (C-05 of the review of 2026-11-28); the line is the client's."""
+    window(tmp_path, monkeypatch, 0)
     svc = keys.Service(tmp_path / "admin.sock", tmp_path / "call.sock")
     svc.tenants = {OLD: {"roles": {}, "secrets": {}}}
     for alias in (NEW, OLD):
         req = {"op": "call", "tenant": alias}
         svc._name_tenant(req)
         assert req["tenant"] == OLD
-    assert capsys.readouterr().err == "%s is the old name of %s, until %s\n" % (OLD, NEW, until.isoformat())
+    assert capsys.readouterr().err == ""
     svc.tenants = {NEW: {"roles": {}, "secrets": {}}}
     for alias in (NEW, OLD):
         req = {"op": "call", "tenant": alias}
@@ -192,3 +194,35 @@ def test_the_clients_refuse_the_old_name_after_the_window(tmp_path, monkeypatch,
     assert "use %s" % NEW in capsys.readouterr().err
     assert labclient.run_main(["start", "--tenant", OLD]) == labclient.EXIT_REFUSED
     assert "use %s" % NEW in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("days_ago", [0, 40])
+def test_a_run_started_under_the_old_name_is_found_and_ended_under_the_new_one(tmp_path, monkeypatch, capsys,
+                                                                                days_ago):
+    """C-05 (review 2026-11-28): a run whose marker was written under the old name was not found under the new
+    one, and after the window no command could end it. The marker is found under either name, a marker read back
+    is sent under the new name with no line, and the end removes it. Also after the window."""
+    window(tmp_path, monkeypatch, days_ago)
+    root = tmp_path / "proj"
+    (root / labclient.LOG_FOLDER).mkdir(parents=True)
+    run = "run-20261128-101500-abcd"
+    (root / labclient.LOG_FOLDER / ("%s.open" % OLD)).write_text(run + "\n", encoding="utf-8")
+    assert labclient._pick(root, NEW, None) == (NEW, run)
+    assert labclient._pick(root, None, None) == (NEW, run)
+    assert "old name" not in capsys.readouterr().err
+    sent = []
+
+    def request(req, root_):
+        sent.append(req)
+        return {"ok": True, "run": run, "created": 0, "removed": [], "failed": [], "kept": [], "calls": []}
+
+    monkeypatch.setattr(labclient, "_request", request)
+    monkeypatch.setattr(labclient, "_event", lambda *a, **k: None)
+    assert labclient._end(root, PROJECT, NEW) == labclient.EXIT_OK
+    assert sent[0]["tenant"] == NEW and sent[0]["run"] == run
+    assert list((root / labclient.LOG_FOLDER).glob("*.open")) == []
+
+
+def test_stored_old_names_read_back_without_a_refusal():
+    """C-05: a name this host wrote under the old form (SCOPE.md, host file, marker) reads back as the new one."""
+    assert tenantname.stored(OLD) == NEW and tenantname.stored(NEW) == NEW and tenantname.stored(None) is None

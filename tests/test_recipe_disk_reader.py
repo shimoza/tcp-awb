@@ -600,13 +600,13 @@ def test_a_kept_resource_is_found_by_its_name_when_its_answer_was_lost(cloud, pr
     assert {r["type"]: r["state"] for r in rows(project)}["obs bucket"] == "kept"
 
 
-def test_the_userdata_form_is_a_name_the_engine_knows_and_renders_from_the_run_values():
+def test_the_userdata_form_is_gone():
+    """Replaces test_the_userdata_form_is_a_name_the_engine_knows_and_renders_from_the_run_values: the key service
+    refuses every call whose user data carries the key references, so `${userdata:NAME}` stops the run and the dry
+    run with a line that names `${script:NAME}` (C-34 of the review of 2026-11-28)."""
     assert lab._refs("${userdata:diskreader}") == set()
-    with pytest.raises(lab.Stop):
-        lab.expand("${userdata:nothing}", {})
-    assert lab.expand("${userdata:diskreader}", {}, loose=True) == "<user_data of diskreader>"
     env = {"name": "tcp-ab2c-lab-20261125-abcd", "region": "eu-de", "sys_volume": VOLUME, "files": ""}
-    text = base64.b64decode(lab.expand("${userdata:diskreader}", env)).decode()
-    assert text.startswith("#!/usr/bin/env python3") and VOLUME in text
-    with pytest.raises(lab.Stop):
-        lab.expand("${userdata:diskreader}", dict(env, sys_volume=""))
+    for loose in (False, True):
+        with pytest.raises(lab.Stop, match=r"\$\{script:NAME\}"):
+            lab.expand("${userdata:diskreader}", env, loose=loose)
+    assert not hasattr(lab, "userdata_of")

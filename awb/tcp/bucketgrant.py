@@ -30,6 +30,8 @@ project's own, or another project's) and for a bucket granted to another project
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -136,6 +138,20 @@ def _save(p: config.Paths, data: list[dict]) -> None:
         raise
 
 
+@contextlib.contextmanager
+def _locked(p: config.Paths):
+    """C-47: one change at a time: two grants at once each read, changed and wrote the file, and one was lost."""
+    if config.is_work_user():
+        raise BucketGrantError("a bucket grant is the owner's: he runs awb tenant bucket-grant in his own terminal")
+    p.vault.mkdir(parents=True, exist_ok=True)
+    fd = os.open(p.vault / ".bucket-grants.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
 def _tenant(alias, say=None) -> str:
     try:
         name = tenantname.canonical(alias, say=say)
@@ -181,15 +197,20 @@ def grant(p: config.Paths, alias, bucket, code, word, day: str | None = None, sa
         date.fromisoformat(day)
     except ValueError:
         raise BucketGrantError("--day takes a day, YYYY-MM-DD") from None
-    data = _load_for_write(p)
-    had = next((e for e in data if e["tenant"] == tenant and e["bucket"] == bucket), None)
-    if had is not None and had["project"] != code:
-        raise BucketGrantError("the bucket is granted to another project: awb tenant bucket-revoke %s %s first"
-                               % (tenant, bucket))
-    if had is not None:
-        return False
-    data.append({"tenant": tenant, "bucket": bucket, "project": code, "word": words, "day": day})
-    _save(p, data)
+    with _locked(p):
+        data = _load_for_write(p)
+        had = next((e for e in data if e["tenant"] == tenant and e["bucket"] == bucket), None)
+        if had is not None and had["project"] != code:
+            raise BucketGrantError("the bucket is granted to another project: awb tenant bucket-revoke %s %s first"
+                                   % (tenant, bucket))
+        if had is not None:
+            return False
+        if len(data) >= MAX_GRANTS:
+            # C-47: one entry over the cap would make `load` grant nothing at all
+            raise BucketGrantError("%d bucket grants is the most: revoke one first (awb tenant bucket-grants)"
+                                   % MAX_GRANTS)
+        data.append({"tenant": tenant, "bucket": bucket, "project": code, "word": words, "day": day})
+        _save(p, data)
     if say is not None:
         say(ENTRY_LINE % (bucket, code))
     return True
@@ -209,16 +230,20 @@ def close_lines(p: config.Paths, code) -> list[str]:
 def revoke(p: config.Paths, alias, bucket, say=None) -> bool:
     """Take the grant of `bucket` of the tenant back; False when there was none."""
     tenant = _tenant(alias, say)
-    data = _load_for_write(p)
-    kept = [e for e in data if not (e["tenant"] == tenant and e["bucket"] == bucket)]
-    if len(kept) == len(data):
-        return False
-    _save(p, kept)
+    with _locked(p):
+        data = _load_for_write(p)
+        kept = [e for e in data if not (e["tenant"] == tenant and e["bucket"] == bucket)]
+        if len(kept) == len(data):
+            return False
+        _save(p, kept)
     return True
 
 
 def list_lines(p: config.Paths) -> list[str]:
-    data = load(p)
+    try:
+        data = _load_for_write(p)
+    except BucketGrantError as err:
+        return [str(err)]                       # C-47: a broken file is said, never shown as "no bucket grant"
     if not data:
         return ["no bucket grant"]
     return ['%s %s %s: owner\'s word: "%s", %s' % (e["tenant"], e["bucket"], e["project"], e["word"], e["day"])

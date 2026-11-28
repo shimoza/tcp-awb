@@ -61,7 +61,7 @@ first, also after a failed step or a signal (`restore` in the recipe), proves it
 the reader; a volume that is not proven back keeps the reader alive and the command exits 4 with the line to put it
 back by hand. The bucket stays (a create step with `keep`: its row says kept, its expiry tag ends it) because it holds
 the files. The engine gained a wait on the status of an answer, `keep`, `restore`, a preflight on one object and
-`${userdata:diskreader}` and `${script:diskreader}`; `recipes/README.md` describes them.
+`${script:diskreader}`; `recipes/README.md` describes them.
 `awb lab list` shows the recipes and `awb lab dry-run` the calls a run would make. A resource it cannot delete stays
 in `RESOURCES.md` as live with the line to delete it.
 

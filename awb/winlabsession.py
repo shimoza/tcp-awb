@@ -73,16 +73,14 @@ from pathlib import Path
 
 from awb import codes, events, winlab
 from awb.winlab import WinlabError
+from awb.winlabjobs import (TASK_PATH, WINPATH_MAX, WINPATH_RE, _header, _job_dir, _job_winlog, _ps,  # noqa: F401
+                            _SEG, _task, job_status_script, job_stop_script)
 
 LOG_FOLDER = Path("notes") / "winlab"
 OUT_FOLDER = "winlab-out"
 PART = ".awb-part"
-TASK_PATH = "\\awb-winlab\\"
 JOB_RE = re.compile(r"^wl-[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$")
 VM_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9 ._-]{0,62}[A-Za-z0-9._-])?$")
-_SEG = r"[^\\/:*?\"<>|%$`'~\x00-\x1f]+"
-WINPATH_RE = re.compile(r"^[A-Za-z]:\\(?:%s\\)*%s$" % (_SEG, _SEG))
-WINPATH_MAX = 240
 CHUNK = 4 * 1024 * 1024
 RETRIES = 3
 RUN_TIMEOUT = 300
@@ -122,6 +120,10 @@ _XESC_RE = re.compile(r"_x([0-9A-Fa-f]{4})_")
 
 class Offline(Exception):
     """The machine cannot be reached or the connection dropped. The message is one line, never a text sent."""
+
+
+class Mismatch(WinlabError):
+    """A transfer whose copy does not match the SHA-256 of its source: the part is deleted, the transfer ends red."""
 
 
 class Stopped(BaseException):
@@ -517,16 +519,6 @@ def check_vm(vm: str | None) -> None:
     guard_text(vm, "the VM name")
 
 
-def _ps(value: str) -> str:
-    """A single-quoted PowerShell string."""
-    return "'%s'" % value.replace("'", "''")
-
-
-def _header(op: str, **args) -> str:
-    """The first line of every script: a comment the logs and the fake of the tests read."""
-    return "# awb-winlab " + json.dumps(dict(args, op=op), sort_keys=True, ensure_ascii=True)
-
-
 def _vm_body(vm: str, text: str) -> list[str]:
     """`text` run in the VM with the credential the machine reads itself; the password never leaves it."""
     return [
@@ -588,14 +580,6 @@ def command_script(text: str, vm: str | None = None) -> str:
     return "\n".join([_header("run", vm=vm), "$ProgressPreference = 'SilentlyContinue'"] + body) + "\n"
 
 
-def _job_dir(job: str) -> str:
-    return "Join-Path $env:ProgramData %s" % _ps("awb-winlab\\jobs\\" + job)
-
-
-def _task(job: str) -> str:
-    return "-TaskName %s -TaskPath %s" % (_ps("awb-winlab-job-" + job), _ps(TASK_PATH))
-
-
 def job_file(job: str, text: str, vm: str | None = None) -> str:
     """job.ps1 on the machine: the command with all its output in log.txt, its exit code in exit.txt at the end."""
     body = _vm_body(vm, text) if vm else [text.rstrip("\n")]
@@ -642,48 +626,6 @@ def job_start_script(job: str, text: str, vm: str | None = None) -> str:
         "Start-ScheduledTask %s" % _task(job),
         "'started=%s'" % job,
         "'log=' + (Join-Path $awbDir 'log.txt')",
-    ]) + "\n"
-
-
-def job_status_script(job: str) -> str:
-    """Prints state=running, state=ended with exit=N, state=lost (no task runs and no exit code) or state=unknown."""
-    return "\n".join([
-        _header("job-status", job=job),
-        "$awbDir = %s" % _job_dir(job),
-        "$awbExit = Join-Path $awbDir 'exit.txt'",
-        "$awbTask = Get-ScheduledTask %s -ErrorAction SilentlyContinue" % _task(job),
-        "if (Test-Path -LiteralPath $awbExit) {",
-        "    'state=ended'",
-        "    'exit=' + (Get-Content -LiteralPath $awbExit -Raw).Trim()",
-        "    if ($awbTask) { Unregister-ScheduledTask %s -Confirm:$false }" % _task(job),
-        "} elseif ($awbTask -and ('Running', 'Queued') -contains [string]$awbTask.State) {",
-        "    'state=running'",
-        "} elseif ($awbTask -or (Test-Path -LiteralPath $awbDir)) {",
-        "    'state=lost'",
-        "} else {",
-        "    'state=unknown'",
-        "}",
-    ]) + "\n"
-
-
-def job_stop_script(job: str) -> str:
-    """Stops the task, writes exit.txt `stopped` unless the job ended before, removes the task; prints the state."""
-    return "\n".join([
-        _header("job-stop", job=job),
-        "$awbDir = %s" % _job_dir(job),
-        "$awbExit = Join-Path $awbDir 'exit.txt'",
-        "$awbTask = Get-ScheduledTask %s -ErrorAction SilentlyContinue" % _task(job),
-        "if ($awbTask) { Stop-ScheduledTask %s }" % _task(job),
-        "if ((Test-Path -LiteralPath $awbDir) -and -not (Test-Path -LiteralPath $awbExit)) {",
-        "    Set-Content -LiteralPath $awbExit -Value 'stopped' -Encoding ascii",
-        "}",
-        "if ($awbTask) { Unregister-ScheduledTask %s -Confirm:$false }" % _task(job),
-        "if (Test-Path -LiteralPath $awbExit) {",
-        "    $awbCode = (Get-Content -LiteralPath $awbExit -Raw).Trim()",
-        "    if ($awbCode -eq 'stopped') { 'state=stopped' } else { 'state=ended'; 'exit=' + $awbCode }",
-        "} else {",
-        "    'state=unknown'",
-        "}",
     ]) + "\n"
 
 
@@ -782,15 +724,17 @@ def _refused(root: Path | None, machine: str, title: str, err: Exception) -> Non
             pass
 
 
-def _connect(root: Path, name: str, title: str, machine: dict) -> Transport:
-    """connect(), with a refusal or an offline machine logged."""
+def _connect(root: Path, name: str, title: str, machine: dict, quiet: bool = False) -> Transport:
+    """connect(), with a refusal or an offline machine logged (an offline one not when `quiet`: the polls of
+    wait log only their first and last answer, C-28)."""
     try:
         return _CheckedTransport(connect(machine))
     except WinlabError as err:
         _refused(root, name, title, err)
         raise
     except Offline:
-        log(root, name, title, ["offline: the connection to the lab machine dropped"])
+        if not quiet:
+            log(root, name, title, ["offline: the connection to the lab machine dropped"])
         raise Offline("the connection to the lab machine dropped") from None
 
 
@@ -831,14 +775,6 @@ def run(name: str, text: str, vm: str | None = None, timeout: float = RUN_TIMEOU
 
 
 # --------------------------------------------------------------------------- jobs
-
-
-def _job_winlog(path, job: str) -> bool:
-    if not isinstance(path, str) or not WINPATH_RE.fullmatch(path):
-        return False
-    return (path.lower().endswith("\\awb-winlab\\jobs\\%s\\log.txt" % job)
-            and len(path) <= WINPATH_MAX
-            and all(part.strip(". ") and part == part.rstrip(". ") for part in path[3:].split("\\")))
 
 
 def _job_record(root: Path, job: str) -> tuple[Path, dict]:
@@ -940,7 +876,7 @@ def _job_call(job: str, root: Path | None, script, op: str, quiet: bool = False)
     name = record["machine"]
     try:
         root, code, machine = _session(name, root, _job_started(record))
-        transport = _connect(root, name, "%s of job %s" % (op, job), machine)
+        transport = _connect(root, name, "%s of job %s" % (op, job), machine, quiet=quiet)
     except WinlabError as err:
         _refused(root, name, "%s of job %s" % (op, job), err)
         raise
@@ -987,8 +923,17 @@ def wait(job: str, timeout: float = WAIT_TIMEOUT, root: Path | None = None) -> d
     slept, delay = 0.0, WAIT_FIRST
     began = time.monotonic()
     first = True
+    last = None
     while True:
-        result = _poll(job, root)
+        try:
+            result = last = _poll(job, root)
+        except winlab.LockBusy:
+            # C-28: another winlab command of the project holds the lock (a get, a put, a long run): the job goes
+            # on, ask again at the next pause, as for an offline machine
+            if last is None:
+                _path, record = _job_record(root, job)
+                last = {"state": "offline", "exit": None, "machine": record["machine"]}
+            result = last
         if first:
             log(root, result["machine"], "wait for job %s" % job, [state_line(job, result["machine"], result)])
             first = False
@@ -1174,8 +1119,8 @@ def _pick(root: Path, machine: str | None) -> str:
 @contextlib.contextmanager
 def _transfer(root: Path, name: str):
     """The events of a get or put (B-105): a start `transfer MACHINE@PID` when it begins, an end with its outcome (ok,
-    red for a refusal or a break, stopped for a signal). A kill leaves the start: `running_now` shows it and `sudo awb
-    deploy` waits for it while the pid lives. The pid is in the id so two transfers of one machine never share an
+    red for a break or a copy that does not match, stopped for a refusal or a signal; C-26). A kill leaves the start:
+    `running_now` shows it for TRANSFER_HOURS hours and `sudo awb deploy` waits for it while the pid lives. The pid is in the id so two transfers of one machine never share an
     item and the deploy needs no second file. A board that is not there or not writable writes nothing."""
     eid = "%s@%d" % (name, os.getpid())
     try:
@@ -1191,6 +1136,11 @@ def _transfer(root: Path, name: str):
         outcome = "ok"
     except (Stopped, KeyboardInterrupt):
         outcome = "stopped"
+        raise
+    except Mismatch:
+        raise                                   # a transfer whose copy did not match: red, the owner hears of it
+    except WinlabError:
+        outcome = "stopped"                     # C-26: a refusal (a wrong WINPATH, an existing file) mails nothing
         raise
     finally:
         events.end("transfer", eid, outcome, project=project, create=False)
@@ -1261,7 +1211,7 @@ def _put_snapshot(root: Path, name: str, machine: dict, src: Path, winpath: str,
         if not final or final.get("size") != size or str(final.get("sha256", "")).lower() != sha:
             transport.run(file_remove_script(part), timeout=60)
             _unlink(rpath)
-            raise WinlabError("the SHA-256 of %s on %s does not match the file: the part was deleted, nothing kept"
+            raise Mismatch("the SHA-256 of %s on %s does not match the file: the part was deleted, nothing kept"
                               % (winpath, name))
         exit_code, _out, _err = transport.run(file_move_script(part, winpath, overwrite), timeout=60)
         if exit_code != 0:
@@ -1448,6 +1398,7 @@ def _publish(rpath: Path, rec: dict, folder: int, part: str, dst: Path, size: in
     # the record names the private name first: a get or a recheck after a kill (SIGKILL, no finally) finds the
     # file there and gives it its part name back (_reclaim, tcp-bytg ask 11)
     rec["staged"] = staged
+    rec["expected"] = expected      # the machine's SHA-256 is kept before the local hash: --recheck compares with it
     _write_json(rpath, rec)
     os.rename(part, staged, src_dir_fd=folder, dst_dir_fd=folder)
     back = True                                             # an unexpected failure gives the part back for a resume
@@ -1461,7 +1412,7 @@ def _publish(rpath: Path, rec: dict, folder: int, part: str, dst: Path, size: in
         if expected != sha:
             back = False
             _unlink(rpath)
-            raise WinlabError("%s: the part was deleted, nothing kept" % mismatch)
+            raise Mismatch("%s: the part was deleted, nothing kept" % mismatch)
         rec.update(sha256=sha)
         _write_json(rpath, rec)
         # Hard-link publication cannot replace a destination another writer created.
@@ -1552,7 +1503,7 @@ def recheck(winpath: str, file: str, machine: str | None = None, root: Path | No
             if have != rec["size"]:
                 raise WinlabError("the kept part of %s is %s, the get received %s: run the get again"
                                   % (rel, _size(have), _size(rec["size"])))
-            sha = _publish(rpath, rec, folder, part, dst, rec["size"], rec["sha256"],
+            sha = _publish(rpath, rec, folder, part, dst, rec["size"], _wanted(rec),
                            "the kept part of %s changed since the get" % rel)
     except WinlabError as err:
         log(root, name, "get %s from %s" % (rel, name), ["from %s" % winpath, "recheck failed: %s" % err])
@@ -1561,6 +1512,16 @@ def recheck(winpath: str, file: str, machine: str | None = None, root: Path | No
     path = log(root, name, "get %s from %s" % (rel, name), ["from %s" % winpath, "%s, sha256 %s, compared again "
                                                              "without a transfer" % (_size(rec["size"]), sha)])
     return {"machine": name, "size": rec["size"], "sha256": sha, "file": rel, "log": path.relative_to(root)}
+
+
+def _wanted(rec: dict) -> str | None:
+    """The SHA-256 a kept part is compared with: the one the get computed, else the machine's that the get stored
+    before its local hash (a get cut off while it hashed, C-02)."""
+    for key in ("sha256", "expected"):
+        value = rec.get(key)
+        if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value):
+            return value
+    return None
 
 
 def _kept(root: Path, winpath: str, rel: str, machine: str | None) -> tuple[str, Path, dict]:
@@ -1576,7 +1537,7 @@ def _kept(root: Path, winpath: str, rel: str, machine: str | None) -> tuple[str,
             continue
         if not winlab.NAME_RE.fullmatch(name) or _record_path(root, "get", name, winpath) != path:
             continue
-        if not isinstance(rec.get("sha256"), str) or type(rec.get("size")) is not int:
+        if type(rec.get("size")) is not int or _wanted(rec) is None:
             continue
         found.append((name, path, rec))
     if not found:

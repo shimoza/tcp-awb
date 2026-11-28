@@ -123,3 +123,32 @@ def test_bj3o_an_iam_project_the_platform_keeps_is_named_as_left_behind(session,
     assert [c["error"] for c in ended["failed"]] == [
         "the platform keeps an IAM project after delete: %s is left behind" % PROJECT_ID], ended
     assert [m for m, p in api.sent if m == "DELETE"] == ["DELETE"]
+
+
+def test_an_unrecorded_create_the_script_deleted_itself_ends_clean(session, api):
+    """C-04 (review 2026-11-28): a create whose answer has no known id key (an alarm_id) was recorded `unrecorded`
+    for good, even after the script deleted it; the run then stayed on the owner's list with a refused second end. A
+    delete below the recorded base path removes the record, and a second end of a run whose only leftover is
+    unrecorded is taken instead of refused."""
+    from awb import labruns
+
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    api.answers["alarms"] = (201, {"alarm_id": "al" + "1" * 20})
+    api.answers["topics"] = (201, {"topic_urn": "urn:smn:eu-de:" + "c" * 32 + ":lr-topic"})
+    lab_call(svc, uid, "POST", "ces", "/v2/{project_id}/alarms", run, body={"alarm_name": "lr-alarm"})
+    lab_call(svc, uid, "POST", "smn", "/v2/{project_id}/notifications/topics", run, body={"name": "lr-topic"})
+    gone = lab_call(svc, uid, "DELETE", "ces", "/v2/{project_id}/alarms/al" + "1" * 20, run)
+    assert gone["ok"], gone
+    ended = run_op(svc, uid, "end")
+    assert [c["name"] for c in ended["failed"]] == ["/v2/%s/notifications/topics" % P_DE], ended
+    again = run_op(svc, uid, "end")
+    assert again["ok"] and [c["error"] for c in again["failed"]] == ["not recorded"], again
+    p = svc.paths_fn()
+    assert [r["id"] for r in labruns.attention(p)] == [run]
+    run2 = run_op(svc, uid, "start")["run"]
+    lab_call(svc, uid, "POST", "ces", "/v2/{project_id}/alarms", run2, body={"alarm_name": "lr-alarm"})
+    lab_call(svc, uid, "DELETE", "ces", "/v2/{project_id}/alarms/al" + "1" * 20, run2)
+    clean = run_op(svc, uid, "end")
+    assert clean["ok"] and clean["failed"] == [], clean
+    assert run2 not in [r["id"] for r in labruns.attention(p)]

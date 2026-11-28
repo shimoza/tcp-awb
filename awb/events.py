@@ -301,10 +301,18 @@ def _pair(events: list[dict], now: dt.datetime) -> tuple[list[dict], list[dict]]
     return list(opened.values()), ended
 
 
+TRANSFER_HOURS = 6
+"""A winlab transfer start older than this with no end was killed (SIGKILL runs no finally): it is not running
+(C-26; the deploy holds for the same span, awb/deploy.py TRANSFER_HOURS)."""
+
+
 def running_now(events: list[dict], now: dt.datetime | None = None) -> list[dict]:
-    """The open items, oldest first: {kind, id, project, since, eta, overdue}; overdue when the ETA passed."""
+    """The open items, oldest first: {kind, id, project, since, eta, overdue}; overdue when the ETA passed. A
+    transfer start older than TRANSFER_HOURS hours is left out."""
     now = _now(now)
     opened, _ = _pair(events, now)
+    opened = [i for i in opened if not (i["kind"] == "transfer"
+                                        and now - _parse(i["since"]) > dt.timedelta(hours=TRANSFER_HOURS))]
     return [{"kind": i["kind"], "id": i["id"], "project": i["project"], "since": i["since"], "eta": i["eta"],
              "overdue": bool(i["eta"]) and _parse(i["eta"]) < now}
             for i in sorted(opened, key=lambda i: i["since"])][:RUNNING_MAX]

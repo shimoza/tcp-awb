@@ -258,3 +258,39 @@ def test_lo_an_ungranted_bucket_stays_refused_beside_a_grant(world):
     a = lo.lab_obs(w, "put", run, path, bucket="public-images")
     assert not a["ok"] and "only a bucket named after the project (%s-...)" % lo.PROJECT in a["error"], a
     assert labobs.load_jobs(w.svc.paths_fn()) == []
+
+
+def test_the_cap_is_refused_before_the_write(vault, monkeypatch):
+    """C-47 (review 2026-11-28): a grant past MAX_GRANTS was saved and from then `load` granted nothing at all. The
+    cap is refused before the write; a broken file is said by the list, not shown as "no bucket grant"; two grants
+    at once both land (one lock)."""
+    import threading
+
+    monkeypatch.setattr(bucketgrant, "MAX_GRANTS", 2)
+    give(vault, bucket="images-one")
+    give(vault, bucket="images-two")
+    with pytest.raises(bucketgrant.BucketGrantError, match="2 bucket grants is the most"):
+        give(vault, bucket="images-three")
+    assert [e["bucket"] for e in bucketgrant.load(vault)] == ["images-one", "images-two"]
+    monkeypatch.setattr(bucketgrant, "MAX_GRANTS", 200)
+    real_load = bucketgrant._load_for_write
+    gate = threading.Barrier(2, timeout=2)
+
+    def slow(p):
+        data = real_load(p)
+        try:
+            gate.wait()             # without the lock both read the same list here and one grant is lost
+        except threading.BrokenBarrierError:
+            pass
+        return data
+
+    monkeypatch.setattr(bucketgrant, "_load_for_write", slow)
+    threads = [threading.Thread(target=give, args=(vault,), kwargs={"bucket": b}) for b in ("images-a", "images-b")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert {"images-a", "images-b"} <= {e["bucket"] for e in bucketgrant.load(vault)}
+    bucketgrant.path(vault).write_text("[{\"tenant\": 1}]", encoding="utf-8")
+    assert bucketgrant.list_lines(vault) == ["%s is broken and grants nothing: fix or remove it first"
+                                             % bucketgrant.NAME]

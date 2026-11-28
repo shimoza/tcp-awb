@@ -654,6 +654,62 @@ def list_uploads(o: _Obs, bucket: str) -> list[tuple[str, str]]:
     return out
 
 
+def list_objects(o: _Obs, bucket: str) -> list[str]:
+    """The keys of every object of the bucket, at most 20 pages of 1000 (C-29)."""
+    from awb import obs
+
+    out, query = [], {}
+    for _ in range(20):
+        status, _h, raw = o.small("GET", "/" + bucket, query)
+        if status == 404:
+            return out
+        root = _xml(raw)
+        if status != 200 or root is None:
+            raise _Failed("the objects of the bucket cannot be listed: HTTP %d %s" % (status, _code(raw)))
+        last = ""
+        for el in root:
+            if obs.xml_local(el.tag) == "Contents":
+                key = _field(el, "Key")
+                if key:
+                    out.append(key)
+                    last = key
+        if _field(root, "IsTruncated").lower() != "true":
+            return out
+        marker = _field(root, "NextMarker") or last
+        if not marker:
+            return out
+        query = {"marker": marker}
+    return out
+
+
+def empty_kept(svc, row: dict, alias: str, calls: list[dict]) -> None:
+    """C-29: `awb lab kept drop` deletes every object of the kept buckets of `row` first, also those the run did not
+    record (the files a server wrote into the bucket): a bucket delete answers 409 BucketNotEmpty while one is
+    there. A listing that fails leaves the bucket as it is; the delete then says it is not empty."""
+    from awb.tcp import keys, labadmin
+
+    for c in row.get("created", []):
+        d = c.get("delete") or {}
+        if c.get("label") != "obs bucket" or d.get("service") != "obs" or c.get("state") == "removed":
+            continue
+        bucket = str(d.get("path") or "").strip("/")
+        if not _BUCKET_RE.match(bucket):
+            continue
+        o = _Obs(svc, {"tenant": alias, "region": d.get("region") or labadmin._regions(svc, alias)[0],
+                       "project": row.get("project")})
+        try:
+            found = list_objects(o, bucket)
+        except (_Failed, keys.KeysError, labadmin.LabAdminError):
+            continue
+        for key in found:
+            try:
+                status, _h, _r = o.small("DELETE", "/%s/%s" % (bucket, key))
+            except (keys.KeysError, labadmin.LabAdminError):
+                status = 0
+            calls.append({"method": "DELETE", "service": "obs", "path": "/%s/<object>" % bucket,
+                          "status": status, "label": "obs object"})
+
+
 # --------------------------------------------------------------------------- the job thread
 
 

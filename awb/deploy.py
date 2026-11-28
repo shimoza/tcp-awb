@@ -2987,6 +2987,9 @@ def root_deploy(opts: Options, host: Host) -> int:
         board = deploy_board(caller)
         try:
             run.wait_build()
+            if opts.wait_build:
+                # C-11: the wait may last up to an hour; a transfer that started meanwhile holds the deploy too
+                transfer_hold(board, host, opts.force)
             run.start_journal()
             if board is not None:
                 events.start("deploy", short(run.target), history=True, board=board, create=False)
