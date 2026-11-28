@@ -31849,8 +31849,15 @@
    "name": "a web lookup sent by awb dev ask is still taken",
    "run": ".venv/bin/pytest tests/test_ask_split_rules.py",
    "status": "passing"
+  },
+  {
+   "id": "C424-obs-record-replaced-1128",
+   "phase": "lab",
+   "name": "C-424: a lab OBS job record replaced by the worker while status reads it is read again (two links stay refused) and a job that ended after the status snapshot keeps its end state",
+   "run": ".venv/bin/pytest tests/test_bytg_obs_record_replaced.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4550,
+ "total_tests": 4551,
  "checked": "2026-11-22"
 }
