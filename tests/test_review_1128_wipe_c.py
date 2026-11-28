@@ -65,8 +65,8 @@ def test_a_registered_form_after_an_escaped_quote_or_as_a_bare_word_becomes_its_
 
 
 @pytest.mark.parametrize("name,src", [
-    ("b.sh", 'echo \\"start\\"\necho "Kontakt Herr %s heute"\n'),
-    ("b.ps1", 'Write-Host `"start`"\n$x = "Kontakt Herr %s heute"\n'),
+    ("b.sh", 'echo \\"start\\"\necho "Kontakt ist Herr %s heute"\n'),
+    ("b.ps1", 'Write-Host `"start`"\n$x = "Kontakt ist Herr %s heute"\n'),
     ("b.sql", "INSERT INTO t VALUES (1, 'it\\'s ok', 'Kontakt: Herr %s prueft das Angebot');\n"),
 ])
 def test_an_escaped_quote_outside_a_string_no_longer_flips_literal_and_code(home, name, src):
@@ -105,7 +105,7 @@ def test_a_crlf_powershell_file_with_a_learned_word_in_an_identifier_arrives(hom
 def test_a_german_mail_with_an_english_attachment_passes_its_final_check(home):
     run_words = " ".join(fx.MEETING_LASTS[2:4])      # a capitalised run with no first name of the list
     de = ("Hallo zusammen, wir haben die Unterlagen für das Projekt geprüft und die Ergebnisse sind gut. "
-          "Die Abteilung %s hat die Planung der Migration mit dem Team und der IT besprochen. Es ist nicht klar, "
+          "Auch die Abteilung %s hat die Planung der Migration mit dem Team und der IT besprochen. Es ist nicht klar, "
           "ob wir das bis Freitag schaffen, aber wir sind auf einem guten Weg und es gibt noch Zeit für die Tests."
           % run_words)
     en = " ".join(["The migration plan covers the network, the storage and the compute layer of the platform "
@@ -132,8 +132,8 @@ def test_an_english_part_is_still_read_as_english_by_the_final_check():
 
 def test_a_short_surname_in_capitals_after_a_title_and_a_hyphenated_account_are_wiped():
     caps = fx.MEETING_LASTS[1].upper()
-    texts = ("Die Freigabe erteilt Frau %s am Montag.\n" % caps,
-             "Der Code liegt unter github.com/%s-dev/infra auf dem Server.\n" % fx.CODE_HOST_ACCOUNT,
+    texts = ("Heute erteilt Frau %s die Freigabe.\n" % caps,
+             "Wir legen den Code unter github.com/%s-dev/infra ab.\n" % fx.CODE_HOST_ACCOUNT,
              "Dann ssh %s-ops@build01 und neu starten.\n" % fx.MEETING_LASTS[0].lower())
     assert _collect(*texts) == [[caps], [fx.CODE_HOST_ACCOUNT + "-dev"], [fx.MEETING_LASTS[0].lower() + "-ops"]]
 
@@ -192,11 +192,11 @@ def _changes(data: bytes) -> list[tuple[str, str, str]]:
 
 
 def test_an_anchor_never_starts_inside_a_word():
-    before = "Der Kunde Herr %s hat das Angebot heute geprüft und " % SURNAME
+    before = "zuständig beim Kunden ist Herr %s, er hat das Angebot heute geprüft und " % SURNAME
     assert before[-40 - 1].isalpha() and before[-40].isalpha(), "the 40-character cut lands inside the surname"
     (kind, text, anchor), = _changes(_docx([("run", before), ("ins", "freigegeben")]))
     assert (kind, text) == ("insertion", "freigegeben")
-    assert before.endswith(anchor) and anchor.startswith("hat das Angebot")
+    assert before.endswith(anchor) and anchor.startswith("er hat das Angebot")
     assert not any(SURNAME[i:] in anchor for i in range(1, len(SURNAME) - 1))
 
 
@@ -208,12 +208,12 @@ def test_an_anchor_that_starts_on_a_word_boundary_keeps_its_forty_characters():
 
 
 def test_a_deletion_inside_an_insertion_and_a_move_are_listed():
-    changes = _changes(_docx([("run", "Die Lieferung ist geplant "), ("ins-del", "für Montag|und Dienstag"),
+    changes = _changes(_docx([("run", "Geplant ist die Lieferung "), ("ins-del", "für Montag|und Dienstag"),
                               ("run", " wie vereinbart, "), ("moveFrom", "per Post"), ("moveTo", "per Kurier"),
                               ("run", " zum Lager.")]))
     assert [(k, t) for k, t, _ in changes] == [("insertion", "für Montag"), ("deletion", "und Dienstag"),
                                                ("moved away", "per Post"), ("moved here", "per Kurier")]
-    assert changes[1][2].endswith("geplant für Montag")
+    assert changes[1][2].endswith("Lieferung für Montag")
     assert changes[3][2].endswith("wie vereinbart, "), "the source of a move is no part of the anchor"
 
 
@@ -228,7 +228,7 @@ def test_frau_klein_at_the_end_of_a_sentence_still_goes():
 def test_an_adjective_before_a_dot_and_an_abbreviation_stay():
     word = fx.WORD_SURNAME
     assert _collect("Frau %s hat das Angebot geprüft.\n" % word,
-                    "Der Wert ist zu %s. Die Max. Output TPM bleibt, Min. Laufzeit auch.\n" % word.lower()) == [[word], []]
+                    "Wert ist zu %s. Es bleibt die Max. Output TPM und die Min. Laufzeit.\n" % word.lower()) == [[word], []]
 
 
 # --------------------------------------------------------------------------- C-38: a short learned form after \n
@@ -245,7 +245,7 @@ def test_a_short_learned_surname_after_a_written_line_break_is_wiped():
 def test_a_short_learned_surname_inside_a_word_stays():
     short = fx.MEETING_LASTS[1]
     found = _collect("Frau %s hat das Angebot geprüft.\n" % short,
-                     "Die Werte a%sx und %sq bleiben, \\x%s auch.\n" % (short.lower(), short.lower(), short.lower()))
+                     "Es bleiben die Werte a%sx und %sq, \\x%s auch.\n" % (short.lower(), short.lower(), short.lower()))
     assert found == [[short], []]
 
 
@@ -276,7 +276,7 @@ def test_a_windows_account_in_login_context_still_goes():
 def test_a_first_name_after_a_slash_is_wiped():
     first = fx.HOST_FIRST
     assert _collect("Bitte bis morgen an support/%s schicken.\n" % first) == [[first]]
-    assert _collect("Den Bericht bitte an team/%s weiterleiten.\n" % fx.MEETING_FIRSTS[3]) == [[fx.MEETING_FIRSTS[3]]]
+    assert _collect("Bitte den Bericht an team/%s weiterleiten.\n" % fx.MEETING_FIRSTS[3]) == [[fx.MEETING_FIRSTS[3]]]
 
 
 def test_a_pair_of_words_with_a_slash_stays():
