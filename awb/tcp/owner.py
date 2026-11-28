@@ -188,6 +188,28 @@ def intake(p: config.Paths) -> list[dict]:
             for code, v in sorted(read_counts(p).items())]
 
 
+def imports(p: config.Paths) -> dict:
+    """Per customer code of the intake rows the first lines of `awb import CODE --redo-list` (console gap 8); a
+    customer without an import that wrote copies is left out."""
+    from awb.tcp import ownerextra
+
+    out = {}
+    for code in sorted(read_counts(p)):
+        rows = ownerextra.imports_of(p, code)
+        if rows:
+            out[code] = rows
+    return out
+
+
+def career_feed(p: config.Paths) -> dict:
+    from awb.tcp import ownerextra
+
+    try:
+        return ownerextra.career_feed(p)
+    except Exception:
+        return {"date": None, "records": None, "late": False}
+
+
 DECISIONS_EVERY = 15 * 60
 """Seconds between two rebuilds of the decisions: the list runs the name check on every owner item of every project,
 and a rebuild each minute (the timer) used up the owner's name check budget (2026-11-14, a write took 92 s)."""
@@ -248,6 +270,77 @@ def _lists(p: config.Paths, path: Path | None = None) -> tuple[list, dict, int]:
     return nowhealth.ask_rows(p, screen), nowhealth.queue_rows(screen), int(now)
 
 
+def _desk_asks(p: config.Paths, path: Path | None, built: int) -> list[dict]:
+    """The open desk asks (console gap 3): the list of the status file while its lists are the ones `_lists` just
+    reused (the same `lists_built`), else built new with the same screen."""
+    from awb.status_shape import validate_lists
+    from awb.tcp.web import nowhealth
+
+    if path is not None:
+        try:
+            with ownerwait._regular_file(path) as stream:
+                raw = stream.read(1024 * 1024 + 1)
+            old = json.loads(raw) if len(raw) <= 1024 * 1024 else None
+            validate_lists(old)
+            if old.get("lists_built") == built and "desk_asks" in old:
+                return old["desk_asks"]
+        except (OSError, ValueError, AttributeError, TypeError, RecursionError, StatusError):
+            pass
+    try:
+        return nowhealth.ask_rows(p, summary_screen(), "desk")
+    except Exception:
+        return []
+
+
+EGRESS_FOLDER: Path | None = None
+"""The folder of the owner's egress grants; None is ~/.config/awb of the owner (the tests set another)."""
+EXTRA_KEYS = ("grants", "kept", "lab_runs")
+
+
+def _extras(p: config.Paths, path: Path | None, built: int) -> dict:
+    """`grants`, `kept` and `lab_runs` of the status (console gaps 6 and 9, awb/tcp/ownerextra.py): the ones of
+    the status file while its lists are the ones `_lists` just reused (the same `lists_built`), else read new. A
+    reader that fails gives an empty list and never stops the status; grants that cannot be read say so."""
+    from awb.status_shape import validate_extras
+    from awb.tcp import ownerextra
+
+    if path is not None:
+        try:
+            with ownerwait._regular_file(path) as stream:
+                raw = stream.read(1024 * 1024 + 1)
+            old = json.loads(raw) if len(raw) <= 1024 * 1024 else None
+            validate_extras(old)
+            if old.get("lists_built") == built and all(k in old for k in EXTRA_KEYS):
+                return {k: old[k] for k in EXTRA_KEYS}
+        except (OSError, ValueError, AttributeError, TypeError, RecursionError, StatusError):
+            pass
+    try:
+        grants = ownerextra.grants(p, summary_screen(), EGRESS_FOLDER)
+    except Exception:
+        grants = {"readable": False, "bucket": [], "egress": []}
+    try:
+        kept = ownerextra.kept(p)
+    except Exception:
+        kept = []
+    try:
+        runs = ownerextra.lab_runs(p, kept)
+    except Exception:
+        runs = []
+    return {"grants": grants, "kept": kept, "lab_runs": runs}
+
+
+def write_holds(p: config.Paths, status: dict) -> bool:
+    """The summary for the project pages (`<shared>/owner-waits/holds.json`) from the grants, the kept buckets and
+    the open runs of STATUS; False when it could not be written. Never raises."""
+    from awb.tcp import ownerextra
+
+    try:
+        return ownerextra.write_holds(p, ownerextra.holds(status.get("grants", {}), status.get("kept", []),
+                                                          status.get("lab_runs", [])))
+    except Exception:
+        return False
+
+
 REUSE: Path | None = None
 """The file `--write` writes, set by main for the run: its decisions are reused while fresh. None for every other
 caller, which always builds a new list (and never reads the host's status file)."""
@@ -259,8 +352,22 @@ def collect(p: config.Paths | None = None) -> dict:
     asks, queue, lists_built = _lists(p, REUSE)
     return {"version": 1, "written": now_text(), **daemons(), "deployed": deployed(), "page": page(),
             "ui_runs": ui_runs(screen=summary_screen()), "intake": intake(p), "decisions": decisions,
-            "decisions_built": built, "dev_asks": asks, "queue": queue, "lists_built": lists_built,
-            "running": events.running_rows(p), "ended": events.ended_rows(p)}
+            "decisions_built": built, "dev_asks": asks, "desk_asks": _desk_asks(p, REUSE, lists_built), "queue": queue,
+            "lists_built": lists_built,
+            "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
+            "imports": imports(p), **_extras(p, REUSE, lists_built),
+            "winlab_sent": winlab_sent()}
+
+
+def winlab_sent() -> dict:
+    """What went out to the lab machines, for the owner page: the answer of the lab broker (awb.winlab.sent), or no
+    rows and readable false when it does not answer; and the egress rule of every machine as the last open or
+    close saw it (awb.winlab.egress_rows)."""
+    from awb import winlab
+
+    answer = winlab.sent()
+    return {"readable": answer is not None, **(answer or {"rows": [], "refused": []}),
+            "rules": winlab.egress_rows()}
 
 
 # --------------------------------------------------------------------------- the push of the minute timer (Q-0014)
@@ -403,10 +510,38 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--record", action="store_true",
                    help="record the items in the wait history and print one line (the owner's hourly timer)")
     s.add_argument("--out", help=argparse.SUPPRESS)
+    s = sub.add_parser("answer", help="his answer to owner items by their handles (q7m4-417, printed by owner status): "
+                                      "one note with his word per item into its project, shown at its next prompt; "
+                                      "the desk runs it as the work user on his dictated word")
+    s.add_argument("handles", nargs="+", metavar="HANDLE", help="the four signs of the project code and the digits "
+                                                                "owner status prints after it, q7m4-417")
+    s.add_argument("--default", action="store_true", help="take the Default: of each item")
+    last = sub.add_parser("last", help="the last owner commands a session handed him (import, start, images "
+                                       "release, register keep, tenant bucket-grant), newest first: time, command, "
+                                       "project code, exit code and counts, so nothing is pasted back")
+    last.add_argument("code", nargs="?", default=None, metavar="CODE", help="only the runs of this project")
+    last.add_argument("-n", type=int, default=10, metavar="N", help="how many runs (default 10)")
+    s.add_argument("--word", metavar="TEXT", help="his words for one item")
     try:
         a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else 2
+    if a.cmd == "last":
+        from awb import ownerrun
+
+        return ownerrun.main_last(a.code, max(1, min(a.n, 200)))
+    if a.cmd == "answer":
+        from awb import owneranswer
+
+        try:
+            print("\n".join(owneranswer.answer(config.paths(), a.handles, a.word, a.default)))
+            return 0
+        except owneranswer.AnswerError as exc:
+            print("awb owner answer: %s" % exc, file=sys.stderr)
+            return 2
+        except OSError as exc:
+            print("awb owner answer: %s (operating system error)" % type(exc).__name__, file=sys.stderr)
+            return 2
     if config.is_work_user():
         print("awb owner: the work user has no owner status", file=sys.stderr)
         return 2
@@ -435,13 +570,14 @@ def main(argv: list[str] | None = None) -> int:
             from awb import buildbudget
 
             print("\n".join(events.status_lines(events.folder()) + [buildbudget.host_line(), ""]
-                            + ownerwait.render(items, parked, ownerwait.notes())))
+                            + ownerwait.render(items, parked, ownerwait.notes_for(view))))
             return 0
         global REUSE
         REUSE = (Path(a.out) if a.out else STATUS) if a.write else None
         status = collect()
         if a.write and not a.out:
             push_tick(status)
+            write_holds(config.paths(), status)
         if a.write:
             result = write(status, Path(a.out) if a.out else STATUS)
             print("written: %d runs, %d customers, name check %s" % (len(status["ui_runs"]), len(status["intake"]),

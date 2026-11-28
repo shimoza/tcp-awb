@@ -148,7 +148,9 @@ def test_the_outcome_of_a_build_state():
         "ok", "ok", "red", "red", "red", "red", "stopped", "needs-you", "needs-you", None, None, None, None]
 
 
-def test_the_owner_lines_show_running_now_first_and_mark_red(board):
+def test_the_owner_lines_show_running_now_first_and_mark_red_in_german_time(board):
+    """Replaces test_the_owner_lines_show_running_now_first_and_mark_red (item 4 of the UX review of 2026-11-28):
+    the same lines, every time in German time with its zone and not in the time of the host."""
     events.start("check", "C-301", board=board, now=at(0), eta=at(40))
     events.start("task", "B-012", project=PROJECT, board=board, now=at(1))
     events.end("task", "B-012", "red", board=board, now=at(20))
@@ -157,7 +159,7 @@ def test_the_owner_lines_show_running_now_first_and_mark_red(board):
     events.start("ask", "2026-11-19-%s-1" % PROJECT, project=PROJECT, board=board, now=at(-60 * 30))
     events.end("ask", "2026-11-19-%s-1" % PROJECT, "ok", board=board, now=at(-60 * 26))
     lines = events.status_lines(board, at(50))
-    hm = lambda m: at(m).astimezone().strftime("%H:%M")   # noqa: E731
+    hm = lambda m: "%02d:%02d MEZ" % divmod(10 * 60 + m, 60)   # noqa: E731  (T0 is 09:00 UTC, 10:00 MEZ)
     assert lines == [
         "Running now",
         "  check C-301 since %s, ETA %s (overdue)" % (hm(0), hm(40)),

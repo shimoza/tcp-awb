@@ -33,6 +33,14 @@ rules/first-names.txt, rules/common-words.txt (plain English words: no candidate
 rules/sentence-openers.txt and the section intake-seed of rules/allowed-terms.txt. A missing list gives fewer
 exemptions, never more: more is wiped, nothing passes that would not pass with the list.
 
+A German compound noun is no name where a rule reads a name from its place or its capitals alone (`_noun_compound`,
+`_noun_value`, `_NOUN_RULES`; wipe-learn 2026-11-28): Lieferantenportal under Name:, ## Mengenübersicht,
+Lagerleitstand, Schichtführung around a comma. Its parts are words of rules/known-words-de.txt and of its section
+compound-parts (parts that are no safe word alone: Zoll, Platz, leit), its last part is no part of a surname or a
+place name (Kundenberg, Lagerhausen) and a place-name opener (Nord, Ober, Neu) never opens it. A title, a
+salutation, a sign-off, a mail header, a legal form, an initial, a login and a host name are not judged by it. Every
+candidate a check keeps as written is remembered with its reason and without its value (`WipeState.spared`).
+
 The rules of the first release (the legal form, the company label, the mail local part, First von Last, the run, Last
 First, the title, the initial, the spaced heading) live here too; `unknown_candidates` with `rules` runs them alone,
 the way the goal check of `awb spawn` does. The reference for every rule of wipe mode is the prototype of the red team

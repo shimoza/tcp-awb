@@ -83,7 +83,7 @@ checks: the unit ended by itself, the client ended well, the first or the last l
 still passing and the block's `check` on a `git archive` export, as `awb-build` on loopback only. When the whole
 suite has failures, the failed nodes alone run once more in the same suite unit; when they pass the check passes
 with a line `flaky: NODE...` in `checks.log` and `result.md`; a node flaky a second time in seven days adds a line
-to `build/queue/FLAKY.md` for you. The baseline, the block's `check` and the hollow-test check never rerun. Green moves `main`
+to `build/queue/FLAKY.md` for you. The baseline, the block's `check` and the hollow-test check never rerun. The whole suite runs as one pytest per test file, eight at a time; before them the bytecode of the interpreter and the export is compiled once into a folder beside the tree (never inside it) and every pytest reads it, then the files with a process pool run alone one by one and the wall-clock tests of every file run alone in one pytest. The runner holds `/tmp/awb-pytest.lock` while a suite unit runs, so a session that runs its tests under `flock /tmp/awb-pytest.lock` waits for the suite instead of slowing it (the runner waits 20 minutes at most for a session's lock, then runs all the same). Green moves `main`
 in `main.git` (a rebase first when `main` moved), pushes it to GitHub after the exit gate with the register over the whole range (names, secrets, keys, tokens, home
 paths and your blocklist; an id is no finding) and ends
 `done`. Otherwise the run is `hung`, `red: <reason>`, `asked`, `stopped: <subtype>`, `stale` or `held: <reason>`,

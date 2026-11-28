@@ -8,6 +8,8 @@
 # It removes what setup.ps1 made, each step checks its own result and stops with one line naming the step:
 #   - the scheduled task awb-winlab-tunnel and its ssh process
 #   - the scheduled tasks of the jobs a project session started (task folder \awb-winlab\, WL part 3)
+#   - the firewall rule awb-winlab-egress (no internet for the lab account) and the audit setting for firewall rule
+#     changes as it was before setup
 #   - the sshd service (the OpenSSH server when setup installed it; else the sshd_config and start type from before)
 #   - the keys: administrators_authorized_keys (or the one from before), the host key setup made, the tunnel key and
 #     known_hosts
@@ -21,6 +23,9 @@ $ErrorActionPreference = 'Stop'
 $Machine = '@@MACHINE@@'
 $TaskName = 'awb-winlab-tunnel'
 $JobTaskPath = '\awb-winlab\'
+$EgressRule = 'awb-winlab-egress'
+$AuditGuid = ('{0CCE9232' + '-69AE-11D9-BED3-' + '505054503030}')
+$AuditPol = Join-Path $env:WINDIR 'System32\auditpol.exe'
 
 $SshDir = Join-Path $env:ProgramData 'ssh'
 $Dir = Join-Path $env:ProgramData 'awb-winlab'
@@ -117,6 +122,8 @@ $HostKeyMade = (Get-State 'host_key_before') -eq 'false'
 $StartBefore = Get-State 'sshd_start_before'
 $ConfigBefore = Join-Path $Dir 'sshd_config.before'
 $KeysBefore = Join-Path $Dir 'administrators_authorized_keys.before'
+$AuditBefore = Get-State 'audit_before'
+$EgressSet = Get-State 'egress_set'
 
 Step 'state' {
     if ($StateMachine -and $StateMachine -ne $Machine) {
@@ -147,6 +154,18 @@ Step 'job-tasks' {
     try { $service.GetFolder('\').DeleteFolder($JobTaskPath.Trim('\'), 0) } catch { }
 } {
     @(Get-ScheduledTask -TaskPath $JobTaskPath -ErrorAction SilentlyContinue).Count -eq 0
+}
+
+# F5 variant C1: the block rule of the lab account goes, and the success audit of firewall rule changes goes back to
+# what it was when setup first ran (only when setup turned it on).
+Step 'lab-egress' {
+    Get-NetFirewallRule -Name $EgressRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    if ($EgressSet -and $AuditBefore -match '^[0-3]$' -and (([int]$AuditBefore) -band 1) -eq 0) {
+        & $AuditPol '/set' ('/subcategory:' + $AuditGuid) '/success:disable' | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'auditpol could not put the audit setting of firewall rule changes back' }
+    }
+} {
+    -not (Get-NetFirewallRule -Name $EgressRule -ErrorAction SilentlyContinue)
 }
 
 Step 'account-processes' {

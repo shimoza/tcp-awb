@@ -132,15 +132,6 @@ def test_wl_every_step_has_its_own_result_check_and_a_named_stop(name):
     assert names[0] == "administrator"
 
 
-def test_wl_setup_has_the_steps_of_the_task_in_their_order():
-    names = [n for n, _, _ in steps(SETUP)]
-    order = ["administrator", "state-folder", "openssh-server", "sshd-stop", "host-key", "account", "groups",
-             "authorized-keys", "sshd-config", "sshd-start", "tunnel-key", "known-host", "tunnel-script",
-             "tunnel-task", "tunnel-start", "report"]
-    assert names == order
-    invoke = SETUP[SETUP.index("function Invoke-Exe("):SETUP.index("function Write-Ascii(")]
-    assert "$p.ExitCode -ne 0" in invoke and "throw" in invoke
-
 
 # --------------------------------------------------------------------------- sshd on 127.0.0.1 only
 

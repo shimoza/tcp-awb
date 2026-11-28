@@ -166,6 +166,7 @@ class IntakeResult:
     unsealed: int = 0; wiped: Counter        # token word (person, company, place, name) -> replacements
     held: list[str]                          # file ids the final check withheld; their originals stay
     pictures: int = 0; reviewed: int = 0; candidates: int = 0
+    kept: Counter                            # reason -> candidates and numbers the checks kept as written
     blocked -> False                         # a property: wipe mode never blocks
 
 def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = False, edit=None, confirm=None,
@@ -209,11 +210,16 @@ Steps, in this order (wipe mode, T4 of 2026-10-08):
 7. Originals: moved (not copied) to `<vault>/originals/<CUST>/<file id><original suffix>`, only after step 6 passed
    (not with `redo`: they are in the vault already). Pictures held (`awb images`).
 8. Reports. Public (`<shared>/outbox/<CUST>/intake-report.md`): date, customer code, per file id: kind, state,
-   counts per class replaced, notes; totals; per token class the rules that fired and how often; never a value. It
+   counts per class replaced, notes; totals; per token class the rules that fired and how often; Decisions (code or
+   token, class, reason, count, file ids; `report.decisions`, at most `MAX_DECISIONS` rows; `Hit.reason` is set by
+   `engine._reason`: the rule of a guessed name, a form of the register, the pattern of structured data); Kept as
+   written (reason, rule, candidates; `report.kept_rows` over `Run.spared` and `Run.numbers_kept`); never a value. It
    is checked against the registered forms and the structured patterns only. Private (`<vault>/reports/<CUST>/
    <date>-<time>.md`, mode 600): original names, metadata, Replacements (registered and structured), Wiped (value,
    class, token, rule, count, positions), Learned forms (form, class, from which value), Candidates only for the
-   stop of `--review`, dropped items and the reason.
+   stop of `--review`, dropped items and the reason, Kept as written (counts only).
+   `intake.kept_counts(rec)` and `intake.kept_text(counts)` give the line `kept as written:` of `awb import`;
+   `patterns.labelled_numbers(text)` counts the phone-shaped numbers a number label keeps.
 
 `unknown_candidates(text, known, rules=wipe._ALL_RULES, keep=())` runs the rules of the first release (the goal
 check of `awb spawn` passes `STRONG_RULES`); `rules=None` gives the values of `_collect(text, known, state=None) ->
@@ -1350,6 +1356,9 @@ never a value), as is a gate that cannot run. The root path imports neither
   The lists: `rules/known-words.txt`, `rules/known-phrases.txt` (counts, read from two files on), `known-words-de.txt`,
   `known-words-ru.txt`, `first-names.txt`, `source-platforms.txt`, `standards.txt`, the section german-function of
   `sentence-openers.txt`, the section intake-seed of `allowed-terms.txt` (`_list(name, section, single)`).
+  `_noun_compound(word)`, `_noun_value(value)` and `_NOUN_RULES` (a German compound noun of known parts is no name
+  for the rules that read a name from its place; the section compound-parts of `known-words-de.txt`), `WipeState.spared`
+  ((digest, rule) -> (reason of `SPARED_REASONS`, rule in words), no value).
 - `intake._Engine`: `wipe` (a `WipeState`), `keep` (a property over `wipe.keep`), `spans(text, candidates=True)`,
   `final_hits(text, candidates=True)`, `second_hits(text, learned=True)`, `leaks(text, candidates=True)`,
   `learned_forms() -> [(form, class, from)]`; `report.Hit.rule`, `report.Run.stopped|reviewed|learned`,

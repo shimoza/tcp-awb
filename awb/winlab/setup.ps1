@@ -10,6 +10,15 @@
 #   - creates the local account @@ACCOUNT@@ (Administrators, Hyper-V Administrators) with a random password nobody
 #     keeps; the Workbench host logs on with its key only
 #   - writes the host's public key to %ProgramData%\ssh\administrators_authorized_keys
+#   - takes the internet from the account @@ACCOUNT@@ alone (finding F5, variant C1): one outbound block rule of
+#     Windows Defender Firewall named awb-winlab-egress on the SID of that account, all profiles, every remote
+#     address, no allow exception. Your own account, the tunnel (SYSTEM), sshd, Windows Update and the lab VMs keep
+#     their network. A file a lab session needs from the internet comes through the Workbench host (awb lab obs fetch,
+#     then awb winlab put); a file behind a login is your own download. The step also turns on the success audit of
+#     firewall rule changes (events 4946 to 4948 and 4950), so the host sees at the next window when the rule was
+#     touched, and it proves the rule with a task that runs as the account and must not reach the internet.
+#     The rule is a latch, not a wall: the account is an administrator and can delete it. A lab machine that may
+#     hold customer data needs the lab work inside a guest VM without a network instead.
 #   - generates this laptop's own tunnel key and a visible scheduled task awb-winlab-tunnel that starts at boot and
 #     holds one outgoing SSH connection to @@TUNNEL@@ forwarding 127.0.0.1:@@PORT@@ there to 127.0.0.1:22 here,
 #     started again 30 seconds after it ends
@@ -28,6 +37,11 @@ $KnownHostLine = '@@KNOWN_HOST@@'
 $Tunnel = '@@TUNNEL@@'
 $TunnelUser = '@@TUNNEL_USER@@'
 $TaskName = 'awb-winlab-tunnel'
+$EgressRule = 'awb-winlab-egress'
+$AuditGuid = ('{0CCE9232' + '-69AE-11D9-BED3-' + '505054503030}')
+$AuditPol = Join-Path $env:WINDIR 'System32\auditpol.exe'
+$ProofTask = 'awb-winlab-egress-proof'
+$JobTaskPath = '\awb-winlab\'
 
 $OpenSsh = Join-Path $env:WINDIR 'System32\OpenSSH'
 $SshDir = Join-Path $env:ProgramData 'ssh'
@@ -42,6 +56,8 @@ $TunnelScript = Join-Path $Dir 'tunnel.ps1'
 $AdminsSid = 'S-1-5-32-544'
 $HyperVAdminsSid = 'S-1-5-32-578'
 $SystemSid = 'S-1-5-18'
+$ProofFile = Join-Path $Dir 'egress-proof.txt'
+$AuditFile = Join-Path $Dir 'audit.csv'
 
 
 # ------------------------------------------------------------------------------------------------- helpers
@@ -150,6 +166,47 @@ function Test-GroupMember([string]$GroupSid, [string]$UserSid) {
     foreach ($m in @((Get-GroupAdsi $GroupSid).psbase.Invoke('Members'))) {
         $bytes = $m.GetType().InvokeMember('objectSid', 'GetProperty', $null, $m, $null)
         if ((New-Object System.Security.Principal.SecurityIdentifier($bytes, 0)).Value -eq $UserSid) { return $true }
+    }
+    return $false
+}
+
+# The SDDL of a firewall rule that applies to the lab account alone.
+function Get-EgressSddl {
+    return ('D:(A;;CC;;;' + (Get-LabUser).SID.Value + ')')
+}
+
+# The rule awb-winlab-egress is there, enabled, blocks outbound traffic in every profile to every remote address and
+# applies to exactly the lab account.
+function Test-EgressRule {
+    $rule = Get-NetFirewallRule -Name $EgressRule -ErrorAction SilentlyContinue
+    if (-not $rule) { return $false }
+    $user = [string]($rule | Get-NetFirewallSecurityFilter).LocalUser
+    $remote = (@(($rule | Get-NetFirewallAddressFilter).RemoteAddress) -join ',')
+    return ([string]$rule.Enabled -eq 'True' -and [string]$rule.Direction -eq 'Outbound' -and [string]$rule.Action -eq 'Block' -and
+            [string]$rule.Profile -eq 'Any' -and $user -eq (Get-EgressSddl) -and $remote -eq 'Any')
+}
+
+# The audit setting of the subcategory "MPSSVC Rule-Level Policy Change" as a number (0 none, 1 success, 2 failure,
+# 3 both), read from a backup of the audit policy by its GUID: its name and its words are translated on a German
+# Windows, the number is not.
+function Get-AuditValue {
+    Invoke-Exe $AuditPol ('/backup /file:"{0}"' -f $AuditFile) | Out-Null
+    $row = @(Get-Content -LiteralPath $AuditFile | Where-Object { $_ -like ('*' + $AuditGuid + '*') }) | Select-Object -First 1
+    Remove-Item -LiteralPath $AuditFile -Force
+    if (-not $row) { return '0' }
+    $value = ($row.Split(',')[-1]).Trim()
+    if ($value -notmatch '^[0-3]$') { throw 'the audit policy backup has no setting value for the firewall rule changes' }
+    return $value
+}
+
+# A TCP connection to port 443 of a public address opens within four seconds.
+function Test-Internet {
+    foreach ($address in @('1.1.1.1', '8.8.8.8')) {
+        $client = New-Object System.Net.Sockets.TcpClient
+        try {
+            $wait = $client.BeginConnect($address, 443, $null, $null)
+            if ($wait.AsyncWaitHandle.WaitOne(4000) -and $client.Connected) { return $true }
+        } catch { } finally { $client.Close() }
     }
     return $false
 }
@@ -263,6 +320,32 @@ Step 'groups' {
     (Test-GroupMember $AdminsSid $sid) -and (Test-GroupMember $HyperVAdminsSid $sid)
 }
 
+# F5 variant C1: the lab account gets no internet. A firewall that is switched off makes the rule empty words.
+Step 'firewall-on' {
+    $off = @(Get-NetFirewallProfile -Name Domain, Private, Public | Where-Object { [string]$_.Enabled -ne 'True' } | ForEach-Object { $_.Name })
+    if ($off.Count) { throw ('Windows Defender Firewall is off for the profile {0}: turn it on, the block rule of the lab account needs it' -f ($off -join ', ')) }
+} {
+    @(Get-NetFirewallProfile -Name Domain, Private, Public | Where-Object { [string]$_.Enabled -ne 'True' }).Count -eq 0
+}
+
+Step 'lab-egress-rule' {
+    if (-not (Test-EgressRule)) {
+        Get-NetFirewallRule -Name $EgressRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        New-NetFirewallRule -Name $EgressRule -DisplayName 'awb-winlab: no internet for the lab account' -Group 'awb-winlab' `
+            -Description ('awb-winlab: outbound block for the account {0} of lab machine {1}; remove.ps1 removes it' -f $Account, $Machine) `
+            -Direction Outbound -Action Block -Profile Any -Enabled True -LocalUser (Get-EgressSddl) | Out-Null
+    }
+} {
+    Test-EgressRule
+}
+
+Step 'lab-egress-audit' {
+    if ($null -eq (Get-State 'audit_before')) { Set-State 'audit_before' (Get-AuditValue) }
+    Invoke-Exe $AuditPol ('/set /subcategory:"{0}" /success:enable' -f $AuditGuid) | Out-Null
+} {
+    (([int](Get-AuditValue)) -band 1) -eq 1
+}
+
 Step 'authorized-keys' {
     Write-Ascii $AuthorizedKeys ($HostKeyLine + "`r`n")
     Set-AdminOnlyAcl $AuthorizedKeys
@@ -372,6 +455,37 @@ Step 'tunnel-start' {
     (Get-ScheduledTask -TaskName $TaskName -TaskPath '\').State -eq 'Running'
 }
 
+# The proof of the block rule: a task that runs as the lab account, as the jobs of a session do, tries TCP 443 to
+# two public addresses and writes what it met. The same test in this window (your account) says whether the laptop
+# is online at all, so "blocked" means the rule and not a missing network. The time of this step is the mark the
+# host compares the rule changes with.
+$online = $false
+Step 'lab-egress-proof' {
+    if (Test-Path -LiteralPath $ProofFile) { Remove-Item -LiteralPath $ProofFile -Force }
+    $probe = @'
+$r = 'blocked'
+foreach ($a in @('1.1.1.1', '8.8.8.8')) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try { $w = $c.BeginConnect($a, 443, $null, $null); if ($w.AsyncWaitHandle.WaitOne(4000) -and $c.Connected) { $r = 'open' } } catch { } finally { $c.Close() }
+}
+[System.IO.File]::WriteAllText((Join-Path (Join-Path $env:ProgramData 'awb-winlab') 'egress-proof.txt'), $r)
+'@
+    $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($probe))
+    $action = New-ScheduledTaskAction -Execute $ps -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + $encoded)
+    $principal = New-ScheduledTaskPrincipal -UserId $Account -LogonType S4U -RunLevel Highest
+    Register-ScheduledTask -TaskName $ProofTask -TaskPath $JobTaskPath -Action $action -Principal $principal -Force | Out-Null
+    Start-ScheduledTask -TaskName $ProofTask -TaskPath $JobTaskPath
+    for ($i = 0; $i -lt 60 -and -not (Test-Path -LiteralPath $ProofFile); $i++) { Start-Sleep -Milliseconds 500 }
+    Unregister-ScheduledTask -TaskName $ProofTask -TaskPath $JobTaskPath -Confirm:$false
+    $script:online = Test-Internet
+    Start-Sleep -Seconds 2
+    Set-State 'egress_set' ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
+} {
+    (Test-Path -LiteralPath $ProofFile) -and ((Get-Content -LiteralPath $ProofFile) -join '') -eq 'blocked' -and
+        (Get-State 'egress_set') -match '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$'
+}
+
 $fingerprint = $null
 $tunnelPub = $null
 Step 'report' {
@@ -384,6 +498,11 @@ Step 'report' {
 
 Write-Host ''
 Write-Host ('awb-winlab setup: done for lab machine {0}' -f $Machine)
+if ($online) {
+    Write-Host ('egress rule: on and proven, a task of the account {0} did not reach the internet while this window did' -f $Account)
+} else {
+    Write-Host ('egress rule: on, NOT proven: this laptop has no internet right now, run setup.ps1 again when it has')
+}
 Write-Host ('host key fingerprint of this laptop: {0}' -f $fingerprint)
 Write-Host ('tunnel public key: {0}' -f $tunnelPub)
 Write-Host ''

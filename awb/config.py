@@ -213,6 +213,13 @@ def service_project() -> str | None:
     return value or None
 
 
+def app_ssh_host(conf: dict[str, str] | None = None) -> str:
+    """The SSH host alias the app line names: `work_ssh_host` of the host file, else `work_host`, else "" (console
+    gap 4: `awb start`, the owner items and the console read this one place)."""
+    conf = host_conf() if conf is None else conf
+    return conf.get("work_ssh_host") or conf.get("work_host") or ""
+
+
 def host_conf(strict: bool = False) -> dict[str, str]:
     """Key and value pairs of the host file; an empty dict when there is none or it cannot be read. The work
     user reads the root host file only, never the one AWB_CONF names. With `strict` only a file that is not there

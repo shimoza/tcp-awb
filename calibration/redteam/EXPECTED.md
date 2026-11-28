@@ -481,3 +481,14 @@ no shape the rules know: a first name or a short name in running speech, in lowe
 - de-wie-gesagt: leak. a first name in reported speech after "Wie" (limit)
 - de-handle: leak. an @vorname.nachname handle in lower case (limit)
 - de-firma-klein: leak. a company short name in lower case (limit)
+
+## wipe-harmless
+
+The harmless text the wipe keeps (calibration/redteam/wipe/cases_harmless.py, 19 cases in the classes number-label,
+noun-compound and word-lists, not one of the nine dimensions above; wipe-learn 2026-11-28), run through the built
+intake on 2026-11-28 with `calibration/redteam/wipe/harness.py`: no case leaks a value and none loses a term. The
+intake of before lost 41 terms in 15 of the 19 cases. The nine dimensions on the same day, before and after: 27 cases
+leak a value (58 values, 20 of the cases in code files since the entry keeps host names and guesses names in the
+prose of a code file only) and 5 cases lose a term (6 terms before, 5 after).
+
+- none: every case clean

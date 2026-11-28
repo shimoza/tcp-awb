@@ -25,11 +25,19 @@ customer data out of the model as far as it can:
   also found next to a hyphen, a digit or a change of case (`NAME-Umgebung`, `srv-name-01`, `NameNet`; G8 of the review
   of 2026-11-28). In a text whose language
   is German a run of capitalised words needs a first name of `rules/first-names.txt` in it, every German noun being
-  capitalised (a run that opens with an organisation word such as `Stadt` or `Landkreis` is still a name). A BIC needs a
+  capitalised (a run that opens with an organisation word such as `Stadt` or `Landkreis` is still a name). A German
+  compound noun of two or three parts of `rules/known-words-de.txt` and of its section compound-parts (`Lieferantenportal`,
+  `Mengenübersicht`, `Lagerleitstand`) is no name under a label, in a table cell, as a lone heading or around a comma;
+  a word whose last part is a part of a surname or a place name (berg, mann, stein, hausen, stadt) and a word after a
+  title, a salutation or before a legal form stay names (wipe-learn 2026-11-28). A BIC needs a
   country code of ISO 3166 at its positions 5 and 6 and is no dictionary word, so a chapter title in capitals is none.
   A paragraph or a list item of a docx is a heading only by a heading style, a picture leaves no empty `#` line and a
   docx with text carries no "no text layer" note. The line `wiped:` of the import and the table of `intake-report.md`
   use the same class words (person, company, place, name; the report says registered for a registered form).
+  The report lists under Decisions why each code and token of the copies stands there (the rule or the pattern, the
+  count and the file ids, never the value) and under Kept as written how many candidates a check kept as written,
+  per reason (german-noun, technical-word, plain-word, keep-list, number-label); the import prints the kept ones in
+  its line `kept as written:` (wipe-learn 2026-11-28).
   A folder given to `awb import CODE DIR` (and `awb start --from DIR`) is a tree: each copy carries the path of its
   file below the folder in the line `- path:` under the kind, wiped like the content (a piece that is a name becomes its
   token, a registered form its code) and then word by word: a learned form glued into a piece and a capitalised word
@@ -113,7 +121,9 @@ customer data out of the model as far as it can:
   with the UTC time, the user kind (owner or work), the session kind (project, development or desk), the project
   code or `-` and a class. A prompt that passed its checks gets the class of the first phrase of
   `rules/ux-phrases.tsv` it carries (status question, nudge, repeated rule, bare yes, pasted block), matched in
-  memory only; one that matches nothing writes no line. The stop hook writes `held-draft` or `held-note` when it
+  memory only; one that matches nothing writes no line. An event equal to the last line within two seconds (the
+  same user, session kind, project and class) is the same event from a hook that ran twice: it is not written and
+  `awb ux report` leaves such owner pairs of the past weeks out. The stop hook writes `held-draft` or `held-note` when it
   holds a reply, the pre-compact hook `compaction`. A counted line never carries a word of the prompt and calls no
   vault. See "Counted frictions" in [owner-guide.md](owner-guide.md#counted-frictions).
 - A development session (a checkout of this repository, no project folder) does not end a turn on its own next step:
@@ -122,7 +132,11 @@ customer data out of the model as far as it can:
   now" and the like, whole words, case ignored) and the reply names no step for him (no line "Твои шаги:" or "Your
   steps:" with text other than "нет" or "none"). The line says to do the step now, to wait on a build task or check
   with `awb build wait ID` in the background so the app wakes the session and to end the turn only on a step that is
-  his. The hold is a `held-note` event; `stop_hook_active` lets the next stop through. Project and desk sessions are
+  his. Two more replies are held the same way (the replies before the nudges of 2026-11-27): one that says it waits
+  for running work (`hooks.WAIT_RE`: "как только ... закончится", "когда закончат", "пока идёт") while a build task,
+  a check or a deploy of the events file runs, also when it names a step of his for later; one whose last paragraph
+  ends on a yes or no question about housekeeping (an archive, a clean-up), which goes into the final report.
+  The hold is a `held-note` event; `stop_hook_active` lets the next stop through. Project and desk sessions are
   not read.
 - A session on the sealed host starts only when every guard answers: the hooks, the commit gate of the project, the
   vault daemon, the key service, the installed rules and the host mode. Its context opens with "guards: 6 of 6

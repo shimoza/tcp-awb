@@ -82,6 +82,7 @@ class IntakeResult:
     reviewed: int = 0         # candidates handed to the review of --review
     candidates: int = 0       # distinct values the candidate rules found in detection (all of them wiped)
     gate_left: dict[str, list[str]] = field(default_factory=dict)   # output name -> gate classes still in the copy
+    kept: Counter = field(default_factory=Counter)    # reason -> candidates and numbers the checks kept as written
 
     @property
     def blocked(self) -> bool:
@@ -793,6 +794,7 @@ def _review_stop(files: list[Path], customer: str, p: config.Paths) -> tuple[str
     cust, engine, rec, _, now, _ = _detect_all(files, customer, p)
     rec.stopped = True
     rec.hits = list(engine.hits.values())
+    rec.spared, rec.numbers_kept = engine.spared_counts(), engine.numbers_kept
     path = p.private_reports / cust / ("%s.md" % now.strftime("%Y-%m-%d-%H%M%S"))
     try:
         written, _ = _write_private_report(p, path, rec, encrypted)
@@ -876,6 +878,7 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
 
         # step 9: reports
         rec.hits = list(engine.hits.values())
+        rec.spared, rec.numbers_kept = engine.spared_counts(), engine.numbers_kept
         rec.learned = engine.learned_forms()
         public_text = _public_text(rec, engine)
         try:
@@ -910,7 +913,8 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                         private_report=private_written, states={f.file_id: f.state for f in rec.files},
                         gate_left=gate_left,
                         unsealed=unsealed + report_unsealed, wiped=wiped, held=sorted(check_failed),
-                        pictures=pictures_total, reviewed=reviewed, candidates=len(rec.candidates))
+                        pictures=pictures_total, reviewed=reviewed, candidates=len(rec.candidates),
+                        kept=kept_counts(rec))
 
 
 @_quiet_io
@@ -996,6 +1000,7 @@ def _run_text(customer: str, p: config.Paths, screened, shape, write, label: str
     fr.output = out
     rec.files.append(fr)
     rec.hits = list(engine.hits.values())
+    rec.spared, rec.numbers_kept = engine.spared_counts(), engine.numbers_kept
     rec.learned = engine.learned_forms()
     try:
         public_written = _report.write_public(p.outbox / cust / _report.PUBLIC_NAME, _public_text(rec, engine))
@@ -1013,7 +1018,8 @@ def _run_text(customer: str, p: config.Paths, screened, shape, write, label: str
         raise
     wiped = Counter({wipe.TOKEN_TEXT[cls]: n for cls, n in counts.items() if cls in wipe.WIPE_CLASSES and n})
     return IntakeResult(customer=cust, outputs=[out], public_report=public_written,
-                        private_report=private_written, states={stem: "ok"}, unsealed=unsealed, wiped=wiped)
+                        private_report=private_written, states={stem: "ok"}, unsealed=unsealed, wiped=wiped,
+                        kept=kept_counts(rec))
 
 
 def _public_safe(engine, text):
@@ -1226,6 +1232,19 @@ def wipe_text(text: str, p: config.Paths) -> str:
     if _body_hits(engine, clean) or engine.leaks(clean, candidates=False):
         raise IntakeError("the final check found something left in the text")
     return clean
+
+
+def kept_counts(rec: _report.Run) -> Counter:
+    """reason -> candidates and numbers the checks kept as written in the run (the section Kept as written)."""
+    out: Counter = Counter()
+    for reason, _, n in _report.kept_rows(rec):
+        out[reason] += n
+    return out
+
+
+def kept_text(counts: Counter) -> str:
+    """The candidates kept as written per reason in one line: "german-noun 3, number-label 2" or "nothing"."""
+    return ", ".join("%s %d" % kv for kv in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])) if kv[1]) or "nothing"
 
 
 def wiped_text(counts: Counter) -> str:

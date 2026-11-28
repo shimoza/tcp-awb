@@ -1014,6 +1014,12 @@ def open_bullets(text: str) -> list[str]:
     return out
 
 
+def unsettled_bullets(text: str) -> list[str]:
+    """The open bullets of an OPEN.md text without the settled ones: `open_bullets` less every item that starts
+    with "[x]" (the rule of `_owner_items`, B-104). The board and the project API count and list these."""
+    return [line for line in open_bullets(text) if not _plain(line[2:]).lower().startswith("[x]")]
+
+
 def open_items(folder: Path) -> int:
     """Lines of OPEN.md that start with "- ": one open question or task each. Items below a heading that marks them
     closed or done are not counted (see `open_bullets`)."""

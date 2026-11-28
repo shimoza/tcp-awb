@@ -55,6 +55,7 @@ import statistics
 from pathlib import Path
 
 from awb import codes
+from awb import when as _when
 
 FILE = "events.jsonl"
 KINDS = ("task", "check", "deploy", "lab", "ask", "labrun", "job", "vault", "keys", "login", "budget",
@@ -340,8 +341,7 @@ def median_seconds(events: list[dict], kind: str, last: int = HISTORY) -> float 
 def _hm(stamp: str | None, today: dt.date) -> str:
     if not stamp:
         return "-"
-    t = _parse(stamp).astimezone()
-    return t.strftime("%H:%M") if t.date() == today else t.strftime("%m-%d %H:%M")
+    return _when.hm(_parse(stamp), today)
 
 
 BUDGET_SHOWN = {"key-fallback": ("build tasks on the API key", "build tasks back on the login"),
@@ -361,9 +361,10 @@ def _what(item: dict, ended: bool = False) -> str:
 def status_lines(board: Path | None = None, now: dt.datetime | None = None, hours: int = 24) -> list[str]:
     """The two blocks `awb owner status` prints first: Running now (item, since, ETA) and Ended in the last
     `hours` hours (red, stopped and needs-you marked in capitals): one line per (kind, id), the latest end, every
-    line that is not ok and the newest ENDED_OK_MAX ok lines with "and N more ended ok" for the rest."""
+    line that is not ok and the newest ENDED_OK_MAX ok lines with "and N more ended ok" for the rest. Every time is
+    German time with its zone (`when.hm`: "19:01 MEZ"), whatever the clock of the host."""
     now = _now(now)
-    today = now.astimezone().date()
+    today = _when.today(now)
     events = read(board)
     lines = ["Running now"]
     running = running_now(events, now)
@@ -604,12 +605,13 @@ def push_candidates(evs: list[dict], now: dt.datetime | None = None, blocking=No
 
 
 def _utc(stamp: str | None) -> str:
-    return _parse(stamp).strftime("%Y-%m-%d %H:%M UTC") if stamp else "-"
+    """The time of a push mail: German time with its zone (`when.full`); the name is of the UTC days."""
+    return _when.full(_parse(stamp)) if stamp else "-"
 
 
 def message(c: dict) -> tuple[str, str]:
     """The subject and the body of the push of candidate C: fixed words, the kind, the id, the project code and
-    times in UTC, nothing else."""
+    times in German time, nothing else."""
     what = _what({"kind": c["kind"], "id": c["id"], "project": c["project"]})
     if c["word"] == "red":
         subject = "Workbench: RED %s" % what

@@ -123,7 +123,12 @@ def attention(p, now: float | None = None) -> list[dict]:
     for run in load_runs(p):
         left = leftovers(run)
         if run.get("state") == "open" and now - float(run.get("started_ts") or now) > OLD_AFTER:
-            out.append(dict(run, why="open", hours=int((now - float(run["started_ts"])) // 3600), left=left))
+            try:                        # every call of the run rewrites its record: the last change is the last call
+                last = os.stat(runs_dir(p) / ("%s.json" % run["id"])).st_mtime
+            except OSError:
+                last = None
+            out.append(dict(run, why="open", hours=int((now - float(run["started_ts"])) // 3600), left=left,
+                            last_ts=last))
         elif run.get("state") == "ended" and any(c.get("state") in ("failed", "unrecorded") for c in left):
             out.append(dict(run, why="failed", left=left))
     return out
@@ -142,5 +147,6 @@ def kept(p, now: float | None = None) -> list[dict]:
                 if isinstance(servers, list) and servers and isinstance(servers[0], dict):
                     rid = str(servers[0].get("id") or rid)
                 out.append({"project": run.get("project"), "tenant": run.get("tenant"), "run": run.get("id"),
-                            "label": c.get("label"), "id": rid, "reason": c.get("reason") or ""})
+                            "label": c.get("label"), "id": rid, "reason": c.get("reason") or "",
+                            "kept_ts": float(c.get("kept_ts") or 0)})
     return out

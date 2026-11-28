@@ -21,10 +21,21 @@ tests put a fake in its place. On a sealed host the session cannot read the owne
 
 What goes out. The PowerShell text of the session passes three guards before it goes out (a refusal sends
 nothing): it is not empty, no `{{secret:NAME}}` reference (nothing is filled in for a lab machine) and nothing that
-names the machine's own state (awb-winlab, the ssh folder of ProgramData, administrators_authorized_keys). No name
-check and no secret check of a command, a put or a get runs: WinLab is used only from the owner's lab laptop and
-only with images downloaded from the internet, so no customer data can be there (his word of 2026-11-25); the checks
-stay on the path of the main work laptop (awb intake, doc fetch, the commit gate). A VM guest password never passes through the
+names the machine's own state (awb-winlab, the ssh folder of ProgramData, administrators_authorized_keys). Then the
+exit check (finding F5, awb/winlabexit.py): a lab machine has the public internet, so the text of a run or a start,
+the VM name, the WINPATH of a put or a get and a text file of a put are checked like a public exit (a registered
+name, a secret, a private key, a token; an id is free). The refusal names the class, never the text, and nothing is
+sent. The lab broker runs the same check on every call, so a client of the session's own does not pass it either
+(the owner's word of 2026-11-28, "журнал и проверка"). Of a put the first 8 MiB are read, a UTF-16 text decoded
+first; a binary file (a NUL byte in its first 8 KB, a PDF, a ZIP, a gzip file) and what lies after 8 MiB are not
+read and pass; the broker's journal records their size and SHA-256. A put that resumes inside its first 8 MiB after
+the broker lost its state (a restart) starts again from its beginning. The content of a get is not checked: WinLab
+is used only from the owner's lab laptop and only with images downloaded from the internet, so no customer data can
+be there (his word of 2026-11-25).
+The lab account has no internet on the machine (the egress rule of setup.ps1, F5 variant C1; the owner's word of
+2026-11-28, no allow exception): a command or a job cannot download there. A file from the internet comes through
+the host (`awb lab obs fetch`, then `awb winlab put`), a file behind a login is the owner's download. A VM
+guest password never passes through the
 session: `--vm VM` runs the command in the VM with PowerShell Direct and the machine side reads the credential from
 %ProgramData%\\awb-winlab\\vm\\<VM>.txt (first line the user, second the password; refused unless only
 Administrators and SYSTEM may read it).
@@ -36,7 +47,8 @@ Every command, its output, every job and every transfer is logged in notes/winla
 <date>-<machine>.log, a job's log in jobs/<JOB>.log. A refusal is logged with its reason, never the text.
 
 Files. put takes a regular file of the project's winlab-out/ only (no link, no hard link, no file of input/, the
-vault or the shared folders) and sends it as it is. get writes into the project, never into input/ or .git, never
+vault or the shared folders) and sends it as it is, after the exit check of a text file. get writes into the
+project, never into input/ or .git, never
 over a file. Both go in chunks to WINPATH.awb-part or FILE.awb-part and resume after a break: the same command again
 goes on from the size of the part when the record of the transfer (notes/winlab/transfers/) still matches the file.
 At the end the SHA-256 of both sides is compared; a mismatch deletes the part and fails. A get that was killed or
@@ -71,7 +83,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from awb import codes, events, winlab
+from awb import codes, events, winlab, winlabexit
 from awb.winlab import WinlabError
 from awb.winlabjobs import (TASK_PATH, WINPATH_MAX, WINPATH_RE, _header, _job_dir, _job_winlog, _ps,  # noqa: F401
                             _SEG, _task, job_status_script, job_stop_script)
@@ -218,6 +230,10 @@ def _broker_call(request: dict, payload: bytes = b"", timeout: float = BROKER_SL
             r"the window of [a-z][a-z0-9-]{1,30} is open for another project, not for %s" % codes.TCP_PROJECT_WIDE,
             supplied):
         error = supplied
+    # the refusal of the exit check names a class and nothing else: it is passed on as it is
+    if isinstance(supplied, str) and (supplied in winlabexit.LINES
+                                      or re.fullmatch(winlabexit.FOUND_PATTERN, supplied)):
+        raise winlabexit.ExitRefused(supplied)
     if answer.get("kind") == "offline":
         raise Offline(error)
     if answer.get("kind") == "offset":
@@ -465,6 +481,8 @@ class _CheckedTransport:
                 return method(*args, **kwargs)
             except Offline:
                 raise Offline("the connection to the lab machine dropped") from None
+            except winlabexit.ExitRefused:
+                raise                           # its line names a class of the exit check, never a text
             except (WinlabError, ValueError):
                 raise WinlabError("the lab machine refused the operation") from None
         return call
@@ -486,8 +504,7 @@ def log(root: Path, machine: str, title: str, lines: list[str]) -> Path:
 
 def guard_text(text: str, what: str = "the command") -> None:
     """Refuse `text` before it goes to a lab machine when it is empty, carries a {{secret:NAME}} reference or names
-    the machine's own state. These guard the machine itself; no name check and no secret check of the content runs
-    (the owner's word of 2026-11-25: WinLab only handles what he downloads from the internet)."""
+    the machine's own state. These guard the machine itself; the content gets the exit check (`exit_guard`)."""
     if not text.strip():
         raise WinlabError("%s is empty" % what)
     if SECRET_REF_RE.search(text):
@@ -748,6 +765,7 @@ def run(name: str, text: str, vm: str | None = None, timeout: float = RUN_TIMEOU
         root, code, machine = _session(name, root)
         check_vm(vm)
         guard_text(text)
+        exit_guard(text, vm)
     except WinlabError as err:
         _refused(root, name, "run on %s" % name, err)
         raise
@@ -772,6 +790,19 @@ def run(name: str, text: str, vm: str | None = None, timeout: float = RUN_TIMEOU
     path = log(root, name, title, lines)
     return {"exit": exit_code, "stdout": out_text, "stderr": err_text, "notes": (out_note, err_note),
             "log": path.relative_to(root)}
+
+
+def _register() -> Path:
+    from awb import config
+
+    return Path(config.paths().vault) / "register.tsv"
+
+
+def exit_guard(*texts: str | None, what: str = winlabexit.COMMAND) -> None:
+    """The exit check of what a session sends to a lab machine as text (finding F5): the command and a VM name, or
+    with `what` a path on the machine. Raises winlabexit.ExitRefused with the class found, never the text."""
+    joined = "\n".join(t for t in texts if t)
+    winlabexit.check(joined.encode("utf-8", "replace"), _register(), what)
 
 
 # --------------------------------------------------------------------------- jobs
@@ -828,6 +859,7 @@ def start(name: str, text: str, vm: str | None = None, root: Path | None = None)
         root, code, machine = _session(name, root)
         check_vm(vm)
         guard_text(text)
+        exit_guard(text, vm)
     except WinlabError as err:
         _refused(root, name, "start on %s" % name, err)
         raise
@@ -1158,6 +1190,7 @@ def put(file: str, winpath: str, machine: str | None = None, root: Path | None =
         root, _code_, found = _session(machine, root)
         src = source(root, file)
         check_winpath(winpath)
+        exit_guard(winpath, what=winlabexit.PATH)
     except WinlabError as err:
         _refused(root, machine or NO_WINDOW, "put to %s" % (machine or "a lab machine"), err)
         raise
@@ -1190,6 +1223,9 @@ def _put_snapshot(root: Path, name: str, machine: dict, src: Path, winpath: str,
     rpath = _record_path(root, "put", name, winpath)
     record = _read_json(rpath) or {}
     same = record.get("source") == rel and record.get("ident") == ident and record.get("winpath") == winpath
+    with open(snapshot, "rb") as fh:
+        # the exit check of a text file, before the transport opens: its first 8 MiB; a binary is not read
+        winlabexit.whole_file(fh.read, size, _register())
     sha = _sha256(snapshot)
     record = {"source": rel, "ident": ident, "winpath": winpath, "sha256": sha, "size": size}
     _write_json(rpath, record)
@@ -1204,7 +1240,7 @@ def _put_snapshot(root: Path, name: str, machine: dict, src: Path, winpath: str,
         offset = there["size"] if there and there["size"] <= size else 0
         resumed = offset
         try:
-            _send(transport, snapshot, part, offset, size)
+            resumed = _send(transport, snapshot, part, offset, size)
         except Offline as exc:
             raise _broken("put", _part_size(transport, part), size, exc) from None
         final = transport.stat(part, digest=True)
@@ -1237,8 +1273,11 @@ def _part_size(transport: Transport, part: str) -> int:
     return st["size"] if st else 0
 
 
-def _send(transport: Transport, src: Path, part: str, offset: int, size: int) -> None:
-    tries, verify, empty = 0, False, size == 0
+def _send(transport: Transport, src: Path, part: str, offset: int, size: int) -> int:
+    """The bytes of `src` from `offset` on, in chunks; returns the offset the put really began at. The lab broker
+    judges the first 8 MiB of a put chunk after chunk: when it does not hold the state of this put any more (it was
+    restarted), the put starts again at 0, once."""
+    tries, verify, empty, began, again = 0, False, size == 0, offset, False
     with open(src, "rb") as fh:
         while offset < size or empty:
             try:
@@ -1255,12 +1294,18 @@ def _send(transport: Transport, src: Path, part: str, offset: int, size: int) ->
                 if after != offset + len(data):
                     raise WinlabError("the machine holds %d bytes of the part, not %d" % (after, offset + len(data)))
                 offset, tries, empty = after, 0, False
+            except winlabexit.ExitRefused as err:
+                if str(err) != winlabexit.LOST_LINE or again or offset == 0:
+                    raise
+                offset = began = 0
+                again = True
             except Offline:
                 tries += 1
                 if tries > RETRIES:
                     raise
                 _pause(2 ** tries)
                 verify = True
+    return began
 
 
 def target(root: Path, file: str, overwrite: bool = False) -> Path:
@@ -1304,6 +1349,7 @@ def get(winpath: str, file: str, machine: str | None = None, root: Path | None =
         machine = _pick(root, machine)
         root, _code_, found = _session(machine, root)
         check_winpath(winpath)
+        exit_guard(winpath, what=winlabexit.PATH)       # the path is text that goes out; the content is not checked
         dst = target(root, file, overwrite)
     except WinlabError as err:
         _refused(root, machine or NO_WINDOW, "get from %s" % (machine or "a lab machine"), err)

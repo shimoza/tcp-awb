@@ -465,7 +465,10 @@ def test_lr_obs_goes_with_a_temporary_key_of_the_admin_token(session, fake):
 # --------------------------------------------------------------------------- the owner status
 
 
-def test_lr_an_old_open_run_and_a_failed_delete_show_in_the_owner_status(home):
+def test_lr_an_old_open_run_without_a_call_for_a_day_and_a_failed_delete_show_in_the_owner_status(home):
+    """Replaces test_lr_an_old_open_run_and_a_failed_delete_show_in_the_owner_status (item 5 of the UX review of
+    2026-11-28): the same runs; the record of the open run was last written two days ago, since a run with a call
+    in the last 24 hours is in use and no item of his list."""
     now = time.time()
     old = {"id": "run-20261028-060000-abcd", "project": PROJECT, "tenant": LAB, "state": "open", "note": "",
            "started": "2026-10-28T06:00:00Z", "started_ts": now - 3 * 3600, "calls": 4,
@@ -477,7 +480,12 @@ def test_lr_an_old_open_run_and_a_failed_delete_show_in_the_owner_status(home):
     clean = dict(failed, id="run-20261027-090000-npqr", created=[dict(failed["created"][0], state="removed")])
     for r in (old, young, failed, clean):
         labadmin.save(home, r)
+    from awb import labruns
+
+    record = labruns.runs_dir(home) / ("%s.json" % old["id"])
+    os.utime(record, (now - 2 * 86400, now - 2 * 86400))
     items = ownerwait.lab_run_items(home, now)
+    assert not any(i.quiet for i in items)
     assert [(i.label, i.text, i.where, i.block) for i in items] == [
         (PROJECT, "lab run on %s ended with 1 failed delete: iam users" % LAB2, ownerwait.WHERE_SESSION,
          "awb lab run end --tenant %s" % LAB2),

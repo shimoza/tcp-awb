@@ -644,9 +644,46 @@ def export(host: Host, ctx: Ctx, commit: str, name: str) -> Path:
     return path
 
 
+@contextlib.contextmanager
+def pytest_lock(host: Host):
+    """The host's pytest lock (build_units.PYTEST_LOCK) for the time of one suite unit: the sessions' `flock` on the
+    same file waits for the suite. Taken in polls of host.tick up to PYTEST_LOCK_WAIT; a lock that is not free by
+    then, or a file that cannot be opened, lets the suite run without it (it only costs time, never a check)."""
+    from awb.build_units import PYTEST_LOCK_WAIT
+
+    fd = None
+    if host.pytest_lock is not None:
+        import fcntl
+
+        with contextlib.suppress(OSError):
+            fd = os.open(host.pytest_lock, os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666)
+        if fd is not None:
+            until = host.wall() + PYTEST_LOCK_WAIT
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if host.wall() >= until:
+                        os.close(fd)
+                        fd = None
+                        break
+                    host.sleep(max(host.tick, 1.0))
+    try:
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
 def run_suite(host: Host, ctx: Ctx, mode: str, tar: Path, tokens: tuple[str, ...] = ()) -> tuple[Ended, float]:
     """The suite unit: no network but its own loopback (SUITE_ALLOW in a namespace of its own), nothing writable but
-    its out folder, the clock of D-S6."""
+    its out folder, the clock of D-S6. The runner holds the host's pytest lock while it runs (pytest_lock)."""
+    with pytest_lock(host):
+        return _run_suite(host, ctx, mode, tar, tokens)
+
+
+def _run_suite(host: Host, ctx: Ctx, mode: str, tar: Path, tokens: tuple[str, ...]) -> tuple[Ended, float]:
     out = host.out(ctx.tid, ctx.n)
     spec = Spec("awb-task-%s-suite" % ctx.tid,
                 [host.awb, "build", "unit", "suite", str(host.root), ctx.tid, str(ctx.n), mode, host.suite_python,

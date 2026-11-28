@@ -196,6 +196,9 @@ DYNAMIC: dict[tuple[str, str], object] = {
     ("awb/tcp/tenants.py", "_cost_module"): (),
     # awb tenant billed loads the billed cost puller by name (command only)
     ("awb/tcp/tenants.py", "_billed_module"): (),
+    # the owner status reads the redo list of awb import by name (console gap 8): its minute timer is a oneshot,
+    # no daemon reaches the import command
+    ("awb/tcp/ownerextra.py", "_import_module"): (),
     # awb winlab serve is the lab broker (task WL part 4), the unit of seal/awb-winlab.service
     ("awb/winlab.py", "_broker_module"): ("awb.tcp.winbroker",),
 }

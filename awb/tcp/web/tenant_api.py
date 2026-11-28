@@ -22,7 +22,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from awb import codes, config
+from awb import codes, config, tenantname
 from awb.tcp import keys, tenants, sweep
 
 SOURCES = (
@@ -124,7 +124,28 @@ def item(alias,region,kind,raw):
             'expiry':safe_value(tags.get('awb-expiry'),r'\d{4}-\d{2}-\d{2}'),'created':created}
 
 
-def collect_tenant(tenant,caller=call):
+def key_roles(alias):
+    """The key roles the key service holds for a tenant (names only, op tenants), [] when it cannot say."""
+    try:
+        reply=keys.request(keys.call_socket(),{'op':'tenants'},timeout=10)
+    except Exception:
+        return []
+    t=(reply.get('tenants') or {}).get(alias) if reply.get('ok') else None
+    roles=t.get('roles') if isinstance(t,dict) else None
+    return [r for r in roles if isinstance(r,str)] if isinstance(roles,list) else []
+
+
+def shared_of(roles):
+    """The shared lab buckets a tenant carries, by the key roles it holds: never a key, only names (the SQL Server
+    tests of awb tenant sqlserver, dev ask 2026-11-28-tcp-j5sy-1)."""
+    from awb.tcp import sqlbackup
+    if sqlbackup.FILL_ROLE not in roles:
+        return []
+    return [{'bucket':sqlbackup.BUCKET,'role':sqlbackup.FILL_ROLE,'user':'awb-sqlserver',
+             'use':'SQL Server backup tests (recipe sql-backup-obs), one prefix per project, objects expire after 14 days'}]
+
+
+def collect_tenant(tenant,caller=call,roles=key_roles):
     result={'alias':tenant.alias,'regions':list(tenant.regions),'domain_name':None,'domain_status':'unavailable',
             'scope':'accessible','scope_label':'All resources visible to the connected account',
             'ownership_verified':False,'collected_at':None,'coverage':[],'resources':[],'errors':[]}
@@ -151,6 +172,7 @@ def collect_tenant(tenant,caller=call):
             except InventoryError as e:
                 result['coverage'].append({'region':region,'kind':kind,'status':'unavailable','count':None,'error':str(e)})
     result['collected_at']=stamp()
+    result['shared']=shared_of(roles(tenant.alias))
     resources=result['resources']
     def count(kind,predicate=lambda r:True):
         relevant=[c for c in result['coverage'] if c['kind']==kind]
@@ -219,6 +241,17 @@ def domain_digits(name):
     return m.group(1) if m else None
 
 
+def named(data):
+    """Each tenant with `name`, the name the commands take (tcp-NNNNN for an alias the register still holds as
+    test-NNNNN, B-097) and `old_alias`, that old alias or None. `alias` stays as the register holds it: the
+    cost and the snapshot folders are keyed by it."""
+    out = dict(data)
+    out['tenants'] = [{**t, 'name': tenantname.stored(t.get('alias')),
+                       'old_alias': t.get('alias') if tenantname.stored(t.get('alias')) != t.get('alias') else None}
+                      for t in data.get('tenants', [])]
+    return out
+
+
 def reader_view(data):
     """GET /api/tenants for every signed-in reader: the IAM domain name stays on the owner level (RT-17, T9 step 2),
     the reader sees its digits."""
@@ -248,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {'error': 'Not found.'})
             return
         try:
-            data = self.server.inventory.get(refresh=parse_qs(url.query).get('refresh') == ['1'])
+            data = named(self.server.inventory.get(refresh=parse_qs(url.query).get('refresh') == ['1']))
             if url.path == '/api/tenants':
                 data = reader_view(data)
             else:

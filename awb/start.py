@@ -48,8 +48,7 @@ there, in the folder of the project."""
 def app_ssh_host() -> str:
     """The SSH host alias of the app: `work_ssh_host` of the host file, else `work_host` (C-32: the key the
     installer writes and owner status and the console read), else APP_SSH_HOST."""
-    conf = config.host_conf()
-    return conf.get("work_ssh_host") or conf.get("work_host") or APP_SSH_HOST
+    return config.app_ssh_host(config.host_conf()) or APP_SSH_HOST
 
 
 class StartError(Exception):
@@ -186,6 +185,9 @@ def start(p: config.Paths, kind: str, goal: str, customer: str | None = None, ta
     code = spawn_step(p, spawn_argv(kind, goal, cust, list(tags), reserved, review_tier), run=run)
     if reserved and code != reserved:
         raise StartError("%s is spawned but not under the reserved code %s" % (code, reserved))
+    from awb import ownerrun
+
+    ownerrun.note(code)
     try:
         grant_step(p, code, kind, cust)
         if kind == projects.ASK_KIND:
@@ -206,6 +208,7 @@ def start(p: config.Paths, kind: str, goal: str, customer: str | None = None, ta
     _say("open: awb projects open %s" % code)
     if from_dir:
         _say(app_line(p, code))
+    ownerrun.note(code)                 # the import inside noted its counts; the line carries the project started
     return result
 
 

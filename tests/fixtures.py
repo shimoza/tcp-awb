@@ -127,6 +127,11 @@ WORD_FIRST_PERSON = " ".join(("Max", MEETING_LASTS[7]))
 WORD_SURNAME = "Klein"
 SHORT_SURNAME = "Plu"
 
+# wipe-learn 2026-11-28: invented surnames and an invented place in the shape of a German compound, each a word of the
+# German list and the last part of a surname or a place name; the compound check of the wipe never reads one as a noun
+COMPOUND_SURNAMES = ("Kundenberg", "Lagermann", "Zeitstein")
+COMPOUND_PLACE = "Lagerhausen"
+
 # the self-test's own customer (awb/planted.py carries the same strings): its short form inside a company shape must
 # become the code
 SELFTEST_CUSTOMER_CODE = "CUST-SELF"

@@ -153,6 +153,22 @@ teardown entry for it and its row in `RESOURCES.md` says kept with the reason, t
 not hold `awb close` and does not make the exit code 4). `disk-reader` keeps its bucket this way, because the bucket
 holds the files it read. A create whose answer is lost is still looked up by its name and placed first.
 
+A whole `${script:sqlbackup}` names the SQL Server backup script of `awb/tcp/sqlbackup.py` (recipe `sql-backup-obs`,
+dev ask 2026-11-28-tcp-j5sy-1): the run sends `{"name": "sqlbackup", "params": {"bucket": "awb-sqlserver-lab",
+"region": ..., "key": "<project code>/...", "size_mb": ...}}`, the object key 1 to 120 characters ending in `.bak` and
+the size 1 to 10240 MB. The bucket is the one shared bucket of the SQL Server tests and the object key starts with the
+project code; anything else is refused. The key service fills the key of the IAM user `awb-sqlserver` (role
+`sqlserver`, made by the owner's `awb tenant sqlserver ALIAS --yes`; it can only use the objects of that bucket), never
+the lab key, renders the template and sends it as user_data. The server runs SQL Server 2022 in a container (the image
+pinned by its tag and image id), fills a test database, makes a CREATE CREDENTIAL with the key (on standard input of sqlcmd only),
+runs BACKUP TO URL and RESTORE VERIFYONLY against `s3://obs.REGION.otc.t-systems.com/awb-sqlserver-lab/CODE/KEY`, drops
+the credential, removes the container and cloud-init's files of the user data and puts `CODE/KEY.result.json` (result
+`verified` or `failed`, the reason, the durations, the size of the backup, the output of a failed step as `detail`, the
+key replaced by `[secret]`) last; the recipe waits for it with GET. Objects of the bucket expire
+after 14 days. While the server lives the key service refuses every call that could read its disk. The subnet needs
+outbound internet for the package source and the image. From a project: `awb lab dry-run sql-backup-obs --param
+subnet_id=ID` first, then `awb lab run sql-backup-obs --param subnet_id=ID [--param size_mb=N] [--param key=K.bak]`.
+
 A whole `${script:diskreader}` names the reader script of `awb/tcp/diskreader.py` for `user_data_script` of a server
 create (the bucket is `${name}`, the region, `${sys_volume}` and the parameter `files`): the run sends
 `{"name": "diskreader", "params": {"bucket": ..., "region": ..., "volume": ..., "files": ...}}` from the same values

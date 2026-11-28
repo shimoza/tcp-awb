@@ -57,6 +57,31 @@ def project_lock(p: config.Paths, code: str):
         os.close(fd)
 
 
+def running(p: config.Paths) -> list[str]:
+    """The project codes whose import lock another process holds now, sorted; [] when the locks cannot be read."""
+    out = []
+    try:
+        names = sorted(os.listdir(Path(p.vault) / "locks"))
+    except OSError:
+        return []
+    for name in names:
+        code = name[len("import-"):-len(".lock")]
+        if not (name.startswith("import-") and name.endswith(".lock")) or code in _HELD:
+            continue
+        try:
+            fd = os.open(Path(p.vault) / "locks" / name, os.O_WRONLY | os.O_NOFOLLOW)
+        except OSError:
+            continue
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except BlockingIOError:
+            out.append(code)
+        finally:
+            os.close(fd)
+    return out
+
+
 def _log(p: config.Paths, line: str) -> None:
     print(line, flush=True)
     try:

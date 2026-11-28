@@ -143,6 +143,24 @@ _DATA_PERSON_RE = re.compile(r"(?<![^\W_])([A-Z][^\W\d_A-Z]+)_([A-Z][^\W\d_A-Z]+
 """First_Last inside an identifier of a data literal: two capitalised words joined by one underscore."""
 
 
+_DATA_REASONS = {
+    "mail": "mail address pattern", "phone": "phone pattern with a phone word or without a number label",
+    "iban": "IBAN pattern with a valid checksum", "bic": "BIC pattern", "vat": "VAT id pattern",
+    "hrb": "commercial register pattern", "tax": "tax number pattern", "ip": "IP address pattern",
+    "url": "web address or host pattern", "mac": "MAC address pattern",
+}
+
+
+def _reason(cls: str, rule: str) -> str:
+    """Why a value was replaced, in words that carry no value: the rule of a guessed name, a form of the register,
+    the pattern of structured data."""
+    if cls in wipe.WIPE_CLASSES:
+        return "rule: %s" % (rule or "candidate")
+    if cls == "name":
+        return "form of the register"
+    return _DATA_REASONS.get(cls, "%s pattern" % cls)
+
+
 class _Engine:
     """Detection, tokens and replacement for one run. Holds the only map from values to tokens: the codes of
     registered forms, the tokens of structured data and, in `wipe`, the tokens of the candidates and the forms the
@@ -163,6 +181,8 @@ class _Engine:
         self.hits: dict[tuple[str, str], _report.Hit] = {}
         self.wipe = wipe.WipeState()
         self.wipe.entry = entry
+        self.numbers_kept = 0
+        """Phone-shaped numbers of the sanitised texts kept as written after the label of another kind of number."""
         # the second check (T-13): every registered variant as a skeleton, compared over whole words
         self._skeletons = {s for s in (skeleton(v) for v, _ in register.forms_for_matching(entries))
                            if len(s) >= _SKELETON_MIN}
@@ -221,9 +241,14 @@ class _Engine:
             rule = ""
             if span.cls in wipe.WIPE_CLASSES:
                 rule = wipe.LEARNED if (span.code or "").startswith("L:") else (span.form or "candidate")
-            hit = self.hits[key] = _report.Hit(token=token, cls=span.cls, value=value, rule=rule)
+            hit = self.hits[key] = _report.Hit(token=token, cls=span.cls, value=value, rule=rule,
+                                               reason=_reason(span.cls, rule))
         hit.count += 1
         hit.where.setdefault(where, []).append(span.start)
+
+    def spared_counts(self) -> Counter:
+        """(reason, rule in words) -> candidates the checks of the rules kept as written in this run."""
+        return Counter(self.wipe.spared.values())
 
     def learned_forms(self) -> list[tuple[str, str, str]]:
         """(form, class, the value it came from) of every form the run learned, for the private report."""
@@ -317,8 +342,10 @@ class _Engine:
         # or hidden text that no check saw
         text, _ = expand_base64_blocks(text)
         text = normalize.strip_invisible(text)
-        for _ in range(MAX_PASSES):
+        for nth in range(MAX_PASSES):
             n = normalize.normalize(text)
+            if nth == 0:
+                self.numbers_kept += patterns.labelled_numbers(n.text)
             spans = _resolve(*(self.data_spans(n.text) if data else self.spans(n.text)))
             if not spans:
                 break

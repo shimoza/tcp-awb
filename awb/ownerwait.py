@@ -60,6 +60,10 @@ _DEV_LEAD = re.compile(r"^(?:\[ \]\s*)?(?:[0-9]{4}-[0-9]{2}-[0-9]{2}\s+)?(?:owne
 _CHANNEL_WORDS = re.compile(r"\b(?:console|mail|terminal|call|meeting)s?\b", re.IGNORECASE)
 _BACKTICKED = re.compile(r"`[^`\n]+`")
 UNCLEAR_MARK = "(unclear, the project rewrites it)"
+_SCRUB_REPORT = re.compile(r"\b(?:over|under)-?scrubbed\b", re.IGNORECASE)
+IN_USE_HOURS = 1              # a lab window with a transfer or a job in this time is in use: no item of his
+RUN_USED_HOURS = 24           # an open lab run with a call in this time is in use: no item of his
+KEPT_SHOWN_HOURS = 24         # creates kept on purpose are an item of his list for this long, once
 _DONE_STATES = ("stopped: by_owner", "stopped: success")
 _WAITING_STATE = re.compile(r"^\s*(waiting|asked)\b|\bwaits? on (him|you|the owner)\b", re.IGNORECASE)
 _SEPARATOR = re.compile(r"^\|?[\s:|-]+\|?$")
@@ -90,6 +94,9 @@ class Item:
     unclear: bool = False  # an owner item with no Default, no backticked command and no channel word: the project rewrites it
     app: str = ""
     source: str = ""      # the full text of the item: the key of its wait history (awb/ownerwaits.py), never serialized
+    quiet: bool = False   # no step of his now (a window or a lab run in use, creates kept before): only --all lists it
+    handle: str = ""      # the handle of an owner item for `awb owner answer` (awb/owneranswer.py): q7m4-417
+    shown: str = ""       # what the list prints for a cut owner item: its Default first; empty: the text
     waited: float | None = None  # hours since the wait history first saw the item (awb/ownerwaits.py), when recorded
 
 
@@ -144,10 +151,35 @@ def _short(text: str) -> str:
     return text if len(text) <= TEXT_MAX else text[:TEXT_MAX - 3].rstrip() + "..."
 
 
+def _short_default(item: str) -> str:
+    """`_short`, with the Default first when the item must be cut: "Default: X; the start of the item..."."""
+    from awb import owneranswer, projects
+
+    plain = projects._plain(item).replace("`", "").replace("**", "")
+    chosen = owneranswer.default_of(item)
+    if len(plain) <= TEXT_MAX or chosen is None:
+        return _short(item)
+    head = "Default: %s; " % (chosen if len(chosen) <= TEXT_MAX - 40 else chosen[:TEXT_MAX - 43].rstrip() + "...")
+    rest = re.split(r"\bDefault:\s*", plain, maxsplit=1, flags=re.I)[0].strip()
+    room = TEXT_MAX - len(head)
+    return head + (rest if len(rest) <= room else rest[:room - 3].rstrip() + "...")
+
+
 def is_unclear(item: str, has_default: bool) -> bool:
     """An owner item he cannot act on: no Default:, no backticked command and none of the words console, mail,
     terminal, call or meeting."""
     return not (has_default or _BACKTICKED.search(item) or _CHANNEL_WORDS.search(item))
+
+
+def is_scrub_report(item: str) -> bool:
+    """An owner item that reports the scrub of an import (over-scrubbed, under-scrubbed): the standing rule of
+    2026-11-27 sends it to development (`awb dev ask`), so it is no step of his and his list marks it unclear."""
+    return bool(_SCRUB_REPORT.search(item))
+
+
+SCRUB_LINE = ("OPEN.md: the owner item \"%s\" reports the scrub of an import, which goes to development and not to "
+              "him: send it with awb dev ask and take it out of the owner items (his list marks it %s)")
+"""What the project session is told, once per scrub report among its owner items."""
 
 
 UNCLEAR_LINE = ("OPEN.md: the owner item \"%s\" names no Default:, no command in backticks and none of console, "
@@ -173,7 +205,7 @@ def unclear_notices(p: config.Paths, root: Path) -> list[str]:
     for item in items:
         parts = re.split(r"\bDefault:\s*", item.replace("**", "").replace("`", ""), maxsplit=1, flags=re.I)
         has_default = len(parts) == 2 and bool(parts[1].strip())
-        if is_unclear(item, has_default):
+        if is_unclear(item, has_default) or is_scrub_report(item):
             found[hashlib.sha256(" ".join(item.split()).encode("utf-8")).hexdigest()[:16]] = item
     mark = p.shared / "sessions" / ("unclear-%s.json" % root.name)
     try:
@@ -191,12 +223,14 @@ def unclear_notices(p: config.Paths, root: Path) -> list[str]:
                 os.replace(tmp, mark)
         except OSError:
             return []                       # a mark that cannot be kept tells nothing: never every prompt again
-    return [UNCLEAR_LINE % (_short(found[h]), UNCLEAR_MARK) for h in new]
+    return [(SCRUB_LINE if is_scrub_report(found[h]) else UNCLEAR_LINE) % (_short(found[h]), UNCLEAR_MARK)
+            for h in new]
 
 
 def open_items(p: config.Paths) -> tuple[list[Item], int]:
-    """(owner items of every active project's OPEN.md, count of parked projects)."""
-    from awb import codes, projects
+    """(owner items of every active project's OPEN.md, count of parked projects). Each carries its handle
+    (`owneranswer.handle`); an item he answered with `awb owner answer` is quiet until the project settles it."""
+    from awb import codes, owneranswer, projects
 
     out: list[Item] = []
     parked = 0
@@ -214,22 +248,28 @@ def open_items(p: config.Paths) -> tuple[list[Item], int]:
         except (OSError, ValueError):
             continue
         app = project_app(p, r.code, Path(r.path))
-        for index, item in enumerate(projects._owner_items(text)):
+        done = owneranswer.answered(p, r.code)
+        found = projects._owner_items(text)
+        names = owneranswer.handles(r.code, found)
+        for index, item in enumerate(found):
             cmd = projects.item_command(item)
             parts = re.split(r"\bDefault:\s*", item.replace("**", "").replace("`", ""), maxsplit=1, flags=re.I)
             has_default = len(parts) == 2 and bool(parts[1].strip())
             out.append(Item(r.code, _short(item), WHERE_TERMINAL if cmd else WHERE_SESSION, cmd, "owner",
-                            item=index, has_default=has_default, unclear=is_unclear(item, has_default), app=app,
-                            source=item))
+                            item=index, has_default=has_default,
+                            unclear=is_unclear(item, has_default) or is_scrub_report(item), app=app,
+                            source=item, quiet=owneranswer.item_hash(item) in done,
+                            handle=names[index], shown=_short_default(item)))
     return out, parked
 
 
 def project_app(p: config.Paths, code: str, root: Path) -> str:
-    """UX18's configured work host and project root."""
+    """UX18's configured work host (`work_ssh_host`, else `work_host`, as `awb start` prints it) and project
+    root."""
     from awb import codes
 
     conf = config.host_conf()
-    host, parent = conf.get("work_host", ""), Path(conf.get("projects", ""))
+    host, parent = config.app_ssh_host(conf), Path(conf.get("projects", ""))
     if (not codes.is_project_code(code) or root.name != code or
             not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,252}", host) or
             not parent.is_absolute() or parent != p.projects_root or root.parent != parent):
@@ -243,7 +283,7 @@ def page_items(p: config.Paths) -> list[dict]:
 
     items, _ = collect(p)
     return [{"code": it.label, "item": it.item, "text": it.text,
-             "has_default": it.has_default, "app": it.app}
+             "has_default": it.has_default, "app": it.app, **({"handle": it.handle} if it.handle else {})}
             for it in items if it.kind == "owner" and it.item is not None and codes.is_project_code(it.label)]
 
 
@@ -263,10 +303,13 @@ def _validate_status(status: dict) -> None:
 
     status_shape.validate({k: v for k, v in status.items()
                            if k not in ("decisions", "decisions_built") + status_shape.LIST_FIELDS
-                           + status_shape.RUNNING_FIELDS})
+                           + status_shape.RUNNING_FIELDS + status_shape.EXTRA_FIELDS
+                           + status_shape.WINLAB_FIELDS})
+    status_shape.validate_extras(status)
     _validate_decisions(status)
     status_shape.validate_lists(status)
     status_shape.validate_running(status)
+    status_shape.validate_winlab_sent(status)
 
 
 def _validate_decisions(status: dict) -> None:
@@ -278,10 +321,14 @@ def _validate_decisions(status: dict) -> None:
     rows = status.get("decisions", [])
     keys = {"code", "item", "text", "has_default", "app"}
     seen = set()
+    handle_re = re.compile(r"[a-z0-9]{4}-(?:[1-9][0-9]{2}|[1-9][0-9]{4})")     # owneranswer.HANDLE_RE
     if not isinstance(rows, list):
         raise status_shape.StatusError("the status field decisions has an unexpected shape")
     for row in rows:
-        if (not isinstance(row, dict) or set(row) != keys or not isinstance(row["code"], str) or
+        if isinstance(row, dict) and "handle" in row and not (isinstance(row["handle"], str)
+                                                              and handle_re.fullmatch(row["handle"])):
+            raise status_shape.StatusError("the status field decisions has an unexpected shape")
+        if (not isinstance(row, dict) or set(row) - {"handle"} != keys or not isinstance(row["code"], str) or
                 not codes.is_project_code(row["code"]) or type(row["item"]) is not int or row["item"] < 0 or
                 not isinstance(row["has_default"], bool) or
                 not isinstance(row["text"], str) or not 0 < len(row["text"]) <= TEXT_MAX or
@@ -630,11 +677,24 @@ def doc_host_lines() -> list[str]:
     return ["%d host%s added on the host, not in the repository" % (n, "" if n == 1 else "s")] if n else []
 
 
-def notes(path: Path | None = None, now: datetime.datetime | None = None, p: config.Paths | None = None
-          ) -> list[str]:
+def notes(path: Path | None = None, now: datetime.datetime | None = None, p: config.Paths | None = None,
+          view: str | None = None) -> list[str]:
     """The lines that tell him something without waiting on him: the weekly publish of the last 24 hours and the documentation hosts added on
-    the host and on a Monday the five lines of the counted frictions of the week before (Q-0024, awb/ux.py)."""
-    return _publish_notes(path, now, p) + doc_host_lines() + _ux_lines(now, p)
+    the host and on a Monday the five lines of the counted frictions of the week before (Q-0024, awb/ux.py). The
+    hosts line is development's step (awb/statusstep.py): the view "decisions" leaves it out, "dev", "all" and no
+    view carry it."""
+    hosts = [] if view == "decisions" else doc_host_lines()
+    return _publish_notes(path, now, p) + hosts + _ux_lines(now, p)
+
+
+def notes_for(view: str) -> list[str]:
+    """`notes()` for one view of `awb owner status`: the view "decisions" leaves the hosts line out, which is
+    development's step."""
+    lines = notes()
+    if view != "decisions":
+        return lines
+    hosts = set(doc_host_lines())
+    return [ln for ln in lines if ln not in hosts]
 
 
 def _ux_lines(now: datetime.datetime | None, p: config.Paths | None) -> list[str]:
@@ -664,9 +724,14 @@ def _publish_notes(path: Path | None, now: datetime.datetime | None, p: config.P
 def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
     """The lab runs that need him: open for more than two hours or ended with failed deletes (labruns.attention),
     each with its leftovers by kind and the command the project session runs; then every create kept on purpose
-    within labruns.KEPT_DAYS days (task LK) with its tenant, kind, the first 8 characters of its id and the reason."""
+    within labruns.KEPT_DAYS days (task LK) with its tenant, kind, the first 8 characters of its id and the reason.
+    Quiet (only `--all` lists it): an open run with a call in the last RUN_USED_HOURS hours, which a project works
+    in, and a create kept more than KEPT_SHOWN_HOURS hours ago, which he saw when it was kept."""
+    import time
+
     from awb import labruns
 
+    clock = time.time() if now is None else now
     try:
         found = labruns.attention(p, now)
     except Exception:
@@ -681,15 +746,18 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
             failed = sum(1 for c in left if c.get("state") in ("failed", "unrecorded"))
             text = "lab run on %s ended with %d failed delete%s: %s" % (run["tenant"], failed,
                                                                        "" if failed == 1 else "s", kinds)
+        used = (run["why"] == "open" and run.get("last_ts") is not None
+                and clock - float(run["last_ts"]) < RUN_USED_HOURS * 3600)
         out.append(Item(str(run.get("project") or "?"), _short(text), WHERE_SESSION,
-                        "awb lab run end --tenant %s" % run["tenant"], source=text))
+                        "awb lab run end --tenant %s" % run["tenant"], source=text, quiet=used))
     try:
         kept = labruns.kept(p, now)
     except Exception:
         kept = []
     for k in kept:
         text = "lab run on %s kept %s %s: %s" % (k["tenant"], k["label"], str(k["id"])[:8], k["reason"])
-        out.append(Item(str(k.get("project") or "?"), _short(text), WHERE_SESSION, None, "kept", str(k["tenant"]), source=text))
+        out.append(Item(str(k.get("project") or "?"), _short(text), WHERE_SESSION, None, "kept", str(k["tenant"]),
+                        source=text, quiet=bool(k.get("kept_ts")) and clock - float(k["kept_ts"]) > KEPT_SHOWN_HOURS * 3600))
     try:
         buckets = labruns.load_kept(p)
     except Exception:
@@ -714,20 +782,56 @@ def tenant_mode_items(path: Path | None = None) -> list[Item]:
 
 
 def winlab_items(path: Path | None = None, now: datetime.datetime | None = None) -> list[Item]:
-    """Every open window of a lab machine (task WL) with its project and end; an ended window is not listed."""
-    from awb import winlab
+    """Every open window of a lab machine (task WL) with its project and end in German time (`when.full`); an ended
+    window is not listed. A window in use (`window_in_use`) is quiet: closing it is no step of his now, "Running
+    now" still shows it and only `--all` lists it."""
+    from awb import when, winlab
 
-    return [Item(name, _short("lab machine window open for %s until %s" % (w["project"], winlab._shown(w["end"]))),
-                 WHERE_TERMINAL, "awb winlab close %s" % name) for name, w in winlab.windows(path, now)]
+    return [Item(name, _short("lab machine window open for %s until %s" % (w["project"],
+                                                                         when.full(winlab._parse(w["end"])))),
+                 WHERE_TERMINAL, "awb winlab close %s" % name, quiet=window_in_use(name, w["project"], now))
+            for name, w in winlab.windows(path, now)]
+
+
+def window_in_use(name: str, project: str, now: datetime.datetime | None = None, board: Path | None = None,
+                  root: Path | None = None) -> bool:
+    """True when lab machine NAME worked for PROJECT in the last IN_USE_HOURS hours: a winlab transfer of the events
+    file (id NAME@PID) runs or ended in that time; a job record of the project (notes/winlab/jobs/JOB.json with
+    this machine) has no end yet or changed in that time. Any error reads as not in use."""
+    from awb import events
+
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    since = now - datetime.timedelta(hours=IN_USE_HOURS)
+    try:
+        rows = events.read(board)
+        mine = lambda i: i["kind"] == "transfer" and i["id"].startswith(name + "@")   # noqa: E731
+        if any(mine(i) for i in events.running_now(rows, now)) or any(mine(i) for i in events.ended_since(rows, since, now)):
+            return True
+    except Exception:
+        pass
+    try:
+        folder = (Path(root) if root else config.paths().projects_root / project) / "notes" / "winlab" / "jobs"
+        for entry in os.scandir(folder):
+            if not entry.name.endswith(".json") or not entry.is_file(follow_symlinks=False):
+                continue
+            record = json.loads(_read_text(Path(entry.path), 65536))
+            if not isinstance(record, dict) or record.get("machine") != name:
+                continue
+            changed = datetime.datetime.fromtimestamp(entry.stat(follow_symlinks=False).st_mtime, datetime.timezone.utc)
+            if changed >= since or ("ended" not in record and changed >= now - datetime.timedelta(hours=RUN_USED_HOURS)):
+                return True
+    except Exception:
+        pass
+    return False
 
 
 def winlab_ending_items(path: Path | None = None, now: datetime.datetime | None = None) -> list[Item]:
     """Every open window of a lab machine that ends within winlab.WARN_MINUTES minutes (Q-0009), with the open
-    command that extends it by an hour."""
-    from awb import winlab
+    command that extends it by an hour. The end is German time (`when.full`)."""
+    from awb import when, winlab
 
     return [Item(name, _short("lab window of %s for %s ends in %d min (%s)" % (name, w["project"], left,
-                                                                             winlab._shown(w["end"]))),
+                                                                             when.full(winlab._parse(w["end"])))),
                  WHERE_TERMINAL, "awb winlab open %s --minutes 60 --project %s" % (name, w["project"]))
             for name, w, left in winlab.ending(path, now)]
 
@@ -740,11 +844,61 @@ def winlab_online_items(path: Path | None = None, probe=None) -> list[Item]:
             for name, m in winlab.online_machines(path, probe)]
 
 
+def _mb(n: int) -> str:
+    return "%d B" % n if n < 1024 else "%.1f KB" % (n / 1024) if n < 1 << 20 else "%.1f MB" % (n / (1 << 20))
+
+
+def winlab_sent_items(path: Path | None = None, sent=None) -> list[Item]:
+    """What went out to the lab machines in the last days (the exit check of WinLab, F5; the owner's word of
+    2026-11-28, "журнал и проверка"): one line per machine and project with the commands, the puts, their bytes,
+    the bytes that went unread and the calls the exit check refused, as the lab broker recorded them. Nothing
+    when the broker does not answer. `sent` is the answer of `winlab.sent`, for the tests."""
+    from awb import winlab
+
+    answer = winlab.sent(path) if sent is None else sent
+    out = []
+    for r in (answer or {}).get("rows", []):
+        text = "sent for %s in 7 days: %d command%s, %d put%s, %s" % (
+            r["project"], r["commands"], "" if r["commands"] == 1 else "s", r["puts"],
+            "" if r["puts"] == 1 else "s", _mb(r["bytes"]))
+        if r["unread"]:
+            text += " (%s not read)" % _mb(r["unread"])
+        if r["refused"]:
+            text += ", %d refused by the exit check" % r["refused"]
+        out.append(Item(r["machine"], _short(text), ""))
+    return out
+
+
+def winlab_egress_items(path: Path | None = None) -> list[Item]:
+    """The egress rule of every lab machine as the last open or close saw it (F5 variant C1, the owner's word of
+    2026-11-28): a machine whose rule is missing or was changed is his step (setup.ps1 on the laptop), one whose
+    rule is on is a line of what is. A machine that was never read gives nothing."""
+    from awb import winlab
+
+    try:
+        machines = winlab.load(path)
+    except winlab.WinlabError:
+        return []
+    out = []
+    for name, m in sorted(machines.items()):
+        entry = m.get("egress")
+        if not entry or entry["state"] == "unknown":
+            continue
+        text = winlab.egress_line(name, entry).split(" ", 1)[1].split(": run setup.ps1")[0]
+        if entry["state"] == "on":
+            out.append(Item(name, _short(text), ""))
+        else:
+            out.append(Item(name, _short(text + ": run setup.ps1 on the laptop"), WHERE_TERMINAL,
+                            "awb winlab bootstrap %s" % name))
+    return out
+
+
 def decide(items: list[Item], view: str = "decisions", code: str | None = None) -> list[Item]:
     """The items of one view. "all": every item (of project CODE when given). "dev": the tooling and steering items
     only. "decisions": no task that the owner stopped himself or that ended with success, no tooling or steering
-    item, the creates kept by lab runs as one line per project, and at most PER_PROJECT owner items per project (the
-    oldest first, the order of OPEN.md) with one line that counts the others."""
+    item, no quiet item (a lab window or a lab run in use, creates kept more than a day ago), the creates kept by
+    lab runs as one line per project, and at most PER_PROJECT owner items per project (the oldest first, the order of
+    OPEN.md) with one line that counts the others."""
     if view == "all":
         return [it for it in items if code is None or it.label == code]
     if view == "dev":
@@ -754,7 +908,7 @@ def decide(items: list[Item], view: str = "decisions", code: str | None = None) 
     shown: dict[str, int] = {}
     hidden: dict[str, int] = {}
     for it in items:
-        if it.kind in ("done", "dev"):
+        if it.kind in ("done", "dev") or it.quiet:
             continue
         if it.kind == "kept":
             line = kept.get(it.label)
@@ -805,13 +959,21 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
     items += tenant_mode_items()
     items += winlab_items()
     items += winlab_ending_items()
-    online = winlab_online_items()
-    items += online
+    egress = winlab_egress_items()
+    items += [it for it in egress if it.where]                # a missing or changed rule waits on him
+    online = winlab_online_items() + winlab_sent_items() + [it for it in egress if not it.where]
+    items += online                                           # lines of what is, no wait of his
     items += devask.status_items(p, view)
+    from awb import statusstep
+
     for it in items:
         if it.kind != "done" and _DEV_LEAD.sub("", it.text.lower()).startswith(_DEV_START):
             it.kind = "dev"
             it.unclear = False
+        if not it.where and not it.kind:
+            steps = statusstep.of("%s: %s" % (it.label, it.text))
+            if steps and not statusstep.his(steps):
+                it.kind = "dev"           # a status line whose step is not his: off his list, on the dev view
     if record:
         global LAST_RECORD
         LAST_RECORD = record_waits(p, items, online, now)
@@ -820,10 +982,10 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
 
 def waiting(items: list[Item], skip: list[Item] = ()) -> list[Item]:
     """The items the wait history measures: no tooling or steering item, no task that ended, no unclear owner item
-    (the project rewrites it, the wait is not his) and no line of a lab machine that is online (a probe the hourly
+    (the project rewrites it, the wait is not his), no quiet item (no step of his now) and no line of a lab machine that is online (a probe the hourly
     timer cannot make, so it would open and close every hour)."""
     leave = {id(it) for it in skip}
-    return [it for it in items if it.kind not in ("done", "dev", "more") and not it.unclear
+    return [it for it in items if it.kind not in ("done", "dev", "more") and not it.unclear and not it.quiet
             and id(it) not in leave and it.label]
 
 
@@ -851,7 +1013,10 @@ def count(items: list[Item]) -> int:
 
 
 def render(items: list[Item], parked: int, note_lines: list[str] | tuple = ()) -> list[str]:
-    """The list: one line per item, the block indented under it, then the notes."""
+    """The list: one line per item, the block indented under it, then the notes. A status line that names no step
+    gets its step lines under it (`statusstep.lines`: whose step it is and the command)."""
+    from awb import statusstep
+
     if not items:
         head = ["nothing waits on you"]
     else:
@@ -861,11 +1026,12 @@ def render(items: list[Item], parked: int, note_lines: list[str] | tuple = ()) -
         if it.kind in ("more", "dev-overdue"):
             lines.append(it.text)
             continue
-        text = "%s  %s" % (it.text, UNCLEAR_MARK) if it.unclear else it.text
+        text = "%s  %s" % (it.shown or it.text, UNCLEAR_MARK) if it.unclear else it.shown or it.text
         if it.kind == "export":
             line = "%s: %s  [%s]" % (it.label, text, it.where)
         else:
-            line = "%s  %s  [%s]" % (it.label, text, it.where) if it.where else "%s: %s" % (it.label, text)
+            label = "%s %s" % (it.label, it.handle) if it.handle else it.label
+            line = "%s  %s  [%s]" % (label, text, it.where) if it.where else "%s: %s" % (it.label, text)
         if it.waited is not None:
             from awb import ownerwaits
 
@@ -873,9 +1039,12 @@ def render(items: list[Item], parked: int, note_lines: list[str] | tuple = ()) -
         lines.append(line)
         for ln in (it.block or "").splitlines():
             lines.append("    %s" % ln)
+        if not it.where:
+            lines += statusstep.lines(line)
     if parked:
         lines.append("%d parked project%s not listed" % (parked, "" if parked == 1 else "s"))
-    lines += list(note_lines)
+    for ln in note_lines:
+        lines += [ln] + statusstep.lines(ln)
     return lines
 
 
@@ -904,7 +1073,7 @@ def mail(p: config.Paths | None = None, send=None, queue: Path | None = None, ru
     no content check; nothing is sent for an empty list. Returns a word: "sent", "empty" or "not sent: why"."""
     p = p or config.paths()
     items, parked = collect(p, queue, runs)
-    note_lines = notes(p=p)
+    note_lines = notes(p=p, view="decisions")
     if not items and not note_lines:
         return "empty"
     if send is None:

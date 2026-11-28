@@ -11,7 +11,9 @@ words with ids, short hashes, numbers and times. The six tiles:
 
     vault     the ping of the check socket: unlocked, plain, locked since TIME or no answer
     keys      the ping of the key service's call socket (group awb): unlocked, locked or no answer
-    runner    <shared>/build/state.tsv: the queue held with its reason, the running task or check, else idle
+    runner    <shared>/build/state.tsv: the queue held with its reason, the running task or check, else idle;
+              the open `budget` item of the events file as its detail: "on the API key until HH:MM MEZ" (warn)
+              or "key cap reached until ..." (bad), so the tile says when the build spends key money
     release   the live release of /opt/tcp-awb (the src link), main and how many commits are not deployed, the deploy
               journal when a deploy has not finished
     disk      free space of the root file system
@@ -20,11 +22,12 @@ words with ids, short hashes, numbers and times. The six tiles:
 
 An item of Now is {"kind", "id", "state", "start", "end", "note"}: kind task or check (the open build work of
 state.tsv with its start), lab (a window notice of awb winlab in <shared>/notices/ with its end), deploy (a deploy
-that has not finished or main ahead of the live release). Codes, ids and fixed words only; no machine name and no
-free text. Nothing runs a command: a request reads files, /proc and two sockets and the console data service keeps
+that has not finished or main ahead of the live release), transfer (a winlab get or put of the last 6 hours that
+has no end, from the events file: `running` holds a deploy and the pending deploy says so, `stale` when its process
+is gone). Codes, ids and fixed words only; no free text and no machine name but the lab machine of a transfer. Nothing runs a command: a request reads files, /proc and two sockets and the console data service keeps
 the answer CACHE_SECONDS.
 
-The dev asks and the queue rows are built on the owner side (only the owner reads queue.tsv) and carry free text: the
+The dev asks, the desk asks (console gap 3 of 2026-11-28, `desk_asks`) and the queue rows are built on the owner side (only the owner reads queue.tsv) and carry free text: the
 title of an ask, the what and next of a queue row. Each text passes the screen of the owner status (the name check
 of `summary_screen`, the same screen as the summaries of the UI runs) before it is written; a text with a finding is
 withheld with its class. The texts of one build go to the check in one call and one by one only after a finding, so
@@ -145,8 +148,39 @@ def keys_tile(ping: Callable[[], str]) -> dict:
     return _tile("keys", "Key service", "unknown", "unknown")
 
 
-def runner_tile(build: dict | None, written: str | None) -> dict:
-    """The build runner as state.tsv shows it: held, running or idle, with the time the runner last wrote it."""
+BUDGET_TILE = {"key-fallback": ("warn", "on the API key"), "key-cap": ("bad", "key cap reached")}
+"""The open budget item of the events file (awb/buildbudget.py) as the detail of the runner tile."""
+
+
+def budget_item(evs: list[dict], now: dt.datetime) -> dict | None:
+    """The open `budget` item of the events: the key cap before the key fallback, None when the build is on the
+    login."""
+    from awb import events
+
+    found = {i["id"]: i for i in events.running_now(evs, now) if i["kind"] == "budget" and i["id"] in BUDGET_TILE}
+    return found.get("key-cap") or found.get("key-fallback")
+
+
+def runner_tile(build: dict | None, written: str | None, budget: dict | None = None,
+                now: dt.datetime | None = None) -> dict:
+    """The build runner as state.tsv shows it: held, running or idle, with the time the runner last wrote it. With
+    an open budget item the detail says where the money goes and until when (German time) and the tile is at least
+    warn (the API key) or bad (the weekly key cap)."""
+    tile = _runner_tile(build, written)
+    if budget is None or budget.get("id") not in BUDGET_TILE:
+        return tile
+    from awb import when
+
+    state, words = BUDGET_TILE[budget["id"]]
+    eta = budget.get("eta")
+    if isinstance(eta, str) and END_RE.fullmatch(eta):
+        at = dt.datetime.strptime(eta, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        words += " until %s" % when.hm(at, when.today(now or _utc_now()))
+    rank = ("unknown", "ok", "warn", "bad")
+    return dict(tile, state=max(tile["state"], state, key=rank.index), detail=words)
+
+
+def _runner_tile(build: dict | None, written: str | None) -> dict:
     if build is None:
         return _tile("runner", "Build runner", "unknown", "no state yet", "no state.tsv of the runner")
     detail = "state of %s" % written if written else None
@@ -300,11 +334,46 @@ def deploy_items(journal: dict | None, build: dict | None, live: str | None) -> 
     return out
 
 
-def now_items(build, journal, live, notices: Path, now: dt.datetime) -> list[dict]:
-    """Running first, then by start; the lab windows by end; the deploys last."""
+TRANSFER_HOLDS = "holds the deploy"
+TRANSFER_STALE = "its process is gone, the deploy goes on"
+
+
+def transfer_items(evs: list[dict], now: dt.datetime, alive: Callable[[int], bool] | None = None) -> list[dict]:
+    """The winlab transfers a deploy looks at (the rule of deploy.open_transfers, C-11): a start of the last
+    TRANSFER_HOURS hours with no end; `running` while its process lives, else `stale`. The id is MACHINE@PID, the
+    project code goes into the note of the pending deploy."""
+    from awb import deploy, events
+
+    alive = alive or deploy.pid_alive
+    out = []
+    for item in events.running_now(evs, now):
+        if item["kind"] != "transfer":
+            continue
+        began = dt.datetime.strptime(item["since"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        if now - began > dt.timedelta(hours=deploy.TRANSFER_HOURS):
+            continue
+        pid = item["id"].rpartition("@")[2]
+        lives = pid.isdigit() and bool(alive(int(pid)))
+        out.append({"kind": "transfer", "id": item["id"], "state": "running" if lives else "stale",
+                    "start": item["since"], "end": None, "note": TRANSFER_HOLDS if lives else TRANSFER_STALE,
+                    "project": item["project"]})
+    return out
+
+
+def now_items(build, journal, live, notices: Path, now: dt.datetime, transfers: list[dict] | None = None) -> list[dict]:
+    """Running first, then by start; the lab windows by end; the transfers; the deploys last. A pending deploy
+    says which running transfer it waits for (the project code, else the lab machine)."""
     work = build_items(build)
     work.sort(key=lambda i: (i["state"] != "running", i["start"] or "9999", i["id"]))
-    return work + sorted(lab_items(notices, now), key=lambda i: i["end"]) + deploy_items(journal, build, live)
+    deploys = deploy_items(journal, build, live)
+    holds = [t for t in transfers or [] if t["state"] == "running"]
+    if holds:
+        who = holds[0]["project"] or holds[0]["id"].partition("@")[0]
+        for d in deploys:
+            if d["state"] == "pending":
+                d["note"] = "%s; waits for the transfer of %s" % (d["note"], who)
+    moved = [{k: v for k, v in t.items() if k != "project"} for t in transfers or []]
+    return work + sorted(lab_items(notices, now), key=lambda i: i["end"]) + moved + deploys
 
 
 # --------------------------------------------------------------------------- the answer of GET /api/health
@@ -331,8 +400,9 @@ def build_data(paths) -> dict | None:
 
 
 def health(paths, *, opt: Path = OPT, proc: Path = PROC, disk: Path = DISK, now: dt.datetime | None = None,
-           vault_ping: Callable[[], dict] | None = None, keys_ping: Callable[[], str] | None = None) -> dict:
-    from awb import deploy
+           vault_ping: Callable[[], dict] | None = None, keys_ping: Callable[[], str] | None = None,
+           pid_alive: Callable[[int], bool] | None = None) -> dict:
+    from awb import deploy, events
     from awb.tcp import board
 
     now = now or _utc_now()
@@ -352,10 +422,15 @@ def health(paths, *, opt: Path = OPT, proc: Path = PROC, disk: Path = DISK, now:
         written = None
     live = deploy.live_release(opt)
     journal = deploy.read_journal(opt / deploy.JOURNAL_NAME)
-    tiles = [vault_tile(vault_ping), keys_tile(keys_ping), runner_tile(build, written),
+    try:
+        evs = events.read(events.folder(paths))
+        budget, transfers = budget_item(evs, now), transfer_items(evs, now, pid_alive)
+    except Exception:
+        budget, transfers = None, []
+    tiles = [vault_tile(vault_ping), keys_tile(keys_ping), runner_tile(build, written, budget, now),
              release_tile(live, journal, build), disk_tile(disk), web_tile(journal, live, proc)]
     return {"generated_at": _z(now), "health": tiles,
-            "now": now_items(build, journal, live, paths.shared / "notices", now)}
+            "now": now_items(build, journal, live, paths.shared / "notices", now, transfers)}
 
 
 _CACHE: dict = {}
@@ -393,13 +468,14 @@ def screen_all(texts: list[str], screen) -> list[tuple[str | None, str | None]]:
     return [screen(t) for t in texts]
 
 
-def ask_rows(p, screen) -> list[dict]:
-    """The open asks of <shared>/notices/dev/ (awb dev ask): code, file, title after the screen, created, blocks;
-    the oldest first."""
-    from awb import devask
+def ask_rows(p, screen, kind: str = "dev") -> list[dict]:
+    """The open asks of <shared>/notices/dev/ (awb dev ask) or, with kind `desk`, of <shared>/notices/desk/ (awb
+    desk ask, the same header): code, file, title after the screen, created, blocks; the oldest first. An ask that
+    came back (awb dev reopen, B-101) also carries `reopened`, the count of its takes back."""
+    from awb import deskask, devask
 
     found = []
-    folder = p.shared / devask.FOLDER
+    folder = p.shared / (deskask.FOLDER if kind == "desk" else devask.FOLDER)
     try:
         names = sorted(n for n in os.listdir(folder) if devask.FILE_RE.fullmatch(n))
     except OSError:
@@ -416,8 +492,13 @@ def ask_rows(p, screen) -> list[dict]:
     found.sort(key=lambda x: (x[2], x[0]))
     found = found[-200:]
     shown = screen_all([_line(d["title"], 120) for _, d, _ in found], screen)
-    return [{"code": d["project"], "file": n, "title": title or None, "withheld": withheld, "created": _z(c),
+    rows = [{"code": d["project"], "file": n, "title": title or None, "withheld": withheld, "created": _z(c),
              "blocks": d["blocks"]} for (n, d, c), (title, withheld) in zip(found, shown)]
+    for row, (_, d, _) in zip(rows, found):
+        count = d.get("reopened")
+        if type(count) is int and count > 0:
+            row["reopened"] = min(count, 999)
+    return rows
 
 
 def queue_rows(screen, path: Path | None = None, now: dt.datetime | None = None) -> dict:
@@ -453,9 +534,15 @@ def withhold_lists(status: dict) -> dict:
     status = dict(status)
     if "lists_built" in status:
         status["lists_built"] = 0           # built again at the next write, as the decisions
-    if "dev_asks" in status:
-        status["dev_asks"] = [dict(r, title=None, withheld="unavailable") if r.get("title") else r
-                              for r in status["dev_asks"]]
+    for field in ("dev_asks", "desk_asks"):
+        if field in status:
+            status[field] = [dict(r, title=None, withheld="unavailable") if r.get("title") else r
+                             for r in status[field]]
+    if "grants" in status:
+        g = status["grants"]
+        status["grants"] = dict(
+            g, bucket=[dict(r, word=None, withheld="unavailable") if r.get("word") else r for r in g["bucket"]],
+            egress=[dict(r, why=None, withheld="unavailable") if r.get("why") else r for r in g["egress"]])
     if "queue" in status:
         q = status["queue"]
         status["queue"] = dict(q, rows=[dict(r, what=None, next=None, withheld="unavailable")

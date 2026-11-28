@@ -454,6 +454,10 @@ def main(argv: list[str] | None = None) -> int:
             out = release(p, args.customer, args.file, None if args.all else args.numbers, project=args.project)
             where = ("input/%s-img/ of the project %s" % (args.file, out[0].parents[2].name)
                      if out and out[0].parent.name == "%s-img" % args.file else "the outbox of %s" % args.customer)
+            from awb import ownerrun
+
+            ownerrun.note(out[0].parents[2].name if out and out[0].parent.name == "%s-img" % args.file else None,
+                          released=len(out))
             print("awb images: %d picture(s) of %s released to %s" % (len(out), args.file, where))
             return 0
         rows = held(p, args.customer)

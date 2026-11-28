@@ -47,15 +47,22 @@ h3{font-size:13px;margin:14px 0 6px}
 <main>
 <section class="wide" aria-labelledby="h-health"><h2 id="h-health">Health</h2><div class="tiles" id="health"><p class="muted">Loading.</p></div>
 <h3 id="h-now">Now</h3><div class="scroll"><table aria-labelledby="h-now"><thead><tr><th>Kind</th><th>Id</th><th>State</th><th>Start or end</th></tr></thead><tbody id="now"></tbody></table></div><p class="note" id="health-note" role="status"></p></section>
+<section class="wide" aria-labelledby="h-running"><h2 id="h-running">Running now</h2><div class="scroll"><table aria-labelledby="h-running"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>Since</th><th>ETA</th></tr></thead><tbody id="running"></tbody></table></div>
+<h3 id="h-ended">Ended, last 24 h</h3><div class="scroll"><table aria-labelledby="h-ended"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>End</th><th>Outcome</th></tr></thead><tbody id="ended"></tbody></table></div><p class="note" id="ended-note" role="status"></p></section>
 <section class="wide" aria-labelledby="h-state"><h2 id="h-state">State</h2><div class="tiles" id="state"><p class="muted">Loading.</p></div><p class="note" id="state-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-decisions"><h2 id="h-decisions">Decisions</h2><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p></section>
+<section class="wide" aria-labelledby="h-decisions"><h2 id="h-decisions">Decisions</h2><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
 <section class="wide" aria-labelledby="h-runs"><h2 id="h-runs">UI runs</h2><div class="scroll"><table><thead><tr><th>Run</th><th>State</th><th>Finished</th><th>Validation</th><th>Diff</th><th></th></tr></thead><tbody id="runs"></tbody></table></div><form id="publish" class="row"><div><label for="pub-code">Code of your authenticator app</label><input id="pub-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></div><div><button type="submit" id="pub-button" disabled>Publish the newest PASS run</button></div></form>
 <p class="note" id="runs-note" role="status"></p></section>
 <!-- Q-0025, read only in this step: the close button of an ask and the archive button of a queue row, each with a
      code of the authenticator app like Publish, go into the last column of these two tables (owner host only). -->
-<section class="wide" aria-labelledby="h-asks"><h2 id="h-asks">Dev asks</h2><div class="scroll"><table><thead><tr><th>Project</th><th>Title</th><th>Age</th><th>Blocks</th></tr></thead><tbody id="asks"></tbody></table></div><p class="note" id="asks-note" role="status"></p></section>
+<section class="wide" aria-labelledby="h-asks"><h2 id="h-asks">Asks</h2><div class="scroll"><table><thead><tr><th>Kind</th><th>Project</th><th>Title</th><th>Age</th><th>Blocks</th></tr></thead><tbody id="asks"></tbody></table></div><p class="note" id="asks-note" role="status"></p></section>
+<section class="wide" aria-labelledby="h-grants"><h2 id="h-grants">Grants and kept</h2><div class="scroll"><table aria-labelledby="h-grants"><thead><tr><th>Kind</th><th>Tenant or host</th><th>Bucket</th><th>Project</th><th>Day</th><th>His word, reason or run</th></tr></thead><tbody id="grants"></tbody></table></div><p class="note" id="grants-note" role="status"></p><p class="note muted">Read only. A bucket grant and a kept bucket block the close of their project until the grant is revoked and the bucket dropped.</p>
+<h3 id="h-labruns">Lab runs</h3><div class="scroll"><table aria-labelledby="h-labruns"><thead><tr><th>Project</th><th>Run</th><th>Tenant</th><th>Started</th><th>Last call</th><th>Calls</th><th>Live creates</th><th>Kept</th></tr></thead><tbody id="labruns"></tbody></table></div></section>
 <section class="wide" aria-labelledby="h-queue"><h2 id="h-queue">Queue</h2><div class="scroll"><table><thead><tr><th>Id</th><th>Who</th><th>What and next step</th><th>Age</th><th>Next unchanged</th></tr></thead><tbody id="queue"></tbody></table></div><p class="note" id="queue-note" role="status"></p></section>
-<section aria-labelledby="h-intake"><h2 id="h-intake">Intake</h2><table><thead><tr><th>Customer</th><th>Waiting for review</th><th>Last report</th></tr></thead><tbody id="intake"></tbody></table></section>
+<section class="wide" aria-labelledby="h-sent"><h2 id="h-sent">Lab sends</h2><div class="scroll"><table aria-labelledby="h-sent"><thead><tr><th>Machine</th><th>Project</th><th>Commands</th><th>Puts</th><th>Sent</th><th>Not read</th><th>Refused</th><th>Last</th></tr></thead><tbody id="sent"></tbody></table></div>
+<h3 id="h-sent-rules">Egress rule of the lab account</h3><div class="scroll"><table aria-labelledby="h-sent-rules"><thead><tr><th>Machine</th><th>Rule</th><th>Read</th></tr></thead><tbody id="sent-rules"></tbody></table></div>
+<h3 id="h-sent-refused">Refused by the exit check</h3><div class="scroll"><table aria-labelledby="h-sent-refused"><thead><tr><th>When</th><th>Machine</th><th>Project</th><th>What</th><th>Found</th></tr></thead><tbody id="sent-refused"></tbody></table></div><p class="note" id="sent-note" role="status"></p></section>
+<section aria-labelledby="h-intake"><h2 id="h-intake">Intake</h2><table><thead><tr><th>Customer</th><th>Waiting for review</th><th>Last report</th></tr></thead><tbody id="intake"></tbody></table><p class="note muted">Under a customer: its newest imports as the redo list numbers them. A redo takes the stamp.</p></section>
 <section aria-labelledby="h-customers"><h2 id="h-customers">Customers</h2><table><thead><tr><th>Code</th><th>State</th><th>Projects</th></tr></thead><tbody id="customers"></tbody></table><p class="note muted">New customers are registered in your own terminal.</p></section>
 <section aria-labelledby="h-new"><h2 id="h-new">New project</h2>
 <form id="new-project"><div class="row"><div><label for="np-kind">Kind</label><select id="np-kind" required></select></div><div><label for="np-customer">Customer</label><select id="np-customer"><option value="none">none</option></select></div></div>
@@ -68,7 +75,7 @@ h3{font-size:13px;margin:14px 0 6px}
 <p class="note muted">The files wait in the project folder in/. The session takes it with: take the files from in</p></form>
 <h2>In the project</h2><div class="scroll"><table><thead><tr><th>Id</th><th>Type</th><th>State</th><th>Imported</th></tr></thead><tbody id="m-history"></tbody></table></div>
 <p class="note" id="m-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-tenants"><h2 id="h-tenants">Tenants</h2><table><thead><tr><th>Alias</th><th>IAM domain</th><th>Status</th><th>Servers</th><th>Disks</th></tr></thead><tbody id="tenants"></tbody></table></section>
+<section class="wide" aria-labelledby="h-tenants"><h2 id="h-tenants">Tenants</h2><table><thead><tr><th>Tenant</th><th>IAM domain</th><th>Status</th><th>Servers</th><th>Disks</th></tr></thead><tbody id="tenants"></tbody></table></section>
 </main>
 <script>
 (function(){
@@ -79,7 +86,20 @@ function cell(row,text,cls){var td=document.createElement("td");td.textContent=t
 function clear(node){while(node.firstChild){node.removeChild(node.firstChild);}}
 function empty(body,cols,text){clear(body);var tr=document.createElement("tr");var td=cell(tr,text,"muted");td.colSpan=cols;body.appendChild(tr);}
 function rid(){var b=new Uint8Array(16);crypto.getRandomValues(b);return Array.prototype.map.call(b,function(x){return ("0"+x.toString(16)).slice(-2);}).join("");}
-function when(t){return t?String(t).replace("T"," ").replace(/:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/," UTC"):"-";}
+var ZONE={CET:"MEZ",CEST:"MESZ"};
+function when(t){
+  /* German time with its zone (his rule of 2026-11-25): 2026-11-28 19:10 MEZ. A time without a zone is UTC. */
+  if(!t){return "-";}
+  var d=new Date(/(Z|[+-]\d\d:?\d\d)$/.test(String(t))?String(t):String(t)+"Z");
+  if(isNaN(d.getTime())){return String(t);}
+  var p={};
+  new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"}).formatToParts(d).forEach(function(x){p[x.type]=x.value;});
+  return p.year+"-"+p.month+"-"+p.day+" "+p.hour+":"+p.minute+" "+(ZONE[p.timeZoneName]||p.timeZoneName);
+}
+function handle(item){
+  /* the handle of awb owner answer comes with the item: it belongs to the item text, never to its place in the list */
+  return item.handle?String(item.handle):"";
+}
 function bytes(n){if(n==null){return "-";}if(n>=1048576){return (n/1048576).toFixed(1)+" MB";}if(n>=1024){return Math.round(n/1024)+" KB";}return n+" B";}
 function api(path,opts){
   opts=opts||{};
@@ -101,10 +121,10 @@ function loadHealth(){
     var box=el("health");clear(box);
     d.health.forEach(function(t){stateTile(box,t);});
     var body=el("now");clear(body);
-    if(!d.now.length){empty(body,4,"Nothing runs now: no open check or task, no lab window, no deploy pending.");}
+    if(!d.now.length){empty(body,4,"Nothing runs now: no open check or task, no lab window, no transfer, no deploy pending.");}
     d.now.forEach(function(i){
       var tr=document.createElement("tr");cell(tr,i.kind);cell(tr,i.id,"mono");
-      cell(tr,i.state+(i.note?" · "+i.note:""),i.state==="running"?"ok":/^(hung|held)/.test(i.state)?"bad":i.state==="ends soon"?"warn":"");
+      cell(tr,i.state+(i.note?" · "+i.note:""),i.state==="running"?"ok":/^(hung|held)/.test(i.state)?"bad":i.state==="ends soon"||i.state==="stale"?"warn":"");
       cell(tr,i.end?"until "+when(i.end):i.start?"since "+when(i.start)+" ("+age(i.start)+")":"-");body.appendChild(tr);
     });
     el("health-note").textContent="As of "+when(d.generated_at)+".";
@@ -114,16 +134,21 @@ function showAsks(s){
   // Q-0025: read only, from the answer of /api/owner/state; the close button with a code of the authenticator app
   // goes into a fifth column later
   try{
-    var body=el("asks");clear(body);var asks=s.dev_asks||[];
+    /* console gap 3: the asks to development and the asks to the desk in one table, oldest first, with the count
+       of an ask that came back (awb dev reopen) */
+    var body=el("asks");clear(body);
+    var asks=(s.dev_asks||[]).map(function(a){return {kind:"dev",a:a};}).concat((s.desk_asks||[]).map(function(a){return {kind:"desk",a:a};}));
+    asks.sort(function(x,y){return x.a.created<y.a.created?-1:x.a.created>y.a.created?1:0;});
     el("asks-note").textContent=s.stale?"The list is older than five minutes ("+when(s.written)+").":"";
-    if(!asks.length){empty(body,4,"No open ask.");return;}
-    asks.forEach(function(a){
-      var tr=document.createElement("tr");cell(tr,a.code,"mono");
-      cell(tr,a.title!=null?a.title:"withheld by the name check ("+a.withheld+")",a.title!=null?"":"muted");
+    if(!asks.length){empty(body,5,"No open ask.");return;}
+    asks.forEach(function(x){
+      var a=x.a,tr=document.createElement("tr");cell(tr,x.kind);cell(tr,a.code,"mono");
+      var title=cell(tr,(a.title!=null?a.title:"withheld by the name check ("+a.withheld+")")+(a.reopened?" ":""),a.title!=null?"":"muted");
+      if(a.reopened){mark(title,"reopened "+a.reopened,"warn");}
       cell(tr,age(a.created));var b=cell(tr,"");if(a.blocks){var s=document.createElement("span");s.className="mark bad";s.textContent="blocks";b.textContent="";b.appendChild(s);}else{b.textContent="no";}
       body.appendChild(tr);
     });
-  }catch(e){empty(el("asks"),4,"Dev asks unavailable.");}
+  }catch(e){empty(el("asks"),5,"Asks unavailable.");}
 }
 function showQueue(s){
   // Q-0025: read only, from the answer of /api/owner/state; the archive button with a code of the authenticator app
@@ -140,16 +165,104 @@ function showQueue(s){
     });
   }catch(e){empty(el("queue"),5,"Queue unavailable.");}
 }
+var KIND={task:"build task",check:"check",deploy:"deploy",lab:"lab window",ask:"dev ask",labrun:"lab run",job:"timer job",vault:"vault",keys:"key service",login:"login",budget:"build budget",transfer:"winlab transfer"};
+var ENDED_OK_MAX=5;
+function mark(td,text,cls){var m=document.createElement("span");m.className="mark "+cls;m.textContent=text;td.appendChild(m);return m;}
+function showRunning(s){
+  /* the two blocks awb owner status opens with (the events file): what started and has not ended, then one line
+     per kind and id of what ended in the last 24 hours, every end that is not ok and the newest five ok ones */
+  try{
+    var body=el("running");clear(body);var rows=s.running||[];
+    if(!rows.length){empty(body,5,"Nothing runs.");}
+    rows.forEach(function(i){
+      var tr=document.createElement("tr");cell(tr,KIND[i.kind]||i.kind);cell(tr,i.id,"mono");cell(tr,i.project,"mono");
+      cell(tr,when(i.since)+" ("+age(i.since)+")");
+      var eta=cell(tr,i.eta?when(i.eta)+" ":"-");if(i.overdue){mark(eta,"overdue","warn");}
+      body.appendChild(tr);
+    });
+    body=el("ended");clear(body);var last={};
+    (s.ended||[]).forEach(function(i){var k=i.kind+" "+i.id;if(!last[k]||String(i.end)>=String(last[k].end)){last[k]=i;}});
+    var list=Object.keys(last).map(function(k){return last[k];}).sort(function(a,b){return a.end<b.end?1:a.end>b.end?-1:0;});
+    var ok=0,shown=list.filter(function(i){if(i.outcome!=="ok"){return true;}ok+=1;return ok<=ENDED_OK_MAX;});
+    el("ended-note").textContent=ok>ENDED_OK_MAX?"and "+(ok-ENDED_OK_MAX)+" more ended ok":"";
+    if(!shown.length){empty(body,5,"Nothing ended.");}
+    shown.forEach(function(i){
+      var tr=document.createElement("tr");cell(tr,KIND[i.kind]||i.kind);cell(tr,i.id,"mono");cell(tr,i.project,"mono");
+      cell(tr,when(i.end)+(i.start?" (started "+when(i.start)+")":""));
+      var o=cell(tr,i.outcome==="ok"?"ok":"",i.outcome==="ok"?"ok":"");
+      if(i.outcome!=="ok"){mark(o,i.outcome,i.outcome==="stopped"?"warn":"bad");}
+      body.appendChild(tr);
+    });
+  }catch(e){empty(el("running"),5,"Running now unavailable.");empty(el("ended"),5,"Not available.");}
+}
+function showGrants(s){
+  /* console gaps 6 and 9: the bucket and egress grants he gave, the buckets a lab run kept and the open lab runs */
+  try{
+    var body=el("grants");clear(body);var g=s.grants||{readable:true,bucket:[],egress:[]},kept=s.kept||[];
+    el("grants-note").textContent=g.readable?"":"A grants file could not be read: the list may be incomplete.";
+    if(!g.bucket.length&&!g.egress.length&&!kept.length){empty(body,6,"No grant and no kept bucket.");}
+    g.bucket.forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,"bucket grant");cell(tr,r.tenant,"mono");cell(tr,r.bucket,"mono");cell(tr,r.project,"mono");cell(tr,r.day);
+      cell(tr,r.word!=null?r.word:r.withheld?"withheld by the name check ("+r.withheld+")":"-",r.word!=null?"":"muted");body.appendChild(tr);
+    });
+    g.egress.forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,"egress grant");cell(tr,r.host,"mono");cell(tr,null);cell(tr,r.project,"mono");
+      var day=cell(tr,"until "+r.until+(r.active?"":" "));if(!r.active){mark(day,"expired","warn");}
+      cell(tr,r.why!=null?r.why:r.withheld?"withheld by the name check ("+r.withheld+")":"-",r.why!=null?"":"muted");body.appendChild(tr);
+    });
+    kept.forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,"kept bucket");cell(tr,r.tenant+(r.region?" "+r.region:""),"mono");cell(tr,r.bucket,"mono");cell(tr,r.project,"mono");cell(tr,r.date);cell(tr,r.run,"mono");body.appendChild(tr);
+    });
+    body=el("labruns");clear(body);var runs=s.lab_runs||[];
+    if(!runs.length){empty(body,8,"No open lab run.");}
+    runs.forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,r.project,"mono");cell(tr,r.id,"mono");cell(tr,r.tenant,"mono");
+      cell(tr,when(r.started)+" ("+age(r.started)+")");cell(tr,r.last_call?when(r.last_call)+" ("+age(r.last_call)+")":"-");
+      cell(tr,r.calls);cell(tr,r.live_creates,r.live_creates?"warn":"");cell(tr,r.kept);body.appendChild(tr);
+    });
+  }catch(e){empty(el("grants"),6,"Grants unavailable.");empty(el("labruns"),8,"Not available.");}
+}
+function showSent(s){
+  // F5, the exit check of WinLab: what the lab broker recorded of the commands and puts to the lab machines in the
+  // last 7 days and its last refusals; numbers, codes and class words only, from the answer of /api/owner/state
+  try{
+    var body=el("sent"),ref=el("sent-refused");clear(body);clear(ref);
+    var d=s.winlab_sent||{readable:true,rows:[],refused:[],rules:[]};
+    var rules=el("sent-rules");clear(rules);var rl=d.rules||[];
+    if(!rl.length){empty(rules,3,"No lab machine registered.");}
+    rl.forEach(function(r){
+      // F5 variant C1: the block rule that takes the internet from the lab account; missing or changed is a warning
+      var tr=document.createElement("tr");cell(tr,r.machine,"mono");var c=cell(tr,"");var m=document.createElement("span");
+      m.className="mark "+(r.state==="on"?"ok":r.state==="unknown"?"muted":"bad");
+      m.textContent=r.state==="on"?"on":r.state==="missing"?"rule missing: run setup.ps1 on the laptop":r.state==="changed"?"rule changed: run setup.ps1 again":"not read yet";
+      c.textContent="";c.appendChild(m);cell(tr,r.at?when(r.at):"-");rules.appendChild(tr);
+    });
+    el("sent-note").textContent=!d.readable?"The lab broker did not answer the owner's timer.":s.stale?"The list is older than five minutes ("+when(s.written)+").":"A binary put and what lies after 8 MiB are not read; a get is never checked.";
+    if(!d.rows.length){empty(body,8,d.readable?"Nothing was sent to a lab machine in the last 7 days.":"Not available.");}
+    d.rows.forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,r.machine,"mono");cell(tr,r.project,"mono");cell(tr,String(r.commands));cell(tr,String(r.puts));
+      cell(tr,bytes(r.bytes));cell(tr,r.unread?bytes(r.unread):"-",r.unread?"warn":"");cell(tr,String(r.refused),r.refused?"bad":"");cell(tr,when(r.last));body.appendChild(tr);
+    });
+    if(!d.refused.length){empty(ref,5,"No refusal.");}
+    d.refused.forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,when(r.time));cell(tr,r.machine,"mono");cell(tr,r.project,"mono");
+      cell(tr,r.op==="run"?"command":r.what==="path"?"path":"file of a put");cell(tr,r.classes,"bad");ref.appendChild(tr);
+    });
+  }catch(e){empty(el("sent"),8,"Lab sends unavailable.");}
+}
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";showAsks(s);showQueue(s);var box=el("state");clear(box);
+    csrf=s.csrf||"";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");
     tile(box,"Page",s.page&&s.page.size!=null?bytes(s.page.size)+", "+when(s.page.time):"missing");
     tile(box,"Backups",s.page?String(s.page.backups):"-");
     tile(box,"Shared password",s.shared_password_active?"still active":"off",s.shared_password_active?"warn":"ok");
+    /* console gap 11: the weekly feed of awb career feed, its day and its records, late after Saturday 12:00 */
+    var f=s.career_feed||{};
+    tile(box,"Career feed",f.late?"not written this week"+(f.date?" (last "+f.date+")":""):f.date?f.date+(f.records!=null?", "+f.records+" records":""):"none yet",f.late?"warn":f.date?"ok":"muted");
     var note=[];
     if(s.vault&&s.vault.state==="locked"){note.push("The vault is locked. Unlock it in your terminal.");}
     if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Unlock it in your terminal.");}
@@ -171,7 +284,15 @@ function loadIntake(){
   return api("/api/owner/intake").then(function(d){
     var body=el("intake");clear(body);
     if(!d.customers.length){empty(body,3,"No intake yet.");return;}
-    d.customers.forEach(function(c){var tr=document.createElement("tr");cell(tr,c.customer);cell(tr,c.waiting,c.waiting?"warn":"ok");cell(tr,when(c.time));body.appendChild(tr);});
+    d.customers.forEach(function(c){
+      var tr=document.createElement("tr");cell(tr,c.customer);cell(tr,c.waiting,c.waiting?"warn":"ok");cell(tr,when(c.time));body.appendChild(tr);
+      /* console gap 8: the imports awb import CODE --redo takes, number and stamp as --redo-list prints them */
+      if(c.imports&&c.imports.length){
+        var more=document.createElement("tr");
+        var td=cell(more,"imports: "+c.imports.map(function(i){return i.n+" "+i.stamp+" ("+i.files+" file"+(i.files===1?"":"s")+(i.folder?", folder":"")+")";}).join(" · "),"muted mono");
+        td.colSpan=3;body.appendChild(more);
+      }
+    });
   }).catch(function(){empty(el("intake"),3,"Not available.");});
 }
 function loadDecisions(){
@@ -180,7 +301,7 @@ function loadDecisions(){
     el("decisions-note").textContent=d.stale?"The decisions are older than five minutes ("+when(d.written)+"). Reload for the latest status.":"";
     if(!d.items.length){empty(body,3,"No decisions.");return;}
     d.items.forEach(function(item){
-      var tr=document.createElement("tr");cell(tr,item.code);cell(tr,item.text);
+      var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);
       var action=cell(tr,"");
       if(item.has_default){
         var button=document.createElement("button");button.type="button";button.textContent="Take the default";
@@ -269,7 +390,7 @@ function loadTenants(){
   return api("/api/owner/tenants").then(function(d){
     var body=el("tenants");clear(body);
     if(!d.tenants.length){empty(body,5,"No tenants.");return;}
-    d.tenants.forEach(function(t){var tr=document.createElement("tr");cell(tr,t.alias);cell(tr,t.domain_name);cell(tr,t.status);cell(tr,t.counts?t.counts.ecs:null);cell(tr,t.counts?t.counts.evs:null);body.appendChild(tr);});
+    d.tenants.forEach(function(t){var tr=document.createElement("tr");cell(tr,t.old_alias?t.name+" (was "+t.old_alias+")":t.name||t.alias);cell(tr,t.domain_name);cell(tr,t.status);cell(tr,t.counts?t.counts.ecs:null);cell(tr,t.counts?t.counts.evs:null);body.appendChild(tr);});
   }).catch(function(){empty(el("tenants"),5,"Not available.");});
 }
 function publishRun(ev){

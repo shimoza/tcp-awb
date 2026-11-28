@@ -59,6 +59,12 @@ RESOLV_HOPS = 8
 TOKEN_HOST = "platform.claude.com"
 """Where the pinned client refreshes the login's token (its TOKEN_URL); allowed for the session in the login mode."""
 
+PYTEST_LOCK = Path("/tmp/awb-pytest.lock")
+"""The lock the sessions of the host run their pytest under (`flock /tmp/awb-pytest.lock`): the suite unit holds it
+for its whole run, so a session's test file waits instead of slowing every file of a check (C-428 took 892 s
+instead of 510 s next to one session's run)."""
+PYTEST_LOCK_WAIT = 1200.0
+"""The most the runner waits for that lock; after it the suite runs all the same, a lock left behind holds no check."""
 POLL = 30.0
 TICK = 1.0
 SUITE_SECONDS = 2700        # D-S6; 45 min since 2026-11-19 (stopgap of Q-0013): the suite took 26 to 29 of 30 min and hung under the load of parallel build sessions
@@ -202,6 +208,8 @@ class Host:
     client: str = CLIENT
     awb: str = AWB
     quiet: bool = False
+    pytest_lock: Path | None = None
+    """PYTEST_LOCK on the host (from_config); None in the tests and the selftest, which never wait on the host's."""
     working: Path | None = None
     """The owner's working copy `awb build check` takes a branch or commit from; None is the current folder."""
 
@@ -262,7 +270,7 @@ class Host:
                    model=model, mode=mode, key_cap=buildbudget.cap_of(conf),
                    register=p.register, build_uid=uid, push=conf.get("build_push", "yes") in ("yes", "deployed"),
                    push_deployed=conf.get("build_push", "yes") == "deployed",
-                   push_url=conf.get("build_push_url", PUSH_URL), mail=send_mail)
+                   push_url=conf.get("build_push_url", PUSH_URL), mail=send_mail, pytest_lock=PYTEST_LOCK)
 
 
 def build_root() -> Path:

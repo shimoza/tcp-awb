@@ -86,7 +86,7 @@ def base_record(record,paths):
     goal=next((' '.join(line[7:].split()) for line in scope.splitlines() if line.startswith('- goal:')),'')
     goal,redacted=checked(goal,paths)
     open_source=source['OPEN.md']
-    open_count=len(projects.open_bullets(open_source['text'])) if open_source['status']=='available' else None
+    open_count=len(projects.unsettled_bullets(open_source['text'])) if open_source['status']=='available' else None
     resources=source['RESOURCES.md']
     live=sum(row.get('state','').lower() not in ('deleted','kept','not created') for row in resource_rows(resources['text'])) if resources['status']=='available' else None
     dates=[f['modified'] for f in source.values() if f['modified']]
@@ -94,13 +94,25 @@ def base_record(record,paths):
     app=app_for(root,paths)
     if app is not None:
         result['app']=app
+    held=holds_for(record.code,paths)
+    if held is not None:
+        result['holds']=held
     return result,source,root
 
 
+def holds_for(code,paths,now=None):
+    """What blocks a close of the project and its open lab run (console gaps 6 and 9): the bucket grants it holds,
+    its kept buckets and its lab run, from the summary the owner's timer writes into the shared side
+    (awb/tcp/web/holds.py). None when the summary is missing or older than three hours: not measured."""
+    from awb.tcp.web import holds
+    return holds.of(code,paths,now)
+
+
 def app_for(root,paths):
-    """The configured work user's SSH alias and verified project folder; no guessed destination."""
+    """The configured work user's SSH alias (work_ssh_host, else work_host: the host `awb start` prints) and
+    verified project folder; no guessed destination."""
     conf=config.host_conf()
-    host=conf.get('work_host','')
+    host=config.app_ssh_host(conf)
     parent=Path(conf.get('projects',''))
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,252}',host):
         return None
@@ -175,8 +187,9 @@ WITHHELD = '[Content withheld by the data check.]'
 
 
 def open_items(text):
-    """The open items of OPEN.md: the dash items outside any section whose heading marks it closed or done."""
-    return [' '.join(line[2:].split()) for line in projects.open_bullets(text)]
+    """The open items of OPEN.md: the dash items outside any section whose heading marks it closed or done, less
+    every item that starts with "[x]" (`projects.unsettled_bullets`, the reader of the owner's list)."""
+    return [' '.join(line[2:].split()) for line in projects.unsettled_bullets(text)]
 
 
 def bullets(text,heading=None):
@@ -256,9 +269,24 @@ def board(paths):
              'lagging':sum(1 for r in rows if r['status']['behind']),
              'without_status':sum(1 for r in rows if not r['status']['summary'])}
     from awb.tcp import board as board_file
+    build=board_file.build_line(paths)
     return {'source':'AWB project register','generated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            'summary':summary,'projects':rows,'parked':sorted(parked,key=lambda r:r['code']),'build':board_file.build_line(paths),
-            'platform':platform(paths)}
+            'summary':summary,'projects':rows,'parked':sorted(parked,key=lambda r:r['code']),'build':build,
+            'steps':board_steps(build,rows),'platform':platform(paths)}
+
+
+def board_steps(build,rows):
+    """Whose step a line of the board is and its command (awb/statusstep.py, item 6 of the UX review of 2026-11-28):
+    a red check of the build line with the path of its result and the deliverables of a project without a review
+    record. `about` is `build` or the project code."""
+    from awb import statusstep
+    from awb.tcp import board as board_file
+
+    out=[{'about':'build','who':who,'what':what} for who,what in statusstep.of(build)]
+    for row in rows:
+        line='Deliverables: %s' % board_file._deliverables(row)
+        out+=[{'about':row['code'],'who':who,'what':what} for who,what in statusstep.of(line)]
+    return out
 
 
 def platform(paths):

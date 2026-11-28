@@ -15,6 +15,11 @@ User=root
 Group=awb
 RuntimeDirectory=awb-winlab
 RuntimeDirectoryMode=0750
+# what went out to the lab machines (the exit check, F5): /var/lib/awb-winlab/sent.log, root only
+StateDirectory=awb-winlab
+StateDirectoryMode=0700
+# no line of the journal of this unit is dropped for its rate (F3 of the review of 2026-11-28)
+LogRateLimitIntervalSec=0
 Environment=AWB_CONF=/etc/awb/paths.conf
 Environment=AWB_KEYS_CONF=@OWNER_HOME@/.config/awb/keys.conf
 ExecStartPre=+/usr/sbin/nft -f /etc/awb/winlab/awb-winlab.nft

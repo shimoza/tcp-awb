@@ -1169,8 +1169,8 @@ def _grant_command(args, owner: egressgrant.Owner) -> int:
                 raise egressgrant.GrantError("--list stands alone: awb egress allow --list")
             print("\n".join(egressgrant.listing(owner)))
         else:
-            if not (args.host and args.project and args.until and args.why):
-                raise egressgrant.GrantError("awb egress allow HOST --project CODE --until DATE --why TEXT")
+            if not (args.host and args.project and args.why):
+                raise egressgrant.GrantError("awb egress allow HOST --project CODE [--until DATE] --owner-word TEXT")
             print(egressgrant.allow(owner, args.host, args.project, args.until, args.why))
         return 0
     except egressgrant.GrantRefused as err:
@@ -1207,11 +1207,12 @@ def main(argv: list[str] | None = None, host: Host | None = None,
     en.add_argument("--accept", nargs="+", default=[], metavar="CLASS", help="a class you expect to lose")
     sub.add_parser("count", help="the owner with sudo: count again, refuse nothing")
     al = sub.add_parser("allow", help="the owner, no sudo: grant one host to the work user for one project and a "
-                                      "limited time (awb/egressgrant.py)")
+                                      "limited time (awb/egressgrant.py); the desk runs it on your word")
     al.add_argument("host", nargs="?", default=None, metavar="HOST", help="one host name")
     al.add_argument("--project", default=None, metavar="CODE", help="the project that asked (tcp-xxxx)")
-    al.add_argument("--until", default=None, metavar="DATE", help="the last day, YYYY-MM-DD, at most 30 days ahead")
-    al.add_argument("--why", default=None, metavar="TEXT", help="the reason, with codes, never a name")
+    al.add_argument("--until", default=None, metavar="DATE", help="the last day, YYYY-MM-DD, at most 30 days ahead (default: 14 days from today)")
+    al.add_argument("--owner-word", "--why", dest="why", default=None, metavar="TEXT",
+                    help="your word or the reason, with codes, never a name (--why is the old name of the option)")
     al.add_argument("--list", action="store_true", help="every grant, active or expired")
     rv = sub.add_parser("revoke", help="the owner, no sudo: end a grant before its date")
     rv.add_argument("host", metavar="HOST")

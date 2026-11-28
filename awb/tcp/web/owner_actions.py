@@ -10,16 +10,22 @@ nothing else, holds no key, reaches no vault and runs no command.
 
     GET /api/owner/state      the vault and the key service (state and since), the deployed release, the page,
                               the open dev asks (dev_asks: code, file, title after the name check, created,
-                              blocks) and the open rows of awb queue (queue: readable and rows of id, who, project,
+                              blocks, reopened when it came back), the open desk asks (desk_asks, the same
+                              row, console gap 3) and the open rows of awb queue (queue: readable and rows of id, who, project,
                               what and next after the name check, created, next_changed, stale), Q-0025; what
                               runs now (running: kind, id, project, since, eta, overdue; the events file), Q-0014;
                               what ended in the last 24 hours (ended: kind, id, project, start, end, outcome) and
-                              the kinds of phase 2 (labrun, job, vault, keys, login)
+                              the kinds of phase 2 (labrun, job, vault, keys, login); the weekly career feed
+                              (career_feed: date, records, late; console gap 11); the bucket and egress
+                              grants, the kept buckets and the open lab runs (grants, kept, lab_runs; console
+                              gaps 6 and 9)
     GET /api/owner/ui-runs    the newest runs of the UI queue, the one Publish would take marked
     GET /api/ui-runs          the same runs for the UI runs page (T7 part 2): id, state, created, finished,
                               validation and the summary the owner's timer let pass the name check, else withheld
                               with its class
-    GET /api/owner/intake     per customer code the candidates that wait for a review and the time of the report
+    GET /api/owner/intake     per customer code the candidates that wait for a review, the time of the report and
+                              the newest imports that `awb import CODE --redo` takes (imports: n, stamp, files,
+                              folder; console gap 8)
     GET /api/owner/items      checked project decisions, source indexes, defaults and app lines from the status file
     POST /api/owner/publish   {run_id, code}: Publish (T9 step 3). The TOTP code is checked again here against this
                               service's own copy of the secret (/etc/awb/owner-publish.json, awb-owner 600), fresh
@@ -105,15 +111,24 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
     if route == "/api/owner/state":
         return 200, {"vault": status["vault"], "keys": status["keys"], "deployed": status["deployed"],
                      "page": status["page"], "dev_asks": status.get("dev_asks", []),
+                     "desk_asks": status.get("desk_asks", []),
                      "queue": status.get("queue", {"readable": True, "rows": []}),
-                     "running": status.get("running", []), "ended": status.get("ended", []), **meta}
+                     "running": status.get("running", []), "ended": status.get("ended", []),
+                     "career_feed": status.get("career_feed", {"date": None, "records": None, "late": False}),
+                     "grants": status.get("grants", {"readable": True, "bucket": [], "egress": []}),
+                     "kept": status.get("kept", []), "lab_runs": status.get("lab_runs", []),
+                     "winlab_sent": status.get("winlab_sent", {"readable": True, "rows": [], "refused": [],
+                                                           "rules": []}),
+                     **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/ui-runs":
         return 200, {"runs": [{k: r[k] for k in PAGE_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/owner/items":
         return 200, {"items": status.get("decisions", []), **meta}
-    return 200, {"customers": status["intake"], **meta}
+    imports = status.get("imports", {})
+    return 200, {"customers": [dict(row, imports=imports[row["customer"]]) if row["customer"] in imports else row
+                               for row in status["intake"]], **meta}
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -66,6 +66,15 @@ SUITE_WALLCLOCK = b"pytest.mark.wallclock"
 marker those tests run alone before the queue (`-m wallclock`) and the rest of the file runs in the queue
 (`-m "not wallclock"`): a bound of 30 s took 32.7 s next to three other files (C-314), and a whole file alone would
 cost its whole time in series."""
+SUITE_PYCACHE = "pyc"
+"""Suite speed (2026-11-28): before the alone runs the bytecode of the interpreter's own paths and of the export goes
+into this folder of the suite's tmp, beside the tree and never inside it (WARM_SECONDS at most), and every pytest of
+the suite reads it with `-X pycache_prefix` and `-B` (a suite of WARM_MIN_FILES or more): each of the 480
+processes compiled the awb package and its test module from source again. The tree is never written and a run without the folder still passes, only slower."""
+WARM_SECONDS = 300
+WARM_MIN_FILES = 2 * SUITE_WORKERS
+"""The warm pass costs about as much as one start of each of its parts: a suite of fewer test files than this (the
+planted suites of the tests) skips it and compiles from source as before."""
 FILE_SECONDS = 1200
 """The clock of one test file in the whole suite: a file that hangs is an error case after 20 minutes and the other
 files still report."""
@@ -376,10 +385,11 @@ def failed_nodes(results: dict[str, str] | None) -> list[str]:
 
 
 def _pytest_run(python: str, tree: Path, env: dict[str, str], junit: Path, log_path: Path, args: list[str],
-                limit: float | None) -> int:
+                limit: float | None, pycache: Path | None = None) -> int:
     """One pytest of the suite's interpreter on the tree: -I -B, the cache provider off, the fault handler, junit of
-    the xunit1 family; 124 when the clock ran out."""
-    cmd = [python, "-I", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "-o",
+    the xunit1 family; 124 when the clock ran out. With `pycache` the bytecode of warm_bytecode is read from there."""
+    prefix = ["-X", "pycache_prefix=%s" % pycache] if pycache is not None else []
+    cmd = [python, "-I", "-B", *prefix, "-m", "pytest", "-p", "no:cacheprovider", "-q", "-o",
            "faulthandler_timeout=%d" % FAULT_SECONDS, "-o", "junit_family=xunit1", "--junitxml", str(junit), *args]
     with open(log_path, "wb") as log:
         try:
@@ -425,6 +435,66 @@ def suite_jobs(tree: Path, files: list[str]) -> tuple[list[Job], list[Job]]:
         else:
             queue.append((rel, [rel], rel))
     return alone, queue
+
+
+_COMPILE = ("import compileall, sys\n"
+            "for f in sys.stdin.read().split('\\0'):\n"
+            "    f and compileall.compile_file(f, quiet=2)\n")
+
+
+def warm_bytecode(python: str, tree: Path, env: dict[str, str], prefix: Path, files: list[str], log_path: Path,
+                  workers: int = SUITE_WORKERS, seconds: float = WARM_SECONDS) -> None:
+    """The bytecode of the suite into `prefix`, `workers` processes at a time: first every .py of the interpreter's
+    own paths and of the tree (compileall; its -j drops the prefix in its pool, so the files are split here), then
+    the collection of the test files in `workers` parts, which leaves pytest's rewritten test modules there too.
+    Nothing here decides an outcome: a part that fails or runs out of time leaves less bytecode and the files
+    compile from source as before. The tree is never written (the prefix is outside it)."""
+    deadline = time.monotonic() + seconds
+    prefix.mkdir(parents=True, exist_ok=True)
+    flag = ["-X", "pycache_prefix=%s" % prefix]
+    try:
+        out = subprocess.run([python, "-I", "-c", "import sys, os\nfor p in sys.path:\n    os.path.isdir(p) and "
+                              "print(p)"], capture_output=True, text=True, timeout=60, cwd="/",
+                             stdin=subprocess.DEVNULL, env=env, check=False).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        out = []
+    sources: list[str] = []
+    for top in [p for p in out if os.path.isabs(p) and "dist-packages" not in p] + [str(tree)]:
+        for folder, dirs, names in os.walk(top):
+            dirs[:] = [d for d in dirs if d not in ("__pycache__", "test", "tests", "idlelib", "tkinter",
+                                                     "turtledemo", "lib2to3")] if folder != str(tree) else \
+                [d for d in dirs if not d.startswith(".")]
+            sources += [os.path.join(folder, n) for n in names if n.endswith(".py")]
+    n = max(1, workers)
+    with open(log_path, "wb") as log:
+        def run_parts(cmds: list[tuple[list[str], bytes | None]]) -> None:
+            procs = []
+            for cmd, data in cmds:
+                procs.append((subprocess.Popen(cmd, cwd=tree, env=env, stdin=subprocess.PIPE, stdout=log,
+                                               stderr=subprocess.STDOUT), data))
+            for proc, data in procs:
+                try:
+                    proc.communicate(data, timeout=max(1.0, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.communicate()
+        run_parts([([python, "-I", *flag, "-c", _COMPILE],
+                    "\0".join(sources[i::n]).encode("utf-8", "surrogateescape")) for i in range(n)])
+        if files and time.monotonic() < deadline - 1:
+            run_parts([([python, "-I", *flag, "-m", "pytest", "-p", "no:cacheprovider", "-q", "--collect-only",
+                         *files[i::n]], None) for i in range(n) if files[i::n]])
+
+
+def alone_runs(alone: list[Job]) -> list[Job]:
+    """The alone runs as they start: every file with its own pool whole and one by one, then the wall-clock tests of
+    all files with SUITE_WALLCLOCK in one pytest (one start instead of one per file; a file whose text names the
+    marker but marks no test adds nothing). Still alone, still before the queue."""
+    whole = [j for j in alone if j[1][1:] != ["-m", "wallclock"]]
+    clock = [j for j in alone if j[1][1:] == ["-m", "wallclock"]]
+    if len(clock) > 1:
+        clock = [(clock[0][0], [j[0] for j in clock] + ["-m", "wallclock"],
+                  "the wall-clock tests of %d files, alone" % len(clock))]
+    return whole + clock
 
 
 def _missing_case(rel: str, rc: int) -> ET.Element:
@@ -485,7 +555,14 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
     parts_dir = tmp / "parts"
     parts_dir.mkdir()
     alone, rest = suite_jobs(tree, files)
+    alone = alone_runs(alone)
     jobs = alone + rest
+    pycache = tmp / SUITE_PYCACHE if len(files) >= WARM_MIN_FILES else None
+    if pycache is not None:
+        warm = WARM_SECONDS if deadline is None else max(1.0, min(WARM_SECONDS, (deadline - time.monotonic()) / 10))
+        os.makedirs(tmp / "home-warm", exist_ok=True)
+        warm_bytecode(python, tree, dict(env, HOME=str(tmp / "home-warm")), pycache, files, parts_dir / "warm.log",
+                      workers, warm)
     solo = list(enumerate(jobs))[:len(alone)]
     queue = list(enumerate(jobs))[len(alone):]
     lock = threading.Lock()
@@ -514,7 +591,7 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
                 rc = 124
                 part_log.write_bytes(b"not started: the clock of the suite ran out\n")
             else:
-                rc = _pytest_run(python, tree, wenv, part_xml, part_log, args, left)
+                rc = _pytest_run(python, tree, wenv, part_xml, part_log, args, left, pycache)
             with lock:
                 done[i] = (rel, rc, part_xml, part_log, time.monotonic() - start, label)
 

@@ -273,7 +273,9 @@ def test_kept_tenant_and_location_are_screened_before_rendering(home, monkeypatc
         assert ledger.WITHHELD not in text
 
 
-def test_truncated_failure_reasons_are_screened_in_full(home, tmp_path, monkeypatch):
+def test_truncated_failure_reasons_are_shown_in_full_on_the_view_all(home, tmp_path, monkeypatch):
+    """Replaces test_truncated_failure_reasons_are_screened_in_full (item 6 of the UX review of 2026-11-28): the
+    same three items on the view "all"; the failed refresh is development's step and left his own list."""
     import json
     from awb import ledger
 
@@ -282,7 +284,7 @@ def test_truncated_failure_reasons_are_screened_in_full(home, tmp_path, monkeypa
     path.write_text(json.dumps({"state": "failed", "reason": reason}))
     items = ownerwait.dataset_items(path) + ownerwait.refresh_items(path) + ownerwait.report_items(path)
     _only(monkeypatch, items)
-    checked, _ = ownerwait.collect(home)
+    checked, _ = ownerwait.collect(home, view="all")
     # B-088: shown as written (cut to the line width), never withheld
     assert len(checked) == 3 and all(it.text != ledger.WITHHELD and "review capacity" in it.text for it in checked)
 

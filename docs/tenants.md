@@ -412,7 +412,7 @@ otherwise."
 ```bash
 awb winlab add lab-1 --port 2201 --fingerprint SHA256:... --no-customer-data
 awb winlab open lab-1 --minutes 60 --project tcp-xxxx
-awb winlab open lab-1 --until 18:30 --project tcp-xxxx   # the same project again: extends its open window to 18:30 local time
+awb winlab open lab-1 --until 18:30 --project tcp-xxxx   # the same project again: extends its open window to 18:30 German time
 awb winlab extend lab-1 --minutes 120        # the open window now ends 120 minutes from now (never earlier than it did)
 awb winlab close lab-1                       # before its end
 awb winlab remove lab-1
@@ -423,7 +423,7 @@ A machine has a name, a loopback port (1024 to 65535), the pinned fingerprint of
 base64 characters, as `ssh-keygen -l` prints it), the day of its registration and your statement that it holds no
 customer data; add refuses a machine without `--no-customer-data`. A window gives one project one machine for 1 to
 1440 minutes and ends by itself at its end. A machine has at most one open window. `open` for the project that
-holds it extends that window: the new end is now plus `--minutes`, or `--until HH:MM` (local host time, today, or
+holds it extends that window: the new end is now plus `--minutes`, or `--until HH:MM` (German time, Europe/Berlin, today, or
 tomorrow when that time has passed), never earlier than the end it had. The window of another project is still refused until you close it. An hour before the end the
 project session is told once at its next prompt, with the open command to ask you for, and `awb owner status`
 shows the window as "ends in N min" with `awb winlab open NAME --minutes 60 --project CODE`. The registry is `winlab.json`
@@ -529,3 +529,33 @@ part once and deletes it. Windows sshd stops passing standard input to powershel
 goes that way. A get still comes back on standard output. A session on a sealed host reads no registry of
 its own, so its window check and the machine of a put or get come from the broker too. Without the broker's socket
 the commands refuse with "no transport".
+
+The broker is also where the exit check of WinLab runs (F5, `awb/winlabexit.py`; your word of 2026-11-28, "журнал и
+проверка"). A lab laptop has the public internet, so what a session sends there leaves the host. The text of every
+run, the path of every put, get and stat and the first 8 MiB of a put are checked like a public exit (a registered
+name, a secret, a private key, a token; an id is free) and refused with one line that names the class, never the
+text. A put is judged by its bytes alone: a UTF-16 text is decoded first, a binary put and what lies after 8 MiB are
+not read, the content of a get is never checked. The journal of the unit (`journalctl -u awb-winlab`) and the file
+`/var/lib/awb-winlab/sent.log` (root only) show what went out: a line `out` with the length and the SHA-256 of each
+run text, the size, the SHA-256 and `exit=checked`, `opaque` or `large` of each chunk and the SHA-256 of the whole
+file at the end of a put; a refused call is a line `tried` with its length alone and the refusal. You do not have to
+read either: `awb owner status` prints one line per machine and project (commands, puts, bytes, bytes not read,
+refusals of the last 7 days) and the owner page shows the same under "Lab sends" with the last refusals. A payload
+that is encoded, packed or padded past 8 MiB is not stopped by this check.
+
+For that there is the egress rule (F5 variant C1, your word of 2026-11-28). `setup.ps1` puts one outbound block rule
+of Windows Defender Firewall on the SID of the lab account (`awb-winlab-egress`, every profile, every remote
+address, no allow exception), turns on the success audit of firewall rule changes and proves the rule with a task
+that runs as the account and must not reach the internet while your own window does. Every command and job of a
+session runs as that account, so a session has no route out of the laptop, whatever the file holds. Your own
+account, the tunnel (SYSTEM), sshd, Windows Update and the lab VMs keep their network. A session can no longer
+download on the laptop: a file from the internet comes by `awb lab obs fetch` and then `awb winlab put`, a file
+behind a login is your own download. The rule is a latch, not a wall: the lab account is an administrator and can
+delete the rule, start a task as SYSTEM or send through a VM guest. So `awb winlab open` and `close` read the rule
+through the broker and print `lab-1 egress rule: on`, `MISSING` (a warning) or `CHANGED since setup`, which refuses
+the next open until `setup.ps1` ran on the laptop again; `awb owner status` and the owner page show the same, and
+the command that removed the rule is in the file of what went out with its hash and time.
+
+A lab machine that may hold customer data needs more than this latch: the lab work inside a guest VM that has no
+network at all (variant C3 of the design: an internal switch, no NAT, the session an administrator of the guest
+only). That is not built. Until it is, `awb winlab add` takes a machine only with `--no-customer-data`.

@@ -28,12 +28,14 @@ def ended_lines(board, minute):
     return lines[lines.index("Ended in the last 24 h") + 1:]
 
 
-def test_an_item_that_ends_three_times_shows_its_latest_end_only(board):
+def test_an_item_that_ends_three_times_shows_its_latest_end_only_in_german_time(board):
+    """Replaces test_an_item_that_ends_three_times_shows_its_latest_end_only (item 4 of the UX review of
+    2026-11-28): the same line, the time in German time with its zone."""
     events.start("task", "B-001", board=board, now=at(0))
     events.end("task", "B-001", "needs-you", board=board, now=at(1))
     events.end("task", "B-001", "red", board=board, now=at(2))
     events.end("task", "B-001", "ok", board=board, now=at(3))
-    hm = at(3).astimezone().strftime("%H:%M")
+    hm = "10:03 MEZ"                                  # at(3) is 09:03 UTC
     assert ended_lines(board, 10) == ["  ok build task B-001 at %s" % hm]
 
 

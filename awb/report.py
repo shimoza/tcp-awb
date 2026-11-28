@@ -2,8 +2,10 @@
 
 The public report goes to the shared side next to the sanitised outputs. It carries the date, the customer
 code and, per file id, the kind, the state, the counts of replaced items per class and the notes of the
-readers. It never carries an original file name, a matched value, a token list or a candidate. It only says
-how many candidates were reviewed.
+readers. It never carries an original file name, a matched value, a candidate or the map from a value to its
+token. It says how many candidates were reviewed, why each code and token of the copies stands there (the section
+Decisions: the code or token, its class, the reason and the count, never the value) and how many candidates the
+checks kept as written, per reason (the section Kept as written).
 
 The private report goes to the vault, file mode 600. It carries everything: original file names, member and
 attachment names, reader metadata, every matched value with its token and positions, the candidates and every
@@ -74,6 +76,7 @@ class Hit:
     where: dict = field(default_factory=dict)   # "F-ABCD.1 text" -> list of positions
     count: int = 0
     rule: str = ""            # the rule that found a wiped value (awb.wipe.RULE_LABELS, or "learned form")
+    reason: str = ""          # why it was replaced, in words that carry no value (the Decisions of both reports)
 
 
 @dataclass
@@ -91,6 +94,8 @@ class Run:
     stopped: bool = False     # the stop of --review: candidates listed, nothing written
     reviewed: int = 0         # candidates handed to the review before this run
     learned: list[tuple[str, str, str]] = field(default_factory=list)   # (form, class, from value): private
+    spared: Counter = field(default_factory=Counter)   # (reason, rule in words) -> candidates kept as written
+    numbers_kept: int = 0     # phone-shaped numbers kept as written after the label of another kind of number
 
 
 # --------------------------------------------------------------------------- helpers
@@ -135,6 +140,65 @@ def wiped_by_rule(run: Run) -> list[tuple[str, list[tuple[str, int]]]]:
         if counts:
             out.append((word, sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))))
     return out
+
+
+MAX_DECISIONS = 400
+"""How many rows the Decisions section of the public report lists; the private report lists every value."""
+NUMBER_LABEL = "number-label"
+"""The reason of a phone-shaped number kept as written (patterns._labelled_number), next to those of awb.wipe."""
+
+
+def decisions(run: Run) -> list[tuple[str, str, str, int, str]]:
+    """(token or code, class word, reason, replacements, file ids) of every replaced thing of the run, ordered by
+    class and token. No value: a row names the code or token that stands in the copies."""
+    order = {cls: i for i, cls in enumerate(CLASS_WORDS)}
+    rows = []
+    for h in run.hits:
+        if not h.token or not h.count:
+            continue
+        ids = sorted({where.split()[0] for where in h.where})
+        shown = ", ".join(ids[:3]) + (" and %d more" % (len(ids) - 3) if len(ids) > 3 else "")
+        rows.append((order.get(h.cls, len(order)), h.token, CLASS_WORDS.get(h.cls, h.cls),
+                     h.reason or h.rule or "pattern", h.count, shown))
+    merged: dict[tuple, list] = {}
+    for rank, token, word, reason, count, shown in rows:
+        row = merged.setdefault((rank, token, word, reason), [0, shown])
+        row[0] += count
+    return [(token, word, reason, v[0], v[1]) for (rank, token, word, reason), v in sorted(merged.items())]
+
+
+def kept_rows(run: Run) -> list[tuple[str, str, int]]:
+    """(reason, rule in words, candidates) the checks kept as written, the most frequent first."""
+    rows = [(reason, rule, n) for (reason, rule), n in run.spared.items() if n]
+    if run.numbers_kept:
+        rows.append((NUMBER_LABEL, "phone pattern", run.numbers_kept))
+    return sorted(rows, key=lambda r: (-r[2], r[0], r[1]))
+
+
+def _decision_lines(run: Run, limit: int | None) -> list[str]:
+    rows = decisions(run)
+    lines = []
+    if rows:
+        lines += ["## Decisions", "",
+                  "Why each code and token of the copies stands there: the rule or the pattern that replaced the "
+                  "value, never the value. A token that is a term goes to the keep list (awb register keep).", "",
+                  "| code or token | class | reason | count | files |", "| --- | --- | --- | --- | --- |"]
+        lines += ["| %s | %s | %s | %d | %s |" % (_cell(t), _cell(w), _cell(r), n, _cell(f))
+                  for t, w, r, n, f in (rows if limit is None else rows[:limit])]
+        if limit is not None and len(rows) > limit:
+            lines.append("")
+            lines.append("And %d more rows, see the private report." % (len(rows) - limit))
+        lines.append("")
+    kept = kept_rows(run)
+    if kept:
+        lines += ["## Kept as written", "",
+                  "Candidates a rule found and a check kept as written, counted once per value and rule: a German "
+                  "compound noun, a technical word, a plain word, a phrase of the keep list, a number after the label "
+                  "of another kind of number.", "",
+                  "| reason | rule | candidates |", "| --- | --- | --- |"]
+        lines += ["| %s | %s | %d |" % (_cell(reason), _cell(rule), n) for reason, rule, n in kept]
+        lines.append("")
+    return lines
 
 
 # --------------------------------------------------------------------------- public report
@@ -210,6 +274,7 @@ def render_public(run: Run) -> str:
         lines += ["| [%s] | %s |" % (word, _cell(", ".join("%s %d" % kv for kv in counts)))
                   for word, counts in rules]
         lines.append("")
+    lines += _decision_lines(run, MAX_DECISIONS)
     return "\n".join(lines)
 
 
@@ -353,6 +418,13 @@ def render_private(run: Run) -> str:
     else:
         lines.append("none")
     lines.append("")
+    kept = kept_rows(run)
+    if kept:
+        lines += ["## Kept as written", "",
+                  "Candidates a rule found and a check kept as written, counted once per value and rule.", "",
+                  "| reason | rule | candidates |", "| --- | --- | --- |"]
+        lines += ["| %s | %s | %d |" % (_cell(reason), _cell(rule), n) for reason, rule, n in kept]
+        lines.append("")
     return "\n".join(lines)
 
 

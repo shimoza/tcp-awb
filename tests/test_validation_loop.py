@@ -344,7 +344,11 @@ def test_the_refresh_unit_runs_as_the_owner_saturday_17_utc_and_verify_proves_it
             "the owner") in checks
 
 
-def test_a_failed_weekly_refresh_shows_in_owner_status_until_a_run_goes_through(home, tmp_path, monkeypatch):
+def test_a_failed_weekly_refresh_shows_on_the_dev_view_with_its_step_until_a_run_goes_through(home, tmp_path,
+                                                                                             monkeypatch):
+    """Replaces test_a_failed_weekly_refresh_shows_in_owner_status_until_a_run_goes_through (item 6 of the UX review
+    of 2026-11-28): the same runs; the line is development's step, so it stands on the dev view with the command
+    under it and no longer in the owner's own list."""
     monkeypatch.setattr(config, "is_work_user", lambda: False)
     ownerwait.refresh_state_path().parent.mkdir(parents=True, exist_ok=True)     # the unit's StateDirectory
     calls = []
@@ -356,20 +360,26 @@ def test_a_failed_weekly_refresh_shows_in_owner_status_until_a_run_goes_through(
     monkeypatch.setattr(refresh, "run", broken)
     assert refresh.main(["weekly"]) == 1
     assert calls[0]["update"] is True
-    items, parked = ownerwait.collect(home, tmp_path / "none.md", tmp_path / "runs")
-    assert "refresh: weekly run failed: mirrors: MirrorError: no answer" in ownerwait.render(items, parked)
+    mine, _ = ownerwait.collect(home, tmp_path / "none.md", tmp_path / "runs")
+    assert not [x for x in mine if x.label == "refresh"]
+    items, parked = ownerwait.collect(home, tmp_path / "none.md", tmp_path / "runs", view="dev")
+    shown = ownerwait.render(items, parked)
+    at = shown.index("refresh: weekly run failed: mirrors: MirrorError: no answer")
+    assert shown[at + 1] == "    step (development): awb refresh --part mirrors"
 
     def crash(p, **kw):
         raise RuntimeError("x")
 
     monkeypatch.setattr(refresh, "run", crash)
     assert refresh.weekly(home) == 1
-    items, parked = ownerwait.collect(home, tmp_path / "none.md", tmp_path / "runs")
-    assert "refresh: weekly run failed: the run broke off (RuntimeError)" in ownerwait.render(items, parked)
+    items, parked = ownerwait.collect(home, tmp_path / "none.md", tmp_path / "runs", view="dev")
+    shown = ownerwait.render(items, parked)
+    at = shown.index("refresh: weekly run failed: the run broke off (RuntimeError)")
+    assert shown[at + 1] == "    step (development): awb refresh weekly"
     part = refresh.Part("release-notes", overdue=3, requested={"release note": 2})
     monkeypatch.setattr(refresh, "run", lambda p, **kw: ([part], tmp_path / "R.md"))
     assert refresh.weekly(home) == 0                                  # overdue is the report's, not a failure
-    items, _ = ownerwait.collect(home, tmp_path / "none.md", tmp_path / "runs")
+    items, _ = ownerwait.collect(home, tmp_path / "none.md", tmp_path / "runs", view="dev")
     assert not [x for x in items if x.label == "refresh"]
     state = json.loads(ownerwait.refresh_state_path().read_text())
     assert state["state"] == "done" and state["requested"]["release note"] == 2

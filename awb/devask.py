@@ -22,6 +22,8 @@ HANDLE_RE = re.compile(r"(?<![0-9A-Za-z])(\d{4}-\d{2}-\d{2}-" + codes.PROJECT + 
 """The handle of an ask: its file name without `.md` (2026-11-19-tcp-q7m4-5). A commit that names it closes the ask
 when the deploy that makes the commit live ends well (Q-0007)."""
 NEW_HOURS = 24
+LATE_DAYS = 3
+"""An open ask older than this is named in the owner status by its handle: "development is late: HANDLE"."""
 """The prompt hook shows an ask to an owner session only while it is new, the first hours after it was written; an
 older open ask stays in `awb owner status`, the hand-over and the console (Q-0007)."""
 
@@ -563,9 +565,12 @@ def status_items(p: config.Paths, view: str) -> list:
         return [Item(data["project"], "%s%s (%s/%s)" %
                      (data["title"], " [blocks]" if data["blocks"] else "", FOLDER, path.name),
                      WHERE_STEERING, kind="dev") for path, data in asks]
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(hours=24)
     overdue = sorted({data["project"] for _, data in asks if _asked_at(data) < cutoff})
-    return [Item(code, "development owes %s an answer" % code, "", kind="dev-overdue") for code in overdue]
+    late = sorted(path.name[:-3] for path, data in asks if _asked_at(data) < now - timedelta(days=LATE_DAYS))
+    return ([Item(code, "development owes %s an answer" % code, "", kind="dev-overdue") for code in overdue]
+            + [Item(handle, "development is late: %s" % handle, "", kind="dev-overdue") for handle in late])
 
 
 def main(argv: list[str] | None = None) -> int:

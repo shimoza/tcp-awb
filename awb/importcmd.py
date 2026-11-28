@@ -64,6 +64,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from awb import codes, config, intake, register
@@ -251,10 +252,11 @@ def _copy_out(p: config.Paths, original: Path, folder: Path) -> Path:
 
 def run_redo_list(p: config.Paths, code: str) -> int:
     """`awb import CODE --redo-list`: the lines of `redo_list` for the project's customer (the project code for a
-    project without one). Owner side only, like --redo."""
-    from awb import projects, vault
+    project without one). Owner side only, like --redo; an assistant session of the owner user may run it (his
+    word of 2026-11-28, Q-A of the UX review), the work user never."""
+    from awb import projects
 
-    if config.is_work_user() or vault.in_assistant_session():
+    if config.is_work_user():
         raise ImportRefused(hold_line(code))
     if not codes.is_project_code(code or ""):
         raise ImportRefused("a project code reads tcp-xxxx")
@@ -273,9 +275,13 @@ def run_redo_list(p: config.Paths, code: str) -> int:
 def session_may(files: list[Path], *, customer: str | None, review: bool, redo: bool, trusted: bool,
                 pulled: bool = False, auto: bool = False) -> bool:
     """What an assistant session of the owner user may import (UX10, his yes 2026-11-12): files it vouches for with
-    --trusted, or the bucket folder in/ of the project. Never a customer, the review, a redo or the timer's job."""
-    if customer or review or redo or auto:
+    --trusted, or the bucket folder in/ of the project; since his word of 2026-11-28 (Q-A of the UX review) also a
+    redo of an earlier import, alone: no file, no --trusted (no name is typed, the originals stay in the vault).
+    Never a customer, the review or the timer's job."""
+    if customer or review or auto:
         return False
+    if redo:
+        return not files and not trusted
     if files:
         return trusted or pulled
     return not trusted
@@ -330,12 +336,51 @@ def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None =
 
     from awb import importauto
 
+    if redo:
+        wait_in_line(p, code)
     with importauto.project_lock(p, code) as got:
         if not got:
             raise ImportRefused("an import of %s is running (awb import --auto or another terminal): try again when "
                                 "it ends" % code)
         return _take(p, code, files, cust, review=review, redo=redo, edit=edit, confirm=confirm, trusted=trusted,
                      auto=auto, paths=paths)
+
+
+REDO_WAIT = 30 * 60
+"""Seconds a redo waits behind a running import before it goes on to the refusal it had."""
+REDO_POLL = 2.0
+
+
+def wait_in_line(p: config.Paths, code: str, *, wait: float = REDO_WAIT, sleep=None, clock=None,
+                 say=None) -> bool:
+    """A redo behind a running import waits (item 3 of the UX review of 2026-11-28): while another process holds an
+    import lock of a project or the vault (an intake of any project), one line "waits for the import of tcp-xxxx"
+    is printed once and the redo looks again every REDO_POLL seconds, up to `wait` seconds. True when the way is
+    free; False after the wait, and the import then runs into the refusal it had before."""
+    from awb import importauto, vault
+
+    say, sleep, clock = say or _say, sleep or time.sleep, clock or time.monotonic
+    deadline = clock() + wait
+    told = False
+    while True:
+        busy = importauto.running(p)
+        held = False
+        if not busy:
+            try:
+                with vault.vault_lock(p, wait=0):
+                    pass
+            except vault.VaultError:
+                held = True
+            except OSError:
+                return True
+        if not busy and not held:
+            return True
+        if not told:
+            say("%s: waits for the import of %s" % (code, ", ".join(busy) if busy else "another project"))
+            told = True
+        if clock() >= deadline:
+            return False
+        sleep(REDO_POLL)
 
 
 def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: bool, redo: bool, edit, confirm,
@@ -398,9 +443,14 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
     copies = [o for o in res.outputs if o.name != "intake-report.md"]
+    from awb import ownerrun
+
+    ownerrun.note(code, files=len(res.states), copies=len(copies), pictures=res.pictures, withheld=len(res.held),
+                  gate_left=len(res.gate_left), redo=int(bool(redo)))
     _say("files taken: %d" % len(res.states))
     _say("copies written: %d%s" % (len(copies), " (replacing the earlier ones)" if redo else ""))
     _say("wiped: %s" % intake.wiped_text(res.wiped))
+    _say("kept as written: %s" % intake.kept_text(res.kept))
     _say("pictures held: %d" % res.pictures)
     if res.gate_left:
         left = sorted({c for classes in res.gate_left.values() for c in classes})
@@ -578,6 +628,7 @@ def run_paste(p: config.Paths, code: str, kind: str | None = None, *, stdin=None
     _say("%s: paste of kind %s, %d lines" % (code, kind or "text", text.count("\n") + (not text.endswith("\n"))))
     _say("copies written: 1 (%s)" % copy.name)
     _say("wiped: %s" % intake.wiped_text(res.wiped))
+    _say("kept as written: %s" % intake.kept_text(res.kept))
     rulesync.post_input(p, res.customer, code, [copy.name])
     return EXIT_HELD if res.unsealed else EXIT_OK
 

@@ -9,7 +9,8 @@ waiting item, plus `waiting.total`. The existing board `waiting_on` strings rema
 the command recognizer of `awb owner status`: an explicit run or type instruction with a backticked command
 means `his terminal`; an item labelled `tooling:` or `development:` means `development`; `here:` means `here`;
 otherwise it is `project session`. Classification follows the data check. Both endpoints cap the list at five.
-Each project also has `app: {host, folder}` when `paths.conf` supplies `work_host`, the work user's SSH alias,
+Each project also has `app: {host, folder}` when `paths.conf` supplies the work user's SSH alias
+(`work_ssh_host`, else `work_host`: the host `awb start` prints, read in one place, `config.app_ssh_host`)
 and `projects`, the absolute project root. The folder must match the verified registered project folder.
 No destination is guessed when the configuration is missing. The gateway keeps forbidden projects and their
 app destinations out of responses to a restricted login. `awb api check` checks the matching contract.
@@ -75,18 +76,42 @@ Unreadable or malformed evidence stays unknown, and symlinked input files and di
 The console is the web side of the same work, behind a sign-in. Before the sign-in a request holds one of 64 slots
 (at most 4 per address) and has 5 seconds for its headers and its body; a signed-in request has 20 seconds for its
 body. It lists the projects with their status, files and
-deliverables, shows the board and what runs on the test tenants and creates a new query or project with its bucket
+deliverables, shows the board and what runs on the test tenants (a tenant the register still holds under its old
+alias shows as "tcp-NNNNN (was test-NNNNN)"; the answers carry `name` and `old_alias` beside `alias`) and creates a new query or project with its bucket
 folder. On the owner host it puts files into a project's folder `in/`; the session takes them with "take the files
 from in". Both pages open with a health strip and a Now block (`GET /api/health`, from the console data service,
 kept 15 seconds): six tiles for the vault, the key service, the build runner with its running check or task, the
 live release with main and how many commits are not deployed, the free disk and whether awb-web runs the live
 release (its process started after the switch of the last deploy), then what runs now: open build checks and tasks
 with their start, lab windows with their end (from the notices of `awb winlab`, so a window closed early stays
-listed until its end) and a deploy that runs or waits. Codes, ids and fixed words only; a reader limited to some
-projects gets no strip. The owner page also lists the open dev asks (project code, title, age, blocks or not) and the
+listed until its end), a winlab transfer of the last 6 hours that has no end (`running` holds the deploy, `stale`
+when its process is gone) and a deploy that runs or waits; a pending deploy held by a transfer says "waits for the
+transfer of tcp-xxxx". The runner tile says "on the API key until HH:MM MEZ" (warn) or "key cap reached until ..."
+(bad) while the build budget is switched, from the open `budget` item of the events file. Codes, ids and fixed
+words only; a reader limited to some projects gets no strip. The owner page then shows "Running now" (kind, id,
+project, since, ETA with an overdue mark) and "Ended, last 24 h" (one line per kind and id, the latest end; red,
+stopped and needs-you marked and all shown, the newest 5 ok lines and "and N more ended ok") from `running` and
+`ended` of `GET /api/owner/state`; `tests/test_owner_page_running_ended.py` holds the page to that answer: a field
+of the owner state the page does not read is a red test. The owner page also lists the open asks in one table (kind dev or desk, project code, title, age,
+blocks or not, "reopened N" for an ask that came back with `awb dev reopen`; the dev asks of `notices/dev/` as
+`dev_asks`, the desk asks of `notices/desk/` as `desk_asks`) and the
 open rows of `awb queue` (id, who, what and next step, age, a stale mark after 24 hours without a new next step),
 both from the status file of `awb owner status --write`, rebuilt at most every five minutes, every text through the
-name check and withheld with its class on a finding. They are read only for now. `awb owner status` opens with
+name check and withheld with its class on a finding. They are read only for now. The Intake table prints under a customer its newest imports as `awb import
+CODE --redo-list` numbers them (number, stamp, files, folder import; `imports` of `GET /api/owner/intake`, at most
+5), so the stamp for `--redo STAMP` needs no terminal; the redo itself stays a command. The owner page lists "Grants and kept": the bucket grants of `awb tenant bucket-grants` (tenant,
+bucket, project, day, his word), the egress grants of `awb egress allow --list` (host, project, last day, an
+expired mark, the reason) and the buckets `awb lab run end --keep` left (project, tenant, region, bucket, date,
+run), then "Lab runs", the open runs of `awb lab run` (project, run, tenant, started, last call, calls, live creates,
+kept): `grants`, `kept` and `lab_runs` of the owner state, read only; his word and the reason pass the screen of
+the queue texts; a grants file that cannot be read says so and is never shown as no grant. The owner's timer also
+writes `<shared>/owner-waits/holds.json` (codes, bucket names, counts and times), from which the project answers
+carry `holds` (`bucket_grants`, `kept_buckets`, `lab_run`; absent when the summary is older than three hours); the
+project page prints the open lab run and "close is blocked by: 1 bucket grant, 2 kept buckets" with the
+`awb tenant bucket-revoke` and `awb lab kept drop` command of each. The State tiles carry
+"Career feed": the day and the records of the newest `cv-evidence-DATE.md` of `awb career feed` or "not written
+this week" (warn) once Saturday 12:00 German time has passed without one (`career_feed` of the owner state; the
+count is the headings of the file, nothing of its text). `awb owner status` opens with
 "Running now" (each build task, check, deploy, lab window, winlab transfer, dev ask, lab run and timer job that started and has not
 ended, with its start and ETA, overdue when the ETA passed, and the vault or the key service while locked and the
 Claude login of the build user while lapsed) and "Ended in the last 24 h" (one line per item, the latest end; red, stopped and needs-you in capitals and all shown, at most

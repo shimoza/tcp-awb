@@ -29,7 +29,7 @@ the machine or raises WinlabError with one line (unregistered machine, no window
 `awb owner status` (awb/ownerwait.py) lists every open window with its end.
 
 `awb winlab open` for the project that holds the open window of the machine extends it (Q-0009, finding 6 of the UX
-review of 2026-11-18): the new end is now plus --minutes, or --until HH:MM (local host time, today, or tomorrow when
+review of 2026-11-18): the new end is now plus --minutes, or --until HH:MM (German time, Europe/Berlin, today, or tomorrow when
 that time has passed), and never earlier than the end it had; the start stays. The window of another project is still refused until `close`. Every open and extension leaves
 a notice in <shared>/notices/ (winlab-NAME.CODE.json: the machine, the project and the end); the prompt hook of a
 session of that project warns once, in the last WARN_MINUTES minutes, after the window source confirmed that end
@@ -78,6 +78,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from awb import codes, config, events, safefile
+from awb import when as _when
 
 FILE_NAME = "winlab.json"
 PORT_MIN, PORT_MAX = 1024, 65535
@@ -104,7 +105,7 @@ WARN_MINUTES = 60
 """Minutes before the end of a window when the project session and the owner status warn."""
 UNTIL_RE = re.compile(r"([01]?[0-9]|2[0-3]):([0-5][0-9])")
 LOCAL_TZ = None
-"""The zone of --until; None is the host's own local time (the tests put a fixed zone here)."""
+"""The zone of --until; None is German time, Europe/Berlin (`when.zone`; the tests put a fixed zone here)."""
 NOTICE_RE = re.compile(r"winlab-[a-z][a-z0-9-]{1,30}\.%s\.json" % codes.TCP_PROJECT_WIDE)
 WARNING = ("lab window of %s for %s ends at %s (%d min left): ask him to extend it in his terminal, awb winlab open "
            "%s --minutes N --project %s (or --until HH:MM)")
@@ -296,8 +297,15 @@ def _valid_machine(m) -> bool:
             and m.get("no_customer_data") is True
             and ("account" not in m or _matches(ACCOUNT_RE, m["account"]))
             and (m.get("window") is None or _valid_window(m["window"]))
+            and ("egress" not in m or _valid_egress(m["egress"]))
             and ("past" not in m or (isinstance(m["past"], list) and len(m["past"]) <= PAST_WINDOWS
                                      and all(_valid_window(w) for w in m["past"]))))
+
+
+def _valid_egress(e) -> bool:
+    return (isinstance(e, dict) and set(e) == {"state", "at", "seen_on", "last"} and e["state"] in EGRESS_STATES
+            and _matches(SENT_TIME_RE, e["at"]) and type(e["seen_on"]) is bool
+            and (e["last"] is None or _matches(SENT_TIME_RE, e["last"])))
 
 
 def load(path: Path | None = None) -> dict[str, dict]:
@@ -348,7 +356,9 @@ def add(name: str, port: int, fingerprint: str, no_customer_data: bool, *, path:
     _owner_only()
     _check_name(name)
     if not no_customer_data:
-        raise WinlabError("add needs --no-customer-data: your statement that %s holds no customer data" % name)
+        raise WinlabError("add needs --no-customer-data: your statement that %s holds no customer data (a lab "
+                          "machine with customer data needs its lab work inside a guest VM without a network; "
+                          "that is not built)" % name)
     if not isinstance(port, int) or not PORT_MIN <= port <= PORT_MAX:
         raise WinlabError("the port of a machine is a loopback port from %d to %d" % (PORT_MIN, PORT_MAX))
     if not FINGERPRINT_RE.fullmatch(fingerprint or ""):
@@ -371,17 +381,18 @@ def add(name: str, port: int, fingerprint: str, no_customer_data: bool, *, path:
 
 
 def until_end(text: str, now: datetime.datetime, tz=None) -> datetime.datetime:
-    """The end of --until HH:MM: that local time today, or tomorrow when it has passed at `now` (UTC). `tz` is the
-    zone of HH:MM; None takes LOCAL_TZ, and that None the host's own local time."""
+    """The end of --until HH:MM: that German time today, or tomorrow when it has passed at `now` (UTC). `tz` is the
+    zone of HH:MM; None takes LOCAL_TZ, and that None Europe/Berlin (the host clock is UTC, his clock is not)."""
     found = UNTIL_RE.fullmatch(text) if isinstance(text, str) else None
     if not found:
         raise WinlabError("--until takes a local time HH:MM (17:30)")
     tz = tz if tz is not None else LOCAL_TZ
-    day = (now.astimezone(tz) if tz is not None else now.astimezone()).date()
+    tz = tz if tz is not None else _when.zone()
+    day = now.astimezone(tz).date()
     at = datetime.time(int(found.group(1)), int(found.group(2)))
     for _ in range(3):
         naive = datetime.datetime.combine(day, at)
-        end = naive.replace(tzinfo=tz) if tz is not None else naive.astimezone()
+        end = naive.replace(tzinfo=tz)
         if end > now:
             return end.astimezone(datetime.timezone.utc)
         day += datetime.timedelta(days=1)
@@ -392,7 +403,8 @@ def until_end(text: str, now: datetime.datetime, tz=None) -> datetime.datetime:
 def open_(name: str, minutes: int | None, project: str, *, path: Path | None = None,
           now: datetime.datetime | None = None, until: str | None = None,
           extend: bool = False) -> str:
-    """Open a window. `until` (HH:MM, local host time) is the end instead of `minutes`; the window still lasts 1 to MINUTES_MAX
+    """Open a window. `until` (HH:MM, German time; the answer then ends with that end and its zone, "ends 18:00
+    MEZ") is the end instead of `minutes`; the window still lasts 1 to MINUTES_MAX
     minutes from now. With `extend` (what `awb winlab open` passes) an open window of the same project gets the new
     end, never an earlier one than it had; without it, as for another project, an open window is refused.
 
@@ -418,6 +430,8 @@ def open_(name: str, minutes: int | None, project: str, *, path: Path | None = N
     machines = load(path)
     m = _get(machines, name)
     w = open_window(m, now)
+    echo = (lambda stamp: ": ends %s" % _when.hm(_parse(stamp), _when.today(now))) if until is not None else (
+        lambda stamp: "")
     if w and (not extend or w["project"] != project):
         raise WinlabError("%s has an open window for %s until %s: awb winlab close %s first"
                           % (name, w["project"], _shown(w["end"]), name))
@@ -429,17 +443,17 @@ def open_(name: str, minutes: int | None, project: str, *, path: Path | None = N
         post_notice(name, project, w["end"])
         events.start("lab", name, project=project, eta=_parse(w["end"]), auto_end=True, now=now)
         if w["end"] == before:
-            return "lab machine %s: window of %s kept until %s, it ended later already" % (
-                name, project, _shown(before))
-        return "lab machine %s: window of %s extended until %s (was %s)" % (
-            name, project, _shown(w["end"]), _shown(before))
+            return "lab machine %s: window of %s kept until %s, it ended later already%s" % (
+                name, project, _shown(before), echo(before))
+        return "lab machine %s: window of %s extended until %s (was %s)%s" % (
+            name, project, _shown(w["end"]), _shown(before), echo(w["end"]))
     _keep_past(m)
     m["window"] = {"project": project, "start": _stamp(now), "end": _stamp(end)}
     save(machines, path)
     post_notice(name, project, m["window"]["end"])
     events.start("lab", name, project=project, eta=end, auto_end=True, now=now)
-    return "lab machine %s: window open for %s until %s (%d min)" % (
-        name, project, _shown(m["window"]["end"]), minutes)
+    return "lab machine %s: window open for %s until %s (%d min)%s" % (
+        name, project, _shown(m["window"]["end"]), minutes, echo(m["window"]["end"]))
 
 
 def extend(name: str, minutes: int, *, path: Path | None = None, now: datetime.datetime | None = None) -> str:
@@ -685,6 +699,198 @@ def online_machines(path: Path | None = None, probe=None) -> list[tuple[str, dic
     return [(n, m) for n, m in sorted(machines.items()) if probe(m["port"])]
 
 
+BROKER_SOCKET_ENV = "AWB_WINLAB_SOCKET"
+BROKER_SOCKET = "/run/awb-winlab/broker.sock"
+SENT_TIMEOUT = 10.0
+SENT_MAX_ANSWER = 1024 * 1024
+SENT_ROW_KEYS = ("machine", "project", "commands", "puts", "bytes", "unread", "refused", "last")
+SENT_REFUSED_KEYS = ("time", "machine", "project", "op", "classes", "what")
+
+
+def sent(path: Path | None = None, sock: str | None = None) -> dict | None:
+    """What went out to the lab machines in the last days, as the lab broker recorded it (the exit check of WinLab,
+    F5): {"rows": [...], "refused": [...]} with the keys SENT_ROW_KEYS and SENT_REFUSED_KEYS, or None when the
+    broker does not answer, refuses (it serves the owner of the registry `path` only) or answers another shape.
+    Numbers, machine names, project codes, class words and times only."""
+    try:
+        registry = str(path or registry_path())
+    except Exception:
+        return None
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(SENT_TIMEOUT)
+    try:
+        s.connect(sock or os.environ.get(BROKER_SOCKET_ENV) or BROKER_SOCKET)
+        s.sendall(json.dumps({"op": "sent", "registry": registry}).encode("utf-8") + b"\n")
+        buf = bytearray()
+        while b"\n" not in buf and len(buf) <= SENT_MAX_ANSWER:
+            chunk = s.recv(1 << 16)
+            if not chunk:
+                break
+            buf += chunk
+        answer = json.loads(bytes(buf).split(b"\n", 1)[0])
+    except (OSError, ValueError, RecursionError):
+        return None
+    finally:
+        s.close()
+    try:
+        return sent_shape(answer) if answer.get("ok") is True else None
+    except (AttributeError, TypeError, ValueError, KeyError):
+        return None
+
+
+def sent_shape(answer: dict) -> dict:
+    """{"rows", "refused"} of an answer of the op `sent`, every field in its fixed shape; ValueError otherwise."""
+    rows, refused = answer["rows"], answer["refused"]
+    if not isinstance(rows, list) or not isinstance(refused, list) or len(rows) > 200 or len(refused) > 200:
+        raise ValueError("lists")
+    for row in rows:
+        if (set(row) != set(SENT_ROW_KEYS) or not NAME_RE.match(row["machine"]) or not CODE_RE.match(row["project"])
+                or any(type(row[k]) is not int or not 0 <= row[k] < 1 << 60
+                       for k in ("commands", "puts", "bytes", "unread", "refused"))
+                or not SENT_TIME_RE.match(row["last"])):
+            raise ValueError("row")
+    for row in refused:
+        if (set(row) != set(SENT_REFUSED_KEYS) or not SENT_TIME_RE.match(row["time"])
+                or not NAME_RE.match(row["machine"]) or not CODE_RE.match(row["project"])
+                or row["op"] not in ("run", "put_chunk", "get_chunk", "stat")
+                or not re.fullmatch(r"[a-z, -]{1,80}", row["classes"])
+                or row["what"] not in ("command", "file", "path")):
+            raise ValueError("refused")
+    return {"rows": rows, "refused": refused}
+
+
+SENT_TIME_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+
+# --------------------------------------------------------------------------- the egress rule (F5 variant C1)
+
+EGRESS_STATES = ("on", "missing", "changed", "unknown")
+"""What the host knows of the block rule that takes the internet from the lab account of a machine (setup.ps1, the
+owner's word of 2026-11-28, "C - C1"): on (there and untouched since setup), missing (setup with the rule never
+ran on that laptop), changed (off, wrong or touched after setup ran: a session did it, or he did) or unknown (never
+read). The rule is a latch: the lab account is an administrator. `changed` refuses the next open until setup.ps1 ran
+on the laptop again."""
+EGRESS_TIMEOUT = 150.0
+NO_INTERNET = ("The lab account has no internet on the machine (its egress rule): a command or a job cannot download "
+               "there. A file from the internet comes through the host: awb lab obs fetch URL FILE, then awb winlab "
+               "put. A file behind a login is the owner's download; ask him.")
+"""What the help of run and start says (D of the owner's word of 2026-11-28: no allow exception in the rule)."""
+EGRESS_KEYS = ("rule", "off", "events", "last", "set", "now")
+
+
+def _owner_broker(request: dict, timeout: float, sock: str | None = None) -> dict | None:
+    """The answer of the lab broker to an op of the owner (no key token; the broker knows him by his uid and the
+    registry path of the call), or None when it does not answer."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect(sock or os.environ.get(BROKER_SOCKET_ENV) or BROKER_SOCKET)
+        s.sendall(json.dumps(request).encode("utf-8") + b"\n")
+        buf = bytearray()
+        while b"\n" not in buf and len(buf) <= SENT_MAX_ANSWER:
+            chunk = s.recv(1 << 16)
+            if not chunk:
+                break
+            buf += chunk
+        answer = json.loads(bytes(buf).split(b"\n", 1)[0])
+        return answer if isinstance(answer, dict) else None
+    except (OSError, ValueError, RecursionError):
+        return None
+    finally:
+        s.close()
+
+
+def egress_read(name: str, path: Path | None = None, sock: str | None = None) -> dict | None:
+    """What the lab broker read on the machine `name` (its op `egress`): {"rule": on, wrong or missing, "off": the
+    firewall profiles switched off, "events": the changes of the rule in the last 30 days or -1, "last": the time
+    of the newest, "set": the mark of the last setup.ps1 run, "now"}; None when the broker or the machine does not
+    answer or answers another shape."""
+    try:
+        registry = str(path or registry_path())
+    except Exception:
+        return None
+    answer = _owner_broker({"op": "egress", "machine": name, "registry": registry}, EGRESS_TIMEOUT, sock)
+    found = answer.get("egress") if answer and answer.get("ok") is True else None
+    try:
+        if (set(found) != set(EGRESS_KEYS) or found["rule"] not in ("on", "wrong", "missing")
+                or type(found["off"]) is not int or type(found["events"]) is not int
+                or not _matches(SENT_TIME_RE, found["now"])
+                or any(found[k] is not None and not _matches(SENT_TIME_RE, found[k]) for k in ("last", "set"))):
+            return None
+    except TypeError:
+        return None
+    return found
+
+
+def egress_judge(before: dict | None, read: dict | None, at: str) -> dict:
+    """The entry `egress` of a machine after a read: its state, the host time of the read, whether the rule was ever
+    seen on and the laptop time of the newest change. Without a read the entry stays as it was."""
+    if read is None:
+        return before or {"state": "unknown", "at": at, "seen_on": False, "last": None}
+    ok = read["rule"] == "on" and read["off"] == 0
+    touched = read["last"] is not None and (read["set"] is None or read["last"] > read["set"])
+    seen_on = bool(before and before["seen_on"]) or ok
+    if ok and not touched:
+        state = "on"
+    elif touched or read["set"] is not None or (before and before["seen_on"]):
+        state = "changed"
+    else:
+        state = "missing"
+    return {"state": state, "at": at, "seen_on": seen_on, "last": read["last"] if touched else None}
+
+
+def egress_line(name: str, entry: dict | None, read: bool = True) -> str:
+    """One line on the egress rule of a machine, for the open and close commands, the status and the console."""
+    state = (entry or {}).get("state", "unknown")
+    if state == "on":
+        line = "%s egress rule: on, the lab account has no internet" % name
+    elif state == "missing":
+        line = ("%s egress rule: MISSING, the lab account can reach the internet: run setup.ps1 on the laptop "
+                "(awb winlab bootstrap %s)" % (name, name))
+    elif state == "changed":
+        when = ", last change %s laptop time" % _shown(entry["last"]) if entry.get("last") else ""
+        line = ("%s egress rule: CHANGED since setup (off, wrong or touched%s): run setup.ps1 on the laptop again "
+                "(awb winlab bootstrap %s)" % (name, when, name))
+    else:
+        line = "%s egress rule: not read yet" % name
+    if not read and state != "unknown":
+        line += " [not read now: the machine or the lab broker does not answer; seen %s]" % _shown(entry["at"])
+    return line
+
+
+@_transaction
+def _egress_save(name: str, entry: dict, *, path: Path | None = None) -> None:
+    machines = load(path)
+    if name in machines:
+        machines[name]["egress"] = entry
+        save(machines, path)
+
+
+def egress_check(name: str, *, path: Path | None = None, now: datetime.datetime | None = None,
+                 reader=None) -> tuple[str, str]:
+    """Read the egress rule of `name` through the lab broker, keep what was seen in the registry and give (state,
+    line). Called by `awb winlab open` before the window opens and by `close` after it closed. `reader(name)`
+    stands in for `egress_read` in the tests."""
+    _owner_user()
+    before = _get(load(path), name).get("egress")
+    read = (reader or (lambda n: egress_read(n, path)))(name)
+    entry = egress_judge(before, read, _stamp(now or _now()))
+    if read is not None:
+        _egress_save(name, entry, path=path)
+    return entry["state"], egress_line(name, entry, read is not None)
+
+
+def egress_rows(path: Path | None = None) -> list[dict]:
+    """{"machine", "state", "at"} of every registered machine, by name: what the last open or close saw of its
+    egress rule. Nothing when the registry cannot be read."""
+    try:
+        machines = load(path)
+    except WinlabError:
+        return []
+    return [{"machine": n, "state": (m.get("egress") or {}).get("state", "unknown"),
+             "at": (m.get("egress") or {}).get("at")} for n, m in sorted(machines.items())]
+
+
 def list_lines(path: Path | None = None, now: datetime.datetime | None = None) -> list[str]:
     now = now or _now()
     machines = load(path)
@@ -840,8 +1046,8 @@ def main(argv: list[str] | None = None) -> int:
     span = o.add_mutually_exclusive_group(required=True)
     span.add_argument("--minutes", type=int, help="1 to %d from now" % MINUTES_MAX)
     span.add_argument("--until", metavar="HH:MM",
-                      help="the end in local host time, today or tomorrow when it has passed (at most %d minutes "
-                           "from now)" % MINUTES_MAX)
+                      help="the end in German time (Europe/Berlin), today or tomorrow when it has passed (at most "
+                           "%d minutes from now); the answer names the end with its zone" % MINUTES_MAX)
     o.add_argument("--project", required=True, help="the project code, tcp-xxxx")
     e = sub.add_parser("extend", help="give the open window of a machine the end N minutes from now, never an "
                                       "earlier one (owner side, his own terminal)")
@@ -870,7 +1076,7 @@ def main(argv: list[str] | None = None) -> int:
                                "3)"),
                        ("start", "start a long PowerShell job on the machine as a scheduled task; prints its job id "
                                  "(project session)")):
-        s = sub.add_parser(name, help=what)
+        s = sub.add_parser(name, help=what, epilog=NO_INTERNET)
         s.add_argument("name")
         s.add_argument("powershell", nargs="*", metavar="POWERSHELL",
                        help="the PowerShell command, after -- (awb winlab %s lab-1 -- Get-VM)" % name)
@@ -905,6 +1111,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("serve", help="run the lab broker, the one way to the lab machines (root, under its unit)")
     s.add_argument("--socket", help="its Unix socket (default /run/awb-winlab/broker.sock)")
     s.add_argument("--key", help="the host's private key for the lab machines (default /etc/awb/winlab/id_ed25519)")
+    s.add_argument("--sent", help="its file of what went out to the machines (default /var/lib/awb-winlab/sent.log)")
     argv = list(sys.argv[1:] if argv is None else argv)
     tail = None
     if argv[:1] and argv[0] in SESSION_COMMANDS and "--" in argv:
@@ -926,12 +1133,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "add":
             print(add(args.name, args.port, args.fingerprint, args.no_customer_data, account=args.account))
         elif args.command == "open":
+            # F5 variant C1: the block rule of the lab account is read before the window opens; a rule that was
+            # changed since setup refuses it, a missing one is a warning
+            state, line = egress_check(args.name)
+            if state == "changed":
+                raise WinlabError(line + ": the window was not opened")
             print(open_(args.name, args.minutes, args.project, until=args.until,
                         extend=True))
+            if state != "unknown":      # a rule that was never read (no broker, a machine not set up yet): no line
+                print(line)
         elif args.command == "extend":
             print(extend(args.name, args.minutes))
         elif args.command == "close":
             print(close(args.name))
+            state, line = egress_check(args.name)
+            if state != "unknown":
+                print(line)
         elif args.command == "remove":
             # the script alone on standard output, so `> remove.ps1` takes it; the registry line goes to stderr
             script = removal_script(args.name)

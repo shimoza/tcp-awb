@@ -180,6 +180,94 @@ _COMPOUND_HEADS = (
 def _compound_known(low: str) -> bool:
     return len(low) >= 7 and any(low.endswith(h) and len(low) >= len(h) + 3 for h in _COMPOUND_HEADS)
 
+_COMPOUND_PARTS = _list("known-words-de.txt", section="compound-parts")
+"""Words that are a part of a German compound noun but not safe as a word of their own, because a person may carry
+one as a surname (Zoll, Platz, Schutz) or because it is no word alone (leit, schalt): the section compound-parts of
+rules/known-words-de.txt, which the word lists of the run rule and of the learned forms do not read."""
+_NAME_TAILS = frozenset((
+    "berg", "berge", "berger", "bach", "bacher", "mann", "stein", "steiner", "feld", "felde", "felden", "felder",
+    "baum", "garten", "gärtner", "hof", "hoff", "hofer", "hofen", "haus", "hausen", "hauser", "dorf", "dorff", "burg",
+    "burger", "thal", "thaler", "tal", "wald", "walde", "walder", "meier", "meyer", "maier", "mayer", "müller",
+    "schmidt", "schmid", "schmitt", "schmied", "bauer", "becker", "weber", "fischer", "schneider", "koch", "richter",
+    "wolf", "wolff", "vogel", "winter", "sommer", "stern", "brück", "brücken", "brink", "kamp", "horst", "rath",
+    "roth", "beck", "busch", "born", "bruch", "hagen", "heim", "heimer", "holz", "kirch", "kirchen", "kirchner",
+    "land", "lein", "ling", "reich", "rich", "ring", "schild", "stadt", "stedt", "stätt", "strom", "ström", "wirth",
+    "zahn", "hardt", "hart", "bert", "brecht", "fried", "mund", "ward", "wein", "eisen", "gold", "rosen", "linden",
+    "eich", "eck", "ecke", "meister", "macher", "knecht", "korn", "kopf", "bein", "fleisch", "bier", "herr", "blut",
+    "wurst", "schein", "abend", "kind", "sang", "stock", "steiger", "kreuz", "kreutz", "acker", "auer", "egger", "eder",
+    "huber", "inger", "ingen", "hafen", "haven", "furt", "fels", "scheid", "münster", "brunn", "brunnen", "zell",
+    "moos", "hain", "laub", "kranz", "zweig", "halter", "winkel", "brand", "brandt", "schulte", "weg", "kastel",
+    "loh", "born", "sund", "ried", "rieder", "feller", "sperger", "städter", "länder", "dörfer", "häuser", "bühl",
+    "büttel", "rode", "roda", "leben", "witz", "itz", "ow", "see", "bronn", "hude", "wörth", "werth", "werder",
+    "markt", "hall", "kofen", "weiler", "willer", "kogel", "spitz", "jäger", "schuster", "schreiber", "könig",
+    "kaiser", "graf", "ritter", "vogt", "voigt", "schulz", "schulze", "krüger", "wagner", "zimmer", "kraft", "kern",
+    "sturm", "frank", "lang", "lange", "klein", "kurz", "jung", "braun", "schwarz", "weiß", "weiss", "groß", "gross",
+))
+"""The last part of German surnames and place names (Rosenberg, Kaufmann, Neustadt, Buchholz, Kirchhof): a word
+whose last part is one is never read as a compound noun, whatever its first part."""
+_COMPOUND_LINKS = ("s", "es", "n", "en", "e", "er")
+_COMPOUND_PLURALS = ("en", "n", "e", "s", "er")
+_NOUN_COMPOUND_MIN = 8
+
+
+_NAME_HEADS = frozenset(("nord", "norden", "süd", "süden", "ost", "osten", "west", "westen", "wester", "oster",
+                         "sankt", "bad", "alt", "neu", "ober", "unter", "nieder", "hohen", "groß", "klein"))
+"""Words that open place names and surnames (Westerwelle, Nordhorn, Oberursel): never the first part of a compound."""
+
+
+def _noun_part(low: str) -> bool:
+    """One part of a German compound: a word of four letters or more of rules/known-words-de.txt or of its
+    section compound-parts. Never a first name of the list."""
+    return len(low) >= 4 and low not in _FIRST_NAMES and (low in _GERMAN_KNOWN or low in _COMPOUND_PARTS)
+
+
+def _noun_split(low: str, depth: int) -> bool:
+    for i in range(4, len(low) - 3):
+        head, tail = low[:i], low[i:]
+        if depth == 0 and (head in _NAME_HEADS or any(head.endswith(k) and head[:-len(k)] in _NAME_HEADS
+                                                      for k in _COMPOUND_LINKS)):
+            continue
+        if not (_noun_part(head) or any(head.endswith(k) and _noun_part(head[:-len(k)]) for k in _COMPOUND_LINKS)):
+            continue
+        if tail in _NAME_TAILS or any(tail.endswith(k) and tail[:-len(k)] in _NAME_TAILS for k in _COMPOUND_PLURALS):
+            continue
+        if _noun_part(tail) or any(tail.endswith(k) and _noun_part(tail[:-len(k)]) for k in _COMPOUND_PLURALS):
+            return True
+        if depth < 1 and _noun_split(tail, depth + 1):
+            return True
+    return False
+
+
+@functools.lru_cache(maxsize=4096)
+def _noun_compound(word: str) -> bool:
+    """A German compound noun of two or three known parts (Kundenportal, Schutzbedarf, Tarifverwaltung): a capital
+    first, eight letters or more, every part a word of the German list (with the sounds a compound puts between its
+    parts and a plural ending on the last one) and its last part no part of a surname or a place name (`_NAME_TAILS`).
+    The check invalidates a candidate the way `invalidate_result` of a pattern recognizer does in Microsoft Presidio
+    (MIT licence, presidio-analyzer/presidio_analyzer/pattern_recognizer.py): the shape proves the match is no
+    name. Written here for German compounds, with the splitter of `patterns._two_words` as its model."""
+    low = word.casefold()
+    if (len(low) < _NOUN_COMPOUND_MIN or not word[:1].isupper() or word.isupper() or not low.isalpha()
+            or low in _FIRST_NAMES):
+        return False
+    return _noun_split(low, 0)
+
+
+_VALUE_WORD_RE = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*")
+
+
+def _noun_value(value: str) -> bool:
+    """A candidate that is German nouns and no name: at least one word is a compound of known parts
+    (`_noun_compound`), every other word is known, none is a first name of the list, each starts with a capital.
+    Lagerleitstand, Schichtführung; Technische Bestandsführung; Lieferantenportal. A first name or a word no list
+    knows keeps the candidate and a noun ending alone proves nothing: a surname may end in -ung."""
+    words = _VALUE_WORD_RE.findall(value)
+    if not words or any(w.casefold() in _FIRST_NAMES or not w[:1].isupper() or w.isupper() for w in words):
+        return False
+    nouns = [w for w in words if _noun_compound(w)]
+    return bool(nouns) and all(w in nouns or _known_word(w) for w in words)
+
+
 _SOURCE_PLATFORM_WORDS = _list("source-platforms.txt")
 """The vendors, products and services of the source platforms and of a typical estate (rules/source-platforms.txt)."""
 _STANDARD_WORDS = _list("standards.txt")

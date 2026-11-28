@@ -167,10 +167,14 @@ def test_ux10_import_of_the_bucket_folder_runs_in_a_session_and_never_takes_the_
     assert len(_copies(home, project.customer)) == 1
 
 
-@pytest.mark.parametrize("extra", [["FILE"], ["--trusted"], ["--review"], ["--redo"], ["--customer", "new"],
+@pytest.mark.parametrize("extra", [["FILE"], ["--trusted"], ["--review"], ["--customer", "new"],
                                    ["--trusted", "FILE", "--customer", "new"], ["--trusted", "FILE", "--review"],
-                                   ["--trusted", "FILE", "--redo"]])
-def test_ux10_import_without_its_two_forms_is_refused_in_a_session(home, lab, capsys, tmp_path, extra):
+                                   ["--trusted", "FILE", "--redo"], ["--redo", "--customer", "new"],
+                                   ["--redo", "--review"]])
+def test_ux10_import_without_its_forms_is_refused_in_a_session_a_plain_redo_aside(home, lab, capsys, tmp_path, extra):
+    """Replaces test_ux10_import_without_its_two_forms_is_refused_in_a_session (his word of 2026-11-28, Q-A of the UX
+    review): a plain `--redo` left the list of refusals (tests/test_import_redo_session.py); a redo with a file, a
+    customer or the review stays refused."""
     f = tmp_path / "one.md"
     f.write_text(TEXT, encoding="utf-8")
     argv = ["import", lab.code] + [str(f) if a == "FILE" else a for a in extra]

@@ -5,7 +5,8 @@ The prompt, stop and pre-compact hooks append one line per event to `<shared>/ux
     time (UTC)  user kind (owner|work)  session kind (project|development|desk)  project code or -  class  text
 
 The class of a prompt comes from the phrase list `rules/ux-phrases.tsv`, matched on the prompt text in memory only. A
-counted line never carries a word of the prompt (its text field is "-") and calls nothing: no vault, no name check. A
+hook event that repeats the last line within two seconds is not written (a hook registered twice runs twice) and the
+report leaves such pairs of the past out. A counted line never carries a word of the prompt (its text field is "-") and calls nothing: no vault, no name check. A
 prompt that matches no phrase writes no line. The stop hook writes `held-draft` or `held-note` when it holds a reply,
 the pre-compact hook `compaction`. `awb ux note TEXT` adds a hand-written line of class `note`; its text passes the
 line format check once, as a dev ask does. `awb ux report` counts the classes per ISO week and the owner status
@@ -45,6 +46,10 @@ MAX_READ = 8 * 1024 * 1024
 WEEKS = 4
 """The weeks `awb ux report` shows without --since."""
 OWNER_LINES = 5
+DOUBLE_SECONDS = 2
+"""A hook event equal to the line before it (user, session kind, project, class, text) within this many seconds is
+the same event counted twice: a hook that is registered twice runs twice. It is not written and not counted."""
+TAIL = 1024
 
 
 class UxError(Exception):
@@ -174,12 +179,52 @@ def line(cls: str, session: str, code: str, user: str, text: str = "-", at: dt.d
     return "\t".join((at.strftime("%Y-%m-%dT%H:%M:%SZ"), user, session, code or "-", cls, _clean(text))) + "\n"
 
 
-def append(row: str, p: config.Paths | None = None) -> Path:
-    """One line appended under an exclusive lock, the file FILE_MODE and no link followed."""
+def _parse(ln: str) -> dict | None:
+    """One line of events.tsv as a dict, None for a line of another shape."""
+    parts = ln.split("\t")
+    if len(parts) != 6 or not CLASS_RE.fullmatch(parts[4]):
+        return None
+    try:
+        at = dt.datetime.strptime(parts[0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+    return {"at": at, "user": parts[1], "session": parts[2], "project": parts[3], "cls": parts[4], "text": parts[5]}
+
+
+def is_double(prev: dict | None, e: dict | None) -> bool:
+    """True when `e` is the event `prev` written again: every field but the time equal, at most DOUBLE_SECONDS
+    apart. A hand-written note is never a double."""
+    if not prev or not e or e["cls"] == NOTE_CLASS:
+        return False
+    return (all(prev[k] == e[k] for k in ("user", "session", "project", "cls", "text"))
+            and abs((e["at"] - prev["at"]).total_seconds()) <= DOUBLE_SECONDS)
+
+
+def without_doubles(events: list[dict]) -> list[dict]:
+    """The events without the doubles of the past weeks: an owner line that repeats the line kept before it. The
+    fault of 2026-11-20 to 2026-11-27 was on the owner side alone; lines of the work side are kept as written."""
+    out: list[dict] = []
+    for e in events:
+        if not (out and e["user"] == "owner" and is_double(out[-1], e)):
+            out.append(e)
+    return out
+
+
+def _last_line(fd: int) -> dict | None:
+    """The last line of the open events file, read from its tail."""
+    size = os.fstat(fd).st_size
+    raw = os.pread(fd, min(size, TAIL), max(0, size - TAIL)) if size else b""
+    lines = raw.decode("utf-8", "replace").splitlines()
+    return _parse(lines[-1]) if lines else None
+
+
+def append(row: str, p: config.Paths | None = None, once: bool = False) -> Path | None:
+    """One line appended under an exclusive lock, the file FILE_MODE and no link followed. With `once` a line that
+    doubles the last line of the file (`is_double`) is not written and None is returned."""
     path = events_path(p)
     _folder(path.parent)
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_CLOEXEC, FILE_MODE)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_CLOEXEC, FILE_MODE)
     except PermissionError:
         raise UxError("events.tsv in the shared folder ux cannot be written by this user: its owner runs chmod %o "
                       "on it" % FILE_MODE) from None
@@ -192,6 +237,8 @@ def append(row: str, p: config.Paths | None = None) -> Path:
             os.fchmod(fd, mode | FILE_MODE)
         fcntl.flock(fd, fcntl.LOCK_EX)
         try:
+            if once and is_double(_last_line(fd), _parse(row.rstrip("\n"))):
+                return None
             data = row.encode("utf-8")
             while data:
                 data = data[os.write(fd, data):]
@@ -217,7 +264,8 @@ def held_text(tokens) -> str:
 def hook_event(hook: str, data: dict, cls: str | None = None, text=None) -> str | None:
     """The line of one hook event: the prompt by its phrase class, the stop by `cls` (held-draft or held-note) with
     `text`, the tokens of the messages that held it (a list or one "+" joined string), the pre-compact as
-    compaction. Returns the class written, None when nothing was. Never a word of the prompt; only the stop line
+    compaction. Returns the class written, None when nothing was (also for an event that doubles the last line,
+    `is_double`). Never a word of the prompt; only the stop line
     carries a text."""
     if not isinstance(data, dict):
         return None
@@ -236,8 +284,7 @@ def hook_event(hook: str, data: dict, cls: str | None = None, text=None) -> str 
     folder = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else (
         os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
     session, code = session_kind(folder)
-    append(line(cls, session, code, user_kind(), text))
-    return cls
+    return cls if append(line(cls, session, code, user_kind(), text), once=True) else None
 
 
 def note(text: str, folder=None, p: config.Paths | None = None) -> str:
@@ -276,18 +323,7 @@ def read(p: config.Paths | None = None) -> list[dict]:
             raw = fh.read(MAX_READ)
     finally:
         os.close(fd)
-    out = []
-    for ln in raw.decode("utf-8", "replace").splitlines():
-        parts = ln.split("\t")
-        if len(parts) != 6 or not CLASS_RE.fullmatch(parts[4]):
-            continue
-        try:
-            at = dt.datetime.strptime(parts[0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
-        except ValueError:
-            continue
-        out.append({"at": at, "user": parts[1], "session": parts[2], "project": parts[3], "cls": parts[4],
-                    "text": parts[5]})
-    return out
+    return [e for e in map(_parse, raw.decode("utf-8", "replace").splitlines()) if e]
 
 
 def week_of(day: dt.date) -> str:
@@ -368,7 +404,7 @@ def owner_lines(at: dt.datetime | None = None, p: config.Paths | None = None) ->
     if day.weekday() != 0:
         return []
     try:
-        events = read(p)
+        events = without_doubles(read(p))
     except UxError:
         return []
     last = day - dt.timedelta(days=7)
@@ -414,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
             print("ux note written to %s/%s (project %s)" % (FOLDER, EVENTS_FILE, code))
             return 0
         since = _date(args.since) if args.since else None
-        print("\n".join(report(read(), since)))
+        print("\n".join(report(without_doubles(read()), since)))
         return 0
     except UxError as exc:
         print("awb ux: %s" % exc, file=sys.stderr)

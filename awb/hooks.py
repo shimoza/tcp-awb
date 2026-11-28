@@ -66,7 +66,9 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        decision in STATE.md it asks for lesson cards (awb/lessons.py, L2).
                                        In a development session (a checkout of this repository, no project)
                                        it holds once a reply whose last paragraph names the session's own
-                                       next step (`NEXT_STEP_PHRASES`) and names none for him (B-099)
+                                       next step (`NEXT_STEP_PHRASES`) and names none for him (B-099), a
+                                       reply that waits for its own running build task, check or deploy
+                                       and one that ends on a yes or no question about housekeeping
     session-start   SessionStart       JSON with `additionalContext`: SCOPE.md, the first 60 lines of STATE.md,
                                        OPEN.md, the count of expired knowledge entries and the days since the last
                                        career update when that is over 90. The files, the folder name and the
@@ -1474,8 +1476,22 @@ def draft_gate(data: dict, root: Path) -> list[str]:
 
 
 NEXT_STEP_PHRASES = ("следующее по плану", "следующим возьму", "теперь чиню", "теперь беру", "начинаю с",
-                     "жду её проверку", "жду проверку", "next i", "next:", "i will now", "waiting for the check")
-"""B-099: what a development reply says when it ends on the session's own next step (whole words, case ignored)."""
+                     "жду её проверку", "жду проверку", "next i", "next:", "i will now", "waiting for the check",
+                     "следующие задачи", "дальше беру", "займусь ими", "потом запущу", "начну разбор")
+"""B-099: what a development reply says when it ends on the session's own next step (whole words, case ignored).
+The last five are from the replies before the nudges of 2026-11-27 (item 2 of the UX review of 2026-11-28)."""
+WAIT_RE = re.compile(r"как\s+только\b[^.!?\n]*\bзаконч|когда\b[^.!?\n]*\bзаконч|как\s+законч|пока\s+ид[её]т"
+                     r"|\bonce\b[^.!?\n]*\b(?:ends|finishes|is done)\b|\bwhen\b[^.!?\n]*\bfinish|\bwhile\b[^.!?\n]*\bruns\b",
+                     re.IGNORECASE)
+"""A reply that waits for running work: "как только ... закончится", "когда ... закончат", "как закончится",
+"пока идёт" (the replies before the nudges of 2026-11-27) and their English forms."""
+WAIT_KINDS = ("task", "check", "deploy")
+"""The kinds of `events.running_now` that are a development session's own work."""
+WAIT_LINE = ("you wait on your own running work (%s): wait for it in the background (awb build wait ID) so the app "
+             "wakes you, then go on; do not end the turn on it")
+HOUSEKEEPING_RE = re.compile(r"архив|прибрать|почистить|\barchive|\bclean\s?up\b|\btidy\b", re.IGNORECASE)
+HOUSEKEEPING_LINE = ("a yes or no question about housekeeping does not end the turn: leave things as they are, go on "
+                     "with the work and ask it in your final report")
 NEXT_STEP_LINE = ("you named your next step: do it now; to wait on a build task or check run awb build wait ID in "
                   "the background so the app wakes you; end the turn only on a step that is his")
 _NEXT_STEP_RE = re.compile(
@@ -1516,23 +1532,70 @@ def _ends_on_own_step(transcript) -> bool:
     reply = next((r for r in reversed(turn.reply) if r.strip()), "")
     if _names_his_step(reply):
         return False
-    body = "\n".join(l for l in reply.splitlines() if not _HIS_STEPS_LINE_RE.match(l))
-    paragraphs = [q for q in re.split(r"\n\s*\n", body) if q.strip()]
+    paragraphs = _paragraphs(reply)
     return bool(paragraphs) and bool(_NEXT_STEP_RE.search(paragraphs[-1]))
 
 
+def _paragraphs(reply: str) -> list[str]:
+    """The paragraphs of a reply without its line "Твои шаги:" or "Your steps:"."""
+    body = "\n".join(l for l in reply.splitlines() if not _HIS_STEPS_LINE_RE.match(l))
+    return [q for q in re.split(r"\n\s*\n", body) if q.strip()]
+
+
+def _dev_running() -> list[str]:
+    """The running items that are a development session's own work (WAIT_KINDS of the events file): "check C-301"."""
+    from awb import events
+
+    return ["%s %s" % (events.KIND_SHOWN[i["kind"]], i["id"]) for i in events.running_now(events.read())
+            if i["kind"] in WAIT_KINDS]
+
+
+def _dev_hold_line(transcript) -> str | None:
+    """The line that holds the stop of a development session, None for a reply that may end the turn. B-099: the
+    last paragraph names the session's own next step and the reply names no step of his. Item 2 of the UX review of
+    2026-11-28: the reply says it waits for running work (WAIT_RE) while an item of its own runs (`_dev_running`),
+    also when it names a step of his for later; the last paragraph ends on a yes or no question about housekeeping
+    (an archive, a clean-up)."""
+    if _ends_on_own_step(transcript):
+        return NEXT_STEP_LINE
+    if not isinstance(transcript, str) or not transcript:
+        return None
+    try:
+        turn = read_turn(transcript)
+    except OSError:
+        return None
+    reply = next((r for r in reversed(turn.reply) if r.strip()), "")
+    paragraphs = _paragraphs(reply)
+    if not paragraphs:
+        return None
+    if WAIT_RE.search(reply):
+        try:
+            running = _dev_running()
+        except Exception:
+            running = []
+        if running:
+            return WAIT_LINE % ", ".join(running[:3])
+    last = paragraphs[-1].strip()
+    question = re.split(r"(?<=[.!?])\s+", last)[-1]
+    if question.endswith("?") and HOUSEKEEPING_RE.search(question):
+        return HOUSEKEEPING_LINE
+    return None
+
+
 def _dev_next_step(data: dict) -> int:
-    """B-099: a development session (a checkout of this repository) does not end a turn on its own next step."""
+    """B-099: a development session (a checkout of this repository) does not end a turn on its own next step, on a
+    wait for its own running work or on a housekeeping question (`_dev_hold_line`)."""
     try:
         from awb import ux
         if ux.session_kind(_session_folder(data))[0] != "development":
             return OK
-        if not _ends_on_own_step(data.get("transcript_path")):
+        line = _dev_hold_line(data.get("transcript_path"))
+        if not line:
             return OK
     except Exception:
         return OK
     _ux_event("stop", data, "held-note", ["next-step"])
-    print(NEXT_STEP_LINE, file=sys.stderr)
+    print(line, file=sys.stderr)
     return BLOCK
 
 

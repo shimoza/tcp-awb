@@ -131,6 +131,41 @@ A note written on his word carries his words: `awb projects note ... --owner-wor
 words are written as he said them (one line, no control character). The project rules and the development rules take a note with this line
 as his decision: the session acts on it and does not ask him again.
 
+### Answering owner items from one place
+
+`awb owner status` prints a handle after the project code of every owner item: `tcp-q7m4 q7m4-417  ...`, the four
+signs of the code and three digits taken from the text of the item. The handle belongs to the text, not to the place
+of the item: it stays the same while the item stays as written, whatever is settled around it, and a settled or
+rewritten item has no handle any more. A cut line shows the `Default:` first. You answer at the desk in one message
+("q7m4-417 default, ab2c-250 yes") and the desk runs, as the work user:
+
+```bash
+awb owner answer q7m4-417 ab2c-118 --default
+awb owner answer ab2c-250 --word "yes"
+```
+
+`--default` takes the `Default:` of each item (an item without one is refused: answer it with `--word`), `--word`
+gives your words for one item. Each answer is a note in the project (`notes/from-dev/`, the mechanics of
+`awb projects note --owner-word`) with the item as written, the answer and the stamp of your word; the next prompt of
+the project session shows it and the session settles the item in OPEN.md. The answer line prints the start of the
+item (`q7m4-417 "Decide the region ...": answer written to tcp-q7m4`), so you see which item was hit. Every handle of
+a call is checked before the first note is written: a handle whose item was settled or rewritten since your list and
+an item that was answered before are refused in one line. An answered item leaves your list at once (`--all` still
+lists it) and comes off for good when the project settles it. The owner page of the console shows the same handles.
+
+### What your own commands left behind
+
+A session that hands you `awb import`, `awb start`, `awb images release`, `awb register keep` or
+`awb tenant bucket-grant` does not need the last lines pasted back. Each of them appends one line to the owner-run
+log `<shared>/ux/owner-runs.tsv` when it ends: the time, the command name, the project code, the exit code and its
+counts (an import: files, copies, pictures, withheld, gate-left, redo). No argument text and no name is written. The
+desk reads it:
+
+```bash
+awb owner last            # the last ten runs, newest first, German time
+awb owner last tcp-q7m4   # the runs of one project
+```
+
 `awb version live` prints the live release from the deploy journal `/opt/tcp-awb/DEPLOYED` (or, without a journal,
 from the installed source link `/opt/tcp-awb/src`). `awb version live COMMIT` says whether that commit (7 to 40 hex
 characters) is part of it: exit 0 live, 1 not live yet or unknown. A deploy that is running or left a unit pending

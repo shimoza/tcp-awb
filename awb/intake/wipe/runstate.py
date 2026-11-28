@@ -4,6 +4,7 @@ package text is awb/intake/wipe/__init__.py.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from awb.intake.wipe.lexicon import (_CODE_KIND_WORDS, _EXTRA_KNOWN, _FIRST_NAME
                                      _ORG_OPENERS)
 from awb.intake.wipe.lexicon import _dictionary_word, _known_word
 from awb.intake.wipe.lexicon import _TECH_FORMS, _TECH_MULTI, _code_spans, _plain_value, _tech_spans, _technical_value
+from awb.intake.wipe.lexicon import _noun_value
 from awb.intake.wipe.proposed import (PROPOSED_RULES, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
                                       _token_spans, _trim_run, _value_words)
 from awb.intake.wipe.learned import _Learned, _TITLES_EXTRA, _domain_label, _host_labels
@@ -82,6 +84,21 @@ RULE_LABELS = {
 """The rule of each span in words, for the reports: the private one lists every wiped value with it, the public one
 counts per class how often each rule fired."""
 
+_NOUN_RULES = frozenset((
+    "_label_candidates", "_label_value_candidates", "_table_candidates", "_fixed_table_candidates",
+    "_speaker_candidates", "_byline_candidates", "_subject_candidates", "_run_candidates", "_inverted_candidates",
+    "_two_line_name_candidates", "_hyphen_break_candidates", "_lone_line_candidates",
+))
+"""The rules that read a name from its place or its capitals alone: a value of German nouns they find (`_noun_value`:
+Kundenportal under Name:, Leitstand, Schichtführung around a comma, ## Schutzbedarf) is no name. A title, a
+salutation, a sign-off, a mail header, a legal form, an initial, a login and a host name are stronger than the
+shape of a word and are not judged."""
+SPARED_NOUN = "german-noun"
+SPARED_TECHNICAL = "technical-word"
+SPARED_PLAIN = "plain-word"
+SPARED_KEEP = "keep-list"
+SPARED_REASONS = (SPARED_NOUN, SPARED_TECHNICAL, SPARED_PLAIN, SPARED_KEEP)
+"""Why a candidate of a rule stayed as written, for the reports (`WipeState.spared`)."""
 _TITLE_RULES = frozenset(("_title_candidates_cut", "_spaced_after_title_candidates"))
 _PLACE_RULES = frozenset(("_login_candidates", "_login_shape_candidates", "_host_name_candidates"))
 _UNKNOWN_PART_MIN = 4
@@ -127,6 +144,9 @@ class WipeState:
         self.span_cache: dict = {}   # candidate_spans, see there
         self.keep: tuple[str, ...] = tuple(keep)
         self.sources: dict[str, str] = {}   # learned word (case folded) -> the value it came from, private report
+        self.spared: dict[tuple, tuple[str, str]] = {}
+        """A candidate a rule found and a later check kept as written: (digest of the value, rule) -> (reason of
+        SPARED_REASONS, rule in words). The value itself is not stored."""
 
 
 def bind(state: WipeState) -> None:
@@ -250,12 +270,22 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
         while b > a and not text[b - 1].strip():
             b -= 1
         value = re.sub(r"\s+", " ", text[a:b]).strip()
-        if not value or keep_key(value) in keep_keys:
+        rule_name = PROPOSED_RULES[prio].__name__
+        if not value:
             continue
-        if _technical_value(value) and not _strong_name(PROPOSED_RULES[prio].__name__, value):
+        if keep_key(value) in keep_keys:
+            _spare(state, value, rule_name, SPARED_KEEP)
+            continue
+        if _technical_value(value) and not _strong_name(rule_name, value):
+            _spare(state, value, rule_name, SPARED_TECHNICAL)
             continue   # VMs, IPs, ECSs, pre-shared-key and the words of the allowed terms: no name of any class
         if cls == "unknown" and _plain_value(value) and not (learned and value.casefold() in learned):
+            _spare(state, value, rule_name, SPARED_PLAIN)
             continue   # Outcome, Worked, SCORECARD: a plain English word on its own is no name
+        if rule_name in _NOUN_RULES and _noun_value(value) and not (
+                learned and any(w.casefold() in learned for w in re.findall(r"[^\W\d_]+", value))):
+            _spare(state, value, rule_name, SPARED_NOUN)
+            continue   # Kundenportal, Leitstand, Schichtführung: German nouns where a rule expects a name
         if cls == "unknown" and learned:
             classes = {learned[w.casefold()][1][0] for w in value.split() if w.casefold() in learned}
             if "person" in classes:
@@ -274,6 +304,12 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                 cls = "company"
         out.append(Span(a, b, cls, None, RULE_LABELS.get(PROPOSED_RULES[prio].__name__, "candidate")))
     return out
+
+
+def _spare(state: WipeState, value: str, rule_name: str, reason: str) -> None:
+    """Remember that a check kept a candidate as written: once per value and rule, without the value."""
+    digest = hashlib.blake2b(value.casefold().encode("utf-8"), digest_size=8).hexdigest()
+    state.spared.setdefault((digest, rule_name), (reason, RULE_LABELS.get(rule_name, "candidate")))
 
 
 def wipe_spans(state: WipeState, text: str, names: list[Span], structured: list[Span]) -> list[Span]:

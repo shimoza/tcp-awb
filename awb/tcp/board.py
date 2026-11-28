@@ -123,17 +123,20 @@ def waits_line(board: dict) -> str:
     return "waits on you: not measured yet (the owner's hourly timer writes it)"
 
 
-def markdown(board: dict) -> str:
+def markdown(board: dict, steps: bool = False) -> str:
+    """The board as Markdown. `steps` (what `awb board show` passes) prints under a line whose step it is and the
+    command (awb/statusstep.py); the file `awb board write` makes for management carries no step line (U-3 of the
+    review of 2026-11-28: role words and internal commands stay on the terminal and the console)."""
     s = board["summary"]
     out = ["# Project status, %s" % when(board["generated_at"]), "",
            "%d active, %d parked project(s): %d with a current status, %d lagging behind their work, %d without a "
            "status line yet." % (s["projects"], len(board.get("parked") or []), s["current"], s["lagging"],
                                   s["without_status"]), ""]
-    if board.get("wipe"):
-        out += [board["wipe"], ""]
-    for k in ("build", "recheck", "packages"):
+    from awb import statusstep
+
+    for k in ("wipe", "build", "recheck", "packages"):     # each with whose step it is and the command (statusstep)
         if board.get(k):
-            out += [board[k], ""]
+            out += [board[k]] + (statusstep.lines(board[k], "  ") if steps else []) + [""]
     if waits_line(board):
         out += [waits_line(board), ""]
     if board.get("platform"):
@@ -163,8 +166,9 @@ def markdown(board: dict) -> str:
         if p["open"]["items"]:
             out.append("- Open items, %d in all%s:" % (p["open"]["total"], _more(p["open"]) and ", the first five"))
             out += ["  - %s" % x for x in p["open"]["items"]]
-        out += ["- Deliverables: %s" % _deliverables(p),
-                "- Live resources in the cloud: %s" % ("unknown" if p["live_resources"] is None
+        out += ["- Deliverables: %s" % _deliverables(p)]
+        out += statusstep.lines(out[-1], "  - ") if steps else []
+        out += ["- Live resources in the cloud: %s" % ("unknown" if p["live_resources"] is None
                                                        else p["live_resources"])]
     if board.get("parked"):
         out += ["", "## Parked", "", "| Project | Customer | Reason | Since |", "|---|---|---|---|"]
@@ -759,7 +763,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "show":
         from awb import hooks
 
-        print(markdown(board), end="")
+        print(markdown(board, steps=True), end="")
         print("\n%s" % hooks.refused_line(p))
         return 0
     md, page_path = write(board, Path(args.out).expanduser())

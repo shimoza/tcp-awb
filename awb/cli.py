@@ -1063,8 +1063,20 @@ def _delegate(name: str, argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run one `awb` command. Returns the exit code."""
+    """Run one `awb` command. Returns the exit code. An owner command a session hands him leaves one line in the
+    owner-run log (awb/ownerrun.py), which `awb owner last` reads."""
+    from awb import ownerrun
+
     argv = list(sys.argv[1:] if argv is None else argv)
+    code = EXIT_ERROR
+    try:
+        code = _main(argv)
+        return code
+    finally:
+        ownerrun.record(argv, code)
+
+
+def _main(argv: list[str]) -> int:
     if argv and argv[0] in DELEGATED:
         return _delegate(argv[0], argv[1:])
     ap = _build()

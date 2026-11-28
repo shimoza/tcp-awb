@@ -74,6 +74,104 @@ def validate(status: dict) -> None:
             bad("intake")
 
 
+IMPORT_STAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{6}$")                                    # awb.importcmd.STAMP_RE
+IMPORTS_MAX = 5
+IMPORT_KEYS = {"n", "stamp", "files", "folder"}
+
+
+def imports_ok(rows) -> bool:
+    """The imports of one customer in the optional status field `imports` (console gap 8): the first lines of `awb
+    import CODE --redo-list`, each a number from 1, the stamp `--redo` takes, the count of files and whether it was
+    a folder import."""
+    if not isinstance(rows, list) or len(rows) > IMPORTS_MAX:
+        return False
+    for i, row in enumerate(rows, 1):
+        if (not isinstance(row, dict) or set(row) != IMPORT_KEYS or type(row["n"]) is not int or row["n"] != i
+                or not isinstance(row["stamp"], str) or not IMPORT_STAMP_RE.match(row["stamp"])
+                or type(row["files"]) is not int or not 0 <= row["files"] <= 100000
+                or not isinstance(row["folder"], bool)):
+            return False
+    return True
+
+
+# --------------------------------------------------------------------------- the extras (console gaps of 2026-11-28)
+
+DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+EXTRA_FIELDS = ("career_feed", "imports", "grants", "kept", "lab_runs")
+TENANT_RE = re.compile(r"^(?:%s|%s)$" % (codes.TENANT, codes.TENANT_OLD))
+BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")    # awb.egressgrant
+REGION_RE = re.compile(r"^[a-z]{2}-[a-z]{2,12}(?:-[0-9a-z]{1,4})?$")
+LAB_RUN_RE = re.compile(r"^run-\d{8}-\d{6}-[a-z0-9]{4}$")                                        # awb.labruns.RUN_RE
+GRANT_TEXT_MAX = 200
+BUCKET_GRANT_KEYS = {"tenant", "bucket", "project", "day", "word", "withheld"}
+EGRESS_GRANT_KEYS = {"host", "project", "until", "active", "why", "withheld"}
+KEPT_KEYS = {"project", "tenant", "region", "bucket", "run", "date"}
+LAB_RUN_KEYS = {"project", "id", "tenant", "started", "last_call", "calls", "live_creates", "kept"}
+"""The optional fields of awb/tcp/ownerextra.py; an older status file has none and stays valid."""
+
+
+def validate_extras(status: dict) -> None:
+    def bad(field):
+        raise StatusError("the status field %s has an unexpected shape" % field)
+
+    if "career_feed" in status:
+        feed = status["career_feed"]
+        if (not isinstance(feed, dict) or set(feed) != {"date", "records", "late"}
+                or not (feed["date"] is None or (isinstance(feed["date"], str) and DAY_RE.match(feed["date"])))
+                or not (feed["records"] is None or (type(feed["records"]) is int and 0 <= feed["records"] <= 100000))
+                or not isinstance(feed["late"], bool)):
+            bad("career_feed")
+    def is_str(rx, v):
+        return isinstance(v, str) and bool(rx.match(v))
+
+    def count(v):
+        return type(v) is int and 0 <= v <= 10 ** 7
+
+    grants = status.get("grants", {"readable": True, "bucket": [], "egress": []})
+    if (not isinstance(grants, dict) or set(grants) != {"readable", "bucket", "egress"}
+            or not isinstance(grants["readable"], bool) or not isinstance(grants["bucket"], list)
+            or not isinstance(grants["egress"], list) or len(grants["bucket"]) > LIST_MAX
+            or len(grants["egress"]) > LIST_MAX):
+        bad("grants")
+    for row in grants["bucket"]:
+        if (not isinstance(row, dict) or set(row) != BUCKET_GRANT_KEYS or not is_str(TENANT_RE, row["tenant"])
+                or not is_str(BUCKET_RE, row["bucket"]) or not is_str(PROJECT_CODE_RE, row["project"])
+                or not is_str(DAY_RE, row["day"]) or not _text_ok(row["word"], row["withheld"], GRANT_TEXT_MAX)):
+            bad("grants")
+    for row in grants["egress"]:
+        if (not isinstance(row, dict) or set(row) != EGRESS_GRANT_KEYS or not is_str(HOST_RE, row["host"])
+                or not is_str(PROJECT_CODE_RE, row["project"]) or not is_str(DAY_RE, row["until"])
+                or not isinstance(row["active"], bool)
+                or not _text_ok(row["why"], row["withheld"], GRANT_TEXT_MAX)):
+            bad("grants")
+    kept = status.get("kept", [])
+    if not isinstance(kept, list) or len(kept) > LIST_MAX:
+        bad("kept")
+    for row in kept:
+        if (not isinstance(row, dict) or set(row) != KEPT_KEYS or not is_str(PROJECT_CODE_RE, row["project"])
+                or not is_str(TENANT_RE, row["tenant"]) or not is_str(BUCKET_RE, row["bucket"])
+                or not (row["region"] is None or is_str(REGION_RE, row["region"]))
+                or not (row["run"] is None or is_str(LAB_RUN_RE, row["run"]))
+                or not (row["date"] is None or is_str(DAY_RE, row["date"]))):
+            bad("kept")
+    runs = status.get("lab_runs", [])
+    if not isinstance(runs, list) or len(runs) > LIST_MAX:
+        bad("lab_runs")
+    for row in runs:
+        if (not isinstance(row, dict) or set(row) != LAB_RUN_KEYS or not is_str(PROJECT_CODE_RE, row["project"])
+                or not is_str(LAB_RUN_RE, row["id"]) or not is_str(TENANT_RE, row["tenant"])
+                or not is_str(TIME_RE, row["started"])
+                or not (row["last_call"] is None or is_str(TIME_RE, row["last_call"]))
+                or not count(row["calls"]) or not count(row["live_creates"]) or not count(row["kept"])):
+            bad("lab_runs")
+    imports = status.get("imports", {})
+    if (not isinstance(imports, dict) or len(imports) > LIST_MAX
+            or not all(isinstance(k, str) and CUSTOMER_RE.match(k) and imports_ok(v) and v
+                       for k, v in imports.items())):
+        bad("imports")
+
+
 # --------------------------------------------------------------------------- the dev asks and the queue (Q-0025)
 
 ASK_FILE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-%s-[1-9][0-9]{0,3}\.md$" % codes.PROJECT)   # awb.devask.FILE_RE
@@ -84,7 +182,8 @@ TITLE_MAX = 120
 LIST_MAX = 200
 ASK_KEYS = {"code", "file", "title", "withheld", "created", "blocks"}
 QUEUE_KEYS = {"id", "who", "project", "what", "next", "withheld", "created", "next_changed", "stale"}
-LIST_FIELDS = ("dev_asks", "queue", "lists_built")
+ASK_REOPENED_MAX = 999
+LIST_FIELDS = ("dev_asks", "desk_asks", "queue", "lists_built")
 """The optional fields of the status that the owner page shows as Dev asks and Queue (Q-0025). An older status file
 has none of them and stays valid."""
 
@@ -107,16 +206,21 @@ def validate_lists(status: dict) -> None:
     built = status.get("lists_built", 0)
     if type(built) is not int or built < 0:
         bad("lists_built")
-    asks = status.get("dev_asks", [])
-    if not isinstance(asks, list) or len(asks) > LIST_MAX:
-        bad("dev_asks")
-    for row in asks:
-        if (not isinstance(row, dict) or set(row) != ASK_KEYS or not isinstance(row["code"], str)
-                or not PROJECT_CODE_RE.match(row["code"]) or not isinstance(row["file"], str)
-                or not ASK_FILE_RE.match(row["file"]) or not row["file"][11:].startswith(row["code"] + "-")
-                or not _text_ok(row["title"], row["withheld"], TITLE_MAX) or not time_ok(row["created"])
-                or not isinstance(row["blocks"], bool)):
-            bad("dev_asks")
+    for field in ("dev_asks", "desk_asks"):
+        # desk_asks: the open asks to the desk (awb desk ask), the same row. A row of an ask that came back
+        # carries `reopened`, its count; a row without the key was never reopened.
+        asks = status.get(field, [])
+        if not isinstance(asks, list) or len(asks) > LIST_MAX:
+            bad(field)
+        for row in asks:
+            if (not isinstance(row, dict) or set(row) - {"reopened"} != ASK_KEYS or not isinstance(row["code"], str)
+                    or not PROJECT_CODE_RE.match(row["code"]) or not isinstance(row["file"], str)
+                    or not ASK_FILE_RE.match(row["file"]) or not row["file"][11:].startswith(row["code"] + "-")
+                    or not _text_ok(row["title"], row["withheld"], TITLE_MAX) or not time_ok(row["created"])
+                    or not isinstance(row["blocks"], bool)
+                    or ("reopened" in row and (type(row["reopened"]) is not int
+                                               or not 0 < row["reopened"] <= ASK_REOPENED_MAX))):
+                bad(field)
     queue = status.get("queue", {"readable": True, "rows": []})
     if (not isinstance(queue, dict) or set(queue) != {"readable", "rows"} or not isinstance(queue["readable"], bool)
             or not isinstance(queue["rows"], list) or len(queue["rows"]) > LIST_MAX):
@@ -147,6 +251,37 @@ RUNNING_FIELDS = ("running", "ended")
 status file has none and stays valid."""
 ENDED_KEYS = {"kind", "id", "project", "start", "end", "outcome"}
 ENDED_OUTCOMES = ("ok", "red", "stopped", "needs-you")                                         # awb.events.OUTCOMES
+
+
+WINLAB_FIELDS = ("winlab_sent",)
+"""The optional field of the status with what went out to the lab machines (the exit check of WinLab, F5): an older
+status file has none and stays valid."""
+
+
+def validate_winlab_sent(status: dict) -> None:
+    """{"readable": bool, "rows": [...], "refused": [...], "rules": [...]}: the rows per machine and project and the
+    last refusals of the exit check as awb.winlab.sent_shape takes them, and per machine the state of its egress
+    rule (F5 variant C1: on, missing, changed or unknown) with the time it was read or None; machine names, project
+    codes, numbers, class and state words and times only."""
+    from awb import winlab
+
+    if "winlab_sent" not in status:
+        return
+    value = status["winlab_sent"]
+    try:
+        if set(value) != {"readable", "rows", "refused", "rules"} or type(value["readable"]) is not bool:
+            raise ValueError("keys")
+        winlab.sent_shape(value)
+        rules = value["rules"]
+        if not isinstance(rules, list) or len(rules) > LIST_MAX:
+            raise ValueError("rules")
+        for row in rules:
+            if (set(row) != {"machine", "state", "at"} or not winlab.NAME_RE.match(row["machine"])
+                    or row["state"] not in winlab.EGRESS_STATES
+                    or not (row["at"] is None or winlab.SENT_TIME_RE.match(row["at"]))):
+                raise ValueError("rule")
+    except (AttributeError, TypeError, ValueError, KeyError):
+        raise StatusError("the status field winlab_sent has an unexpected shape") from None
 
 
 def validate_running(status: dict) -> None:

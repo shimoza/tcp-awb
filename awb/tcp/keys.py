@@ -109,6 +109,9 @@ ADMIN_SOCKET_ENV = "AWB_KEYS_ADMIN"
 DEFAULT_CALL_SOCKET = Path("/run/awb-keys/cloud.sock")
 STORE_PREFIX = "awb/tenant"
 ROLES = {"read": ("GET", "HEAD"), "lab": ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")}
+FILL_ROLES = ("sqlserver",)
+"""Roles of the key store no call is signed with: their key is only filled into a script of the service (the
+`sqlserver` key of awb/tcp/sqlbackup.py, made by `awb tenant sqlserver`)."""
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 NO_WRITE_SERVICES = frozenset({"iam"})
 _NOT_ASKED = object()
@@ -179,11 +182,14 @@ script it renders for the `user_data_script` of a server create (a helper ECS th
 the tenant)."""
 USER_DATA_TEXT = "user_data_text"
 USER_DATA_SCRIPT = "user_data_script"
-USER_DATA_SCRIPTS = ("diskreader",)
-"""The scripts the service renders for `user_data_script` (awb/tcp/diskreader.py)."""
+USER_DATA_SCRIPTS = ("diskreader", "sqlbackup")
+"""The scripts the service renders for `user_data_script` (awb/tcp/diskreader.py, awb/tcp/sqlbackup.py)."""
+SQL_BUCKET_LINE = ("user_data_script sqlbackup puts only into the bucket %s, under the object key %s/...")
+SQLSERVER_MISSING_LINE = ("refused: %s holds no sqlserver key: the owner runs awb tenant sqlserver %s in his own "
+                          "terminal first")
 USER_DATA_LOG = "user data with the tenant key"
 KEYED_LEASE_LINE = ("refused: %s still holds %d server(s) whose user data carries the key of the tenant (a disk "
-                    "reader); a leased key could read it, so no lease until they are deleted")
+                    "reader or a SQL backup test); a leased key could read it, so no lease until they are deleted")
 LEASE_DENIED_READS = ("ecs:cloudServers:get", "ecs:cloudServers:list", "ecs:servers:get", "ecs:servers:list")
 """G1 of the review of 2026-11-28: the reads of a server that answer its user data. A leased key calls ECS past the
 key service, where nothing strips the answer, so every lease denies them, whenever it was taken."""
@@ -193,6 +199,17 @@ KEYED_SERVER_FIELDS = frozenset(("name", "imageRef", "flavorRef", "vpcid", "nics
 key of the tenant in its user data, so what runs on it and who logs in to it is not the caller's to choose."""
 KEYED_SERVER_PARTS = {"root_volume": frozenset(("volumetype", "size")), "nics": frozenset(("subnet_id", "ip_address")),
                       "security_groups": frozenset(("id",))}
+KEYED_SERVER_LINE = ("refused: the server %s of %s carries the tenant key in its user data: only its GET, its delete "
+                     "and the attach or detach of another volume are served while it lives")
+KEYED_VOLUME_LINE = ("refused: the volume %s is the system disk of a server of %s that carries the tenant key in its "
+                     "user data: no snapshot, backup, image or attach of it while the server lives")
+KEYED_UNKNOWN_LINE = ("refused: a server of %s that carries the tenant key in its user data is not identified yet "
+                      "(its id or its system disk): reads only, ask again in a minute")
+KEYED_BUCKET_TENANT_LINE = ("refused: %s holds the exchange buckets (bucket_tenant): no server gets its key in user "
+                            "data (a disk reader or a SQL backup test runs on another test tenant)")
+KEYED_CUSTOMER_LINE = "refused: a server with the tenant key in its user data runs on a test tenant only, not on %s"
+KEYED_GUARDED_SERVICES = frozenset(("ecs", "evs", "ims", "cbr", "csbs", "vbs", "sfs", "sfsturbo"))
+"""The services a call of which could reach the disk of a server: held back while a keyed server is not known."""
 KEYED_IMAGE_LINE = ("a server with a user_data_script boots a public image of the platform only (imageRef is the id "
                     "of an image GET ims /v2/cloudimages lists with __imagetype gold)")
 TOKEN_LINE = ("refused: an exchange call of a session carries the key token of its project folder; run it inside "
@@ -292,7 +309,7 @@ def collect(entries: list[str], reader=pass_reader) -> dict:
         t = tenants.setdefault(parts[0], {"roles": {}, "secrets": {}})
         if len(parts) == 2 and parts[1] in ("ak", "sk"):
             t["roles"].setdefault("read", {})[parts[1]] = reader(entry)
-        elif len(parts) == 3 and parts[1] in ROLES and parts[2] in ("ak", "sk"):
+        elif len(parts) == 3 and (parts[1] in ROLES or parts[1] in FILL_ROLES) and parts[2] in ("ak", "sk"):
             t["roles"].setdefault(parts[1], {})[parts[2]] = reader(entry)
         elif len(parts) == 3 and parts[1] == "secret" and _NAME_RE.match(parts[2]):
             t["secrets"][parts[2]] = reader(entry)
@@ -303,7 +320,7 @@ def collect(entries: list[str], reader=pass_reader) -> dict:
         elif len(parts) == 4 and parts[1:3] == ["write", "login"] and parts[3] in readonly.LOGIN_PARTS:
             t.setdefault("write_login", {})[parts[3]] = reader(entry)
         else:
-            raise KeysError("entry %d of awb/tenant does not follow the layout (ak, sk, lab/ak, lab/sk, secret/NAME, "
+            raise KeysError("entry %d of awb/tenant does not follow the layout (ak, sk, lab/ak, lab/sk, sqlserver/ak, sqlserver/sk, secret/NAME, "
                             "login/domain|user|password, write/ak|sk, write/login/domain|user|password)" % n)
     for alias, t in tenants.items():
         for role, pair in t["roles"].items():
@@ -334,10 +351,29 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _b64_inner(raw: bytes) -> set[str]:
+    """S2 of REVIEW-SQLBACKUP-F5: the base64 of `raw` inside a longer text, for each of the three alignments (0, 1
+    or 2 bytes before it): the characters that depend on `raw` alone, standard and URL-safe."""
+    out = set()
+    for pad in (0, 1, 2):
+        total = pad + len(raw)
+        for enc in (base64.b64encode, base64.urlsafe_b64encode):
+            text = enc(b"\0" * pad + raw + b"\0\0").decode()
+            start, end = (0 if pad == 0 else 4), (total // 3) * 4
+            if end - start >= 8:
+                out.add(text[start:end])
+    return out
+
+
 def _variants(value: str) -> list[str]:
     raw = value.encode("utf-8")
     out = {value, json.dumps(value)[1:-1], base64.b64encode(raw).decode(), base64.urlsafe_b64encode(raw).decode()}
+    out |= _b64_inner(raw)
     return sorted((v for v in out if len(v) >= 4), key=len, reverse=True)
+
+
+secret_forms = _variants
+"""Every form a secret value is masked in: plain, JSON-escaped, base64 whole and inside a longer text."""
 
 
 def random_password(length: int = 16) -> str:
@@ -414,20 +450,25 @@ def _user_data_refs(obj) -> bool:
 def script_text(spec, project: str | None = None, region: str | None = None) -> str:
     """The plain text of the script a `user_data_script` names ({"name": NAME, "params": {...}}), the two key
     references unfilled. The name is one of USER_DATA_SCRIPTS and every parameter is checked by its pattern
-    (diskreader.from_params); with `project` the bucket is one of the project (<code>-...), with `region` the region
-    is the one of the call."""
-    from awb.tcp import diskreader
+    (diskreader.from_params, sqlbackup.from_params); with `project` the bucket is one of the project (<code>-...),
+    with `region` the region is the one of the call. The SQL backup test (dev ask 2026-11-28-tcp-j5sy-1) puts only
+    into the shared bucket sqlbackup.BUCKET, under the prefix of the project code."""
+    from awb.tcp import diskreader, sqlbackup
 
     if not isinstance(spec, dict) or set(spec) != {"name", "params"}:
         raise Refused('user_data_script is {"name": NAME, "params": {...}}')
     if spec["name"] not in USER_DATA_SCRIPTS:
         raise Refused("user_data_script names a script of the key service: %s" % ", ".join(USER_DATA_SCRIPTS))
     params = spec["params"]
+    module = sqlbackup if spec["name"] == "sqlbackup" else diskreader
     try:
-        text = diskreader.from_params(params)
-    except diskreader.ReaderError as exc:
+        text = module.from_params(params)
+    except (diskreader.ReaderError, sqlbackup.BackupError) as exc:
         raise Refused("user_data_script %s: %s" % (spec["name"], exc)) from None
-    if project is not None and not params["bucket"].startswith(project + "-"):
+    if spec["name"] == "sqlbackup":
+        if params["bucket"] != sqlbackup.BUCKET or project is None or not params["key"].startswith(project + "/"):
+            raise Refused(SQL_BUCKET_LINE % (sqlbackup.BUCKET, project or "<code>"))
+    elif project is not None and not params["bucket"].startswith(project + "-"):
         raise Refused("user_data_script %s puts only into a bucket named after the project (%s-...)"
                       % (spec["name"], project))
     if region is not None and params["region"] != region:
@@ -477,6 +518,14 @@ def keyed_server_check(server: dict) -> None:
             raise Refused("a server with a user_data_script takes in %s only %s" % (field, ", ".join(sorted(allowed))))
 
 
+def keyed_script(body) -> str | None:
+    """The name of the script a server create names in `user_data_script`, None without one."""
+    server = body.get("server") if isinstance(body, dict) else None
+    spec = server.get(USER_DATA_SCRIPT) if isinstance(server, dict) else None
+    name = spec.get("name") if isinstance(spec, dict) else None
+    return name if isinstance(name, str) else None
+
+
 def keyed_name_check(body) -> None:
     """C-07: a server create whose user data carries the tenant key needs a name before it is sent. A server with no
     name and no id in a lost answer could never be found gone, so it held back every lease of the tenant."""
@@ -487,7 +536,8 @@ def keyed_name_check(body) -> None:
 
 
 def with_user_data(body, method: str, service: str, path: str, pair: dict | None, *, project: str | None = None,
-                   region: str | None = None, endpoint: str | None = None):
+                   region: str | None = None, endpoint: str | None = None, fill_pairs: dict | None = None,
+                   alias: str | None = None):
     """(body, filled): a server create body whose `server.user_data_script` names a script of the service and its
     parameters gets that script, rendered here (script_text) with `{{secret:obs-ak}}` and `{{secret:obs-sk}}` filled
     with the two keys of the call, base64-encoded as `server.user_data`; `filled` is true then. A
@@ -522,7 +572,17 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
             raise Refused("the key of the call is not there to fill the user data")
         if "imageRef" in server and not public_image(pair, region, server["imageRef"], endpoint):
             raise Refused(KEYED_IMAGE_LINE)
-        given = {"obs-ak": pair["ak"], "obs-sk": pair["sk"]}
+        fill = pair
+        if server[USER_DATA_SCRIPT].get("name") == "sqlbackup":
+            # the owner's word of 2026-11-28: the SQL Server test gets the key of awb-sqlserver, never the lab key
+            fill = (fill_pairs or {}).get("sqlserver")
+            if not (isinstance(fill, dict) and fill.get("ak") and fill.get("sk")):
+                raise Refused(SQLSERVER_MISSING_LINE % (alias or "the tenant", alias or "ALIAS"))
+        given = {"obs-ak": fill["ak"], "obs-sk": fill["sk"]}
+        if not all(isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9+/=_-]{8,128}", v) for v in given.values()):
+            # S7: the value goes into a quoted literal of the script; a quote, a backslash or a line break would
+            # break it and print the line with the key
+            raise Refused("the key of the call is not of the plain form a script takes")
         filled = _TENANT_KEY_REF_RE.sub(lambda m: given[m.group(1)], text)
     out = {k: v for k, v in server.items() if k != field}
     out["user_data"] = base64.b64encode(filled.encode("utf-8")).decode("ascii")
@@ -558,7 +618,18 @@ def user_data_note(value) -> str:
 
 def without_user_data(obj, note=None):
     """The parsed answer with every user data field (`user_data`, `OS-EXT-SRV-ATTR:user_data`) left out or with
-    its value replaced by `note(value)` when `note` is given (an empty value stays)."""
+    its value replaced by `note(value)` when `note` is given (an empty value stays). S3 of REVIEW-SQLBACKUP-F5: a
+    text value that holds JSON (an echoed request) is parsed and stripped too."""
+    if isinstance(obj, str):
+        inner = obj.strip()
+        if inner[:1] in ("{", "[") and len(inner) <= MAX_ANSWER and "user" in inner.lower():
+            try:
+                parsed = json.loads(inner)
+            except ValueError:
+                return text_without_user_data(obj, note)
+            stripped = without_user_data(parsed, note)
+            return obj if stripped == parsed else json.dumps(stripped, ensure_ascii=False)
+        return obj
     if isinstance(obj, dict):
         out = {}
         for k, v in obj.items():
@@ -646,6 +717,8 @@ class Service:
 
         if self._servers:
             return
+        with self.lock:
+            self._keyed_load()          # S1: the guard of keyed servers holds after a restart too
         for path, mode, folder, admin in ((self.admin_path, 0o600, 0o700, True), (self.call_path, 0o660, None, False)):
             if inherited is None:
                 srv, ident = handover._bind(path, mode, folder)
@@ -1697,14 +1770,27 @@ class Service:
         if body is not None:
             if not isinstance(body, (dict, list)) or len(json.dumps(body)) > MAX_BODY:
                 raise Refused("a body is a JSON object of at most %d bytes" % MAX_BODY)
+            script = keyed_script(body)
             body, with_key = with_user_data(body, method, service, path, pair, project=project, region=region,
-                                            endpoint=self.endpoint)
+                                            endpoint=self.endpoint, fill_pairs=tenant.get("roles"), alias=alias)
             if with_key:
                 keyed_name_check(body)
+                if script != "sqlbackup" and self._bucket_tenant_named(alias):
+                    # the lab key reaches both exchange buckets there; the sqlserver key reaches its bucket only
+                    raise Refused(KEYED_BUCKET_TENANT_LINE % alias)
             body = fill(body, tenant.get("secrets", {}), drawn=drawn)
         extra = call_headers(req)
         keys = obs.Keys(pair["ak"], pair["sk"])
         client = cloud.Client(keys, region, endpoint=self.endpoint, label=alias, timeout=60.0)
+
+        def read(where, rpath, rquery):
+            r = cloud.Client(keys, where, endpoint=self.endpoint, label=alias, timeout=30.0).request(
+                "GET", "ecs", rpath, query=rquery or None)
+            return r.status, r.data
+
+        refusal = self.keyed_refusal(alias, method, service, path, req.get("query"), body, read)
+        if refusal:
+            raise Refused(refusal)
         # PT: every create of a project carries its awb-project tag (awb/tcp/projecttags.py)
         tagged = None
         if method in WRITE_METHODS and isinstance(project, str) and _PROJECT_RE.fullmatch(project):
@@ -1960,7 +2046,14 @@ class Service:
             return True
         if isinstance(query, dict) and list(query) == ["tagging"] and not key:
             return True
-        return isinstance(project, str) and bool(_PROJECT_RE.fullmatch(project)) and bucket.startswith(project + "-")
+        if not (isinstance(project, str) and _PROJECT_RE.fullmatch(project)):
+            return False
+        from awb.tcp import sqlbackup
+
+        if bucket == sqlbackup.BUCKET:
+            # the shared bucket of the SQL Server tests: a session reads only the objects under its project code
+            return key.startswith(project + "/")
+        return bucket.startswith(project + "-")
 
     def _lab_write_allowed(self, method: str, service: str, path: str, query=None) -> bool:
         """True when one METHOD service path triple of the lab_writes line of keys.conf is this write, matched
@@ -2119,7 +2212,9 @@ class Service:
                         and isinstance(rec.get("ids"), list) and rec not in have):
                     have.append({"region": rec["region"], "name": rec["name"],
                                  "ids": [i for i in rec["ids"] if isinstance(i, str) and _SERVER_ID_RE.match(i)],
-                                 "job": rec.get("job") if isinstance(rec.get("job"), str) else ""})
+                                 "job": rec.get("job") if isinstance(rec.get("job"), str) else "",
+                                 "volumes": [v for v in rec.get("volumes") or () if isinstance(v, str)
+                                             and _SERVER_ID_RE.match(v)]})
 
     def _keyed_save(self) -> None:
         """The noted servers into the vault file (tmp plus rename). Called under self.lock; a failure keeps the
@@ -2159,6 +2254,91 @@ class Service:
                                                      "job": job if isinstance(job, str) and _JOB_ID_RE.match(job)
                                                      else ""})
             self._keyed_save()
+
+    def _bucket_tenant_named(self, alias) -> bool:
+        """S1: the tenant of `bucket_tenant` (both exchange buckets) never gets a server with its key in user data."""
+        from awb import tenantname
+
+        held = self.settings.get("bucket_tenant")
+        return isinstance(held, str) and bool(held) and alias in {held, tenantname.twin(held)}
+
+    def keyed_refusal(self, alias: str, method: str, service: str, path: str, query, body, read) -> str | None:
+        """S1 of the review REVIEW-SQLBACKUP-F5 (the interim guard): while a server with the tenant key in its user
+        data lives, no call of a session may reach that key through the server. A call that names the server (in
+        its path, query or body) is refused unless it is the GET of the server, its delete (the batch delete or a
+        DELETE of the server) or the attach or detach of another volume (the disk reader takes the volume of a
+        stopped server); a call other than a GET that names its system volume is refused (a snapshot, a backup, an
+        image, an attach elsewhere). A server whose id or system volume is not known yet holds back every call
+        other than a read to ECS, EVS, IMS and the backup services of the tenant, the batch delete and a server
+        create excepted.
+        `read(region, path, query) -> (status, data)` reads with the key of the call. None when the call may go."""
+        with self.lock:
+            # the vault file is read at start (Service.start) and by a lease; a call reads what is in memory
+            held = list(self.keyed.get(alias, ()))
+        if not held:
+            return None
+        ids, vols, unknown = set(), set(), False
+        for rec in held:
+            self._keyed_resolve(rec, read)
+            ids |= set(rec.get("ids") or ())
+            vols |= set(rec.get("volumes") or ())
+            unknown = unknown or not rec.get("ids") or not rec.get("volumes")
+        text = "%s %s %s" % (path, json.dumps(query or {}, sort_keys=True), json.dumps(body, sort_keys=True))
+        named = sorted(i for i in ids if i in text)
+        named_vols = sorted(v for v in vols if v in text)
+        batch = (method == "POST" and service == "ecs" and re.fullmatch(r"/v1(?:\.1)?/[^/]+/cloudservers/delete",
+                                                                         path or "") is not None)
+        if batch:
+            return None
+        reads = method in ("GET", "HEAD")
+        if named:
+            sid = named[0]
+            own = re.fullmatch(r"/v[0-9.]+/[^/]+/(?:cloudservers|servers)/%s" % re.escape(sid), path or "")
+            attach = re.fullmatch(r"/v1(?:\.1)?/[^/]+/cloudservers/%s/attachvolume" % re.escape(sid), path or "")
+            detach = re.fullmatch(r"/v1(?:\.1)?/[^/]+/cloudservers/%s/detachvolume/([0-9a-f-]{36})" % re.escape(sid),
+                                  path or "")
+            if own and method in ("GET", "DELETE") and not named_vols:
+                return None
+            if attach and method == "POST" and not named_vols:
+                return None
+            if detach and method == "DELETE" and detach.group(1) not in vols:
+                return None
+            return KEYED_SERVER_LINE % (sid, alias)
+        if named_vols and not reads:
+            return KEYED_VOLUME_LINE % (named_vols[0], alias)
+        create = method == "POST" and service == "ecs" and _SERVER_CREATE_RE.match(path or "") is not None
+        if unknown and not reads and not create and service in KEYED_GUARDED_SERVICES:
+            return KEYED_UNKNOWN_LINE % alias
+        return None
+
+    def _keyed_resolve(self, rec: dict, read) -> None:
+        """The ids of a noted server (from its create job, else by its name) and its system volume (bootIndex 0),
+        read once and kept in the record; a read that fails leaves them for the next call."""
+        try:
+            if not rec.get("ids") and rec.get("job"):
+                st, data = read(rec["region"], "/v1/{project_id}/jobs/%s" % rec["job"], None)
+                if 200 <= st < 300:
+                    rec["ids"] = _job_servers(data)
+            if not rec.get("ids") and rec.get("name"):
+                st, data = read(rec["region"], "/v1/{project_id}/cloudservers/detail", {"name": rec["name"]})
+                rows = data.get("servers") if 200 <= st < 300 and isinstance(data, dict) else None
+                if isinstance(rows, list):
+                    rec["ids"] = [r["id"] for r in rows if isinstance(r, dict) and isinstance(r.get("id"), str)
+                                  and _SERVER_ID_RE.match(r["id"]) and str(r.get("name") or "").startswith(rec["name"])]
+            if rec.get("ids") and not rec.get("volumes"):
+                found = []
+                for sid in rec["ids"]:
+                    st, data = read(rec["region"], "/v1/{project_id}/cloudservers/%s" % sid, None)
+                    server = data.get("server") if 200 <= st < 300 and isinstance(data, dict) else None
+                    rows = server.get("os-extended-volumes:volumes_attached") if isinstance(server, dict) else None
+                    for row in rows if isinstance(rows, list) else ():
+                        if (isinstance(row, dict) and str(row.get("bootIndex")) == "0"
+                                and isinstance(row.get("id"), str) and _SERVER_ID_RE.match(row["id"])):
+                            found.append(row["id"])
+                if found:
+                    rec["volumes"] = found
+        except Exception:
+            return
 
     def keyed_left(self, alias: str, pair: dict) -> int:
         """How many noted servers of the tenant may still hold the key in their user data; a read of the platform

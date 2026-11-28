@@ -269,7 +269,9 @@ def test_wl_owner_commands_are_refused_for_the_work_user_and_in_a_session(regist
 # --------------------------------------------------------------------------- awb owner status
 
 
-def test_wl_owner_status_lists_every_open_window(registered, home, tmp_path):
+def test_wl_owner_status_lists_every_open_window_in_german_time(registered, home, tmp_path):
+    """Replaces test_wl_owner_status_lists_every_open_window (item 4 of the UX review of 2026-11-28): the same
+    items, the end in German time with its zone."""
     winlab.add(OTHER_MACHINE, 2202, OTHER_FINGERPRINT, True)
     winlab.add("lab-3", 2203, FINGERPRINT, True)
     winlab.open_(MACHINE, 30, PROJECT, now=T0)
@@ -277,12 +279,12 @@ def test_wl_owner_status_lists_every_open_window(registered, home, tmp_path):
     winlab.open_("lab-3", 5, PROJECT, now=T0)                     # ended at the time of the status below
     items = ownerwait.winlab_items(now=minutes(10))
     assert [(i.label, i.text, i.where, i.block) for i in items] == [
-        (MACHINE, "lab machine window open for %s until 2026-11-05 10:30 UTC" % PROJECT, ownerwait.WHERE_TERMINAL,
+        (MACHINE, "lab machine window open for %s until 2026-11-05 11:30 MEZ" % PROJECT, ownerwait.WHERE_TERMINAL,
          "awb winlab close %s" % MACHINE),
-        (OTHER_MACHINE, "lab machine window open for %s until 2026-11-05 11:30 UTC" % OTHER,
+        (OTHER_MACHINE, "lab machine window open for %s until 2026-11-05 12:30 MEZ" % OTHER,
          ownerwait.WHERE_TERMINAL, "awb winlab close %s" % OTHER_MACHINE)]
     text = "\n".join(ownerwait.render(items, 0))
-    assert "%s  lab machine window open for %s until 2026-11-05 10:30 UTC  [his terminal]" % (MACHINE, PROJECT) in text
+    assert "%s  lab machine window open for %s until 2026-11-05 11:30 MEZ  [his terminal]" % (MACHINE, PROJECT) in text
     assert "    awb winlab close %s" % OTHER_MACHINE in text
     assert ownerwait.winlab_items(now=minutes(31))[0].label == OTHER_MACHINE
     # the whole status, on the real clock

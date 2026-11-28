@@ -234,3 +234,22 @@ def test_the_owner_view_is_on_its_socket_for_its_one_peer_and_never_on_the_port(
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_the_tenant_view_names_the_shared_sqlserver_bucket_and_role_but_no_key():
+    """Dev ask 2026-11-28-tcp-j5sy-1: a tenant whose key service holds the role sqlserver shows the bucket
+    awb-sqlserver-lab and the role in the tenant view; a tenant without it shows none; never a key."""
+    from types import SimpleNamespace
+
+    from awb.tcp.web import tenant_api
+
+    t = SimpleNamespace(alias="tcp-00001", regions=("eu-de",))
+
+    def caller(alias, region, service, path, query=None):
+        raise tenant_api.InventoryError("not in this test")
+
+    row = tenant_api.collect_tenant(t, caller=caller, roles=lambda a: ["read", "lab", "sqlserver"])
+    assert [(s["bucket"], s["role"]) for s in row["shared"]] == [("awb-sqlserver-lab", "sqlserver")]
+    assert tenant_api.collect_tenant(t, caller=caller, roles=lambda a: ["read", "lab"])["shared"] == []
+    page = (Path(tenant_api.__file__).parent / "portal.html").read_text(encoding="utf-8")
+    assert "Shared lab buckets" in page

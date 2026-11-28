@@ -23,6 +23,7 @@ import re
 from pathlib import Path
 from typing import Callable, Iterable, NamedTuple
 
+from awb import codes
 from awb.matcher import Span
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
@@ -779,6 +780,113 @@ def _find_structured_cached(text: str) -> tuple[tuple[int, int, str], ...]:
     return tuple((s.start, s.end, s.cls) for s in _find_structured(text))
 
 
+_PHONE_CUE_RE = re.compile(
+    r"(?i)(?<![^\W\d_])(?:tel|fon|fax|ruf|call|dial|sms|cell|mob)"
+    r"|telefon|phone|mobil|handy|fax|rufnummer|anruf|rückruf|rueckruf|notruf|durchwahl|kurzwahl|hotline|erreich"
+    r"|whatsapp|kontakt|contact|notfall|bereitschaft|zentrale|festnetz|anschluss|nebenstelle|service|sammel|privat"
+    r"|büro|buero|office|dienst|support|helpdesk|pager")
+"""A word that announces a number to call: tel, fon, fax, ruf, call and the like at the start of a word (Tel.,
+Rufnummer, never the tel of Bestellnummer or Kostenstelle) and the longer ones anywhere in a word (Mobiltelefon,
+Servicenummer, Rückruf). Where one stands near a number, the number stays a phone number."""
+_NUMBER_LABEL_ENDS = ("nummer", "nummern", "number", "numbers", "kennung", "schlüssel", "schluessel", "zeichen",
+                      "code", "id", "ids", "nr", "no", "num")
+_NUMBER_LABEL_WORDS = frozenset((
+    "artikel", "auftrag", "bestellung", "rechnung", "ticket", "vorgang", "charge", "los", "lot", "part", "order",
+    "invoice", "sku", "po", "serial", "item", "material", "kostenstelle", "konto", "beleg", "lieferschein", "vertrag",
+    "contract", "case", "incident", "change", "request", "anfrage", "angebot", "quote", "position", "pos", "teil",
+    "zähler", "zählerstand", "messwert", "inventar", "asset", "batch", "reference", "ref", "referenz", "aktenzeichen",
+    "az", "kennzeichen", "psp-element", "buchungskreis", "lizenz", "licence", "license", "sendung", "shipment",
+    "lieferung", "delivery", "paket", "parcel", "tracking", "barcode", "ean", "gtin", "isbn", "revision", "release",
+    "build", "job", "run", "lauf", "projekt", "project", "kontierung", "sachkonto", "debitor", "kreditor",
+))
+_NUMBER_LABEL_BEFORE = re.compile(
+    r"(?P<label>[^\W\d_][\w-]*)[ \t]*(?:(?i:nr|no|num|number|nummer|id)\.?)?[ \t]*[:=#]?[ \t]*"
+    r"(?:\d[\d \t./-]{0,20})?$")
+"""The label right before a number on its line, with "Nr." or a colon between them and with the first digit
+groups of the same number (Artikelnummer 4711 0815 12: the phone shape starts at 0815)."""
+_NUMBER_LOOKBACK = 48
+_NUMBER_LOOKAHEAD = 24
+_INTERNATIONAL_START = re.compile(r"[+\uff0b(]|00[ \t]?[1-9]")
+
+
+def _number_label(word: str) -> bool:
+    """The label of a kind of number that is no phone number: Artikelnummer, Bestell-Nr, Order (number), SKU,
+    Kostenstelle. Never a word with a phone cue in it (Telefonnummer, Rufnummer, Servicenummer) and never the bare
+    word Number, Nummer, Nr or ID, which says nothing about the kind."""
+    low = word.casefold().strip("-_.")
+    if not low or _PHONE_CUE_RE.search(low):
+        return False
+    return low in _NUMBER_LABEL_WORDS or any(low.endswith(e) and len(low) >= len(e) + 3 for e in _NUMBER_LABEL_ENDS)
+
+
+_KEPT_NUMBERS: list | None = None
+"""The numbers `_labelled_number` kept as written, collected while `labelled_numbers` runs."""
+
+
+def labelled_numbers(text: str) -> int:
+    """How many distinct phone-shaped numbers of `text` stay as written because the label of another kind of
+    number announces them (`_labelled_number`). For the import report; the number itself is not returned."""
+    global _KEPT_NUMBERS
+    if not re.search(r"\d{3}", text):
+        return 0
+    _KEPT_NUMBERS = []
+    try:
+        _find_structured(text)
+        return len(set(_KEPT_NUMBERS))
+    finally:
+        _KEPT_NUMBERS = None
+
+
+def _labelled_number(text: str, start: int, end: int) -> bool:
+    kept = _number_label_before(text, start, end)
+    if kept and _KEPT_NUMBERS is not None:
+        _KEPT_NUMBERS.append("".join(c for c in text[start:end] if c.isdigit()))
+    return kept
+
+
+def _number_label_before(text: str, start: int, end: int) -> bool:
+    """True for a phone-shaped span that the label of another kind of number announces (wipe-learn 2026-11-28):
+    a national number (no plus sign, no 00 and no bracket at its start) right after such a label on its line
+    (Artikelnummer 4711 0815 12, Order number: 0171 5550123, Rechnung Nr. 0221 334455) or in a Markdown table
+    column under such a header, with no phone word in the 48 characters before it on the line, in the 24 after
+    it (unless a number of its own follows that word) or in the header. The idea is the context words of Microsoft Presidio (MIT licence), whose phone
+    recognizer gives a weak score that context words raise (presidio-analyzer, predefined_recognizers/generic/
+    phone_recognizer.py and context_aware_enhancers/lemma_context_aware_enhancer.py) and the absence penalty of
+    pii-anon (Apache-2.0, engines/regex/confidence.py); rewritten here for labels that lower the score."""
+    if _INTERNATIONAL_START.match(text, start):
+        return False
+    line_start = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", end)
+    line_end = len(text) if line_end < 0 else line_end
+    # a placeholder of the Workbench (PHONE-Q7M4 in the next cell of a sanitised copy) is no phone word
+    before = codes.PLACEHOLDER_RE.sub(" ", text[max(line_start, start - _NUMBER_LOOKBACK):start])
+    # after the number a placeholder stands for the number it replaced (Telefon PHONE-Q7M4): digits, no word
+    after = codes.PLACEHOLDER_RE.sub("0000", text[end:min(line_end + 1, end + _NUMBER_LOOKAHEAD + 16)])
+    if _PHONE_CUE_RE.search(before):
+        return False
+    # a phone word after the number speaks of this number (0171 5550123 mobil) unless a number of its own follows it
+    # (Artikelnummer 4711 0815 12, Telefon 030 5550 1234)
+    if any(not re.search(r"\d", after[m.end():]) for m in _PHONE_CUE_RE.finditer(after)):
+        return False
+    cell = before[before.rfind("|") + 1:]
+    m = _NUMBER_LABEL_BEFORE.search(cell)
+    if m and _number_label(m.group("label")):
+        return True
+    if "|" not in text[line_start:start] or cell.strip(_CELL_TRIM):
+        return False      # no table cell or the number shares its cell with words in front of it
+    table = _table_at(text, start)
+    if table is None or table.start + len(table.header) >= start:
+        return False
+    heads = table.header.split("|")
+    col = text[line_start:start].count("|")
+    if col >= len(heads):
+        return False
+    words = re.findall(r"[^\W\d_][\w-]*", heads[col])
+    if len(words) >= 2 and words[-1].casefold() in ("nr", "no", "num", "number", "nummer", "id"):
+        words = words[:-1]      # Order number, Artikel Nr.: the word before names the kind
+    return bool(words) and not _PHONE_CUE_RE.search(heads[col]) and _number_label(words[-1])
+
+
 _CELL_TRIM = " \t*_`~"
 _CELL_PHONE_TAIL = 4
 """The digits the cell right of a border must hold for a phone number over two cells: a subscriber number."""
@@ -835,6 +943,8 @@ def _find_structured(text: str) -> list[Span]:
             continue      # the price cells of a table row under a price column, judged in the text as written
         if s.cls == "ip" and "." in text[start:end] and _version_shaped(text, start, end):
             continue      # a version in a column of versions, judged in the text as written (tcp-6ntg)
+        if s.cls == "phone" and _labelled_number(text, start, end):
+            continue      # a number in a column under the header of another kind of number, in the text as written
         if s.cls == "phone" and "|" in text[start:end]:
             out.extend(_cell_phones(text, start, end))
             continue
@@ -931,6 +1041,9 @@ def _find(text: str) -> list[Span]:
         found = [t for t in found if not _inside_any(ids, t[0], t[1])]
     # the size, date and clock columns of a listing, a file name and the zone offset of a time are not a number
     found = [t for t in found if not (t[2] == "PHONE" and _listing_part(text, t[0], t[1]))]
+    # a number that the label of another kind of number announces (Artikelnummer, Order number, a table column
+    # under one) with no phone word near it is that number, not a number to call
+    found = [t for t in found if not (t[2] == "PHONE" and _labelled_number(text, t[0], t[1]))]
     # a dotted number announced as a section of a document is a section, not an address: service
     # descriptions and contracts are full of "section 3.1.4.2" and every one of them parses as an IP
     found = [t for t in found if not (t[2] == "IP" and _SECTION_REF.search(text[max(0, t[0] - 28):t[0]])

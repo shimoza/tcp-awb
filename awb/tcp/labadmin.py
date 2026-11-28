@@ -554,8 +554,14 @@ def shorten_answer(answer: dict, login: dict, held: list[str], drawn: list[str] 
     for value in sorted({v for v in held if isinstance(v, str) and len(v) >= 8}, key=len, reverse=True):
         for form in (value, json.dumps(value)[1:-1]):
             text = text.replace(form, labsecrets.short(value))
+    from awb.tcp import keys
+
     for value in drawn:
-        text = text.replace(json.dumps(value)[1:-1], labsecrets.SECRET)
+        if not isinstance(value, str) or not value:
+            continue
+        forms = keys.secret_forms(value) if len(value) >= 8 else [json.dumps(value)[1:-1]]
+        for form in forms:
+            text = text.replace(json.dumps(form)[1:-1], labsecrets.SECRET)
     for part, mark in (("password", labsecrets.SECRET), ("user", labsecrets.LOGIN), ("domain", labsecrets.LOGIN)):
         value = login.get(part)
         if isinstance(value, str) and len(value) >= 3:
@@ -1169,10 +1175,43 @@ def _obs_fence(svc, p, alias, project: str, run: dict, customer: bool, region: s
             raise _refused(OBS_EXISTS_LINE % (bucket, project))
 
 
+KEYED_KEEP_LINE = "refused: a server with the tenant key in its user data is never kept past the run"
+KEYED_RUN_SECONDS = (95 + 20) * 60
+"""S5 of REVIEW-SQLBACKUP-F5: a lab run that holds a live server with the tenant key in its user data is ended by
+the key service once it is this old (the budget and the teardown of sql-backup-obs)."""
+
+
+def end_stale_keyed(svc, now: float | None = None) -> list[str]:
+    """End every open lab run that holds a live keyed server and is older than KEYED_RUN_SECONDS: its deletes run as
+    in `awb lab run end`. Called at each lab_run and lab_call request, so a run nobody ends does not keep the key
+    alive for good. Returns the ids of the runs it ended; a failure is left for the next request."""
+    now = time.time() if now is None else now
+    p = svc.paths_fn()
+    with svc.lab.lock:
+        stale = [r for r in load_runs(p) if r.get("state") == "open"
+                 and now - float(r.get("started_ts") or now) > KEYED_RUN_SECONDS
+                 and any(c.get("keyed") and c.get("state") == "live" for c in r.get("created", []))]
+    ended = []
+    for run in stale:
+        try:
+            _tenant_, login = _tenant(svc, run["tenant"], run["project"])
+            _end(svc, run, run["tenant"], login, p)
+        except Exception:
+            continue
+        with svc.lab.lock:
+            run["state"], run["ended"] = "ended", _now()
+            run["ended_by"] = "the key service: a server with the tenant key outlived the budget"
+            save(p, run)
+            svc.lab.forget(run["id"])
+        ended.append(run["id"])
+    return ended
+
+
 def serve_call(svc, req: dict, uid: int, caller) -> dict:
     """The op lab_call: one call of a session inside its open run."""
     from awb.tcp import keys
 
+    end_stale_keyed(svc)
     project = _project(svc, req, uid, caller)
     alias = req.get("tenant")
     tenant, login = _tenant(svc, alias, project)
@@ -1228,6 +1267,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         raise _refused(LISTED_DELETE_LINE % (listed[0]["handle"], project))
     anchored = anchor(rows, path, body) if method in ("POST", "PUT", "PATCH") else None
     reason = None
+    if req.get("keep") is not None and keys._holds_key(body, keys.USER_DATA_SCRIPT):
+        raise _refused(KEYED_KEEP_LINE)
     if req.get("keep") is not None:
         reason = keep_reason(req.get("keep"))
         _keep_check(svc, project, alias, rows, anchored)
@@ -1237,11 +1278,30 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     # customer tenant, else the lab key of the tenant
     pair = login if "ak" in login else (tenant.get("roles") or {}).get("lab")
     if isinstance(body, (dict, list)):
-        body, with_key = keys.with_user_data(body, method, service, path, pair, project=project, region=region)
+        script = keys.keyed_script(body)
+        body, with_key = keys.with_user_data(body, method, service, path, pair, project=project, region=region,
+                                             fill_pairs=tenant.get("roles"), alias=alias)
         if with_key:
             keys.keyed_name_check(body)
+            if customer:
+                raise _refused(keys.KEYED_CUSTOMER_LINE % alias)
+            if script != "sqlbackup" and svc._bucket_tenant_named(alias):
+                raise _refused(keys.KEYED_BUCKET_TENANT_LINE % alias)
+            if req.get("keep") is not None:
+                # S5: a server with the tenant key never stays past the end of its run
+                raise _refused(KEYED_KEEP_LINE)
         body = keys.fill(body, tenant.get("secrets", {}), drawn=drawn)
     signer = auth(svc, alias, login, region)
+
+    def read(where, rpath, rquery):
+        st, _h, raw, _e = _send(svc, auth(svc, alias, login, where), run["id"], "GET", "ecs", rpath, rquery or {},
+                                None, {}, None, None, None)
+        data, _t, _c = _parse("ecs", st, raw)
+        return st, data
+
+    refusal = svc.keyed_refusal(alias, method, service, path, query, body, read)
+    if refusal:
+        raise _refused(refusal)
     tagged = None
     if method in ("POST", "PUT", "PATCH"):
         # PT: every create of the run carries the awb-project tag of its project (awb/tcp/projecttags.py)
@@ -1292,6 +1352,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         kept = []
         for i, m in enumerate(made, start=1):
             entry = dict({"state": "live"}, **m, n=n + i, at=_now())
+            if with_key:
+                entry["keyed"] = True               # S5: the run ends by itself after KEYED_RUN_SECONDS
             if anchored:
                 entry["anchor"] = anchored
             if reason and entry["state"] == "live":
@@ -1334,7 +1396,11 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         answer["listed_removed"] = [{"handle": g["handle"], "id": g["id"], "label": g["label"]}
                                     for g in removed_listed]
     shown, hidden = masks(login)
-    hidden = hidden + ([pair["ak"], pair["sk"]] if with_key and pair else [])
+    # S2: the lab pair (and the sqlserver key) of the tenant are masked in every answer of the run, not only in that
+    # of the keyed create
+    hidden = hidden + ([pair["ak"], pair["sk"]] if pair and "ak" in pair and "sk" in pair else [])
+    sql = (tenant.get("roles") or {}).get("sqlserver") or {}
+    hidden = hidden + [v for v in (sql.get("ak"), sql.get("sk")) if isinstance(v, str)]
     return shorten_answer(answer, shown, svc.lab.values() + [v for c in creds for v in c] + tokens, drawn + hidden)
 
 
@@ -1523,6 +1589,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
     if action not in ("start", "end", "status", "keep", "drop"):
         raise _refused("a lab run action is start, keep, end, status or drop")
     p = svc.paths_fn()
+    end_stale_keyed(svc)
     if action == "drop":
         return _drop(svc, req, uid, caller)
     if action == "status":

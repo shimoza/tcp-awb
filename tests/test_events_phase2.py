@@ -185,14 +185,16 @@ def test_a_lab_run_writes_its_start_and_a_red_end_when_a_delete_failed(home, mon
     assert got[1]["outcome"] == "red" and got[1]["project"] == PROJECT
 
 
-def test_the_owner_lines_name_the_lock_and_the_login_in_plain_words(board):
+def test_the_owner_lines_name_the_lock_and_the_login_in_plain_words_and_german_time(board):
+    """Replaces test_the_owner_lines_name_the_lock_and_the_login_in_plain_words (item 4 of the UX review of
+    2026-11-28): the same lines, every time in German time with its zone."""
     events.start("vault", "vault", board=board, now=at(0))
     events.start("login", "build-user", board=board, now=at(1))
     events.start("keys", "keys", board=board, now=at(2))
     events.end("keys", "keys", "ok", board=board, now=at(10))
     events.start("job", "awb-refresh-weekly", board=board, now=at(3))
     events.end("job", "awb-refresh-weekly", "red", board=board, now=at(12))
-    hm = lambda m: at(m).astimezone().strftime("%H:%M")   # noqa: E731
+    hm = lambda m: "%02d:%02d MEZ" % divmod(10 * 60 + m, 60)   # noqa: E731  (T0 is 09:00 UTC, 10:00 MEZ)
     assert events.status_lines(board, at(20)) == [
         "Running now",
         "  the vault locked since %s" % hm(0),
@@ -205,7 +207,9 @@ def test_the_owner_lines_name_the_lock_and_the_login_in_plain_words(board):
 # --------------------------------------------------------------------------- the push
 
 
-def test_the_push_mails_each_event_that_needs_him_once_and_nothing_else(board):
+def test_the_push_mails_each_event_that_needs_him_once_with_german_times(board):
+    """Replaces test_the_push_mails_each_event_that_needs_him_once_and_nothing_else (item 4 of the UX review of
+    2026-11-28): the same mails, the times of the body in German time with its zone."""
     events.start("check", "C-301", board=board, now=at(0))
     events.end("check", "C-301", "red", board=board, now=at(30))
     events.start("task", "B-012", project=PROJECT, board=board, now=at(1))
@@ -225,7 +229,7 @@ def test_the_push_mails_each_event_that_needs_him_once_and_nothing_else(board):
     assert subjects == ["Workbench: RED check C-301", "Workbench: build task B-012 (%s) needs you" % PROJECT,
                         "Workbench: the vault locked", "Workbench: blocking dev ask %s answered" % HANDLE]
     assert counts == {"new": 4, "sent": 4, "held": 0, "withheld": 0}
-    assert "ended red at 2026-11-20 09:30 UTC, started 2026-11-20 09:00 UTC" in mail.sent[0][1]
+    assert "ended red at 2026-11-20 10:30 MEZ, started 2026-11-20 10:00 MEZ" in mail.sent[0][1]
     # the next tick: nothing new
     again = Mail()
     state, counts = events.push(state, again, blocking=lambda h: h == HANDLE, board=board, now=at(41))

@@ -14,6 +14,8 @@
     awb tenant bucket-grant TENANT BUCKET CODE --owner-word TEXT [--day YYYY-MM-DD]
                                                                         owner side: one existing bucket to one project
     awb tenant bucket-revoke TENANT BUCKET, awb tenant bucket-grants    owner side: take it back, list them
+    awb tenant sqlserver ALIAS [--region R] [--yes]                     owner side: the SQL Server test user, key
+                                                                        and bucket (awb/tcp/sqlserverkey.py)
     awb tenant snapshot [ALIAS]...                                      owner side: list the tenant, GET only
     awb tenant list                                                     every tenant, what runs there now
     awb tenant now ALIAS                                                what runs there now, oldest first
@@ -1128,14 +1130,15 @@ def main(argv: list[str] | None = None) -> int:
     pj.add_argument("--project", default=None, help="the project code (default: the project of the working folder)")
     rm = sub.add_parser("remove", help="forget a read-only tenant and its grants; the pass entries stay (owner side)")
     rm.add_argument("alias")
-    gr = sub.add_parser("grant", help="let the sessions of one project read a read-only tenant (owner side)")
+    gr = sub.add_parser("grant", help="let the sessions of one project read a read-only tenant (owner side); "
+                                      "your own terminal")
     gr.add_argument("alias")
     gr.add_argument("code")
     rv = sub.add_parser("revoke", help="take a project's grant of a read-only tenant away (owner side)")
     rv.add_argument("alias")
     rv.add_argument("code")
     bg = sub.add_parser("bucket-grant", help="give one existing bucket of a tenant to one project alone, with the "
-                                             "owner's word (owner side)")
+                                             "owner's word (owner side); your own terminal")
     bg.add_argument("tenant", help="tcp-NNNNN (the old name test-NNNNN is taken)")
     bg.add_argument("bucket")
     bg.add_argument("code")
@@ -1145,6 +1148,12 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument("tenant")
     br.add_argument("bucket")
     sub.add_parser("bucket-grants", help="every bucket grant with the owner's word (owner side)")
+    sq = sub.add_parser("sqlserver", help="the IAM user awb-sqlserver, its key (role sqlserver of the key service) "
+                                          "and the bucket awb-sqlserver-lab of the SQL Server tests on a lab tenant; "
+                                          "a dry run without --yes (owner side)")
+    sq.add_argument("alias")
+    sq.add_argument("--region", default="eu-de")
+    sq.add_argument("--yes", action="store_true", help="make what is missing; without it nothing changes")
     md = sub.add_parser("mode", help="switch a customer tenant to write after the customer's written OK, or back to "
                                      "readonly at once (owner side, his own terminal)")
     md.add_argument("alias")
@@ -1224,6 +1233,19 @@ def main(argv: list[str] | None = None) -> int:
             return _readonly_command(p, args)
         elif args.command in ("bucket-grant", "bucket-revoke", "bucket-grants"):
             return _bucket_command(p, args)
+        elif args.command == "sqlserver":
+            from awb.tcp import keys as _keys
+            from awb.tcp import sqlserverkey
+
+            def unlock() -> dict:
+                try:
+                    return _keys.unlock()
+                except _keys.KeysError as err:
+                    raise TenantError("awb keys unlock: %s" % err) from None
+
+            alias = get(p, args.alias).alias
+            lines, _ = sqlserverkey.run(alias, yes=args.yes, region=args.region, unlock=unlock)
+            print("\n".join(lines))
         elif args.command == "mode":
             return _mode_command(args)
         elif args.command == "projects":
@@ -1383,6 +1405,13 @@ def _bucket_command(p: config.Paths, args) -> int:
     try:
         if config.is_work_user():
             raise bucketgrant.BucketGrantError("a bucket grant is the owner's: he runs it in his own terminal")
+        from awb import vault
+
+        if vault.in_assistant_session():
+            # U-2 of the review of 2026-11-28: the command writes into the vault and is not in the list of what an
+            # assistant session of the owner user may run; a session hands it to him (awb owner last shows the run)
+            raise bucketgrant.BucketGrantError("a bucket grant is the owner's: he runs awb tenant %s in his own "
+                                               "terminal, not an assistant session" % args.command)
         if args.command == "bucket-grant":
             new = bucketgrant.grant(p, args.tenant, args.bucket, args.code, args.owner_word, args.day, say=say)
             tenant = bucketgrant._tenant(args.tenant, say=lambda _line: None)

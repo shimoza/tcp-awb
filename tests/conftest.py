@@ -57,6 +57,10 @@ def _tree_python(base: Path) -> Path:
     site_dir.mkdir(parents=True)
     lines = [str(ROOT)] + [d for d in site.getsitepackages() if os.path.isdir(d)] + [
         "import sys; sys.dont_write_bytecode = True"]
+    if sys.pycache_prefix:
+        # the suite unit warmed the bytecode of the export into a folder outside the tree (build_unit_side,
+        # SUITE_PYCACHE): a child reads it there as the pytest does and still writes nothing
+        lines.append("import sys; sys.pycache_prefix = %r" % sys.pycache_prefix)
     (site_dir / "awb-tree.pth").write_text("\n".join(lines) + "\n", encoding="utf-8")
     script = base / "bin" / "awb"
     script.write_text("#!%s\nimport sys\nfrom awb.cli import main\nsys.exit(main())\n" % (base / "bin" / "python"),
@@ -170,7 +174,13 @@ def _cached_selftest_hook():
     """`intake.run` takes no file in before the self-test passed and the self-test takes about a second: it ran
     again for every intake of every test. Its verdict depends on the engine alone, so the verdict of the untouched
     engine is kept for the run. Not cached: a call from a test (the tests of the self-test itself run it for
-    real) and any call while the engine is patched, whatever the patch."""
+    real) and any call while the engine is patched, whatever the patch.
+
+    Installed lazily (suite speed, 2026-11-28): importing the engine and its word lists cost every test file about
+    0.8 s, also the files that never take a file in. `_selftest_cache_when_imported` installs it before the first
+    test that runs after `awb.intake` was imported (at the collection of a module that imports it, or in an earlier
+    test): the engine is then untouched, since no test is running. A test that imports the engine in its own body
+    meets the real self-test, as every call did before the cache."""
     import sys
 
     from awb import intake
@@ -191,7 +201,43 @@ def _cached_selftest_hook():
     intake.selftest = selftest
 
 
-_cached_selftest_hook()
+_SELFTEST_CACHED = [False]
+
+
+@pytest.fixture(autouse=True)
+def _selftest_cache_when_imported():
+    """The cache of `_cached_selftest_hook` as soon as the engine is imported, before the test's own fixtures."""
+    if not _SELFTEST_CACHED[0] and "awb.intake" in sys.modules:
+        _SELFTEST_CACHED[0] = True
+        _cached_selftest_hook()
+    yield
+
+
+def _no_loopback_throttle_hook():
+    """`throttle.wait_turn` keeps MIN_INTERVAL (0.25 s) between two calls to one host, and its sleep is bound when
+    the module is defined, so the disarmed `jobs.pause` above never reaches it: every call to a stand-in gateway on
+    127.0.0.1 slept for real (a test of 234 calls through the key service slept 58 s). A call of the default
+    interval to a loopback host gets interval 0: the lock file and the stamp are written as before, only the wait
+    goes. Not touched: a host that is not loopback, a caller that passes its own interval, clock or sleep (the tests
+    of the spacing itself) and a test that replaces `wait_turn`."""
+    import urllib.parse
+
+    from awb.tcp import throttle
+
+    real = throttle.wait_turn
+
+    def wait_turn(host, *args, **kwargs):
+        if not args and not kwargs:
+            try:
+                name = urllib.parse.urlsplit("//" + host).hostname
+            except (TypeError, ValueError):
+                name = None
+            if name and not _not_loopback(name):
+                return real(host, 0.0)
+        return real(host, *args, **kwargs)
+
+    wait_turn.__wrapped__ = real
+    throttle.wait_turn = wait_turn
 
 BLOCKLIST = Path(__file__).resolve().parent / "blocklist.txt"
 DEAD_URL = "http://127.0.0.1:9/"
@@ -349,6 +395,9 @@ def _not_loopback(host) -> bool:
     except ValueError:
         return True
     return not (ip.is_loopback or ip.is_unspecified)
+
+
+_no_loopback_throttle_hook()
 
 
 def _network_hit(event: str, args: tuple) -> str | None:

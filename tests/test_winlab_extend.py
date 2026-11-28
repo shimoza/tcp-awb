@@ -289,16 +289,18 @@ def test_winlab_extend_broker_confirms_the_end(served, monkeypatch):
 # --------------------------------------------------------------------------- the owner status
 
 
-def test_winlab_extend_owner_status_lists_a_window_that_ends_within_the_hour(owner):
+def test_winlab_extend_owner_status_lists_a_window_that_ends_within_the_hour_in_german_time(owner):
+    """Replaces test_winlab_extend_owner_status_lists_a_window_that_ends_within_the_hour (item 4 of the UX review of
+    2026-11-28): the same items, the end in German time with its zone."""
     winlab.open_(MACHINE, 30, PROJECT, extend=True)
     winlab.open_(OTHER_MACHINE, 180, OTHER, extend=True)
     owner[0] = minutes(10)
     items = ownerwait.winlab_ending_items(now=minutes(10))
     assert [(i.label, i.text, i.where, i.block) for i in items] == [
-        (MACHINE, "lab window of %s for %s ends in 20 min (2026-11-05 10:30 UTC)" % (MACHINE, PROJECT),
+        (MACHINE, "lab window of %s for %s ends in 20 min (2026-11-05 11:30 MEZ)" % (MACHINE, PROJECT),
          ownerwait.WHERE_TERMINAL, "awb winlab open %s --minutes 60 --project %s" % (MACHINE, PROJECT))]
     assert [i.label for i in ownerwait.winlab_ending_items(now=minutes(125))] == [OTHER_MACHINE]
     assert ownerwait.winlab_ending_items(now=minutes(181)) == []
     # the open window line stays as it was
     assert [i.text for i in ownerwait.winlab_items(now=minutes(10))][0] == (
-        "lab machine window open for %s until 2026-11-05 10:30 UTC" % PROJECT)
+        "lab machine window open for %s until 2026-11-05 11:30 MEZ" % PROJECT)

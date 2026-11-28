@@ -1,6 +1,7 @@
 """Grants of the egress filter: one host for the work user for a limited time, asked for by one project.
 
-    awb egress allow HOST --project CODE --until DATE --why TEXT   the owner (desk or development): grant HOST
+    awb egress allow HOST --project CODE [--until DATE] --owner-word TEXT   the owner (desk or development): grant
+                                                                    HOST; without --until for DEFAULT_DAYS days
     awb egress allow --list                                         the owner: every grant, active or expired
     awb egress revoke HOST --project CODE                           the owner: end a grant before its date
 
@@ -33,7 +34,7 @@ import stat
 import subprocess
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -335,18 +336,22 @@ def _clean_why(why: str) -> str:
     return why
 
 
-def allow(o: Owner, host: str, project: str, until: str, why: str) -> str:
+DEFAULT_DAYS = 14
+"""The length of a grant given without --until (his word of 2026-11-28, Q-B of the UX review); MAX_DAYS stays."""
+
+
+def allow(o: Owner, host: str, project: str, until: str | None, why: str) -> str:
     require_owner(o)
     host = (host or "").strip().lower().rstrip(".")
     if not valid_host(host):
         raise GrantError("HOST is one host name, never an address, a network or a pattern")
     if not codes.is_project_code(project or ""):
         raise GrantError("--project takes a project code (tcp-xxxx)")
+    today = o.day()
     try:
-        last = _day(until)
+        last = _day(until) if until else today + timedelta(days=DEFAULT_DAYS)
     except ValueError:
         raise GrantError("--until takes a day, YYYY-MM-DD") from None
-    today = o.day()
     if last < today:
         raise GrantError("--until lies in the past")
     if (last - today).days > MAX_DAYS:
@@ -370,9 +375,13 @@ def allow(o: Owner, host: str, project: str, until: str, why: str) -> str:
         _log(folder, "allow", g, now)
     finally:
         os.close(lock)
-    return ("egress: granted %s to the work user for %s until the end of %s UTC; the filter knows no project, so "
-            "every session of the work user reaches it\negress: the timer loads it within 5 minutes; at once: "
-            "sudo awb egress load" % (host, project, g.until))
+    from awb import when
+
+    ends = when.full(datetime.combine(last + timedelta(days=1), datetime.min.time(), timezone.utc))
+    said = "" if until else "egress: no --until, so %d days: the last day is %s\n" % (DEFAULT_DAYS, g.until)
+    return (said + "egress: granted %s to the work user for %s until the end of %s UTC (%s); the filter knows no "
+            "project, so every session of the work user reaches it\negress: the timer loads it within 5 minutes; at "
+            "once: sudo awb egress load" % (host, project, g.until, ends))
 
 
 def revoke(o: Owner, host: str, project: str) -> str:

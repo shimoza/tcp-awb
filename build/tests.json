@@ -12303,7 +12303,7 @@
    "id": "lr-12",
    "phase": "lr-lab-runs",
    "name": "LR: an old open run and a failed delete show in the owner status",
-   "run": ".venv/bin/pytest tests/test_lr_lab_runs.py::test_lr_an_old_open_run_and_a_failed_delete_show_in_the_owner_status",
+   "run": ".venv/bin/pytest tests/test_lr_lab_runs.py::test_lr_an_old_open_run_without_a_call_for_a_day_and_a_failed_delete_show_in_the_owner_status",
    "status": "passing"
   },
   {
@@ -13927,7 +13927,7 @@
    "id": "b035-wl-18",
    "phase": "b035-wl",
    "name": "WL: awb owner status lists every open window with its end and the close command",
-   "run": ".venv/bin/pytest tests/test_wl_registry.py::test_wl_owner_status_lists_every_open_window",
+   "run": ".venv/bin/pytest tests/test_wl_registry.py::test_wl_owner_status_lists_every_open_window_in_german_time",
    "status": "passing"
   },
   {
@@ -13947,8 +13947,8 @@
   {
    "id": "b036-wl-2",
    "phase": "b036-wl",
-   "name": "WL: setup.ps1 has the steps of the task in their order and a program's exit code stops it",
-   "run": ".venv/bin/pytest tests/test_wl_scripts.py::test_wl_setup_has_the_steps_of_the_task_in_their_order",
+   "name": "WL: setup.ps1 has the steps of the task in their order and a program's exit code stops it (replaced for F5 variant C1, the owner's word of 2026-11-28, \"C - C1\")",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_setup_has_the_steps_of_the_task_in_their_order",
    "status": "passing"
   },
   {
@@ -14087,15 +14087,15 @@
   {
    "id": "b037-wl-3",
    "phase": "b037-wl",
-   "name": "WL: a command, a job, a VM name or a path on the machine with a registered invented name is refused, nothing sent, the refusal logged without the name",
-   "run": ".venv/bin/pytest tests/test_wl_session.py::test_wl_a_command_with_a_registered_name_is_refused",
+   "name": "WL, F5: a command, a job, a VM name and the path of a put or a get with a registered invented name are refused by the exit check, nothing opened, the refusal logged with the class and without the name (replaces test_wl_a_command_with_a_registered_name_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_command_a_vm_name_and_a_path_with_a_registered_name_are_refused",
    "status": "passing"
   },
   {
    "id": "b037-wl-4",
    "phase": "b037-wl",
-   "name": "WL: a command carrying a password, a key pair of the cloud or a password typed into ConvertTo-SecureString or -Password is refused, nothing sent, no secret logged",
-   "run": ".venv/bin/pytest tests/test_wl_session.py::test_wl_a_command_carrying_a_secret_is_refused",
+   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_run_text_with_a_secret_is_refused",
    "status": "passing"
   },
   {
@@ -14178,8 +14178,8 @@
   {
    "id": "b037-wl-16",
    "phase": "b037-wl",
-   "name": "WL: put refuses a file of winlab-out/ with a registered name or a secret",
-   "run": ".venv/bin/pytest tests/test_wl_session.py::test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check",
+   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_put_of_a_text_file_with_a_registered_name_is_refused_before_the_transport_opens",
    "status": "passing"
   },
   {
@@ -15446,7 +15446,7 @@
    "id": "vl-18",
    "phase": "validation-loop",
    "name": "validation loop: a failed weekly refresh shows in owner status until a run goes through",
-   "run": ".venv/bin/pytest tests/test_validation_loop.py::test_a_failed_weekly_refresh_shows_in_owner_status_until_a_run_goes_through",
+   "run": ".venv/bin/pytest tests/test_validation_loop.py::test_a_failed_weekly_refresh_shows_on_the_dev_view_with_its_step_until_a_run_goes_through",
    "status": "passing"
   },
   {
@@ -17931,7 +17931,7 @@
    "id": "ownerwait-hardening-10",
    "phase": "ownerwait-hardening",
    "name": "owner wait: truncated failure reasons are screened in full",
-   "run": ".venv/bin/pytest tests/test_ownerwait_decisions.py::test_truncated_failure_reasons_are_screened_in_full",
+   "run": ".venv/bin/pytest tests/test_ownerwait_decisions.py::test_truncated_failure_reasons_are_shown_in_full_on_the_view_all",
    "status": "passing"
   },
   {
@@ -27885,7 +27885,7 @@
    "id": "Q9-20",
    "phase": "T",
    "name": "Q-0009 winlab: owner status lists a window that ends within the hour with the open command",
-   "run": ".venv/bin/pytest tests/test_winlab_extend.py::test_winlab_extend_owner_status_lists_a_window_that_ends_within_the_hour",
+   "run": ".venv/bin/pytest tests/test_winlab_extend.py::test_winlab_extend_owner_status_lists_a_window_that_ends_within_the_hour_in_german_time",
    "status": "passing"
   },
   {
@@ -28641,7 +28641,7 @@
    "id": "Q14-9",
    "phase": "T",
    "name": "Q-0014 events: the owner lines show running now first and mark red",
-   "run": ".venv/bin/pytest tests/test_events.py::test_the_owner_lines_show_running_now_first_and_mark_red",
+   "run": ".venv/bin/pytest tests/test_events.py::test_the_owner_lines_show_running_now_first_and_mark_red_in_german_time",
    "status": "passing"
   },
   {
@@ -28746,7 +28746,7 @@
    "id": "UX10-008",
    "phase": "T",
    "name": "ux10 assistant session: import without its two forms is refused in a session",
-   "run": ".venv/bin/pytest tests/test_ux10_assistant.py::test_ux10_import_without_its_two_forms_is_refused_in_a_session",
+   "run": ".venv/bin/pytest tests/test_ux10_assistant.py::test_ux10_import_without_its_forms_is_refused_in_a_session_a_plain_redo_aside",
    "status": "passing"
   },
   {
@@ -29418,14 +29418,14 @@
    "id": "Q14-2-7",
    "phase": "T",
    "name": "Q-0014 phase 2: the owner lines name the lock and the login in plain words",
-   "run": ".venv/bin/pytest tests/test_events_phase2.py::test_the_owner_lines_name_the_lock_and_the_login_in_plain_words",
+   "run": ".venv/bin/pytest tests/test_events_phase2.py::test_the_owner_lines_name_the_lock_and_the_login_in_plain_words_and_german_time",
    "status": "passing"
   },
   {
    "id": "Q14-2-8",
    "phase": "T",
    "name": "Q-0014 phase 2: the push mails each event that needs him once and nothing else",
-   "run": ".venv/bin/pytest tests/test_events_phase2.py::test_the_push_mails_each_event_that_needs_him_once_and_nothing_else",
+   "run": ".venv/bin/pytest tests/test_events_phase2.py::test_the_push_mails_each_event_that_needs_him_once_with_german_times",
    "status": "passing"
   },
   {
@@ -31648,6 +31648,97 @@
    "status": "passing"
   },
   {
+   "id": "F5-exit-ids-1128",
+   "phase": "F5",
+   "name": "F5: an id, an IP and a UUID pass the exit check of WinLab in a command and in a put",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_an_id_an_ip_and_a_uuid_pass_in_a_command_and_in_a_file",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-unread-1128",
+   "phase": "F5",
+   "name": "F5, review F1: a put scans the first bytes of a text up to the limit whatever its size, and reads neither what lies after nor a binary (replaces test_f5_a_file_over_the_text_limit_and_a_binary_pass_unread)",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_put_reads_the_first_megabytes_of_a_text_and_no_binary",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-register-1128",
+   "phase": "F5",
+   "name": "F5: a register that cannot be read refuses a command and a put, nothing opened",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_register_that_cannot_be_read_refuses",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-put-1128",
+   "phase": "F5",
+   "name": "F5: a put with a registered name or a key pair sent straight to Broker.handle is refused, nothing reaches the machine",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_refuses_a_put_with_a_registered_name_sent_straight_to_it",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-run-1128",
+   "phase": "F5",
+   "name": "F5: the broker refuses run text with a registered name or a secret, also inside the base64 of a job start",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_refuses_run_text_with_a_registered_name_or_a_secret",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-border-1128",
+   "phase": "F5",
+   "name": "F5: a name split over two chunks is found by the broker and the part on the machine is deleted",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_finds_a_name_split_over_two_chunks_and_deletes_the_part",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-journal-1128",
+   "phase": "F5",
+   "name": "F5 option B: the broker journal carries the length and SHA-256 of a run text, of every chunk with how it was read and of the whole file, never a path or a text",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_passes_ids_and_journals_the_size_and_the_hash",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-unread-1128",
+   "phase": "F5",
+   "name": "F5, review F1.1: LARGE comes from the real offset alone, a total of the call is not read; a name under the limit is found in a later chunk (replaces test_f5_broker_passes_a_binary_and_a_put_over_the_text_limit_unread)",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f1_only_what_lies_after_the_limit_passes_unread",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-get-1128",
+   "phase": "F5",
+   "name": "F5: the broker serves a get of a file with a registered name and a key, with no exit line in the journal",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_serves_a_get_of_a_file_with_a_registered_name",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-register-1128",
+   "phase": "F5",
+   "name": "F5: the broker refuses a run and a put when the register cannot be read",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_broker_refuses_when_the_register_cannot_be_read",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-client-1128",
+   "phase": "F5",
+   "name": "F5: over the socket the session gets the lines of the exit check as they are and starts a put again when the broker lost its state (replaces test_f5_the_session_reads_the_broker_refusal_and_sends_the_size_of_its_put)",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_the_session_reads_the_refusals_of_the_broker_as_they_are",
+   "status": "passing"
+  },
+  {
+   "id": "F5-broker-deploy-1128",
+   "phase": "F5",
+   "name": "F5: a change of awb/winlabexit.py restarts awb-winlab with the deploy",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_the_broker_unit_restarts_when_the_exit_check_changes",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-get-1128",
+   "phase": "F5",
+   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_get_of_a_file_with_a_registered_name_and_a_key_passes",
+   "status": "passing"
+  },
+  {
    "id": "C49-guarded-stop-main",
    "phase": "hooks",
    "name": "C-49: a guarded stop through hooks.main holds a reply that ends on its own next step",
@@ -31765,8 +31856,1317 @@
    "name": "C-424: a lab OBS job record replaced by the worker while status reads it is read again (two links stay refused) and a job that ended after the status snapshot keeps its end state",
    "run": ".venv/bin/pytest tests/test_bytg_obs_record_replaced.py",
    "status": "passing"
+  },
+  {
+   "id": "SQLB-j5sy-1128",
+   "phase": "lab",
+   "name": "j5sy-1: the SQL Server backup script of the key service: the sqlserver key filled only into its template (never the lab key), a project text with a reference refused, only awb-sqlserver-lab under the project's code, parameters by pattern, key on stdin only and scrubbed, recipe dry run (five tests replaced for the shared bucket)",
+   "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py",
+   "status": "passing"
+  },
+  {
+   "id": "KEYED-GUARD-F5-1128",
+   "phase": "keys",
+   "name": "REVIEW-SQLBACKUP-F5 S1..S9: the disk reader works under the keyed server guard, every way to the disk of a keyed server is refused, no keyed create on bucket_tenant, a customer tenant or with keep, later answers mask the lab key, echoed user data stripped, odd key values never filled, a stale keyed run ends (one sqlbackup test replaced)",
+   "run": ".venv/bin/pytest tests/test_keyed_server_guard.py",
+   "status": "passing"
+  },
+  {
+   "id": "SQLSERVER-ROLE-1128",
+   "phase": "keys",
+   "name": "awb tenant sqlserver: dry run changes nothing, --yes makes the user (programmatic, no group), the key into the store and the bucket with tags, a 14-day lifecycle and a policy for that user, a second run does nothing, no line carries a key; the key store takes the role sqlserver and no call is signed with it; the tenant view shows the bucket and the role",
+   "run": ".venv/bin/pytest tests/test_tenant_sqlserver.py tests/test_web_tenant_api.py",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-utf16-1128",
+   "phase": "F5",
+   "name": "F5, review F1.4: a UTF-16 text file of a put is decoded and checked in the session",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_utf16_text_file_is_decoded_and_checked",
+   "status": "passing"
+  },
+  {
+   "id": "F5-exit-lost-1128",
+   "phase": "F5",
+   "name": "F5, review F1.5: a put whose state the broker lost starts again at byte 0, once",
+   "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_put_whose_state_the_broker_lost_starts_again_at_its_beginning",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F1-bytes-1128",
+   "phase": "F5",
+   "name": "F5, review F1.1 F1.2 F1.4: a put with a name is refused whatever total, .png name or UTF-16 encoding it carries",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f1_a_put_is_judged_by_its_bytes_not_by_a_field_a_name_or_an_encoding",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F1-nul-1128",
+   "phase": "F5",
+   "name": "F5, review F1.3: a put made opaque with one NUL byte passes and is journaled with size, SHA-256 and exit=opaque",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f1_one_nul_byte_still_makes_a_put_opaque_and_the_journal_says_so",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F1-alone-1128",
+   "phase": "F5",
+   "name": "F5, review F1.5: a flood of puts does not let a chunk be judged alone; a project pushes out only its own put states",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f1_a_chunk_is_never_judged_alone",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F2-path-1128",
+   "phase": "F5",
+   "name": "F5, review F2: the path of stat, get_chunk and put_chunk gets the exit check, a path that passed is not scanned again",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f2_the_path_of_a_stat_a_get_and_a_put_is_checked",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F3-journal-1128",
+   "phase": "F5",
+   "name": "F5, review F3: calls without a project are counted in one line, the out lines and refusals go into a file of root, the unit sets no journal rate limit",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f3_calls_without_a_project_write_no_line_each_and_the_out_lines_have_a_file",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F4-scan-1128",
+   "phase": "F5",
+   "name": "F5, review F4: a large scan runs in a worker, one per project, and another project is served meanwhile",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f4_a_large_scan_runs_outside_the_broker_and_holds_no_other_project",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F4-worker-1128",
+   "phase": "F5",
+   "name": "F5, review F4: the real worker process finds a name and a secret and refuses without a readable register",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f4_the_worker_process_finds_what_the_broker_would",
+   "status": "passing"
+  },
+  {
+   "id": "F5-F5-hash-1128",
+   "phase": "F5",
+   "name": "F5, review F5: a refused call is recorded with its length alone, no SHA-256",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_the_journal_holds_no_hash_of_a_refused_text",
+   "status": "passing"
+  },
+  {
+   "id": "F5-sent-op-1128",
+   "phase": "F5",
+   "name": "F5 console: the op sent answers the owner of the registry alone with rows and refusals",
+   "run": ".venv/bin/pytest tests/test_winlab_exit_broker.py::test_f5_the_owner_reads_what_went_out_and_no_session_does",
+   "status": "passing"
+  },
+  {
+   "id": "F5-console-socket-1128",
+   "phase": "F5",
+   "name": "F5 console: awb.winlab.sent reads the rows over the socket, nothing for another registry or a missing broker",
+   "run": ".venv/bin/pytest tests/test_winlab_sent_console.py::test_the_owner_reads_what_went_out_over_the_socket",
+   "status": "passing"
+  },
+  {
+   "id": "F5-console-status-1128",
+   "phase": "F5",
+   "name": "F5 console: awb owner status prints one line per machine and project of what went out",
+   "run": ".venv/bin/pytest tests/test_winlab_sent_console.py::test_owner_status_prints_one_line_per_machine_and_project",
+   "status": "passing"
+  },
+  {
+   "id": "F5-console-shape-1128",
+   "phase": "F5",
+   "name": "F5 console: the status field winlab_sent takes its fixed shape only, no path, text or name",
+   "run": ".venv/bin/pytest tests/test_winlab_sent_console.py::test_the_status_field_takes_the_fixed_shape_only",
+   "status": "passing"
+  },
+  {
+   "id": "F5-console-api-1128",
+   "phase": "F5",
+   "name": "F5 console and C1: the status file, GET /api/owner/state and owner.html carry the sends, the refusals and the egress rule of every machine (replaces test_the_timer_writes_it_and_the_api_hands_it_on and test_the_owner_page_shows_the_sends_and_the_refusals)",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_the_status_file_the_api_and_the_page_carry_the_rule",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-01-1128",
+   "phase": "F5",
+   "name": "C1: setup.ps1 puts one outbound block rule on the SID of the lab account alone, idempotent, no allow exception (D)",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_the_rule_blocks_the_lab_account_alone_and_has_no_exception",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-02-1128",
+   "phase": "F5",
+   "name": "C1: setup.ps1 audits firewall rule changes by GUID and proves the rule with a task of the lab account",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_setup_audits_rule_changes_and_proves_the_rule",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-03-1128",
+   "phase": "F5",
+   "name": "C1: remove.ps1 removes the egress rule and puts the audit setting back",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_the_removal_script_takes_the_rule_and_puts_the_audit_back",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-04-1128",
+   "phase": "F5",
+   "name": "C1: the broker op egress reads the rule with its own fixed script for the owner alone, journals it and takes fixed shapes only",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_the_broker_reads_the_rule_with_its_own_script_for_the_owner_alone",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-05-1128",
+   "phase": "F5",
+   "name": "C1: the state of the rule (on, missing, changed) follows the read: touched after setup, firewall off, setup ran again",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_the_state_of_the_rule_follows_the_read",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-06-1128",
+   "phase": "F5",
+   "name": "C1: without a read the last state of the rule stays and the line says so",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_without_a_read_the_last_state_stays",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-07-1128",
+   "phase": "F5",
+   "name": "C1: awb winlab open and close print the state of the egress rule and keep it in the registry",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_open_and_close_show_the_rule_and_a_missing_rule_is_a_warning",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-08-1128",
+   "phase": "F5",
+   "name": "C1: a machine whose setup never ran opens with the MISSING warning; no answer keeps the last state",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_a_machine_whose_setup_never_ran_opens_with_a_warning",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-09-1128",
+   "phase": "F5",
+   "name": "C1: a rule changed since setup refuses the next open until setup.ps1 ran again",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_a_rule_changed_since_setup_refuses_the_next_open_until_setup_ran_again",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-10-1128",
+   "phase": "F5",
+   "name": "C1: awb.winlab.egress_read asks the broker over the socket; another registry or no broker gives nothing",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_the_host_asks_the_broker_over_the_socket",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-11-1128",
+   "phase": "F5",
+   "name": "C1: awb owner status lists a missing or changed rule as the owner's step, an on rule as a line",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_owner_status_lists_a_missing_or_changed_rule_as_his_step",
+   "status": "passing"
+  },
+  {
+   "id": "F5-C1-12-1128",
+   "phase": "F5",
+   "name": "C1 D and E: the help of run and start says how a file from the internet gets to the laptop; add names the VM condition for customer data",
+   "run": ".venv/bin/pytest tests/test_winlab_egress.py::test_c1_the_help_and_the_docs_say_where_a_file_from_the_internet_comes_from",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-unsettled-bullets-drop-checked-items-and-closed-sections",
+   "phase": "ux1128",
+   "name": "unsettled bullets drop checked items and closed sections",
+   "run": ".venv/bin/pytest tests/test_board_settled_items.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-board-lists-and-counts-only-unsettled-items",
+   "phase": "ux1128",
+   "name": "the board lists and counts only unsettled items",
+   "run": ".venv/bin/pytest tests/test_board_settled_items.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-same-prompt-event-within-two-seconds-is-written-once",
+   "phase": "ux1128",
+   "name": "the same prompt event within two seconds is written once",
+   "run": ".venv/bin/pytest tests/test_ux_counts_once.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-same-event-three-seconds-later-is-a-new-event",
+   "phase": "ux1128",
+   "name": "the same event three seconds later is a new event",
+   "run": ".venv/bin/pytest tests/test_ux_counts_once.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-another-class-or-another-user-in-the-same-second-is-kept",
+   "phase": "ux1128",
+   "name": "another class or another user in the same second is kept",
+   "run": ".venv/bin/pytest tests/test_ux_counts_once.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-two-equal-notes-in-one-second-are-both-kept",
+   "phase": "ux1128",
+   "name": "two equal notes in one second are both kept",
+   "run": ".venv/bin/pytest tests/test_ux_counts_once.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-report-leaves-the-doubles-of-past-weeks-out",
+   "phase": "ux1128",
+   "name": "the report leaves the doubles of past weeks out",
+   "run": ".venv/bin/pytest tests/test_ux_counts_once.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-report-keeps-equal-lines-of-the-work-side",
+   "phase": "ux1128",
+   "name": "the report keeps equal lines of the work side",
+   "run": ".venv/bin/pytest tests/test_ux_counts_once.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-formatter-says-mez-in-winter-and-mesz-in-summer",
+   "phase": "ux1128",
+   "name": "the formatter says mez in winter and mesz in summer",
+   "run": ".venv/bin/pytest tests/test_german_time.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-german-day-starts-at-23-utc-in-winter",
+   "phase": "ux1128",
+   "name": "the german day starts at 23 utc in winter",
+   "run": ".venv/bin/pytest tests/test_german_time.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-status-lines-do-not-follow-the-clock-of-the-host",
+   "phase": "ux1128",
+   "name": "the status lines do not follow the clock of the host",
+   "run": ".venv/bin/pytest tests/test_german_time.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-until-reads-german-time-without-a-zone-of-the-tests",
+   "phase": "ux1128",
+   "name": "until reads german time without a zone of the tests",
+   "run": ".venv/bin/pytest tests/test_german_time.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-until-echoes-the-end-of-an-extension-with-its-zone",
+   "phase": "ux1128",
+   "name": "until echoes the end of an extension with its zone",
+   "run": ".venv/bin/pytest tests/test_german_time.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-window-item-of-the-owner-status-is-german-time",
+   "phase": "ux1128",
+   "name": "the window item of the owner status is german time",
+   "run": ".venv/bin/pytest tests/test_german_time.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-window-with-a-running-transfer-is-in-use",
+   "phase": "ux1128",
+   "name": "a window with a running transfer is in use",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-transfer-that-ended-within-the-hour-counts-and-an-older-on",
+   "phase": "ux1128",
+   "name": "a transfer that ended within the hour counts and an older one does not",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-job-of-the-machine-without-an-end-or-changed-within-the-ho",
+   "phase": "ux1128",
+   "name": "a job of the machine without an end or changed within the hour counts",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-window-in-use-leaves-the-list-and-stays-under-all",
+   "phase": "ux1128",
+   "name": "a window in use leaves the list and stays under all",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-winlab-items-mark-the-window-in-use",
+   "phase": "ux1128",
+   "name": "winlab items mark the window in use",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-an-open-run-with-a-call-in-the-last-day-is-no-item-of-his",
+   "phase": "ux1128",
+   "name": "an open run with a call in the last day is no item of his",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-an-open-run-without-a-call-for-a-day-stays-his-item",
+   "phase": "ux1128",
+   "name": "an open run without a call for a day stays his item",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-kept-creates-show-for-a-day-and-then-only-under-all",
+   "phase": "ux1128",
+   "name": "kept creates show for a day and then only under all",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-scrub-report-is-marked-unclear-and-a-decision-is-not",
+   "phase": "ux1128",
+   "name": "a scrub report is marked unclear and a decision is not",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-project-is-told-once-to-send-a-scrub-report-to-developme",
+   "phase": "ux1128",
+   "name": "the project is told once to send a scrub report to development",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-dev-ask-open-over-three-days-gets-its-own-line",
+   "phase": "ux1128",
+   "name": "a dev ask open over three days gets its own line",
+   "run": ".venv/bin/pytest tests/test_owner_list_not_his_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-each-line-of-the-review-names-whose-step-it-is-and-the-comma",
+   "phase": "ux1128",
+   "name": "each line of the review names whose step it is and the command",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-line-that-needs-no-step-has-none",
+   "phase": "ux1128",
+   "name": "a line that needs no step has none",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-part-a-refresh-step-names-is-a-part-of-the-refresh",
+   "phase": "ux1128",
+   "name": "the part a refresh step names is a part of the refresh",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-line-whose-step-is-not-his-leaves-his-list-and-stays-on-th",
+   "phase": "ux1128",
+   "name": "a line whose step is not his leaves his list and stays on the dev view",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-hosts-note-carries-its-step-and-leaves-the-decisions-vie",
+   "phase": "ux1128",
+   "name": "the hosts note carries its step and leaves the decisions view",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-reply-that-waits-while-its-own-check-runs-is-held",
+   "phase": "ux1128",
+   "name": "a reply that waits while its own check runs is held",
+   "run": ".venv/bin/pytest tests/test_dev_stop_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-same-reply-passes-when-nothing-of-its-own-runs",
+   "phase": "ux1128",
+   "name": "the same reply passes when nothing of its own runs",
+   "run": ".venv/bin/pytest tests/test_dev_stop_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-reply-without-a-wait-passes-while-a-check-runs",
+   "phase": "ux1128",
+   "name": "a reply without a wait passes while a check runs",
+   "run": ".venv/bin/pytest tests/test_dev_stop_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-housekeeping-question-at-the-end-is-held",
+   "phase": "ux1128",
+   "name": "a housekeeping question at the end is held",
+   "run": ".venv/bin/pytest tests/test_dev_stop_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-another-question-or-an-archive-word-without-a-question-passe",
+   "phase": "ux1128",
+   "name": "another question or an archive word without a question passes",
+   "run": ".venv/bin/pytest tests/test_dev_stop_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-next-step-phrases-of-the-replies-before-the-nudges-are-h",
+   "phase": "ux1128",
+   "name": "the next step phrases of the replies before the nudges are held",
+   "run": ".venv/bin/pytest tests/test_dev_stop_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-stop-hook-active-and-a-desk-folder-still-pass",
+   "phase": "ux1128",
+   "name": "stop hook active and a desk folder still pass",
+   "run": ".venv/bin/pytest tests/test_dev_stop_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-only-the-commands-a-session-hands-him-are-named",
+   "phase": "ux1128",
+   "name": "only the commands a session hands him are named",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-run-writes-one-line-with-the-code-the-exit-and-the-counts",
+   "phase": "ux1128",
+   "name": "a run writes one line with the code the exit and the counts",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-no-argument-text-and-no-name-enters-the-line",
+   "phase": "ux1128",
+   "name": "no argument text and no name enters the line",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-code-a-command-noted-wins-and-the-notes-do-not-leak-into",
+   "phase": "ux1128",
+   "name": "the code a command noted wins and the notes do not leak into the next run",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-work-user-and-a-command-outside-the-list-write-nothing",
+   "phase": "ux1128",
+   "name": "the work user and a command outside the list write nothing",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-cli-main-records-a-refused-import-with-its-exit-code",
+   "phase": "ux1128",
+   "name": "cli main records a refused import with its exit code",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-awb-owner-last-prints-the-newest-runs-in-german-time",
+   "phase": "ux1128",
+   "name": "awb owner last prints the newest runs in german time",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-awb-owner-last-without-a-run-and-with-a-bad-code",
+   "phase": "ux1128",
+   "name": "awb owner last without a run and with a bad code",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-line-of-another-shape-is-not-read",
+   "phase": "ux1128",
+   "name": "a line of another shape is not read",
+   "run": ".venv/bin/pytest tests/test_owner_run_log.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-egress-allow-takes-owner-word-and-the-old-why",
+   "phase": "ux1128",
+   "name": "egress allow takes owner word and the old why",
+   "run": ".venv/bin/pytest tests/test_grant_one_shape.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-running-names-the-projects-whose-import-lock-is-held",
+   "phase": "ux1128",
+   "name": "running names the projects whose import lock is held",
+   "run": ".venv/bin/pytest tests/test_import_redo_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-redo-waits-for-the-import-of-another-project-and-says-so-o",
+   "phase": "ux1128",
+   "name": "a redo waits for the import of another project and says so once",
+   "run": ".venv/bin/pytest tests/test_import_redo_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-redo-waits-while-an-intake-holds-the-vault",
+   "phase": "ux1128",
+   "name": "a redo waits while an intake holds the vault",
+   "run": ".venv/bin/pytest tests/test_import_redo_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-free-way-says-nothing-and-a-wait-that-runs-out-gives-up",
+   "phase": "ux1128",
+   "name": "a free way says nothing and a wait that runs out gives up",
+   "run": ".venv/bin/pytest tests/test_import_redo_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-redo-through-the-command-waits-and-then-replaces-the-copie",
+   "phase": "ux1128",
+   "name": "a redo through the command waits and then replaces the copies",
+   "run": ".venv/bin/pytest tests/test_import_redo_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-an-import-that-is-no-redo-does-not-wait",
+   "phase": "ux1128",
+   "name": "an import that is no redo does not wait",
+   "run": ".venv/bin/pytest tests/test_import_redo_waits.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-notes-for-a-view-calls-notes-without-arguments",
+   "phase": "ux1128",
+   "name": "notes for a view calls notes without arguments",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-board-without-a-line-that-needs-a-step-has-no-steps",
+   "phase": "ux1128",
+   "name": "a board without a line that needs a step has no steps",
+   "run": ".venv/bin/pytest tests/test_board_steps_console.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-step-of-another-shape-is-refused-by-the-contract",
+   "phase": "ux1128",
+   "name": "a step of another shape is refused by the contract",
+   "run": ".venv/bin/pytest tests/test_board_steps_console.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-console-page-prints-the-steps-under-the-build-line",
+   "phase": "ux1128",
+   "name": "the console page prints the steps under the build line",
+   "run": ".venv/bin/pytest tests/test_board_steps_console.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-status-time-and-the-board-time-say-mez-in-winter-and-mes",
+   "phase": "ux1128",
+   "name": "the status time and the board time say mez in winter and mesz in summer",
+   "run": ".venv/bin/pytest tests/test_portal_german_zone.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-owner-page-lists-what-runs-now-with-start-eta-and-overdu",
+   "phase": "con1128",
+   "name": "the owner page lists what runs now with start eta and overdue",
+   "run": ".venv/bin/pytest tests/test_owner_page_running_ended.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-owner-page-lists-every-end-that-is-not-ok-and-five-ok-on",
+   "phase": "con1128",
+   "name": "the owner page lists every end that is not ok and five ok ones",
+   "run": ".venv/bin/pytest tests/test_owner_page_running_ended.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-page-names-a-kind-as-awb-owner-status-does",
+   "phase": "con1128",
+   "name": "the page names a kind as awb owner status does",
+   "run": ".venv/bin/pytest tests/test_owner_page_running_ended.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-every-field-of-the-owner-state-is-read-by-the-page-or-named-",
+   "phase": "con1128",
+   "name": "every field of the owner state is read by the page or named with a reason",
+   "run": ".venv/bin/pytest tests/test_owner_page_running_ended.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-a-running-transfer-is-in-now-and-the-pending-deploy-names-th",
+   "phase": "con1128",
+   "name": "a running transfer is in now and the pending deploy names the project it waits for",
+   "run": ".venv/bin/pytest tests/test_console_transfer_budget.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-a-stale-transfer-alone-leaves-the-pending-deploy-as-it-was",
+   "phase": "con1128",
+   "name": "a stale transfer alone leaves the pending deploy as it was",
+   "run": ".venv/bin/pytest tests/test_console_transfer_budget.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-runner-tile-says-when-the-build-spends-key-money",
+   "phase": "con1128",
+   "name": "the runner tile says when the build spends key money",
+   "run": ".venv/bin/pytest tests/test_console_transfer_budget.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-contract-and-both-pages-know-the-transfer-and-the-budget",
+   "phase": "con1128",
+   "name": "the contract and both pages know the transfer and the budget detail",
+   "run": ".venv/bin/pytest tests/test_console_transfer_budget.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-rows-of-both-folders-and-the-count-of-an-ask-that-came-b",
+   "phase": "con1128",
+   "name": "the rows of both folders and the count of an ask that came back",
+   "run": ".venv/bin/pytest tests/test_console_desk_asks.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-status-file-and-the-owner-state-carry-the-desk-asks",
+   "phase": "con1128",
+   "name": "the status file and the owner state carry the desk asks",
+   "run": ".venv/bin/pytest tests/test_console_desk_asks.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-a-desk-ask-or-a-count-of-another-shape-is-refused",
+   "phase": "con1128",
+   "name": "a desk ask or a count of another shape is refused",
+   "run": ".venv/bin/pytest tests/test_console_desk_asks.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-page-shows-one-table-of-asks-with-the-kind-and-the-reope",
+   "phase": "con1128",
+   "name": "the page shows one table of asks with the kind and the reopened mark",
+   "run": ".venv/bin/pytest tests/test_console_desk_asks.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-contract-carries-the-desk-asks-and-the-count",
+   "phase": "con1128",
+   "name": "the contract carries the desk asks and the count",
+   "run": ".venv/bin/pytest tests/test_console_desk_asks.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-project-api-and-the-owner-items-name-the-host-awb-start-",
+   "phase": "con1128",
+   "name": "the project api and the owner items name the host awb start prints",
+   "run": ".venv/bin/pytest tests/test_console_app_host_tenant_name.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-tenant-answers-carry-the-name-and-the-old-alias",
+   "phase": "con1128",
+   "name": "the tenant answers carry the name and the old alias",
+   "run": ".venv/bin/pytest tests/test_console_app_host_tenant_name.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-service-answers-with-the-names",
+   "phase": "con1128",
+   "name": "the service answers with the names",
+   "run": ".venv/bin/pytest tests/test_console_app_host_tenant_name.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-both-pages-show-the-name-with-the-old-alias",
+   "phase": "con1128",
+   "name": "both pages show the name with the old alias",
+   "run": ".venv/bin/pytest tests/test_console_app_host_tenant_name.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-intake-rows-carry-the-first-five-lines-of-the-redo-list",
+   "phase": "con1128",
+   "name": "the intake rows carry the first five lines of the redo list",
+   "run": ".venv/bin/pytest tests/test_console_imports_career.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-imports-of-another-shape-are-refused",
+   "phase": "con1128",
+   "name": "imports of another shape are refused",
+   "run": ".venv/bin/pytest tests/test_console_imports_career.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-career-feed-of-the-week-its-records-and-late-after-satur",
+   "phase": "con1128",
+   "name": "the career feed of the week its records and late after saturday noon",
+   "run": ".venv/bin/pytest tests/test_console_imports_career.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-status-and-the-owner-state-carry-the-career-feed",
+   "phase": "con1128",
+   "name": "the status and the owner state carry the career feed",
+   "run": ".venv/bin/pytest tests/test_console_imports_career.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-page-prints-the-imports-under-the-customer-and-the-caree",
+   "phase": "con1128",
+   "name": "the page prints the imports under the customer and the career tile",
+   "run": ".venv/bin/pytest tests/test_console_imports_career.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-grants-the-kept-buckets-and-the-open-runs",
+   "phase": "con1128",
+   "name": "the grants the kept buckets and the open runs",
+   "run": ".venv/bin/pytest tests/test_console_grants_runs.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-status-file-and-the-owner-state-carry-them",
+   "phase": "con1128",
+   "name": "the status file and the owner state carry them",
+   "run": ".venv/bin/pytest tests/test_console_grants_runs.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-a-grant-a-kept-bucket-or-a-run-of-another-shape-is-refused",
+   "phase": "con1128",
+   "name": "a grant a kept bucket or a run of another shape is refused",
+   "run": ".venv/bin/pytest tests/test_console_grants_runs.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-summary-for-the-project-pages-is-written-read-and-goes-s",
+   "phase": "con1128",
+   "name": "the summary for the project pages is written read and goes stale",
+   "run": ".venv/bin/pytest tests/test_console_grants_runs.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-contract-carries-the-grants-the-kept-buckets-the-runs-an",
+   "phase": "con1128",
+   "name": "the contract carries the grants the kept buckets the runs and the holds",
+   "run": ".venv/bin/pytest tests/test_console_grants_runs.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-project-page-says-what-blocks-a-close-and-shows-the-open",
+   "phase": "con1128",
+   "name": "the project page says what blocks a close and shows the open run",
+   "run": ".venv/bin/pytest tests/test_console_grants_runs.py",
+   "status": "passing"
+  },
+  {
+   "id": "con1128-the-owner-page-lists-grants-kept-buckets-and-lab-runs",
+   "phase": "con1128",
+   "name": "the owner page lists grants kept buckets and lab runs",
+   "run": ".venv/bin/pytest tests/test_console_grants_runs.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-bucket-grant-keeps-owner-word-alone-and-refuses-an-assistant",
+   "phase": "ux1128",
+   "name": "bucket grant keeps owner word alone and refuses an assistant session",
+   "run": ".venv/bin/pytest tests/test_grant_one_shape.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-help-of-bucket-grant-says-his-own-terminal",
+   "phase": "ux1128",
+   "name": "the help of bucket grant says his own terminal",
+   "run": ".venv/bin/pytest tests/test_grant_one_shape.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-help-of-egress-allow-and-tenant-grant-says-who-runs-it",
+   "phase": "ux1128",
+   "name": "the help of egress allow and tenant grant says who runs it",
+   "run": ".venv/bin/pytest tests/test_grant_one_shape.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-red-check-names-its-id-and-a-command-and-no-path-of-the-ho",
+   "phase": "ux1128",
+   "name": "a red check names its id and a command and no path of the host",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-awb-board-show-prints-the-step-under-each-line",
+   "phase": "ux1128",
+   "name": "awb board show prints the step under each line",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-board-file-for-management-carries-no-step-line",
+   "phase": "ux1128",
+   "name": "the board file for management carries no step line",
+   "run": ".venv/bin/pytest tests/test_status_line_steps.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-board-answer-names-the-step-of-a-red-check-by-its-id-and",
+   "phase": "ux1128",
+   "name": "the board answer names the step of a red check by its id and of missing review records",
+   "run": ".venv/bin/pytest tests/test_board_steps_console.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-handle-is-made-from-the-text-and-reads-code-and-three-digi",
+   "phase": "ux1128",
+   "name": "a handle is made from the text and reads code and three digits",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-two-texts-whose-three-digits-meet-get-five-digits",
+   "phase": "ux1128",
+   "name": "two texts whose three digits meet get five digits",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-list-prints-the-handle-of-each-item-and-the-default-firs",
+   "phase": "ux1128",
+   "name": "the list prints the handle of each item and the default first when it cuts",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-handle-of-his-list-still-names-its-item-after-another-on",
+   "phase": "ux1128",
+   "name": "the handle of his list still names its item after another one was settled",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-handle-whose-item-was-settled-or-rewritten-is-refused",
+   "phase": "ux1128",
+   "name": "a handle whose item was settled or rewritten is refused",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-an-item-answered-before-is-refused-a-second-answer",
+   "phase": "ux1128",
+   "name": "an item answered before is refused a second answer",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-answer-line-prints-the-start-of-the-item",
+   "phase": "ux1128",
+   "name": "the answer line prints the start of the item",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-two-lines-with-the-same-text-share-a-handle-and-get-one-answ",
+   "phase": "ux1128",
+   "name": "two lines with the same text share a handle and get one answer",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-parked-or-closed-project-takes-no-answer",
+   "phase": "ux1128",
+   "name": "a parked or closed project takes no answer",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-default-answers-several-items-with-one-note-each-by-their-te",
+   "phase": "ux1128",
+   "name": "default answers several items with one note each by their text handles",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-word-answers-one-item-with-his-words-by-its-text-handle",
+   "phase": "ux1128",
+   "name": "word answers one item with his words by its text handle",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-an-answered-item-leaves-his-list-and-the-handles-of-the-othe",
+   "phase": "ux1128",
+   "name": "an answered item leaves his list and the handles of the others stay",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-each-refusal-is-one-line-and-writes-nothing",
+   "phase": "ux1128",
+   "name": "each refusal is one line and writes nothing",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-bad-handle-in-a-batch-writes-no-note",
+   "phase": "ux1128",
+   "name": "a bad handle in a batch writes no note",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-work-user-answers-and-has-no-status",
+   "phase": "ux1128",
+   "name": "the work user answers and has no status",
+   "run": ".venv/bin/pytest tests/test_owner_answer.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-owner-page-prints-german-time-and-the-handle-the-api-giv",
+   "phase": "ux1128",
+   "name": "the owner page prints german time and the handle the api gives",
+   "run": ".venv/bin/pytest tests/test_owner_page_time_and_handles.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-decisions-section-says-how-to-answer-by-a-text-handle",
+   "phase": "ux1128",
+   "name": "the decisions section says how to answer by a text handle",
+   "run": ".venv/bin/pytest tests/test_owner_page_time_and_handles.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-status-file-and-the-api-carry-the-handle-of-the-list",
+   "phase": "ux1128",
+   "name": "the status file and the api carry the handle of the list",
+   "run": ".venv/bin/pytest tests/test_owner_page_time_and_handles.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-egress-allow-without-until-grants-fourteen-days-and-prints-t",
+   "phase": "ux1128",
+   "name": "egress allow without until grants fourteen days and prints the last day",
+   "run": ".venv/bin/pytest tests/test_grant_one_shape.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-egress-allow-with-until-says-nothing-of-a-default-and-keeps-",
+   "phase": "ux1128",
+   "name": "egress allow with until says nothing of a default and keeps the limit of thirty days",
+   "run": ".venv/bin/pytest tests/test_grant_one_shape.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-session-may-names-a-plain-redo-and-nothing-wider",
+   "phase": "ux1128",
+   "name": "session may names a plain redo and nothing wider",
+   "run": ".venv/bin/pytest tests/test_import_redo_session.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-desk-runs-a-redo-and-the-redo-list",
+   "phase": "ux1128",
+   "name": "the desk runs a redo and the redo list",
+   "run": ".venv/bin/pytest tests/test_import_redo_session.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-the-work-user-stays-refused-for-both",
+   "phase": "ux1128",
+   "name": "the work user stays refused for both",
+   "run": ".venv/bin/pytest tests/test_import_redo_session.py",
+   "status": "passing"
+  },
+  {
+   "id": "ux1128-a-redo-with-the-review-or-a-customer-stays-refused-in-a-sess",
+   "phase": "ux1128",
+   "name": "a redo with the review or a customer stays refused in a session",
+   "run": ".venv/bin/pytest tests/test_import_redo_session.py",
+   "status": "passing"
+  },
+  {
+   "id": "SS-1",
+   "phase": "T",
+   "name": "suite speed: the suite unit holds the host's pytest lock, a session's flock waits; tests never use the host's",
+   "run": ".venv/bin/pytest tests/test_suite_speed.py::test_the_suite_unit_holds_the_hosts_pytest_lock_so_a_sessions_flock_waits",
+   "status": "passing"
+  },
+  {
+   "id": "SS-2",
+   "phase": "T",
+   "name": "suite speed: a pytest lock held past PYTEST_LOCK_WAIT lets the suite run without it",
+   "run": ".venv/bin/pytest tests/test_suite_speed.py::test_a_lock_held_too_long_lets_the_suite_run_without_it_and_no_lock_runs_at_once",
+   "status": "passing"
+  },
+  {
+   "id": "SS-3",
+   "phase": "T",
+   "name": "suite speed: the wall-clock tests of several files go into one alone run, a pool file stays whole",
+   "run": ".venv/bin/pytest tests/test_suite_speed.py::test_the_wallclock_tests_of_several_files_go_into_one_alone_run_and_a_pool_file_stays_whole",
+   "status": "passing"
+  },
+  {
+   "id": "SS-4",
+   "phase": "T",
+   "name": "suite speed: the one alone run of two wall-clock files reports every case in the junit",
+   "run": ".venv/bin/pytest tests/test_suite_speed.py::test_two_files_with_wallclock_tests_report_every_case_in_the_one_junit",
+   "status": "passing"
+  },
+  {
+   "id": "SS-5",
+   "phase": "T",
+   "name": "suite speed: the warm pass fills the bytecode prefix and never writes the tree",
+   "run": ".venv/bin/pytest tests/test_suite_speed.py::test_the_warm_pass_fills_the_prefix_and_never_writes_the_tree",
+   "status": "passing"
+  },
+  {
+   "id": "SS-6",
+   "phase": "T",
+   "name": "suite speed: a call to a loopback host skips the throttle interval, a caller with its own clock keeps it",
+   "run": ".venv/bin/pytest tests/test_suite_speed.py::test_a_call_to_a_loopback_host_does_not_sleep_the_interval_and_still_stamps",
+   "status": "passing"
+  },
+  {
+   "id": "wl-the-harmless-module-is-no-dimension-and-every-case-names-its-class",
+   "phase": "wipe-learn",
+   "name": "the harmless module is no dimension and every case names its class",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-every-class-of-the-module-has-a-harmless-case-and-a-guard-or-is-a-word-list",
+   "phase": "wipe-learn",
+   "name": "every class of the module has a harmless case and a guard or is a word list",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-harmless-case-keeps-its-text-and-a-guard-case-wipes-its-value",
+   "phase": "wipe-learn",
+   "name": "a harmless case keeps its text and a guard case wipes its value",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-number-after-the-label-of-another-kind-of-number-is-no-phone-number",
+   "phase": "wipe-learn",
+   "name": "a number after the label of another kind of number is no phone number",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-phone-word-near-the-number-or-no-label-keeps-it-a-phone-number",
+   "phase": "wipe-learn",
+   "name": "a phone word near the number or no label keeps it a phone number",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-an-international-or-bracketed-number-stays-a-phone-number-after-any-label",
+   "phase": "wipe-learn",
+   "name": "an international or bracketed number stays a phone number after any label",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-table-column-under-a-number-header-holds-no-phone-number-and-a-phone-column-does",
+   "phase": "wipe-learn",
+   "name": "a table column under a number header holds no phone number and a phone column does",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-placeholder-of-a-sanitised-copy-in-the-next-cell-is-no-phone-word",
+   "phase": "wipe-learn",
+   "name": "a placeholder of a sanitised copy in the next cell is no phone word",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-the-phone-word-reads-tel-at-a-word-start-only",
+   "phase": "wipe-learn",
+   "name": "the phone word reads tel at a word start only",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-compound-of-known-german-parts-is-a-noun",
+   "phase": "wipe-learn",
+   "name": "a compound of known german parts is a noun",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-compound-shaped-surname-or-place-is-no-noun",
+   "phase": "wipe-learn",
+   "name": "a compound shaped surname or place is no noun",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-noun-ending-alone-proves-nothing",
+   "phase": "wipe-learn",
+   "name": "a noun ending alone proves nothing",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-place-name-opener-never-opens-a-compound",
+   "phase": "wipe-learn",
+   "name": "a place name opener never opens a compound",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-part-of-the-section-compound-parts-is-no-known-word-alone",
+   "phase": "wipe-learn",
+   "name": "a part of the section compound parts is no known word alone",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-noun-value-needs-a-noun-by-shape-and-no-first-name-or-unknown-word",
+   "phase": "wipe-learn",
+   "name": "a noun value needs a noun by shape and no first name or unknown word",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-german-nouns-in-name-slots-stay-and-a-name-in-the-same-slot-is-wiped",
+   "phase": "wipe-learn",
+   "name": "german nouns in name slots stay and a name in the same slot is wiped",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-strong-rule-is-not-judged-by-the-shape-of-the-word",
+   "phase": "wipe-learn",
+   "name": "a strong rule is not judged by the shape of the word",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-spared-candidate-is-remembered-with-its-reason-and-without-its-value",
+   "phase": "wipe-learn",
+   "name": "a spared candidate is remembered with its reason and without its value",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-public-product-words-are-technical-terms-and-no-names",
+   "phase": "wipe-learn",
+   "name": "public product words are technical terms and no names",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-russian-department-words-in-the-genitive-are-known-words",
+   "phase": "wipe-learn",
+   "name": "russian department words in the genitive are known words",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-no-word-of-the-german-and-russian-lists-is-a-first-name-of-the-list",
+   "phase": "wipe-learn",
+   "name": "no word of the german and russian lists is a first name of the list",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-a-phone-word-after-the-number-counts-only-when-no-number-of-its-own-follows-it",
+   "phase": "wipe-learn",
+   "name": "a phone word after the number counts only when no number of its own follows it",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-the-public-report-says-why-each-code-and-token-stands-in-the-copies",
+   "phase": "wipe-learn",
+   "name": "the public report says why each code and token stands in the copies",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-the-public-report-counts-what-the-checks-kept-as-written-per-reason",
+   "phase": "wipe-learn",
+   "name": "the public report counts what the checks kept as written per reason",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-the-private-report-carries-the-kept-counts-too",
+   "phase": "wipe-learn",
+   "name": "the private report carries the kept counts too",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-a-run-with-nothing-replaced-and-nothing-kept-has-neither-section",
+   "phase": "wipe-learn",
+   "name": "a run with nothing replaced and nothing kept has neither section",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-a-decision-row-carries-the-token-the-reason-and-the-count-and-never-the-value",
+   "phase": "wipe-learn",
+   "name": "a decision row carries the token the reason and the count and never the value",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-the-public-report-lists-at-most-the-limit-of-rows-and-says-how-many-more",
+   "phase": "wipe-learn",
+   "name": "the public report lists at most the limit of rows and says how many more",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-the-kept-rows-join-the-spared-candidates-and-the-kept-numbers",
+   "phase": "wipe-learn",
+   "name": "the kept rows join the spared candidates and the kept numbers",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-the-count-of-kept-numbers-names-no-number",
+   "phase": "wipe-learn",
+   "name": "the count of kept numbers names no number",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wld-awb-import-prints-what-was-kept-as-written-per-reason-and-no-value",
+   "phase": "wipe-learn",
+   "name": "awb import prints what was kept as written per reason and no value",
+   "run": ".venv/bin/pytest tests/test_import_decisions.py",
+   "status": "passing"
+  },
+  {
+   "id": "wl-expected-lists-the-harmless-module-with-every-case-clean",
+   "phase": "wipe-learn",
+   "name": "expected lists the harmless module with every case clean",
+   "run": ".venv/bin/pytest tests/test_wipe_harmless.py",
+   "status": "passing"
+  },
+  {
+   "id": "SQLB-j5sy-2-1128",
+   "phase": "lab",
+   "name": "j5sy-2: the image pinned by a tag mcr serves and checked by its image id, a failed pull puts its own output scrubbed into the result, the recipe waits with GET never HEAD",
+   "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py -k \"pinned_by_a_tag or failed_image_pull or never_head\"",
+   "status": "passing"
   }
  ],
- "total_tests": 4538,
+ "total_tests": 4738,
  "checked": "2026-11-22"
 }

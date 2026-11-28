@@ -403,6 +403,9 @@ P_QUERY = {"code": "tcp-k2wd", "kind": "query", "customer": "none", "state": "ac
            "status": {"summary": "The prices of the three storage classes are fetched.",
                       "next": "Compare the retrieval fees.", "updated": "2026-10-03T16:40:12.511204+00:00",
                       "behind": 0, "redacted": False}}
+P_HOLDS = {"bucket_grants": [{"tenant": "tcp-10491", "bucket": "lab-images"}], "kept_buckets": ["awb-lab-kept-one"],
+           "lab_run": {"id": "run-20261128-071500-ab2c", "tenant": "tcp-10491", "started": "2026-11-28T07:15:00Z",
+                       "last_call": "2026-11-28T09:00:00Z", "calls": 12, "live_creates": 2, "kept": 1}}
 P_LAB = {"code": "tcp-m3fx", "kind": "lab", "customer": "none", "state": "active", "created": "2026-09-30",
          "goal": "Test a virtual firewall appliance on a test tenant", "goal_redacted": False,
          "open_items": 5, "live_resources": 3, "updated": "2026-10-02T11:05:47.902114+00:00",
@@ -443,6 +446,7 @@ P_BOARD = {"source": "AWB project register", "generated_at": "2026-10-06T12:00:0
                     deliverables={"status": "available", "counts": {"valid": 3, "stale": 1}},
                     board_redacted=False)],
            "build": "build: B-001 done 11:40, B-002 asked; live eb928d2, main 1a2b3c4, 1 not deployed",
+           "steps": [{"about": "tcp-q7m4", "who": "project session", "what": "awb review status"}],
            "platform": {"events": [
                {"type": "incident", "status": "analysing", "impact": 2, "start": "2026-10-06T09:40:00Z", "end": None,
                 "regions": ["EU-DE"], "title": "Degraded access to the object store", "id": 412},
@@ -510,7 +514,8 @@ COST = {
 INVENTORY = {
     "cost": COST,
     "tenants": [{
-        "alias": "test-1", "regions": ["eu-de"], "domain_digits": "00000001", "domain_status": "available",
+        "alias": "test-1", "name": "test-1", "old_alias": None, "regions": ["eu-de"], "domain_digits": "00000001",
+        "domain_status": "available",
         "scope": "accessible", "scope_label": "All resources visible to the connected account",
         "ownership_verified": False, "collected_at": "2026-10-04T09:25:03+00:00",
         "coverage": [{"region": "eu-de", "kind": "ecs", "status": "complete", "count": 1},
@@ -564,7 +569,10 @@ OWNER_ASKS = [
     {"code": "tcp-q7m4", "file": "2026-11-16-tcp-q7m4-1.md", "title": "the import stops at a file of 30 MB",
      "withheld": None, "created": "2026-11-16T08:02:11Z", "blocks": True},
     {"code": "tcp-k2wd", "file": "2026-11-17-tcp-k2wd-2.md", "title": None, "withheld": "name",
-     "created": "2026-11-17T14:40:00Z", "blocks": False}]
+     "created": "2026-11-17T14:40:00Z", "blocks": False, "reopened": 2}]
+OWNER_DESK_ASKS = [
+    {"code": "tcp-q7m4", "file": "2026-11-18-tcp-q7m4-1.md", "title": "a DNS record for the lab host",
+     "withheld": None, "created": "2026-11-18T09:15:00Z", "blocks": False}]
 OWNER_QUEUE = {"rows": [
     {"id": "Q-0025", "who": "development", "project": None, "what": "dev asks and queue on the owner page",
      "next": "review the page", "withheld": None, "created": "2026-11-19T10:00:00Z",
@@ -578,11 +586,28 @@ OWNER_RUNNING = [
      "eta": "2026-11-20T12:00:00Z", "overdue": False},
     {"kind": "vault", "id": "vault", "project": None, "since": "2026-11-20T09:20:00Z", "eta": None,
      "overdue": False}]
+OWNER_WINLAB_SENT = {
+    "readable": True,
+    "rows": [{"machine": "lab-1", "project": "tcp-q7m4", "commands": 57, "puts": 3, "bytes": 43014144,
+              "unread": 41943040, "refused": 1, "last": "2026-11-28T18:02:11Z"}],
+    "refused": [{"time": "2026-11-28T17:40:03Z", "machine": "lab-1", "project": "tcp-q7m4", "op": "put_chunk",
+                 "classes": "name", "what": "file"}],
+    "rules": [{"machine": "lab-1", "state": "on", "at": "2026-11-28T17:00:00Z"},
+              {"machine": "lab-2", "state": "missing", "at": "2026-11-28T09:12:40Z"}]}
 OWNER_ENDED = [
     {"kind": "job", "id": "awb-refresh-weekly", "project": None, "start": "2026-11-20T06:00:00Z",
      "end": "2026-11-20T06:41:00Z", "outcome": "red"},
     {"kind": "labrun", "id": "run-20261120-071500-ab2c", "project": "tcp-q7m4", "start": "2026-11-20T07:15:00Z",
      "end": "2026-11-20T08:02:00Z", "outcome": "ok"}]
+OWNER_GRANTS = {
+    "readable": True,
+    "bucket": [{"tenant": "tcp-10491", "bucket": "lab-images", "project": "tcp-q7m4", "day": "2026-11-27",
+                "word": "yes, the image bucket goes to this project", "withheld": None}],
+    "egress": [{"host": "docs.example.org", "project": "tcp-k2wd", "until": "2026-12-05", "active": True,
+                "why": None, "withheld": "name"}]}
+OWNER_KEPT = [{"project": "tcp-q7m4", "tenant": "tcp-10491", "region": "eu-de", "bucket": "awb-lab-kept-one",
+               "run": "run-20261120-071500-ab2c", "date": "2026-11-20"}]
+OWNER_LAB_RUNS = [dict(P_HOLDS["lab_run"], project="tcp-m3fx")]
 EVENT_KINDS = ("task", "check", "deploy", "lab", "ask", "labrun", "job", "vault", "keys", "login", "budget",
                 "transfer")
 EVENT_KINDS_TEXT = ("task, check, deploy, lab (a lab window), ask (a dev ask), labrun (awb lab run), job (a run of "
@@ -612,6 +637,15 @@ HEALTH_ANSWER = {
          "note": "window as opened"},
         {"kind": "deploy", "id": "2222222", "state": "pending", "start": None, "end": None,
          "note": "2 commits on main, live 1111111"}]}
+HEALTH_HELD = {
+    "generated_at": "2026-11-20T09:30:00Z",
+    "health": [dict(t, state="warn", detail="on the API key until 12:30 MEZ") if t["id"] == "runner" else t
+               for t in HEALTH_ANSWER["health"]],
+    "now": [
+        {"kind": "transfer", "id": "lab-1@4242", "state": "running", "start": "2026-11-20T09:05:00Z", "end": None,
+         "note": "holds the deploy"},
+        {"kind": "deploy", "id": "2222222", "state": "pending", "start": None, "end": None,
+         "note": "2 commits on main, live 1111111; waits for the transfer of tcp-q7m4"}]}
 
 
 def _schemas() -> dict:
@@ -677,10 +711,32 @@ def _schemas() -> dict:
                        "updates them after every step that changes the status; its stop hook holds a reply while "
                        "commits are newer than STATE.md."),
         "ProjectApp": obj({
-            "host": string("The work_host SSH alias of the work user in paths.conf."),
+            "host": string("The SSH alias of the work user in paths.conf: work_ssh_host, else work_host (the host "
+                           "awb start prints)."),
             "folder": string("The verified project folder under projects in paths.conf."),
         }, description="Absent without a configured destination. Project access restrictions also cover app."),
-        "ProjectSummary": obj(dict(summary, app=ref("ProjectApp")), required=list(summary),
+        "ProjectLabRun": obj({
+            "id": string("The run of awb lab run.", pattern=r"^run-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$"),
+            "tenant": string("The tenant alias of the run."),
+            "started": string(format="date-time"),
+            "last_call": string("The last change of the run record (every call rewrites it); null when not "
+                                "readable.", nullable=True),
+            "calls": integer("The calls of the run so far."),
+            "live_creates": integer("What an end of the run would still delete."),
+            "kept": integer("The kept buckets of the project."),
+        }, description="The open lab run of a project: codes, counts and times only."),
+        "ProjectHolds": obj({
+            "bucket_grants": array(obj({"tenant": string(), "bucket": string()}),
+                                   "The bucket grants of the owner the project holds, at most 20. awb close "
+                                   "refuses while one is left: awb tenant bucket-revoke TENANT BUCKET."),
+            "kept_buckets": array(string(), "The buckets awb lab run end --keep left, at most 20. awb close refuses "
+                                            "while one is left: awb lab kept drop NAME."),
+            "lab_run": {**ref("ProjectLabRun"), "nullable": True},
+        }, description="What blocks a close of the project and its open lab run, from the summary the owner's "
+                       "timer writes every minute (<shared>/owner-waits/holds.json). Absent when the summary is "
+                       "missing or older than three hours: not measured."),
+        "ProjectSummary": obj(dict(summary, app=ref("ProjectApp"), holds=ref("ProjectHolds")),
+                              required=list(summary),
                               description="One project of the list."),
         "ProjectList": obj({
             "source": string(enum=["AWB project register"]),
@@ -706,6 +762,7 @@ def _schemas() -> dict:
         }, required=["status", "items"]),
         "ProjectDetail": obj(dict(summary, **{
             "app": ref("ProjectApp"),
+            "holds": ref("ProjectHolds"),
             "waiting": ref("WaitingItems"),
             "documents": obj({name: ref("ProjectDocument")
                               for name in ("SCOPE.md", "STATE.md", "OPEN.md", "RESOURCES.md")}),
@@ -816,6 +873,12 @@ def _schemas() -> dict:
             }), "Parked projects (awb projects park) by code: their OPEN.md items are in no count."),
             "build": string("The build line of the self-build from <shared>/build/state.tsv: the tasks, live, main and "
                             "how many are not deployed. Ids, state words, short hashes and times only."),
+            "steps": array(obj({
+                "about": string("`build` for the build line, else the project code whose deliverables the step is for."),
+                "who": string("Whose step it is.", enum=["development", "desk", "project session", "your terminal"]),
+                "what": string("The command of the step: ids and fixed words, never a path of the host."),
+            }), "Whose step a line of the board is and its command: a red check of the build line (awb build wait C-NNN), the deliverables "
+                "of a project without a review record. Empty when no line needs a step."),
             "platform": ref("BoardPlatform"),
         }, required=["source", "generated_at", "summary", "projects", "build", "platform"],
             description="The status of every active project for management, codes only."),
@@ -911,7 +974,11 @@ def _schemas() -> dict:
                       description="Counted over complete listings only; null when a listing of that kind is "
                                   "incomplete."),
         "Tenant": obj({
-            "alias": string("The tenant alias, for example test-1."),
+            "alias": string("The tenant alias as the tenant register holds it, for example test-1."),
+            "name": string("The name of the tenant as the commands take it: tcp-NNNNN for an alias test-NNNNN "
+                           "(its old name, taken until 2026-12-27), else the alias."),
+            "old_alias": string("The alias when the register still holds the old name test-NNNNN; null "
+                                "otherwise.", nullable=True),
             "regions": array(string()),
             "domain_name": string("The IAM domain name of the account; null when it cannot be read. Only in "
                                   "GET /api/owner/tenants on the owner host (RT-17).", nullable=True),
@@ -927,6 +994,12 @@ def _schemas() -> dict:
             "errors": {**array(string()), "x-awb-texts": ["The full IAM domain name is unavailable."]},
             "counts": ref("Counts"),
             "status": string(enum=["complete", "partial"]),
+            "shared": array(obj({"bucket": string("A shared lab bucket of the tenant, for example awb-sqlserver-lab."),
+                                 "role": string("The key role of the key service for it (a name, never a key)."),
+                                 "user": string("The IAM user whose key the role holds."),
+                                 "use": string("What the bucket is for.")}, required=["bucket", "role", "user", "use"]),
+                            "The shared lab buckets the tenant carries (the SQL Server tests of awb tenant "
+                            "sqlserver); empty without one."),
         }, required=["alias", "regions", "domain_status", "scope", "scope_label",
                      "ownership_verified", "collected_at", "coverage", "resources", "errors", "counts", "status"]),
         "TenantInventory": obj({
@@ -1099,12 +1172,103 @@ def _schemas() -> dict:
                                               "file yet)."),
             "dev_asks": array(ref("OwnerDevAsk"), "The open dev asks (Q-0025), oldest first, at most 200; empty "
                                                   "for a status file without them."),
+            "desk_asks": array(ref("OwnerDevAsk"), "The open asks to the desk (awb desk ask: data movement, "
+                                                   "permissions, web lookups), oldest first, at most 200; empty "
+                                                   "for a status file without them."),
             "queue": ref("OwnerQueue"),
             "running": array(ref("OwnerRunning"), "What runs now (Q-0014), oldest first, at most 200; empty for a "
                                                   "status file without it."),
             "ended": array(ref("OwnerEnded"), "What ended in the last 24 hours (Q-0014 phase 2), oldest first, at "
                                               "most 200; empty for a status file without it."),
+            "career_feed": ref("OwnerCareerFeed"),
+            "grants": ref("OwnerGrants"),
+            "kept": array(ref("OwnerKept"), "The buckets awb lab run end --keep left, by project and bucket, at "
+                                            "most 200; empty for a status file without them."),
+            "lab_runs": array(ref("OwnerLabRun"), "The open lab runs, oldest first, at most 200; empty for a "
+                                                  "status file without them."),
+            "winlab_sent": ref("OwnerWinlabSent"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
+        "OwnerGrants": obj({
+            "readable": boolean("false when a grants file is there and cannot be read: the lists may be "
+                                "incomplete and are never to be taken for no grant."),
+            "bucket": array(obj({
+                "tenant": string("The tenant alias."),
+                "bucket": string("The bucket the owner granted."),
+                "project": string("The project that holds the grant."),
+                "day": string("The day of his word, YYYY-MM-DD."),
+                "word": string("His word after the name check; null when withheld.", nullable=True, maxLength=200),
+                "withheld": string("The classes that withheld his word or unavailable; null when shown.",
+                                   nullable=True),
+            }), "The bucket grants of awb tenant bucket-grants, by tenant and bucket, at most 200."),
+            "egress": array(obj({
+                "host": string("The host the grant opens."),
+                "project": string("The project the grant was given for."),
+                "until": string("The last day, YYYY-MM-DD."),
+                "active": boolean("false once the last day has passed."),
+                "why": string("The reason after the name check; null when withheld.", nullable=True, maxLength=200),
+                "withheld": string("The classes that withheld the reason or unavailable; null when shown.",
+                                   nullable=True),
+            }), "The egress grants of awb egress allow --list, by last day, at most 200."),
+        }, description="The grants the owner gave (console gap 6); read only, a revoke stays a command."),
+        "OwnerKept": obj({
+            "project": string("The project the bucket was kept for."),
+            "tenant": string("The tenant alias."),
+            "region": string(nullable=True),
+            "bucket": string("The kept bucket; awb lab kept drop NAME removes it."),
+            "run": string("The lab run that kept it.", nullable=True),
+            "date": string("The day it was kept, YYYY-MM-DD.", nullable=True),
+        }),
+        "OwnerLabRun": obj({
+            "project": string("The project of the run."),
+            "id": string("The run of awb lab run.", pattern=r"^run-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$"),
+            "tenant": string("The tenant alias of the run."),
+            "started": string(format="date-time"),
+            "last_call": string("The last change of the run record (every call rewrites it); null when not "
+                                "readable.", nullable=True),
+            "calls": integer("The calls of the run so far."),
+            "live_creates": integer("What an end of the run would still delete."),
+            "kept": integer("The kept buckets of the project."),
+        }, description="An open lab run (console gap 9): codes, counts and times only."),
+        "OwnerCareerFeed": obj({
+            "date": string("The day of the newest cv-evidence-DATE.md of <shared>/career-feed/; null when there is "
+                           "none.", nullable=True),
+            "records": integer("Its records (the headings of the file, a count only); null when not readable.",
+                               nullable=True),
+            "late": boolean("true when this week has no feed and Saturday 12:00 German time has passed."),
+        }, description="The weekly feed of awb career feed (B-115); no date and not late for a status file "
+                       "without it."),
+        "OwnerWinlabSent": obj({
+            "readable": boolean("false when the lab broker did not answer the owner's timer."),
+            "rows": array(obj({
+                "machine": string("The lab machine."),
+                "project": string("The project code of the window."),
+                "commands": integer("Commands sent (run and start)."),
+                "puts": integer("Puts begun."),
+                "bytes": integer("Bytes of all chunks sent."),
+                "unread": integer("Bytes of them the exit check did not read: a binary put or what lies after "
+                                  "8 MiB."),
+                "refused": integer("Calls the exit check refused."),
+                "last": string("The time of the last line.", format="date-time"),
+            }), "One row per machine and project of the last 7 days."),
+            "refused": array(obj({
+                "time": string("When it was refused.", format="date-time"),
+                "machine": string("The lab machine."),
+                "project": string("The project code."),
+                "op": string(enum=["run", "put_chunk", "get_chunk", "stat"]),
+                "classes": string("The classes found: name, secret, private-key, token; never the text."),
+                "what": string(enum=["command", "file", "path"]),
+            }), "The last 20 refusals of the exit check, newest first."),
+            "rules": array(obj({
+                "machine": string("The lab machine."),
+                "state": string("on: the block rule that takes the internet from the lab account is there and "
+                                "untouched since setup.ps1. missing: setup.ps1 with the rule never ran there. "
+                                "changed: off, wrong or touched after setup; the next open is refused. unknown: "
+                                "never read.", enum=["on", "missing", "changed", "unknown"]),
+                "at": string("When awb winlab open or close last read it.", nullable=True),
+            }), "The egress rule of every lab machine (F5 variant C1), by name."),
+        }, description="What went out to the lab machines (the exit check of WinLab, F5), as the lab broker "
+                       "recorded it: numbers, machine names, project codes, class words and times only, never a "
+                       "text, a path or a hash. Empty for a status file without it."),
         "OwnerRunning": obj({
             "kind": string(EVENT_KINDS_TEXT, enum=list(EVENT_KINDS)),
             "id": string(EVENT_ID_TEXT, pattern=r"^[A-Za-z0-9][A-Za-z0-9._@/-]{0,79}$"),
@@ -1155,7 +1319,15 @@ def _schemas() -> dict:
             "customer": ref("CustomerCode"),
             "waiting": integer("Candidates that wait for awb register review.", nullable=True),
             "time": string("The time of the last report.", nullable=True),
-        }),
+            "imports": array(obj({
+                "n": integer("The number of awb import CODE --redo-list: 1 is the newest.", minimum=1),
+                "stamp": string("The stamp awb import CODE --redo STAMP takes.",
+                                pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}$"),
+                "files": integer("The files of the import that wrote copies."),
+                "folder": boolean("true for a folder import."),
+            }), "The newest imports of the customer that wrote copies, at most 5; absent when there is none.",
+                maxItems=5),
+        }, required=["customer", "waiting", "time"]),
         "PublishRequest": obj({
             "run_id": string("The run the owner page offers: the newest PASS run.", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"),
             "code": string("A six-digit code of the owner's authenticator app, of the current 30-second step.",
@@ -1184,19 +1356,25 @@ def _schemas() -> dict:
             "text": string("The short owner-status text after the name check.", maxLength=110),
             "has_default": boolean("A nonempty Default: on the full checked item, even beyond the short text."),
             "app": string("The checked UX18 app line from paths.conf, or a fixed unavailable/withheld line."),
-        }, closed=True),
+            "handle": string("The handle of `awb owner answer`: the four signs of the project code and digits from "
+                             "the hash of the item text. It belongs to the text, not to the place of the item.",
+                             pattern=r"^[a-z0-9]{4}-([1-9][0-9]{2}|[1-9][0-9]{4})$"),
+        }, required=["code", "item", "text", "has_default", "app"], closed=True),
         "OwnerItems": obj({"items": array(ref("OwnerItem"), "Project decisions in owner status order and limits."),
                            "written": string(format="date-time"), "stale": boolean()}),
         "OwnerDevAsk": obj({
             "code": ref("ProjectCode"),
-            "file": string("The file of the ask in <shared>/notices/dev/.",
+            "file": string("The file of the ask in <shared>/notices/dev/ (dev_asks) or <shared>/notices/desk/ "
+                           "(desk_asks).",
                            pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-%s-[1-9][0-9]{0,3}\.md$" % codes.PROJECT),
             "title": string("The title after the name check; null when withheld.", nullable=True, maxLength=120),
             "withheld": string("The classes that withheld the title or unavailable; null when shown.",
                                nullable=True),
             "created": string(format="date-time"),
-            "blocks": boolean("The project is blocked until development answers."),
-        }),
+            "blocks": boolean("The project is blocked until development or the desk answers."),
+            "reopened": integer("How often the ask came back after a close (awb dev reopen); absent when never.",
+                                minimum=1, maximum=999),
+        }, required=["code", "file", "title", "withheld", "created", "blocks"]),
         "OwnerQueueRow": obj({
             "id": string("The row id of awb queue.", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,39}$"),
             "who": string("owner, desk, development or session:CODE."),
@@ -1219,22 +1397,30 @@ def _schemas() -> dict:
             "label": string("The label of the tile."),
             "state": string(enum=["ok", "warn", "bad", "unknown"]),
             "value": string("A fixed word with an id, a short hash or a number."),
-            "detail": string("One more fixed line or null.", nullable=True),
+            "detail": string("One more fixed line or null. The runner tile says \"on the API key until HH:MM MEZ\" "
+                             "(warn) or \"key cap reached until ...\" (bad) while the build budget is switched.",
+                             nullable=True),
         }),
         "NowItem": obj({
-            "kind": string(enum=["task", "check", "lab", "deploy"]),
-            "id": string("A task or check id, a project code (lab) or a short hash (deploy)."),
+            "kind": string("task, check, lab (a lab window), deploy or transfer (a winlab get or put of the last 6 "
+                           "hours with no end, which holds a deploy while its process lives).",
+                           enum=["task", "check", "lab", "deploy", "transfer"]),
+            "id": string("A task or check id, a project code (lab), a short hash (deploy) or the lab machine and "
+                         "process id of a transfer (lab-1@4242)."),
             "state": string("The state word: running, queued, hung, held, asked, answered, widened, green (a task "
-                            "or check), open or ends soon (lab), the journal state or pending (deploy)."),
+                            "or check), open or ends soon (lab), the journal state or pending (deploy), running or "
+                            "stale (transfer: stale when its process is gone)."),
             "start": string("When it started, UTC; null when not known or not meant.", nullable=True,
                             format="date-time"),
             "end": string("When it ends, UTC; a lab window only.", nullable=True, format="date-time"),
-            "note": string("One fixed line or null.", nullable=True),
+            "note": string("One fixed line or null. A pending deploy names the project whose running transfer it "
+                           "waits for.", nullable=True),
         }),
         "Health": obj({
             "generated_at": string(format="date-time"),
             "health": array(ref("HealthTile"), "The six tiles in a fixed order."),
-            "now": array(ref("NowItem"), "Running first, then by start; the lab windows by end; the deploys last."),
+            "now": array(ref("NowItem"), "Running first, then by start; the lab windows by end; the transfers; the "
+                                         "deploys last."),
         }, description="The health strip and the Now block of both console pages (Q-0026)."),
         "ChatTurn": obj({
             "id": ref("RequestId"),
@@ -1441,7 +1627,7 @@ def _project_paths() -> dict:
             "get": operation("listProjects", "projects", "The registered projects that are not deleted.", {
                 "200": answer("The list.", ref("ProjectList"), {"three-projects": {
                     "source": "AWB project register", "fetched_at": "2026-10-04T09:30:00.120034+00:00",
-                    "projects": [P_QUERY, P_LAB, P_CUSTOMER]}}),
+                    "projects": [P_QUERY, dict(P_LAB, holds=P_HOLDS), P_CUSTOMER]}}),
                 "503": read_failed,
             }),
             "post": operation("createProject", "projects", "Create a project.", {
@@ -1645,7 +1831,7 @@ def _reference_paths() -> dict:
         },
         "/api/health": {
             "get": operation("getHealth", "reference", "The health strip and what runs now.", {
-                "200": answer("The tiles and the items.", ref("Health"), {"sample": HEALTH_ANSWER}),
+                "200": answer("The tiles and the items.", ref("Health"), {"sample": HEALTH_ANSWER, "a transfer holds the deploy, the build on the API key": HEALTH_HELD}),
                 "404": gateway("A reader whose login is limited to some projects.", "Not found."),
                 "503": refusal("The answer could not be built.",
                                "The health of the Workbench could not be read. Try again shortly."),
@@ -1918,7 +2104,10 @@ def _owner_paths() -> dict:
                 "page": {"size": 210345, "time": "2026-10-06T15:02:11Z", "backup_time": "2026-10-06T15:02:11Z",
                          "backups": 4},
                 "csrf": "1791892800.<hmac>", "shared_password_active": False,
-                "dev_asks": OWNER_ASKS, "queue": OWNER_QUEUE, "running": OWNER_RUNNING, "ended": OWNER_ENDED},
+                "dev_asks": OWNER_ASKS, "desk_asks": OWNER_DESK_ASKS, "queue": OWNER_QUEUE,
+                "career_feed": {"date": "2026-11-20", "records": 41, "late": False},
+                "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
+                "winlab_sent": OWNER_WINLAB_SENT},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -1926,7 +2115,8 @@ def _owner_paths() -> dict:
             "through the name check; a text with a finding is withheld with its class. Read only: closing an ask "
             "and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items "
             "of the events file, a lock of the vault or the key service and a lapsed login of the build user "
-            "among them as items that run until they are gone.")},
+            "among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the "
+            "commands and puts to the lab machines and the last refusals of its exit check (awb winlab).")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [
                 {"id": "ui-20261008-001", "state": "completed", "finished": "2026-10-08T11:20:04+00:00",
@@ -1955,8 +2145,12 @@ def _owner_paths() -> dict:
                            "file name and no other text of the queue crosses.")},
         "/api/owner/intake": {"get": owner_op(
             "listOwnerIntake", "Per customer code the candidates that wait for a review.", "OwnerIntake",
-            {"customers": [{"customer": "CUST-Q7M4", "waiting": 3, "time": "2026-10-08T09:12:40Z"}]},
-            "From <vault>/intake-counts.json through the status file; no report is opened to count.")},
+            {"customers": [{"customer": "CUST-Q7M4", "waiting": 3, "time": "2026-10-08T09:12:40Z", "imports": [
+                {"n": 1, "stamp": "2026-11-27-101500", "files": 3, "folder": True},
+                {"n": 2, "stamp": "2026-11-20-083000", "files": 1, "folder": False}]}]},
+            "From <vault>/intake-counts.json through the status file; no report is opened to count. imports: the "
+            "owner's timer lists the private reports of the customer that wrote copies, as awb import CODE "
+            "--redo-list does.")},
         "/api/owner/items": {"get": owner_op(
             "listOwnerItems", "The project decisions shown on the owner page.", "OwnerItems",
             {"items": [{"code": "tcp-q7m4", "item": 0, "text": "owner: review ecs-1.",
