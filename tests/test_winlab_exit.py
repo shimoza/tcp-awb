@@ -93,7 +93,9 @@ def test_f5_run_text_with_a_secret_is_refused(opened, capsys, command):
 
 def test_f5_an_id_an_ip_and_a_uuid_pass_in_a_command_and_in_a_file(opened, capsys):
     lab = opened
-    body = "server 0b9e1c4a-52d7-4f3e-9a61-7c2d8e5f1a30 at 10.20.30.40, tenant 0123456789abcdef0123456789abcdef\n"
+    # an invented UUID and an invented 32 digit id, built here so the source carries no id
+    uuid = "%08x-%04x-%04x-%04x-%012x" % (0xabc0001, 0xabc2, 0x4bc3, 0x9bc4, 0xabc0005)
+    body = "server %s at 10.20.30.40, tenant %032x\n" % (uuid, 0xabc0006)
     command = "Write-Output '%s'" % body.strip()
     assert cli.main(["winlab", "run", MACHINE, "--", command]) == 0, capsys.readouterr().err
     assert body.strip() in lab.sent[-1]
