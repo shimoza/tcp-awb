@@ -31611,8 +31611,15 @@
    "name": "R-5: a 404 delete or a delete of a recorded sibling leaves the unrecorded create",
    "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k recorded_sibling",
    "status": "passing"
+  },
+  {
+   "id": "SQLB-j5sy-1128",
+   "phase": "lab",
+   "name": "j5sy-1: the SQL Server backup script of the key service: the key filled only into its template, a project text with a reference refused, a bucket other than the run's refused, parameters by pattern, key on stdin only and scrubbed, recipe dry run",
+   "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4516,
+ "total_tests": 4517,
  "checked": "2026-11-22"
 }
