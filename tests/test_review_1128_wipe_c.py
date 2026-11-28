@@ -281,3 +281,51 @@ def test_a_first_name_after_a_slash_is_wiped():
 
 def test_a_pair_of_words_with_a_slash_stays():
     assert _collect("Bitte die Min/Max-Werte und Min/Max prüfen, dann QwenVL-Max und Ein/Aus.\n") == [[]]
+
+
+# --------------------------------------------------------------------------- R-1 to R-4: the second review
+
+
+@pytest.mark.parametrize("line", [
+    "D:\\Share\\data %s\\%s:(OI)(CI)(M)\n",
+    "Mitglieder:\n%s\\%s\n",
+    "%s\\%s;finance;2024-01-03\n",
+    "Access : %s\\%s Allow FullControl\n",
+    "Geaendert von %s\\%s am 03.01.\n",
+    "%s\\%s hat das Ticket eroeffnet.\n",
+])
+def test_r1_a_windows_account_with_no_login_word_on_its_line_is_still_wiped(line):
+    """R-1 of the review of the fixes (C-39 turned round): DOMAIN\\login is an account by default; only a SQL
+    Server instance, a built-in identity or a tech term stays (test_a_sql_instance_name_and_an_app_pool_stay)."""
+    out = _wipe(line % (fx.LOGIN_DOMAIN, fx.LOGIN_SHORT))
+    assert fx.LOGIN_SHORT not in out, out
+
+
+@pytest.mark.parametrize("src", [
+    "SELECT * FROM t WHERE pfad = 'C:\\' AND kontakt = %s;\n",
+    "SET @p = 'D:\\Backup\\' + @name;\nINSERT INTO k VALUES (1, %s);\n",
+    "SELECT 'a\\\\' AS x, %s;\n",
+    "SELECT * FROM t WHERE p LIKE '%%\\' ESCAPE '\\' AND k = %s;\n",
+    "INSERT INTO t VALUES (1, 'it\\'s ok', %s);\n",
+])
+def test_r2_a_tsql_string_that_ends_with_a_backslash_closes_and_the_next_string_is_wiped(home, src):
+    value = "'Kontakt: Herr %s prueft das Angebot'" % PERSON
+    out, _ = _run(home, "r2.sql", (src % value).encode("utf-8"))
+    assert out is not None and SURNAME not in out
+    assert "'Kontakt: Herr [person 1] prueft das Angebot'" in out
+
+
+def test_r3_public_organisations_of_a_code_host_with_a_hyphen_stay():
+    text = ("Siehe https://github.com/opentelekomcloud-docs/elastic-cloud-server und "
+            "github.com/argoproj-labs/argocd-image-updater und https://github.com/fluxcd-community/helm-charts.git.\n")
+    assert _wipe(text) == text
+    out = _wipe("Wir legen den Code unter github.com/%s-docs/infra ab.\n" % fx.CODE_HOST_ACCOUNT)
+    assert fx.CODE_HOST_ACCOUNT not in out, "an unknown account stays a name with any suffix"
+
+
+def test_r4_a_metric_pair_and_a_path_keep_the_word_after_the_slash():
+    first = fx.MEETING_FIRSTS
+    assert _collect("CPU avg/Max pro Tag, Latenz p95/Max, siehe images/%s und src/%s/main.py.\n"
+                    % (first[3], first[7])) == [[]]
+    assert _collect("Werte min/Max und cpu/Max, siehe https://example.org/blog/%s heute.\n" % first[4]) == [[]]
+    assert _collect("Bitte bis morgen an support/%s schicken.\n" % fx.HOST_FIRST) == [[fx.HOST_FIRST]]

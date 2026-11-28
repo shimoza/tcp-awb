@@ -31401,8 +31401,36 @@
    "name": "C-40: a lone first name after a slash (support/NAME) is wiped; a pair of words with a slash (Min/Max) stays",
    "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'after_a_slash or pair_of_words'",
    "status": "passing"
+  },
+  {
+   "id": "WIPE-R1-1128",
+   "phase": "import",
+   "name": "R-1: a Windows account with no login word on its line (icacls, member list, CSV row, Get-Acl, prose) is wiped again; SQL Server instances and app pools stay",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k r1_",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-R2-1128",
+   "phase": "import",
+   "name": "R-2: a T-SQL string that ends with a backslash closes, the next string of the line is wiped; MySQL \\' stays an escape",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k r2_",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-R3-1128",
+   "phase": "import",
+   "name": "R-3: hyphenated public organisations of a code host stay in their URLs; an unknown account with a suffix is still wiped",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k r3_",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-R4-1128",
+   "phase": "import",
+   "name": "R-4: a metric pair (avg/Max, p95/Max) and a path (images/NAME, src/NAME/main.py) keep the word after the slash; support/NAME is still wiped",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k r4_",
+   "status": "passing"
   }
  ],
- "total_tests": 4486,
+ "total_tests": 4490,
  "checked": "2026-11-22"
 }

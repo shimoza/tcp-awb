@@ -91,13 +91,16 @@ def _strong_name(rule: str, value: str) -> bool:
     """A value a rule reads from its place, not from its shape, which the filter of technical words (an acronym, a
     hyphen compound) does not override (C-18): a word after a title (Frau ZRBL) always; a login (ssh NAME-ops@host)
     and the account of a code host (github.com/NAME-dev) when one of its pieces of four letters or more is a word
-    no list knows. A service login of known words (backup-agent, svc-backup, ec2-user) stays."""
+    no list knows. A service login of known words (backup-agent, svc-backup, ec2-user) and a public organisation of
+    the tech terms with a known suffix (opentelekomcloud-docs, argoproj-labs: R-3) stay; an unknown account stays a
+    name with any suffix."""
     if rule in _TITLE_RULES:
         return True
     if rule not in _PLACE_RULES:
         return False
+    pieces = re.findall(r"[^\W\d_]+", value)
     return any(len(p) >= _UNKNOWN_PART_MIN and not _known_word(p) and not _dictionary_word(p)
-               for p in re.findall(r"[^\W\d_]+", value))
+               for p in pieces)
 
 
 @dataclass(frozen=True)

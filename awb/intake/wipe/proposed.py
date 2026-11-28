@@ -13,6 +13,7 @@ from awb.intake.wipe.basic import (_ABBREVIATIONS, _COMPANY_RE, _FORM_ALT, _FUNC
                                    _SPACED_RE, _STOP_SINGLES, _TOKEN_RE, _WORD_RE, _company_candidates,
                                    _initial_candidates, _inverted_candidates, _label_candidates, _particle_candidates,
                                    _run_candidates, _spaced_candidates, _title_candidates)
+from awb.intake.wipe.lexicon import _ORG_WORDS
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_FUNCTION,
                                      _LEGAL_WORDS, _MONTHS_DAYS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _ROLE_WORDS,
                                      _SECTION_WORDS, _SOURCE_PLATFORM_WORDS, _STANDARD_WORDS, _TITLE_WORDS, _UNIT_WORDS,
@@ -1334,6 +1335,18 @@ def _two_line_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
+def _sent_to_after_slash(text: str, m: re.Match, glued: re.Match, word: str) -> bool:
+    """support/NAME, team/NAME: a first name after a slash that is the name of a person (C-40). Only when the piece
+    before the slash is one lower-case team or role word (support, team, helpdesk, vertrieb ...) after a blank, nothing of a path goes on after the name (a
+    slash, a dot or a hyphen) and the name is no word of the lists (Max, Iris). A metric pair (avg/Max, p95/Max) and
+    a path (src/NAME/main.py, images/NAME) keep the slash as glue (R-4)."""
+    before = glued.group(1)
+    start = m.start() - len(glued.group(0))
+    return (glued.group(2) == "/" and before.islower() and before in _ORG_WORDS
+            and (start == 0 or text[start - 1] in " \t\n") and text[m.end():m.end() + 1] not in ("/", ".", "-")
+            and not _known_word(word) and not _dictionary_word(word))
+
+
 def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """A first name of the list standing alone in prose (Markus hat die Firewall gebaut), capitalised, not a word
     of the public corpus and not written in lower case elsewhere in the text."""
@@ -1346,8 +1359,8 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
         if w.casefold() in _UNIT_WORDS or w.casefold() in _ABBREVIATIONS or text[m.end():m.end() + 1] == ".":
             continue   # Max. Bandbreite is an abbreviation
         glued = re.search(r"([^\W_]+)([-_/.])$", text[max(0, m.start() - 40):m.start()])
-        if glued and glued.group(2) == "/" and not glued.group(1)[:1].isupper():
-            glued = None   # support/NAME, an/NAME: a name sent to (C-40); Min/Max is a pair of words
+        if glued and _sent_to_after_slash(text, m, glued, w):
+            glued = None   # support/NAME: a name sent to (C-40)
         if glued and glued.group(1).casefold() not in _FIRST_NAMES or text[m.end():m.end() + 1] == "_":
             continue   # QwenVL-Max, Max_concurrency: a piece of a product name or an identifier (B-117)
         prev =re.search(r"([^\W\d_][\w'’-]*)[ \t]+$", text[max(0, m.start() - 40):m.start()])
@@ -1463,11 +1476,9 @@ _OPTION_LOGIN_RE = re.compile(r"(?:(?<=\s)|^)(?:-u|-U|--user(?:name)?|--login|--
 _DOMAIN_LOGIN_RE = re.compile(r"(?<![\w\\])[A-Z][A-Z0-9-]{1,14}\\(?P<v>[A-Za-z][\w.-]{2,})")
 _HOME_LOGIN_RE = re.compile(r"(?i)(?:(?<![\w/])/home/|(?<![\w/])/Users/|[A-Z]:\\Users\\)(?P<v>[A-Za-z][\w.-]{2,})")
 _HOME_SKIP = frozenset(("public", "default", "all users", "shared", "admin", "administrator", "guest"))
-_LOGIN_CONTEXT_RE = re.compile(r"(?i)(?<![\w-])(?:log[io]n|login[- ]?name|user(?:name)?|benutzer(?:name)?|konto|"
-                               r"kennung|account|runas|anmelden|angemeldet|signed[ \t]+in|grant|owner|member|"
-                               r"for[ \t]+windows|from[ \t]+windows|password|passwort|-u|/user)(?![\w-])")
-"""A word of a line that makes DOMAIN\\name a Windows account; without one it may be a SQL Server instance
-(SQLSRV01\\SQLEXPRESS) or a folder (C-39)."""
+_INSTANCE_CONTEXT_RE = re.compile(r"(?i)(?<![\w-])(?:server|data[ \t]+source|instance|instanz|connect[ \t]+to|"
+                                  r"verbinden[ \t]+mit|sqlcmd|-S)(?![\w-])")
+"""A word of a line that makes HOST\\name a SQL Server instance, not a Windows account (C-39, R-1)."""
 _NOT_A_DOMAIN = frozenset(("apppool", "nt authority", "nt service", "builtin", "iis apppool"))
 """The prefixes of Windows built-in identities: IIS APPPOOL\\DefaultAppPool and NT SERVICE\\MSSQLSERVER name no person."""
 
@@ -1479,22 +1490,21 @@ def _builtin_identity(text: str, m: re.Match) -> bool:
     return domain.casefold() in _NOT_A_DOMAIN or bool(re.search(r"(?i)(?<![\w-])(?:IIS|NT)[ \t]+$", head))
 
 
-def _windows_account(text: str, m: re.Match) -> bool:
-    """DOMAIN\\name is the account of a person only in login context (C-39): a T-SQL login in brackets
-    ([DOMAIN\\name]) or a login word on its line (CREATE LOGIN, runas, Benutzer, user ...). Without one it may be a
-    SQL Server instance (SQLSRV01\\SQLEXPRESS) or a share."""
-    line_start = text.rfind("\n", 0, m.start()) + 1
-    head = text[line_start:m.start()]
-    if head.endswith("["):
+def _sql_instance(text: str, m: re.Match, value: str) -> bool:
+    """HOST\\name that names no person (C-39, R-1): a value in capitals and digits only (SQLSRV01\\SALESDB) or an
+    instance word on its line (Server=, Data Source=, sqlcmd -S, Instance, Connect to). A word of the tech terms
+    (SQLEXPRESS, DefaultAppPool) is a known word and no login anyway. Any other DOMAIN\\login is an account, also
+    with no login word on its line (an icacls line, a member list, a CSV row)."""
+    if re.fullmatch(r"[A-Z0-9_$-]+", value):
         return True
+    line_start = text.rfind("\n", 0, m.start()) + 1
     line_end = text.find("\n", m.end())
-    line = head + text[m.start():len(text) if line_end < 0 else line_end]
-    return bool(_LOGIN_CONTEXT_RE.search(line))
+    return bool(_INSTANCE_CONTEXT_RE.search(text[line_start:len(text) if line_end < 0 else line_end]))
 
 
 def _login_shape_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """The logins of customer persons (ask 2026-11-27-tcp-j5sy): first.last or first_last with a first name of the list
-    and an unknown surname; a Windows account (DOMAIN\\login, in login context: C-39) and a Windows or Mac profile folder (the folder of the
+    and an unknown surname; a Windows account (DOMAIN\\login, no SQL Server instance: C-39) and a Windows or Mac profile folder (the folder of the
     user under Users) when it is no system user and no known word; the value of a login option (sudo -u, psql -U, --user,
     runas /user:) and of a server home folder only when it starts with a first name of the list, so a
     service user (sudo -u appsvc) stays. Read inside a code span too; a call or an attribute of code (felix.items(),
@@ -1519,7 +1529,7 @@ def _login_shape_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
                 len(pieces) >= 2 and pieces[0] in _FIRST_NAMES)
             # a service user of a server (sudo -u appsvc, its home folder) is no person: an option and a server home
             # folder take a first name of the list only; a Windows account and a Windows profile folder name a person
-            personal = (rx is _DOMAIN_LOGIN_RE and _windows_account(text, m)) or (
+            personal = (rx is _DOMAIN_LOGIN_RE and not _sql_instance(text, m, v)) or (
                 rx is _HOME_LOGIN_RE and "/home/" not in m.group(0).lower())
             if not person and not (personal and _login_value(v.casefold()) is not None):
                 continue

@@ -518,7 +518,12 @@ _SCAN = {
 _OUTSIDE_ESCAPE = {"sh": "\\", "ps": "`"}
 """The escape character of a shell outside a string: the character after it is no quote (echo \\"start\\", `"),
 so it never opens a literal that would flip literal and code for the rest of the file (C-01)."""
-_SQL_QUOTE_END_RE = re.compile(r"[ \t]*(?:[,);]|\r?\n|\Z)")
+
+
+def _odd_quotes_after(text: str, j: int, q: str) -> bool:
+    """An odd number of `q` from text[j] to the end of its line."""
+    end = text.find("\n", j)
+    return text.count(q, j, len(text) if end < 0 else end) % 2 == 1
 
 
 def _quote_end(text: str, i: int, escape: str, doubled: bool) -> int:
@@ -527,9 +532,10 @@ def _quote_end(text: str, i: int, escape: str, doubled: bool) -> int:
     while j < n:
         ch = text[j]
         if escape == "sql":
-            # MySQL writes \' inside a string (C-01); a path that ends with a backslash ('C:\') ends its string
-            # when a comma, a bracket, a semicolon or the line end follows the quote
-            if ch == "\\" and text[j + 1:j + 2] == q and not _SQL_QUOTE_END_RE.match(text, j + 2):
+            # MySQL writes \' inside a string (C-01), T-SQL has no backslash escape ('C:\' ends its string):
+            # \' is an escape only when an odd number of quotes follows it up to the line end, so the string still
+            # closes there ('it\'s ok', 'x' has three; 'C:\' AND k = 'x' has two, 'D:\Backup\' + @n none: R-2)
+            if ch == "\\" and text[j + 1:j + 2] == q and _odd_quotes_after(text, j + 2, q):
                 j += 2
                 continue
         elif escape and ch == escape and j + 1 < n:

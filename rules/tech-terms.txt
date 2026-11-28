@@ -615,3 +615,6 @@ SQLAgent
 DefaultAppPool
 IIS APPPOOL
 ApplicationPoolIdentity
+opentelekomcloud
+argoproj
+fluxcd
