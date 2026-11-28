@@ -137,7 +137,9 @@ customer data out of the model as far as it can:
   sentence or of a here-document body passes, and text is refused only when it names a place inside a refused one;
   the files a search names stay paths. A loop
   `for f in ch1/en.md ch2/de.md; do sed -n 1,5p "$f"; done` passes when its body passes for one path; a list item
-  that is a variable, a substitution, an absolute or home path or has a `..` is refused. The Workflow tool
+  that is a variable or a substitution is refused when the body hands a computed word to a program that may read a
+  path (a counter loop or an echo loop passes), an absolute item outside /tmp and /var/tmp, a home path and a `..`
+  are refused. The Workflow tool
   runs only the Workbench's own `review.js`, `request-check.js` and `final-check.js` of the installed code, by
   their scriptPath.
 - Knowledge base first (task KF): when a prompt starts a new task (the first prompt of a session, a prompt after

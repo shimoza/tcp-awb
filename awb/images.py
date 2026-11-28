@@ -357,7 +357,7 @@ def _land_in_project(folder_: Path, file_id: str, ready: list[tuple[int, str, by
     fds = [root]
     try:
         gid = os.fstat(root).st_gid
-        fds.append(_open_folder(fds[-1], "input"))
+        fds.append(_open_folder(fds[-1], "input", gid))     # C-43: a new input/ is the project group's too
         fds.append(_open_folder(fds[-1], "%s-img" % file_id, gid))
         written = []
         for _, name, data in ready:

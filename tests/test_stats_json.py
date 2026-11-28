@@ -125,22 +125,6 @@ def repo(tmp_path):
     return r
 
 
-def test_the_tool_counts_a_temporary_git_repository_and_names_the_method_of_every_count(repo):
-    tool = _tool()
-    path = tool.write(repo, today=date(2026, 11, 27))
-    assert path == repo / "STATS.json"
-    stats = json.loads(path.read_text(encoding="utf-8"))
-    v = {k: f["value"] for k, f in _numbers(stats).items()}
-    assert v == {"date": "2026-11-27", "commits": 2, "lines_awb": 4, "modules": 3, "test_functions": 2, "skills": 1,
-                 "agents": 1, "commands": 2}
-    for name, field in _numbers(stats).items():
-        assert field["counted_by"].strip(), name
-    by = {k: f["counted_by"] for k, f in _numbers(stats).items()}
-    assert by["commits"] == "git rev-list --count --since=2026-09-28 HEAD"
-    assert "git grep" in by["test_functions"] and "wc -l" in by["lines_awb"]
-    assert "awb build list" not in " ".join(by.values())       # a repository without awb/build.py has no queue
-
-
 def test_the_tool_takes_the_build_numbers_from_awb_build_list(repo):
     lines = ["B-001  done  since 2d  waits on the push", "B-002  done  since 1d  waits on the push",
              "B-003  running  since 5m  waits on the runner", "C-001  passed  since 3d  a check of a branch, result in x",

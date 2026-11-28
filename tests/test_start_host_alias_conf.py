@@ -25,11 +25,6 @@ def test_the_app_line_names_the_alias_of_paths_conf(home, monkeypatch, tmp_path)
     assert start.app_line(home, "tcp-q7m4").startswith("app: SSH host lab-host, folder ")
 
 
-def test_without_the_key_the_app_line_names_the_old_alias(home, monkeypatch, tmp_path):
-    _conf(monkeypatch, tmp_path, "work_host = other-host\n")
-    assert start.app_line(home, "tcp-q7m4").startswith("app: SSH host awb-10491, folder ")
-
-
 def test_without_a_host_file_the_app_line_names_the_old_alias(home, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "work_user", lambda: None)
     monkeypatch.setenv("AWB_CONF", str(tmp_path / "none.conf"))

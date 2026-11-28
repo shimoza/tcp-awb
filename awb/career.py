@@ -426,11 +426,12 @@ _PRICING_TAGS = frozenset(("pricing", "ms-licensing"))
 _HANDOVER_RE = re.compile(r"(?i)\b(?:playbooks?|hand-?overs?|handed over)\b")
 _NOT_NEUTRAL = frozenset((
     "successful", "successfully", "great", "excellent", "significant", "significantly", "robust", "seamless",
-    "seamlessly", "innovative", "strong", "powerful", "comprehensive", "complex", "major", "key", "important",
-    "unique", "best", "huge", "massive", "efficient", "efficiently", "modern", "advanced", "outstanding",
+    "seamlessly", "innovative", "powerful", "comprehensive", "important",
+    "unique", "huge", "massive", "efficient", "efficiently", "modern", "advanced", "outstanding",
     "remarkable", "impressive", "amazing", "incredible", "awesome", "revolutionary", "cutting-edge", "world-class",
     "state-of-the-art", "effortless", "effortlessly", "perfect", "ideal", "unparalleled", "unmatched"))
-"""Words of praise a cv-line leaves out: the draft states, it does not rate."""
+"""Words of praise a cv-line leaves out: the draft states, it does not rate. C-42: no word that is also a noun or a
+term of the domain ("key", "best", "complex", "major", "strong") is on the list."""
 _IPV4_RE = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
 _HOST_RE = re.compile(r"(?i)(?<![\w.@/-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,24})(?![\w-])")
 _FILE_SUFFIXES = frozenset(("md", "py", "json", "jsonl", "txt", "csv", "tsv", "pdf", "docx", "xlsx", "pptx", "html",
@@ -758,10 +759,21 @@ def _load_state(p: config.Paths) -> dict:
     state = _read_json(feed_state_file(p))
     if state is None:
         state = _read_json(old_feed_state_file(p)) or {}
-    return {"day": state["day"] if isinstance(state.get("day"), str) else "",
-            "ids": dict(state["ids"]) if isinstance(state.get("ids"), dict) else {},
-            "records": dict(state["records"]) if isinstance(state.get("records"), dict) else {},
-            "next": max(state["next"], 1) if type(state.get("next")) is int else 1}
+    out = {"day": state["day"] if isinstance(state.get("day"), str) else "",
+           "ids": dict(state["ids"]) if isinstance(state.get("ids"), dict) else {},
+           "records": dict(state["records"]) if isinstance(state.get("records"), dict) else {},
+           "next": max(state["next"], 1) if type(state.get("next")) is int else 1}
+    if isinstance(state.get("base_day"), str) and isinstance(state.get("base_records"), dict):
+        out["base_day"], out["base_records"] = state["base_day"], dict(state["base_records"])
+    return out
+
+
+def _base(state: dict, day: str) -> tuple[str, dict]:
+    """C-20: the feed a run compares against, the last one of an earlier day: a second run of the same day compares
+    with what the first run of the day compared with, so the day's change list is written again, not "no change"."""
+    if state["day"] == day and "base_day" in state:
+        return state["base_day"], state["base_records"]
+    return state["day"], dict(state["records"])
 
 
 def compare(records: list[Record], state: dict) -> list[str]:
@@ -857,11 +869,17 @@ def feed(p: config.Paths | None = None, since=None, out=None, day=None, repo: Pa
     p = p or config.paths()
     run = ledger.parse_date(day) if day is not None else today()
     since_d = ledger.parse_date(since) if since is not None else None
-    records = ledger_records(p, since_d, run)
+    # C-20: the whole ledger is always counted, so a count never shrinks for `--since`; it only limits what is shown
+    records = ledger_records(p, None, run)
+    if since_d is not None:
+        records = [r for r in records if date.fromisoformat(r.changed_on) >= since_d]
     records += [r for r in (dataset_record(p, run), repository_record(repo, run), queue_record(run, qdir, runs)) if r]
     state = _load_state(p)
-    changes = compare(records, state)
-    text = _feed_text(run, state["day"], changes, records)
+    base_day, base_records = _base(state, run.isoformat())
+    against = dict(state, records=base_records)
+    changes = compare(records, against)
+    state["next"] = against["next"]
+    text = _feed_text(run, base_day, changes, records)
     items = [("the changes", "text", line) for line in text.split("\n## ev-", 1)[0].splitlines() if line.strip()]
     items += [("record %s" % r.id, k, v) for r in records for k, v in r.fields()]
     exit_check(items, ledger.register_path(p))
@@ -869,6 +887,7 @@ def feed(p: config.Paths | None = None, since=None, out=None, day=None, repo: Pa
     if out is None:
         target.parent.mkdir(parents=True, exist_ok=True)
     _write_text(target, text)
+    state["base_day"], state["base_records"] = base_day, base_records
     state["day"] = run.isoformat()
     state["records"].update({r.id: {"status": r.status, "numbers": {n.name: [n.value, n.counted_by]
                                                                     for n in r.numbers}} for r in records})

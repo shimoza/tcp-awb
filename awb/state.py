@@ -30,6 +30,28 @@ _ANY_HEADING_RE = re.compile(r"^(#{1,6})[ \t]")
 _MARK_RE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?pinned:[ \t]*(.*?)[ \t]*$", re.I)
 
 
+_FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+
+
+def _in_fence(lines: list[str]) -> list[bool]:
+    """C-13: per line, True when it is inside a fenced code block or is one of its fence lines; a `# comment` there
+    is no heading and a `pinned:` there is no mark."""
+    out: list[bool] = []
+    fence = ""
+    for line in lines:
+        m = _FENCE_RE.match(line)
+        if fence:
+            out.append(True)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+                fence = ""
+        elif m:
+            out.append(True)
+            fence = m.group(1)
+        else:
+            out.append(False)
+    return out
+
+
 class Refused(Exception):
     """A rotation that cannot be made as asked; the message carries no text of the file."""
 
@@ -38,15 +60,16 @@ def _layers(lines: list[str]) -> list[tuple[int, int, str]]:
     """(first line, end line, date) of every dated layer, in file order. The end is the next heading of the same or
     a higher level, or the end of the text."""
     out = []
+    fenced = _in_fence(lines)
     n = 0
     while n < len(lines):
-        m = _HEADING_RE.match(lines[n])
+        m = None if fenced[n] else _HEADING_RE.match(lines[n])
         if not m:
             n += 1
             continue
         level, end = len(m.group(1)), n + 1
         while end < len(lines):
-            h = _ANY_HEADING_RE.match(lines[end])
+            h = None if fenced[end] else _ANY_HEADING_RE.match(lines[end])
             if h and len(h.group(1)) <= level:
                 break
             end += 1
@@ -60,8 +83,9 @@ def marked(text: str) -> list[str]:
     whose kind is none of status.PIN_KINDS."""
     out: list[str] = []
     bad = 0
-    for line in text.splitlines():
-        m = _MARK_RE.match(line)
+    lines = text.splitlines()
+    for line, fenced in zip(lines, _in_fence(lines)):
+        m = None if fenced else _MARK_RE.match(line)
         if not m:
             continue
         body = m.group(1)
@@ -182,6 +206,11 @@ def main(argv: list[str] | None = None) -> int:
         moved, files = rotate(root, args.keep)
     except Refused as exc:
         print("awb state rotate: %s" % exc, file=sys.stderr)
+        return 1
+    except OSError as exc:
+        # C-13: a history file that cannot be read or written is said as such, not as "not in a project folder"
+        print("awb state rotate: a file of the project cannot be read or written (%s)" % type(exc).__name__,
+              file=sys.stderr)
         return 1
     except Exception:
         print("awb state rotate: not in a project folder", file=sys.stderr)

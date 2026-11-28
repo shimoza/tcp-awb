@@ -502,6 +502,24 @@ def released(p: config.Paths, handles, release: str) -> tuple[list[str], bool]:
     return lines, ok
 
 
+def _asked_at(data: dict) -> datetime:
+    """C-22: when the ask was last put to development: its `reopened_at` after `awb dev reopen`, else `created`."""
+    try:
+        at = datetime.fromisoformat(data["reopened_at"])
+        if at.utcoffset() is not None:
+            return at
+    except (KeyError, TypeError, ValueError):
+        pass
+    return datetime.fromisoformat(data["created"])
+
+
+def _seen_name(path: Path, data: dict) -> str:
+    """C-22: the seen mark of an ask: its file name, with the reopened count after a reopen, so a session that saw it
+    before sees it again."""
+    n = data.get("reopened")
+    return path.name if not isinstance(n, int) or isinstance(n, bool) or n < 1 else "%s.%d" % (path.name, n)
+
+
 def notices(p: config.Paths, cwd: str, session_id: str | None) -> list[str]:
     """An owner session in a repository checkout sees each open ask once, while it is new (NEW_HOURS)."""
     if config.is_work_user() or config.is_build_user() or not isinstance(session_id, str) or not session_id:
@@ -516,7 +534,7 @@ def notices(p: config.Paths, cwd: str, session_id: str | None) -> list[str]:
         return []
     out = []
     cutoff = datetime.now(timezone.utc) - timedelta(hours=NEW_HOURS)
-    asks = [(path, data) for path, data in open_asks(p) if datetime.fromisoformat(data["created"]) >= cutoff]
+    asks = [(path, data) for path, data in open_asks(p) if _asked_at(data) >= cutoff]
     if not asks:
         return out
     # The owner's group may write notices, but not the work user's sessions directory.
@@ -525,7 +543,7 @@ def notices(p: config.Paths, cwd: str, session_id: str | None) -> list[str]:
             with _child_directory(directory, ".seen-" + sid, create=True, private=True) as marks:
                 for path, data in asks:
                     try:
-                        fd = os.open(path.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                        fd = os.open(_seen_name(path, data), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                                      0o600, dir_fd=marks)
                     except FileExistsError:
                         continue
@@ -546,7 +564,7 @@ def status_items(p: config.Paths, view: str) -> list:
                      (data["title"], " [blocks]" if data["blocks"] else "", FOLDER, path.name),
                      WHERE_STEERING, kind="dev") for path, data in asks]
     cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
-    overdue = sorted({data["project"] for _, data in asks if datetime.fromisoformat(data["created"]) < cutoff})
+    overdue = sorted({data["project"] for _, data in asks if _asked_at(data) < cutoff})
     return [Item(code, "development owes %s an answer" % code, "", kind="dev-overdue") for code in overdue]
 
 

@@ -533,9 +533,14 @@ def _failure_reason(root: Path, p: dict[str, Path]) -> str:
                 answer = {}
             if not isinstance(answer, dict):
                 continue
-            parts = [str(answer[k]) for k in ("api_error_status", "result", "subtype")
-                     if answer.get(k) and (k != "subtype" or answer.get("is_error"))]
-            text = "\n".join(parts)
+            # C-41: the message first, the HTTP status on the same line when the message does not carry it
+            said = next((x.strip() for x in str(answer.get("result") or "").splitlines() if x.strip()), "")
+            if not said and answer.get("is_error") and answer.get("subtype"):
+                said = str(answer["subtype"])
+            status = str(answer.get("api_error_status") or "")
+            if status and status not in said:
+                said = "%s (API status %s)" % (said, status) if said else "API status %s" % status
+            text = said
         line = next((x.strip() for x in text.splitlines() if x.strip()), "")
         line = re.sub(r"[\x00-\x1f\x7f]", "", line)[:200]
         if line:
@@ -617,8 +622,11 @@ def _merge(root: Path, name: str, fresh: str | None) -> None:
     if not started or [f for f in conflict if f not in (RESULT, note)]:
         if started:
             _git(root, "merge", "--abort", check=False)
-        raise SideError("the merge of side/%s %s; nothing merged, the side stays"
-                        % (name, "conflicts" if conflict or r.returncode else "failed (git merge)"))
+            why = "conflicts"
+        else:
+            # C-46: no MERGE_HEAD: git refused to start (local changes in a file the side touches), no conflict
+            why = "was refused by git before it started (uncommitted changes? commit or stash them first)"
+        raise SideError("the merge of side/%s %s; nothing merged, the side stays" % (name, why))
     if _git(root, "cat-file", "-e", "HEAD:" + RESULT, check=False).returncode == 0:
         _git(root, "checkout", "HEAD", "--", RESULT)
     else:

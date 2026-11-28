@@ -496,6 +496,11 @@ def parse(text: str, name: str = "card") -> Card:
     facts = () if head["facts"] == "none" else tuple(f.strip() for f in head["facts"].split(","))
     if any(not kb.ID_RE.fullmatch(f) for f in facts):
         raise PatternError("%s: facts must be KB ids" % name)
+    if head["kind"] == "lesson" and not any(k in head for k in (*LESSON_KEYS, "reason")) \
+            and kb._valid_date(head["checked"]):
+        # C-33: a lesson of the form before the range (no sub, grade, until) reads as a gotcha said on its date
+        head.update(sub="gotcha", grade=LESSON_GRADE,
+                    until=(date.fromisoformat(head["checked"]) + timedelta(days=LESSON_DAYS)).isoformat())
     if head["kind"] == "lesson":
         if head.get("sub") not in SUBS or head.get("grade") != LESSON_GRADE \
                 or not kb._valid_date(head.get("until", "")):
