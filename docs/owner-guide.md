@@ -77,6 +77,9 @@ check runs. The switch to ask is refused for a project with a customer or with a
 
 ## Requests to development
 
+A dev ask is for what must be fixed or changed in the Workbench: a tooling bug, a missing shared tool or package, a
+tool permission (settings, hooks, tool guard). Data movement between projects, permissions on data of another project
+and web lookups go to the desk (below); a web lookup that arrives as a dev ask is still taken.
 From a project session, run `awb dev ask "TEXT" [--blocks]`; in a side session (`awb side start`, the worktree
 `.side/NAME`) it writes the ask of the project the worktree belongs to. It writes
 `<shared>/notices/dev/<YYYY-MM-DD>-<code>-<n>.md` with the project code, UTC creation time,
@@ -135,8 +138,9 @@ counts nothing as live. A session checks this itself instead of asking him wheth
 
 ## Requests to the desk
 
-From a project session, run `awb desk ask "TEXT" [--blocks]` for desk work: DNS records, Cloudflare, EIPs between
-projects, tenant steps. It writes `<shared>/notices/desk/<YYYY-MM-DD>-<code>-<n>.md` with the header of a dev ask,
+From a project session, run `awb desk ask "TEXT" [--blocks]` for desk work: data movement between projects,
+permissions on data of another project (a bucket, a grant, a URL), every web lookup (vendor documentation, vendor
+information, any internet research), DNS records, Cloudflare, EIPs between projects, tenant steps. It writes `<shared>/notices/desk/<YYYY-MM-DD>-<code>-<n>.md` with the header of a dev ask,
 under the same rule (written as it is). A desk session (an owner session outside a project and outside a checkout of
 this repository) sees `desk request from tcp-xxxx: TITLE (notices/desk/FILE, awb desk close HANDLE --note TEXT)`
 once per ask per session at its next prompt, while the ask is new. `awb desk list` lists the open asks with their

@@ -872,6 +872,9 @@ The command does not install host settings. The work-user hook settings remain s
 
 ## Requests to development
 
+A dev ask is for what must be fixed or changed in the Workbench: a tooling bug, a missing shared tool or package, a
+tool permission (settings, hooks, tool guard). Data movement between projects, permissions on data of another project
+and web lookups go by `awb desk ask`; a web lookup that arrives as a dev ask is still taken.
 From a project session, run `awb dev ask "TEXT" [--blocks]`. It writes
 `<shared>/notices/dev/<YYYY-MM-DD>-<code>-<n>.md` with the project code, UTC creation time,
 text, command and error. Supply failure details with `--command "COMMAND" --error "ERROR"`;

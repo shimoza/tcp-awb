@@ -31695,8 +31695,29 @@
    "name": "C-48: the reference gets invented numbers for test-NNNNN and tcp-NNNNN",
    "run": ".venv/bin/pytest tests/test_c49_files.py",
    "status": "passing"
+  },
+  {
+   "id": "ask-split-rules",
+   "phase": "asks",
+   "name": "the project rules split dev ask and desk ask and the session says where each item went",
+   "run": ".venv/bin/pytest tests/test_ask_split_rules.py",
+   "status": "passing"
+  },
+  {
+   "id": "ask-split-help",
+   "phase": "asks",
+   "name": "the help of awb dev ask and awb desk ask says the split",
+   "run": ".venv/bin/pytest tests/test_ask_split_rules.py",
+   "status": "passing"
+  },
+  {
+   "id": "ask-split-web-lookup-dev",
+   "phase": "asks",
+   "name": "a web lookup sent by awb dev ask is still taken",
+   "run": ".venv/bin/pytest tests/test_ask_split_rules.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4528,
+ "total_tests": 4531,
  "checked": "2026-11-22"
 }

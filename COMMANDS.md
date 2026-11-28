@@ -874,6 +874,9 @@ The command does not install host settings. The work-user hook settings remain s
 
 ## Requests to development
 
+A dev ask is for what must be fixed or changed in the Workbench: a tooling bug, a missing shared tool or package, a
+tool permission (settings, hooks, tool guard). Data movement between projects, permissions on data of another project
+and web lookups go by `awb desk ask`; a web lookup that arrives as a dev ask is still taken.
 From a project session, run `awb dev ask "TEXT" [--blocks]`. It writes
 `<shared>/notices/dev/<YYYY-MM-DD>-<code>-<n>.md` with the project code, UTC creation time,
 text, command and error. Supply failure details with `--command "COMMAND" --error "ERROR"`;
@@ -1050,7 +1053,7 @@ a note from development into a project: notes/from-dev/<date>-<n>.md, shown once
 
 ### `awb dev ask TEXT [--blocks] [--command COMMAND] [--error ERROR] [--run RUN] [--call N]`
 
-write a request from the current project (no content check, only UTF-8 and control characters)
+write a request from the current project for what must be fixed or changed in the Workbench (a tooling bug, a missing shared tool or package, a tool permission); no content check
 - `TEXT`
 - `--blocks`: mark the request as blocking the project task
 - `--command COMMAND`: the command that failed, recorded without running it
@@ -1077,7 +1080,7 @@ take a closed ask of the current project back to open
 
 ### `awb desk ask TEXT [--blocks]`
 
-write a request for desk work from the current project (no content check, only UTF-8 and control characters)
+write a request for the desk from the current project: data movement between projects, permissions on data of another project, web lookups, DNS, Cloudflare, EIPs and tenant steps; no content check
 - `TEXT`
 - `--blocks`: mark the request as blocking the project task
 
