@@ -1,18 +1,19 @@
 """C-22: a reopened ask is measured from its reopen: it is not overdue at once and an owner session that saw it
-before sees it again."""
+before sees it again. The owner session stands in a checkout stand-in (test_dev_ask._checkout): the runner's fresh
+export has no .git, so the real repository folder is no checkout there."""
 from __future__ import annotations
-
-from pathlib import Path
 
 from awb import cli, config, devask
 from tests.test_close_the_loops import age, asks  # noqa: F401
+from tests.test_dev_ask import _checkout
 
-ROOT = Path(__file__).resolve().parent.parent
+
 RELEASE = "d" * 40
 
 
 def test_a_reopened_ask_is_announced_again_and_is_not_overdue_at_once(asks, monkeypatch, capsys):
     home, pr = asks
+    ROOT = _checkout(home.shared.parent / "owner-side")
     assert cli.main(["dev", "ask", "missing docs filter"]) == 0
     path = sorted((home.shared / "notices/dev").glob("*.md"))[-1]
     monkeypatch.setattr(config, "is_work_user", lambda: False)
