@@ -87,7 +87,7 @@ def check(data: bytes, register_path: Path, what: str = COMMAND) -> None:
         raise ExitRefused(FOUND_LINE % (", ".join(classes), what))
 
 
-def whole_file(name: str, data_fn, size: int, register_path: Path) -> str:
+def check_file(name: str, data_fn, size: int, register_path: Path) -> str:
     """The check of a whole file of `size` bytes before a put: CHECKED, OPAQUE or LARGE. `data_fn(n)` gives its
     first n bytes; a file over the limit is not read, an opaque one only for its first bytes."""
     if size > limit():
