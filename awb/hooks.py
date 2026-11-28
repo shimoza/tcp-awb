@@ -651,7 +651,8 @@ def _rules_notice(data: dict, extra: str | None = None) -> None:
             _emit(EVENTS["prompt"], extra)
         return
     said = "\n".join(t for t in (extra, _rules_text(data), _kb_text(data), _dev_requests(data),
-                               _desk_requests(data), _handover_notice(data), _lessons_notice(data)) if t)
+                               _desk_requests(data), _handover_notice(data), _lessons_notice(data),
+                               _unclear_notice(data)) if t)
     if said:
         _emit(EVENTS["prompt"], said)
 
@@ -1826,6 +1827,19 @@ def _lessons_notice(data: dict) -> str:
         return ""
 
 
+def _unclear_notice(data: dict) -> str:
+    """C-36: a project session is told once of each owner item of its OPEN.md that his list marks unclear."""
+    try:
+        root = project_root(_session_folder(data))
+        if root is None:
+            return ""
+        from awb import ownerwait
+
+        return "\n".join(ownerwait.unclear_notices(config.paths(), root))
+    except Exception:
+        return ""
+
+
 def _project_notes(p: config.Paths, root: Path, sid, shown: str | None = None) -> list[str]:
     """The claim of the project for this session (T-62), an idle project (T-24) and a STATE.md over its size
     (T-22). Never fails the hook. `shown` is the name of the project as the context may show it."""
@@ -2144,6 +2158,16 @@ def _owner_hook(name: str) -> int:
         except Exception:
             print("awb handover: compaction input or state unavailable", file=sys.stderr)
             return ERROR
+    if name == "stop":
+        # C-08: B-099 holds a development session of the owner on a sealed host too (the guarded stop hook is not his)
+        try:
+            raw = sys.stdin.read() if sys.stdin is not None else ""
+            data = json.loads(raw) if raw.strip() else {}
+        except (OSError, ValueError):
+            return OK
+        if not isinstance(data, dict) or data.get("stop_hook_active"):
+            return OK
+        return _dev_next_step(data)
     if name != "session-start":
         return OK
     try:

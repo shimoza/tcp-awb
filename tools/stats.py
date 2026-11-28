@@ -110,6 +110,12 @@ def _build(lines: list[str]) -> dict:
             "branch_checks_refused": _stat(refused, check % "$2 ~ /^red/")}
 
 
+def _bound(since: str) -> str:
+    """C-21: a plain day as midnight UTC. Git reads `--since=2026-09-28` as that day at the time of day of the run,
+    so the same command counted the commits of that day or not by the hour."""
+    return since + "T00:00:00Z" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", since) else since
+
+
 def collect(root: Path = ROOT, *, pytest: bool = False, since: str = SINCE, today: datetime.date | None = None,
             lines: list[str] | None = None, ask_build: bool = True) -> dict:
     """The numbers of the repository at `root`. `lines` are the lines of `awb build list` (None: ask the command,
@@ -118,8 +124,9 @@ def collect(root: Path = ROOT, *, pytest: bool = False, since: str = SINCE, toda
     py = _files(root, "awb/*.py")
     stats: dict = {"repository": "tcp-awb",
                    "date": _stat((today or datetime.date.today()).isoformat(), "date -I"),
-                   "commits": _stat(int(_git(root, "rev-list", "--count", "--since=" + since, "HEAD").strip() or 0),
-                                    "git rev-list --count --since=%s HEAD" % since),
+                   "commits": _stat(int(_git(root, "rev-list", "--count", "--since=" + _bound(since), "HEAD").strip()
+                                        or 0),
+                                    "git rev-list --count --since=%s HEAD" % _bound(since)),
                    "lines_awb": _stat(sum(p.read_bytes().count(b"\n") for p in py),
                                       "git ls-files -z -- 'awb/*.py' | xargs -0 cat | wc -l (lines of the tracked "
                                       "Python files of awb/, comments and blanks included)"),

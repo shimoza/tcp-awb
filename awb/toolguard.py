@@ -865,21 +865,72 @@ def _api_paths(words: list) -> set[int]:
     return out
 
 
+_NO_PATH_PROGRAMS = frozenset(("echo", "printf", "sleep", "seq", "expr", "test", "[", "true", "false", ":", "let"))
+"""C-25: programs whose operands are no paths: a computed loop item handed to them reads no file."""
+
+
+_LOOP_TMP = ("/tmp/", "/var/tmp/")
+"""C-25: the absolute places a loop list may name; every other absolute item, a home path and a `..` stay refused
+(the path checks of a single command let more pass, the loop rule of tcp-bytg-17 is stricter on purpose)."""
+
+
+def _loop_body(words: list, start: int) -> list:
+    """The words of the body of the loop whose `do` is at `start`, up to its own `done` (nested loops counted)."""
+    depth, out = 0, []
+    for w, sep, cmd in words[start + 1:]:
+        if not w.dynamic and w.value == "do":
+            depth += 1
+        elif cmd and not w.dynamic and w.value == "done":
+            if depth == 0:
+                break
+            depth -= 1
+        out.append((w, sep, cmd))
+    return out
+
+
+def _uses_computed_path(body: list) -> bool:
+    """C-25: True when a computed word of the body stands where a path may stand: as the program, or as an operand
+    of a program that is not in _NO_PATH_PROGRAMS. The guard cannot tell which variable a computed word reads, so
+    any computed operand counts as the loop variable."""
+    program = None
+    for w, _, cmd in body:
+        if cmd:
+            if w.dynamic:
+                return True
+            program = os.path.basename(w.value)
+            continue
+        if w.dynamic and program not in _NO_PATH_PROGRAMS:
+            return True
+    return False
+
+
 def _loop_lists(words: list) -> list:
     """The checks of the lists of `for VAR in ITEM...; do ...; done` loops (ask 2026-11-21-tcp-bytg-17). An item the
-    shell computes (a variable, a substitution), an absolute or home path and a `..` are refused as unreadable, so
-    a loop that passes runs over plain relative paths of the project, each checked like a path of a single command.
-    A glob is left to the path checks (the tests of the honest session loop over deliverables/*.md)."""
+    shell computes (a variable, a substitution) is refused as unreadable when the body hands a computed word to a
+    program that may read it as a path (C-25: `for i in $(seq 1 3); do sleep 1; done` and `for id in $IDS; do echo
+    $id; done` pass). A literal item is checked as one path by the path checks; an absolute item passes only under
+    /tmp or /var/tmp (`for f in /tmp/a.log; do wc -l "$f"; done`), a home path and a `..` are refused. A glob is left to the path checks (the tests of the honest session loop over
+    deliverables/*.md)."""
     out: list = []
     for n, (w, _, cmd) in enumerate(words):
         if not cmd or w.dynamic or w.value != "for" or n + 2 >= len(words) or words[n + 2][0].value != "in":
             continue
-        for item, _, at_cmd in words[n + 3:]:
-            if at_cmd or (not item.dynamic and item.value == "do"):
+        computed, do_at = False, None
+        for k, (item, _, at_cmd) in enumerate(words[n + 3:], start=n + 3):
+            if not item.dynamic and item.value == "do":
+                do_at = k
                 break
+            if at_cmd:
+                break
+            if item.dynamic or item.mixed:
+                computed = True
+                continue
             parts = item.value.split("/")
-            if item.dynamic or item.mixed or item.value.startswith(("/", "~")) or ".." in parts:
+            if ".." in parts or item.value.startswith("~") or (
+                    item.value.startswith("/") and not item.value.startswith(_LOOP_TMP)):
                 out.append(UNREADABLE)
+        if computed and (do_at is None or _uses_computed_path(_loop_body(words, do_at))):
+            out.append(UNREADABLE)
     return out
 
 

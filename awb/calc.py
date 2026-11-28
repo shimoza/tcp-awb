@@ -228,6 +228,7 @@ def path_of(project: Path) -> Path:
 def _main_root(project: Path) -> Path:
     from awb import side
 
+    project = Path(os.path.abspath(project))    # C-44: `--project .` has no parent named .side until made absolute
     if project.parent.name == side.SIDE_DIR and side.is_side_worktree(project):
         main = project.parent.parent
         if (main / ".git").is_dir() and not (main / FOLDER).is_symlink():

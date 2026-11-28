@@ -31499,8 +31499,113 @@
    "name": "C-47: the cap is refused before the write, a broken file is said, two grants at once both land",
    "run": ".venv/bin/pytest tests/test_bucket_grant.py -k cap_is_refused",
    "status": "passing"
+  },
+  {
+   "id": "C08-owner-stop-next-step-1128",
+   "phase": "hooks",
+   "name": "C-08: the owner's stop hook on a sealed host holds a development reply that ends on its own next step; stop_hook_active passes",
+   "run": ".venv/bin/pytest tests/test_owner_stop_next_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "C09-owner-items-closed-heading-1128",
+   "phase": "projects",
+   "name": "C-09: a comment in a fenced block and a heading with a negated or inner closed word keep the owner items; a closed word still settles",
+   "run": ".venv/bin/pytest tests/test_owner_items_closed_heading.py",
+   "status": "passing"
+  },
+  {
+   "id": "C13-state-rotate-fence-1128",
+   "phase": "state",
+   "name": "C-13: a comment line in a code block does not end a dated layer; an unwritable history is said as such",
+   "run": ".venv/bin/pytest tests/test_state_rotate_fence.py",
+   "status": "passing"
+  },
+  {
+   "id": "C20-C42-career-feed-same-day-1128",
+   "phase": "career",
+   "name": "C-20 and C-42: a second feed of the same day keeps the changes, --since never shows a count change, the cv-line keeps key as a noun",
+   "run": ".venv/bin/pytest tests/test_career_feed_same_day.py",
+   "status": "passing"
+  },
+  {
+   "id": "C21-stats-commit-bound-1128",
+   "phase": "stats",
+   "name": "C-21: the commit count of tools/stats.py counts from midnight UTC whatever the time of day (one stats test replaced)",
+   "run": ".venv/bin/pytest tests/test_stats_commit_bound.py",
+   "status": "passing"
+  },
+  {
+   "id": "C22-dev-reopen-announced-1128",
+   "phase": "dev",
+   "name": "C-22: a reopened ask is announced again and is not overdue at once",
+   "run": ".venv/bin/pytest tests/test_dev_reopen_announced.py",
+   "status": "passing"
+  },
+  {
+   "id": "C23-C24-C45-lessons-1128",
+   "phase": "lessons",
+   "name": "C-23, C-24, C-45: a failed lessons side keeps its episodes; a grep without a match, an unstage and a dated layer ask nothing; a shorter transcript is read from the start",
+   "run": ".venv/bin/pytest tests/test_lessons_review_1128.py",
+   "status": "passing"
+  },
+  {
+   "id": "C25-guard-loops-no-path-1128",
+   "phase": "guard",
+   "name": "C-25: a counter loop, an echo loop and a loop over /tmp pass; a computed item read as a path and other absolute items stay refused",
+   "run": ".venv/bin/pytest tests/test_guard_loops_no_path.py",
+   "status": "passing"
+  },
+  {
+   "id": "C31-md-images-1128",
+   "phase": "pdf",
+   "name": "C-31: a title or file name with parentheses or blanks is one figure with no stray text; images kept as alt text are counted in one stderr line",
+   "run": ".venv/bin/pytest tests/test_md_images_review_1128.py",
+   "status": "passing"
+  },
+  {
+   "id": "C32-start-work-host-1128",
+   "phase": "start",
+   "name": "C-32: awb start names work_host when work_ssh_host is missing (one alias test replaced)",
+   "run": ".venv/bin/pytest tests/test_start_work_host.py",
+   "status": "passing"
+  },
+  {
+   "id": "C33-lesson-card-old-form-1128",
+   "phase": "kb",
+   "name": "C-33: a lesson card written before sub, grade and until still loads as a gotcha",
+   "run": ".venv/bin/pytest tests/test_lesson_card_old_form.py",
+   "status": "passing"
+  },
+  {
+   "id": "C36-unclear-item-notice-1128",
+   "phase": "owner",
+   "name": "C-36: an unclear owner item reaches its project session once at the next prompt",
+   "run": ".venv/bin/pytest tests/test_unclear_item_notice.py",
+   "status": "passing"
+  },
+  {
+   "id": "C41-C46-side-1128",
+   "phase": "side",
+   "name": "C-41 and C-46: a failed side shows the message with its API status; a merge git refuses for local changes is not called a conflict",
+   "run": ".venv/bin/pytest tests/test_side_review_1128.py",
+   "status": "passing"
+  },
+  {
+   "id": "C43-images-release-input-group-1128",
+   "phase": "images",
+   "name": "C-43: a new input/ of a release takes the group of the project folder",
+   "run": ".venv/bin/pytest tests/test_images_release_input_group.py",
+   "status": "passing"
+  },
+  {
+   "id": "C44-calc-relative-side-1128",
+   "phase": "calc",
+   "name": "C-44: awb calc with a relative project in a side worktree records into the project",
+   "run": ".venv/bin/pytest tests/test_calc_relative_side.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4500,
+ "total_tests": 4515,
  "checked": "2026-11-22"
 }
