@@ -1298,14 +1298,18 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 kept.append(mark_kept(entry, reason))
             run.setdefault("created", []).append(entry)
         if method in ("DELETE", "POST") and (200 <= status < 300 or status == 404):
+            matched = False
             for c in run.get("created", []):
                 if c.get("state") in ("live", "failed") and matches_delete(c, method, service, expanded, query, body):
                     c["state"] = "removed"
-            if method == "DELETE":
+                    matched = True
+            if method == "DELETE" and 200 <= status < 300 and not matched:
                 # C-04: a create answered without a known id key is recorded by its base path only; a delete the
-                # script sends below that path removed it, one record per delete
+                # script sends below that path removed it, one record per delete. R-5: only a 2xx (a 404 proves
+                # nothing), only a delete no recorded entry matched and only in the region of the record
                 gone = next((c for c in run.get("created", []) if c.get("state") == "unrecorded"
                              and (c.get("delete") or {}).get("service") == service
+                             and (c.get("delete") or {}).get("region") == region
                              and _segs(expanded)[:-1] == _segs((c.get("delete") or {}).get("path"))), None)
                 if gone is not None:
                     gone["state"] = "removed"

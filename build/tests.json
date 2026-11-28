@@ -31412,7 +31412,7 @@
   {
    "id": "C04-unrecorded-cleared-1128",
    "phase": "lab",
-   "name": "C-04: an unrecorded create the script deleted itself ends clean; a second end of an unrecorded leftover is taken",
+   "name": "C-04: an unrecorded create the script deleted itself (2xx) ends clean; a second end of an unrecorded leftover is taken (the first C-04 test replaced)",
    "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k unrecorded_create",
    "status": "passing"
   },
@@ -31604,8 +31604,15 @@
    "name": "C-44: awb calc with a relative project in a side worktree records into the project",
    "run": ".venv/bin/pytest tests/test_calc_relative_side.py",
    "status": "passing"
+  },
+  {
+   "id": "R5-unrecorded-404-1128",
+   "phase": "lab",
+   "name": "R-5: a 404 delete or a delete of a recorded sibling leaves the unrecorded create",
+   "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k recorded_sibling",
+   "status": "passing"
   }
  ],
- "total_tests": 4515,
+ "total_tests": 4516,
  "checked": "2026-11-22"
 }
