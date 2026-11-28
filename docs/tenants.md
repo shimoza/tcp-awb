@@ -529,3 +529,11 @@ part once and deletes it. Windows sshd stops passing standard input to powershel
 goes that way. A get still comes back on standard output. A session on a sealed host reads no registry of
 its own, so its window check and the machine of a put or get come from the broker too. Without the broker's socket
 the commands refuse with "no transport".
+
+The broker is also where the exit check of WinLab runs (F5, `awb/winlabexit.py`). A lab laptop has the public
+internet, so what a session sends there leaves the host. The text of every run and every text chunk of a put is
+checked like a public exit (a registered name, a secret, a private key, a token; an id is free) and refused with one
+line that names the class, never the text. A binary put and a put over 8 MiB are not read, a get is never checked.
+The journal of the unit (`journalctl -u awb-winlab`) shows what went out: a line `out` with the length and the
+SHA-256 of each run text, the size, the SHA-256 and `exit=checked`, `opaque` or `large` of each chunk and the SHA-256
+of the whole file at the end of a put. A payload that is encoded or packed is not stopped by this check.
