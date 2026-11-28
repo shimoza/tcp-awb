@@ -26,7 +26,7 @@ get_chunk answers `length` bytes after its line):
     check       the window is open for the caller's project: {"machine": {"name", "end"}}
     windows     the machines whose window is open for the caller's project: {"machines": [name, ...]}
     run         {"text", "timeout"} -> {"exit", "stdout", "stderr"}
-    put_chunk   {"path", "offset", "length"[, "total"]} + bytes -> {"size"}
+    put_chunk   {"path", "offset", "length"} + bytes -> {"size"}
     get_chunk   {"path", "offset", "size"} -> {"length"} + bytes
     stat        {"path", "digest"} -> {"stat": {"size", "mtime"[, "sha256"]} or null}
 
@@ -34,19 +34,6 @@ A refusal answers {"ok": false, "kind": "refused", "error": LINE}; a machine tha
 put at another offset than the size of the file "offset" with the size; a step that failed on the machine "failed".
 awb/winlabsession.py (connect, BrokerTransport) is the client. Every call is one line in the journal: the time, the
 peer uid, the op, the machine, the project and the outcome; never a text, a path or a byte of a file.
-
-The exit check (finding F5, awb/winlabexit.py). A lab machine has the public internet, so what a session sends
-there leaves the host. Before the text of a `run` goes and before a chunk of a `put` goes, the broker runs the check
-of a public exit on it (a registered name, a secret, a private key, a token; an id is free) and refuses with one line
-that names the class, never the text; nothing is sent, and the part of a put that is already on the machine is
-deleted. The check lives here because a session can speak to the socket with a client of its own. A chunk is scanned
-with the last bytes of the chunk before it, so a name on the border is found. Not read: a put whose first chunk is
-opaque by the gate's rule (a binary, an archive, an image) and a put over 8 MiB (`total` of the call, or its
-offset). A `get` is never checked. A register that cannot be read refuses.
-The journal shows what went out, in a line of its own before the outcome line of the call (`... project=CODE out
-...`): for a `run` `chars=` and `sha256=` of its text, for a `put_chunk` `offset=`, `bytes=`, `sha256=` of the chunk
-and `exit=checked|opaque|large`, for the `stat` with digest that ends a put `put-size=` and `put-sha256=` of the
-whole file as the machine holds it. A refused call has both lines too: what was tried and the refusal.
 
 On the machine every op is one ssh connection to the account of the machine (awblab unless `awb winlab add
 --account` named another): powershell.exe reads the script from its standard input (a line with the length of the
@@ -80,7 +67,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from awb import config, winlab, winlabexit, winlabjobs
+from awb import config, winlab, winlabjobs
 from awb.winlab import WinlabError
 
 SOCKET_ENV = "AWB_WINLAB_SOCKET"
@@ -458,7 +445,6 @@ class Broker:
         self.journal = journal or _journal
         self.pinned: dict[str, tuple[tuple, str, str]] = {}
         self.lock = threading.Lock()
-        self.exit = winlabexit.Puts()
         self.stopping = threading.Event()
         self.known_dir: Path | None = None
         self._srv: socket.socket | None = None
@@ -555,7 +541,6 @@ class Broker:
         name = req.get("machine") if isinstance(req, dict) else None
         code = None
         data = b""
-        note = ""
         try:
             if op not in OPS:
                 raise WinlabError("the lab broker takes the ops %s" % ", ".join(OPS))
@@ -584,9 +569,6 @@ class Broker:
                 timeout = req.get("timeout", RUN_TIMEOUT)
                 if type(timeout) not in (int, float) or not 1 <= timeout <= RUN_TIMEOUT_MAX:
                     raise WinlabError("the timeout of a command is 1 to %d seconds" % RUN_TIMEOUT_MAX)
-                raw = text.encode("utf-8", "replace")
-                note = "chars=%d sha256=%s " % (len(text), hashlib.sha256(raw).hexdigest())
-                winlabexit.check(raw, self._register(), winlabexit.COMMAND)
                 exit_code, out, err = transport.run(text, timeout=timeout)
                 answer = {"ok": True, "exit": exit_code, "stdout": out, "stderr": err}
             elif op == "put_chunk":
@@ -596,21 +578,7 @@ class Broker:
                 body = payload() if payload is not None else b""
                 if len(body) != length:
                     raise WinlabError("the chunk ended before its length")
-                total = req.get("total")
-                if total is not None and _count(total, "the size of a put", 1 << 50) < offset + length:
-                    raise WinlabError("the chunk ends after the size of its put")
-                note = "offset=%d bytes=%d sha256=%s " % (offset, length, hashlib.sha256(body).hexdigest())
-                key = (code, name, path.lower())
-                try:
-                    mode, state = self.exit.chunk(key, path, offset, body, total, self._register())
-                except winlabexit.ExitRefused:
-                    self.exit.drop(key)
-                    if offset:
-                        self._drop_part(transport, path)
-                    raise
-                note += "exit=%s " % mode
                 answer = {"ok": True, "size": transport.put_chunk(path, offset, body)}
-                self.exit.keep(key, state)
             elif op == "get_chunk":
                 path = _winpath(req.get("path"))
                 offset = _count(req.get("offset"), "the offset of a chunk", 1 << 50)
@@ -620,18 +588,16 @@ class Broker:
             else:
                 path = _winpath(req.get("path"))
                 answer = {"ok": True, "stat": transport.stat(path, digest=req.get("digest") is True)}
-                if answer["stat"] and "sha256" in answer["stat"] and self.exit.known((code, name, path.lower())):
-                    note = "put-size=%d put-sha256=%s " % (answer["stat"]["size"], answer["stat"]["sha256"].lower())
         except WinlabError as err:
-            return self._answer(uid, op, name, code, {"ok": False, "kind": "refused", "error": str(err)}, note), b""
+            return self._answer(uid, op, name, code, {"ok": False, "kind": "refused", "error": str(err)}), b""
         except Offline as err:
-            return self._answer(uid, op, name, code, {"ok": False, "kind": "offline", "error": str(err)}, note), b""
+            return self._answer(uid, op, name, code, {"ok": False, "kind": "offline", "error": str(err)}), b""
         except OffsetError as err:
             return self._answer(uid, op, name, code, {"ok": False, "kind": "offset", "error": str(err),
-                                                      "size": err.size}, note), b""
+                                                      "size": err.size}), b""
         except Failed as err:
-            return self._answer(uid, op, name, code, {"ok": False, "kind": "failed", "error": str(err)}, note), b""
-        return self._answer(uid, op, name, code, answer, note), data
+            return self._answer(uid, op, name, code, {"ok": False, "kind": "failed", "error": str(err)}), b""
+        return self._answer(uid, op, name, code, answer), data
 
     def _job_only(self, op, req: dict) -> None:
         """After the end of the window a job that started inside it may still be asked for its state, stopped and
@@ -655,38 +621,12 @@ class Broker:
         raise WinlabError("the window has ended: only the status, the stop and the log of a job that started inside "
                           "it are served")
 
-    def _register(self) -> Path | None:
-        """The register of the vault, for the exit check; a path that cannot be told refuses. None on a host that
-        has no vault folder at all (the broker is root, so it sees one that exists): no name is registered there
-        and the check keeps the secret classes."""
-        try:
-            vault = Path(self.paths_fn().vault)
-            if not os.path.lexists(vault):
-                return None
-        except Exception:
-            raise winlabexit.ExitRefused(winlabexit.CANNOT_LINE) from None
-        return vault / "register.tsv"
-
-    def _drop_part(self, transport: SshTransport, path: str) -> None:
-        """A put that the exit check refused in the middle leaves nothing: the file its chunks went to is deleted
-        on the machine, as far as the machine answers."""
-        try:
-            transport.run("Remove-Item -LiteralPath %s -Force -ErrorAction SilentlyContinue\nexit 0\n" % _ps(path),
-                          timeout=60)
-        except (Offline, Failed, WinlabError):
-            pass
-
-    def _answer(self, uid: int, op, name, code, answer: dict, note: str = "") -> dict:
-        """The answer, after its line in the journal. `note` is what the exit check adds for a run or a put: the
-        length and the SHA-256 of what was sent and how it was read, never a text or a path."""
+    def _answer(self, uid: int, op, name, code, answer: dict) -> dict:
         outcome = "ok" if answer.get("ok") else "%s: %s" % (answer["kind"], answer["error"])
-        head = "%s uid=%d op=%s machine=%s project=%s " % (
+        self.journal("%s uid=%d op=%s machine=%s project=%s %s" % (
             datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), uid,
             op if op in OPS else "-", name if isinstance(name, str) and winlab.NAME_RE.match(name) else "-",
-            code or "-")
-        if note:
-            self.journal(head + "out " + note.strip())
-        self.journal(head + outcome)
+            code or "-", outcome))
         return answer
 
     # the socket
