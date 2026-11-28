@@ -31639,8 +31639,15 @@
    "name": "R-5: a 404 delete or a delete of a recorded sibling leaves the unrecorded create",
    "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k recorded_sibling",
    "status": "passing"
+  },
+  {
+   "id": "R6-guard-loops-substitution-1128",
+   "phase": "guard",
+   "name": "R-6: a computed loop item read through a substitution, a redirect or a pipe is refused; counter and echo loops pass",
+   "run": ".venv/bin/pytest tests/test_guard_loops_substitution.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4520,
+ "total_tests": 4521,
  "checked": "2026-11-22"
 }

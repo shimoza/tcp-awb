@@ -348,6 +348,8 @@ class _Word:
         self.text: list[str] = []
         self.units: list[str] = []
         self.dynamic = False
+        self.substituted = False            # R-6: a $( ) or a backquote inside the word
+        self.redirected = False             # R-6: the word is the target of a redirect (> >> <)
 
     def add(self, s: str, unit: str) -> None:
         self.text.append(s)
@@ -378,6 +380,7 @@ class _ShellReader:
         self.nested: list[list] = []
         self.data: list[str] = []
         self.pending: list[tuple[str, bool]] = []
+        self.redirect = False               # R-6: the next word is a redirect target
 
     def fail(self):
         raise _Refused(UNREADABLE)
@@ -438,9 +441,11 @@ class _ShellReader:
                     self.sub(")")
                 else:
                     self.i += 2 if s[self.i + 1:self.i + 2] in ("&", "|", ">") else 1
+                    self.redirect = True
             else:
                 if cur is None:
                     cur = _Word()
+                    cur.redirected, self.redirect = self.redirect, False
                 self.unit(cur)
         if stop is not None:
             self.fail()
@@ -599,7 +604,7 @@ class _ShellReader:
         start = not w.text if start is None else start
         if s[self.i] == "`":
             self.i += 1
-            w.dynamic = True
+            w.dynamic = w.substituted = True
             self.sub("`")
             return ""
         nxt = s[self.i + 1:self.i + 2]
@@ -611,7 +616,7 @@ class _ShellReader:
                 return ""
         if nxt == "(":
             self.i += 2
-            w.dynamic = True
+            w.dynamic = w.substituted = True
             self.sub(")")
             return ""
         if nxt == "{":
@@ -890,10 +895,13 @@ def _loop_body(words: list, start: int) -> list:
 
 def _uses_computed_path(body: list) -> bool:
     """C-25: True when a computed word of the body stands where a path may stand: as the program, or as an operand
-    of a program that is not in _NO_PATH_PROGRAMS. The guard cannot tell which variable a computed word reads, so
+    of a program that is not in _NO_PATH_PROGRAMS. R-6: also a computed word with a substitution in it, a computed
+    redirect target and any pipe in the body (what follows a pipe may read the item). The guard cannot tell which variable a computed word reads, so
     any computed operand counts as the loop variable."""
     program = None
-    for w, _, cmd in body:
+    for w, sep, cmd in body:
+        if sep == "|" or (w.dynamic and (w.substituted or w.redirected)):
+            return True                     # R-6: a pipe, a substitution or a redirect may read the item as a path
         if cmd:
             if w.dynamic:
                 return True
