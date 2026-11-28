@@ -1077,7 +1077,13 @@ def _sanitize_code(engine: _Engine, text: str, profile: str, where: str) -> tupl
         piece = text[a:b]
         literal = kind != "code"
         if literal and piece.strip():
-            piece, found = engine.sanitize(piece, where, data=kind == "data")
+            # the line ends of a CRLF file stay CRLF: the sanitiser reads a lone CR as a line break of its own and
+            # a comment of a Windows script would gain an empty line (C-12)
+            tail = "\r" if piece.endswith("\r") else ""
+            crlf = "\r\n" in piece and "\n" not in piece.replace("\r\n", "")
+            body = piece[:len(piece) - len(tail)].replace("\r\n", "\n")
+            body, found = engine.sanitize(body, where, data=kind == "data")
+            piece = (body.replace("\n", "\r\n") if crlf else body) + tail
             counts.update(found)
         elif not literal:
             # an encoded run of the code is read like one of a string: decoded, checked and replaced as before
@@ -1089,7 +1095,30 @@ def _sanitize_code(engine: _Engine, text: str, profile: str, where: str) -> tupl
                 return sane
             piece = re.sub(r"\S+", word, piece)
         out.append(piece)
-    return "".join(out), counts
+    return _registered_everywhere(engine, "".join(out), where, counts), counts
+
+
+def _registered_everywhere(engine: _Engine, text: str, where: str, counts: Counter) -> str:
+    """`text` with every registered form replaced by its code, in the code between the literals too (C-01): a bare
+    word of a shell line (echo Angebot fuer NAME), a share path of a batch file or a literal the scanner missed is
+    no literal, and a registered form is a name wherever it stands. Only the guessing rules read the masked view."""
+    spans = engine.matcher.find(text)
+    if not spans:
+        return text
+
+    def token(s: Span) -> str:
+        value = text[s.start:s.end]
+        tok = engine.token_for(s, value)
+        engine.record(where, s, value, tok)
+        counts[s.cls] += 1
+        return tok
+    return engine.matcher.replace(text, spans, token)
+
+
+def _registered_hits(engine: _Engine, text: str) -> list[Span]:
+    """The registered forms of a whole output, the code of its code files included (C-01): the final check reads the
+    masked view for every other class."""
+    return engine.matcher.find(text)
 
 
 def _code_view(text: str, views: list[tuple[str, str, str]], prose: bool = False) -> str:
@@ -1145,6 +1174,8 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
     text = _output_text(fr, bodies)
     seen = _code_view(text, views)
     hits = engine.leaks(seen, candidates=False) + _body_hits(engine, _code_view(text, views, prose=True))
+    if views:
+        hits += _registered_hits(engine, text)
     if not hits:
         existed = os.path.lexists(out)
         try:
@@ -1160,9 +1191,14 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
             written.unlink(missing_ok=True)
             raise IntakeError("output %s already exists" % fr.file_id)
         outputs.append(out)   # from here on a failure of the run removes it again
-        written_text = out.read_text(encoding="utf-8")
+        # read back as written: a CRLF script read with universal newlines no longer holds the body its masked view
+        # replaces, and the second check would read the code itself (C-12)
+        with open(out, encoding="utf-8", newline="") as fh:
+            written_text = fh.read()
         seen = _code_view(written_text, views)
         hits = engine.leaks(seen, candidates=False) + _body_hits(engine, _code_view(written_text, views, prose=True))
+        if views:
+            hits += _registered_hits(engine, written_text)
         if hits:
             out.unlink(missing_ok=True)
             outputs.remove(out)

@@ -31338,8 +31338,71 @@
    "name": "awb import --redo tcp-xxxx parses again: a code right after a bare --redo is the CODE, a number or a stamp stays the value",
    "run": ".venv/bin/pytest tests/test_import_redo_code_after.py",
    "status": "passing"
+  },
+  {
+   "id": "WIPE-C01-1128",
+   "phase": "import",
+   "name": "C-01: a registered form as a bare word of a shell, PowerShell, SQL or batch line and a name after an escaped quote outside a string become their code or token; SQL paths and the code around escapes stay",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'registered_form_after or escaped_quote'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C12-1128",
+   "phase": "import",
+   "name": "C-12: a CRLF PowerShell file with a learned word in an identifier passes its final check and keeps its CRLF line ends",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'crlf'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C17-1128",
+   "phase": "import",
+   "name": "C-17: the final check reads each part of an output in the language the wipe read it, so a German mail with an English attachment passes; an English part is still read as English",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'german_mail or english_part'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C18-1128",
+   "phase": "import",
+   "name": "C-18: a short surname in capitals after a title, a hyphenated code-host account and a hyphenated login are wiped; service logins, public accounts and hyphen terms stay",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'short_surname_in_capitals or service_logins'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C19-1128",
+   "phase": "import",
+   "name": "C-19: the anchor of a tracked change starts at a word boundary; a deletion inside an insertion and a move are listed",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'anchor or deletion_inside'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C37-1128",
+   "phase": "import",
+   "name": "C-37: a guarded surname before the full stop of a sentence is wiped; an adjective before a dot and the abbreviations Max. and Min. stay",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'klein or adjective_before'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C38-1128",
+   "phase": "import",
+   "name": "C-38: a short learned surname after a written-out line break is wiped, inside a word it stays",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'short_learned_surname'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C39-1128",
+   "phase": "import",
+   "name": "C-39: a SQL Server instance (SQLSRV01\\SQLEXPRESS) and an app pool stay and teach nothing; a Windows account in login context still goes",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'sql_instance or windows_account'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-C40-1128",
+   "phase": "import",
+   "name": "C-40: a lone first name after a slash (support/NAME) is wiped; a pair of words with a slash (Min/Max) stays",
+   "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k 'after_a_slash or pair_of_words'",
+   "status": "passing"
   }
  ],
- "total_tests": 4477,
+ "total_tests": 4486,
  "checked": "2026-11-22"
 }

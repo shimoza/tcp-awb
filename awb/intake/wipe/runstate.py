@@ -15,6 +15,7 @@ from awb.intake.wipe.lexicon import (_CODE_KIND_WORDS, _EXTRA_KNOWN, _FIRST_NAME
                                      _GERMAN_FUNCTION, _GERMAN_KNOWN, _PARTICLE_WORDS, _PRODUCT_LABEL_RE,
                                      _generic_local, _generic_word, _german_noun_run, _known_word, _letters,
                                      _ORG_OPENERS)
+from awb.intake.wipe.lexicon import _dictionary_word, _known_word
 from awb.intake.wipe.lexicon import _TECH_FORMS, _TECH_MULTI, _code_spans, _plain_value, _tech_spans, _technical_value
 from awb.intake.wipe.proposed import (PROPOSED_RULES, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
                                       _token_spans, _trim_run, _value_words)
@@ -80,6 +81,23 @@ RULE_LABELS = {
 }
 """The rule of each span in words, for the reports: the private one lists every wiped value with it, the public one
 counts per class how often each rule fired."""
+
+_TITLE_RULES = frozenset(("_title_candidates_cut", "_spaced_after_title_candidates"))
+_PLACE_RULES = frozenset(("_login_candidates", "_login_shape_candidates", "_host_name_candidates"))
+_UNKNOWN_PART_MIN = 4
+
+
+def _strong_name(rule: str, value: str) -> bool:
+    """A value a rule reads from its place, not from its shape, which the filter of technical words (an acronym, a
+    hyphen compound) does not override (C-18): a word after a title (Frau ZRBL) always; a login (ssh NAME-ops@host)
+    and the account of a code host (github.com/NAME-dev) when one of its pieces of four letters or more is a word
+    no list knows. A service login of known words (backup-agent, svc-backup, ec2-user) stays."""
+    if rule in _TITLE_RULES:
+        return True
+    if rule not in _PLACE_RULES:
+        return False
+    return any(len(p) >= _UNKNOWN_PART_MIN and not _known_word(p) and not _dictionary_word(p)
+               for p in re.findall(r"[^\W\d_]+", value))
 
 
 @dataclass(frozen=True)
@@ -231,7 +249,7 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
         value = re.sub(r"\s+", " ", text[a:b]).strip()
         if not value or keep_key(value) in keep_keys:
             continue
-        if _technical_value(value):
+        if _technical_value(value) and not _strong_name(PROPOSED_RULES[prio].__name__, value):
             continue   # VMs, IPs, ECSs, pre-shared-key and the words of the allowed terms: no name of any class
         if cls == "unknown" and _plain_value(value) and not (learned and value.casefold() in learned):
             continue   # Outcome, Worked, SCORECARD: a plain English word on its own is no name

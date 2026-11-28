@@ -513,8 +513,12 @@ _SCAN = {
     "py": (("#",), (), {"'": ("\\", False), '"': ("\\", False)}),
     "tf": (("#", "//"), (("/*", "*/"),), {'"': ("\\", False)}),
     "json": ((), (), {'"': ("\\", False)}),
-    "sql": (("--",), (("/*", "*/"),), {"'": ("", True), '"': ("", True)}),
+    "sql": (("--",), (("/*", "*/"),), {"'": ("sql", True), '"': ("", True)}),
 }
+_OUTSIDE_ESCAPE = {"sh": "\\", "ps": "`"}
+"""The escape character of a shell outside a string: the character after it is no quote (echo \\"start\\", `"),
+so it never opens a literal that would flip literal and code for the rest of the file (C-01)."""
+_SQL_QUOTE_END_RE = re.compile(r"[ \t]*(?:[,);]|\r?\n|\Z)")
 
 
 def _quote_end(text: str, i: int, escape: str, doubled: bool) -> int:
@@ -522,15 +526,21 @@ def _quote_end(text: str, i: int, escape: str, doubled: bool) -> int:
     q, n, j = text[i], len(text), i + 1
     while j < n:
         ch = text[j]
-        if escape and ch == escape and j + 1 < n:
+        if escape == "sql":
+            # MySQL writes \' inside a string (C-01); a path that ends with a backslash ('C:\') ends its string
+            # when a comma, a bracket, a semicolon or the line end follows the quote
+            if ch == "\\" and text[j + 1:j + 2] == q and not _SQL_QUOTE_END_RE.match(text, j + 2):
+                j += 2
+                continue
+        elif escape and ch == escape and j + 1 < n:
             j += 2
-        elif ch == q:
+            continue
+        if ch == q:
             if doubled and text[j + 1:j + 2] == q:
                 j += 2
                 continue
             return j + 1
-        else:
-            j += 1
+        j += 1
     return n
 
 
@@ -545,9 +555,13 @@ def _scan_literals(text: str, profile: str) -> list[tuple[int, int]]:
     n = len(text)
     spans: list[tuple[int, int]] = []
     i = 0
+    escape = _OUTSIDE_ESCAPE.get(profile)
     while i < n:
         ch = text[i]
         end = 0
+        if ch == escape:
+            i += 2
+            continue
         block = next((b for b in blocks if text.startswith(b[0], i)), None)
         if block:
             j = text.find(block[1], i + len(block[0]))

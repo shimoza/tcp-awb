@@ -11,6 +11,7 @@ from awb.intake.wipe import _REPORT_WORDS, skeleton
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_ADJ,
                                      _GERMAN_FUNCTION, _NEUTRAL_LABELS, _PARTICLE_WORDS, _TITLE_WORDS,
                                      _dictionary_word, _known_word, _letters, _person_known)
+from awb.intake.wipe.basic import _ABBREVIATIONS
 from awb.intake.wipe.proposed import _SYSTEM_USERS, _name_shaped
 from awb.matcher import GLUE_AFFIXES, Matcher, Span
 
@@ -234,8 +235,10 @@ class _Learned:
                 for ending in _LATIN_ENDINGS:
                     pairs.append((word + ending, code))
             else:
-                rx = re.compile(_WORD_BEFORE + r"(?P<initial>)(?:%s)(?:s|'s|’s)?" % re.escape(word) + _WORD_AFTER,
-                                re.IGNORECASE)
+                # after a written-out line break (\\n, \\r, \\t in a JSON value or an ics line) a word starts, as
+                # for the long forms in `_glued_in_a_word` (C-38)
+                rx = re.compile(r"(?:(?<=\\[nrt])|%s)(?P<initial>)(?:%s)(?:s|'s|’s)?" % (_WORD_BEFORE, re.escape(word))
+                                + _WORD_AFTER, re.IGNORECASE)
                 self.short_res.append((rx, key, word[:1].islower() and not self.guarded[low], low))
         self.matcher = Matcher(pairs) if pairs else None
 
@@ -341,13 +344,20 @@ class _Learned:
 _OPENING_MARKS = " \t*_#>\"'“„«([-–•"
 
 
+_ABBREVIATION_WORDS = _ABBREVIATIONS | frozenset(("max", "min", "mind", "gem", "lt", "geb", "verh", "jun", "sen"))
+"""A known word that a dot after it makes an abbreviation (Max. Output, Min. Laufzeit); any other word before a dot
+ends a sentence (C-37)."""
+
+
 def _opening_position(text: str, a: int, b: int) -> bool:
     """A place where a known word stands capitalised as a word, not as a name (B-117): before the dot of an
-    abbreviation (Max. Output TPM), inside an identifier (Max_concurrency), at the start of the text, a line, a
+    abbreviation of the list (Max. Output TPM), inside an identifier (Max_concurrency), at the start of the text, a line, a
     sentence or a table cell (a pipe, a tab or the wide gap of a pdftotext column before it), markup, bullets and
     quotes aside."""
-    if text[b:b + 1] in (".", "_") or text[a - 1:a] == "_":
-        return True   # Max. Output TPM, Max_concurrency: an abbreviation or a piece of an identifier
+    if text[b:b + 1] == "_" or text[a - 1:a] == "_":
+        return True   # Max_concurrency: a piece of an identifier
+    if text[b:b + 1] == "." and text[a:b].casefold() in _ABBREVIATION_WORDS:
+        return True   # Max. Output TPM: an abbreviation; "Wir warten auf Klein." ends a sentence (C-37)
     before = text[max(0, a - 200):a]
     if before.endswith(("\t", "  ")):
         return True

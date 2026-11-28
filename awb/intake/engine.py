@@ -405,10 +405,27 @@ def _body_view(text: str) -> str:
     return _NOTES_LINE_RE.sub("", _HEADER_LINE_RE.sub("", text))
 
 
+_PART_HEADING_RE = re.compile(r"(?m)^## F-[A-Z2-7]{4}(?:\.\d+)+$")
+"""The heading of a part of an output (a mail body, an attachment): the wipe read each part on its own."""
+
+
 def _body_hits(engine: _Engine, text: str) -> list[Span]:
     """The candidates and learned forms left in the body of an output, and the learned forms in the body as a reader
     reads it (marks and table borders as spaces, so that cells join). Candidates of the joined view do not count:
-    two cells side by side are no run of a sentence, and the column rules have read the table."""
+    two cells side by side are no run of a sentence, and the column rules have read the table. Each part of the
+    output is read on its own, as the wipe read it: the language of a German mail body is decided on that body, not
+    on the body with its longer English attachment (C-17)."""
+    cuts = [m.start() for m in _PART_HEADING_RE.finditer(text)]
+    if not cuts:
+        return _part_hits(engine, text)
+    hits: list[Span] = []
+    for a, b in zip([0] + cuts, cuts + [len(text)]):
+        hits += [Span(s.start + a, s.end + a, s.cls, s.code, s.form) for s in _part_hits(engine, text[a:b])]
+    return hits
+
+
+def _part_hits(engine: _Engine, text: str) -> list[Span]:
+    """`_body_hits` of one part."""
     body = _body_view(text)
     n = normalize.normalize(body).text
     names, structured = engine.raw_spans(n)

@@ -785,10 +785,40 @@ _ANCHOR = 40
 """The characters of the text before a tracked change that tell where it stood."""
 
 
+_CHANGE_KINDS = {"ins": "insertion", "del": "deletion", "moveTo": "moved here", "moveFrom": "moved away"}
+_ADDED = ("ins", "moveTo")
+
+
+def _anchor(seen: list[str]) -> str:
+    """The last `_ANCHOR` characters of the text read so far, spaces folded, starting at a word boundary: a cut
+    inside a word would hand the reader the tail of a name that no matcher and no check reads as one (C-19)."""
+    full = re.sub(r"\s+", " ", "".join(seen))
+    before = full[-_ANCHOR:]
+    if len(full) > _ANCHOR and full[-_ANCHOR - 1].isalnum() and before[:1].isalnum():
+        cut = before.find(" ")
+        before = before[cut + 1:] if cut >= 0 else ""
+    return before
+
+
+def _change_text(el: ET.Element, names: tuple[str, ...]) -> str:
+    """The text of a tracked change without the changes nested in it (a deletion inside an insertion)."""
+    out = []
+    for c in el:
+        tag = _local(c.tag)
+        if tag in _CHANGE_KINDS:
+            continue
+        if tag in names:
+            out.append(" " if tag == "tab" else c.text or "")
+        else:
+            out.append(_change_text(c, names))
+    return "".join(out)
+
+
 def _tracked_changes(root: ET.Element) -> list[tuple[str, int, str, str]]:
-    """(kind, author number, text, anchor) of every insertion and deletion of a document part, in order. The authors
-    are numbered by their first change; the anchor is the `_ANCHOR` characters of the text before the change, as a
-    reader sees it (a deletion is not part of it). A change that carries no text, a mark of a paragraph, is left out."""
+    """(kind, author number, text, anchor) of every insertion, deletion and move of a document part, in order, a
+    deletion inside an insertion too (C-19). The authors are numbered by their first change; the anchor is the
+    `_ANCHOR` characters of the text before the change as a reader sees it (a deletion and the source of a move are
+    not part of it), from a word boundary on. A change that carries no text, a mark of a paragraph, is left out."""
     seen: list[str] = []
     authors: dict[str, int] = {}
     found: list[tuple[str, int, str, str]] = []
@@ -796,18 +826,16 @@ def _tracked_changes(root: ET.Element) -> list[tuple[str, int, str, str]]:
     def walk(el: ET.Element) -> None:
         for c in el:
             tag = _local(c.tag)
-            if tag in ("pPr", "rPr", "moveFrom"):
+            if tag in ("pPr", "rPr"):
                 continue
-            if tag in ("ins", "del"):
-                names = ("t", "tab") if tag == "ins" else ("delText", "t", "tab")
-                text = "".join(" " if _local(n.tag) == "tab" else n.text or "" for n in c.iter()
-                               if _local(n.tag) in names)
+            if tag in _CHANGE_KINDS:
+                added = tag in _ADDED
+                text = _change_text(c, ("t", "tab") if added else ("delText", "t", "tab"))
                 if text.strip():
                     number = authors.setdefault((_attr(c, "author") or "").strip(), len(authors) + 1)
-                    before = re.sub(r"\s+", " ", "".join(seen))[-_ANCHOR:]
-                    found.append(("insertion" if tag == "ins" else "deletion", number, text, before))
-                if tag == "ins":
-                    seen.append(text)
+                    found.append((_CHANGE_KINDS[tag], number, text, _anchor(seen)))
+                if added:
+                    walk(c)          # its text is read on, and a deletion inside it is listed with its anchor
                 continue
             if tag == "t":
                 seen.append(c.text or "")

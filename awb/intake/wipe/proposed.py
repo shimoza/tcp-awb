@@ -1345,7 +1345,9 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
             continue
         if w.casefold() in _UNIT_WORDS or w.casefold() in _ABBREVIATIONS or text[m.end():m.end() + 1] == ".":
             continue   # Max. Bandbreite is an abbreviation
-        glued = re.search(r"([^\W_]+)[-_/.]$", text[max(0, m.start() - 40):m.start()])
+        glued = re.search(r"([^\W_]+)([-_/.])$", text[max(0, m.start() - 40):m.start()])
+        if glued and glued.group(2) == "/" and not glued.group(1)[:1].isupper():
+            glued = None   # support/NAME, an/NAME: a name sent to (C-40); Min/Max is a pair of words
         if glued and glued.group(1).casefold() not in _FIRST_NAMES or text[m.end():m.end() + 1] == "_":
             continue   # QwenVL-Max, Max_concurrency: a piece of a product name or an identifier (B-117)
         prev =re.search(r"([^\W\d_][\w'’-]*)[ \t]+$", text[max(0, m.start() - 40):m.start()])
@@ -1461,11 +1463,38 @@ _OPTION_LOGIN_RE = re.compile(r"(?:(?<=\s)|^)(?:-u|-U|--user(?:name)?|--login|--
 _DOMAIN_LOGIN_RE = re.compile(r"(?<![\w\\])[A-Z][A-Z0-9-]{1,14}\\(?P<v>[A-Za-z][\w.-]{2,})")
 _HOME_LOGIN_RE = re.compile(r"(?i)(?:(?<![\w/])/home/|(?<![\w/])/Users/|[A-Z]:\\Users\\)(?P<v>[A-Za-z][\w.-]{2,})")
 _HOME_SKIP = frozenset(("public", "default", "all users", "shared", "admin", "administrator", "guest"))
+_LOGIN_CONTEXT_RE = re.compile(r"(?i)(?<![\w-])(?:log[io]n|login[- ]?name|user(?:name)?|benutzer(?:name)?|konto|"
+                               r"kennung|account|runas|anmelden|angemeldet|signed[ \t]+in|grant|owner|member|"
+                               r"for[ \t]+windows|from[ \t]+windows|password|passwort|-u|/user)(?![\w-])")
+"""A word of a line that makes DOMAIN\\name a Windows account; without one it may be a SQL Server instance
+(SQLSRV01\\SQLEXPRESS) or a folder (C-39)."""
+_NOT_A_DOMAIN = frozenset(("apppool", "nt authority", "nt service", "builtin", "iis apppool"))
+"""The prefixes of Windows built-in identities: IIS APPPOOL\\DefaultAppPool and NT SERVICE\\MSSQLSERVER name no person."""
+
+
+def _builtin_identity(text: str, m: re.Match) -> bool:
+    """DOMAIN\\name with the prefix of a Windows built-in identity (IIS APPPOOL, NT SERVICE, BUILTIN)."""
+    head = text[text.rfind("\n", 0, m.start()) + 1:m.start()]
+    domain = m.group(0)[:m.group(0).index("\\")]
+    return domain.casefold() in _NOT_A_DOMAIN or bool(re.search(r"(?i)(?<![\w-])(?:IIS|NT)[ \t]+$", head))
+
+
+def _windows_account(text: str, m: re.Match) -> bool:
+    """DOMAIN\\name is the account of a person only in login context (C-39): a T-SQL login in brackets
+    ([DOMAIN\\name]) or a login word on its line (CREATE LOGIN, runas, Benutzer, user ...). Without one it may be a
+    SQL Server instance (SQLSRV01\\SQLEXPRESS) or a share."""
+    line_start = text.rfind("\n", 0, m.start()) + 1
+    head = text[line_start:m.start()]
+    if head.endswith("["):
+        return True
+    line_end = text.find("\n", m.end())
+    line = head + text[m.start():len(text) if line_end < 0 else line_end]
+    return bool(_LOGIN_CONTEXT_RE.search(line))
 
 
 def _login_shape_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """The logins of customer persons (ask 2026-11-27-tcp-j5sy): first.last or first_last with a first name of the list
-    and an unknown surname; a Windows account (DOMAIN\\login) and a Windows or Mac profile folder (the folder of the
+    and an unknown surname; a Windows account (DOMAIN\\login, in login context: C-39) and a Windows or Mac profile folder (the folder of the
     user under Users) when it is no system user and no known word; the value of a login option (sudo -u, psql -U, --user,
     runas /user:) and of a server home folder only when it starts with a first name of the list, so a
     service user (sudo -u appsvc) stays. Read inside a code span too; a call or an attribute of code (felix.items(),
@@ -1483,12 +1512,15 @@ def _login_shape_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
             a = m.start("v")
             if v.casefold() in _HOME_SKIP or v.casefold() in _SYSTEM_USERS or inner.hit(a, a + len(v)):
                 continue
+            if rx is _DOMAIN_LOGIN_RE and _builtin_identity(text, m):
+                continue   # IIS APPPOOL\\DefaultAppPool, NT SERVICE\\MSSQLSERVER: no person (C-39)
             pieces = [x.casefold() for x in re.split(r"[._-]", v) if x]
             person = bool(pieces) and pieces[0] in _FIRST_NAMES and not _known_word(pieces[0]) or (
                 len(pieces) >= 2 and pieces[0] in _FIRST_NAMES)
             # a service user of a server (sudo -u appsvc, its home folder) is no person: an option and a server home
             # folder take a first name of the list only; a Windows account and a Windows profile folder name a person
-            personal = rx is _DOMAIN_LOGIN_RE or (rx is _HOME_LOGIN_RE and "/home/" not in m.group(0).lower())
+            personal = (rx is _DOMAIN_LOGIN_RE and _windows_account(text, m)) or (
+                rx is _HOME_LOGIN_RE and "/home/" not in m.group(0).lower())
             if not person and not (personal and _login_value(v.casefold()) is not None):
                 continue
             out.append((a, a + len(v), "person"))

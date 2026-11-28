@@ -608,3 +608,10 @@ Index Rebuild
 Update Statistics
 Wartungsplan
 Konsistenzprüfung
+SQLEXPRESS
+MSSQLSERVER
+MSSQL
+SQLAgent
+DefaultAppPool
+IIS APPPOOL
+ApplicationPoolIdentity
