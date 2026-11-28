@@ -634,7 +634,7 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
         if run["why"] == "open":
             text = "lab run on %s open %d h, %d left: %s" % (run["tenant"], run.get("hours", 2), len(left), kinds)
         else:
-            failed = sum(1 for c in left if c.get("state") == "failed")
+            failed = sum(1 for c in left if c.get("state") in ("failed", "unrecorded"))
             text = "lab run on %s ended with %d failed delete%s: %s" % (run["tenant"], failed,
                                                                        "" if failed == 1 else "s", kinds)
         out.append(Item(str(run.get("project") or "?"), _short(text), WHERE_SESSION,

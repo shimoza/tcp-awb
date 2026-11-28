@@ -31338,8 +31338,106 @@
    "name": "awb import --redo tcp-xxxx parses again: a code right after a bare --redo is the CODE, a number or a stamp stays the value",
    "run": ".venv/bin/pytest tests/test_import_redo_code_after.py",
    "status": "passing"
+  },
+  {
+   "id": "C02-recheck-local-sha-1128",
+   "phase": "winlab",
+   "name": "C-02: a get stopped during the local SHA-256 is published by --recheck without the machine",
+   "run": ".venv/bin/pytest tests/test_bytg_winlab_get_kept.py -k local_sha256",
+   "status": "passing"
+  },
+  {
+   "id": "C04-unrecorded-cleared-1128",
+   "phase": "lab",
+   "name": "C-04: an unrecorded create the script deleted itself ends clean; a second end of an unrecorded leftover is taken",
+   "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k unrecorded_create",
+   "status": "passing"
+  },
+  {
+   "id": "C05-tenant-twin-markers-1128",
+   "phase": "lab",
+   "name": "C-05: a run started under the old tenant name is found and ended under the new one, also after the window; the key service maps silently (one key service test replaced)",
+   "run": ".venv/bin/pytest tests/test_tenant_alias_synonyms.py",
+   "status": "passing"
+  },
+  {
+   "id": "C06-empty-keep-1128",
+   "phase": "lab",
+   "name": "C-06: an empty --keep value refuses and sends no request",
+   "run": ".venv/bin/pytest tests/test_review_1128_lab_c.py -k empty_keep",
+   "status": "passing"
+  },
+  {
+   "id": "C07-keyed-create-1128",
+   "phase": "keys",
+   "name": "C-07: a refused keyed create without a name does not hold leases back; the noted list survives a restart",
+   "run": ".venv/bin/pytest tests/test_keys_g1_lease_reads.py -k refused_keyed",
+   "status": "passing"
+  },
+  {
+   "id": "C10-winlab-close-keeps-window-1128",
+   "phase": "winlab",
+   "name": "C-10: status works after the owner closed the window and after a later window replaced it",
+   "run": ".venv/bin/pytest tests/test_winlab_gaps.py -k closed_the_window",
+   "status": "passing"
+  },
+  {
+   "id": "C11-wait-build-transfer-1128",
+   "phase": "deploy",
+   "name": "C-11: a transfer that starts during --wait-build refuses the deploy",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k starts_during_wait",
+   "status": "passing"
+  },
+  {
+   "id": "C26-transfer-events-1128",
+   "phase": "winlab",
+   "name": "C-26: a refused get sends no red push, a transfer start older than six hours is not running (one transfer test replaced)",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k \"refused_get or older_than_six_hours_is_not\"",
+   "status": "passing"
+  },
+  {
+   "id": "C27-broker-job-scripts-1128",
+   "phase": "deploy",
+   "name": "C-27: the broker unit restarts when the job scripts change (awb/winlabjobs.py)",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k broker_unit",
+   "status": "passing"
+  },
+  {
+   "id": "C28-wait-lock-1128",
+   "phase": "winlab",
+   "name": "C-28: wait goes on while another command holds the lock; an offline poll writes no log entry",
+   "run": ".venv/bin/pytest tests/test_winlab_gaps.py -k \"holds_the_lock or offline_poll\"",
+   "status": "passing"
+  },
+  {
+   "id": "C29-kept-drop-objects-1128",
+   "phase": "lab",
+   "name": "C-29: kept drop of a bucket with an unrecorded object; the client shows the platform code of a failed delete",
+   "run": ".venv/bin/pytest tests/test_review_1128_lab_c.py -k \"unrecorded_object or platform_code\"",
+   "status": "passing"
+  },
+  {
+   "id": "C34-userdata-gone-1128",
+   "phase": "lab",
+   "name": "C-34: the userdata form is gone and names ${script:NAME} (one disk reader test replaced)",
+   "run": ".venv/bin/pytest tests/test_recipe_disk_reader.py -k userdata_form_is_gone",
+   "status": "passing"
+  },
+  {
+   "id": "C35-kept-drop-docs-1128",
+   "phase": "docs",
+   "name": "C-35: the reference, the commands row and the help name awb lab kept drop and --keep",
+   "run": ".venv/bin/pytest tests/test_review_1128_lab_c.py -k reference_names",
+   "status": "passing"
+  },
+  {
+   "id": "C47-bucket-grant-cap-1128",
+   "phase": "tenant",
+   "name": "C-47: the cap is refused before the write, a broken file is said, two grants at once both land",
+   "run": ".venv/bin/pytest tests/test_bucket_grant.py -k cap_is_refused",
+   "status": "passing"
   }
  ],
- "total_tests": 4477,
+ "total_tests": 4491,
  "checked": "2026-11-22"
 }

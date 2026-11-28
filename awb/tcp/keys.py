@@ -477,6 +477,15 @@ def keyed_server_check(server: dict) -> None:
             raise Refused("a server with a user_data_script takes in %s only %s" % (field, ", ".join(sorted(allowed))))
 
 
+def keyed_name_check(body) -> None:
+    """C-07: a server create whose user data carries the tenant key needs a name before it is sent. A server with no
+    name and no id in a lost answer could never be found gone, so it held back every lease of the tenant."""
+    server = body.get("server") if isinstance(body, dict) else None
+    name = server.get("name") if isinstance(server, dict) else None
+    if not isinstance(name, str) or not name.strip():
+        raise Refused("a server with a user_data_script needs a name: the key service follows it by that name")
+
+
 def with_user_data(body, method: str, service: str, path: str, pair: dict | None, *, project: str | None = None,
                    region: str | None = None, endpoint: str | None = None):
     """(body, filled): a server create body whose `server.user_data_script` names a script of the service and its
@@ -582,6 +591,10 @@ def text_without_user_data(text, note=None):
         return _USER_DATA_PAIR_RE.sub(one, text)
 
 
+KEYED_FILE = "lab-keyed.json"
+"""C-07: the vault file of the servers that may hold the tenant key in their user data (Service.keyed)."""
+
+
 class Service:
     """The key service. `start()` binds both sockets, `stop()` ends them and forgets every secret."""
 
@@ -622,7 +635,8 @@ class Service:
         from awb.tcp import labobs
 
         self.obs_jobs = labobs.Jobs()     # LO: the transfers running in this process; their records are on disk
-        self.keyed: dict[str, list[dict]] = {}   # F2: the servers with the tenant key in their user data, in memory
+        self.keyed: dict[str, list[dict]] = {}   # F2: the servers with the tenant key in their user data
+        self._keyed_read = False                 # C-07: the list is also in the vault file KEYED_FILE, read once
 
     # sockets
     def start(self, inherited: dict | None = None, accept: bool = True) -> None:
@@ -1508,7 +1522,7 @@ class Service:
         with self.lock:
             known = list(self.tenants)
         try:
-            req["tenant"] = _tenants.resolve(alias, known)
+            req["tenant"] = _tenants.resolve(alias, known, say=lambda line: None)   # never on the service's stderr
         except _tenants.TenantError as err:
             raise KeysError(str(err)) from None
 
@@ -1685,6 +1699,8 @@ class Service:
                 raise Refused("a body is a JSON object of at most %d bytes" % MAX_BODY)
             body, with_key = with_user_data(body, method, service, path, pair, project=project, region=region,
                                             endpoint=self.endpoint)
+            if with_key:
+                keyed_name_check(body)
             body = fill(body, tenant.get("secrets", {}), drawn=drawn)
         extra = call_headers(req)
         keys = obs.Keys(pair["ak"], pair["sk"])
@@ -1700,7 +1716,7 @@ class Service:
         except cloud.CloudError as err:
             answer = {"ok": True, "status": err.status or 0, "data": None, "text": str(err)}
         if with_key:
-            self.note_keyed(alias, region, body, answer.get("data"))
+            self.note_keyed(alias, region, body, answer.get("data"), int(answer.get("status") or 0))
         self._log(uid, alias, role, method, service, region,
                   "%s %s" % (answer["status"], USER_DATA_LOG) if with_key else answer["status"], project)
         if tagged and 200 <= int(answer["status"] or 0) < 300:
@@ -2075,9 +2091,61 @@ class Service:
         return {"ok": True, "tenant": alias, "region": region, "minutes": minutes, "ak": cred["access"],
                 "sk": cred["secret"], "token": cred["securitytoken"], "expires_at": cred.get("expires_at")}
 
-    def note_keyed(self, alias: str, region: str, body, data) -> None:
+    def _keyed_file(self) -> Path | None:
+        try:
+            return Path(self.paths_fn().vault) / KEYED_FILE
+        except Exception:
+            return None
+
+    def _keyed_load(self) -> None:
+        """C-07: the noted servers from the vault file, once per process, so a restart does not forget a server
+        that may still hold the key. Called under self.lock."""
+        if self._keyed_read:
+            return
+        self._keyed_read = True
+        path = self._keyed_file()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path is not None else {}
+        except (OSError, ValueError):
+            return
+        if not isinstance(data, dict):
+            return
+        for alias, rows in data.items():
+            if not isinstance(alias, str) or not isinstance(rows, list):
+                continue
+            have = self.keyed.setdefault(alias, [])
+            for rec in rows:
+                if (isinstance(rec, dict) and isinstance(rec.get("region"), str) and isinstance(rec.get("name"), str)
+                        and isinstance(rec.get("ids"), list) and rec not in have):
+                    have.append({"region": rec["region"], "name": rec["name"],
+                                 "ids": [i for i in rec["ids"] if isinstance(i, str) and _SERVER_ID_RE.match(i)],
+                                 "job": rec.get("job") if isinstance(rec.get("job"), str) else ""})
+
+    def _keyed_save(self) -> None:
+        """The noted servers into the vault file (tmp plus rename). Called under self.lock; a failure keeps the
+        list in memory."""
+        path = self._keyed_file()
+        if path is None or not path.parent.is_dir():
+            return
+        tmp = path.with_name(".%s.%d.tmp" % (path.name, os.getpid()))
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({a: r for a, r in self.keyed.items() if r}, fh)
+            os.replace(tmp, path)
+        except OSError:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+    def note_keyed(self, alias: str, region: str, body, data, status: int | None = None) -> None:
         """F2: a server create whose user data carries the key of the tenant is noted by its name and the ids of its
-        answer (none when the answer was lost), so that no lease of the tenant reads the key back while it lives."""
+        answer (none when the answer was lost), so that no lease of the tenant reads the key back while it lives.
+        C-07: only a create that may have happened is noted: 2xx, a 5xx or no answer (`status` None or 0); a refused
+        one (1xx, 3xx, 4xx) made nothing. The list is kept in the vault file too."""
+        if status and not (200 <= status < 300 or status >= 500):
+            return
         server = body.get("server") if isinstance(body, dict) else None
         name = server.get("name") if isinstance(server, dict) else None
         ids = data.get("serverIds") if isinstance(data, dict) else None
@@ -2085,21 +2153,26 @@ class Service:
         # G1: a v1 create answers a job and no ids; the job names the server later (_keyed_gone)
         job = data.get("job_id") if isinstance(data, dict) else None
         with self.lock:
+            self._keyed_load()
             self.keyed.setdefault(alias, []).append({"region": region, "name": name if isinstance(name, str) else "",
                                                      "ids": ids,
                                                      "job": job if isinstance(job, str) and _JOB_ID_RE.match(job)
                                                      else ""})
+            self._keyed_save()
 
     def keyed_left(self, alias: str, pair: dict) -> int:
         """How many noted servers of the tenant may still hold the key in their user data; a read of the platform
         drops those that are gone (404 or DELETED)."""
         with self.lock:
+            self._keyed_load()
             held = list(self.keyed.get(alias, ()))
         if not held:
             return 0
         gone = [rec for rec in held if self._keyed_gone(alias, pair, rec)]
         with self.lock:
             self.keyed[alias] = [r for r in self.keyed.get(alias, []) if not any(r is g for g in gone)]
+            if gone:
+                self._keyed_save()
             return len(self.keyed[alias])
 
     def _keyed_gone(self, alias: str, pair: dict, rec: dict) -> bool:
@@ -2213,6 +2286,7 @@ def _hold(svc: Service, line: dict) -> None:
         svc.tenants = line["tenants"]
         svc.settings = dict(line["settings"])
         svc.keyed = dict(line.get("keyed") or {})
+        svc._keyed_read = False                  # the vault file adds what the line does not carry
 
 
 def _take_over(fd: int, endpoint: str | None) -> Service | None:

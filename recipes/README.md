@@ -153,12 +153,8 @@ teardown entry for it and its row in `RESOURCES.md` says kept with the reason, t
 not hold `awb close` and does not make the exit code 4). `disk-reader` keeps its bucket this way, because the bucket
 holds the files it read. A create whose answer is lost is still looked up by its name and placed first.
 
-`${userdata:diskreader}` is the base64 of the reader script of `awb/tcp/diskreader.py`, made for the values of the run
-(the bucket is `${name}`, the region, `${sys_volume}` and the parameter `files`); it goes into the `user_data` of a
-server. The dry run shows `<user_data of diskreader>`. A value the script is not made from stops the run as a recipe
-error.
-
-A whole `${script:diskreader}` names the same script for `user_data_script` of a server create: the run sends
+A whole `${script:diskreader}` names the reader script of `awb/tcp/diskreader.py` for `user_data_script` of a server
+create (the bucket is `${name}`, the region, `${sys_volume}` and the parameter `files`): the run sends
 `{"name": "diskreader", "params": {"bucket": ..., "region": ..., "volume": ..., "files": ...}}` from the same values
 (a value the script is not made from stops the run here too), never the text. The key service renders the script
 itself, checks each parameter by its pattern (the bucket one of the project, the region the one of the call), fills

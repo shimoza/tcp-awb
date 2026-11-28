@@ -70,3 +70,11 @@ def canonical(alias, today: datetime.date | None = None, say: Callable[[str], No
     else:
         say(line)
     return new
+
+
+def stored(alias):
+    """The name of an alias read back from a file this host wrote (a run marker, a SCOPE.md line, the host file):
+    test-10491 becomes tcp-10491 with no line and no window refusal, since the name was valid when it was written
+    (C-05); every other alias stays as it is. Never for a name a user types: that goes through `canonical`."""
+    m = _OLD_RE.match(alias) if isinstance(alias, str) else None
+    return "tcp-" + m.group(1) if m else alias

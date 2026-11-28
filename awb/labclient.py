@@ -162,7 +162,7 @@ def _service_error(answer: dict) -> str:
 def _display_error(value) -> str:
     """Service diagnostics may contain rejected credentials even without a field label."""
     if isinstance(value, str) and re.fullmatch(
-            r"HTTP [1-5][0-9]{2}(?: [A-Z]{2,12}\.[0-9]{1,8})?|not recorded|"
+            r"HTTP [1-5][0-9]{2}(?: [A-Z][A-Za-z]{1,11}\.[0-9]{1,8}| [A-Z][a-z]+(?:[A-Z][a-z]+){1,5})?|not recorded|"
             r"still there after delete: [A-Za-z0-9_.:-]{1,128}|"
             r"the platform keeps an IAM project after delete: [A-Za-z0-9_.:-]{1,128} is left behind", value):
         return value
@@ -306,6 +306,12 @@ def _open_runs(root: Path) -> dict[str, str]:
     return out
 
 
+def _run_of(runs: dict[str, str], tenant: str) -> str | None:
+    """The open run of `tenant` among the markers: under its own name or under its other name (tcp-10491 and
+    test-10491 are one tenant, C-05)."""
+    return runs.get(tenant) or runs.get(tenantname.twin(tenant) or "")
+
+
 def _pick(root: Path, tenant: str | None, run: str | None) -> tuple[str, str]:
     if tenant is not None:
         _identifier(tenant, "tenant")
@@ -313,13 +319,13 @@ def _pick(root: Path, tenant: str | None, run: str | None) -> tuple[str, str]:
         _identifier(run, "run")
     runs = _open_runs(root)
     if tenant is None:
-        if len(runs) != 1:
+        if len({tenantname.stored(t) for t in runs}) != 1 or len(set(runs.values())) != 1:
             raise LabClientError("name the tenant: %s" % ("no lab run is open here (awb lab run start --tenant T, "
                                                          "only on his word)" if not runs else
                                                          "multiple runs are open"))
-        tenant = next(iter(runs))
+        tenant = tenantname.stored(next(iter(runs)))
     if run is None:
-        run = runs.get(tenant)
+        run = _run_of(runs, tenant)
         if not run:
             raise LabClientError("no lab run is open here on the requested tenant")
     return tenant, run
@@ -899,7 +905,7 @@ def _parser(action: str) -> argparse.ArgumentParser:
              "status": "the open runs of this project and their leftovers"}
     ap = SafeParser(prog="awb lab run %s" % action, description=helps[action])
     if action == "end":
-        ap.add_argument("--keep", default="", metavar="NAME[,NAME...]",
+        ap.add_argument("--keep", default=None, metavar="NAME[,NAME...]",
                         help="OBS bucket names of the run that stay (the kept list of the project); any other "
                              "kind is refused before a delete")
     if action == "keep":
@@ -942,7 +948,12 @@ def run_main(argv: list[str]) -> int:
             return _start(root, project, args.tenant, args.note)
         if action == "keep":
             return _keep(root, project, args.tenant, args.item, args.reason)
-        return _end(root, project, args.tenant, [n for n in args.keep.split(",") if n.strip()] if args.keep else [])
+        keep = [n for n in args.keep.split(",") if n.strip()] if args.keep is not None else []
+        if args.keep is not None and not keep:
+            # C-06: an empty value (an unset variable, a lone comma) would keep nothing and delete the bucket
+            raise LabClientError("refused: --keep names no bucket; nothing is deleted, give the bucket names or "
+                                 "leave --keep out")
+        return _end(root, project, args.tenant, keep)
     except LabClientError as err:
         _print("awb lab run: %s" % err, file=sys.stderr)
         return EXIT_REFUSED
@@ -1014,7 +1025,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
             raise LabClientError("name the tenant: --tenant T")
         tenant, run = _pick(root, None, None)
     elif root is not None:
-        run = _open_runs(root).get(tenant)
+        run = _run_of(_open_runs(root), tenant)
     answer = _request({"op": "lab_run", "action": "end", "project": project, "tenant": tenant, "run": run,
                        "keep": [k.strip() for k in keep or []]}, root)
     if not answer.get("ok"):
@@ -1039,11 +1050,12 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
 
         lablog.refresh(root, root / LOG_FOLDER / (run + ".log"))
         with _directory(root / LOG_FOLDER) as fd:
-            try:
-                if _read(fd, _marker(root, tenant).name, 128).removesuffix("\n") == run:
-                    os.unlink(_marker(root, tenant).name, dir_fd=fd)
-            except FileNotFoundError:
-                pass
+            for name in dict.fromkeys(n for n in (tenant, tenantname.twin(tenant)) if n):
+                try:
+                    if _read(fd, _marker(root, name).name, 128).removesuffix("\n") == run:
+                        os.unlink(_marker(root, name).name, dir_fd=fd)
+                except FileNotFoundError:
+                    pass
     _event("red" if failed else "ok", run, project)
     _print("run %s ended on %s: created %d, removed %d, failed %d, kept %d" % (
         run, tenant, answer.get("created", 0), len(answer.get("removed") or []), len(failed),
@@ -1097,18 +1109,20 @@ def kept_main(argv: list[str]) -> int:
     end (the read after the delete answers 404)."""
     from awb.cli import SafeParser
 
-    ap = SafeParser(prog="awb lab kept", description="The buckets kept past the end of a lab run.")
-    sub = ap.add_subparsers(dest="command", parser_class=SafeParser)
-    d = sub.add_parser("drop", help="delete a kept bucket and prove it gone")
-    d.add_argument("name")
-    d.add_argument("--project", default=None, help="default: the code of this folder's project")
+    if argv[:1] != ["drop"]:
+        _print("awb lab kept: drop NAME", file=sys.stderr)
+        return EXIT_REFUSED
+    ap = SafeParser(prog="awb lab kept drop",
+                    description="delete a bucket kept past the end of a lab run (awb lab run end --keep NAME): every "
+                                "object in it first, also those the run did not record, then the bucket, then a read "
+                                "that must answer 404; the row leaves the kept list, which holds awb close. Exit 0 "
+                                "gone, 2 refused, 4 still there (the same command tries again)")
+    ap.add_argument("name", help="the name of the kept bucket (awb lab run status lists them)")
+    ap.add_argument("--project", default=None, help="default: the code of this folder's project")
     try:
-        args = ap.parse_args(argv)
+        args = ap.parse_args(argv[1:])
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else EXIT_REFUSED
-    if args.command != "drop":
-        ap.print_usage(sys.stderr)
-        return EXIT_REFUSED
     try:
         root = _root()
     except LabClientError:

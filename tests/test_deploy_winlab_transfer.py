@@ -157,18 +157,35 @@ def test_a_transfer_that_succeeds_writes_a_start_and_an_ok_end(writer, tmp_path)
     assert ended_of(writer) == [(eid, "ok")]
 
 
-def test_a_transfer_that_fails_or_is_stopped_ends_red_or_stopped(writer, tmp_path):
-    """Planted: an end written only on success leaves a failed transfer open."""
+def test_a_refused_get_sends_no_red_push(writer, tmp_path):
+    """Replaces test_a_transfer_that_fails_or_is_stopped_ends_red_or_stopped: a refusal (a wrong WINPATH, an existing
+    file) ends `stopped`, so the minute timer mails nothing (C-26 of the review of 2026-11-28); a copy that does not
+    match and a break stay red; a signal is stopped. Planted: an end written only on success leaves a failed
+    transfer open."""
     eid = "lab-1@%d" % os.getpid()
     with pytest.raises(winlabsession.WinlabError):
         with winlabsession._transfer(tmp_path, "lab-1"):
-            raise winlabsession.WinlabError("x")
-    assert ended_of(writer) == [(eid, "red")]
+            raise winlabsession.WinlabError("x exists: put does not overwrite")
+    assert ended_of(writer) == [(eid, "stopped")]
+    with pytest.raises(winlabsession.Mismatch):
+        with winlabsession._transfer(tmp_path, "lab-1"):
+            raise winlabsession.Mismatch("the part was deleted, nothing kept")
+    with pytest.raises(winlabsession.Offline):
+        with winlabsession._transfer(tmp_path, "lab-1"):
+            raise winlabsession.Offline("broken")
     with pytest.raises(winlabsession.Stopped):
         with winlabsession._transfer(tmp_path, "lab-1"):
             raise winlabsession.Stopped()
-    assert sorted(o for _, o in ended_of(writer)) == ["red", "stopped"]
+    assert sorted(o for _, o in ended_of(writer)) == ["red", "red", "stopped", "stopped"]
     assert events.running_now(events.read(writer)) == []
+
+
+def test_a_transfer_start_older_than_six_hours_is_not_running(writer):
+    """C-26: a get killed by SIGKILL leaves a start with no end; it showed under "Running now" for weeks."""
+    eid = "lab-1@%d" % dead_pid()
+    events.start("transfer", eid, project=CODE, board=writer, now=NOW - dt.timedelta(hours=7))
+    events.start("transfer", "lab-2@1", project=CODE, board=writer, now=NOW - dt.timedelta(hours=5))
+    assert [i["id"] for i in events.running_now(events.read(writer), NOW)] == ["lab-2@1"]
 
 
 def test_a_transfer_that_dies_leaves_a_start_that_running_now_shows(writer):
@@ -184,3 +201,48 @@ def test_get_and_put_run_inside_a_transfer():
     source = open(winlabsession.__file__, encoding="utf-8").read()
     assert 'with _transfer(root, found["name"]):\n            return _put(' in source
     assert 'with _transfer(root, found["name"]):\n            return _get(' in source
+
+
+def test_the_broker_unit_restarts_when_the_job_scripts_change():
+    """C-27 (review 2026-11-28): the broker compared a session's status and stop script with its own copy, loaded
+    lazily from awb/winlabsession.py, which the deploy maps called command-only, so a change of a script restarted
+    nothing and every status after the window was refused until a manual restart. The scripts live in
+    awb/winlabjobs.py, which both sides import at the top: a change of it restarts awb-winlab."""
+    from awb import deploy, winlabjobs
+    from awb.tcp import winbroker
+    from tests.test_deploy import REPO, problems, restarted
+
+    tree = deploy.DirTree(REPO)
+    assert "awb-winlab.service" in restarted(tree, ["awb/winlabjobs.py"])
+    assert problems(tree) == []
+    assert winbroker.winlabjobs is winlabjobs
+    assert winlabsession.job_status_script is winlabjobs.job_status_script
+
+
+@not_as_root
+def test_a_transfer_that_starts_during_wait_build_refuses_the_deploy(world, board, tmp_path, capsys):
+    """C-11 (review 2026-11-28): `--wait-build` checked for a transfer once before the wait, which may last an hour,
+    and then replaced the tree under a get that started meanwhile. The check runs again after the wait. Planted: a
+    check before the wait only installs the release."""
+    from tests.test_deploy import TASK
+
+    build = tmp_path / "build"
+    (build / "runs").mkdir(parents=True)
+    listed = []
+
+    def on(cmd, kw):
+        if cmd[:2] != ["systemctl", "list-units"]:
+            return None
+        listed.append(1)
+        if len(listed) == 1:
+            started(board, os.getpid(), ago=1)
+            return subprocess.CompletedProcess(cmd, 0, "%s loaded active running x\n" % TASK, "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    world.runner.plan = world.plan(build_busy=[TASK])
+    world.runner.on = on
+    assert world.main(["--wait-build"], build_root=build, wall=lambda: NOW,
+                      pid_alive=lambda pid: pid == os.getpid()) == 2
+    err = capsys.readouterr().err
+    assert err.strip().endswith(HOLD % (CODE, hm(minutes_ago(1))))
+    assert len(listed) >= 2 and not (world.root / "releases" / world.c1).exists()

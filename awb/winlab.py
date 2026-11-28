@@ -133,6 +133,10 @@ class WinlabError(Exception):
     """A refusal; its text is one line."""
 
 
+class LockBusy(WinlabError):
+    """The lock of the registry or of a project's lab work stayed held for LOCK_WAIT seconds."""
+
+
 def _now() -> datetime.datetime:
     return datetime.datetime.now(datetime.timezone.utc)
 
@@ -247,7 +251,7 @@ def _lock(folder: int, wait: float | None = None) -> None:
             return
         except BlockingIOError:
             if time.monotonic() >= end:
-                raise WinlabError("another awb winlab command holds the lock: try again when it ended") from None
+                raise LockBusy("another awb winlab command holds the lock: try again when it ended") from None
             time.sleep(0.02)
 
 
@@ -291,7 +295,9 @@ def _valid_machine(m) -> bool:
             and _matches(FINGERPRINT_RE, m.get("fingerprint"))
             and m.get("no_customer_data") is True
             and ("account" not in m or _matches(ACCOUNT_RE, m["account"]))
-            and (m.get("window") is None or _valid_window(m["window"])))
+            and (m.get("window") is None or _valid_window(m["window"]))
+            and ("past" not in m or (isinstance(m["past"], list) and len(m["past"]) <= PAST_WINDOWS
+                                     and all(_valid_window(w) for w in m["past"]))))
 
 
 def load(path: Path | None = None) -> dict[str, dict]:
@@ -427,6 +433,7 @@ def open_(name: str, minutes: int | None, project: str, *, path: Path | None = N
                 name, project, _shown(before))
         return "lab machine %s: window of %s extended until %s (was %s)" % (
             name, project, _shown(w["end"]), _shown(before))
+    _keep_past(m)
     m["window"] = {"project": project, "start": _stamp(now), "end": _stamp(end)}
     save(machines, path)
     post_notice(name, project, m["window"]["end"])
@@ -454,11 +461,15 @@ def close(name: str, *, path: Path | None = None, now: datetime.datetime | None 
     machines = load(path)
     m = _get(machines, name)
     w = open_window(m, now)
-    had = m.pop("window", None)
-    if had:
-        save(machines, path)
     if not w:
         return "lab machine %s: no open window" % name
+    # C-10: the window stays in the registry with its end set to now, so status, log, stop and wait of a job that
+    # started inside it keep working (allowed_job)
+    if _parse(_stamp(now)) > _parse(w["start"]):
+        w["end"], w["closed"] = _stamp(now), True
+    else:
+        m.pop("window")             # closed within its first second: no job can have started in it
+    save(machines, path)
     events.end("lab", name, "ok", project=w["project"], now=now)
     return "lab machine %s: window of %s closed" % (name, w["project"])
 
@@ -487,7 +498,7 @@ def allowed(name: str, project: str, *, path: Path | None = None, now: datetime.
     now = now or _now()
     m = _get(load(path), name)
     w = m.get("window")
-    if not w:
+    if not w or w.get("closed") is True:
         raise WinlabError("%s has no open window: the owner opens one with awb winlab open %s --minutes N "
                           "--project %s" % (name, name, project))
     if now < _parse(w["start"]):
@@ -499,19 +510,36 @@ def allowed(name: str, project: str, *, path: Path | None = None, now: datetime.
     return dict(m, name=name)
 
 
+PAST_WINDOWS = 8
+"""How many ended windows of a machine the registry keeps beside the current one, for the jobs started in them."""
+
+
+def _keep_past(m: dict) -> None:
+    """The window a new one replaces goes to the front of `past` (at most PAST_WINDOWS): a job that started in it
+    can still be read and stopped (C-10)."""
+    old = m.get("window")
+    if isinstance(old, dict):
+        m["past"] = ([old] + [w for w in m.get("past") or [] if isinstance(w, dict)])[:PAST_WINDOWS]
+
+
 def allowed_job(name: str, project: str, started: str, *, path: Path | None = None,
                 now: datetime.datetime | None = None) -> dict:
     """`allowed`; after the end of the window also the same machine for a job that started inside that window
-    (`started`, a stamp): the project's own window stays in the registry until another one replaces it."""
+    (`started`, a stamp): the project's own window stays in the registry when it is closed (its end is then the
+    time of the close) and the last PAST_WINDOWS windows a new one replaced stay under `past`."""
     try:
         return allowed(name, project, path=path, now=now)
     except WinlabError:
         m = _get(load(path), name)
-        w = m.get("window")
-        try:
-            inside = bool(w) and w["project"] == project and _parse(w["start"]) <= _parse(started) < _parse(w["end"])
-        except (ValueError, KeyError, TypeError):
-            inside = False
+        inside = False
+        for w in [m.get("window")] + list(m.get("past") or []):
+            try:
+                inside = (isinstance(w, dict) and w["project"] == project
+                          and _parse(w["start"]) <= _parse(started) < _parse(w["end"]))
+            except (ValueError, KeyError, TypeError):
+                inside = False
+            if inside:
+                break
         if not inside:
             raise
         return dict(m, name=name)

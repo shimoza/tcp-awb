@@ -183,3 +183,34 @@ def test_a_lease_mints_a_temporary_key_with_iam_the_server_reads_and_the_exchang
     svc.settings["bucket_tenant"] = "test-1"
     a = keys.request(svc.call_path, {"op": "lease", "tenant": "test-1", "minutes": 60})
     assert not a["ok"] and "exchange buckets" in a["error"] and len(minted.sent) == 1
+
+
+def test_a_refused_keyed_create_without_a_name_does_not_hold_leases_back(service, tmp_path, monkeypatch):
+    """C-07 (review 2026-11-28): a keyed create the platform refused (4xx) was noted all the same, and one without a
+    name could never be found gone, so every lease of the tenant was refused until a restart. A keyed create
+    without a name is refused before it is sent, a refused one is not noted, and a noted one survives a restart."""
+    from awb import config
+    from awb.tcp.cloud import Response
+
+    s, platform = service
+    vault = config.paths().vault
+    vault.mkdir(parents=True, exist_ok=True)
+
+    def create(body):
+        return s._call({"tenant": "test-1", "role": "lab", "method": "POST", "service": "ecs", "path": PATH,
+                        "region": "eu-de", "body": body, "project": CODE}, os.getuid())
+
+    with pytest.raises(keys.Refused, match="needs a name"):
+        create({"server": {"user_data_script": SCRIPT}})
+    assert not [x for x in platform.sent if x[0] == "POST" and x[2] == PATH]
+    real = platform.__call__
+    monkeypatch.setattr(Platform, "__call__", lambda self, c, m, sv, pth, **k: Response(400, {"error": {}}, "")
+                        if m == "POST" and pth == PATH else real(c, m, sv, pth, **k))
+    refused = create({"server": {"name": NAME, "user_data_script": SCRIPT}})
+    assert refused["ok"] and refused["status"] == 400, refused
+    assert s.keyed.get("test-1", []) == [] and lease(s)["ok"]
+    s.note_keyed("test-1", "eu-de", {"server": {"name": NAME}}, {"serverIds": [READER]}, 200)
+    again = keys.Service(tmp_path / "admin2.sock", tmp_path / "call2.sock", log_dir=tmp_path / "log")
+    again.tenants, again.settings = s.tenants, s.settings
+    again._registered, again._active_project = s._registered, s._active_project
+    assert again.keyed_left("test-1", PAIR) == 1
