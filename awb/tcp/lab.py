@@ -83,8 +83,8 @@ Things a recipe may do that take, keep or render something (recipe `disk-reader`
   whose `when` conditions hold on that read (a call, then reads until its `then` holds) and proves the result with a
   read of `proof`. A proof that does not hold sets the exit code to 4 with one line for the owner and the create steps
   named in `keep` are not deleted, because deleting a server that still holds the volume would delete the volume.
-- `${userdata:NAME}` is the base64 of a script of the Workbench (awb/tcp/diskreader.py) made for the values of the
-  run, for the user_data of a server. The script holds no secret.
+- `${userdata:NAME}` is gone (C-34 of the review of 2026-11-28): the key service refuses every user data that holds
+  the key references, so the run stops with a line that names `${script:NAME}`.
 - A whole `${script:NAME}` is the same script named, for `server.user_data_script` of a server create: the name and
   the parameters (bucket, region, volume and files, from the values of the run). The key service renders the script
   itself, fills `{{secret:obs-ak}}` and `{{secret:obs-sk}}` with the key of the call (the lab key of the tenant) and
@@ -838,28 +838,16 @@ def tags_of(project: str, expiry: str, form: str):
     return {"awb-project": project, "awb-expiry": expiry}
 
 
+USERDATA_GONE_LINE = ("${userdata:NAME} is gone: the key service refuses user data with the key references; a server "
+                      "create names the script as \"user_data_script\": \"${script:NAME}\"")
 USERDATA = ("diskreader",)
-"""The scripts `${userdata:NAME}` renders: the base64 of the user_data of a server (awb/tcp/diskreader.py)."""
-
-
-def userdata_of(name: str, env: dict[str, str], loose: bool) -> str:
-    """The base64 of the script NAME for the values of `env`; the dry run shows a placeholder."""
-    if name not in USERDATA:
-        raise Stop("no script of that name")
-    if loose:
-        return "<user_data of %s>" % name
-    from awb.tcp import diskreader
-
-    try:
-        return diskreader.userdata(env)
-    except diskreader.ReaderError as exc:
-        raise Stop("the script %s cannot be made: %s" % (name, exc)) from None
+"""The scripts `${script:NAME}` names for `server.user_data_script` (awb/tcp/diskreader.py)."""
 
 
 def script_of(name: str, env: dict[str, str], loose: bool):
     """The `server.user_data_script` of the script NAME for the values of `env`: its name and its parameters, which
     the key service renders and fills itself; checked here too, so a value the script is not made from stops the run
-    before the call. The dry run shows the same placeholder as userdata_of."""
+    before the call. The dry run shows a placeholder."""
     if name not in USERDATA:
         raise Stop("no script of that name")
     if loose:
@@ -904,7 +892,7 @@ def expand(obj, env: dict[str, str], *, loose: bool = False, depth: int = 0):
     def one(m):
         ref = m.group(1)
         if ref.startswith("userdata:"):
-            return userdata_of(ref.split(":", 1)[1], env, loose)
+            raise Stop(USERDATA_GONE_LINE)
         if ref.startswith("script:"):
             raise Stop("${script:NAME} is a whole value")
         var = ref.split(":", 1)[1] if ref.startswith("base64:") else ref
@@ -2085,7 +2073,8 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--project", default="tcp-xxxx")
     d.add_argument("--tenant", default="ALIAS")
     rn = sub.add_parser("run", help="raise, check, write the evidence and always tear down; awb lab run "
-                                    "start|end|status is a lab run of the session's own scripts and awb lab obs "
+                                    "start|keep|end|status is a lab run of the session's own scripts (end --keep "
+                                    "NAME leaves a bucket, awb lab kept drop NAME deletes it later) and awb lab obs "
                                     "put|get|status|abort moves a large object to or from OBS in it, "
                                     "awb lab obs link signs a time-limited GET link to one object")
     rn.add_argument("recipe")
@@ -2119,7 +2108,7 @@ def main(argv: list[str] | None = None) -> int:
     if project is None or tenant is None:
         code, alias = scope_defaults()
         try:
-            alias = tenantname.canonical(alias)
+            alias = tenantname.canonical(tenantname.stored(alias))      # a SCOPE.md line written under the old name
         except tenantname.OldNameRefused as err:
             print("awb lab: %s" % err, file=sys.stderr)
             return EXIT_STOPPED

@@ -67,7 +67,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from awb import config, winlab
+from awb import config, winlab, winlabjobs
 from awb.winlab import WinlabError
 
 SOCKET_ENV = "AWB_WINLAB_SOCKET"
@@ -603,7 +603,7 @@ class Broker:
         """After the end of the window a job that started inside it may still be asked for its state, stopped and
         read: the check, the status or stop script the session itself writes for that job and the stat or chunks of
         its log file. Nothing else is served."""
-        session = winlab._session_module()
+        session = winlabjobs                # C-27: imported at the top, so the deploy restarts the broker for it
         if op == "check":
             return
         if op == "run":

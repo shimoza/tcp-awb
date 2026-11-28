@@ -920,7 +920,7 @@ def _render(blocks: list[Block], title: str, author: str, h1_page: bool = False)
 
 _INLINE_RE = re.compile(
     r"\\(?P<esc>[!-/:-@\[-`{-~])"
-    r"|!\[(?P<alt>[^\]]*)\]\([^)]*\)"
+    r"|!\[(?P<alt>[^\]]*)\]\((?P<dest>(?:[^()\n]|\([^()\n]*\))*)\)"
     r"|\[(?P<ltext>[^\]]+)\]\((?P<lurl>[^)\s]+)(?:\s+\"[^\"]*\")?\)"
     r"|<(?P<auto>(?:https?://|mailto:)[^>\s]+)>"
     r"|(?P<tick>`+)(?P<code>.+?)(?P=tick)"
@@ -960,6 +960,30 @@ def _runs(text: str, font: str = "r", url: str | None = None) -> list:
     if pos < len(text):
         out.append((text[pos:], font, url))
     return out
+
+
+def _images_in(text: str) -> int:
+    """C-31: the Markdown images of an inline text, also inside bold, italic and link text, never inside code."""
+    n = 0
+    for m in _INLINE_RE.finditer(text):
+        g = m.groupdict()
+        if g["alt"] is not None:
+            n += 1
+        elif g["ltext"] is not None:
+            n += _images_in(g["ltext"])
+        elif any(g[k] is not None for k in ("bold", "bold2", "em", "em2")):
+            n += _images_in(g["bold"] or g["bold2"] or g["em"] or g["em2"])
+    return n
+
+
+def _image_source(target: str) -> str:
+    """C-31: the file of an image destination: `<path>`, or the text before an optional title ("t", 't' or (t)) with
+    blanks and balanced parentheses kept, `img/my flow.png` and `img/flow (1).png` whole."""
+    target = target.strip()
+    if target.startswith("<"):
+        return target[1:].split(">", 1)[0]
+    m = re.match(r"^(.*?)\s+(?:\"[^\"]*\"|'[^']*'|\([^()]*\))$", target)
+    return (m.group(1) if m else target).strip()
 
 
 def _plain_text(runs: list) -> str:
@@ -1031,11 +1055,7 @@ class _MdImages:
         self.bytes = 0
 
     def figure(self, target: str) -> Block:
-        target = target.strip()
-        if target.startswith("<"):
-            src = target[1:].split(">", 1)[0]
-        else:
-            src = target.split()[0] if target.split() else ""
+        src = _image_source(target)
         if not src:
             raise PdfError("refused: an image without a file")
         if re.match(r"^[a-z][a-z0-9+.-]*:", src, re.I) or src.startswith("//"):
@@ -1064,10 +1084,25 @@ class _MdImages:
         return _picture(img, data)
 
 
-def from_markdown(text: str, base: Path | None = None, start: Path | None = None) -> tuple[list[Block], str]:
+def from_markdown(text: str, base: Path | None = None, start: Path | None = None,
+                  skipped: dict | None = None) -> tuple[list[Block], str]:
     """(blocks, the text of the first h1 or "") of the Markdown the Workbench writes. With `base`, the folder of
     the .md, an image `![alt](file)` in a paragraph is a figure with its alt text as the caption (see _MdImages);
-    without it, and inside a heading, list item or table, the image stays its alt text."""
+    without it, and inside a heading, list item, table or bold or italic text, the image stays its alt text. C-31:
+    with `base` and `skipped`, the images left as alt text are counted there under IMAGES_AS_TEXT, for the one stderr
+    line of what the figures left out."""
+    seen = {"images": 0, "figures": 0}
+    blocks, title = _from_markdown(text, base, start, seen)
+    left = seen["images"] - seen["figures"]
+    if base is not None and skipped is not None and left > 0:
+        skipped[IMAGES_AS_TEXT] = skipped.get(IMAGES_AS_TEXT, 0) + left
+    return blocks, title
+
+
+IMAGES_AS_TEXT = "Markdown image(s) kept as their alt text (in a heading, list item, table or bold text)"
+
+
+def _from_markdown(text: str, base: Path | None, start: Path | None, seen: dict) -> tuple[list[Block], str]:
     lines = text.split("\n")
     blocks: list[Block] = []
     para: list[str] = []
@@ -1082,6 +1117,7 @@ def from_markdown(text: str, base: Path | None = None, start: Path | None = None
 
     def paragraph(line: str) -> None:
         """A paragraph line; each image in it at the top level ends the paragraph and stands as a figure."""
+        seen["images"] += _images_in(line) if "![" in line else 0
         if images is None or "![" not in line:
             para.append(line)
             return
@@ -1093,8 +1129,8 @@ def from_markdown(text: str, base: Path | None = None, start: Path | None = None
             if before:
                 para.append(before)
             flush()
-            target = m.group(0)[len(m.group("alt")) + 4:-1]
-            blocks.append(images.figure(target))
+            blocks.append(images.figure(m.group("dest")))
+            seen["figures"] += 1
             alt = " ".join(_plain_text(_runs(m.group("alt"))).split())
             if alt:
                 blocks.append(Block("caption", runs=[(alt, "r", None)]))
@@ -1135,6 +1171,8 @@ def from_markdown(text: str, base: Path | None = None, start: Path | None = None
             continue
         head = _HEAD_RE.match(line)
         item = _ITEM_RE.match(line)
+        if (head or item) and "![" in line:
+            seen["images"] += _images_in(line)
         if head:
             flush()
             in_list = False
@@ -1148,6 +1186,7 @@ def from_markdown(text: str, base: Path | None = None, start: Path | None = None
             i += 2
             while i < len(lines) and lines[i].strip().startswith("|"):
                 rows.append(_cells(lines[i]))
+                seen["images"] += _images_in(lines[i]) if "![" in lines[i] else 0
                 i += 1
             blocks.append(Block("grid", lines=rows, align=align))
             continue
@@ -1170,6 +1209,7 @@ def from_markdown(text: str, base: Path | None = None, start: Path | None = None
         elif not line.strip():
             flush()
         elif in_list and line[:1] in " \t" and blocks and blocks[-1].kind == "li":
+            seen["images"] += _images_in(line) if "![" in line else 0
             blocks[-1].runs += [("\n", "r", None)] + _runs(line.strip())        # a line that belongs to the item
         else:
             in_list = False
@@ -1686,7 +1726,7 @@ def convert(path: Path, out: Path | None = None, title: str | None = None, repla
                 (_plain_text(b.runs) for b in blocks if b.kind == "h1"), "")
             skipped = parsed.skipped
         else:
-            blocks, found = from_markdown(text, Path(os.path.abspath(path)).parent, start)
+            blocks, found = from_markdown(text, Path(os.path.abspath(path)).parent, start, skipped)
         data = render(blocks, title or found or path.stem, author, fonts=fonts, h1_page=h1_page)
         _publish(target, data)
         if skipped:

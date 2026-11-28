@@ -123,3 +123,45 @@ def test_bj3o_an_iam_project_the_platform_keeps_is_named_as_left_behind(session,
     assert [c["error"] for c in ended["failed"]] == [
         "the platform keeps an IAM project after delete: %s is left behind" % PROJECT_ID], ended
     assert [m for m, p in api.sent if m == "DELETE"] == ["DELETE"]
+
+
+ALARM = "al" + "1" * 20
+
+
+def test_an_unrecorded_create_the_script_deleted_itself_ends_clean_on_a_2xx_only(session, api):
+    """Replaces test_an_unrecorded_create_the_script_deleted_itself_ends_clean (C-04 of the review of 2026-11-28),
+    whose delete answered 404: R-5 of the second review found that any delete below the base path cleared the
+    record, a 404 of an id that does not exist too. A create whose answer has no known id key (an alarm_id) is
+    cleared by a 2xx delete below its path; a second end of a run whose only leftover is unrecorded is taken
+    instead of refused."""
+    from awb import labruns
+
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    api.answers["alarms"] = (201, {"alarm_id": ALARM})
+    api.answers["topics"] = (201, {"topic_urn": "urn:smn:eu-de:" + "c" * 32 + ":lr-topic"})
+    lab_call(svc, uid, "POST", "ces", "/v2/{project_id}/alarms", run, body={"alarm_name": "lr-alarm"})
+    lab_call(svc, uid, "POST", "smn", "/v2/{project_id}/notifications/topics", run, body={"name": "lr-topic"})
+    api.live.add("/v2/%s/alarms/%s" % (P_DE, ALARM))
+    assert lab_call(svc, uid, "DELETE", "ces", "/v2/{project_id}/alarms/" + ALARM, run)["status"] == 204
+    ended = run_op(svc, uid, "end")
+    assert [c["name"] for c in ended["failed"]] == ["/v2/%s/notifications/topics" % P_DE], ended
+    again = run_op(svc, uid, "end")
+    assert again["ok"] and [c["error"] for c in again["failed"]] == ["not recorded"], again
+    assert [r["id"] for r in labruns.attention(svc.paths_fn())] == [run]
+
+
+def test_a_404_delete_or_a_delete_of_a_recorded_sibling_leaves_the_unrecorded_create(session, api):
+    """R-5 (second review of 2026-11-28): a DELETE of an id that does not exist (404) and a DELETE that removed a
+    recorded resource under the same path left the run clean while the unrecorded resource lived on."""
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    api.answers["alarms"] = (201, {"alarm_id": ALARM})
+    lab_call(svc, uid, "POST", "ces", "/v2/{project_id}/alarms", run, body={"alarm_name": "lr-alarm"})
+    assert lab_call(svc, uid, "DELETE", "ces", "/v2/{project_id}/alarms/nope", run)["status"] == 404
+    api.answers["alarms"] = (201, {"id": GROUP})
+    lab_call(svc, uid, "POST", "ces", "/v2/{project_id}/alarms", run, body={"alarm_name": "lr-alarm-2"})
+    api.live.add("/v2/%s/alarms/%s" % (P_DE, GROUP))
+    assert lab_call(svc, uid, "DELETE", "ces", "/v2/{project_id}/alarms/" + GROUP, run)["status"] == 204
+    left = [(c["label"], c["state"]) for r in run_op(svc, uid, "status")["runs"] for c in r["left"]]
+    assert left == [("ces alarms", "unrecorded")], left

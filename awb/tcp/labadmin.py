@@ -1238,6 +1238,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     pair = login if "ak" in login else (tenant.get("roles") or {}).get("lab")
     if isinstance(body, (dict, list)):
         body, with_key = keys.with_user_data(body, method, service, path, pair, project=project, region=region)
+        if with_key:
+            keys.keyed_name_check(body)
         body = keys.fill(body, tenant.get("secrets", {}), drawn=drawn)
     signer = auth(svc, alias, login, region)
     tagged = None
@@ -1265,7 +1267,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     data, text, cut = _parse(service, status, raw)
     if with_key:
         # F2: no lease of the tenant while the server that holds the key in its user data lives
-        svc.note_keyed(alias, region, body, data)
+        svc.note_keyed(alias, region, body, data, status)
     if tagged and 200 <= status < 300:
         tagged = _tag_after(svc, signer, run["id"], alias, project, service, path, data, tagged, scope)
     tokens, creds = _temporaries(rh, data)
@@ -1296,9 +1298,21 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 kept.append(mark_kept(entry, reason))
             run.setdefault("created", []).append(entry)
         if method in ("DELETE", "POST") and (200 <= status < 300 or status == 404):
+            matched = False
             for c in run.get("created", []):
                 if c.get("state") in ("live", "failed") and matches_delete(c, method, service, expanded, query, body):
                     c["state"] = "removed"
+                    matched = True
+            if method == "DELETE" and 200 <= status < 300 and not matched:
+                # C-04: a create answered without a known id key is recorded by its base path only; a delete the
+                # script sends below that path removed it, one record per delete. R-5: only a 2xx (a 404 proves
+                # nothing), only a delete no recorded entry matched and only in the region of the record
+                gone = next((c for c in run.get("created", []) if c.get("state") == "unrecorded"
+                             and (c.get("delete") or {}).get("service") == service
+                             and (c.get("delete") or {}).get("region") == region
+                             and _segs(expanded)[:-1] == _segs((c.get("delete") or {}).get("path"))), None)
+                if gone is not None:
+                    gone["state"] = "removed"
             _removed_elsewhere(p, run, method, service, expanded, query, body)
         removed_listed = listed if listed and (200 <= status < 300 or status == 404) else []
         if removed_listed:
@@ -1481,7 +1495,12 @@ def _drop(svc, req: dict, uid: int, caller) -> dict:
     alias = row["tenant"]
     _tenant_, login = _tenant(svc, alias, project)
     pseudo = {"id": row["run"], "project": project, "tenant": alias, "created": row["deletes"]}
+    from awb.tcp import labobs
+
+    emptied: list[dict] = []
+    labobs.empty_kept(svc, pseudo, alias, emptied)
     done = _end(svc, pseudo, alias, login, p, persist=False)
+    done["calls"] = emptied + done["calls"]
     gone = all(c.get("state") == "removed" for c in row["deletes"])
     with svc.lab.lock:
         rows = [r for r in load_kept(p, project) if r.get("name") != name]
@@ -1558,10 +1577,11 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
         if run is None:
             named = req.get("run")
             run = next((r for r in load_runs(p) if r.get("project") == project and r.get("tenant") == alias
-                        and r.get("state") == "ended" and any(c.get("state") == "failed" for c in leftovers(r))
+                        and r.get("state") == "ended" and any(c.get("state") in ("failed", "unrecorded", "left")
+                                                                for c in leftovers(r))
                         and (named in (None, r["id"]))), None)
             if run is None:
-                raise _refused("refused: no open lab run of %s on %s and none with failed deletes" % (project, alias))
+                raise _refused("refused: no open lab run of %s on %s and none with leftovers" % (project, alias))
     kept_now: list[dict] = []
     created_before = None
     names = _keep_names(req)

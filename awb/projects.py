@@ -986,8 +986,12 @@ def bucket_folder(code: str) -> str:
     return "bucket folder %s%s with in/ and out/" % (folder, "" if answer.get("created") else " (there already)")
 
 
-CLOSED_HEADING = re.compile(r"closed|done|erledigt|abgeschlossen", re.IGNORECASE)
-"""A heading of OPEN.md with one of these words marks the items below it as settled (PD4)."""
+CLOSED_HEADING = re.compile(
+    r"(?<!\bbe )(?<!\bnot )(?<!\bwhen )(?<!\bonce )(?<!\buntil )(?<!\bif )(?<!\bget )"
+    r"\b(?:closed|done|erledigt|abgeschlossen)\b", re.IGNORECASE)
+"""A heading of OPEN.md with one of these words marks the items below it as settled (PD4). C-09: the word stands
+alone (no "undone", no "abgeschlossene") and not after "be", "not", "when", "once", "until", "if" or "get": "to be
+done before the workshop" settles nothing."""
 
 
 def open_bullets(text: str) -> list[str]:
@@ -1533,7 +1537,16 @@ def _owner_items(text: str) -> list[str]:
     out: list[str] = []
     owner_section = False
     skip_level = 0                      # 0: not inside a closed section, else the level of its heading
+    fence = ""                          # C-09: a "# comment" inside a fenced block is no heading
     for line in text.splitlines():
+        marker = re.match(r"^\s*(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = ""
+            continue
+        if marker:
+            fence = marker[1]
+            continue
         m = re.match(r"(#{1,6})\s+(.*)$", line)
         if m:
             level = len(m.group(1))

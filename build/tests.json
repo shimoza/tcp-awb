@@ -31429,8 +31429,218 @@
    "name": "R-4: a metric pair (avg/Max, p95/Max) and a path (images/NAME, src/NAME/main.py) keep the word after the slash; support/NAME is still wiped",
    "run": ".venv/bin/pytest tests/test_review_1128_wipe_c.py -k r4_",
    "status": "passing"
+  },
+  {
+   "id": "C02-recheck-local-sha-1128",
+   "phase": "winlab",
+   "name": "C-02: a get stopped during the local SHA-256 is published by --recheck without the machine",
+   "run": ".venv/bin/pytest tests/test_bytg_winlab_get_kept.py -k local_sha256",
+   "status": "passing"
+  },
+  {
+   "id": "C04-unrecorded-cleared-1128",
+   "phase": "lab",
+   "name": "C-04: an unrecorded create the script deleted itself (2xx) ends clean; a second end of an unrecorded leftover is taken (the first C-04 test replaced)",
+   "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k unrecorded_create",
+   "status": "passing"
+  },
+  {
+   "id": "C05-tenant-twin-markers-1128",
+   "phase": "lab",
+   "name": "C-05: a run started under the old tenant name is found and ended under the new one, also after the window; the key service maps silently (one key service test replaced)",
+   "run": ".venv/bin/pytest tests/test_tenant_alias_synonyms.py",
+   "status": "passing"
+  },
+  {
+   "id": "C06-empty-keep-1128",
+   "phase": "lab",
+   "name": "C-06: an empty --keep value refuses and sends no request",
+   "run": ".venv/bin/pytest tests/test_review_1128_lab_c.py -k empty_keep",
+   "status": "passing"
+  },
+  {
+   "id": "C07-keyed-create-1128",
+   "phase": "keys",
+   "name": "C-07: a refused keyed create without a name does not hold leases back; the noted list survives a restart",
+   "run": ".venv/bin/pytest tests/test_keys_g1_lease_reads.py -k refused_keyed",
+   "status": "passing"
+  },
+  {
+   "id": "C10-winlab-close-keeps-window-1128",
+   "phase": "winlab",
+   "name": "C-10: status works after the owner closed the window and after a later window replaced it",
+   "run": ".venv/bin/pytest tests/test_winlab_gaps.py -k closed_the_window",
+   "status": "passing"
+  },
+  {
+   "id": "C11-wait-build-transfer-1128",
+   "phase": "deploy",
+   "name": "C-11: a transfer that starts during --wait-build refuses the deploy",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k starts_during_wait",
+   "status": "passing"
+  },
+  {
+   "id": "C26-transfer-events-1128",
+   "phase": "winlab",
+   "name": "C-26: a refused get sends no red push, a transfer start older than six hours is not running (one transfer test replaced)",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k \"refused_get or older_than_six_hours_is_not\"",
+   "status": "passing"
+  },
+  {
+   "id": "C27-broker-job-scripts-1128",
+   "phase": "deploy",
+   "name": "C-27: the broker unit restarts when the job scripts change (awb/winlabjobs.py)",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k broker_unit",
+   "status": "passing"
+  },
+  {
+   "id": "C28-wait-lock-1128",
+   "phase": "winlab",
+   "name": "C-28: wait goes on while another command holds the lock; an offline poll writes no log entry",
+   "run": ".venv/bin/pytest tests/test_winlab_gaps.py -k \"holds_the_lock or offline_poll\"",
+   "status": "passing"
+  },
+  {
+   "id": "C29-kept-drop-objects-1128",
+   "phase": "lab",
+   "name": "C-29: kept drop of a bucket with an unrecorded object; the client shows the platform code of a failed delete",
+   "run": ".venv/bin/pytest tests/test_review_1128_lab_c.py -k \"unrecorded_object or platform_code\"",
+   "status": "passing"
+  },
+  {
+   "id": "C34-userdata-gone-1128",
+   "phase": "lab",
+   "name": "C-34: the userdata form is gone and names ${script:NAME} (one disk reader test replaced)",
+   "run": ".venv/bin/pytest tests/test_recipe_disk_reader.py -k userdata_form_is_gone",
+   "status": "passing"
+  },
+  {
+   "id": "C35-kept-drop-docs-1128",
+   "phase": "docs",
+   "name": "C-35: the reference, the commands row and the help name awb lab kept drop and --keep",
+   "run": ".venv/bin/pytest tests/test_review_1128_lab_c.py -k reference_names",
+   "status": "passing"
+  },
+  {
+   "id": "C47-bucket-grant-cap-1128",
+   "phase": "tenant",
+   "name": "C-47: the cap is refused before the write, a broken file is said, two grants at once both land",
+   "run": ".venv/bin/pytest tests/test_bucket_grant.py -k cap_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "C08-owner-stop-next-step-1128",
+   "phase": "hooks",
+   "name": "C-08: the owner's stop hook on a sealed host holds a development reply that ends on its own next step; stop_hook_active passes",
+   "run": ".venv/bin/pytest tests/test_owner_stop_next_step.py",
+   "status": "passing"
+  },
+  {
+   "id": "C09-owner-items-closed-heading-1128",
+   "phase": "projects",
+   "name": "C-09: a comment in a fenced block and a heading with a negated or inner closed word keep the owner items; a closed word still settles",
+   "run": ".venv/bin/pytest tests/test_owner_items_closed_heading.py",
+   "status": "passing"
+  },
+  {
+   "id": "C13-state-rotate-fence-1128",
+   "phase": "state",
+   "name": "C-13: a comment line in a code block does not end a dated layer; an unwritable history is said as such",
+   "run": ".venv/bin/pytest tests/test_state_rotate_fence.py",
+   "status": "passing"
+  },
+  {
+   "id": "C20-C42-career-feed-same-day-1128",
+   "phase": "career",
+   "name": "C-20 and C-42: a second feed of the same day keeps the changes, --since never shows a count change, the cv-line keeps key as a noun",
+   "run": ".venv/bin/pytest tests/test_career_feed_same_day.py",
+   "status": "passing"
+  },
+  {
+   "id": "C21-stats-commit-bound-1128",
+   "phase": "stats",
+   "name": "C-21: the commit count of tools/stats.py counts from midnight UTC whatever the time of day (one stats test replaced)",
+   "run": ".venv/bin/pytest tests/test_stats_commit_bound.py",
+   "status": "passing"
+  },
+  {
+   "id": "C22-dev-reopen-announced-1128",
+   "phase": "dev",
+   "name": "C-22: a reopened ask is announced again and is not overdue at once",
+   "run": ".venv/bin/pytest tests/test_dev_reopen_announced.py",
+   "status": "passing"
+  },
+  {
+   "id": "C23-C24-C45-lessons-1128",
+   "phase": "lessons",
+   "name": "C-23, C-24, C-45: a failed lessons side keeps its episodes; a grep without a match, an unstage and a dated layer ask nothing; a shorter transcript is read from the start",
+   "run": ".venv/bin/pytest tests/test_lessons_review_1128.py",
+   "status": "passing"
+  },
+  {
+   "id": "C25-guard-loops-no-path-1128",
+   "phase": "guard",
+   "name": "C-25: a counter loop, an echo loop and a loop over /tmp pass; a computed item read as a path and other absolute items stay refused",
+   "run": ".venv/bin/pytest tests/test_guard_loops_no_path.py",
+   "status": "passing"
+  },
+  {
+   "id": "C31-md-images-1128",
+   "phase": "pdf",
+   "name": "C-31: a title or file name with parentheses or blanks is one figure with no stray text; images kept as alt text are counted in one stderr line",
+   "run": ".venv/bin/pytest tests/test_md_images_review_1128.py",
+   "status": "passing"
+  },
+  {
+   "id": "C32-start-work-host-1128",
+   "phase": "start",
+   "name": "C-32: awb start names work_host when work_ssh_host is missing (one alias test replaced)",
+   "run": ".venv/bin/pytest tests/test_start_work_host.py",
+   "status": "passing"
+  },
+  {
+   "id": "C33-lesson-card-old-form-1128",
+   "phase": "kb",
+   "name": "C-33: a lesson card written before sub, grade and until still loads as a gotcha",
+   "run": ".venv/bin/pytest tests/test_lesson_card_old_form.py",
+   "status": "passing"
+  },
+  {
+   "id": "C36-unclear-item-notice-1128",
+   "phase": "owner",
+   "name": "C-36: an unclear owner item reaches its project session once at the next prompt",
+   "run": ".venv/bin/pytest tests/test_unclear_item_notice.py",
+   "status": "passing"
+  },
+  {
+   "id": "C41-C46-side-1128",
+   "phase": "side",
+   "name": "C-41 and C-46: a failed side shows the message with its API status; a merge git refuses for local changes is not called a conflict",
+   "run": ".venv/bin/pytest tests/test_side_review_1128.py",
+   "status": "passing"
+  },
+  {
+   "id": "C43-images-release-input-group-1128",
+   "phase": "images",
+   "name": "C-43: a new input/ of a release takes the group of the project folder",
+   "run": ".venv/bin/pytest tests/test_images_release_input_group.py",
+   "status": "passing"
+  },
+  {
+   "id": "C44-calc-relative-side-1128",
+   "phase": "calc",
+   "name": "C-44: awb calc with a relative project in a side worktree records into the project",
+   "run": ".venv/bin/pytest tests/test_calc_relative_side.py",
+   "status": "passing"
+  },
+  {
+   "id": "R5-unrecorded-404-1128",
+   "phase": "lab",
+   "name": "R-5: a 404 delete or a delete of a recorded sibling leaves the unrecorded create",
+   "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k recorded_sibling",
+   "status": "passing"
   }
  ],
- "total_tests": 4490,
+ "total_tests": 4520,
  "checked": "2026-11-22"
 }

@@ -66,11 +66,15 @@ _ENCODE_RE = re.compile(r"[^A-Za-z0-9]")
 """The client names the transcript folder of a session after its first folder, every other character a -."""
 
 REVERT_RE = re.compile(r"\bgit\s+(?:revert\b|reset\s+--(?:hard|keep|merge)\b|restore\b|checkout\s+(?:\S+\s+)?--\s)")
-"""A step taken back: a revert, a hard reset, a restore of files, a checkout of files."""
+"""A step taken back: a revert, a hard reset, a restore of files, a checkout of files. A rough text match only;
+the hooks decide with `reverts` (C-24), which reads the simple commands."""
 LESSON_RE = re.compile(r"\bawb\s+kb\s+pattern\s+(?:add\b[^\n]*--kind[= ]lesson\b|support\b)")
 """A lesson card written or this project counted for one: the answer to the question."""
 _PATTERN_RE = re.compile(r"\bawb\s+kb\s+pattern\b")
-_DECISIONS_RE = re.compile(r"^##\s+Decisions\s*$")
+_DECISIONS_RE = re.compile(r"^##\s+Decisions(?:\s*\((?:owner|of the owner)\))?\s*$", re.IGNORECASE)
+NO_MATCH_ONE = frozenset(("grep", "egrep", "fgrep", "rg", "diff", "cmp", "test", "["))
+"""C-24: programs whose exit 1 says "no match" or "differs", not a failure."""
+_EXIT_RE = re.compile(r"(?i)^exit code (\d+)$")
 _ITEM_RE = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(\S.*)$")
 _ASSIGN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=\S*")
 _SUB_RE = re.compile(r"[a-z][a-z0-9-]*")
@@ -119,12 +123,12 @@ def _result_text(block: dict) -> str:
 
 def events(transcript: Path, start: int = 0) -> tuple[list[tuple], int]:
     """The events of a transcript from line `start` on and the number of lines read:
-    ("cmd", command) for a shell command the session ran, ("result", command, failed, first error line) when its
+    ("cmd", command) for a shell command the session ran, ("result", command, failed, first error line, exit code or None) when its
     result came back, ("text", text) for what the session said and ("write", file name) for a file it wrote with
     a tool. A file that cannot be read gives no event."""
     out: list[tuple] = []
     pending: dict[str, str] = {}
-    n = start
+    n = 0
     fh = _open_transcript(Path(transcript))
     if fh is None:
         return [], start
@@ -163,14 +167,16 @@ def events(transcript: Path, start: int = 0) -> tuple[list[tuple], int]:
                             continue
                         failed = c.get("is_error") is True
                         first = ""
+                        status = None
                         if failed:
                             lines = [x.strip() for x in _result_text(c).splitlines() if x.strip()]
-                            lines = [x for x in lines if not re.fullmatch(r"(?i)exit code \d+", x)]
+                            status = next((int(m.group(1)) for m in map(_EXIT_RE.match, lines) if m), None)
+                            lines = [x for x in lines if not _EXIT_RE.match(x)]
                             first = lines[0] if lines else ""
-                        out.append(("result", cmd, failed, first))
+                        out.append(("result", cmd, failed, first, status))
     except OSError:
         return [], start
-    return out, max(n, start)
+    return out, n                 # C-45: the real line count, below `start` for a shorter transcript
 
 
 def command_key(cmd: str) -> str:
@@ -188,6 +194,66 @@ def command_key(cmd: str) -> str:
         sub = words[1] if len(words) > 1 and _SUB_RE.fullmatch(words[1]) else ""
         return ("%s %s" % (prog, sub)).strip()
     return ""
+
+
+def _simple_commands(cmd: str) -> list[list[str]]:
+    """The words of each simple command of a shell line, quotes kept together; leading assignments, sudo, env and
+    exec are dropped. A line shlex cannot split is cut at the operators as plain text."""
+    import shlex
+
+    try:
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|")
+        lex.whitespace_split = True
+        lex.commenters = ""
+        tokens = list(lex)
+    except ValueError:
+        tokens = []
+        for part in re.split(r"&&|\|\||[;|&\n]", cmd):
+            tokens += part.split() + [";"]
+    out, words = [], []
+    for t in tokens + [";"]:
+        if t and set(t) <= set(";&|"):
+            while words and (_ASSIGN_RE.fullmatch(words[0]) or words[0] in ("sudo", "env", "exec", "command")):
+                words = words[1:]
+            if words:
+                out.append(words)
+            words = []
+        else:
+            words.append(t)
+    return out
+
+
+def reverts(cmd: str) -> bool:
+    """C-24: a simple command that takes a step back: git revert, git reset --hard|--keep|--merge, a git restore of
+    the work tree (not one of the index alone: `--staged` without `--worktree` only unstages) or a git checkout of
+    files (`--`). Text in a commit message or an echo is no command."""
+    for words in _simple_commands(cmd):
+        if os.path.basename(words[0]) != "git":
+            continue
+        rest = words[1:]
+        while rest and rest[0] in ("-C", "-c", "--git-dir", "--work-tree") and len(rest) > 1:
+            rest = rest[2:]
+        if not rest:
+            continue
+        sub, args = rest[0], rest[1:]
+        if sub == "revert":
+            return True
+        if sub == "reset" and any(a in ("--hard", "--keep", "--merge") for a in args):
+            return True
+        if sub == "restore" and not ({"--staged", "-S"} & set(args) and not {"--worktree", "-W"} & set(args)):
+            return True
+        if sub == "checkout" and "--" in args:
+            return True
+    return False
+
+
+def no_match(cmd: str, status) -> bool:
+    """C-24: True when a failed step only found nothing or a difference: exit 1 of grep, rg, diff, cmp or test as
+    the last simple command."""
+    if status != 1:
+        return False
+    simple = _simple_commands(cmd)
+    return bool(simple) and os.path.basename(simple[-1][0]) in NO_MATCH_ONE
 
 
 # --------------------------------------------------------------------------- the marks
@@ -235,7 +301,9 @@ def decisions(root: Path) -> list[str]:
         return []
     out, inside = [], False
     for line in text.splitlines():
-        if line.startswith("## "):
+        if re.match(r"#{1,6}\s", line):
+            # C-24: the section ends at any heading (a dated layer below it is no decision); "## Decisions (owner)"
+            # is one too
             inside = bool(_DECISIONS_RE.match(line.rstrip()))
             continue
         m = _ITEM_RE.match(line) if inside else None
@@ -283,15 +351,15 @@ def due(p: config.Paths, transcript, session_id, root: Path | None) -> str | Non
         if ev[0] == "cmd":
             if LESSON_RE.search(ev[1]):
                 last_lesson = i
-            elif REVERT_RE.search(ev[1]):
+            elif reverts(ev[1]):
                 triggers.append((i, "reverted a step"))
         elif ev[0] == "result" and not _PATTERN_RE.search(ev[1]):
             key = command_key(ev[1])
             if not key:
                 continue
-            if ev[2]:
+            if ev[2] and not no_match(ev[1], ev[4] if len(ev) > 4 else None):
                 failed.add(key)
-            elif key in failed:
+            elif not ev[2] and key in failed:
                 failed.discard(key)
                 triggers.append((i, "had a step fail and then work"))
     new = _new_decisions(p, root)
@@ -460,16 +528,16 @@ def _episodes(evs: list[tuple], code: str) -> list[str]:
                 for i in waiting:
                     out[i] += " Said next: %s" % screen(said, code)
                 waiting = []
-        elif ev[0] == "cmd" and REVERT_RE.search(ev[1]):
+        elif ev[0] == "cmd" and reverts(ev[1]):
             out.append("A step was taken back: %s." % screen(ev[1], code))
             waiting.append(len(out) - 1)
         elif ev[0] == "result" and not _PATTERN_RE.search(ev[1]):
             key = command_key(ev[1])
             if not key:
                 continue
-            if ev[2]:
+            if ev[2] and not no_match(ev[1], ev[4] if len(ev) > 4 else None):
                 failed[key] = (ev[1], ev[3])
-            elif key in failed:
+            elif not ev[2] and key in failed:
                 cmd, err = failed.pop(key)
                 out.append("A step failed, then worked. Failed: %s. Error: %s. Worked: %s."
                            % (screen(cmd, code), screen(err, code) or "none shown", screen(ev[1], code)))
@@ -570,8 +638,9 @@ def distill(p: config.Paths, code: str, cwd: Path | None = None, home: Path | No
         raise LessonsError(str(err)) from None
     if root.name != code:
         raise LessonsError("run awb lessons distill %s in the folder of that project" % code)
-    d = collect(p, root, Path(home) if home is not None else Path.home())
     state_path = _sessions(p) / ("lessons-distill-%s.json" % code)
+    _settle_pending(state_path, root)
+    d = collect(p, root, Path(home) if home is not None else Path.home())
     if not d.episodes:
         _save(state_path, {"files": d.marks, "seen": d.seen})
         return ["nothing new to distill since the last run (%d transcript(s) read): no digest, no side session"
@@ -585,8 +654,36 @@ def distill(p: config.Paths, code: str, cwd: Path | None = None, home: Path | No
                            % (SIDE_NAME, err, DIGEST)) from None
     lines.append(line)
     if started:
-        _save(state_path, {"files": d.marks, "seen": d.seen})
+        # C-23: the marks of this digest count only once its side session ended done; until then they wait
+        old = _load(state_path)
+        _save(state_path, {"files": old.get("files") if isinstance(old.get("files"), dict) else {},
+                           "seen": old.get("seen") if isinstance(old.get("seen"), list) else [],
+                           "pending": {"files": d.marks, "seen": d.seen}})
     return lines
+
+
+def _settle_pending(state_path: Path, root: Path) -> None:
+    """C-23: the marks of the last digest become the marks of the project when its side session ended done or was
+    taken already (no record left); after a failed or lost one they are dropped, so its episodes are read again."""
+    from awb import side
+
+    state = _load(state_path)
+    pending = state.get("pending")
+    if not isinstance(pending, dict):
+        return
+    if os.path.lexists(root / side.SIDE_DIR / (SIDE_NAME + ".state")):
+        st, _ = side._state(side._paths(root, SIDE_NAME))
+        if st == "running":
+            return
+        keep = st == "done"
+    else:
+        keep = True
+    if keep:
+        state = {"files": pending.get("files") if isinstance(pending.get("files"), dict) else {},
+                 "seen": pending.get("seen") if isinstance(pending.get("seen"), list) else []}
+    else:
+        state.pop("pending", None)
+    _save(state_path, state)
 
 
 def before_close(p: config.Paths, code: str, folder: Path) -> list[str]:

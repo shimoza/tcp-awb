@@ -818,7 +818,7 @@ def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: boo
                 out(line)
             return EXIT_OK
         project = service_project(project)
-        tenant = tenant or config.host_conf().get("recheck_tenant")
+        tenant = tenant or tenantname.stored(config.host_conf().get("recheck_tenant"))
         if not re.match(r"^[a-z][a-z0-9-]{1,30}$", tenant or ""):
             raise RecheckError("a run needs --tenant or recheck_tenant in the host file: a tenant alias reads like "
                                "test-1")
@@ -880,7 +880,7 @@ def try_run(ids, project: str | None, tenant: str | None, *, out_dir: Path | Non
 
             entries = [dataclasses.replace(entries[0], check=try_block(block_text))]
         project = service_project(project)
-        tenant = tenant or config.host_conf().get("recheck_tenant")
+        tenant = tenant or tenantname.stored(config.host_conf().get("recheck_tenant"))
         if not re.match(r"^[a-z][a-z0-9-]{1,30}$", tenant or ""):
             raise RecheckError("a run needs --tenant or recheck_tenant in the host file: a tenant alias reads like "
                                "test-1")

@@ -129,3 +129,28 @@ def test_bytg_a_complete_transfer_without_the_machines_sha256_is_kept_not_delete
     assert cli.main(["winlab", "get", SRC, "disk.vhdx"]) == 0, capsys.readouterr().err
     assert (lab.root / "disk.vhdx").read_bytes() == IMAGE
     assert [c for c in lab.chunks if c[0] == "get"] == gets
+
+
+def test_a_get_stopped_during_the_local_sha256_is_published_by_recheck(lab, monkeypatch, capsys):
+    """C-02 (review 2026-11-28): a get cut off while it hashes the received file locally (the long step after the
+    transfer) left a record without `sha256`, so --recheck found nothing to compare. The machine's SHA-256 is stored
+    before the local hash and --recheck compares with it, without the machine."""
+    lab.files[SRC.lower()] = bytearray(IMAGE)
+    real = winlabsession._sha256
+    calls = []
+
+    def stopped(path):
+        if not calls:
+            calls.append(1)
+            raise winlabsession.Stopped(signal.SIGTERM)
+        return real(path)
+
+    monkeypatch.setattr(winlabsession, "_sha256", stopped)
+    assert cli.main(["winlab", "get", SRC, "results/disk.vhdx"]) == 1
+    assert "--recheck" in capsys.readouterr().err
+    part = lab.root / "results" / "disk.vhdx.awb-part"
+    assert part.read_bytes() == IMAGE
+    monkeypatch.setattr(winlabsession, "connect", lambda machine: pytest.fail("the recheck connected"))
+    assert cli.main(["winlab", "get", SRC, "results/disk.vhdx", "--recheck"]) == 0, capsys.readouterr().err
+    assert (lab.root / "results" / "disk.vhdx").read_bytes() == IMAGE and not part.exists()
+    assert _records(lab.root) == []

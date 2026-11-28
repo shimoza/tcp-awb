@@ -150,6 +150,50 @@ def is_unclear(item: str, has_default: bool) -> bool:
     return not (has_default or _BACKTICKED.search(item) or _CHANNEL_WORDS.search(item))
 
 
+UNCLEAR_LINE = ("OPEN.md: the owner item \"%s\" names no Default:, no command in backticks and none of console, "
+                "mail, terminal, call or meeting, so his list marks it %s and it waits on no one: rewrite it so he "
+                "can act on it")
+"""C-36: what the project session is told, once per unclear owner item."""
+
+
+def unclear_notices(p: config.Paths, root: Path) -> list[str]:
+    """C-36: the lines for the owner items of the project's OPEN.md that his list marks unclear (UNCLEAR_MARK) and
+    the project was not told of yet; each is told once (a mark per item in <shared>/sessions/unclear-CODE.json, the
+    hashes of the items told, items that left OPEN.md drop out of it). Never raises."""
+    from awb import codes, projects
+
+    try:
+        if not codes.is_project_code(root.name):
+            return []
+        text = _read_text(root / "OPEN.md")
+        items = projects._owner_items(text)
+    except (OSError, ValueError):
+        return []
+    found = {}
+    for item in items:
+        parts = re.split(r"\bDefault:\s*", item.replace("**", "").replace("`", ""), maxsplit=1, flags=re.I)
+        has_default = len(parts) == 2 and bool(parts[1].strip())
+        if is_unclear(item, has_default):
+            found[hashlib.sha256(" ".join(item.split()).encode("utf-8")).hexdigest()[:16]] = item
+    mark = p.shared / "sessions" / ("unclear-%s.json" % root.name)
+    try:
+        told = set(json.loads(mark.read_text(encoding="utf-8")).get("told", [])) if not mark.is_symlink() else set()
+    except (OSError, ValueError, AttributeError, TypeError):
+        told = set()
+    new = [h for h in found if h not in told]
+    if new or told - set(found):
+        try:
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            if not mark.is_symlink():
+                tmp = mark.with_name("." + mark.name + ".tmp")
+                tmp.write_text(json.dumps({"told": sorted(set(found) & (told | set(new)))}) + "\n",
+                               encoding="utf-8")
+                os.replace(tmp, mark)
+        except OSError:
+            return []                       # a mark that cannot be kept tells nothing: never every prompt again
+    return [UNCLEAR_LINE % (_short(found[h]), UNCLEAR_MARK) for h in new]
+
+
 def open_items(p: config.Paths) -> tuple[list[Item], int]:
     """(owner items of every active project's OPEN.md, count of parked projects)."""
     from awb import codes, projects
@@ -634,7 +678,7 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
         if run["why"] == "open":
             text = "lab run on %s open %d h, %d left: %s" % (run["tenant"], run.get("hours", 2), len(left), kinds)
         else:
-            failed = sum(1 for c in left if c.get("state") == "failed")
+            failed = sum(1 for c in left if c.get("state") in ("failed", "unrecorded"))
             text = "lab run on %s ended with %d failed delete%s: %s" % (run["tenant"], failed,
                                                                        "" if failed == 1 else "s", kinds)
         out.append(Item(str(run.get("project") or "?"), _short(text), WHERE_SESSION,

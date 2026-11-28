@@ -833,7 +833,7 @@ def convert(path: Path, out: Path | None = None, title: str | None = None, start
         if kind == "html":
             blocks, found, skipped, css = parse_html(text, Path(os.path.abspath(path)).parent, start)
         else:
-            blocks, found = pdf.from_markdown(text, Path(os.path.abspath(path)).parent, start)
+            blocks, found = pdf.from_markdown(text, Path(os.path.abspath(path)).parent, start, skipped)
         data, counts = render(blocks, title or found or path.stem, author, css, h1_page)
         pdf._publish(target, data)
         return target, counts, skipped

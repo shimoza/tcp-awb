@@ -237,3 +237,70 @@ def test_gap_a_transfer_is_logged_with_its_start_and_end(lab, capsys):
     lab.files[(WINDIR + "a.txt").lower()] = bytearray(b"content\n")
     assert cli.main(["winlab", "get", WINDIR + "a.txt", "results/a.txt"]) == 0
     assert "started 20" in logs(lab.root) and ", ended 20" in logs(lab.root)
+
+
+def test_gap_status_works_after_the_owner_closed_the_window(lab, monkeypatch, capsys):
+    """C-10 (review 2026-11-28): `awb winlab close` dropped the window, so status, log, stop and wait of a job that
+    started inside it were refused with "no open window". The closed window stays with its end at the close, and a
+    window a later one replaced stays under `past`; a new command is still refused."""
+    from tests.test_wl_session import CODE
+
+    job = _job(lab, capsys)
+    lab.jobs[job].update(state="ended", exit=0)
+    start = winlab._parse(winlab.load()[MACHINE]["window"]["start"])
+    t1 = start + datetime.timedelta(minutes=5)
+    assert "closed" in winlab.close(MACHINE, now=t1)
+    monkeypatch.setattr(winlab, "_now", lambda: t1 + datetime.timedelta(minutes=1))
+    assert cli.main(["winlab", "status", job]) == 0, capsys.readouterr().err
+    assert "ended with exit code 0" in capsys.readouterr().out
+    assert cli.main(["winlab", "run", MACHINE, "--", "Get-VM"]) == 1
+    capsys.readouterr()
+    t2 = t1 + datetime.timedelta(minutes=10)
+    winlab.open_(MACHINE, 30, CODE, now=t2)
+    winlab.close(MACHINE, now=t2 + datetime.timedelta(minutes=5))
+    monkeypatch.setattr(winlab, "_now", lambda: t2 + datetime.timedelta(minutes=20))
+    assert cli.main(["winlab", "status", job]) == 0, capsys.readouterr().err
+    assert "ended with exit code 0" in capsys.readouterr().out
+
+
+def test_gap_wait_goes_on_while_another_command_holds_the_lock(lab, monkeypatch, capsys):
+    """C-28 (review 2026-11-28): a poll of `awb winlab wait` that met the project lock of a long get, put or run
+    ended the wait with exit 1. The wait asks again at the next pause; an offline machine adds no log entry per
+    poll."""
+    job = _job(lab, capsys)
+    real = winlab._lock
+    busy = [2]
+
+    def lock(folder, wait=None):
+        if busy[0]:
+            busy[0] -= 1
+            raise winlab.LockBusy("another awb winlab command holds the lock: try again when it ended")
+        return real(folder, wait)
+
+    pauses: list[float] = []
+
+    def pause(seconds):
+        pauses.append(seconds)
+        if len(pauses) == 3:
+            lab.jobs[job].update(state="ended", exit=0)
+
+    monkeypatch.setattr(winlab, "_lock", lock)
+    monkeypatch.setattr(winlabsession, "_pause", pause)
+    assert cli.main(["winlab", "wait", job]) == 0, capsys.readouterr().err
+    assert "ended with exit code 0" in capsys.readouterr().out
+    assert len(pauses) == 3
+
+
+def test_gap_an_offline_poll_of_wait_writes_no_log_entry(lab, monkeypatch, capsys):
+    """C-28: while the machine is offline only the first and the last answer of wait go to the log."""
+    job = _job(lab, capsys)
+    before = logs(lab.root).count("offline: the connection")
+
+    def offline(machine):
+        raise winlabsession.Offline("down")
+
+    monkeypatch.setattr(winlabsession, "connect", offline)
+    monkeypatch.setattr(winlabsession, "_pause", lambda seconds: None)
+    assert cli.main(["winlab", "wait", job, "--timeout", "30"]) == winlabsession.EXIT_OFFLINE
+    capsys.readouterr()
+    assert logs(lab.root).count("offline: the connection") == before
