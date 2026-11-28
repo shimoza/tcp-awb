@@ -5,7 +5,9 @@ sees st_nlink 0 on its descriptor. Before the fix the reader called that an unsa
 it and the status found no job. The tests run the swap between open and fstat, so the race is certain.
 
 The same test failed a second way: the status settles a snapshot taken without the lock, and a worker that
-saved done and left the live table in between had its done record overwritten as interrupted."""
+saved done and left the live table in between had its done record overwritten as interrupted. Both
+end-to-end tests of tests/test_bytg_run_log_place.py that wait for done hit these two paths: the late file
+test (check C-424) and the put and get test (check C-428, interrupted instead of done)."""
 
 from __future__ import annotations
 
