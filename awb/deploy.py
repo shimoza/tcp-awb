@@ -222,6 +222,7 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/cleanupdate.py": "awb clean update --boot|--quiet, apt-hook and the version line, run on the owner's laptop",
     "awb/cleanlm.py": "awb clean --llm, teach and measure, run on the owner's laptop (B-051)",
     "awb/fplearn_cmd.py": "awb check learn and awb check allow, run by the owner's timer and in his own terminal",
+    "awb/reportcompare.py": "awb compare, two import reports side by side, run by the owner or a session",
     "awb/pastein.py": "awb import --paste, run by the owner in his own terminal",
     "awb/wipe.py": "the old import path of awb/intake/wipe/ (F1 step 8), which no module of a unit imports",
     "awb/tcp/labwrites.py": "awb keys lab-writes --from-recipes, started by the owner's command as a child process",
