@@ -33179,8 +33179,15 @@
    "name": "redo 2026-11-29 (tcp-snjy, tcp-bj3o, tcp-ephr, tcp-7c7b): the earlier report is kept in the outbox, in input/ only where the running user owns it; the take neither counts nor takes intake-report-before files; redo copies with the same bytes are counted; the redo names its import and an earlier import with more files",
    "run": ".venv/bin/pytest tests/test_import_redo_keeps_report.py tests/test_take_outbox.py",
    "status": "passing"
+  },
+  {
+   "id": "WIPE-1129-1",
+   "phase": "ask",
+   "name": "intake wipe 2026-11-29 (tcp-7c7b, tcp-s5i3): a source code suffix is read as text; the secret wipe in code replaces only values; tokens in code and code paths take one safe form; a placed code is never matched again; a structured value keeps its earlier code on a redo",
+   "run": ".venv/bin/pytest tests/test_intake_wipe_1129.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4743,
+ "total_tests": 4741,
  "checked": "2026-11-22"
 }

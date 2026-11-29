@@ -90,11 +90,11 @@ def test_the_redo_says_which_import_it_takes_and_an_earlier_import_with_more_fil
     """tcp-7c7b 2026-11-29: a redo of an import of 273 files looked like a redo that lost one of the 274 of the
     first import. The redo names its import and its count and says when an earlier import had more files."""
     (home.inbox / "note-0.txt").write_text(TEXT, encoding="utf-8")
-    (home.inbox / "note-1.txt").write_text("Zweite Notiz ohne Namen.\n", encoding="utf-8")
+    (home.inbox / "note-1.txt").write_text("second note without names.\n", encoding="utf-8")
     importcmd.run(home, project.code, [])
     first = importcmd._imports(home, fx.CUSTOMER_CODE)[0][0]
     time.sleep(1.1)
-    (home.inbox / "note-2.txt").write_text("Dritte Notiz ohne Namen.\n", encoding="utf-8")
+    (home.inbox / "note-2.txt").write_text("third note without names.\n", encoding="utf-8")
     importcmd.run(home, project.code, [])
     newest = importcmd._imports(home, fx.CUSTOMER_CODE)[0][0]
     time.sleep(1.1)
