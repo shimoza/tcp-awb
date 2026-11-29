@@ -19,10 +19,11 @@ from tests import fixtures as fx
 
 ROOT = Path(awb.__file__).resolve().parent.parent
 FIRST, LAST = fx.PLANTED_PERSON.split()
-TABLE = ("Wartung der Datenbank\n\n| Server | Wartung |\n| --- | --- |\n"
-         "| Indexpflege Wqtabelle | Konsistenzprüfung Datenbank |\n")
-TITLE = "Herr Sicherung hat angerufen, %s auch.\n" % fx.CUSTOMER_FORMS[0]
 HARMLESS = "Wqtabelle"
+TABLE = ("Wartung der Datenbank\n\n| Server | Wartung |\n| --- | --- |\n| %s %s | %s %s |\n"
+         % ("Indexpflege", HARMLESS, "Konsistenzprüfung", "Datenbank"))
+CALLER = "Sicherung"
+TITLE = "Herr %s hat angerufen, %s auch.\n" % (CALLER, fx.CUSTOMER_FORMS[0])
 
 
 @pytest.fixture
