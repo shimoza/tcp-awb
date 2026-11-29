@@ -404,6 +404,14 @@ def _review_value(p: config.Paths, row: list[str]) -> str | None:
     return None
 
 
+def _show_module():
+    """awb wipe-learn show is the owner's command: its module (it reads originals of the vault through the readers of
+    the intake) is loaded by name, so the owner console, which imports this module, never reaches it."""
+    import importlib
+
+    return importlib.import_module("awb.wipelearn_show")
+
+
 def decide(p: config.Paths, ids, accept: bool) -> list[tuple[str, str]]:
     """Accept or refuse review rows by id. An accepted value passes the pack first and then goes on the keep list.
     Returns (id, outcome) with outcome learned, refused (and why) or a reason it was not done."""
@@ -620,6 +628,9 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("accept", "refuse"):
         s = sub.add_parser(name, help="%s review rows by id (WL-0001)" % name)
         s.add_argument("ids", nargs="+")
+    s = sub.add_parser("show", help="owner only, to his terminal: the value of each waiting row (or of the rows "
+                       "named) and the line of the original around it")
+    s.add_argument("ids", nargs="*")
     sub.add_parser("check", help="the words that wait for the calibration pack, once more")
     try:
         args = ap.parse_args(argv)
@@ -640,12 +651,17 @@ def main(argv: list[str] | None = None) -> int:
             for r in rows:
                 print("%s %s %s %s rule \"%s\" reason %s, from %s, %s" % (r[0], r[2], r[3], r[4], r[5], r[6], r[7],
                                                                           r[8]))
+            if rows:
+                print("awb wipe-learn show to see the values (owner only)")
         elif args.cmd == "ask":
             got = ask(p, args.code, args.file_id, args.token, args.ask_id, progress=say)
             print("wipe-learn %s %s: %s" % (args.code, args.file_id, counts_text(got)))
         elif args.cmd in ("accept", "refuse"):
             for i, outcome in decide(p, args.ids, accept=args.cmd == "accept"):
                 print("%s: %s" % (i, outcome))
+        elif args.cmd == "show":
+            for line in _show_module().show(p, args.ids):
+                print(line)
         elif args.cmd == "check":
             got = recheck(p, progress=say)
             print("wipe-learn check: %s" % counts_text(got))

@@ -992,7 +992,7 @@ DELEGATED = {
     "words": ("words", "the vocabulary of the public corpus for the intake: update (owner side)"),
     "compare": ("reportcompare", "compare two import runs by their public reports: tokens and kept words per rule, counts only"),
     "rules": ("dewords", "local rules files of this host, never committed: build-de-words (root), status"),
-    "wipe-learn": ("wipelearn", "the learning loop of the wipe: status, list, ask, accept, refuse, check (codes and counts only)"),
+    "wipe-learn": ("wipelearn", "the learning loop of the wipe: status, list, ask, accept, refuse, check (codes and counts only), show (owner only)"),
     "reveal": ("reveal", "put the real names back into a finished text (owner side)"),
     "price": ("tcp.price", "live prices of T Cloud Public (TCP): find, snapshot, diff, check a sheet"),
     "pricebook": ("tcp.pricebook", "a price workbook from a specification, priced live: build, diff"),
