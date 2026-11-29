@@ -33165,8 +33165,15 @@
    "name": "j5sy-2: the image pinned by a tag mcr serves and checked by its image id, a failed pull puts its own output scrubbed into the result, the recipe waits with GET never HEAD",
    "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py -k \"pinned_by_a_tag or failed_image_pull or never_head\"",
    "status": "passing"
+  },
+  {
+   "id": "SQLB-j5sy-2611-1",
+   "phase": "lab",
+   "name": "j5sy 2026-11-29-1: the wait and the read of the SQL backup result use the read key, a role on a write is refused, each form of the image id docker reports is taken and run by it",
+   "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py -k \"read_key or each_form\"",
+   "status": "passing"
   }
  ],
- "total_tests": 4738,
+ "total_tests": 4739,
  "checked": "2026-11-22"
 }

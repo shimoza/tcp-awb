@@ -135,6 +135,9 @@ A `wait` step repeats its call every `every` seconds (default 10) until the fiel
 waits for the HTTP status of the answer instead (a HEAD of an object that a server writes last: 404 until it is
 there). A `call` step that does not
 answer 2xx stops the run, unless a check expects its status.
+A `call` or `wait` step that reads (GET or HEAD) may carry `"role": "read"`: it goes with the read key of the tenant instead
+of the lab key (`sql-backup-obs` reads its result so, since the policy of the shared bucket names only `awb-sqlserver`).
+Any other role, or a role on a write, is refused when the recipe loads.
 
 Checks: `"reached": true` (a wait reached its state), `"status": [403]` (an expected refusal), `"field"` with
 `"equals"`, `"contains"` or `"present"`. A step runs, then its checks; the first check that fails stops the run and

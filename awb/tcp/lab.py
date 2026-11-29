@@ -488,9 +488,15 @@ def validate(r: dict) -> None:
             allowed |= {"resource", "id_field", "id_value", "find", "tags", "name", "shape_error", "keep"}
         if s["do"] == "wait":
             allowed |= {"until", "within", "every", "fail_on"}
+        if s["do"] in ("call", "wait"):
+            allowed |= {"role"}
         if not set(s) <= allowed:
             raise LabError("%s: unknown keys for a %s step" % (where, s["do"]))
         _check_call(s.get("call"), where)
+        if "role" in s and (s["role"] != "read" or s["call"]["method"] not in ("GET", "HEAD")):
+            # dev ask 2026-11-29-tcp-j5sy-1: a read with the read key of the tenant, which the lab key cannot do
+            # (a bucket whose policy names another user); it never writes
+            raise LabError("%s: role is read, for a GET or HEAD only" % where)
         if s["do"] == "wait" and s["call"]["method"] not in ("GET", "HEAD", "POST"):
             raise LabError("%s: a wait reads" % where)
         missing = _refs(s["call"]) - known
@@ -1311,7 +1317,7 @@ class Run:
         rec = None
         reached, answer = False, {}
         while True:
-            answer, rec = self._call("run", step["id"], step["call"], record=rec)
+            answer, rec = self._call("run", step["id"], step["call"], role=step.get("role", "lab"), record=rec)
             if by_status:
                 value = self.status(answer)
                 if value in until["status"]:
@@ -1340,7 +1346,7 @@ class Run:
             raise Stop("%s did not reach its state within %d s" % (step["id"], step["within"]))
 
     def _plain(self, step: dict) -> None:
-        answer, rec = self._call("run", step["id"], step["call"])
+        answer, rec = self._call("run", step["id"], step["call"], role=step.get("role", "lab"))
         self.results[step["id"]] = {"answer": answer, "record": rec}
         st = self.status(answer)
         if not 200 <= st < 300 and not any(c.get("step") == step["id"] and "status" in c for c in self.r["checks"]):

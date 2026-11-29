@@ -44,6 +44,13 @@ MAX_MB = 10240
 """The largest test database in MB: 10 GB keeps the run inside its time budget."""
 IMAGE = "mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04"
 IMAGE_ID = "sha256:548ecf4a83632020d95dfc744bac431f91e31458c2a785b61275941abae7c2bf"
+IMAGE_IDS = (IMAGE_ID,
+             "sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f",
+             "sha256:e10cd49443c94dbdcb7a050987db22ff4d8c87052ac53768abe1ed848d3fcef6")
+"""What `docker image inspect --format {{.Id}}` may answer for that one image (dev ask 2026-11-29-tcp-j5sy-1): its
+config digest (the classic image store), the digest of its OCI manifest (the containerd image store reports the
+manifest, 4525e3...) or of its Docker v2 manifest; both manifests of the tag name the config IMAGE_ID (read from the
+registry API on 2026-11-29)."""
 """S6 of REVIEW-SQLBACKUP-F5: the image is pinned. mcr answers the manifest of the tag but not the manifest by its
 digest (404, checked against the registry API on 2026-11-28, dev ask 2026-11-28-tcp-j5sy-2), so `TAG@DIGEST` cannot
 be pulled: the script pulls the tag and runs it only when the image id (the SHA-256 of its config, read from the
@@ -73,7 +80,7 @@ def config_of(bucket: str, region: str, key: str, size_mb: str) -> dict:
     if not isinstance(size_mb, str) or not _SIZE_RE.match(size_mb) or not 1 <= int(size_mb) <= MAX_MB:
         raise BackupError("the database size is a whole number of MB from 1 to %d" % MAX_MB)
     return {"bucket": bucket, "region": region, "key": key, "size_mb": int(size_mb), "image": IMAGE,
-            "image_id": IMAGE_ID,
+            "image_id": IMAGE_ID, "image_ids": list(IMAGE_IDS),
             "result": key + RESULT_SUFFIX, "wait_minutes": WAIT_MINUTES,
             "endpoint": "obs.%s.otc.t-systems.com" % region}
 
@@ -313,11 +320,11 @@ def docker_up(pw):
         failed("docker pull", code, out)
         return "the image %s could not be pulled (see detail)" % CFG["image"]
     code, out = run(["docker", "image", "inspect", "--format", "{{.Id}}", CFG["image"]], 120)
-    if code != 0 or out.strip() != CFG["image_id"]:
+    if code != 0 or out.strip() not in CFG["image_ids"]:
         failed("docker image inspect", code, out)
         return "the image %s is not the pinned one %s (see detail)" % (CFG["image"], CFG["image_id"][:19])
     code, out = run(["docker", "run", "-d", "--name", NAME, "-e", "ACCEPT_EULA=Y", "-e", "MSSQL_SA_PASSWORD",
-                     CFG["image_id"]], 300, env={"MSSQL_SA_PASSWORD": pw})
+                     out.strip()], 300, env={"MSSQL_SA_PASSWORD": pw})
     if code != 0:
         failed("docker run", code, out)
         return "the container did not start (see detail)"

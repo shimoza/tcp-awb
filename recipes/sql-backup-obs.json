@@ -212,7 +212,8 @@
       },
       "within": 4200,
       "every": 30,
-      "confirm": "a GET of KEY.result.json under the project's prefix of awb-sqlserver-lab through the call operation of the key service (a session reads only that prefix); 404 until the script writes it. GET, not HEAD: a HEAD answered 403 there on 2026-11-28 (dev ask 2026-11-28-tcp-j5sy-2)"
+      "confirm": "a GET of KEY.result.json under the project's prefix of awb-sqlserver-lab through the call operation of the key service (a session reads only that prefix); 404 until the script writes it. GET, not HEAD: a HEAD answered 403 there on 2026-11-28 (dev ask 2026-11-28-tcp-j5sy-2); with the read key of the tenant: the lab key gets 403 from the bucket policy, which names awb-sqlserver only (dev ask 2026-11-29-tcp-j5sy-1)",
+      "role": "read"
     },
     {
       "id": "read",
@@ -222,7 +223,8 @@
         "method": "GET",
         "service": "obs",
         "path": "/awb-sqlserver-lab/${project}/${key}.result.json"
-      }
+      },
+      "role": "read"
     }
   ],
   "checks": [

@@ -212,3 +212,46 @@ def test_the_recipe_waits_for_the_result_with_get_never_head():
     wait = next(s for s in r["steps"] if s["id"] == "result")
     assert wait["do"] == "wait" and wait["until"] == {"status": [200]}
     assert any(c["field"] == "backup_bytes" for c in r["checks"] if c.get("field"))
+
+
+def test_the_wait_and_the_read_of_the_result_use_the_read_key():
+    """Dev ask 2026-11-29-tcp-j5sy-1: the lab key got 403 from awb-sqlserver-lab (its policy names awb-sqlserver
+    only) while the read key reads the project's prefix; the two reads of the result go with role read, and a role
+    on a write is refused when the recipe loads."""
+    r = lab.load(RECIPE)
+    assert {s["id"]: s.get("role") for s in r["steps"] if s["call"]["service"] == "obs"} == {"result": "read",
+                                                                                           "read": "read"}
+    bad = json.loads(RECIPE.read_text(encoding="utf-8"))
+    next(s for s in bad["steps"] if s["id"] == "subnet")["role"] = "lab"
+    with pytest.raises(lab.LabError, match="role is read, for a GET or HEAD only"):
+        lab.validate(bad)
+    sent = []
+    from types import SimpleNamespace
+
+    handles = SimpleNamespace(mask=lambda value, *a, **k: value, handle=lambda *a, **k: "h-1", save=lambda: None,
+                              drop=lambda *a, **k: None, rebind=lambda *a, **k: None)
+    run = lab.Run(r, lab.params_of(r, []), PROJECT, "tcp-10503", Path("/nonexistent"), handles,
+                  send=lambda req: sent.append(req) or {"ok": True, "status": 200, "data": {"result": "verified"}})
+    run._plain(next(s for s in r["steps"] if s["id"] == "read"))
+    assert sent[-1]["role"] == "read" and sent[-1]["method"] == "GET"
+
+
+@pytest.mark.parametrize("reported", sqlbackup.IMAGE_IDS)
+def test_the_image_id_is_taken_in_each_form_docker_reports_and_run_by_it(reported):
+    """Dev ask 2026-11-29-tcp-j5sy-1: docker with the containerd image store reported the OCI manifest digest of the
+    same image (4525e3...), not its config digest; each form of that one image is taken and the container is run
+    by the id docker reported."""
+    text = sqlbackup.from_params(PARAMS).replace("{{secret:obs-ak}}", AK).replace("{{secret:obs-sk}}", SK)
+    ns = _module(text)
+    calls = []
+
+    def run(argv, timeout=600, stdin=None, env=None):
+        calls.append(argv)
+        if argv[:3] == ["docker", "image", "inspect"]:
+            return 0, reported + "\n"
+        return 0, ""
+
+    ns["run"], ns["shutil"].which = run, (lambda name: "/usr/bin/" + name)
+    ns["sqlcmd"] = lambda text, pw, timeout: (0, "")
+    assert ns["docker_up"]("pw") == ""
+    assert [a for a in calls if a[:2] == ["docker", "run"]][0][-1] == reported
