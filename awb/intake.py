@@ -76,6 +76,49 @@ def _registered(engine: _Engine):
     return spelled
 
 
+def prior_codes(p: config.Paths, cust: str) -> dict[tuple[str, str], str]:
+    """(class, canonical value) -> code of every structured value the earlier imports of `cust` replaced (section
+    Replacements of its private reports, the newest import winning): the same server, address or bank code keeps its
+    code on a redo and in a later import (tcp-s5i3, tcp-7c7b 2026-11-29). A report that cannot be read adds nothing.
+    Owner side only: the map never leaves the run."""
+    from awb import candidates
+    from awb.intake.engine import _canon
+
+    folder = p.private_reports / cust
+    out: dict[tuple[str, str], str] = {}
+    if not folder.is_dir():
+        return out
+    for path in sorted(f for f in folder.glob("*.md*") if f.is_file()):
+        try:
+            text = candidates.read_report(path)
+        except Exception:
+            continue
+        inside = False
+        for line in text.splitlines():
+            if line.startswith("## "):
+                inside = line.strip() == "## Replacements"
+                continue
+            if not inside or not line.startswith("| ") or line.startswith(("| token", "| ---")):
+                continue
+            cells = candidates._cells(line)
+            if len(cells) < 3:
+                continue
+            token, cls, value = cells[:3]
+            if cls.upper() in codes.DATA_KINDS and token.startswith(cls.upper() + "-") and codes.is_code(token):
+                out[(cls, _canon(cls, value))] = token
+    return out
+
+
+def customer_code_key(p: config.Paths, cust: str) -> bytes:
+    """The key of the new codes of `cust`: derived from the random salt of the vault (awb/wipelearn.py), so a value
+    gets the same code in every run and nobody without the vault can tell a value from its code."""
+    import hashlib
+
+    from awb.wipelearn import _salt
+
+    return hashlib.blake2b(("codes\0" + cust).encode("utf-8"), key=_salt(p)[:64]).digest()
+
+
 def _learned_keep(engine: _Engine, p: config.Paths) -> tuple[str, ...]:
     """The learned exceptions of the wipe (awb/wipelearn.py) that count, kept like keep phrases."""
     from awb.wipelearn import active
@@ -315,12 +358,16 @@ def _public_path(engine: _Engine, path: str, where: str) -> str:
     and learned forms of the run, secrets, the gate classes) and then word by word (`_wipe_path_words`). A path in
     which the final check still finds something is withheld: the copy says so and the private report keeps the
     path."""
+    code = _code_path(path)
     out = []
     for piece in path.split("/"):
         counts: Counter = Counter()
         clean, _ = engine.sanitize(cleanlogs.wipe_secrets(piece, counts), where)
         clean = _wipe_path_words(engine, clean, where)
         clean = gate.wipe_gate_classes(clean)[0]
+        if code:
+            # the path of a code file names a module or a script: every token in the form the code carries
+            clean = code_safe_tokens(engine, clean, always=True, original=piece)
         if not clean or "/" in clean or "\n" in clean:
             return PATH_WITHHELD
         out.append(clean)
@@ -331,6 +378,133 @@ def _public_path(engine: _Engine, path: str, where: str) -> str:
             or _body_hits(engine, masked.replace("/", " / ")) or not _public_safe(engine, masked)):
         return PATH_WITHHELD
     return masked
+
+
+def _path_names(engine: _Engine, files) -> dict[str, str]:
+    """value -> safe form of every name the run wiped in the path of a code file (`_public_path`): the code of every
+    copy that names the module or script by that word gets the same form, so the path and the import agree."""
+    wanted = {"%s path" % fr.file_id for fr in files if fr.relative_path and _code_path(fr.relative_path)
+              and fr.public_path and fr.public_path != PATH_WITHHELD}
+    out: dict[str, str] = {}
+    for hit in engine.hits.values():
+        if wanted.intersection(hit.where) and _SAFE_TOKEN_RE.fullmatch(hit.token) and len(hit.value) >= 2:
+            out[hit.value] = _safe_form(hit.token)
+    return out
+
+
+def apply_path_names(text: str, names: dict[str, str]) -> str:
+    """`text` of a code copy with every word of `names` (`_path_names`) that stands apart from other letters and
+    digits in its safe form: radar/wiped_person_2_lists.py and `from radar import wiped_person_2_lists`."""
+    if not names:
+        return text
+    rx = re.compile(r"(?<![^\W_])(?:%s)(?![^\W_])" % "|".join(re.escape(v) for v in sorted(names, key=len, reverse=True)))
+    return rx.sub(lambda m: names[m.group(0)], text)
+
+
+def _code_path(path: str) -> bool:
+    """A relative path of a file of source code (awb.extract.SOURCE_SUFFIXES and the code profiles)."""
+    suffix = Path(path).suffix.lower()
+    return suffix in _extract.SOURCE_SUFFIXES or suffix in _extract_text.CODE_PROFILES
+
+
+_SAFE_TOKEN_RE = re.compile(r"\[(?:(person|company|place|name) (\d+)|(withheld|path|secret|private key))\]")
+"""A token of the wipe, the gate or the secret wipe as prose carries it: [person 2], [withheld], [path], [secret]."""
+_GLUE_LEFT = re.compile(r"[\w./-]")
+_GLUE_RIGHT = re.compile(r"[\w/-]|\.\w")
+_CODE_GLUED_RE = re.compile(codes.PLACEHOLDER_RE.pattern.replace(r"\b", ""))
+"""A code with no word boundary asked for: a code glued into an identifier (CUST-Q7M4_lists)."""
+
+
+def _safe_form(token: str) -> str:
+    """The form of a token or a code that is a valid identifier and file name: wiped_person_2, wiped_withheld,
+    CUST_Q7M4. One form for the path and for the code that names it."""
+    m = _SAFE_TOKEN_RE.fullmatch(token)
+    if m:
+        return "wiped_" + ("%s_%s" % (m.group(1), m.group(2)) if m.group(1) else m.group(3).replace(" ", "_"))
+    return token.replace("-", "_")
+
+
+def code_safe_tokens(engine: _Engine, text: str, profile: str = "", always: bool = False, original: str = "") -> str:
+    """`text` of a code copy (`profile`) or a piece of a code path (`always`) with the tokens the run placed in a form
+    that glues into no identifier, call or file name (tcp-7c7b 2026-11-29: [withheld] at the start of a variable name,
+    radar/[person 2]_lists.py). A token ([person 2], [withheld]) in a path, in the code between the literals or glued
+    to a word, a dot, a slash or a hyphen becomes wiped_person_2; a code glued to a word on either side (CUST-Q7M4_lists)
+    becomes CUST_Q7M4, in the path and in the code alike, so an import still finds its module. A text the `original`
+    already held (d[secret] of the code itself) is no token and stays."""
+    given = engine.used | set(engine.tokens.values())
+    found = [(m, True) for m in _SAFE_TOKEN_RE.finditer(text) if m.group(0) not in original]
+    found += [(m, False) for m in _CODE_GLUED_RE.finditer(text) if m.group(0) in given and m.group(0) not in original]
+    if not found:
+        return text
+    pieces = [] if always or not profile else _extract_text.literal_pieces(text, profile)
+
+    def in_code(a: int) -> bool:
+        return any(x <= a < y and kind == "code" for x, y, kind in pieces)
+
+    out, last = [], 0
+    for m, token in sorted(found, key=lambda f: f[0].start()):
+        a, b = m.span()
+        if a < last:
+            continue
+        before, after = text[a - 1:a], text[b:b + 1]
+        if token:
+            change = (always or in_code(a) or bool(_GLUE_LEFT.match(before or " "))
+                      or bool(_GLUE_RIGHT.match(text, b)))
+        else:
+            change = bool(re.match(r"\w", before or " ")) or bool(re.match(r"\w", after or " "))
+        if change:
+            out += [text[last:a], _safe_form(m.group(0))]
+            last = b
+    return "".join(out) + text[last:]
+
+
+def code_only_secret_lines(text: str, profile: str) -> set[int]:
+    """The lines (numbers from 1) of a code copy whose every secret hit of the gate stands in the code between the
+    literals, for a profile whose values stand in quotes (py, tf, json): a subscript of a lookup table as the value reads a
+    variable and holds no secret, so the line stays (tcp-7c7b 2026-11-29)."""
+    if profile not in _QUOTED_PROFILES:
+        return set()
+    from awb import hooks
+
+    hits = sorted({o for cls in hooks.SECRET_CLASSES for o in gate.DETECTORS[cls](text)})
+    if not hits:
+        return set()
+    pieces = _extract_text.literal_pieces(text, profile)
+    code_lines: dict[int, bool] = {}
+    for o in hits:
+        line = text.count("\n", 0, o) + 1
+        in_code = any(x <= o < y and kind == "code" for x, y, kind in pieces)
+        code_lines[line] = code_lines.get(line, True) and in_code
+    return {n for n, only in code_lines.items() if only}
+
+
+_LINE_COMMENT = {"py": "#", "sh": "#", "ps": "#", "tf": "#", "yaml": "#", "bat": "REM", "sql": "--"}
+"""The line comment of each code profile: a secret line of a code copy becomes one (cleanlogs.drop_secret_lines)."""
+_QUOTED_PROFILES = frozenset(("py", "tf", "json"))
+"""The code profiles whose literal values always stand in quotes: a secret outside a string or a comment is code."""
+
+
+def code_secret_guard(profile: str):
+    """The guard of the secret wipe for a code copy (cleanlogs.wipe_secrets): a value is replaced inside one string
+    or comment; in the code between them only for a profile whose values stand bare (sh, ps, bat, yaml, sql) and
+    only a value that is no call, no subscript and no block (tcp-7c7b 2026-11-29: a regex call and a password read
+    became [secret])."""
+    seen: dict[str, list[tuple[int, int, str]]] = {}
+
+    def guard(text: str, a: int, b: int) -> bool:
+        pieces = seen.get(text)
+        if pieces is None:
+            seen.clear()
+            pieces = seen[text] = _extract_text.literal_pieces(text, profile)
+        piece = next((p for p in pieces if p[0] <= a and b <= p[1]), None)
+        if piece is None:
+            return False
+        if piece[2] != "code":
+            return True
+        if profile in _QUOTED_PROFILES:
+            return False
+        return not re.search(r"[()\[\]{}]", text[a:b]) and text[b:b + 1] not in ("(", ".", "[")
+    return guard
 
 
 def vault_encrypted(p: config.Paths) -> bool:
@@ -747,6 +921,7 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
     engine = _Engine(entries, entry=True)
     engine.keep = tuple(load_keep(p)) + _learned_keep(engine, p)
     engine.wipe.trusted = trusted
+    engine.use_prior(prior_codes(p, cust), customer_code_key(p, cust))
     now = datetime.now()
     rec = _report.Run(date=now.date().isoformat(), time=now.strftime("%H:%M:%S"), customer=cust,
                       new_customer=is_new, register_forms=engine.forms)
@@ -1088,9 +1263,14 @@ def _write_outputs(rec, extractions, engine: _Engine, outdir: Path, outputs: lis
     """Steps 6 and 7: sanitise every file, write its output and check it before and after writing: the
     registered forms, the structured data and the second check over the whole text, the candidate rules and the
     learned forms over the body."""
+    # the paths first: the code of every copy names a module or a script in the form its path carries
+    for fr in rec.files:
+        if fr.relative_path:
+            fr.public_path = _public_path(engine, fr.relative_path, "%s path" % fr.file_id)
+    names = _path_names(engine, rec.files)
     for number, fr in enumerate(rec.files, start=1):
         started = time.monotonic()
-        _write_one(rec, extractions, engine, outdir, outputs, check_failed, replace, fr)
+        _write_one(rec, extractions, engine, outdir, outputs, check_failed, replace, fr, names)
         if progress:
             progress("file %d of %d: %s, %.1f s" % (number, len(rec.files), fr.file_id, time.monotonic() - started))
 
@@ -1166,8 +1346,8 @@ def _code_view(text: str, views: list[tuple[str, str, str]], prose: bool = False
 
 
 def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Path], check_failed: set[str],
-               replace: bool, fr) -> None:
-    """Steps 6 and 7 for one file."""
+               replace: bool, fr, names: dict[str, str] | None = None) -> None:
+    """Steps 6 and 7 for one file. `names` are the words of the code paths in their safe form (`_path_names`)."""
     bodies: dict[str, str] = {}
     views: list[tuple[str, str, str]] = []   # (body, as the checks read it, its prose alone) of every code file
     by_id = dict(extractions[fr.file_id])
@@ -1178,13 +1358,18 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         wiped: Counter = Counter()
         source = "\n\n".join(t for t in (pex.text, pex.appendix) if t)
         if pex.code:
-            body, counts = _sanitize_code(engine, cleanlogs.wipe_secrets(source, wiped), pex.code,
-                                          "%s output" % part.part_id)
+            body, counts = _sanitize_code(engine, cleanlogs.wipe_secrets(source, wiped, code_secret_guard(pex.code)),
+                                          pex.code, "%s output" % part.part_id)
         else:
             body, counts = engine.sanitize(cleanlogs.wipe_secrets(source, wiped), "%s output" % part.part_id)
-        body = cleanlogs.drop_secret_lines(body, wiped)
+        if pex.code:
+            body = cleanlogs.drop_secret_lines(body, wiped, _LINE_COMMENT.get(pex.code, ""),
+                                               code_only_secret_lines(body, pex.code))
+        else:
+            body = cleanlogs.drop_secret_lines(body, wiped)
         body, gate_counts = gate.wipe_gate_classes(body)     # a home path and a blocklist word, also when trusted
         if pex.code:
+            body = apply_path_names(code_safe_tokens(engine, body, pex.code, original=source), names or {})
             views.append((body.strip("\n"), _extract_text.mask_code(body, pex.code).strip("\n"),
                           _extract_text.mask_code(body, pex.code, prose=True).strip("\n")))
         counts.update(wiped)
@@ -1201,8 +1386,9 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
                 part.notes.append(LEFT_IN_DATA % left)
     if not any(b.strip() for b in bodies.values()):
         fr.reasons.append("no text to write, no output")
+        fr.public_path = ""
         return
-    if fr.relative_path:
+    if fr.relative_path and not fr.public_path:
         fr.public_path = _public_path(engine, fr.relative_path, "%s path" % fr.file_id)
     out = outdir / ("%s.md" % fr.file_id)
     text = _output_text(fr, bodies)

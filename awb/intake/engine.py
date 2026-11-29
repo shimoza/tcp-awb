@@ -6,6 +6,7 @@ a log line.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import secrets
 from collections import Counter
@@ -178,6 +179,12 @@ class _Engine:
         self._short = [f for f in self._short if 3 <= len(f) <= 6]
         self.used: set[str] = set(register.codes(entries))
         self.tokens: dict[tuple[str, str], str] = {}
+        self.prior: dict[tuple[str, str], str] = {}
+        """(class, canonical value) -> the code an earlier import of the customer gave that value (`use_prior`): a
+        redo and a later import keep it (tcp-s5i3, tcp-7c7b 2026-11-29)."""
+        self.code_key: bytes | None = None
+        """The secret key of the customer's codes (`use_prior`): a value no earlier import coded gets a code derived
+        from it, the same in every later run. Without it a code is random."""
         self.hits: dict[tuple[str, str], _report.Hit] = {}
         self.wipe = wipe.WipeState()
         self.wipe.entry = entry
@@ -206,7 +213,37 @@ class _Engine:
             return False
         return not self.matcher.find(code) and not patterns.find_structured(code)
 
-    def fresh(self, kind: str) -> str:
+    def use_prior(self, prior: dict[tuple[str, str], str], key: bytes | None) -> None:
+        """The codes of the earlier imports of the customer and the key of its new codes. A prior code is reserved,
+        so that no other value gets it."""
+        self.prior = {k: v for k, v in prior.items() if codes.is_code(v)}
+        self.used.update(self.prior.values())
+        self.code_key = key
+
+    def _derived(self, kind: str, key: tuple[str, str]) -> str | None:
+        """The code of a value derived from the customer key: the first free and safe one of a fixed sequence."""
+        if not self.code_key:
+            return None
+        for n in range(1000):
+            raw = hashlib.blake2b(("%d\0%s\0%s" % (n, key[0], key[1])).encode("utf-8"), key=self.code_key[:64],
+                                  digest_size=4).digest()
+            bits = int.from_bytes(raw, "big")
+            code = "%s-%s" % (kind, "".join(codes.ALPHABET[(bits >> (5 * i)) & 31] for i in range(4)))
+            if code not in self.used and self.safe(code):
+                self.used.add(code)
+                return code
+        return None
+
+    def fresh(self, kind: str, key: tuple[str, str] | None = None) -> str:
+        """A new code of `kind`: for the value `key` the code of an earlier import, else the one the customer key
+        derives, else a random one."""
+        if key is not None:
+            code = self.prior.get(key)
+            if code and code.startswith(kind + "-") and self.safe(code):
+                return code
+            code = self._derived(kind, key)
+            if code:
+                return code
         for _ in range(1000):
             code = codes.new_code(kind, self.used)
             if self.safe(code):
@@ -230,7 +267,7 @@ class _Engine:
         key = (span.cls, _canon(span.cls, value))
         token = self.tokens.get(key)
         if token is None:
-            token = self.fresh(span.cls.upper())
+            token = self.fresh(span.cls.upper(), key)
             self.tokens[key] = token
         return token
 
@@ -259,9 +296,20 @@ class _Engine:
 
     # spans
 
+    def placed(self, text: str) -> list[tuple[int, int]]:
+        """Where `text` holds a code of the register or one this run gave: no rule may match it again (tcp-s5i3
+        2026-11-29: a BIC label rule read BIC-ABCD and the words after it as a new bank code, BIC-BIC-...)."""
+        given = self.used | set(self.tokens.values())
+        return [m.span() for m in codes.PLACEHOLDER_RE.finditer(text) if m.group(0) in given]
+
     def raw_spans(self, text: str) -> tuple[list[Span], list[Span]]:
-        """Registered forms and structured data."""
-        return self.matcher.find(text), patterns.find_structured(text)
+        """Registered forms and structured data; none that touches a placed code."""
+        names, structured = self.matcher.find(text), patterns.find_structured(text)
+        taken = self.placed(text) if (names or structured) else []
+        if taken:
+            names = [s for s in names if not any(a < s.end and s.start < b for a, b in taken)]
+            structured = [s for s in structured if not any(a < s.end and s.start < b for a, b in taken)]
+        return names, structured
 
     def data(self, spans: list[Span]) -> list[Span]:
         """The structured spans the run reports: all of them, at the entry without the kept classes. The candidate rules

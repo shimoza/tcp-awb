@@ -187,9 +187,22 @@ def _decode_head(head: bytes) -> str:
     return decode_bytes(head)[0]
 
 
+SOURCE_SUFFIXES = frozenset((
+    ".py", ".pyw", ".sh", ".bash", ".zsh", ".ksh", ".ps1", ".psm1", ".psd1", ".bat", ".cmd", ".js", ".mjs", ".cjs",
+    ".jsx", ".ts", ".tsx", ".go", ".java", ".kt", ".kts", ".scala", ".groovy", ".c", ".h", ".cc", ".cpp", ".hpp",
+    ".cs", ".rs", ".rb", ".php", ".pl", ".pm", ".lua", ".r", ".swift", ".sql", ".tf", ".tfvars", ".hcl",
+    ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".properties", ".gradle", ".vue", ".svelte",
+))
+"""The suffixes of source code and configuration: such a copy is read as text, never sniffed into html by its
+content (tcp-7c7b, 2026-11-29: Python files that hold HTML in strings lost their indentation)."""
+
+
 def _text_kind(head: bytes, path: Path) -> str:
-    """Refine a decodable file into text, html, csv, json, eml or mbox."""
+    """Refine a decodable file into text, html, csv, json, eml or mbox. A file with a suffix of source code is text
+    (SOURCE_SUFFIXES), whatever its strings hold."""
     suffix = path.suffix.lower()
+    if suffix in SOURCE_SUFFIXES:
+        return "text"
     sample = _decode_head(head).lstrip("﻿")
     low = sample[:4096].lower().lstrip()
     if suffix == ".mbox" or looks_mbox(head):
