@@ -864,6 +864,11 @@ OWNER_ROUTES = (
     ('GET', '/api/ui-runs', 'owner_socket', False),
     ('POST', '/api/owner/publish', 'owner_socket', False),
     ('POST', '/api/owner/items/take-default', 'project_socket', False),
+    # the review queue of the wipe learning loop (awb/tcp/web/wipe_review.py): the materials service, the owner user;
+    # the value of one row goes out on /value alone, with its id in the query string
+    ('GET', '/api/owner/wipe-review', 'materials_socket', False),
+    ('GET', '/api/owner/wipe-review/value', 'materials_socket', True),
+    ('POST', '/api/owner/wipe-review/decide', 'materials_socket', False),
     # the IAM domain names: on the tenant service's owner socket, which answers this uid alone (finding 14)
     ('GET', '/api/owner/tenants', 'owner_tenants_socket', True),
 )

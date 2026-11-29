@@ -1366,6 +1366,57 @@ def _schemas() -> dict:
             "note": string("Project-relative note handle under notes/from-dev/."),
             "taken": boolean("True for a new note; false for an item already recorded in the ledger."),
         }),
+        "WipeReviewRow": obj({
+            "id": string("The id of the review row.", pattern=r"^WL-[0-9]{4,6}$"),
+            "customer": string("The customer code of the import, or the project code of a project without one."),
+            "projects": array(ref("ProjectCode"), "The projects of that customer on this host."),
+            "file": string("The file id of the import, or - when the row names none."),
+            "token": string("The token the wipe wrote, like [person 1]."),
+            "rule": string("The rule of the wipe that found the value, in words."),
+            "reason": string("Why the row waits: person-class, strong-rule, first-name, surname, name-part or "
+                             "unknown-word."),
+            "day": string(format="date"),
+            "stamp": string("The stamp of the private report of the import that took the file; - when it is gone."),
+        }, description="Codes and fixed words only: the value never stands in a row."),
+        "WipeReviewGroup": obj({
+            "customer": string("The customer code, or the project code of a project without one."),
+            "projects": array(ref("ProjectCode")),
+            "stamp": string("The stamp of the import."),
+            "count": integer(minimum=1),
+            "rows": array(string(pattern=r"^WL-[0-9]{4,6}$"), "The ids of the group in queue order."),
+        }),
+        "WipeReviewResult": obj({
+            "id": string(pattern=r"^WL-[0-9]{4,6}$"),
+            "kind": string("learned, refused-pack, refused-owner, waiting (left waiting, the text says why) or none "
+                           "(no such row, or decided before).",
+                           enum=["learned", "refused-pack", "refused-owner", "waiting", "none"]),
+            "text": string("The outcome as awb wipe-learn accept|refuse prints it: codes and fixed words."),
+        }),
+        "WipeReview": obj({
+            "rows": array(ref("WipeReviewRow"), "The waiting rows in queue order: everything the imports left "
+                          "since the last decision."),
+            "groups": array(ref("WipeReviewGroup"), "The rows per project and import, newest import first."),
+            "running": boolean("A decision runs now; the page asks again every few seconds until it ends."),
+            "results": array(ref("WipeReviewResult"), "The results of the last decision, kept in memory until the "
+                             "next one; empty while one runs."),
+        }),
+        "WipeReviewValue": obj({
+            "id": string(pattern=r"^WL-[0-9]{4,6}$"),
+            "value": string("The wiped value, read from the private report again (digest check); null when the "
+                            "report no longer carries it.", nullable=True),
+            "line": string("About 60 characters of the original around the value, the value marked >>like "
+                           "this<<; null when the original or the value in it is not found.", nullable=True),
+        }),
+        "WipeReviewDecision": obj({
+            "refuse": array(string(pattern=r"^WL-[0-9]{4,6}$"), "The rows the owner marked: refused.", maxItems=500),
+            "accept": array(string(pattern=r"^WL-[0-9]{4,6}$"), "Every other row the page listed: learned "
+                            "through the calibration pack in one run.", maxItems=500),
+        }, required=[], closed=True, description="At least one id; no id on both sides."),
+        "WipeReviewStarted": obj({
+            "started": boolean("Always true."),
+            "refuse": integer(minimum=0),
+            "accept": integer(minimum=0),
+        }),
         "OwnerIntake": obj({"customers": array(ref("IntakeCount"), "Ordered by code."),
                             "written": string(format="date-time"), "stale": boolean()}),
         "OwnerItem": obj({
@@ -2097,6 +2148,11 @@ OWNER_POST = {"403": gateway("The owner host refused the request: another origin
 OWNER_SITE = {"403": gateway("The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin "
                              "nor none: the main host is the same site, so its page could send the owner cookie.",
                              "Open the owner page directly.")}
+WIPE_ROW = {"id": "WL-0004", "customer": "CUST-Q7M4", "projects": ["tcp-q7m4"], "file": "F-AB12",
+            "token": "[person 1]", "rule": "title", "reason": "strong-rule", "day": "2026-11-29",
+            "stamp": "2026-11-29-101500"}
+WIPE_GROUP = {"customer": "CUST-Q7M4", "projects": ["tcp-q7m4"], "stamp": "2026-11-29-101500", "count": 1,
+              "rows": ["WL-0004"]}
 OWNER_STALE = "2026-10-08T12:00:00Z"
 OWNER_UNAVAILABLE = "The owner status is not available yet."
 
@@ -2178,6 +2234,50 @@ def _owner_paths() -> dict:
             "From the status file written by awb owner status --write, including the checked app line. "
             "Owner-actions reads no project files. Old status files return an empty items list. "
             "The page posts code and item to take-default only when has_default is true.")},
+        "/api/owner/wipe-review": {"get": operation(
+            "listWipeReview", "owner", "The waiting rows of the review queue of the wipe learning loop.", {
+                "200": answer("From the review queue of the vault (awb wipe-learn list), codes only.",
+                              ref("WipeReview"), {"sample": {"rows": [WIPE_ROW], "groups": [WIPE_GROUP],
+                                                               "running": False, "results": [
+                                  {"id": "WL-0003", "kind": "refused-owner", "text": "refused"}]}}),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+            }, description="Owner host only: an account of the owner level (the admin); a reader (user1, user2, ...) "
+                           "has no session there, and on the main host every /api/owner/ route answers 404. The "
+                           "gateway routes to the materials service (/run/awb-materials.sock, the owner user). "
+                           "The answer carries no value; the page fetches the value of each row from "
+                           "/api/owner/wipe-review/value when it shows the list.")},
+        "/api/owner/wipe-review/value": {"get": operation(
+            "getWipeReviewValue", "owner", "The value of one waiting review row and the line of the original "
+            "around it.", {
+                "200": answer("Read from the private report and the original in the vault for this answer alone.",
+                              ref("WipeReviewValue"), {"sample": {"id": "WL-0004", "value": "Wartung",
+                                                                  "line": "die >>Wartung<< der Anlage am Montag"}}),
+                "400": refusal("The id is not WL-NNNN.", "Invalid row id."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "404": refusal("No waiting row has this id.", "No such waiting row."),
+            }, description="Owner host only. The value is never cached: the answer carries Cache-Control no-store, "
+                           "the page asks with cache no-store and keeps the value in the page alone, and the service "
+                           "writes it to no file, log, ledger or status. It never stands in /api/owner/state.",
+            parameters=[{"name": "id", "in": "query", "required": True, "description": "The review row, WL-NNNN.",
+                         "schema": {"type": "string", "pattern": r"^WL-[0-9]{4,6}$"}}])},
+        "/api/owner/wipe-review/decide": {"post": operation(
+            "decideWipeReview", "owner", "Refuse the marked rows and learn every other listed row.", {
+                "202": answer("The decision runs in the service; GET /api/owner/wipe-review shows running and then "
+                              "the result of each row.", ref("WipeReviewStarted"),
+                              {"started": {"started": True, "refuse": 1, "accept": 8}}),
+                "400": refusal("Not a list of WL-NNNN ids, an id on both sides, an unknown field or no id at all.",
+                               "Invalid decision.", "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "409": refusal("A decision runs already.", "A decision runs already. Wait for its result."),
+            }, description="The OK button of the owner page: refuse holds the rows he marked as real "
+                           "names, accept every other row the page listed. A row an import added after the page "
+                           "opened is in neither list and waits. The accepted values pass the calibration pack in "
+                           "one run (a value runs only in the pack cases that carry it, so a new leak refuses only "
+                           "the value that caused it) and go on the keep list; a refused row only closes in the "
+                           "queue and never touches the register. No timer accepts anything. Uses the owner "
+                           "session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish.",
+            body=json_body("WipeReviewDecision", {"marked": {"refuse": ["WL-0003"],
+                                                             "accept": ["WL-0004", "WL-0005"]}}), post=True)},
         "/api/owner/items/take-default": {"post": operation(
             "takeOwnerItemDefault", "owner", "Take the default of a project owner item.", {
                 "200": answer("One project note, its prompt notice and one ledger line; a repeat writes nothing.",

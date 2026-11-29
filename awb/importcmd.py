@@ -164,35 +164,14 @@ def _last_import(p: config.Paths, customer: str) -> list[tuple[str, Path]]:
     return _last_report(p, customer)[0]
 
 
-def _imports(p: config.Paths, customer: str) -> list[tuple[str, list[tuple[str, Path]], dict[str, str]]]:
+def _imports(p: config.Paths, customer: str, read=None) -> list[tuple[str, list[tuple[str, Path]], dict[str, str]]]:
     """The customer's imports that wrote copies, newest first: (stamp of the private report, its rows of
-    `_last_import`, the relative path of each file of a folder import in its section Paths: file id -> path)."""
+    `_last_import`, the relative path of each file of a folder import in its section Paths: file id -> path).
+    `read(path)` reads a report (awb.wipelearn.Reports.text keeps each one read once); candidates.read_report when
+    it is not given."""
     from awb import candidates
-    from awb import report as _report
 
-    folder = p.private_reports / customer
-    reports = sorted((f for f in folder.glob("*.md*") if f.is_file()), reverse=True) if folder.is_dir() else []
-    found = []
-    for report in reports:
-        text = candidates.read_report(report)
-        if "- mode: stopped for the review" in text:
-            continue
-        rows, paths, inside = [], {}, ""
-        for line in text.splitlines():
-            if line.startswith("## "):
-                inside = line.strip()
-                continue
-            if not line.startswith("| F-"):
-                continue
-            cells = candidates._cells(line)
-            if inside == "## Files" and len(cells) >= 6 and intake.FILE_ID_RE.fullmatch(cells[0]) \
-                    and cells[5] not in ("not moved", ""):
-                rows.append((cells[0], Path(cells[5])))
-            elif inside == _report.PATHS_SECTION and len(cells) >= 2 and intake.FILE_ID_RE.fullmatch(cells[0]):
-                paths[cells[0]] = cells[1]
-        if rows:
-            found.append((report.name.split(".", 1)[0], rows, paths))
-    return found
+    return list(candidates.import_rows(p, customer, read))
 
 
 STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{6}")
@@ -233,21 +212,10 @@ def redo_list(p: config.Paths, customer: str) -> list[str]:
 
 
 def _copy_out(p: config.Paths, original: Path, folder: Path) -> Path:
-    """A plaintext copy of an original of the vault (a sealed one through the vault daemon) in `folder`, under the
-    vault's own name (the file id and its suffix)."""
-    name = original.name[:-4] if original.name.endswith(".gpg") else original.name
-    dst = folder / name
-    if original.suffix == ".gpg":
-        from awb import vault
+    """A plaintext copy of an original of the vault in `folder` (candidates.copy_out)."""
+    from awb import candidates
 
-        answer = vault.admin_call("open_file", p.admin_sock, path=str(original))
-        data = base64.b64decode(answer.get("data") or "", validate=True)
-    else:
-        data = original.read_bytes()
-    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(data)
-    return dst
+    return candidates.copy_out(p, original, folder)
 
 
 def run_redo_list(p: config.Paths, code: str) -> int:

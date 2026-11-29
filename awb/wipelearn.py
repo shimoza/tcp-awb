@@ -140,11 +140,20 @@ def _key(value: str) -> str:
     return keep_key(value)
 
 
+_SALTS: dict[str, bytes] = {}
+"""The salt of each vault once read, so that a digest of every wiped value of a report reads no file (the owner found
+`show` slow on 2026-11-29)."""
+
+
 def _salt(p: config.Paths) -> bytes:
     path = Path(p.vault) / SALT_NAME
+    known = _SALTS.get(str(path))
+    if known is not None and path.is_file():
+        return known
     try:
         data = path.read_bytes()
         if len(data) >= 16:
+            _SALTS[str(path)] = data
             return data
     except OSError:
         pass
@@ -153,6 +162,7 @@ def _salt(p: config.Paths) -> bytes:
     fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as fh:
         fh.write(data)
+    _SALTS[str(path)] = data
     return data
 
 
@@ -390,18 +400,58 @@ def ask(p: config.Paths, code: str, file_id: str, tokens=(), ask_id: str | None 
     return after_run(p, customer, hits, progress=progress, source="ask %s" % (ask_id or code), ask=True)
 
 
-def _review_value(p: config.Paths, row: list[str]) -> str | None:
-    from awb import candidates
+class Reports:
+    """The private reports of one call (`show`, `accept`, a page of the owner console), each read once: a sealed
+    report is opened by the vault daemon, and before 2026-11-29 every row read every report of its customer again.
+    Held in memory for the call only, never written."""
 
-    customer, file_id, want = row[2], row[3], row[9]
-    try:
-        text = candidates.read_report(candidates.report_for(p, customer, file_id if file_id != "-" else None))
-    except (candidates.ReviewError, OSError):
-        return None
-    for h in _report_hits(text):
-        if digest(p, h.value) == want:
-            return h.value
-    return None
+    def __init__(self, p: config.Paths):
+        self.p = p
+        self._text: dict[Path, str] = {}
+        self._for: dict[tuple[str, str | None], Path] = {}
+        self._values: dict[Path, dict[str, str]] = {}
+
+    def text(self, path: Path) -> str:
+        from awb import candidates
+
+        if path not in self._text:
+            self._text[path] = candidates.read_report(path)
+        return self._text[path]
+
+    def report_for(self, customer: str, file_id: str | None) -> Path:
+        """As candidates.report_for, each report read once."""
+        from awb import candidates
+
+        key = (customer, file_id)
+        if key not in self._for:
+            if file_id is None:
+                self._for[key] = candidates.latest_report(self.p, customer)
+            else:
+                folder = self.p.private_reports / customer
+                reports = sorted(f for f in folder.glob("*.md*") if f.is_file()) if folder.is_dir() else []
+                found = next((r for r in reversed(reports) if file_id in candidates._report_files(self.text(r))),
+                             None)
+                if found is None:
+                    raise candidates.ReviewError("no private report of %s took the file %s" % (customer, file_id))
+                self._for[key] = found
+        return self._for[key]
+
+    def value(self, row: list[str]) -> str | None:
+        """The value of a review row: the wiped value of its report whose digest the row holds."""
+        from awb import candidates
+
+        customer, file_id, want = row[2], row[3], row[9]
+        try:
+            path = self.report_for(customer, file_id if file_id != "-" else None)
+            if path not in self._values:
+                self._values[path] = {digest(self.p, h.value): h.value for h in reversed(_report_hits(self.text(path)))}
+        except (candidates.ReviewError, OSError):
+            return None
+        return self._values[path].get(want)
+
+
+def _review_value(p: config.Paths, row: list[str], reports: Reports | None = None) -> str | None:
+    return (reports or Reports(p)).value(row)
 
 
 def _show_module():
@@ -412,44 +462,77 @@ def _show_module():
     return importlib.import_module("awb.wipelearn_show")
 
 
-def decide(p: config.Paths, ids, accept: bool) -> list[tuple[str, str]]:
-    """Accept or refuse review rows by id. An accepted value passes the pack first and then goes on the keep list.
-    Returns (id, outcome) with outcome learned, refused (and why) or a reason it was not done."""
+OWNER_REFUSED = "owner"
+"""The reason cell of a review row the owner refused (the CLI `refuse` or a mark on the owner console)."""
+
+
+def review(p: config.Paths, refuse=(), accept=(), progress=None) -> list[tuple[str, str, str]]:
+    """Refuse the rows of `refuse` and accept the rows of `accept`, the accepted values through the calibration pack
+    in one run (one child process, each case built once, its run without an exception once; a value runs only in
+    the cases that carry it, so a new leak is laid to the value that caused it). Returns (id, kind, text) per id,
+    kind one of learned, refused-pack, refused-owner, waiting (left waiting, the text says why) or none (no such
+    row, or decided before). A refused row only closes in the queue: the register is never touched. The file is
+    read again before it is written, so a row an import added meanwhile stays."""
     from awb import intake
 
     rows = _read_rows(review_file(p), _RW)
     by_id = {r[0]: r for r in rows}
-    out = []
-    for i in ids:
+    out: dict[str, tuple[str, str, str]] = {}
+    change: dict[str, tuple[str, str]] = {}
+    for i in list(dict.fromkeys(list(refuse) + list(accept))):
         r = by_id.get(i)
         if r is None:
-            out.append((i, "no such review row"))
+            out[i] = (i, "none", "no such review row")
+        elif r[1] != WAITING:
+            out[i] = (i, "none", "already %s" % r[1])
+    for i in dict.fromkeys(refuse):
+        if i not in out:
+            change[i] = (REFUSED, OWNER_REFUSED)
+            out[i] = (i, "refused-owner", "refused")
+    reports = Reports(p)
+    values: dict[str, str] = {}
+    for i in dict.fromkeys(accept):
+        if i in out:
             continue
-        if r[1] != WAITING:
-            out.append((i, "already %s" % r[1]))
-            continue
-        if not accept:
-            r[1] = REFUSED
-            out.append((i, "refused"))
-            continue
-        value = _review_value(p, r)
+        value = reports.value(by_id[i])
         if value is None:
-            out.append((i, "not found in the private report, left waiting"))
-            continue
-        verdict = (pack_check([value]) or {}).get(value)
-        if verdict is None:
-            out.append((i, "the calibration pack could not run, left waiting"))
-            continue
-        if not verdict[0]:
-            r[1], r[6] = REFUSED, verdict[1]
-            out.append((i, "refused by the pack: %s" % verdict[1]))
-            continue
-        intake.keep_phrases(p, [value])
-        r[1] = ACCEPTED
-        out.append((i, "learned (keep list)"))
-    if rows:
+            out[i] = (i, "waiting", "not found in the private report, left waiting")
+        else:
+            values[i] = value
+    if values:
+        if progress:
+            progress("learning: %d word(s) through the calibration pack" % len(set(values.values())))
+        verdicts = pack_check(list(values.values()))
+        keep = []
+        for i, value in values.items():
+            v = (verdicts or {}).get(value)
+            if v is None:
+                out[i] = (i, "waiting", "the calibration pack could not run, left waiting")
+            elif not v[0]:
+                change[i] = (REFUSED, v[1])
+                out[i] = (i, "refused-pack", "refused by the pack: %s" % v[1])
+            else:
+                keep.append(value)
+                change[i] = (ACCEPTED, None)
+                out[i] = (i, "learned", "learned (keep list)")
+        if keep:
+            intake.keep_phrases(p, keep)
+    if change:
+        rows = _read_rows(review_file(p), _RW)
+        for r in rows:
+            if r[0] in change and r[1] == WAITING:
+                r[1] = change[r[0]][0]
+                if change[r[0]][1] is not None:
+                    r[6] = change[r[0]][1]
         _write_rows(review_file(p), REVIEW_MARKER, rows)
-    return out
+    return [out[i] for i in dict.fromkeys(list(refuse) + list(accept))]
+
+
+def decide(p: config.Paths, ids, accept: bool) -> list[tuple[str, str]]:
+    """Accept or refuse review rows by id (`awb wipe-learn accept|refuse`): `review` with every id on one side, so
+    an accept runs the pack once for all of them. Returns (id, outcome)."""
+    got = review(p, accept=ids) if accept else review(p, refuse=ids)
+    return [(i, text) for i, _, text in got]
 
 
 def recheck(p: config.Paths, progress=None) -> Counter:
@@ -548,23 +631,27 @@ def _case_text(case: dict, folder: Path) -> str | None:
     return data.decode("utf-8", errors="ignore")
 
 
-def _carries(text: str | None, value: str) -> bool:
+def _carries(text, value: str) -> bool:
+    """True when the input text of a case (or its two folds, `_fold(text)`, computed once per case) carries `value`;
+    a case whose text could not be read carries every value."""
     if text is None:
         return True
     k, s = _fold(value)
-    tk, ts = _fold(text)
-    return (k and k in tk) or (s and s in ts)
+    tk, ts = _fold(text) if isinstance(text, str) else text
+    return bool((k and k in tk) or (s and s in ts))
 
 
 def judge(values, cases, run) -> dict:
     """value -> [passed, why] by the pack: refused when it equals a planted value or a planted word no list knows,
     or when a case whose input carries it leaks more values with the exception than without. `cases` is a list of
-    (case, text or None); `run(case, exceptions)` -> the set of leaked value indexes of the case."""
+    (case, text or None); `run(case, exceptions)` -> the set of leaked value indexes of the case. The text of each
+    case is folded once for all values (before 2026-11-29 once per value and case: two thirds of a batch's time)."""
     planted, planted_words = set(), set()
     for case, _ in cases:
         for v in case.get("values") or []:
             planted.add(_fold(v)[0])
             planted_words |= {w.casefold() for w in _WORD_RE.findall(v) if not known_word(w)}
+    folded = [(case, _fold(text) if text is not None else None) for case, text in cases]
     out: dict = {}
     base: dict = {}
     for value in values:
@@ -573,7 +660,7 @@ def judge(values, cases, run) -> dict:
             out[value] = [False, "planted value"]
             continue
         verdict = [True, ""]
-        for case, text in cases:
+        for case, text in folded:
             if not _carries(text, value):
                 continue
             if case["id"] not in base:

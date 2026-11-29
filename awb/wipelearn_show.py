@@ -30,33 +30,60 @@ def _mark_line(text: str, value: str, width: int = SHOW_WIDTH) -> str | None:
     return "%s>>%s<<%s" % (before.lstrip(), m.group(0), after.rstrip())
 
 
-def _original_line(p: config.Paths, customer: str, file_id: str, value: str) -> str | None:
-    """The line of the original around `value`: the newest original of `file_id` copied out of the vault into its
-    own tmp folder, read with the readers of the intake and deleted again."""
-    import shutil
-    import tempfile
+class Originals:
+    """The texts of the originals one call needs, each original copied out of the vault and read with the readers of
+    the intake once, whatever the number of rows that stand in it (before 2026-11-29 every row read every private
+    report of its customer and its original again). In memory for the call only."""
 
-    from awb import extract, importcmd
-    from awb import intake as _intake
+    def __init__(self, p: config.Paths, reports: wipelearn.Reports | None = None):
+        self.p = p
+        self.reports = reports or wipelearn.Reports(p)
+        self._texts: dict[tuple[str, str], list[str] | None] = {}
 
-    original = next((o for _, rows, _ in importcmd._imports(p, customer) for fid, o in rows if fid == file_id), None)
-    if original is None:
+    def texts(self, customer: str, file_id: str) -> list[str] | None:
+        key = (customer, file_id)
+        if key not in self._texts:
+            self._texts[key] = self._read(customer, file_id)
+        return self._texts[key]
+
+    def _read(self, customer: str, file_id: str) -> list[str] | None:
+        import shutil
+        import tempfile
+
+        from awb import candidates, extract
+        from awb import intake as _intake
+
+        original = next((o for _, rows, _ in candidates.import_rows(self.p, customer, read=self.reports.text)
+                         for fid, o in rows if fid == file_id), None)
+        if original is None:
+            return None
+        config.make_dir(self.p.vault / "tmp", 0o700)
+        tmp = Path(tempfile.mkdtemp(prefix="wipe-show-", dir=self.p.vault / "tmp"))
+        try:
+            with extract.temp_root(self.p.vault / "tmp"):
+                ex = extract.extract(candidates.copy_out(self.p, original, tmp))
+            return [t for _, part in _intake._walk(ex, file_id) for t in (part.text, part.detect_text) if t]
+        except Exception:  # noqa: BLE001 - a file the readers cannot open again shows no line, the value still shows
+            return None
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def line(self, customer: str, file_id: str, value: str) -> str | None:
+        """The line of the original around `value`, None when the original or the value in it is not found."""
+        for text in self.texts(customer, file_id) or ():
+            line = _mark_line(text, value)
+            if line:
+                return line
         return None
-    config.make_dir(p.vault / "tmp", 0o700)
-    tmp = Path(tempfile.mkdtemp(prefix="wipe-show-", dir=p.vault / "tmp"))
-    try:
-        with extract.temp_root(p.vault / "tmp"):
-            ex = extract.extract(importcmd._copy_out(p, original, tmp))
-        for _, part in _intake._walk(ex, file_id):
-            for text in (part.text, part.detect_text):
-                line = _mark_line(text or "", value)
-                if line:
-                    return line
-    except Exception:  # noqa: BLE001 - a file the readers cannot open again shows no line, the value still shows
-        return None
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    return None
+
+
+def row_view(p: config.Paths, row: list[str], originals: Originals) -> tuple[str | None, str | None]:
+    """(value, line of the original around it) of one review row; None for what is not found. The owner's terminal
+    (`show`) and the owner console (awb/tcp/web/wipe_review.py) use it. Nothing is written."""
+    value = originals.reports.value(row)
+    if value is None:
+        return None, None
+    return value, originals.line(row[2], row[3], value) if row[3] != "-" else None
 
 
 def show(p: config.Paths, ids=(), tty: bool | None = None) -> list[str]:
@@ -76,15 +103,15 @@ def show(p: config.Paths, ids=(), tty: bool | None = None) -> list[str]:
         chosen = [(i, by_id.get(i)) for i in ids]
     else:
         chosen = [(r[0], r) for r in rows if r[1] == wipelearn.WAITING]
+    originals = Originals(p)
     out = []
     for i, row in chosen:
         if row is None:
             out.append("%s: no such review row" % i)
             continue
-        value = wipelearn._review_value(p, row)
+        value, line = row_view(p, row, originals)
         if value is None:
             out.append("%s: the value is no longer in the private report" % i)
             continue
-        line = _original_line(p, row[2], row[3], value) if row[3] != "-" else None
         out.append("%s %s \"%s\"\n    %s" % (i, row[1], value, line or "(no line of the original found)"))
     return out or ["no review row waits"]

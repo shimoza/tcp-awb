@@ -192,7 +192,8 @@ DYNAMIC: dict[tuple[str, str], object] = {
     # it (B-044)
     ("awb/tcp/price.py", "_pool_module"): (),
     # awb wipe-learn show is the owner's command: it reads originals through the intake readers, loaded by name so
-    # that the owner console, which imports awb/wipelearn.py, never reaches them
+    # that the owner status, which imports awb/wipelearn.py, never reaches them; the materials service imports the
+    # module itself for the wipe review of the owner console (awb/tcp/web/wipe_review.py)
     ("awb/wipelearn.py", "_show_module"): (),
     # awb tenant cost and awb tenant snapshot load the cost estimate by name: the tenant inventory of the console,
     # which imports awb/tcp/tenants.py, never reaches it (B-048)
@@ -213,7 +214,6 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/prtake.py": "awb pr take, run by the owner in his own working copy",
     "awb/material.py": "awb material add, run in a working session with the pasted text on standard input",
     "awb/paste.py": "awb paste, run in a working session with a terminal output on standard input",
-    "awb/wipelearn_show.py": "awb wipe-learn show, run by the owner in his own terminal",
     "awb/importcmd.py": "awb import, run by the owner in his own terminal",
     "awb/importauto.py": "awb import --auto, run by the owner's timer awb-import-auto (a oneshot, new code each run)",
     "awb/cleanfetch.py": "awb clean fetch, run on the owner's laptop",

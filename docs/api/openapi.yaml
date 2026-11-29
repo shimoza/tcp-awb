@@ -4730,6 +4730,348 @@ paths:
           variables:
             owner_host:
               default: owner.example.com
+  /api/owner/wipe-review:
+    get:
+      operationId: listWipeReview
+      tags:
+        - owner
+      summary: The waiting rows of the review queue of the wipe learning loop.
+      description: "Owner host only: an account of the owner level (the admin); a reader (user1, user2, ...) has no session there, and on the main host every /api/owner/ route answers 404. The gateway routes to the materials service (/run/awb-materials.sock, the owner user). The answer carries no value; the page fetches the value of each row from /api/owner/wipe-review/value when it shows the list."
+      responses:
+        "200":
+          description: From the review queue of the vault (awb wipe-learn list), codes only.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/WipeReview"
+              examples:
+                sample:
+                  value:
+                    rows:
+                      - id: WL-0004
+                        customer: CUST-Q7M4
+                        projects:
+                          - tcp-q7m4
+                        file: F-AB12
+                        token: "[person 1]"
+                        rule: title
+                        reason: strong-rule
+                        day: "2026-11-29"
+                        stamp: "2026-11-29-101500"
+                    groups:
+                      - customer: CUST-Q7M4
+                        projects:
+                          - tcp-q7m4
+                        stamp: "2026-11-29-101500"
+                        count: 1
+                        rows:
+                          - WL-0004
+                    running: false
+                    results:
+                      - id: WL-0003
+                        kind: refused-owner
+                        text: refused
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/wipe-review/value:
+    get:
+      operationId: getWipeReviewValue
+      tags:
+        - owner
+      summary: The value of one waiting review row and the line of the original around it.
+      description: "Owner host only. The value is never cached: the answer carries Cache-Control no-store, the page asks with cache no-store and keeps the value in the page alone, and the service writes it to no file, log, ledger or status. It never stands in /api/owner/state."
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The review row, WL-NNNN.
+          schema:
+            type: string
+            pattern: "^WL-[0-9]{4,6}$"
+      responses:
+        "200":
+          description: Read from the private report and the original in the vault for this answer alone.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/WipeReviewValue"
+              examples:
+                sample:
+                  value:
+                    id: WL-0004
+                    value: Wartung
+                    line: die >>Wartung<< der Anlage am Montag
+        "400":
+          description: The id is not WL-NNNN.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-row-id:
+                  value:
+                    error: Invalid row id.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "404":
+          description: No waiting row has this id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                no-such-waiting-row:
+                  value:
+                    error: No such waiting row.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/wipe-review/decide:
+    post:
+      operationId: decideWipeReview
+      tags:
+        - owner
+      summary: Refuse the marked rows and learn every other listed row.
+      description: "The OK button of the owner page: refuse holds the rows he marked as real names, accept every other row the page listed. A row an import added after the page opened is in neither list and waits. The accepted values pass the calibration pack in one run (a value runs only in the pack cases that carry it, so a new leak refuses only the value that caused it) and go on the keep list; a refused row only closes in the queue and never touches the register. No timer accepts anything. Uses the owner session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/WipeReviewDecision"
+            examples:
+              marked:
+                value:
+                  refuse:
+                    - WL-0003
+                  accept:
+                    - WL-0004
+                    - WL-0005
+      responses:
+        "202":
+          description: "The decision runs in the service; GET /api/owner/wipe-review shows running and then the result of each row."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/WipeReviewStarted"
+              examples:
+                started:
+                  value:
+                    started: true
+                    refuse: 1
+                    accept: 8
+        "400":
+          description: Not a list of WL-NNNN ids, an id on both sides, an unknown field or no id at all. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-decision:
+                  value:
+                    error: Invalid decision.
+                invalid-request:
+                  value:
+                    error: Invalid request.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: A decision runs already.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-decision-runs-already-wait:
+                  value:
+                    error: A decision runs already. Wait for its result.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
   /api/owner/items/take-default:
     post:
       operationId: takeOwnerItemDefault
@@ -8242,6 +8584,181 @@ components:
         - item
         - note
         - taken
+    WipeReviewRow:
+      type: object
+      description: "Codes and fixed words only: the value never stands in a row."
+      properties:
+        id:
+          type: string
+          description: The id of the review row.
+          pattern: "^WL-[0-9]{4,6}$"
+        customer:
+          type: string
+          description: The customer code of the import, or the project code of a project without one.
+        projects:
+          type: array
+          description: The projects of that customer on this host.
+          items:
+            "$ref": "#/components/schemas/ProjectCode"
+        file:
+          type: string
+          description: The file id of the import, or - when the row names none.
+        token:
+          type: string
+          description: "The token the wipe wrote, like [person 1]."
+        rule:
+          type: string
+          description: The rule of the wipe that found the value, in words.
+        reason:
+          type: string
+          description: "Why the row waits: person-class, strong-rule, first-name, surname, name-part or unknown-word."
+        day:
+          type: string
+          format: date
+        stamp:
+          type: string
+          description: "The stamp of the private report of the import that took the file; - when it is gone."
+      required:
+        - id
+        - customer
+        - projects
+        - file
+        - token
+        - rule
+        - reason
+        - day
+        - stamp
+    WipeReviewGroup:
+      type: object
+      properties:
+        customer:
+          type: string
+          description: The customer code, or the project code of a project without one.
+        projects:
+          type: array
+          items:
+            "$ref": "#/components/schemas/ProjectCode"
+        stamp:
+          type: string
+          description: The stamp of the import.
+        count:
+          type: integer
+          minimum: 1
+        rows:
+          type: array
+          description: The ids of the group in queue order.
+          items:
+            type: string
+            pattern: "^WL-[0-9]{4,6}$"
+      required:
+        - customer
+        - projects
+        - stamp
+        - count
+        - rows
+    WipeReviewResult:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^WL-[0-9]{4,6}$"
+        kind:
+          type: string
+          description: learned, refused-pack, refused-owner, waiting (left waiting, the text says why) or none (no such row, or decided before).
+          enum:
+            - learned
+            - refused-pack
+            - refused-owner
+            - waiting
+            - none
+        text:
+          type: string
+          description: "The outcome as awb wipe-learn accept|refuse prints it: codes and fixed words."
+      required:
+        - id
+        - kind
+        - text
+    WipeReview:
+      type: object
+      properties:
+        rows:
+          type: array
+          description: "The waiting rows in queue order: everything the imports left since the last decision."
+          items:
+            "$ref": "#/components/schemas/WipeReviewRow"
+        groups:
+          type: array
+          description: The rows per project and import, newest import first.
+          items:
+            "$ref": "#/components/schemas/WipeReviewGroup"
+        running:
+          type: boolean
+          description: "A decision runs now; the page asks again every few seconds until it ends."
+        results:
+          type: array
+          description: "The results of the last decision, kept in memory until the next one; empty while one runs."
+          items:
+            "$ref": "#/components/schemas/WipeReviewResult"
+      required:
+        - rows
+        - groups
+        - running
+        - results
+    WipeReviewValue:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^WL-[0-9]{4,6}$"
+        value:
+          type:
+            - string
+            - "null"
+          description: "The wiped value, read from the private report again (digest check); null when the report no longer carries it."
+        line:
+          type:
+            - string
+            - "null"
+          description: "About 60 characters of the original around the value, the value marked >>like this<<; null when the original or the value in it is not found."
+      required:
+        - id
+        - value
+        - line
+    WipeReviewDecision:
+      type: object
+      description: "At least one id; no id on both sides."
+      properties:
+        refuse:
+          type: array
+          description: "The rows the owner marked: refused."
+          items:
+            type: string
+            pattern: "^WL-[0-9]{4,6}$"
+          maxItems: 500
+        accept:
+          type: array
+          description: "Every other row the page listed: learned through the calibration pack in one run."
+          items:
+            type: string
+            pattern: "^WL-[0-9]{4,6}$"
+          maxItems: 500
+      additionalProperties: false
+    WipeReviewStarted:
+      type: object
+      properties:
+        started:
+          type: boolean
+          description: Always true.
+        refuse:
+          type: integer
+          minimum: 0
+        accept:
+          type: integer
+          minimum: 0
+      required:
+        - started
+        - refuse
+        - accept
     OwnerIntake:
       type: object
       properties:

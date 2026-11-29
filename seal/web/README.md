@@ -20,7 +20,7 @@ copies in `/opt/awb-web` is a step of its own, done once, by the owner.
 | `awb-console-tenants.socket` | root, group awb-web, 0660 | the owner view of the same service, GET /api/owner/tenants with the IAM domain names; it answers the gateway's uid alone | `/run/awb-owner-tenants.sock` |
 | `awb-project-create.socket` and `.service` | `awb` | `awb.tcp.web.create_api projects`: new projects | `/run/awb-project-create.sock` |
 | `awb-customers.socket` and `.service` | the owner | `awb.tcp.web.create_api customers`: new customers, the register | `/run/awb-customers.sock` |
-| `awb-materials.socket` and `.service` | the owner | `awb.tcp.web.materials_api`: copy-only imports from the buckets, read through the key service; no network of its own | `/run/awb-materials.sock` |
+| `awb-materials.socket` and `.service` | the owner | `awb.tcp.web.materials_api`: copy-only imports from the buckets, read through the key service, and the wipe review of the owner page (`awb/tcp/web/wipe_review.py`: the waiting rows, the value of one row for one answer, the decision with one run of the calibration pack in a child process); no network of its own | `/run/awb-materials.sock` |
 | `awb-ask.service.d/95-project-chat.conf` | `awb-ask` | `awb.tcp.web.chat_service`: the project chat and the Ask page | 127.0.0.1:8181 |
 
 Owner, work user and chat stay separate processes, each with its own user and only its own rights. The sockets

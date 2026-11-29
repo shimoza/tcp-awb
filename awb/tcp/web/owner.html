@@ -62,6 +62,10 @@ h3{font-size:13px;margin:14px 0 6px}
 <section class="wide" aria-labelledby="h-sent"><h2 id="h-sent">Lab sends</h2><div class="scroll"><table aria-labelledby="h-sent"><thead><tr><th>Machine</th><th>Project</th><th>Commands</th><th>Puts</th><th>Sent</th><th>Not read</th><th>Refused</th><th>Last</th></tr></thead><tbody id="sent"></tbody></table></div>
 <h3 id="h-sent-rules">Egress rule of the lab account</h3><div class="scroll"><table aria-labelledby="h-sent-rules"><thead><tr><th>Machine</th><th>Rule</th><th>Read</th></tr></thead><tbody id="sent-rules"></tbody></table></div>
 <h3 id="h-sent-refused">Refused by the exit check</h3><div class="scroll"><table aria-labelledby="h-sent-refused"><thead><tr><th>When</th><th>Machine</th><th>Project</th><th>What</th><th>Found</th></tr></thead><tbody id="sent-refused"></tbody></table></div><p class="note" id="sent-note" role="status"></p></section>
+<section class="wide" aria-labelledby="h-wipe"><h2 id="h-wipe">Wipe review</h2><p class="note muted">The values the wipe took for names and the learning loop could not judge alone. Everything the imports left since the last review, per project and import, newest first. Mark only the rows that are real names or must stay wiped: they are refused. OK learns every other row of this list through the calibration pack, in one run. Nothing is learned without the button.</p>
+<div class="scroll"><table aria-labelledby="h-wipe"><thead><tr><th>Name, keep wiped</th><th>Id</th><th>Project</th><th>File</th><th>Rule</th><th>Value and line</th></tr></thead><tbody id="wipe"></tbody></table></div>
+<p><button type="button" id="wipe-confirm" disabled>OK: refuse the marked rows, confirm the rest</button></p><p class="note" id="wipe-note" role="status"></p>
+<h3 id="h-wipe-results">Last decision</h3><div class="scroll"><table aria-labelledby="h-wipe-results"><thead><tr><th>Id</th><th>Result</th><th>Why</th></tr></thead><tbody id="wipe-results"></tbody></table></div></section>
 <section aria-labelledby="h-intake"><h2 id="h-intake">Intake</h2><table><thead><tr><th>Customer</th><th>Waiting for review</th><th>Last report</th></tr></thead><tbody id="intake"></tbody></table><p class="note muted">Under a customer: its newest imports as the redo list numbers them. A redo takes the stamp.</p></section>
 <section aria-labelledby="h-customers"><h2 id="h-customers">Customers</h2><table><thead><tr><th>Code</th><th>State</th><th>Projects</th></tr></thead><tbody id="customers"></tbody></table><p class="note muted">New customers are registered in your own terminal.</p></section>
 <section aria-labelledby="h-new"><h2 id="h-new">New project</h2>
@@ -103,7 +107,7 @@ function handle(item){
 function bytes(n){if(n==null){return "-";}if(n>=1048576){return (n/1048576).toFixed(1)+" MB";}if(n>=1024){return Math.round(n/1024)+" KB";}return n+" B";}
 function api(path,opts){
   opts=opts||{};
-  var init={method:opts.method||"GET",credentials:"same-origin",headers:{}};
+  var init={method:opts.method||"GET",credentials:"same-origin",cache:"no-store",headers:{}};
   if(opts.body!==undefined){init.headers["Content-Type"]="application/json";init.headers["X-AWB-CSRF"]=csrf;init.body=JSON.stringify(opts.body);}
   return fetch(path,init).then(function(r){
     if(r.status===401){location.href="/login";throw new Error("signed out");}
@@ -409,11 +413,60 @@ function publishRun(ev){
     el("pub-code").value="";loadState();loadRuns();
   }).catch(function(e){el("runs-note").textContent=e.message;el("pub-button").disabled=false;});
 }
+/* the review queue of the wipe learning loop (awb/tcp/web/wipe_review.py): the rows carry codes; the value of a
+   row is fetched for it alone when the list is shown and lives in the page only, never in a variable of the script
+   or a store of the browser. Marked rows are refused, every other listed row is learned through the pack. */
+var WIPE_RESULT={"learned":["learned","ok"],"refused-pack":["refused by the pack","bad"],"refused-owner":["refused by you","warn"],"waiting":["left waiting","warn"],"none":["not decided","muted"]};
+var wipeIds=[],wipePoll=null;
+function showWipeResults(d){
+  var body=el("wipe-results");clear(body);
+  if(!d.results.length){empty(body,3,d.running?"The decision runs.":"No decision yet.");return;}
+  d.results.forEach(function(r){var w=WIPE_RESULT[r.kind]||[r.kind,""];var tr=document.createElement("tr");cell(tr,r.id,"mono");cell(tr,w[0],w[1]);cell(tr,r.text);body.appendChild(tr);});
+}
+function wipeValue(row,td){
+  return api("/api/owner/wipe-review/value?id="+encodeURIComponent(row.id)).then(function(v){
+    clear(td);
+    var b=document.createElement("b");b.textContent=v.value==null?"(not in the private report)":v.value;td.appendChild(b);
+    var p=document.createElement("div");p.className="muted mono";p.textContent=v.line||"(no line of the original found)";td.appendChild(p);
+  }).catch(function(e){td.textContent=e.message;td.className="bad";});
+}
+function loadWipe(){
+  return api("/api/owner/wipe-review").then(function(d){
+    showWipeResults(d);
+    var body=el("wipe");clear(body);wipeIds=[];
+    el("wipe-confirm").disabled=d.running||!d.rows.length;
+    el("wipe-note").textContent=d.running?"The calibration pack checks the words. The result shows below.":"";
+    if(d.running){if(!wipePoll){wipePoll=setInterval(function(){api("/api/owner/wipe-review").then(function(x){if(!x.running){clearInterval(wipePoll);wipePoll=null;loadWipe();}else{showWipeResults(x);}}).catch(function(){});},3000);}}
+    if(!d.rows.length){empty(body,6,"No row waits for the review.");return;}
+    var chain=Promise.resolve(),byId={};
+    d.rows.forEach(function(r){byId[r.id]=r;});
+    /* one group per project and import, newest import first, with its count */
+    d.groups.forEach(function(g){
+      var head=document.createElement("tr");var td=cell(head,(g.projects.length?g.projects.join(", "):g.customer)+" · import "+g.stamp+" · "+g.count+" row"+(g.count===1?"":"s"),"mono");td.colSpan=6;body.appendChild(head);
+      g.rows.forEach(function(id){var r=byId[id];if(!r){return;}
+      wipeIds.push(r.id);
+      var tr=document.createElement("tr");var c=cell(tr,"");var box=document.createElement("input");box.type="checkbox";box.value=r.id;box.style.width="auto";box.setAttribute("aria-label","real name, keep "+r.id+" wiped");c.textContent="";c.appendChild(box);
+      cell(tr,r.id,"mono");cell(tr,(r.projects.length?r.projects.join(", "):r.customer),"mono");cell(tr,r.file+" "+r.token,"mono");cell(tr,r.rule+" · "+r.reason);
+      var v=cell(tr,"Loading.","muted");body.appendChild(tr);
+      chain=chain.then(function(){return wipeValue(r,v);});
+      });
+    });
+  }).catch(function(e){empty(el("wipe"),6,"Not available.");el("wipe-note").textContent=e.message;});
+}
+function confirmWipe(){
+  var marked=Array.prototype.map.call(el("wipe").querySelectorAll("input[type=checkbox]:checked"),function(b){return b.value;});
+  var rest=wipeIds.filter(function(i){return marked.indexOf(i)<0;});
+  if(!marked.length&&!rest.length){return;}
+  el("wipe-confirm").disabled=true;el("wipe-note").textContent="Sending.";
+  api("/api/owner/wipe-review/decide",{method:"POST",body:{refuse:marked,accept:rest}}).then(function(){loadWipe();})
+  .catch(function(e){el("wipe-note").textContent=e.message;el("wipe-confirm").disabled=false;});
+}
+el("wipe-confirm").addEventListener("click",confirmWipe);
 el("publish").addEventListener("submit",publishRun);
 el("new-project").addEventListener("submit",createProject);
 el("m-upload").addEventListener("submit",uploadFiles);
 el("m-project").addEventListener("change",loadHistory);
-loadState().then(function(){loadHealth();loadDecisions();loadRuns();loadIntake();loadCustomers();loadOptions();loadProjects();loadTenants();});
+loadState().then(function(){loadHealth();loadDecisions();loadRuns();loadWipe();loadIntake();loadCustomers();loadOptions();loadProjects();loadTenants();});
 setInterval(function(){loadState();loadHealth();loadRuns();},60000);
 })();
 </script>

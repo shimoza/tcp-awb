@@ -20,6 +20,7 @@ user, inside an assistant session and without a terminal: what the editor shows 
 """
 from __future__ import annotations
 
+import base64
 import os
 import shlex
 import shutil
@@ -383,3 +384,52 @@ def keep_tokens(p: config.Paths, code: str, tokens: list[str], file_id: str | No
         return 0, len(intake.load_keep(p)), missing
     added, count = intake.keep_phrases(p, values)
     return added, count, missing
+
+
+def import_rows(p: config.Paths, customer: str, read=None):
+    """The customer's imports that wrote copies, newest first, one report at a time (awb.importcmd._imports takes
+    them all; awb wipe-learn show and the owner console stop at the newest report that took a file, 2026-11-29):
+    (stamp of the private report, its (file id, original in the vault) rows, file id -> relative path of a folder
+    import). `read(path)` reads a report, read_report when it is not given."""
+    from awb import intake
+    from awb import report as _report
+
+    folder = p.private_reports / customer
+    reports = sorted((f for f in folder.glob("*.md*") if f.is_file()), reverse=True) if folder.is_dir() else []
+    for report in reports:
+        text = (read or read_report)(report)
+        if "- mode: stopped for the review" in text:
+            continue
+        rows, paths, inside = [], {}, ""
+        for line in text.splitlines():
+            if line.startswith("## "):
+                inside = line.strip()
+                continue
+            if not line.startswith("| F-"):
+                continue
+            cells = _cells(line)
+            if inside == "## Files" and len(cells) >= 6 and intake.FILE_ID_RE.fullmatch(cells[0]) \
+                    and cells[5] not in ("not moved", ""):
+                rows.append((cells[0], Path(cells[5])))
+            elif inside == _report.PATHS_SECTION and len(cells) >= 2 and intake.FILE_ID_RE.fullmatch(cells[0]):
+                paths[cells[0]] = cells[1]
+        if rows:
+            yield (report.name.split(".", 1)[0], rows, paths)
+
+
+def copy_out(p: config.Paths, original: Path, folder: Path) -> Path:
+    """A plaintext copy of an original of the vault (a sealed one through the vault daemon) in `folder`, under the
+    vault's own name (the file id and its suffix)."""
+    name = original.name[:-4] if original.name.endswith(".gpg") else original.name
+    dst = folder / name
+    if original.suffix == ".gpg":
+        from awb import vault
+
+        answer = vault.admin_call("open_file", p.admin_sock, path=str(original))
+        data = base64.b64decode(answer.get("data") or "", validate=True)
+    else:
+        data = original.read_bytes()
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data)
+    return dst

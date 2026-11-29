@@ -28,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 from awb import bucket_layout, codes, config, projects, register, intake, check, extract
 from awb.tcp import keys
+from awb.tcp.web import wipe_review
 
 SOCKET='/run/awb-materials.sock'
 PUBLISH_SOCKET='/run/awb-project-create.sock'
@@ -423,6 +424,7 @@ class Handler(BaseHTTPRequestHandler):
             inner=re.fullmatch(r'/internal/projects/('+codes.TCP_PROJECT+r')/materials/(M-[A-Z]{24})',url.path)
             if inner and self.command=='GET' and uid in self.server.read_uids:return self.reply(200,self.server.store.text(*inner.groups()))
             if uid!=self.server.web_uid:raise Problem(403,'Not allowed.')
+            if url.path in wipe_review.PATHS:return self.wipe(url)
             if not route:raise Problem(404,'Not found.')
             code,action=route.groups()
             if self.command=='GET':
@@ -445,6 +447,27 @@ class Handler(BaseHTTPRequestHandler):
         except Problem as e:self.reply(e.status,{'error':e.message})
         except (ValueError,TypeError):self.reply(400,{'error':'Invalid request.'})
         except Exception:self.reply(503,{'error':'The input service is unavailable. Check the bucket connection and vault.'})
+    def wipe(self,url):
+        """The review queue of the wipe learning loop (awb/tcp/web/wipe_review.py), owner level only. A value goes
+        out in the answer of /value alone and is kept nowhere."""
+        if self.headers.get('X-AWB-Level')!='owner':raise Problem(403,'Not allowed.')
+        review=getattr(self.server,'review',None)
+        if review is None:review=self.server.review=wipe_review.Review(self.server.store.p)
+        try:
+            if self.command=='GET' and url.path==wipe_review.ROWS:return self.reply(200,review.rows())
+            if self.command=='GET' and url.path==wipe_review.VALUE:
+                q=urllib.parse.parse_qs(url.query,strict_parsing=True,max_num_fields=1)
+                return self.reply(200,review.value((q.get('id') or [''])[0]))
+            if self.command=='POST' and url.path==wipe_review.DECIDE:
+                lengths=self.headers.get_all('Content-Length',[])
+                if len(lengths)!=1 or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type','').split(';')[0]!='application/json':raise Problem(400,'Invalid request.')
+                n=int(lengths[0])
+                if not 0<n<=32768:raise Problem(413,'Request is too large.')
+                raw=self.rfile.read(n)
+                if len(raw)!=n:raise Problem(400,'Incomplete request.')
+                return self.reply(202,review.decide(json.loads(raw)))
+        except wipe_review.Refused as e:raise Problem(e.status,str(e)) from None
+        raise Problem(405,'Method not allowed.')
     def received(self):
         """The bytes of an upload into a private file of the service: (extension, path). The browser sends the
         extension alone (X-AWB-Extension), never the file name."""
@@ -482,6 +505,6 @@ def main():
         store.process(args.process);return
     if os.environ.get('LISTEN_PID')!=str(os.getpid()) or os.environ.get('LISTEN_FDS')!='1':raise SystemExit('Socket activation required.')
     s=Server('',Handler,bind_and_activate=False);s.socket.close();s.socket=socket.socket(fileno=3)
-    s.store=store;s.web_uid=pwd.getpwnam('awb-web').pw_uid;s.read_uids={pwd.getpwnam(u).pw_uid for u in ('awb','awb-ask')}
+    s.store=store;s.review=wipe_review.Review(store.p);s.web_uid=pwd.getpwnam('awb-web').pw_uid;s.read_uids={pwd.getpwnam(u).pw_uid for u in ('awb','awb-ask')}
     threading.Thread(target=store.worker,daemon=True).start();s.serve_forever()
 if __name__=='__main__':main()
