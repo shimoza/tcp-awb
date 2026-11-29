@@ -1333,7 +1333,9 @@ def _schemas() -> dict:
                                 pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}$"),
                 "files": integer("The files of the import that wrote copies."),
                 "folder": boolean("true for a folder import."),
-            }), "The newest imports of the customer that wrote copies, at most 5; absent when there is none.",
+                "redo_tokens": obj({"before": integer(), "after": integer()}, description="On the import of the last redo: the total tokens of awb compare of the earlier "
+                                   "report against the redo's; absent on the others."),
+            }, required=["n", "stamp", "files", "folder"]), "The newest imports of the customer that wrote copies, at most 5; absent when there is none.",
                 maxItems=5),
         }, required=["customer", "waiting", "time"]),
         "PublishRequest": obj({

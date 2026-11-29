@@ -78,14 +78,23 @@ def _import_module():
 
 def imports_of(p, customer: str) -> list[dict]:
     """The newest IMPORTS_MAX imports of the customer that wrote copies, as `awb import CODE --redo-list` numbers
-    them: {"n", "stamp", "files", "folder"}; [] when there is none or the reports cannot be read."""
+    them: {"n", "stamp", "files", "folder"} and on the import of the last redo "redo_tokens" {before, after} (the
+    total tokens of `awb compare` of the earlier against the redo's report); [] when there is none or the reports cannot be read."""
     try:
         importcmd = _import_module()
         found = importcmd._imports(p, customer)
+        last = importcmd.redo_compare(p, customer)
     except Exception:
         return []
-    return [{"n": n, "stamp": stamp, "files": len(rows), "folder": bool(paths)}
-            for n, (stamp, rows, paths) in enumerate(found[:IMPORTS_MAX], 1) if importcmd.STAMP_RE.fullmatch(stamp)]
+    out = []
+    for n, (stamp, rows, paths) in enumerate(found[:IMPORTS_MAX], 1):
+        if not importcmd.STAMP_RE.fullmatch(stamp):
+            continue
+        row = {"n": n, "stamp": stamp, "files": len(rows), "folder": bool(paths)}
+        if last and last.get("stamp") == stamp:
+            row["redo_tokens"] = {"before": last["before"], "after": last["after"]}
+        out.append(row)
+    return out
 
 
 # --------------------------------------------------------------------------- gaps 6 and 9: grants, kept, lab runs

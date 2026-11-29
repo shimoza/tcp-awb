@@ -25,7 +25,7 @@ nothing else, holds no key, reaches no vault and runs no command.
                               with its class
     GET /api/owner/intake     per customer code the candidates that wait for a review, the time of the report and
                               the newest imports that `awb import CODE --redo` takes (imports: n, stamp, files,
-                              folder; console gap 8)
+                              folder, redo_tokens on the last redo; console gap 8)
     GET /api/owner/items      checked project decisions, source indexes, defaults and app lines from the status file
     POST /api/owner/publish   {run_id, code}: Publish (T9 step 3). The TOTP code is checked again here against this
                               service's own copy of the secret (/etc/awb/owner-publish.json, awb-owner 600), fresh

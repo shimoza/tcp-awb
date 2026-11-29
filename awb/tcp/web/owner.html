@@ -292,7 +292,7 @@ function loadIntake(){
       /* console gap 8: the imports awb import CODE --redo takes, number and stamp as --redo-list prints them */
       if(c.imports&&c.imports.length){
         var more=document.createElement("tr");
-        var td=cell(more,"imports: "+c.imports.map(function(i){return i.n+" "+i.stamp+" ("+i.files+" file"+(i.files===1?"":"s")+(i.folder?", folder":"")+")";}).join(" · "),"muted mono");
+        var td=cell(more,"imports: "+c.imports.map(function(i){return i.n+" "+i.stamp+" ("+i.files+" file"+(i.files===1?"":"s")+(i.folder?", folder":"")+(i.redo_tokens?", redo tokens "+i.redo_tokens.before+" → "+i.redo_tokens.after:"")+")";}).join(" · "),"muted mono");
         td.colSpan=3;body.appendChild(more);
       }
     });

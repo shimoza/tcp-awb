@@ -8137,6 +8137,17 @@ components:
               folder:
                 type: boolean
                 description: true for a folder import.
+              redo_tokens:
+                type: object
+                description: "On the import of the last redo: the total tokens of awb compare of the earlier report against the redo's; absent on the others."
+                properties:
+                  before:
+                    type: integer
+                  after:
+                    type: integer
+                required:
+                  - before
+                  - after
             required:
               - "n"
               - stamp

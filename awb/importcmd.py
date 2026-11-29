@@ -343,7 +343,7 @@ def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None =
             raise ImportRefused("an import of %s is running (awb import --auto or another terminal): try again when "
                                 "it ends" % code)
         return _take(p, code, files, cust, review=review, redo=redo, edit=edit, confirm=confirm, trusted=trusted,
-                     auto=auto, paths=paths)
+                     auto=auto, paths=paths, project_dir=Path(project.path))
 
 
 REDO_WAIT = 30 * 60
@@ -383,14 +383,85 @@ def wait_in_line(p: config.Paths, code: str, *, wait: float = REDO_WAIT, sleep=N
         sleep(REDO_POLL)
 
 
+BEFORE_NAME = "intake-report-before-%s.md"
+REDO_COMPARE = "redo-compare.json"
+"""The last redo comparison of a customer, in its private report folder: {stamp, before, after} (total tokens)."""
+
+
+def keep_before(p: config.Paths, cust: str, project_dir: Path | None) -> tuple[str, str] | None:
+    """Before a redo writes its new public report: the earlier `intake-report.md` of the outbox (and of the project's
+    input/ folder) is kept next to it as `intake-report-before-STAMP.md`, STAMP the import it came from (the newest
+    import of now). An existing before file is never overwritten. (stamp, text of the earlier report) or None."""
+    from awb import report as _report
+
+    outbox = p.outbox / cust / _report.PUBLIC_NAME
+    try:
+        text = outbox.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    found = _imports(p, cust)
+    stamp = found[0][0] if found and STAMP_RE.fullmatch(found[0][0]) else "unknown"
+    for folder in (outbox.parent, project_dir / "input" if project_dir else None):
+        if folder is None or not (folder / _report.PUBLIC_NAME).is_file():
+            continue
+        target = folder / (BEFORE_NAME % stamp)
+        if target.exists():
+            continue
+        try:
+            shutil.copy2(folder / _report.PUBLIC_NAME, target)
+            _say("kept the earlier report as %s" % target.name)
+        except OSError:
+            _say("the earlier report could not be kept in %s" % ("the outbox" if folder == outbox.parent
+                                                                  else "input/"))
+    return stamp, text
+
+
+def _compare_after_redo(p: config.Paths, cust: str, stamp: str, before: str) -> None:
+    """The last block of a redo: `awb compare` of the earlier against the new public report (rule names and counts
+    only), and its totals for the owner console (REDO_COMPARE)."""
+    import json
+
+    from awb import report as _report
+    from awb import reportcompare
+
+    try:
+        after = (p.outbox / cust / _report.PUBLIC_NAME).read_text(encoding="utf-8")
+    except OSError:
+        return
+    rows = reportcompare.compare(before, after)
+    _say("compared with the report of %s:" % stamp)
+    _say(reportcompare.render(rows))
+    found = _imports(p, cust)
+    record = {"stamp": found[0][0] if found else None, "before": sum(r[1] for r in rows),
+              "after": sum(r[2] for r in rows)}
+    try:
+        (p.private_reports / cust / REDO_COMPARE).write_text(json.dumps(record), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def redo_compare(p: config.Paths, cust: str) -> dict | None:
+    """The last redo comparison of REDO_COMPARE, or None."""
+    import json
+
+    try:
+        data = json.loads((p.private_reports / cust / REDO_COMPARE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not all(type(data.get(k)) is int for k in ("before", "after")):
+        return None
+    return data
+
+
 def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: bool, redo: bool, edit, confirm,
-          trusted: bool, auto: bool = False, paths: dict | None = None) -> int:
+          trusted: bool, auto: bool = False, paths: dict | None = None, project_dir: Path | None = None) -> int:
     """The files of the import (the arguments, the bucket, the vault inbox or the last import) through the intake,
     under the import lock of the project."""
     from awb import rulesync, vault
 
     tmp: Path | None = None
     mapping = None
+    kept_before: tuple[str, str] | None = None
     try:
         if redo:
             if files:
@@ -413,6 +484,7 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                 if last_paths.get(fid):
                     paths[copy] = last_paths[fid]     # the copy keeps the path of the first import
             files = list(mapping)
+            kept_before = keep_before(p, cust, project_dir)
             where = "the vault (the %s of %s)" % ("import %s" % n if isinstance(n, str) else "last import", cust)
         elif files:
             where = "the command line"
@@ -466,6 +538,8 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         fplearn.record("import", extra={"withheld": len(res.held)}, p=p)
     if copies:
         rulesync.post_input(p, res.customer, code, [o.stem for o in copies], replaced=bool(redo), auto=auto)
+    if kept_before:
+        _compare_after_redo(p, cust, *kept_before)
     return EXIT_HELD if res.held or res.unsealed else EXIT_OK
 
 
