@@ -711,15 +711,19 @@ def take_outbox() -> tuple[str, bool]:
                     wanted.setdefault((code, name), False)
     except (XchgError, OSError):
         pass                            # no folder of its own: a project of a customer
-    lines, ok, taken = [], True, 0
+    lines, ok, taken, same = [], True, 0, 0
     with _directory(root) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             for (cust, name), replaced in sorted(wanted.items()):
-                if name == _report_name() or not valid_name(name):
+                if is_report(name) or not valid_name(name):
                     continue
                 try:
                     line = _take_copy(root, code, p.outbox / cust, name, replaced)
+                    if line == SAME:
+                        # a redo wrote the same bytes: said once in the count, never silent (tcp-bj3o 2026-11-29)
+                        same += 1
+                        continue
                 except XchgError as err:
                     line = "%s not taken: %s" % (_public_text(name, "copy"), err)
                 except (OSError, ValueError, UnicodeError):
@@ -733,17 +737,26 @@ def take_outbox() -> tuple[str, bool]:
                 lines.append(line)
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)
+    if same:
+        lines.append("%d copy(ies) of awb import --redo unchanged: input/ holds the same bytes, they left the outbox"
+                     % same)
     if not lines:
         return OUTBOX_NONE % code, True
     if taken:
-        lines.append("%d copy(ies) from the outbox in input/; the intake report stays in the outbox" % taken)
+        lines.append("%d copy(ies) from the outbox in input/; the intake reports stay in the outbox" % taken)
     return "\n".join(lines), ok
 
 
-def _report_name() -> str:
-    from awb import report
+SAME = "same"
+"""What `_take_copy` returns for a copy of a redo whose bytes input/ holds already."""
 
-    return report.PUBLIC_NAME
+_REPORT_RE = re.compile(r"intake-report(?:-before-[0-9a-z-]{1,40})?\.md")
+
+
+def is_report(name: str) -> bool:
+    """The public intake report and the earlier ones a redo keeps (intake-report-before-STAMP.md): reports, never a
+    copy, so the take neither counts nor takes them."""
+    return bool(_REPORT_RE.fullmatch(name))
 
 
 def _take_copy(root: Path, code: str, box: Path, name: str, replaced: bool) -> str | None:
@@ -794,7 +807,7 @@ def _take_copy(root: Path, code: str, box: Path, name: str, replaced: bool) -> s
                 with open(local, "rb") as source:
                     _copy_input(root, folder, name, source)
             else:
-                line = None
+                line = SAME if replaced else None
         # Do not remove a replacement installed while the copy was read.
         try:
             current = os.stat(name, dir_fd=directory, follow_symlinks=False)

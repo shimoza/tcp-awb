@@ -150,3 +150,35 @@ def test_a_project_of_the_intake_era_gets_the_command_line_from_the_sync(home, t
     claude.write_text(old)
     rulesync.sync_project(Path(mine.path))
     assert claude.read_text() == text
+
+
+def test_the_earlier_reports_of_a_redo_are_reports_never_copies(home, register_path, monkeypatch, capsys):
+    """tcp-ephr 2026-11-29: the take took intake-report-before-STAMP.md into input/ and counted it (15 for 14)."""
+    lab = projects.spawn(home, "lab", GOAL, None, register_path)
+    monkeypatch.chdir(lab.path)
+    _copy(home, lab.code, "F-GGGG.md", "a copy\n")
+    _copy(home, lab.code, REPORT, "# public report\n")
+    _copy(home, lab.code, "intake-report-before-2026-11-26-151827.md", "# earlier report\n")
+
+    code, out, err = run(["inbox", "take", "--outbox"], capsys)
+    assert code == 0, err
+    root = Path(lab.path) / "input"
+    assert not (root / "intake-report-before-2026-11-26-151827.md").exists()
+    assert (home.outbox / lab.code / "intake-report-before-2026-11-26-151827.md").is_file()
+    assert "1 copy(ies) from the outbox in input/" in out and "before" not in out
+
+
+def test_redo_copies_with_the_same_bytes_are_counted_not_silent(home, two_of_a_customer, capsys):
+    """tcp-bj3o 2026-11-29: a redo listed 11 replaced copies, the outbox emptied and the take named only 2: the
+    other 9 had the same bytes as input/ and left the outbox without a word."""
+    mine, _ = two_of_a_customer
+    (Path(mine.path) / "input" / "F-HHHH.md").write_text("same\n", encoding="utf-8")
+    _copy(home, fx.CUSTOMER_CODE, "F-HHHH.md", "same\n")
+    _copy(home, fx.CUSTOMER_CODE, "F-IIII.md", "new\n")
+    rulesync.post_input(home, fx.CUSTOMER_CODE, mine.code, ["F-HHHH", "F-IIII"], replaced=True)
+
+    code, out, err = run(["inbox", "take", "--outbox"], capsys)
+    assert code == 0, err
+    assert "1 copy(ies) of awb import --redo unchanged" in out
+    assert "1 copy(ies) from the outbox in input/" in out
+    assert not (home.outbox / fx.CUSTOMER_CODE / "F-HHHH.md").exists()

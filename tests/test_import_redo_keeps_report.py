@@ -65,3 +65,41 @@ def test_an_existing_before_file_is_never_overwritten(home, project, capsys):
     time.sleep(1.1)
     importcmd.run(home, project.code, [], redo=True)
     assert before.read_text(encoding="utf-8") == "kept by hand\n"
+
+
+def test_a_redo_writes_no_owner_file_into_an_input_folder_of_the_work_user(home, project, monkeypatch, capsys):
+    """tcp-snjy, tcp-bj3o 2026-11-29: the before file landed in input/ as the owner, mode 640, unreadable for the
+    work user. Where input/intake-report.md is not the running user's, the earlier report stays in the outbox."""
+    (home.inbox / "note-0.txt").write_text(TEXT, encoding="utf-8")
+    importcmd.run(home, project.code, [])
+    stamp = importcmd._imports(home, fx.CUSTOMER_CODE)[0][0]
+    inp = Path(project.path) / "input"
+    (inp / "intake-report.md").write_text("# report the work user took\n", encoding="utf-8")
+    real = importcmd.os.geteuid()
+    monkeypatch.setattr(importcmd.os, "geteuid", lambda: real + 1)
+    time.sleep(1.1)
+    capsys.readouterr()
+    assert importcmd.run(home, project.code, [], redo=True) == 0
+    out = capsys.readouterr().out
+    assert not (inp / ("intake-report-before-%s.md" % stamp)).exists()
+    assert (home.outbox / fx.CUSTOMER_CODE / ("intake-report-before-%s.md" % stamp)).is_file()
+    assert "the earlier report stays in the outbox" in out
+
+
+def test_the_redo_says_which_import_it_takes_and_an_earlier_import_with_more_files(home, project, capsys):
+    """tcp-7c7b 2026-11-29: a redo of an import of 273 files looked like a redo that lost one of the 274 of the
+    first import. The redo names its import and its count and says when an earlier import had more files."""
+    (home.inbox / "note-0.txt").write_text(TEXT, encoding="utf-8")
+    (home.inbox / "note-1.txt").write_text("Zweite Notiz ohne Namen.\n", encoding="utf-8")
+    importcmd.run(home, project.code, [])
+    first = importcmd._imports(home, fx.CUSTOMER_CODE)[0][0]
+    time.sleep(1.1)
+    (home.inbox / "note-2.txt").write_text("Dritte Notiz ohne Namen.\n", encoding="utf-8")
+    importcmd.run(home, project.code, [])
+    newest = importcmd._imports(home, fx.CUSTOMER_CODE)[0][0]
+    time.sleep(1.1)
+    capsys.readouterr()
+    assert importcmd.run(home, project.code, [], redo=True) == 0
+    out = capsys.readouterr().out
+    assert "redo of the import %s: 1 file(s)" % newest in out
+    assert "an earlier import %s had 2 file(s)" % first in out

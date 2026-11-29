@@ -33172,8 +33172,15 @@
    "name": "j5sy 2026-11-29-1: the wait and the read of the SQL backup result use the read key, a role on a write is refused, each form of the image id docker reports is taken and run by it",
    "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py -k \"read_key or each_form\"",
    "status": "passing"
+  },
+  {
+   "id": "REDO-1129-1",
+   "phase": "ask",
+   "name": "redo 2026-11-29 (tcp-snjy, tcp-bj3o, tcp-ephr, tcp-7c7b): the earlier report is kept in the outbox, in input/ only where the running user owns it; the take neither counts nor takes intake-report-before files; redo copies with the same bytes are counted; the redo names its import and an earlier import with more files",
+   "run": ".venv/bin/pytest tests/test_import_redo_keeps_report.py tests/test_take_outbox.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4739,
+ "total_tests": 4743,
  "checked": "2026-11-22"
 }

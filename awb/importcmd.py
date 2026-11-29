@@ -375,13 +375,39 @@ def keep_before(p: config.Paths, cust: str, project_dir: Path | None) -> tuple[s
         target = folder / (BEFORE_NAME % stamp)
         if target.exists():
             continue
+        source = (folder / _report.PUBLIC_NAME).stat()
+        if folder != outbox.parent and source.st_uid != os.geteuid():
+            # input/ belongs to the work user: a file of the owner there could be neither read nor committed by
+            # the project (tcp-snjy, tcp-bj3o 2026-11-29); the earlier report stays with the reports in the outbox
+            _say("the earlier report stays in the outbox: input/ belongs to the work user")
+            continue
         try:
             shutil.copy2(folder / _report.PUBLIC_NAME, target)
+            if target.stat().st_gid != source.st_gid:
+                os.chown(target, -1, source.st_gid)
             _say("kept the earlier report as %s" % target.name)
         except OSError:
+            target.unlink(missing_ok=True)
             _say("the earlier report could not be kept in %s" % ("the outbox" if folder == outbox.parent
                                                                   else "input/"))
     return stamp, text
+
+
+def redo_source_line(p: config.Paths, cust: str, n: int | str) -> str | None:
+    """The line a redo prints about the import it takes: its stamp and file count, and a warning when an earlier
+    import of the customer had more files (tcp-7c7b 2026-11-29: the redo of an import of 273 files was taken for
+    a redo that lost one of the 274 of the first import). Codes and counts only."""
+    found = _imports(p, cust)
+    i = next((k for k, row in enumerate(found) if row[0] == n), None) if isinstance(n, str) else n - 1
+    if i is None or not 0 <= i < len(found):
+        return None
+    stamp, rows = found[i][0], found[i][1]
+    line = "redo of the import %s: %d file(s)" % (stamp, len(rows))
+    bigger = [(s, len(r)) for s, r, _ in found[i + 1:] if len(r) > len(rows)]
+    if bigger:
+        line += ("; an earlier import %s had %d file(s), a file missing here is not in this import: "
+                 "--redo-list and --redo STAMP take that one" % bigger[0])
+    return line
 
 
 def _compare_after_redo(p: config.Paths, cust: str, stamp: str, before: str) -> None:
@@ -452,6 +478,9 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                 if last_paths.get(fid):
                     paths[copy] = last_paths[fid]     # the copy keeps the path of the first import
             files = list(mapping)
+            told = redo_source_line(p, cust, n)
+            if told:
+                _say(told)
             kept_before = keep_before(p, cust, project_dir)
             where = "the vault (the %s of %s)" % ("import %s" % n if isinstance(n, str) else "last import", cust)
         elif files:
