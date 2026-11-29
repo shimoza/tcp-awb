@@ -433,10 +433,11 @@ def _embeds_picture(path: Path) -> bool:
 
 
 def check_problems(path: Path, image: bool = False, register: Path | None = None,
-                   mirror_image: bool = False, names: bool = True) -> list[str]:
+                   mirror_image: bool = False, names: bool = True, secrets_only: bool = False) -> list[str]:
     """Why a file must not cross: a name check hit, a file that cannot be read as text, an HTML or Markdown file that
     embeds or links an image unless the owner passed `mirror_image` (--internal-image). A put passes `names` False
-    (task GT): the picture rules alone."""
+    (task GT): the picture rules alone. `secrets_only` (an outbox copy `awb import` wrote: checked once at entry,
+    rule 2026-10-27) holds on the secret classes alone (ask 2026-11-29-tcp-j5sy-2)."""
     from awb import check
 
     suffix = path.suffix.lower()
@@ -455,6 +456,8 @@ def check_problems(path: Path, image: bool = False, register: Path | None = None
         hits = check.check_file(path, register if register is not None else config.paths().register, code=True)
     except Exception as err:
         return ["the name check cannot run (%s)" % type(err).__name__]
+    if secrets_only:
+        hits = [h for h in hits if isinstance(h, dict) and h.get("cls") in check.SECRET_CLASSES]
     classes = sorted({h.get("cls", "unknown") for h in hits if isinstance(h, dict)})
     if hits:
         return ["the name check found %d hit(s): %s" % (len(hits), ", ".join(classes))]
@@ -763,7 +766,7 @@ def _take_copy(root: Path, code: str, box: Path, name: str, replaced: bool) -> s
                 opened = os.fstat(source.fileno())
                 with open(local, "xb") as target:
                     shutil.copyfileobj(source, target)
-            problems = check_problems(local, mirror_image=True)
+            problems = check_problems(local, mirror_image=True, secrets_only=True)
             if problems:
                 return "%s held in the outbox: %s. %s" % (shown, "; ".join(problems), hold_line(code))
             data = local.read_bytes()
