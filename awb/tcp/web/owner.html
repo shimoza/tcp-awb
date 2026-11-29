@@ -266,6 +266,9 @@ function loadState(){
     /* D-W1: the local German word list of the wipe, never committed */
     var w=s.de_words||{};
     tile(box,"German word list",w.present?w.words+" words, built "+(w.built||"-"):"absent, hand list only",w.present?"ok":"muted");
+    /* the learning loop of the wipe (awb wipe-learn): learned, waiting for review, refused */
+    var wl=s.wipe_learn||{};
+    tile(box,"Wipe learning",(wl.learned||0)+" learned, "+(wl.waiting||0)+" waiting, "+(wl.refused||0)+" refused",wl.waiting?"warn":wl.learned?"ok":"muted");
     var note=[];
     if(s.vault&&s.vault.state==="locked"){note.push("The vault is locked. Unlock it in your terminal.");}
     if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Unlock it in your terminal.");}

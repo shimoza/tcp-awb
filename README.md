@@ -49,6 +49,9 @@ flowchart LR
   encrypted vault that a session cannot read; a session only gets a yes or no from it. Word lists keep ordinary
   words from being taken for names: the lists in `rules/` and, on a host that builds it, a local German list from
   the hunspell dictionary (`sudo awb rules build-de-words`), which is GPL and so never enters this repository.
+  The wipe learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
+  calibration pack shows it opens no leak, a word that could be a name waits for a review, and the learned words
+  stay in the vault, never in this repository.
 - **Inside.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
   watch every prompt, every write, every file or shell call, the start and the end of a session and the compaction.
   A tool guard keeps a session inside its project and an egress filter refuses every host outside a short list.

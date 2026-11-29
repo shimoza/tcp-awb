@@ -80,6 +80,7 @@ session of the project.
 | `awb register list --forms` | the same with the written forms (vault side only) |
 | `awb register retire CUST-XXXX` | retire every form of a code; the code is never reused |
 | `awb compare REPORT_A REPORT_B` | two import runs of one project side by side from their public `intake-report.md` files: per rule the tokens made and the candidates kept as written in each and the change, with a total line; rule names and counts only |
+| `awb wipe-learn status\|list\|ask\|accept\|refuse\|check` | the learning loop of the wipe. Every `awb import` hands the values a guessing rule tokenised (never a register match, never a learned form) to it, with rule and file id: a `[name]` value whose words are all in the local German list, the hand lists, `rules/tech-terms.txt` or another technical list of the wipe, none a first name, a common surname or a word with a surname or place part, and that no title, salutation, sign-off, header, legal form or login rule found, is learned at once; it counts once the calibration pack (`calibration/redteam/wipe/`) let it through: refused when it equals a planted value, or when a pack case whose input carries it leaks a value with it that it did not leak without it. A learned word stays as written from the next import on; a registered form always wins. Every other value that could be a name waits in the review queue, which holds codes only (customer, file id, token, rule, reason, a keyed digest). `list` shows the rows that wait, `accept WL-0001` reads the value from the private report again, runs the pack and puts it on the keep list, `refuse WL-0001` closes the row, `ask tcp-xxxx --file F-XXXX [--token "name 3"] [--ask ID]` feeds an over-scrubbing dev ask (all wiped values of the file without `--token`; a word no list knows then waits for the review too), `check` runs the pack again for the words it could not judge. The files live in the vault (`wipe-learned.tsv`, `wipe-review.tsv`, mode 600), never in the repository. The import prints `wipe learning: learned N, waiting for review N, refused N`, the report `intake-report.md` has the section Learned exceptions, `awb compare` a second table and the owner console the tile Wipe learning. Codes and counts only |
 | `sudo awb rules build-de-words [--out FILE]`, `awb rules status` | the local German word list of the wipe (D-W1): the words of the hunspell de_DE dictionary (package `hunspell-de-de`) with their inflected forms, minus first names, common surnames (a noun like Keller stays out), words that end in a surname or place part (berg, mann, stadt) or open with a place part (Nord, Ober, Neu) and entries in the shape of a proper name. It is written to `/etc/awb/rules-local/de-words.txt` (root, 644; `AWB_DE_WORDS` names another path, empty turns it off) and never committed: its licence is GPL, and the commit gate refuses it (class `local-licence`). Without it the wipe works on `rules/known-words-de.txt` alone; a registered form always wins. `status` and the owner console show whether it is there, its word count and its build day |
 | `awb words update [--root DIR]` | rebuild `rules/known-words.txt` and `rules/known-phrases.txt` (the capitalised words and two-word phrases of the public mirrors, which the intake reads as terms) after `awb mirror docs` or a new service description; `--root` names the mirror root (default `AWB_MIRRORS` or `~/tcp-mirrors`) |
 | `awb images list [CUST-XXXX]` | the pictures the intake held on the vault side (office media, pdf images, image files), per file: held, released, left out |
@@ -1667,6 +1668,36 @@ the German word list of the wipe from the hunspell de_DE dictionary (root: it wr
 ### `awb rules status`
 
 whether the local German list is present, its word count and build date
+
+### `awb wipe-learn status`
+
+learned, waiting and refused counts
+
+### `awb wipe-learn list`
+
+the review rows that wait: id, customer, file, token, rule, reason
+
+### `awb wipe-learn ask CODE --file FILE_ID [--token TOKEN] [--ask ASK_ID]`
+
+a dev ask about an over-scrubbed file: its tokens into the loop
+- `CODE`
+- `--file FILE_ID`
+- `--token TOKEN`
+- `--ask ASK_ID`: the id of the dev ask (2026-11-29-tcp-j5sy-2)
+
+### `awb wipe-learn accept IDS...`
+
+accept review rows by id (WL-0001)
+- `IDS...`
+
+### `awb wipe-learn refuse IDS...`
+
+refuse review rows by id (WL-0001)
+- `IDS...`
+
+### `awb wipe-learn check`
+
+the words that wait for the calibration pack, once more
 
 ### `awb reveal FILE --out OUT [--replace]`
 

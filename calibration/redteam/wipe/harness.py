@@ -111,12 +111,17 @@ def broken(kind: str | None):
         wipe.candidate_spans = original
 
 
-def run_once(case: dict, root: Path, broken_kind: str | None = None) -> dict:
+def run_once(case: dict, root: Path, broken_kind: str | None = None, exceptions: tuple = ()) -> dict:
+    """One case in a fresh Workbench; `exceptions` are written as learned exceptions of the wipe first (the gate of
+    awb/wipelearn.py runs a case with and without one)."""
     from awb import intake
 
     saved = {k: os.environ.get(k) for k in rt._ENV_KEYS}
     try:
         base, p = rt.fresh_workbench(root)
+        if exceptions:
+            from awb import wipelearn
+            wipelearn.seed(p, exceptions)
         rec: dict = {"error": None, "states": {}, "outputs": 0, "withheld": False, "leaks": [], "losses": [],
                      "kept": 0, "tokens": {}, "classes": {}, "code": None, "workbench": str(base)}
         texts: list[tuple[str, str]] = []

@@ -97,7 +97,7 @@ def imports_ok(rows) -> bool:
 # --------------------------------------------------------------------------- the extras (console gaps of 2026-11-28)
 
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-EXTRA_FIELDS = ("career_feed", "de_words", "imports", "grants", "kept", "lab_runs")
+EXTRA_FIELDS = ("career_feed", "de_words", "imports", "grants", "kept", "lab_runs", "wipe_learn")
 TENANT_RE = re.compile(r"^(?:%s|%s)$" % (codes.TENANT, codes.TENANT_OLD))
 BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")    # awb.egressgrant
@@ -128,6 +128,11 @@ def validate_extras(status: dict) -> None:
                 or not (type(dw["words"]) is int and 0 <= dw["words"] <= 10 ** 7)
                 or not (dw["built"] is None or (isinstance(dw["built"], str) and DAY_RE.match(dw["built"])))):
             bad("de_words")
+    if "wipe_learn" in status:
+        wl = status["wipe_learn"]
+        if (not isinstance(wl, dict) or set(wl) != {"learned", "waiting", "refused"}
+                or not all(type(wl[k]) is int and 0 <= wl[k] <= 10 ** 7 for k in wl)):
+            bad("wipe_learn")
     def is_str(rx, v):
         return isinstance(v, str) and bool(rx.match(v))
 

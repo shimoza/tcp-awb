@@ -1182,6 +1182,7 @@ def _schemas() -> dict:
                                               "most 200; empty for a status file without it."),
             "career_feed": ref("OwnerCareerFeed"),
             "de_words": ref("OwnerDeWords"),
+            "wipe_learn": ref("OwnerWipeLearn"),
             "grants": ref("OwnerGrants"),
             "kept": array(ref("OwnerKept"), "The buckets awb lab run end --keep left, by project and bucket, at "
                                             "most 200; empty for a status file without them."),
@@ -1245,6 +1246,13 @@ def _schemas() -> dict:
             "built": string("The day it was built; null when absent.", nullable=True),
         }, description="The local German word list of the wipe (D-W1); absent and 0 words for a status file "
                        "without it."),
+        "OwnerWipeLearn": obj({
+            "learned": integer("Words the wipe tokenised and learned as harmless after the calibration pack let them "
+                               "through: kept as written from the next import on."),
+            "waiting": integer("Words that wait for the review of the steering session or for the pack."),
+            "refused": integer("Words the pack or the review refused: they stay wiped."),
+        }, description="The learning loop of the wipe (awb wipe-learn): counts only, never a word; 0 for a status "
+                       "file without it."),
         "OwnerWinlabSent": obj({
             "readable": boolean("false when the lab broker did not answer the owner's timer."),
             "rows": array(obj({
@@ -2117,6 +2125,7 @@ def _owner_paths() -> dict:
                 "dev_asks": OWNER_ASKS, "desk_asks": OWNER_DESK_ASKS, "queue": OWNER_QUEUE,
                 "career_feed": {"date": "2026-11-20", "records": 41, "late": False},
                 "de_words": {"present": True, "words": 268208, "built": "2026-11-29"},
+                "wipe_learn": {"learned": 12, "waiting": 3, "refused": 1},
                 "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
                 "winlab_sent": OWNER_WINLAB_SENT},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "

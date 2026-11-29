@@ -212,6 +212,17 @@ def de_words() -> dict:
         return {"present": False, "words": 0, "built": None}
 
 
+def wipe_learn(p: config.Paths) -> dict:
+    """The learning loop of the wipe (awb/wipelearn.py): learned, waiting for review and refused words, counts only."""
+    try:
+        from awb import wipelearn
+
+        t = wipelearn.totals(p)
+        return {k: int(t[k]) for k in ("learned", "waiting", "refused")}
+    except Exception:
+        return {"learned": 0, "waiting": 0, "refused": 0}
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -366,7 +377,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "decisions_built": built, "dev_asks": asks, "desk_asks": _desk_asks(p, REUSE, lists_built), "queue": queue,
             "lists_built": lists_built,
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
-            "de_words": de_words(), "imports": imports(p), **_extras(p, REUSE, lists_built),
+            "de_words": de_words(), "wipe_learn": wipe_learn(p), "imports": imports(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent()}
 
 

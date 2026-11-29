@@ -68,6 +68,21 @@ from awb.matcher import Span  # noqa: E402
 NEW = "new"
 
 
+def _registered(engine: _Engine):
+    """value -> True when the register spells it or one of its words (a registered form wins over a learned
+    exception of the wipe)."""
+    def spelled(value: str) -> bool:
+        return any(s in engine._skeletons for s in [wipe.skeleton(value)] + [wipe.skeleton(w) for w in value.split()])
+    return spelled
+
+
+def _learned_keep(engine: _Engine, p: config.Paths) -> tuple[str, ...]:
+    """The learned exceptions of the wipe (awb/wipelearn.py) that count, kept like keep phrases."""
+    from awb.wipelearn import active
+
+    return active(p, registered=_registered(engine))
+
+
 @dataclass
 class IntakeResult:
     customer: str
@@ -83,6 +98,7 @@ class IntakeResult:
     candidates: int = 0       # distinct values the candidate rules found in detection (all of them wiped)
     gate_left: dict[str, list[str]] = field(default_factory=dict)   # output name -> gate classes still in the copy
     kept: Counter = field(default_factory=Counter)    # reason -> candidates and numbers the checks kept as written
+    learn: Counter = field(default_factory=Counter)   # the learning loop (awb/wipelearn.py): learned, waiting, refused
 
     @property
     def blocked(self) -> bool:
@@ -670,7 +686,7 @@ def selftest() -> list[str]:
 @_quiet_io
 def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = False, edit=None,
         confirm=None, redo: dict | None = None, trusted: bool = False, progress=None,
-        paths: dict | None = None) -> IntakeResult:
+        paths: dict | None = None, learn: bool = False) -> IntakeResult:
     """Take `files` in for `customer` (a CUST code, "new" or the code of a project without a customer, tcp-xxxx)
     in wipe mode. See the module text for the steps.
     Nothing is read before the self-test passed. With `review` the run first stops on the candidates and hands
@@ -683,7 +699,9 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
     ("file 3 of 13: F-XXXX, 0.8 s"); a line carries the file id and never the name of the original.
     `paths` maps a file to its relative path below the folder it came from (`awb import CODE DIR`, and the paths of
     the last import on `--redo`): the path is wiped like the content and written into the copy (`- path:`) and the
-    public report, as written into the private one."""
+    public report, as written into the private one.
+    With `learn` (awb import) the values the guessing rules tokenised go into the learning loop of the wipe
+    (awb/wipelearn.py) before the reports are written; the public report carries its counts."""
     try:
         files = [Path(f) for f in files]
     except (TypeError, ValueError):
@@ -715,7 +733,7 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
         with vault.vault_lock(p):
             _validate_files(files)
             return _run(files, customer, p, reviewed=reviewed, redo=redo, trusted=trusted, progress=progress,
-                        paths=paths)
+                        paths=paths, learn=learn)
     except vault.VaultError as err:
         raise IntakeError(_vault_message(err)) from None
 
@@ -727,7 +745,7 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
     cust, is_new = _resolve_customer(customer, entries, p)
     _validate_redo(files, redo, p, cust)
     engine = _Engine(entries, entry=True)
-    engine.keep = tuple(load_keep(p))
+    engine.keep = tuple(load_keep(p)) + _learned_keep(engine, p)
     engine.wipe.trusted = trusted
     now = datetime.now()
     rec = _report.Run(date=now.date().isoformat(), time=now.strftime("%H:%M:%S"), customer=cust,
@@ -804,7 +822,8 @@ def _review_stop(files: list[Path], customer: str, p: config.Paths) -> tuple[str
 
 
 def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0,
-         redo: dict | None = None, trusted: bool = False, progress=None, paths: dict | None = None) -> IntakeResult:
+         redo: dict | None = None, trusted: bool = False, progress=None, paths: dict | None = None,
+         learn: bool = False) -> IntakeResult:
     # an encrypted register is read through the vault daemon; originals and private reports are then sealed
     encrypted = vault_encrypted(p)
     if progress:
@@ -880,6 +899,15 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
         rec.hits = list(engine.hits.values())
         rec.spared, rec.numbers_kept = engine.spared_counts(), engine.numbers_kept
         rec.learned = engine.learned_forms()
+        if learn and not trusted:
+            from awb.wipelearn import after_run
+
+            try:
+                rec.learn = after_run(p, cust, rec.hits, progress=progress,
+                                                registered=_registered(engine))
+            except Exception as err:  # noqa: BLE001  the loop never undoes an import
+                if progress:
+                    progress("learning skipped (%s)" % type(err).__name__)
         public_text = _public_text(rec, engine)
         try:
             public_written = _report.write_public(public_path, public_text)
@@ -914,7 +942,7 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                         gate_left=gate_left,
                         unsealed=unsealed + report_unsealed, wiped=wiped, held=sorted(check_failed),
                         pictures=pictures_total, reviewed=reviewed, candidates=len(rec.candidates),
-                        kept=kept_counts(rec))
+                        kept=kept_counts(rec), learn=Counter(rec.learn))
 
 
 @_quiet_io
@@ -959,7 +987,7 @@ def _run_text(customer: str, p: config.Paths, screened, shape, write, label: str
     entries = register.load(p.register)
     cust, is_new = _resolve_customer(customer, entries, p)
     engine = _Engine(entries, entry=True)
-    engine.keep = tuple(load_keep(p))
+    engine.keep = tuple(load_keep(p)) + _learned_keep(engine, p)
     now = datetime.now()
     body, reader, counts, notes, size = shape(engine, screened)
     hits = engine.leaks(body, candidates=False)
@@ -1226,7 +1254,7 @@ def wipe_text(text: str, p: config.Paths) -> str:
     if failed:
         raise IntakeError("the intake failed its self-test: %s" % "; ".join(failed))
     engine = _Engine(register.load(p.register), entry=True)
-    engine.keep = tuple(load_keep(p))
+    engine.keep = tuple(load_keep(p)) + _learned_keep(engine, p)
     engine.detect("text detect", text)
     clean, _ = engine.sanitize(text, "text output")
     if _body_hits(engine, clean) or engine.leaks(clean, candidates=False):

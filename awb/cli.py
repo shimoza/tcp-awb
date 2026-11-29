@@ -8,7 +8,7 @@ prints the side and the lock state. `awb projects note CODE FILE --after COMMIT`
 
 In their own module (DELEGATED below, each with main(argv)): awb check, awb gate, awb vault, awb kb, awb ledger,
 awb report, awb career, awb write, awb voice, awb review, awb calc, awb hook, awb images, awb seal, awb egress,
-awb bucket, awb files, awb clean, awb import, awb words, awb rules, awb compare, awb reveal, awb price, awb pricebook, awb cloud, awb mirror, awb refresh,
+awb bucket, awb files, awb clean, awb import, awb words, awb rules, awb wipe-learn, awb compare, awb reveal, awb price, awb pricebook, awb cloud, awb mirror, awb refresh,
 awb dataset, awb english, awb ask, awb inbox, awb xchg, awb howto, awb start, awb fetch, awb paste, awb material, awb keys,
 awb migrate, awb lab, awb tenant, awb api, awb service, awb board, awb web, awb owner, awb ui, awb build, awb pr,
 awb deploy, awb doc, awb pdf, awb docx, awb winlab, awb platform-status, awb codex, awb exit, awb queue,
@@ -992,6 +992,7 @@ DELEGATED = {
     "words": ("words", "the vocabulary of the public corpus for the intake: update (owner side)"),
     "compare": ("reportcompare", "compare two import runs by their public reports: tokens and kept words per rule, counts only"),
     "rules": ("dewords", "local rules files of this host, never committed: build-de-words (root), status"),
+    "wipe-learn": ("wipelearn", "the learning loop of the wipe: status, list, ask, accept, refuse, check (codes and counts only)"),
     "reveal": ("reveal", "put the real names back into a finished text (owner side)"),
     "price": ("tcp.price", "live prices of T Cloud Public (TCP): find, snapshot, diff, check a sheet"),
     "pricebook": ("tcp.pricebook", "a price workbook from a specification, priced live: build, diff"),

@@ -96,6 +96,7 @@ class Run:
     learned: list[tuple[str, str, str]] = field(default_factory=list)   # (form, class, from value): private
     spared: Counter = field(default_factory=Counter)   # (reason, rule in words) -> candidates kept as written
     numbers_kept: int = 0     # phone-shaped numbers kept as written after the label of another kind of number
+    learn: Counter = field(default_factory=Counter)   # the learning loop of the wipe: learned, waiting, refused
 
 
 # --------------------------------------------------------------------------- helpers
@@ -275,7 +276,22 @@ def render_public(run: Run) -> str:
                   for word, counts in rules]
         lines.append("")
     lines += _decision_lines(run, MAX_DECISIONS)
+    lines += learn_lines(run)
     return "\n".join(lines)
+
+
+LEARN_SECTION = "## Learned exceptions"
+LEARN_WORDS = (("learned", "learned"), ("waiting", "waiting for review"), ("refused", "refused"))
+
+
+def learn_lines(run: Run) -> list[str]:
+    """The counts of the learning loop of the wipe (awb/wipelearn.py) for an import that ran it: the tokenised
+    words it learned (they pass the calibration pack and are kept from the next import on), the ones that wait for
+    the review and the ones the pack refused. Counts only."""
+    if not run.learn:
+        return []
+    return [LEARN_SECTION, "", "| outcome | words |", "| --- | --- |",
+            *["| %s | %d |" % (word, int(run.learn.get(key, 0))) for key, word in LEARN_WORDS], ""]
 
 
 def render_minimal(run: Run) -> str:

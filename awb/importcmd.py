@@ -510,7 +510,7 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         if trusted:
             _say("trusted: no name is guessed; registered forms, secrets, mail addresses and phones are still wiped")
         res = intake.run(files, cust, p, review=review, edit=edit, confirm=confirm, redo=mapping, trusted=trusted,
-                         progress=_progress, paths=paths)
+                         progress=_progress, paths=paths, learn=True)
     finally:
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -518,11 +518,16 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
     from awb import ownerrun
 
     ownerrun.note(code, files=len(res.states), copies=len(copies), pictures=res.pictures, withheld=len(res.held),
-                  gate_left=len(res.gate_left), redo=int(bool(redo)))
+                  gate_left=len(res.gate_left), redo=int(bool(redo)), learned=int(res.learn.get("learned", 0)),
+                  learn_waiting=int(res.learn.get("waiting", 0)), learn_refused=int(res.learn.get("refused", 0)))
     _say("files taken: %d" % len(res.states))
     _say("copies written: %d%s" % (len(copies), " (replacing the earlier ones)" if redo else ""))
     _say("wiped: %s" % intake.wiped_text(res.wiped))
     _say("kept as written: %s" % intake.kept_text(res.kept))
+    if res.learn:
+        from awb import wipelearn
+
+        _say("wipe learning: %s" % wipelearn.counts_text(res.learn))
     _say("pictures held: %d" % res.pictures)
     if res.gate_left:
         left = sorted({c for classes in res.gate_left.values() for c in classes})

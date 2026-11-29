@@ -4205,6 +4205,10 @@ paths:
                       present: true
                       words: 268208
                       built: "2026-11-29"
+                    wipe_learn:
+                      learned: 12
+                      waiting: 3
+                      refused: 1
                     grants:
                       readable: true
                       bucket:
@@ -7530,6 +7534,8 @@ components:
           "$ref": "#/components/schemas/OwnerCareerFeed"
         de_words:
           "$ref": "#/components/schemas/OwnerDeWords"
+        wipe_learn:
+          "$ref": "#/components/schemas/OwnerWipeLearn"
         grants:
           "$ref": "#/components/schemas/OwnerGrants"
         kept:
@@ -7749,6 +7755,23 @@ components:
         - present
         - words
         - built
+    OwnerWipeLearn:
+      type: object
+      description: "The learning loop of the wipe (awb wipe-learn): counts only, never a word; 0 for a status file without it."
+      properties:
+        learned:
+          type: integer
+          description: "Words the wipe tokenised and learned as harmless after the calibration pack let them through: kept as written from the next import on."
+        waiting:
+          type: integer
+          description: Words that wait for the review of the steering session or for the pack.
+        refused:
+          type: integer
+          description: "Words the pack or the review refused: they stay wiped."
+      required:
+        - learned
+        - waiting
+        - refused
     OwnerWinlabSent:
       type: object
       description: "What went out to the lab machines (the exit check of WinLab, F5), as the lab broker recorded it: numbers, machine names, project codes, class words and times only, never a text, a path or a hash. Empty for a status file without it."
