@@ -201,6 +201,17 @@ def imports(p: config.Paths) -> dict:
     return out
 
 
+def de_words() -> dict:
+    """The local German word list of the wipe (awb/dewords.py, D-W1): present, its word count, its build day."""
+    try:
+        from awb import dewords
+
+        s = dewords.status()
+        return {"present": bool(s["present"]), "words": int(s["words"]), "built": s["built"] or None}
+    except Exception:
+        return {"present": False, "words": 0, "built": None}
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -355,7 +366,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "decisions_built": built, "dev_asks": asks, "desk_asks": _desk_asks(p, REUSE, lists_built), "queue": queue,
             "lists_built": lists_built,
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
-            "imports": imports(p), **_extras(p, REUSE, lists_built),
+            "de_words": de_words(), "imports": imports(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent()}
 
 

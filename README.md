@@ -46,7 +46,9 @@ flowchart LR
 
 - **Entry check.** Customer material enters a project only through one door (`awb import`). Registered names
   become codes, other names become tokens (`[person 1]`), secrets are taken out. The register of names lives in an
-  encrypted vault that a session cannot read; a session only gets a yes or no from it.
+  encrypted vault that a session cannot read; a session only gets a yes or no from it. Word lists keep ordinary
+  words from being taken for names: the lists in `rules/` and, on a host that builds it, a local German list from
+  the hunspell dictionary (`sudo awb rules build-de-words`), which is GPL and so never enters this repository.
 - **Inside.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
   watch every prompt, every write, every file or shell call, the start and the end of a session and the compaction.
   A tool guard keeps a session inside its project and an egress filter refuses every host outside a short list.

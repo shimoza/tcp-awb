@@ -115,6 +115,7 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "queue": status.get("queue", {"readable": True, "rows": []}),
                      "running": status.get("running", []), "ended": status.get("ended", []),
                      "career_feed": status.get("career_feed", {"date": None, "records": None, "late": False}),
+                     "de_words": status.get("de_words", {"present": False, "words": 0, "built": None}),
                      "grants": status.get("grants", {"readable": True, "bucket": [], "egress": []}),
                      "kept": status.get("kept", []), "lab_runs": status.get("lab_runs", []),
                      "winlab_sent": status.get("winlab_sent", {"readable": True, "rows": [], "refused": [],

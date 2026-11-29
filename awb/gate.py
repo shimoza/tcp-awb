@@ -33,6 +33,8 @@ Classes of findings:
                  digit number right after 'tenant', 'domain', 'project', 'account' or 'Mandant'. One file kind is
                  allowed the first two: RESOURCES.md of a project (a folder with SCOPE.md), in a table row whose
                  first cell is a handle (`ecs-3`); a project repository has no remote and the cleanup needs the id
+    local-licence  a local rules file under a GPL or share-alike licence (its first line `# awb-local-rules:` or
+                 the name de-words.txt, awb/dewords.py): refused inside and at the exit, never committed (D-W1)
     opaque       a file that is not text (a NUL byte in the first 8 KB, the magic of a PDF, a ZIP or a gzip
                  file, the suffix of a document, an archive, an image or a key store) or cannot be read; never
                  silently clean. A workbook (.xlsx) is read with awb/xlsxlite.py `gate_text` and checked like a
@@ -104,7 +106,15 @@ from awb.extract import text as extract_text
 from awb.matcher import Matcher, Span
 
 CLASSES = ("name", "secret", "private-key", "token", "homepath", "blocklist", "identifier", "opaque", "attribution", "owner-date",
-           "too-large")
+           "too-large", "local-licence")
+LOCAL_LICENCE_MARK = b"# awb-local-rules:"
+"""The first bytes of a local rules file under a GPL or share-alike licence (awb/dewords.py MARKER): never
+committed, refused at every check, inside and at the exit (D-W1)."""
+LOCAL_LICENCE_NAMES = frozenset(("de-words.txt",))
+
+
+def _local_licensed(label: str, data: bytes) -> bool:
+    return data.lstrip(b"\xef\xbb\xbf").startswith(LOCAL_LICENCE_MARK) or Path(label).name in LOCAL_LICENCE_NAMES
 BINARY_PROBE = 8192
 """A NUL byte in this many first bytes makes a file opaque."""
 _OPAQUE_MAGICS = (b"%PDF-", b"PK\x03\x04", b"\x1f\x8b")
@@ -1176,6 +1186,8 @@ TOO_LARGE_HINT = ("a text file over %d MiB is not scanned and not committed: kee
 
 
 def _scan_bytes(label: str, data: bytes, matcher: Matcher | None, path: Path | str | None = None) -> list[Finding]:
+    if _local_licensed(label, data):
+        return [Finding(label, 0, "local-licence")]
     if len(data) > TEXT_LIMIT and not _is_opaque(label, data):
         return [Finding(label, 0, "too-large")]
     if OWN_OUTPUT.search(label.replace("\\", "/")) and not _is_opaque(label, data):
@@ -1557,7 +1569,10 @@ def _owner_dates(top: Path, rel: str, data: bytes, label: str) -> list[Finding]:
 
 
 def _inside_bytes(label: str, data: bytes) -> list[Finding]:
-    """The one check of a file inside: the size limit of a text (TEXT_LIMIT). No content is read."""
+    """The checks of a file inside: a local rules file under a GPL or share-alike licence (its first bytes or its
+    name) and the size limit of a text (TEXT_LIMIT). No other content is read."""
+    if _local_licensed(label, data):
+        return [Finding(label, 0, "local-licence")]
     return [Finding(label, 0, "too-large")] if len(data) > TEXT_LIMIT and not _is_opaque(label, data) else []
 
 
@@ -2041,7 +2056,7 @@ EXIT_FREE = frozenset(("identifier",))
 id is never a finding. The exit keeps the registered names, secrets, private keys, tokens, home paths and the
 blocklist."""
 
-INSIDE_KEPT = frozenset(("attribution", "owner-date", "too-large"))
+INSIDE_KEPT = frozenset(("attribution", "owner-date", "too-large", "local-licence"))
 """What a check inside still reports (a commit of a project, a build clone or the working copy of a public
 repository, the deploy): a co-author line that names an assistant, an owner item without a date and a text over the
 size limit. No name, secret, key, token, path or id is looked for there; the exit checks them at the push."""

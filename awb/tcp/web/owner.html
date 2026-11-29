@@ -263,6 +263,9 @@ function loadState(){
     /* console gap 11: the weekly feed of awb career feed, its day and its records, late after Saturday 12:00 */
     var f=s.career_feed||{};
     tile(box,"Career feed",f.late?"not written this week"+(f.date?" (last "+f.date+")":""):f.date?f.date+(f.records!=null?", "+f.records+" records":""):"none yet",f.late?"warn":f.date?"ok":"muted");
+    /* D-W1: the local German word list of the wipe, never committed */
+    var w=s.de_words||{};
+    tile(box,"German word list",w.present?w.words+" words, built "+(w.built||"-"):"absent, hand list only",w.present?"ok":"muted");
     var note=[];
     if(s.vault&&s.vault.state==="locked"){note.push("The vault is locked. Unlock it in your terminal.");}
     if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Unlock it in your terminal.");}

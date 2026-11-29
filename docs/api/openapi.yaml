@@ -4201,6 +4201,10 @@ paths:
                       date: "2026-11-20"
                       records: 41
                       late: false
+                    de_words:
+                      present: true
+                      words: 268208
+                      built: "2026-11-29"
                     grants:
                       readable: true
                       bucket:
@@ -7524,6 +7528,8 @@ components:
             "$ref": "#/components/schemas/OwnerEnded"
         career_feed:
           "$ref": "#/components/schemas/OwnerCareerFeed"
+        de_words:
+          "$ref": "#/components/schemas/OwnerDeWords"
         grants:
           "$ref": "#/components/schemas/OwnerGrants"
         kept:
@@ -7724,6 +7730,25 @@ components:
         - date
         - records
         - late
+    OwnerDeWords:
+      type: object
+      description: "The local German word list of the wipe (D-W1); absent and 0 words for a status file without it."
+      properties:
+        present:
+          type: boolean
+          description: true when the local German word list of the wipe is on this host (awb rules build-de-words, never committed).
+        words:
+          type: integer
+          description: "Its word count; 0 when absent."
+        built:
+          type:
+            - string
+            - "null"
+          description: "The day it was built; null when absent."
+      required:
+        - present
+        - words
+        - built
     OwnerWinlabSent:
       type: object
       description: "What went out to the lab machines (the exit check of WinLab, F5), as the lab broker recorded it: numbers, machine names, project codes, class words and times only, never a text, a path or a hash. Empty for a status file without it."

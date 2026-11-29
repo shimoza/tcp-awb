@@ -9,6 +9,7 @@ import functools
 import re
 
 from awb import codes, patterns
+from awb import dewords as _dewords
 from awb import words as _word_lists
 from awb.intake.wipe import _list
 from awb.intake.wipe.basic import _FUNCTION_WORDS, _OPENERS, _STOP_SINGLES, _TOOL_WORDS
@@ -149,8 +150,12 @@ _NEUTRAL_LABELS = frozenset(w.casefold() for w in (
     "адрес", "телефон", "почта", "email", "сайт", "контакты", "реквизиты", "подпись", "печать", "м.п.", "место",
 ))
 
-_GERMAN_KNOWN = _list("known-words-de.txt")
-"""German words of tender, minutes and architecture texts (rules/known-words-de.txt)."""
+_GERMAN_LOCAL = _dewords.load()
+"""The local German word list of this host (awb/dewords.py, D-W1): the hunspell de_DE words after its leak guard,
+never committed (GPL). Empty when the file is missing: the wipe then works on the hand list alone. A registered form
+of the vault is replaced whatever list carries the word (the register runs before every guessing rule)."""
+_GERMAN_KNOWN = _list("known-words-de.txt") | (_GERMAN_LOCAL - _list("known-words-de.txt", section="compound-parts"))
+"""German words of tender, minutes and architecture texts (rules/known-words-de.txt) and the local list."""
 
 _COMPOUND_HEADS = (
     "verzeichnis", "blatt", "nachweis", "frist", "stelle", "bereich", "wesen", "referat", "amt", "ordnung", "satzung",

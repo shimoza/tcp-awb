@@ -17,8 +17,8 @@ customer data out of the model as far as it can:
   domain or project numbers arrive as written, never a finding and never a token, so that a technical handover (Terraform,
   a Postman collection) stays usable. A technical word is never a name: `VMs`, `IPs`, `ECSs`, `VPCs`, `SGs`, an acronym
   or its plural, a hyphen compound in lower case such as `pre-shared-key` and the words of `rules/allowed-terms.txt`.
-  A word of the German or English lists (`rules/known-words-de.txt`, `rules/known-words.txt`, `rules/common-words.txt`)
-  and a product or vendor name (`rules/vendor-names.txt`, `rules/source-platforms.txt`, `rules/tech-terms.txt`) is
+  A word of the German or English lists (`rules/known-words-de.txt`, `rules/known-words.txt`, `rules/common-words.txt`
+  and, where it is built, the local German list `/etc/awb/rules-local/de-words.txt`) and a product or vendor name (`rules/vendor-names.txt`, `rules/source-platforms.txt`, `rules/tech-terms.txt`) is
   never a learned form and a guessed name matches whole words only: a letter of any script, a digit or a hyphen next to
   it makes it part of a word, so `Grafikkarte` stays whole (B-090, ask 2026-11-26-tcp-6edq-2). A learned form of a
   person or company with five letters or more that no list knows and that the run never writes as a lower-case word is
@@ -26,7 +26,8 @@ customer data out of the model as far as it can:
   of 2026-11-28). In a text whose language
   is German a run of capitalised words needs a first name of `rules/first-names.txt` in it, every German noun being
   capitalised (a run that opens with an organisation word such as `Stadt` or `Landkreis` is still a name). A German
-  compound noun of two or three parts of `rules/known-words-de.txt` and of its section compound-parts (`Lieferantenportal`,
+  compound noun of two or three parts of `rules/known-words-de.txt`, of its section compound-parts and of the local
+  German list (`Lieferantenportal`,
   `Mengenübersicht`, `Lagerleitstand`) is no name under a label, in a table cell, as a lone heading or around a comma;
   a word whose last part is a part of a surname or a place name (berg, mann, stein, hausen, stadt) and a word after a
   title, a salutation or before a legal form stay names (wipe-learn 2026-11-28). A BIC needs a
