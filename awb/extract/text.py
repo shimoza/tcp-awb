@@ -809,6 +809,13 @@ def data_literals(text: str, profile: str) -> str:
                    for a, b, kind in literal_pieces(text, profile))
 
 
+def _source_suffix(path: Path) -> bool:
+    """A file of source code by its suffix (awb.extract.SOURCE_SUFFIXES): its text is never read as html."""
+    from awb.extract import SOURCE_SUFFIXES
+
+    return path.suffix.lower() in SOURCE_SUFFIXES
+
+
 def extract_text(path: Path, kind: str = "text") -> Extraction:
     """Read a text-like file. `kind` is one of text, html, csv, json."""
     path = Path(path)
@@ -824,7 +831,8 @@ def extract_text(path: Path, kind: str = "text") -> Extraction:
     detect_extra: list[str] = []
 
     scan_extra: list[str] = []
-    if kind in ("html", "svg") or (kind == "text" and looks_html(raw[:4096])):
+    if kind in ("html", "svg") or (kind == "text" and not profile and not _source_suffix(path)
+                                   and looks_html(raw[:4096])):
         ex.kind = kind if kind == "svg" else "html"
         ex.text = strip_html(raw)
         detect_extra.extend(html_attribute_values(raw))

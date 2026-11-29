@@ -252,11 +252,18 @@ class Tokens:
         return tok
 
 
-def wipe_secrets(text: str, counts: Counter) -> str:
-    """Every secret of the rules above replaced; the counts per class go into `counts` (never a value)."""
+def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
+    """Every secret of the rules above replaced; the counts per class go into `counts` (never a value). With `guard`
+    (a code copy of the intake) a value is replaced only where guard(text, start, end) allows it: in a string or a
+    comment, never over a call, a variable or the syntax around it (tcp-7c7b 2026-11-29)."""
     from awb import labsecrets
 
+    def ok(m, group=0) -> bool:
+        return guard is None or guard(m.string, *m.span(group))
+
     def private(m):
+        if not ok(m):
+            return m.group(0)
         counts["private key"] += 1
         return PRIVATE_KEY
 
@@ -278,53 +285,79 @@ def wipe_secrets(text: str, counts: Counter) -> str:
             return m.group(0)      # a token of a wipe before ("[secret]" of a clean copy), cut at its "]"
         if re.fullmatch(r"[^\W\d_]+", value.strip()) and _plain_word(value.strip()):
             return m.group(0)      # "Password: must have 12 characters", "token: expired" carry no secret
+        if not ok(m, "value"):
+            return m.group(0)
         counts["secret"] += 1
         return m.group("key") + m.group("sep") + (m.group("q") or "") + SECRET
 
     def header(m):
-        if _PLACEHOLDER.match(m.group("value")):
+        if _PLACEHOLDER.match(m.group("value")) or not ok(m, "value"):
             return m.group(0)      # Authorization: Bearer {{token}}, $TOKEN: the header names a variable
         counts["secret"] += 1
         return m.group("key") + SECRET
 
+    def userinfo(m):
+        if not ok(m, "pw"):
+            return m.group(0)
+        counts["secret"] += 1
+        return m.group("scheme") + m.group("user") + ":" + SECRET + "@"
+
+    def glued(m):
+        if not ok(m, "value"):
+            return m.group(0)
+        counts["secret"] += 1
+        return m.group("key") + (m.group("q") if "q" in m.re.groupindex else "") + SECRET + (
+            m.group("q") if "q" in m.re.groupindex else "")
+
+    def token(m):
+        if not ok(m):
+            return m.group(0)
+        counts["secret"] += 1
+        return SECRET
+
     text = _AUTH_HEADER_RE.sub(header, text)
-    text = _USERINFO_RE.sub(lambda m: (counts.update(["secret"]), m.group("scheme") + m.group("user") + ":" + SECRET
-                                       + "@")[1], text)
+    text = _USERINFO_RE.sub(userinfo, text)
     text = _SECRET_FIELD_RE.sub(field, text)
     text = _SET_CALL_RE.sub(field, text)
     text = _SECRET_FLAG_RE.sub(field, text)
-    text = _GLUED_PASSWORD_RE.sub(lambda m: (counts.update(["secret"]), m.group("key") + SECRET)[1], text)
-    text = _GLUED_QUOTED_PASSWORD_RE.sub(lambda m: (counts.update(["secret"]), m.group("key") + m.group("q") + SECRET
-                                                    + m.group("q"))[1], text)
+    text = _GLUED_PASSWORD_RE.sub(glued, text)
+    text = _GLUED_QUOTED_PASSWORD_RE.sub(glued, text)
     text = labsecrets.ps_password_sub(text, counts)
-    text = _TOKEN_RE.sub(lambda m: (counts.update(["secret"]), SECRET)[1], text)
-    return wipe_prose_passwords(text, counts)
+    text = _TOKEN_RE.sub(token, text)
+    return wipe_prose_passwords(text, counts, guard)
 
 
-def wipe_prose_passwords(text: str, counts: Counter) -> str:
+def wipe_prose_passwords(text: str, counts: Counter, guard=None) -> str:
     """A password given in prose after a password word ("the admin password is X", "Passwort lautet X") replaced
     by [secret], the words around it kept. The rule is the gate's (gate.prose_password_spans), so the commit gate,
     the paste door, awb clean and the intake find the same."""
     from awb import gate
 
     spans = gate.prose_password_spans(text)
+    if guard is not None:
+        spans = [(a, b) for a, b in spans if guard(text, a, b)]
     for start, end in reversed(spans):
         text = text[:start] + SECRET + text[end:]
         counts["secret"] += 1
     return text
 
 
-def drop_secret_lines(text: str, counts: Counter) -> str:
-    """The lines the commit gate still finds a secret, a private key or a token in, removed as a whole."""
+def drop_secret_lines(text: str, counts: Counter, comment: str = "", exempt=frozenset()) -> str:
+    """The lines the commit gate still finds a secret, a private key or a token in, removed as a whole. With
+    `comment` (the line comment of a code copy: #, REM, --) the line keeps its indentation and becomes that comment,
+    so the code around it still parses (tcp-7c7b 2026-11-29). A line of `exempt` (numbers from 1) stays."""
     from awb import gate, hooks
 
     found = {f.line for f in gate._scan_text("clean", text, None) if f.cls in hooks.SECRET_CLASSES and f.line > 0}
+    found -= set(exempt)
     if not found:
         return text
     lines = text.split("\n")
     for n in sorted(found):
         if 0 < n <= len(lines):
-            lines[n - 1] = DROPPED_LINE
+            line = lines[n - 1]
+            indent = line[:len(line) - len(line.lstrip(" \t"))] if comment else ""
+            lines[n - 1] = indent + (comment + " " if comment else "") + DROPPED_LINE
             counts["secret line"] += 1
     return "\n".join(lines)
 
