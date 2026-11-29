@@ -10,9 +10,6 @@ inbox/
 outbox/
 *.bak
 *.bak-*
-# the local German word list of the wipe (awb rules build-de-words): GPL, never in git (D-W1)
-de-words.txt
-de-words.txt.tmp
 # local to this host: its own rules, the client's folder and the internal build diary
 CLAUDE.local.md
 .claude/

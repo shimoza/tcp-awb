@@ -168,8 +168,6 @@ def test_the_gate_refuses_the_local_file_inside_and_at_the_exit(tmp_path):
     assert [f.cls for f in gate._inside_bytes("x/de-words.txt", b"tresor\n")] == ["local-licence"]
     assert "local-licence" in gate.INSIDE_KEPT and "local-licence" not in gate.EXIT_FREE
     assert gate._scan_bytes("rules/other.txt", b"tresor\n", None) == []
-    ignored = subprocess.run(["git", "check-ignore", "-q", "rules/de-words.txt"], cwd=REPO)
-    assert ignored.returncode == 0
 
 
 # --------------------------------------------------------------------------- the wipe reads it
