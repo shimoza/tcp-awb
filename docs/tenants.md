@@ -381,7 +381,7 @@ A text without the two names goes out unfilled as before.
 
 The owner creates the helper user in the customer tenant himself, in the IAM console of the customer's account:
 
-1. A user group (for example `awb-helper`) with one custom policy, scope global services (OBS is a global service in
+1. A user group (for example `migr-helper`, never a name with the tool or a project code) with one custom policy, scope global services (OBS is a global service in
    IAM). The policy gives read and write (with multipart upload) on the buckets the helper uses and nothing else:
 
    ```json
@@ -404,7 +404,7 @@ The owner creates the helper user in the customer tenant himself, in the IAM con
    }
    ```
 
-2. A user (for example `awb-helper`) with programmatic access only (no console login), in that group and no other.
+2. A user (for example `migr-helper`, never a name with the tool or a project code) with programmatic access only (no console login), in that group and no other.
 3. One access key of that user. Then, as ubuntu in his own terminal:
 
 ```bash
@@ -456,6 +456,18 @@ inline|after|untagged`. A lab run is stricter: a create whose body carries `awb-
 refused, and so is an ECS create whose body cannot take the tag (no `{"server": {...}}`); nothing is sent. `awb tenant tags [ALIAS]` lists the servers, disks and elastic IPs
 per project tag from the latest snapshot, the creates without the tag this month and the quotas now (ECS limits and
 VPC quotas, read with the read key), each at 80 % marked near and at 100 % full.
+
+On a customer tenant (a tenant the owner granted a project, in write mode) nothing shows the tool or a project code
+(the owner's word of 2026-11-30). A create there, from a lab run or from `awb cloud call`, gets the tags
+`purpose=migration` and `expiry=<ISO date>` instead: the `expiry` (or `awb-expiry`) date the body carries when it is
+today or later, else today plus 14 days. Every `awb-*` tag in the tag field of the body is taken out, in the older ECS
+field `server.tags` too. A create whose body still holds `awb` or a project code (tcp-xxxx, hcs-xxxx) anywhere else (a
+name, a description, a metadata or tag value) is refused before it is sent, and so is an OBS bucket made or an object
+written under such a name; the user data of a server is not read. Names there are neutral, `migr-helper`,
+`migr-kit-2`. A bucket that is there already (one made before this rule) keeps taking objects with neutral names. The
+project of a resource there is the one project the tenant is granted to and the records of the lab run: the snapshot
+and the sweep give a resource with `purpose=migration` to that project. A test tenant keeps `awb-project` and
+`awb-expiry` and its names as before.
 
 ### Windows lab machines (WL)
 

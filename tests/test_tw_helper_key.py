@@ -62,7 +62,7 @@ def with_store(w, store, settings=SETTINGS):
 
 
 def create(w, run, server=None):
-    body = {"server": dict({"name": PROJECT + "-migr-helper", "user_data_script": SCRIPT}, **(server or {}))}
+    body = {"server": dict({"name": "migr-helper", "user_data_script": SCRIPT}, **(server or {}))}
     return lab(w, "lab_call", tenant=KEYED, run=run, method="POST", service="ecs", path=SERVERS, body=body)
 
 
@@ -116,7 +116,7 @@ def test_helper_a_keyed_server_with_the_helper_key_is_never_kept_past_the_run(wo
     w = world
     with_store(w, HELPER_STORE)
     run = start_run(w, KEYED)
-    body = {"server": {"name": PROJECT + "-migr-helper", "user_data_script": SCRIPT}}
+    body = {"server": {"name": "migr-helper", "user_data_script": SCRIPT}}
     a = lab(w, "lab_call", tenant=KEYED, run=run, method="POST", service="ecs", path=SERVERS, body=body,
             keep="the helper stays")
     assert not a["ok"] and "never kept" in a["error"], a
@@ -176,7 +176,7 @@ OWN_TEXT = "#!/bin/sh\nAK='{{secret:obs-ak}}'\nSK='{{secret:obs-sk}}'\necho kit\
 
 
 def create_text(w, run, text=OWN_TEXT, **server):
-    body = {"server": dict({"name": PROJECT + "-migr-helper", "user_data_text": text}, **server)}
+    body = {"server": dict({"name": "migr-helper", "user_data_text": text}, **server)}
     return lab(w, "lab_call", tenant=KEYED, run=run, method="POST", service="ecs", path=SERVERS, body=body)
 
 
@@ -213,7 +213,7 @@ def test_helper_text_the_keyed_text_server_keeps_the_guards(world, platform):
     with_store(w, HELPER_STORE)
     run = start_run(w, KEYED)
     a = lab(w, "lab_call", tenant=KEYED, run=run, method="POST", service="ecs", path=SERVERS, keep="stays",
-            body={"server": {"name": PROJECT + "-migr-helper", "user_data_text": OWN_TEXT}})
+            body={"server": {"name": "migr-helper", "user_data_text": OWN_TEXT}})
     # keep is refused on a customer tenant before the keyed check; either line keeps the server out of a keep
     assert not a["ok"] and "keep" in a["error"], a
     a = create_text(w, run, key_name="a-keypair")

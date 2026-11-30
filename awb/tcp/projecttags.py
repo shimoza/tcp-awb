@@ -16,6 +16,14 @@ Each field, form and tag call comes from the API reference of the docs mirror (`
 2026-11-09; ECS server_tags (kv) is the form the recipes and the reaper use live, the docs name it without its form.
 An RDS create takes no tags in its body (the docs), so it gets the tag call.
 
+A customer tenant (a tenant the owner granted a project, in write mode) shows neither the tool nor a project code
+(the owner's word of 2026-11-30): a create there gets the neutral pair `purpose=migration` and `expiry=<ISO date>`
+instead (`neutral`), every `awb-*` tag the body carries in its tag field is taken out (an `awb-expiry` date becomes the
+`expiry`), and a create whose body still names the tool or a project code anywhere else (a name, a description, a
+metadata or tag value, an OBS bucket or object name) is refused (`neutral_refusal`). The user data of a server is the
+caller's script and is not read. The project of such a resource is the one project the tenant is granted to and the
+records of the lab run, never a tag.
+
 A lab run is stricter (tcp-bytg ask 4, awb/tcp/labadmin.py): a create whose body carries `awb-project` of another
 project (`carried`) is refused, and an ECS create that cannot carry the tag is refused before it is sent. A security group of VPC v1, an SNAT rule
 and an OBS bucket have no tag call a create can follow and stay untagged.
@@ -27,6 +35,16 @@ import re
 from pathlib import Path
 
 KEY = "awb-project"
+NEUTRAL_PURPOSE = ("purpose", "migration")
+NEUTRAL_EXPIRY = "expiry"
+NEUTRAL_DAYS = 14
+"""The expiry a create on a customer tenant gets when it names none (or a past or unreadable one)."""
+OURS_RE = re.compile(r"awb|(?<![a-z0-9])(?:tcp|hcs)-[a-z0-9]{4}(?![a-z0-9])", re.I)
+"""What may not land in a customer tenant: the name of the tool and a project code."""
+NEUTRAL_LINE = ("refused: nothing created on the customer tenant %s may carry the tool name or a project code: %s "
+                "holds one; use a neutral name like migr-helper (the key service sets the tags purpose=migration "
+                "and expiry)")
+_USER_DATA_KEYS = frozenset({"user_data", "user_data_text", "user_data_script", "userdata", "userData"})
 UNTAGGED = "untagged-%s.tsv"
 
 _SEG = r"[^/]+"
@@ -103,35 +121,118 @@ def is_create(method: str, service: str, path: str) -> bool:
     return last not in _NOT_CREATE and not last.endswith("action") and "auth" not in [s.lower() for s in segs]
 
 
-def _form(fields, project: str, form: str):
-    """`fields` (the tags the body already carries, or None) with awb-project set to `project`."""
+def _pairs(project: str, neutral: str | None) -> list[tuple[str, str]]:
+    """The tags of a create: awb-project, or on a customer tenant (`neutral` is the expiry date) the neutral pair."""
+    return [NEUTRAL_PURPOSE, (NEUTRAL_EXPIRY, neutral)] if neutral else [(KEY, project)]
+
+
+def _dropped(key, neutral: str | None) -> bool:
+    if not isinstance(key, str):
+        return False
+    if neutral:
+        return key.lower().startswith("awb") or key in (NEUTRAL_PURPOSE[0], NEUTRAL_EXPIRY)
+    return key == KEY
+
+
+def _form(fields, project: str, form: str, neutral: str | None = None):
+    """`fields` (the tags the body already carries, or None) with awb-project set to `project`; with `neutral` (a
+    customer tenant) every awb-* tag out and purpose=migration and expiry=`neutral` in."""
+    pairs = _pairs(project, neutral)
     if form == "dict":
-        out = dict(fields) if isinstance(fields, dict) else {}
-        out[KEY] = project
+        out = {k: v for k, v in fields.items() if not _dropped(k, neutral)} if isinstance(fields, dict) else {}
+        out.update(pairs)
         return out
     if form == "list":
-        out = [x for x in fields if isinstance(x, str) and x.partition("=")[0] != KEY] \
+        out = [x for x in fields if isinstance(x, str) and not _dropped(x.partition("=")[0], neutral)] \
             if isinstance(fields, list) else []
-        return out + ["%s=%s" % (KEY, project)]
-    out = [x for x in fields if not (isinstance(x, dict) and x.get("key") == KEY)] if isinstance(fields, list) else []
-    return out + [tag(project)]
+        return out + ["%s=%s" % kv for kv in pairs]
+    out = [x for x in fields if not (isinstance(x, dict) and _dropped(x.get("key"), neutral))] \
+        if isinstance(fields, list) else []
+    return out + [{"key": k, "value": v} for k, v in pairs]
 
 
-def _place(body: dict, dotted: str, project: str, form: str) -> bool:
+def _place(body: dict, dotted: str, project: str, form: str, neutral: str | None = None) -> bool:
     parts = dotted.split(".")
     node = body
     for p in parts[:-1]:
         if not isinstance(node.get(p), dict):
             return False
         node = node[p]
-    node[parts[-1]] = _form(node.get(parts[-1]), project, form)
+    node[parts[-1]] = _form(node.get(parts[-1]), project, form, neutral)
     return True
 
 
-def inject(method: str, service: str, path: str, body, project: str) -> tuple[object, str | None]:
+def neutral_expiry(method: str, service: str, path: str, body, today: datetime.date | None = None) -> str:
+    """The expiry of a create on a customer tenant: the `expiry` (or `awb-expiry`) date the body carries in its tag
+    field when it is today or later, else today + NEUTRAL_DAYS."""
+    today = today or datetime.date.today()
+    for svc, pattern, dotted, _form_ in INLINE:
+        if svc != service or not pattern.match(path):
+            continue
+        fields = _dig(body, dotted) if isinstance(body, dict) else None
+        found = []
+        if isinstance(fields, dict):
+            found = [(k, v) for k, v in fields.items()]
+        elif isinstance(fields, list):
+            for x in fields:
+                if isinstance(x, dict):
+                    found.append((x.get("key"), x.get("value")))
+                elif isinstance(x, str):
+                    found.append(tuple(x.partition("=")[::2]))
+        for k, v in found:
+            if k in (NEUTRAL_EXPIRY, "awb-expiry") and isinstance(v, str):
+                try:
+                    if datetime.date.fromisoformat(v) >= today:
+                        return v
+                except ValueError:
+                    pass
+        break
+    return (today + datetime.timedelta(days=NEUTRAL_DAYS)).isoformat()
+
+
+def neutral_refusal(alias: str, method: str, service: str, path: str, body, query=None) -> str | None:
+    """The refusal of a write on a customer tenant that would leave the tool name or a project code there: anywhere
+    in the body (keys and values, the user data of a server aside, a {{secret:...}} reference aside), and for OBS
+    in the name of a bucket it creates or of an object it writes. None when the write is neutral. Run it after
+    inject, so the tags the key service corrects are no reason."""
+    if method.upper() not in ("POST", "PUT", "PATCH"):
+        return None
+    if service == "obs" and isinstance(path, str):
+        bucket, _s, key = path.lstrip("/").partition("/")
+        if not key and method.upper() == "PUT" and not query and OURS_RE.search(bucket):
+            return NEUTRAL_LINE % (alias, "the bucket name")
+        if key and OURS_RE.search(key):
+            return NEUTRAL_LINE % (alias, "the object name")
+    where = _ours(body, "the body")
+    return NEUTRAL_LINE % (alias, where) if where else None
+
+
+def _ours(data, where: str) -> str | None:
+    if isinstance(data, dict):
+        for k, v in data.items():
+            if k in _USER_DATA_KEYS:
+                continue
+            if isinstance(k, str) and OURS_RE.search(k):
+                return "a key of %s" % where
+            found = _ours(v, "%s.%s" % (where, k) if where != "the body" else str(k))
+            if found:
+                return found
+    elif isinstance(data, list):
+        for i, v in enumerate(data):
+            found = _ours(v, "%s.%d" % (where, i))
+            if found:
+                return found
+    elif isinstance(data, str) and not data.startswith("{{") and OURS_RE.search(data):
+        return where
+    return None
+
+
+def inject(method: str, service: str, path: str, body, project: str,
+           neutral: str | None = None) -> tuple[object, str | None]:
     """(body, how) for one call: how is "inline" when the tag went into the body, "after" when a tag call follows a
     2xx answer, "untagged" for any other create, None for a call that creates nothing. The body given is never
-    changed in place."""
+    changed in place. With `neutral` (the expiry date of a create on a customer tenant) the tags are the neutral
+    pair and every awb-* tag of the field is taken out."""
     if not is_create(method, service, path) or not project:
         return body, None
     for svc, pattern, dotted, form in INLINE:
@@ -140,7 +241,11 @@ def inject(method: str, service: str, path: str, body, project: str) -> tuple[ob
                 import copy
 
                 new = copy.deepcopy(body)
-                if _place(new, dotted, project, form):
+                if neutral and service == "ecs" and isinstance(_dig(new, "server.tags"), list):
+                    # the older ECS field takes "key.value" or "key=value": the awb-* entries go out
+                    new["server"]["tags"] = [x for x in new["server"]["tags"] if not (
+                        isinstance(x, str) and x.lower().startswith("awb"))]
+                if _place(new, dotted, project, form, neutral):
                     return new, "inline"
             return body, "untagged"
     for svc, pattern, _where, _tpath, _form_ in AFTER:
@@ -193,9 +298,10 @@ def _dig(data, dotted: str):
     return data
 
 
-def after_call(service: str, path: str, data, project: str) -> tuple[str, str, str, dict] | None:
+def after_call(service: str, path: str, data, project: str,
+               neutral: str | None = None) -> tuple[str, str, str, dict] | None:
     """(method, service, path, body) of the tag call that follows a create of AFTER, or None when the answer names
-    no id."""
+    no id. With `neutral` (a customer tenant) the call sets the neutral pair."""
     for svc, pattern, where, tpath, style in AFTER:
         m = pattern.match(path) if svc == service else None
         if m:
@@ -203,7 +309,7 @@ def after_call(service: str, path: str, data, project: str) -> tuple[str, str, s
             if not isinstance(rid, str) or not _ID_RE.match(rid):
                 return None
             pid = m.group(1) if pattern.groups else "{project_id}"
-            tags = _form(None, project, "kv")
+            tags = _form(None, project, "kv", neutral)
             return "POST", service, tpath.format(project=pid, id=rid), \
                 ({"action": "create", "tags": tags} if style == "action" else {"tags": tags})
     return None

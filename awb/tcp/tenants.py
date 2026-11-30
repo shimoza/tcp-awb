@@ -341,8 +341,11 @@ def _attached(raw: dict, handles: _sweep.Handles) -> str:
 Lister = Callable[[str, str, str, str], jobs.Listing]
 
 
-def take(t: Tenant, handles: _sweep.Handles, listers: dict[str, Lister], now: datetime.datetime) -> dict:
-    """One snapshot of the tenant: every source in every region. `listers[region](service, path, key, paging)`."""
+def take(t: Tenant, handles: _sweep.Handles, listers: dict[str, Lister], now: datetime.datetime,
+         neutral_project: str | None = None) -> dict:
+    """One snapshot of the tenant: every source in every region. `listers[region](service, path, key, paging)`.
+    On a customer tenant `neutral_project` (the one project it is granted to) is the project of a resource with
+    purpose=migration (sweep.attribute)."""
     items: list[dict] = []
     unknown: dict[str, list[str]] = {}
     foreign = 0
@@ -356,7 +359,8 @@ def take(t: Tenant, handles: _sweep.Handles, listers: dict[str, Lister], now: da
             for raw in listing.items:
                 if not isinstance(raw, dict) or not isinstance(raw.get("id"), str):
                     continue
-                tags = _sweep.tags(raw.get("tags") or (raw.get("metadata") or {}).get("tags"))
+                tags = _sweep.attribute(_sweep.tags(raw.get("tags") or (raw.get("metadata") or {}).get("tags")),
+                                        neutral_project)
                 # a tag value is anyone's text: kept only in the form the Workbench writes, else - and counted
                 project, expiry = (tags.get(_sweep.PROJECT_TAG, ""), tags.get(_sweep.EXPIRY_TAG, ""))
                 if project and not _PROJECT_TAG_RE.fullmatch(project):
@@ -458,7 +462,9 @@ def snapshot(p: config.Paths, t: Tenant, make_lister: Callable[[Tenant, str], Li
     config.make_dir(folder(p, t.alias), 0o770, shared=True)
     handles = _sweep.Handles(folder(p, t.alias) / HANDLES)
     make_lister = make_lister or _cloud_lister
-    snap = take(t, handles, {r: make_lister(t, r) for r in t.regions}, now)
+    from awb.tcp import readonly
+
+    snap = take(t, handles, {r: make_lister(t, r) for r in t.regions}, now, readonly.sole_project(p, t.alias))
     handles.save()
     try:
         os.chmod(folder(p, t.alias) / HANDLES, 0o600)

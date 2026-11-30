@@ -33214,8 +33214,15 @@
    "name": "helper key of a customer tenant: user_data_text with obs-ak/obs-sk filled from the helper pair only, refused without it and on a test tenant, keyed-server guards kept",
    "run": ".venv/bin/pytest tests/test_tw_helper_key.py -k helper_text",
    "status": "passing"
+  },
+  {
+   "id": "NEUTRAL-1130",
+   "phase": "ask",
+   "name": "customer tenant shows no tool name or project code: creates get purpose=migration and expiry, awb-* tags taken out, a name, value, bucket or object with awb or a code refused; snapshot and sweep give purpose=migration to the granted project; test tenants unchanged",
+   "run": ".venv/bin/pytest tests/test_customer_neutral_tags.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4745,
+ "total_tests": 4746,
  "checked": "2026-11-22"
 }

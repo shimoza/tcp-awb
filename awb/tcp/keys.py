@@ -2041,6 +2041,16 @@ class Service:
                 raise Refused("a body is a JSON object of at most %d bytes" % MAX_BODY)
             if _holds_key(body, USER_DATA_TEXT) or _holds_key(body, USER_DATA_SCRIPT) or _user_data_refs(body):
                 raise Refused(PLAIN_USER_DATA_LINE % alias)
+        tagged = neutral = None
+        if write and method in WRITE_METHODS:
+            # the owner's word of 2026-11-30: a create on a customer tenant carries purpose=migration and expiry,
+            # never the tool name or a project code (awb/tcp/projecttags.py)
+            neutral = projecttags.neutral_expiry(method, service, path, body)
+            body, tagged = projecttags.inject(method, service, path, body, project, neutral)
+            line = projecttags.neutral_refusal(alias, method, service, path, body, query)
+            if line:
+                raise Refused(line)
+        if body is not None:
             body = fill(body, {}, drawn=drawn)
         used: list[str] = list(drawn)
         extra = call_headers(req)
@@ -2058,6 +2068,12 @@ class Service:
                 headers = dict(headers or {}, **{"X-Project-Id": project_id})
         makers = self._readonly_makers(uid, alias, tenant, entry, region, project, used, project_id, write)
         answer = self._readonly_send(makers, method, service, path, query, headers, body)
+        if tagged == "after" and 200 <= int(answer.get("status") or 0) < 300:
+            call = projecttags.after_call(service, path, answer.get("data"), project, neutral)
+            tag_answer = self._readonly_send(makers, *call[:3], {}, headers, call[3]) if call else {"status": 0}
+            answer["tagged"] = "after" if 200 <= int(tag_answer.get("status") or 0) < 300 else "untagged"
+        elif tagged:
+            answer["tagged"] = tagged
         self._log(uid, alias, "write" if write else "read", method, service, region, answer["status"], project)
         return self._mask(answer, tenant, used)
 

@@ -43,4 +43,7 @@ A live check that a recipe covers runs in one command, with its evidence and its
 
 Every resource you create for a project carries two tags: `awb-project` with the project code (tcp-xxxx) and
 `awb-expiry` with an ISO date. A resource without them shows up as "no project" and is the first one to ask about.
+On a customer tenant (granted to your project, write mode) nothing may show the tool or a project code: the key
+service sets `purpose=migration` and `expiry` instead and refuses a name, description, tag or bucket that holds `awb`
+or a code. Name things there neutrally (`migr-helper`); the grant and the lab run record say whose they are.
 Snapshots are taken on the owner side with a read-only key; ask the owner when the last one is old.

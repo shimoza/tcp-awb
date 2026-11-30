@@ -209,6 +209,13 @@ def granted(p: config.Paths, alias: str, code: str) -> bool:
     return isinstance(alias, str) and isinstance(code, str) and code in load_grants(p).get(alias, [])
 
 
+def sole_project(p: config.Paths, alias: str) -> str | None:
+    """The one project a customer tenant is granted to, None for a tenant granted none or more than one (a test
+    tenant is in no grant). A resource there with purpose=migration belongs to it (the owner's word of 2026-11-30)."""
+    codes_ = load_grants(p).get(alias, []) if isinstance(alias, str) else []
+    return codes_[0] if len(codes_) == 1 else None
+
+
 def _save_grants(p: config.Paths, data: dict[str, list[str]]) -> None:
     if config.is_work_user():
         raise ReadonlyError("a grant of a read-only tenant is the owner's: he runs it in his own terminal")

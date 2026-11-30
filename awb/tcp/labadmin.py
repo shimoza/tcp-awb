@@ -1089,10 +1089,11 @@ def mark_kept(c: dict, reason: str) -> dict:
 
 
 def _tag_after(svc, signer, run_id: str, alias: str, project: str, service: str, path: str, data, how: str,
-               scope) -> str:
-    """What holds for the tag of a create of the run that answered 2xx (as keys.Service._tag_after)."""
+               scope, neutral: str | None = None) -> str:
+    """What holds for the tag of a create of the run that answered 2xx (as keys.Service._tag_after); `neutral` is
+    the expiry of a customer tenant's neutral pair."""
     if how == "after":
-        call = projecttags.after_call(service, path, data, project)
+        call = projecttags.after_call(service, path, data, project, neutral)
         if call is None:
             how = "untagged (no id in the answer)"
         else:
@@ -1304,15 +1305,23 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     refusal = svc.keyed_refusal(alias, method, service, path, query, body, read)
     if refusal:
         raise _refused(refusal)
-    tagged = None
+    tagged = neutral = None
     if method in ("POST", "PUT", "PATCH"):
         # PT: every create of the run carries the awb-project tag of its project (awb/tcp/projecttags.py)
         other = [v for v in projecttags.carried(method, service, path, body) if v != project]
         if other:
             raise _refused(FOREIGN_TAG_LINE % (project, project))
-        body, tagged = projecttags.inject(method, service, path, body, project)
+        # the owner's word of 2026-11-30: a customer tenant gets purpose=migration and expiry, never the tool name or
+        # a project code; the project of the resource is the grant of the tenant and this run's record
+        neutral = projecttags.neutral_expiry(method, service, path, body) if customer else None
+        body, tagged = projecttags.inject(method, service, path, body, project, neutral)
         if tagged == "untagged" and projecttags.server_create(method, service, path):
-            raise _refused(ECS_UNTAGGED_LINE % (projecttags.KEY, project))
+            raise _refused(ECS_UNTAGGED_LINE % (projecttags.NEUTRAL_PURPOSE[0] if customer else projecttags.KEY,
+                                                project))
+        if customer:
+            line = projecttags.neutral_refusal(alias, method, service, path, body, query)
+            if line:
+                raise _refused(line)
     absent = False
     try:
         if method in ("PUT", "PATCH") and not held_token and not held_cred:
@@ -1331,7 +1340,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         # F2: no lease of the tenant while the server that holds the key in its user data lives
         svc.note_keyed(alias, region, body, data, status)
     if tagged and 200 <= status < 300:
-        tagged = _tag_after(svc, signer, run["id"], alias, project, service, path, data, tagged, scope)
+        tagged = _tag_after(svc, signer, run["id"], alias, project, service, path, data, tagged, scope,
+                            neutral if customer else None)
     tokens, creds = _temporaries(rh, data)
     with svc.lab.lock:
         for t in tokens:

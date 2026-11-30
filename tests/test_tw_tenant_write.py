@@ -28,7 +28,7 @@ BARE = "cust-3"            # a read key only
 DOMAIN_ID = "d" * 32
 PROJECT = "tcp-ab2c"
 OTHER = "tcp-zz99"
-BUCKET = PROJECT + "-lab-1"
+BUCKET = "migr-lab-1"          # a customer tenant takes no project code in a name (2026-11-30)
 SESSION = os.getuid() + 1
 READ_AK = "AKREAD" + "INVENTED" + "ONE"
 WRITE_AK = "AKWRITE" + "INVENTED" + "ONE"
@@ -237,14 +237,14 @@ def test_tw_a_lease_stays_refused_in_write_mode(world):
 
 def test_tw_write_mode_signs_a_put_and_a_post_of_a_granted_project_with_the_write_key(world):
     w = world
-    a = call(w, "POST", body={"vpc": {"name": "tcp-ab2c-vpc"}})
+    a = call(w, "POST", body={"vpc": {"name": "migr-vpc"}})
     assert a["ok"] and a["status"] == 201, a
-    b = call(w, "PUT", "/v1/{project_id}/vpcs/abc", body={"vpc": {"name": "tcp-ab2c-vpc-2"}})
+    b = call(w, "PUT", "/v1/{project_id}/vpcs/abc", body={"vpc": {"name": "migr-vpc-2"}})
     assert b["ok"] and b["status"] == 200, b
     c = call(w, "GET")
     assert c["ok"]
     assert [(x["method"], x["ak"], x["body"]) for x in w.api.calls] == [
-        ("POST", WRITE_AK, {"vpc": {"name": "tcp-ab2c-vpc"}}), ("PUT", WRITE_AK, {"vpc": {"name": "tcp-ab2c-vpc-2"}}),
+        ("POST", WRITE_AK, {"vpc": {"name": "migr-vpc"}}), ("PUT", WRITE_AK, {"vpc": {"name": "migr-vpc-2"}}),
         ("GET", WRITE_AK, None)]
     assert WRITE_SK not in json.dumps([a, b, c]) and a["data"]["echo"] == keys.MASK
 

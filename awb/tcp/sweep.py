@@ -357,6 +357,19 @@ def _state(kind: str, item: dict) -> str:
     return str(item.get("status") or item.get("provisioning_status") or "")
 
 
+def attribute(tags: dict[str, str], neutral_project: str | None = None) -> dict[str, str]:
+    """The tags of a resource with its project: as they are, or on a customer tenant (`neutral_project`, the one
+    project the tenant is granted to) a resource with purpose=migration and no awb-project tag gets that project and
+    its `expiry` as the awb tags (the owner's word of 2026-11-30: no tag there names the tool or a project)."""
+    if not neutral_project or PROJECT_TAG in tags or tags.get("purpose") != "migration":
+        return tags
+    out = dict(tags)
+    out[PROJECT_TAG] = neutral_project
+    if "expiry" in tags and EXPIRY_TAG not in tags:
+        out[EXPIRY_TAG] = tags["expiry"]
+    return out
+
+
 def name_tags(name: str) -> dict[str, str]:
     """The project and expiry tags a lab resource carries in its name (`<code>-lab-<YYYYMMDD>-<rand>`), else none."""
     m = _LAB_NAME_RE.fullmatch(name or "")      # fullmatch: its $ would let a trailing newline through
@@ -397,12 +410,13 @@ def known_ids(projects_root: Path) -> dict[str, str]:
 
 
 def sweep(lister: Callable[..., jobs.Listing], today: datetime.date, handles: Handles,
-          known: dict[str, str] | None = None, sources=SOURCES) -> SweepReport:
+          known: dict[str, str] | None = None, sources=SOURCES, neutral_project: str | None = None) -> SweepReport:
     """List every source and judge each resource. `lister(service, path, key, paging)` returns a Listing (the
     cloud client's list call or a stand-in in the tests); a source with a query or the project header gets them as
     `query=` and `project_header=`. `known` is `known_ids()`: a listed resource is marked with the project that
     knows it; when `known` is given, a tagged resource that no project lists is named. `sources` is SOURCES or
-    ALL_SOURCES (the command line)."""
+    ALL_SOURCES (the command line). `neutral_project` is the project a customer tenant is granted to (attribute).
+    """
     listed = known is not None
     known = known or {}
     items: list[Item] = []
@@ -424,7 +438,7 @@ def sweep(lister: Callable[..., jobs.Listing], today: datetime.date, handles: Ha
                     continue           # not the Workbench's: these services carry no tag to tell
                 tags = name_tags(name) or {PROJECT_TAG: code.group(0)}
             else:
-                tags = _tags(raw.get("tags") if "tags" in raw else raw.get("metadata"))
+                tags = attribute(_tags(raw.get("tags") if "tags" in raw else raw.get("metadata")), neutral_project)
                 if PROJECT_TAG not in tags:
                     tags.update(name_tags(name))
             h = handles.handle(kind, rid, name)
