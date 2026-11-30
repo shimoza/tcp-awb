@@ -150,6 +150,11 @@ def _service_error(answer: dict) -> str:
     # relayed only when the screen leaves them unchanged. Anything else stays generic.
     if isinstance(error, str) and re.fullmatch(r"refused: [^\r\n]{1,300}", error) and _safe_text(error) == error:
         return error
+    # A refusal of a lab call in its relay form ("refusal": prefixed, one line of at most 300 characters), for the
+    # refusals whose own line lacks the prefix (tcp-bytg 2026-11-30-4, a keyed create with extendparam).
+    line = answer.get("refusal")
+    if isinstance(line, str) and re.fullmatch(r"refused: [^\r\n]{1,300}", line) and _safe_text(line) == line:
+        return line
     # A call the service answered with an error (a 401 of a lab call): its HTTP status and error code (HTTP 401
     # TMS.0003) are relayed, the rest of the line stays withheld (tcp-ui5o, 2026-11-20).
     m = re.match(r"HTTP [1-5][0-9]{2}(?: [A-Z][A-Za-z]{1,11}\.[0-9]{1,8})?(?=[;:,) ]|\Z)", error) \

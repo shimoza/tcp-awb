@@ -8,7 +8,7 @@ def test_a_lab_refusal_gets_the_prefix_and_fits_the_relay():
     line = keys.refusal_line("a server with a key in its user data gets the key of the tenant, so it takes no "
                              "extendparam: only " + ", ".join(sorted(keys.KEYED_SERVER_FIELDS)) * 3)
     assert line.startswith("refused: ") and len(line) <= 300 and "extendparam" in line
-    assert labclient._service_error({"ok": False, "error": line}) == line
+    assert labclient._service_error({"ok": False, "error": "a long raw line", "refusal": line}) == line
 
 
 def test_a_refusal_that_has_the_prefix_stays_as_it_is():
