@@ -33256,8 +33256,36 @@
    "name": "keys status lists the secret of a customer tenant in write mode and none in read-only mode (tcp-bytg ask 7)",
    "run": ".venv/bin/pytest tests/test_tw_helper_secret.py -k status",
    "status": "passing"
+  },
+  {
+   "id": "KEYED-1130-2",
+   "phase": "ask",
+   "name": "a keyed server deleted in the run no longer holds back the writes (tcp-bytg ask 8)",
+   "run": ".venv/bin/pytest tests/test_keyed_deleted_helper.py -k a_keyed_server_deleted_in_the_run_no_longer_holds_back_the_writes",
+   "status": "passing"
+  },
+  {
+   "id": "KEYED-1130-3",
+   "phase": "ask",
+   "name": "a delete of the server itself marks it too (tcp-bytg ask 8)",
+   "run": ".venv/bin/pytest tests/test_keyed_deleted_helper.py -k a_delete_of_the_server_itself_marks_it_too",
+   "status": "passing"
+  },
+  {
+   "id": "KEYED-1130-4",
+   "phase": "ask",
+   "name": "a deleted status drops the record without a delete call (tcp-bytg ask 8)",
+   "run": ".venv/bin/pytest tests/test_keyed_deleted_helper.py -k a_deleted_status_drops_the_record_without_a_delete_call",
+   "status": "passing"
+  },
+  {
+   "id": "KEYED-1130-5",
+   "phase": "ask",
+   "name": "a 404 without a delete still holds back the writes (tcp-bytg ask 8)",
+   "run": ".venv/bin/pytest tests/test_keyed_deleted_helper.py -k a_404_without_a_delete_still_holds_back_the_writes",
+   "status": "passing"
   }
  ],
- "total_tests": 4751,
+ "total_tests": 4755,
  "checked": "2026-11-22"
 }

@@ -2393,12 +2393,21 @@ class Service:
             held = list(self.keyed.get(alias, ()))
         if not held:
             return None
-        ids, vols, unknown = set(), set(), False
+        self._keyed_mark_delete(held, method, service, path, body)
+        ids, vols, unknown, gone = set(), set(), False, []
         for rec in held:
             self._keyed_resolve(rec, read)
+            if rec.get("gone"):
+                # tcp-bytg 2026-11-30-8: a keyed server deleted in the run no longer holds back the writes
+                gone.append(rec)
+                continue
             ids |= set(rec.get("ids") or ())
             vols |= set(rec.get("volumes") or ())
             unknown = unknown or not rec.get("ids") or not rec.get("volumes")
+        if gone:
+            with self.lock:
+                self.keyed[alias] = [r for r in self.keyed.get(alias, []) if not any(r is g for g in gone)]
+                self._keyed_save()
         text = "%s %s %s" % (path, json.dumps(query or {}, sort_keys=True), json.dumps(body, sort_keys=True))
         named = sorted(i for i in ids if i in text)
         named_vols = sorted(v for v in vols if v in text)
@@ -2434,6 +2443,23 @@ class Service:
             return KEYED_UNKNOWN_LINE % alias
         return None
 
+    @staticmethod
+    def _keyed_mark_delete(held, method, service, path, body) -> None:
+        """A delete of a noted server (the batch delete or a DELETE of the server) marks its record: after it, a
+        404 of that server means it is gone (_keyed_resolve). Before a delete a 404 may be a server not listed yet."""
+        if service != "ecs":
+            return
+        named = set()
+        if method == "POST" and re.fullmatch(r"/v1(?:\.1)?/[^/]+/cloudservers/delete", path or ""):
+            rows = body.get("servers") if isinstance(body, dict) else None
+            named = {r.get("id") for r in rows if isinstance(r, dict)} if isinstance(rows, list) else set()
+        elif method == "DELETE":
+            m = re.fullmatch(r"/v[0-9.]+/[^/]+/(?:cloudservers|servers)/([0-9a-f-]{36})", path or "")
+            named = {m.group(1)} if m else set()
+        for rec in held:
+            if named & set(rec.get("ids") or ()):
+                rec["deleting"] = True
+
     def _customer_tenant(self, alias: str) -> bool:
         """A customer tenant: a read-only tenant of keys.conf that is no lab tenant (labadmin._is_customer)."""
         from awb.tcp import labadmin
@@ -2456,9 +2482,14 @@ class Service:
                                   and _SERVER_ID_RE.match(r["id"]) and str(r.get("name") or "").startswith(rec["name"])]
             if rec.get("ids") and not rec.get("volumes"):
                 found = []
+                dead = 0
                 for sid in rec["ids"]:
                     st, data = read(rec["region"], "/v1/{project_id}/cloudservers/%s" % sid, None)
                     server = data.get("server") if 200 <= st < 300 and isinstance(data, dict) else None
+                    if (st == 404 and rec.get("deleting")) or (isinstance(server, dict)
+                                                                and server.get("status") == "DELETED"):
+                        dead += 1
+                        continue
                     rows = server.get("os-extended-volumes:volumes_attached") if isinstance(server, dict) else None
                     for row in rows if isinstance(rows, list) else ():
                         if (isinstance(row, dict) and str(row.get("bootIndex")) == "0"
@@ -2466,6 +2497,8 @@ class Service:
                             found.append(row["id"])
                 if found:
                     rec["volumes"] = found
+                elif dead == len(rec["ids"]):
+                    rec["gone"] = True
         except Exception:
             return
 
