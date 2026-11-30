@@ -283,6 +283,18 @@ def _code(root: Path) -> str:
     return _identifier(m.group(1) if m else root.name, "project")
 
 
+@_boundary
+def _scope_tenant(root: Path) -> str | None:
+    """The tenant: line of SCOPE.md, None without one (the core never imports awb.tcp)."""
+    with _directory(root) as fd:
+        try:
+            text = _read(fd, "SCOPE.md")
+        except FileNotFoundError:
+            text = ""
+    m = re.search(r"^- tenant: *(\S+) *$", text, re.MULTILINE)
+    return m.group(1) if m else None
+
+
 def _folder(root: Path) -> Path:
     folder = root / LOG_FOLDER
     with _directory(folder, create=True):
@@ -705,9 +717,7 @@ def _kit_tenant(root: Path, tenant: str | None) -> tuple[str, str]:
         if len(names) == 1:
             tenant = names.pop()
         else:
-            from awb.tcp import lab
-
-            tenant = lab.scope_defaults(root)[1]
+            tenant = _scope_tenant(root)
     if not tenant:
         raise LabClientError("name the tenant of the kit bucket: --tenant ALIAS")
     _identifier(tenant, "tenant")

@@ -26,6 +26,7 @@ import os
 import re
 from pathlib import Path
 
+from awb import codes
 from awb.tcp.web import holds as _holds
 from awb.tcp.web.holds import (NAMES_MAX, _BUCKET_RE, _DAY_RE, _PROJECT_RE, _REGION_RE, _RUN_RE, _TENANT_RE,
                                _TIME_RE, _full)
@@ -151,7 +152,7 @@ def grants(p, screen, egress_folder: Path | None = None, now: float | None = Non
 
 MIGRATION_ALIAS_RE = re.compile(r"[a-z][a-z0-9-]{1,31}")
 MIGRATION_NAME_RE = re.compile(r"migr-vm-[a-z0-9][a-z0-9-]{0,60}")
-MIGRATION_TOKEN_RE = re.compile(r"<bucket:CUST-[A-Z0-9]{4}:[a-z0-9][a-z0-9-]{0,30}>")
+MIGRATION_TOKEN_RE = re.compile(r"<bucket:%s:[a-z0-9][a-z0-9-]{0,30}>" % codes.CUST)
 
 
 def migration(p) -> dict:

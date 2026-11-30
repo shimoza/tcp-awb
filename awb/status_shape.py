@@ -299,7 +299,7 @@ MIGRATION_FIELDS = ("migration",)
 """The optional field of the status with the kit buckets and the kept targets of a migration (migrate-veeam, D1 and
 D3): an older status file has none and stays valid."""
 _ALIAS_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
-_KIT_TOKEN_RE = re.compile(r"^<bucket:CUST-[A-Z0-9]{4}:[a-z0-9][a-z0-9-]{0,30}>$")
+_KIT_TOKEN_RE = re.compile(r"^<bucket:%s:[a-z0-9][a-z0-9-]{0,30}>$" % codes.CUST)
 _TARGET_NAME_RE = re.compile(r"^migr-vm-[a-z0-9][a-z0-9-]{0,60}$")
 
 
