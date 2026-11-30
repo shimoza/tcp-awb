@@ -210,11 +210,9 @@ KEYED_UNKNOWN_LINE = ("refused: a server of %s that carries the tenant key in it
                       "(its id or its system disk): reads only, ask again in a minute")
 KEYED_BUCKET_TENANT_LINE = ("refused: %s holds the exchange buckets (bucket_tenant): no server gets its key in user "
                             "data (a disk reader or a SQL backup test runs on another test tenant)")
-KEYED_CUSTOMER_LINE = ("refused: a server with the tenant key in its user data runs on a test tenant only, not on "
-                       "%s, unless the tenant holds a helper key: the owner creates an IAM user with OBS read and "
-                       "write on the named buckets in the customer tenant, puts its key into pass as awb/tenant/%s/helper/ak and "
-                       "helper/sk and runs awb keys unlock (docs/tenants.md, the helper key of a customer tenant); "
-                       "the server then gets that key, never the write key")
+KEYED_CUSTOMER_LINE = ("refused: a keyed server runs on a test tenant only, not on %s, unless it holds a helper key: "
+                       "the owner puts it into pass as awb/tenant/%s/helper/ak and helper/sk and runs awb keys unlock "
+                       "(docs/tenants.md); the server gets that key, never the write key")
 """The owner's word of 2026-11-30: a keyed server on a customer tenant gets the helper key or nothing."""
 PLAIN_USER_DATA_LINE = ("refused: user_data_text and user_data_script are served only in the server create of a lab "
                         "run (awb lab run start --tenant %s, then lab_call POST ecs /v1/{project_id}/cloudservers "
@@ -502,6 +500,16 @@ def public_image(pair: dict, region: str | None, image, endpoint: str | None = N
     rows = r.data.get("images") if r.ok and isinstance(r.data, dict) else None
     return isinstance(rows, list) and any(isinstance(row, dict) and row.get("id") == image
                                           and row.get("__imagetype") == "gold" for row in rows)
+
+
+def refusal_line(text: str) -> str:
+    """A refusal of a lab call as the session sees it: `refused: ` first and one line of at most 300 characters, the
+    form awb/labclient.py relays (tcp-bytg 2026-11-30-4: a keyed create came back as "the key service refused the
+    request" because its line lacked the prefix)."""
+    line = " ".join(text.split())
+    if not line.startswith("refused: "):
+        line = "refused: " + line
+    return line if len(line) <= 300 else line[:297].rsplit(" ", 1)[0] + " ..."
 
 
 def keyed_server_check(server: dict, field: str = USER_DATA_SCRIPT) -> None:
@@ -1407,6 +1415,8 @@ class Service:
 
             try:
                 return (labadmin.serve_call if op == "lab_call" else labadmin.serve_run)(self, req, uid, caller)
+            except Refused as err:
+                return {"ok": False, "error": refusal_line(str(err))}
             except KeysError as err:
                 return {"ok": False, "error": str(err)}
             except labadmin.LabAdminError as err:

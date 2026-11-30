@@ -33221,8 +33221,15 @@
    "name": "customer tenant shows no tool name or project code: creates get purpose=migration and expiry, awb-* tags taken out, a name, value, bucket or object with awb or a code refused; snapshot and sweep give purpose=migration to the granted project; test tenants unchanged",
    "run": ".venv/bin/pytest tests/test_customer_neutral_tags.py",
    "status": "passing"
+  },
+  {
+   "id": "LAB-1130-1",
+   "phase": "ask",
+   "name": "a lab call refusal carries the refused: prefix and fits the 300 character relay of the lab client",
+   "run": ".venv/bin/pytest tests/test_lab_refusal_line.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4746,
+ "total_tests": 4747,
  "checked": "2026-11-22"
 }
