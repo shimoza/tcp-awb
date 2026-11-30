@@ -33249,8 +33249,15 @@
    "name": "secret of a customer tenant in the user_data_text of its keyed helper: filled, masked in a later console output and the run end, unknown name and test tenant refused",
    "run": ".venv/bin/pytest tests/test_tw_helper_secret.py",
    "status": "passing"
+  },
+  {
+   "id": "HELPER-1130-4",
+   "phase": "ask",
+   "name": "keys status lists the secret of a customer tenant in write mode and none in read-only mode (tcp-bytg ask 7)",
+   "run": ".venv/bin/pytest tests/test_tw_helper_secret.py -k status",
+   "status": "passing"
   }
  ],
- "total_tests": 4750,
+ "total_tests": 4751,
  "checked": "2026-11-22"
 }

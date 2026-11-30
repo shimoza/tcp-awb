@@ -136,3 +136,18 @@ def test_secret_a_secret_with_a_line_break_is_refused():
                             fill_pairs={"helper": pair}, alias="cust-1", fill_role="helper",
                             text_secrets={SECRET_NAME: "two\nlines"})
     assert "one line" in str(err.value)
+
+
+def test_secret_status_lists_the_secret_of_a_customer_tenant_in_write_mode_only(world, capsys):
+    # tcp-bytg ask 7: awb keys status showed "secrets: -" for the customer tenant after the owner's unlock, because
+    # the unlock left out every secret of a read-only tenant, in write mode too
+    from tests.test_tw_tenant_write import READONLY
+    w = world
+    with_store(w, SECRET_STORE)
+    status = keys.request(w.svc.admin_path, {"op": "status"})
+    assert status["tenants"][KEYED]["secrets"] == [SECRET_NAME]
+    keys._print_summary(status["tenants"])
+    line = [x for x in capsys.readouterr().out.splitlines() if x.startswith(KEYED + " ")][0]
+    assert "secrets: %s" % SECRET_NAME in line and SECRET not in line
+    with_store(w, SECRET_STORE, {"readonly": READONLY})
+    assert keys.request(w.svc.admin_path, {"op": "status"})["tenants"][KEYED]["secrets"] == []
