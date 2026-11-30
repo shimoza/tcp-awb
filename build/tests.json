@@ -33200,8 +33200,22 @@
    "name": "import --auto: an ask project with a bucket folder is left alone, no error",
    "run": ".venv/bin/pytest tests/test_import_auto.py -k ask_project",
    "status": "passing"
+  },
+  {
+   "id": "HELPER-1130",
+   "phase": "ask",
+   "name": "helper key of a customer tenant: a keyed server create in a lab run gets the helper key, never the write key; refused without it; masked; plain call path names the lab run",
+   "run": ".venv/bin/pytest tests/test_tw_helper_key.py",
+   "status": "passing"
+  },
+  {
+   "id": "HELPER-1130-2",
+   "phase": "ask",
+   "name": "helper key of a customer tenant: user_data_text with obs-ak/obs-sk filled from the helper pair only, refused without it and on a test tenant, keyed-server guards kept",
+   "run": ".venv/bin/pytest tests/test_tw_helper_key.py -k helper_text",
+   "status": "passing"
   }
  ],
- "total_tests": 4743,
+ "total_tests": 4745,
  "checked": "2026-11-22"
 }

@@ -234,6 +234,7 @@ the password store (`pass`), one folder per tenant alias:
 | `awb/tenant/<alias>/lab/ak`, `lab/sk` | the lab key | every method; a write needs the code of an active project |
 | `awb/tenant/<alias>/secret/<name>` | a login or a password | fills a password field of a request, never shown |
 | `awb/tenant/<alias>/write/ak`, `write/sk` (or `write/login/...`) | the write credential of a customer tenant; without it write mode uses `ak`, `sk` or `login/...` above | every method, only in write mode (`awb tenant mode`) |
+| `awb/tenant/<alias>/helper/ak`, `helper/sk` | the helper key of a customer tenant: a separate IAM user of the customer with OBS read and write on named buckets | signs no call; only filled into the user data of a keyed server of a lab run, only in write mode |
 
 The lab key signs a write (POST, PUT, PATCH, DELETE) only when the `lab_writes = METHOD service path[,...]` line in
 `keys.conf` names it: method, service and path are one triple, a `{name}` segment stands for exactly one segment
@@ -349,12 +350,72 @@ caller wrote: `server.user_data_text` (sent as base64 `user_data`) takes no refe
 of the two names, plain or in base64, is refused and so are the names anywhere else (findings F1 and F2 of the
 attacker review of 2026-11-26). An answer never carries the user data of a server (`user_data`,
 `OS-EXT-SRV-ATTR:user_data`), so a session cannot read the script back with the key in it; a lab run (`lab_call`)
-fills the same two names with the lab key of the tenant (the write key of a customer tenant) and shows a note of the
-length of the data in its place. A leased key reads servers past the service, so a lease of a tenant (the lease
+fills the same two names with the lab key of the tenant (the helper key of a customer tenant, below) and shows a note
+of the length of the data in its place. A leased key reads servers past the service, so a lease of a tenant (the lease
 operation of the key service, the temporary key of Terraform and `awb cloud lease-check`) is refused while a server
 made this way may still be there: the service notes each such create and asks the platform at the lease whether it is
 gone (404 or `DELETED`). The answer comes back with every key and secret of the tenant taken out, also in base64 and JSON form. Every call is
 logged on the owner's side without its path or body.
+
+### The helper key of a customer tenant
+
+A helper server on a customer tenant (for example one that reads the customer's backup bucket in an isolated subnet)
+needs a key in its user data. The main write key of the customer never goes there: instance metadata can be read
+from the server. Since the owner's word of 2026-11-30 a keyed server create (`server.user_data_script` in a lab run,
+`awb lab run start --tenant cust-1`, then `lab_call POST ecs /v1/{project_id}/cloudservers`) on a customer tenant in
+write mode is served only when the tenant holds a helper key, and the two names are filled with that key. Without it
+the create is refused with one line that names this step. `awb cloud call` refuses user data on every tenant and names
+the lab run path. The guards of every keyed server stay: the hold of the server and its system disk while it lives,
+no `keep` past the run, a name it is followed by, and the helper key masked in every answer of the run, plain, in
+base64 and in JSON form, like the lab key. The key service holds the helper key only while the tenant is in write
+mode; `awb cloud tenants` lists the role `helper`, never a value.
+
+A helper of a customer tenant may also run its own script (the owner's word of 2026-11-30): in the same lab run, on a
+customer tenant in write mode that holds a helper key, `server.user_data_text` may carry `{{secret:obs-ak}}` and
+`{{secret:obs-sk}}`. The service fills them with the helper key only, never the write key, base64-encodes the text into
+`server.user_data` and treats the server as a keyed server: the fields of a keyed server only (no key pair, metadata,
+public IP or data volume at create; attach a volume afterwards), a public image, a name, the hold while it lives, no
+`keep` and the masking above. Any other reference in the text is refused. Without a helper key, on `awb cloud call`
+and on a test tenant the two names in a text stay refused: a test tenant gets the key only in a script of the service.
+A text without the two names goes out unfilled as before.
+
+The owner creates the helper user in the customer tenant himself, in the IAM console of the customer's account:
+
+1. A user group (for example `awb-helper`) with one custom policy, scope global services (OBS is a global service in
+   IAM). The policy gives read and write (with multipart upload) on the buckets the helper uses and nothing else:
+
+   ```json
+   {
+     "Version": "1.1",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": ["obs:bucket:HeadBucket", "obs:bucket:ListBucket",
+                    "obs:bucket:ListBucketMultipartUploads"],
+         "Resource": ["obs:*:*:bucket:BUCKET-A", "obs:*:*:bucket:BUCKET-B"]
+       },
+       {
+         "Effect": "Allow",
+         "Action": ["obs:object:GetObject", "obs:object:PutObject", "obs:object:DeleteObject",
+                    "obs:object:AbortMultipartUpload", "obs:object:ListMultipartUploadParts"],
+         "Resource": ["obs:*:*:object:BUCKET-A/*", "obs:*:*:object:BUCKET-B/*"]
+       }
+     ]
+   }
+   ```
+
+2. A user (for example `awb-helper`) with programmatic access only (no console login), in that group and no other.
+3. One access key of that user. Then, as ubuntu in his own terminal:
+
+```bash
+pass insert awb/tenant/cust-1/helper/ak       # and helper/sk, the secret key
+awb keys unlock
+```
+
+The helper key reaches only the buckets its policy names; the write key of the customer never leaves the key service.
+The role is just a pair: the key service does not check what the IAM user may do, so the owner may register another
+key of the tenant under it (pass entries as above). To take it back, delete
+the access key in the customer's IAM, `pass rm -r awb/tenant/cust-1/helper` and `awb keys unlock`.
 
 `awb tenant snapshot` records what runs on each tenant every day, so that `awb tenant at test-1 2026-09-30` tells
 what ran on a given day and `awb tenant project tcp-xxxx` what a project created. Calls keep a pause between them and

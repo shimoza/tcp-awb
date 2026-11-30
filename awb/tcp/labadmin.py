@@ -1274,17 +1274,19 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         _keep_check(svc, project, alias, rows, anchored)
     drawn: list[str] = []
     with_key = False
-    # obs-ak and obs-sk of the script of a user_data_script, rendered by the key service: the write key of a
-    # customer tenant, else the lab key of the tenant
+    # obs-ak and obs-sk of the script of a user_data_script, rendered by the key service: the lab key of a test
+    # tenant; on a customer tenant only its narrow helper key, never the write key (the owner's word of 2026-11-30).
+    # `pair` signs the image check of the create.
     pair = login if "ak" in login else (tenant.get("roles") or {}).get("lab")
     if isinstance(body, (dict, list)):
         script = keys.keyed_script(body)
         body, with_key = keys.with_user_data(body, method, service, path, pair, project=project, region=region,
-                                             fill_pairs=tenant.get("roles"), alias=alias)
+                                             fill_pairs=tenant.get("roles"), alias=alias,
+                                             fill_role=keys.HELPER_ROLE if customer else None)
         if with_key:
             keys.keyed_name_check(body)
-            if customer:
-                raise _refused(keys.KEYED_CUSTOMER_LINE % alias)
+            if customer and not (tenant.get("roles") or {}).get(keys.HELPER_ROLE):
+                raise _refused(keys.KEYED_CUSTOMER_LINE % (alias, alias))
             if script != "sqlbackup" and svc._bucket_tenant_named(alias):
                 raise _refused(keys.KEYED_BUCKET_TENANT_LINE % alias)
             if req.get("keep") is not None:
@@ -1399,8 +1401,10 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     # S2: the lab pair (and the sqlserver key) of the tenant are masked in every answer of the run, not only in that
     # of the keyed create
     hidden = hidden + ([pair["ak"], pair["sk"]] if pair and "ak" in pair and "sk" in pair else [])
-    sql = (tenant.get("roles") or {}).get("sqlserver") or {}
-    hidden = hidden + [v for v in (sql.get("ak"), sql.get("sk")) if isinstance(v, str)]
+    for role in keys.FILL_ROLES:
+        # the sqlserver key and the helper key of a customer tenant, masked like the lab pair
+        held = (tenant.get("roles") or {}).get(role) or {}
+        hidden = hidden + [v for v in (held.get("ak"), held.get("sk")) if isinstance(v, str)]
     return shorten_answer(answer, shown, svc.lab.values() + [v for c in creds for v in c] + tokens, drawn + hidden)
 
 

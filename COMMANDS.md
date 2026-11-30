@@ -2258,7 +2258,7 @@ the IAM user awb-sqlserver, its key (role sqlserver of the key service) and the 
 
 ### `awb tenant mode ALIAS MODE [--note NOTE]`
 
-switch a customer tenant to write after the customer's written OK, or back to readonly at once (owner side, his own terminal)
+switch a customer tenant to write after the customer's written OK, or back to readonly at once (owner side, his own terminal); a helper server with a key in its user data needs the narrow helper key of the tenant: pass insert awb/tenant/ALIAS/helper/ak and helper/sk, then awb keys unlock (docs/tenants.md)
 - `ALIAS`
 - `MODE`: (one of write, readonly)
 - `--note NOTE`: a short note on the customer's OK, kept with the day (letters, digits, blanks, . _ / ( ) # + -)
