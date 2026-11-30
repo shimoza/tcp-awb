@@ -516,6 +516,31 @@ old bucket (`DELETE /OLD/KEY`, `DELETE /OLD`; a bucket listed live in RESOURCES.
 end the run with `awb lab run end --keep migr-kit-2`. Without `--keep` the end deletes the new bucket the run made, with
 what it holds; `keep` on a single call stays a lab tenant's only.
 
+### A Veeam backup to a customer tenant (migrate-veeam)
+
+`awb lab migrate-veeam` holds the procedure that moved a VM from a Veeam backup into a customer tenant in write mode
+(tcp-bytg, 2026-11-30). It is a recipe of its own, not a JSON file under `recipes/`: the JSON recipes tear down
+everything within two hours on a test tenant, while this one runs for hours on a customer tenant and keeps the target.
+
+```bash
+awb lab migrate-veeam plan --vm app-01 --backup "<bucket:CUST-XXXX:backup>/jobs/app-01/" --password veeam-enc --flavor s3.xlarge.2
+awb lab migrate-veeam check --tenant cust-1          # step 1, reads only
+```
+
+`plan` checks the parameters of one VM and lists the fourteen steps, each marked as built (the module runs it),
+session (the session runs it with the commands above), owner (his step) or waits (an open decision of the owner). The
+parameters: `--vm` a short label, `--backup` the bucket (its token when the name is registered) and the object prefix
+of the backup, `--password` the name of the tenant secret with the encryption password (never the password),
+`--flavor` the target flavor (the deny list of `recipes/DENY.txt` holds) and `--boot bios|uefi` (left out, the
+analysis of phase 1 decides).
+
+`check` is step 1 with the read key, before any create: the VPC `migr-vpc` and its subnet `migr-subnet` by name, no
+peering, no NAT gateway, no EIP into the subnet, only the local route in each route table and no VPC route, the
+group `migr-target-sg` without any rule and the group `migr-helper-sg` with exactly the standing egress rules (TCP 80,
+443 and 53 and UDP 53 to 100.125.0.0/16, TCP 80 to 169.254.169.254/32) and no ingress rule. A list that answers with
+more pages is refused rather than read in part. Each step writes one line: `step 1 isolation: ok in 3 s; ...` or
+`refused: step 1 isolation after 2 s: REASON`.
+
 ### Windows lab machines (WL)
 
 Your own Windows laptop serves as a lab (Hyper-V, an evaluation VM of Windows Server, no customer data). Part 1 is

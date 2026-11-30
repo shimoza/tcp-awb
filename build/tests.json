@@ -33319,8 +33319,113 @@
    "name": "the keyed server fields stand in the tenant doc (tcp-bytg ask 9)",
    "run": ".venv/bin/pytest tests/test_bytg_plain_json.py -k the_keyed_server_fields_stand_in_the_tenant_doc",
    "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-1",
+   "phase": "ask",
+   "name": "an isolated network passes with reads only (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k an_isolated_network_passes_with_reads_only",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-2",
+   "phase": "ask",
+   "name": "a missing vpc is refused with its step (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k a_missing_vpc_is_refused_with_its_step",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-3",
+   "phase": "ask",
+   "name": "a peering of the vpc is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k a_peering_of_the_vpc_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-4",
+   "phase": "ask",
+   "name": "a nat gateway is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k a_nat_gateway_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-5",
+   "phase": "ask",
+   "name": "an eip into the subnet is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k an_eip_into_the_subnet_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-6",
+   "phase": "ask",
+   "name": "a route beside the local one is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k a_route_beside_the_local_one_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-7",
+   "phase": "ask",
+   "name": "a rule in the target group is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k a_rule_in_the_target_group_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-8",
+   "phase": "ask",
+   "name": "open egress on the helper group outside a run is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k open_egress_on_the_helper_group_outside_a_run_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-9",
+   "phase": "ask",
+   "name": "an ingress rule or a missing standing rule on the helper group is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k an_ingress_rule_or_a_missing_standing_rule_on_the_helper_group_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-10",
+   "phase": "ask",
+   "name": "a list with more pages is refused never read as complete (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k a_list_with_more_pages_is_refused_never_read_as_complete",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-11",
+   "phase": "ask",
+   "name": "the service read uses the read key and refuses a failed call (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k the_service_read_uses_the_read_key_and_refuses_a_failed_call",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-12",
+   "phase": "ask",
+   "name": "the parameters of a vm take a bucket token and refuse bad values (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k the_parameters_of_a_vm_take_a_bucket_token_and_refuse_bad_values",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-13",
+   "phase": "ask",
+   "name": "a denied flavor is refused by the repository deny list (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k a_denied_flavor_is_refused_by_the_repository_deny_list",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-14",
+   "phase": "ask",
+   "name": "each step writes a timing line or one refusal line (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k each_step_writes_a_timing_line_or_one_refusal_line",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1130-15",
+   "phase": "ask",
+   "name": "the plan marks what waits on the owner (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k the_plan_marks_what_waits_on_the_owner",
+   "status": "passing"
   }
  ],
- "total_tests": 4760,
+ "total_tests": 4775,
  "checked": "2026-11-22"
 }

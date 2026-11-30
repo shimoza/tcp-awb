@@ -150,6 +150,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 | `awb price pool ecs --flavor F --os Windows --hours 2720 --term R24` | Reserved for many machines; a workbook line with `mode: pool` does the same | [architect guide](docs/architect-guide.md) |
 | `awb pricebook build estimate.txt --lang de` | a price workbook (.xlsx) from a specification, priced live; `awb pricebook diff OLD NEW` compares versions | [architect guide](docs/architect-guide.md) |
 | `awb lab run ecs-boot-ssh --project CODE --tenant NAME` | a live check on a test tenant: raise, check, evidence, always torn down | [tenants](docs/tenants.md) |
+| `awb lab migrate-veeam plan\|check` | one VM from a Veeam backup into a customer tenant: the steps with their parameters, the read-only check of the isolated network | [tenants](docs/tenants.md) |
 | `awb review init`, `claims`, `l0`, `pass` | the review of a deliverable before it leaves | [architect guide](docs/architect-guide.md) |
 | `awb side start NAME --brief FILE` | side work (a report, research) in a headless session of its own | [architect guide](docs/architect-guide.md) |
 | `awb dataset build` | the dataset TCP Facts from the knowledge base | [dataset](docs/dataset.md) |
