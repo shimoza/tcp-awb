@@ -2150,14 +2150,16 @@ raise, check, write the evidence and always tear down; awb lab run start|keep|en
 - `NAME`: the name of the kept bucket (awb lab run status lists them)
 - `--project PROJECT`: default: the code of this folder's project
 
-### `awb lab obs put FILE obs://BUCKET/KEY [--tenant TENANT]`
+### `awb lab obs put FILE obs://BUCKET/KEY [--kit] [--tenant TENANT]`
 - `FILE`
 - `obs://BUCKET/KEY`
+- `--kit`: the kit bucket of a customer tenant (awb tenant kit, the owner's): objects under kit/ or reports/, no lab run needed, nothing deletes them
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (default: the one open run)
 
-### `awb lab obs get obs://BUCKET/KEY FILE [--tenant TENANT]`
+### `awb lab obs get obs://BUCKET/KEY FILE [--kit] [--tenant TENANT]`
 - `obs://BUCKET/KEY`
 - `FILE`
+- `--kit`: the kit bucket of a customer tenant (awb tenant kit, the owner's): objects under kit/ or reports/, no lab run needed, nothing deletes them
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (default: the one open run)
 
 ### `awb lab obs status [JOB]`
@@ -2258,6 +2260,13 @@ take the grant of a bucket back (owner side)
 ### `awb tenant bucket-grants`
 
 every bucket grant with the owner's word (owner side)
+
+### `awb tenant kit [ALIAS] [BUCKET] [--remove]`
+
+the kit bucket of a customer tenant: awb lab obs put|get --kit reaches its kit/ and reports/ without a lab run and nothing deletes them (owner side, your own terminal); without ALIAS every kit bucket
+- `[ALIAS]`
+- `[BUCKET]`: the bucket name or its token <bucket:CUST-XXXX:NAME>
+- `--remove`: the tenant has no kit bucket any more
 
 ### `awb tenant sqlserver ALIAS [--region REGION] [--yes]`
 
