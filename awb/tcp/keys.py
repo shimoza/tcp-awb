@@ -1416,7 +1416,9 @@ class Service:
             try:
                 return (labadmin.serve_call if op == "lab_call" else labadmin.serve_run)(self, req, uid, caller)
             except Refused as err:
-                return {"ok": False, "error": str(err), "refusal": refusal_line(str(err))}
+                line = refusal_line(str(err))
+                return {"ok": False, "error": str(err)} if line == str(err) else \
+                    {"ok": False, "error": str(err), "refusal": line}
             except KeysError as err:
                 return {"ok": False, "error": str(err)}
             except labadmin.LabAdminError as err:
