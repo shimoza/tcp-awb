@@ -183,3 +183,15 @@ def test_an_error_names_its_project_step_and_kind_but_no_message(svc, own, home,
     line = (home.vault / importauto.LOG_NAME).read_text(encoding="utf-8").splitlines()[-1]
     assert "1 error(s); errors: %s fetch OSError" % project.code in line
     assert "secret-file-name" not in line
+
+
+def test_an_ask_project_with_a_bucket_folder_is_left_alone_without_an_error(svc, own, home, project, monkeypatch):
+    """2026-11-30: the ask project tcp-s2z5 had a bucket folder, so every run tried its in/ and counted one error."""
+    from awb import askkind
+
+    own.objects[_base(project) + "in/a.md"] = b"ok\n"
+    monkeypatch.setattr(askkind, "refuses_material", lambda p, code, root=None: True)
+    assert importauto.run(home) == 0
+    line = (home.vault / importauto.LOG_NAME).read_text(encoding="utf-8").splitlines()[-1]
+    assert "0 error(s)" in line and "0 file(s) imported" in line
+    assert _base(project) + "in/a.md" in own.objects

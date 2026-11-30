@@ -99,7 +99,7 @@ def _log(p: config.Paths, line: str) -> None:
 
 def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
     """One run over every active project. Returns 0, or 2 when the bucket could not be read or a project failed."""
-    from awb import bucket, clean, importcmd, intake, obs, projects, register, vault
+    from awb import askkind, bucket, clean, importcmd, intake, obs, projects, register, vault
 
     stamp = (now or datetime.now()).strftime("%Y-%m-%dT%H:%M:%S")
     if config.is_work_user() or vault.in_assistant_session():
@@ -120,6 +120,8 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 skipped += 1
                 continue
             looked += 1
+            if askkind.refuses_material(p, pr.code):
+                continue                                        # an ask project takes no material (tcp-s2z5, 2026-11-30)
             try:
                 if bucket.find_folder(c, pr.code) is None:
                     continue

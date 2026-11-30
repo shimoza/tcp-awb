@@ -33193,8 +33193,15 @@
    "name": "import --auto: an error names its project, step and error class in the log line, never the message",
    "run": ".venv/bin/pytest tests/test_import_auto.py -k names_its_project",
    "status": "passing"
+  },
+  {
+   "id": "AUTO-1130-2",
+   "phase": "ask",
+   "name": "import --auto: an ask project with a bucket folder is left alone, no error",
+   "run": ".venv/bin/pytest tests/test_import_auto.py -k ask_project",
+   "status": "passing"
   }
  ],
- "total_tests": 4742,
+ "total_tests": 4743,
  "checked": "2026-11-22"
 }

@@ -5,7 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 49, 2026-11-30 to 2026-12-06 (in progress)
 ### Fixed
-- `awb import --auto` (`awb/importauto.py`) names each error of a run as `CODE step ErrorClass` at the end of its log line (fetch, import or drop); the message stays out because a bucket error can carry a file name. 620 runs a day had ended with "1 error(s)" and no project.
+- `awb import --auto` (`awb/importauto.py`) names each error of a run as `CODE step ErrorClass` at the end of its log line (fetch, import or drop); the message stays out because a bucket error can carry a file name. 620 runs a day had ended with "1 error(s)" and no project. The error was the ask project tcp-s2z5, which has a bucket folder but takes no material: the run now leaves an ask project alone.
 
 ## Week 48, 2026-11-23 to 2026-11-29
 ### Added
