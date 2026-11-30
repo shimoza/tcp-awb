@@ -676,6 +676,21 @@ def auth(svc, alias: str, cred: dict, region: str):
     return _KeyAuth(svc, alias, cred, region) if "ak" in cred else _Auth(svc, alias, cred, region)
 
 
+def run_hidden(tenant: dict, customer: bool) -> list[str]:
+    """The values masked in every answer of a run beside its login: the keys of the fill roles (the sqlserver key,
+    the helper key of a customer tenant) and, on a customer tenant, its secrets, which its keyed helper may carry in
+    user data (the owner's word of 2026-11-30)."""
+    from awb.tcp import keys
+
+    out: list[str] = []
+    for role in keys.FILL_ROLES:
+        held = (tenant.get("roles") or {}).get(role) or {}
+        out += [v for v in (held.get("ak"), held.get("sk")) if isinstance(v, str)]
+    if customer:
+        out += [v for v in (tenant.get("secrets") or {}).values() if isinstance(v, str) and v]
+    return out
+
+
 def masks(cred: dict) -> tuple[dict, list[str]]:
     """(login, values) that shorten_answer takes out of an answer: the login of a run, or the AK and SK of a write
     key as [secret]."""
@@ -1283,7 +1298,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         script = keys.keyed_script(body)
         body, with_key = keys.with_user_data(body, method, service, path, pair, project=project, region=region,
                                              fill_pairs=tenant.get("roles"), alias=alias,
-                                             fill_role=keys.HELPER_ROLE if customer else None)
+                                             fill_role=keys.HELPER_ROLE if customer else None,
+                                             text_secrets=tenant.get("secrets") if customer else None)
         if with_key:
             keys.keyed_name_check(body)
             if customer and not (tenant.get("roles") or {}).get(keys.HELPER_ROLE):
@@ -1293,7 +1309,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
             if req.get("keep") is not None:
                 # S5: a server with the tenant key never stays past the end of its run
                 raise _refused(KEYED_KEEP_LINE)
-        body = keys.fill(body, tenant.get("secrets", {}), drawn=drawn)
+        # a secret of a customer tenant fills only the user_data_text of its keyed helper (above), no other field
+        body = keys.fill(body, {} if customer else tenant.get("secrets", {}), drawn=drawn)
     signer = auth(svc, alias, login, region)
 
     def read(where, rpath, rquery):
@@ -1411,10 +1428,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     # S2: the lab pair (and the sqlserver key) of the tenant are masked in every answer of the run, not only in that
     # of the keyed create
     hidden = hidden + ([pair["ak"], pair["sk"]] if pair and "ak" in pair and "sk" in pair else [])
-    for role in keys.FILL_ROLES:
-        # the sqlserver key and the helper key of a customer tenant, masked like the lab pair
-        held = (tenant.get("roles") or {}).get(role) or {}
-        hidden = hidden + [v for v in (held.get("ak"), held.get("sk")) if isinstance(v, str)]
+    hidden = hidden + run_hidden(tenant, customer)
     return shorten_answer(answer, shown, svc.lab.values() + [v for c in creds for v in c] + tokens, drawn + hidden)
 
 
@@ -1590,7 +1604,7 @@ def _drop(svc, req: dict, uid: int, caller) -> dict:
               "failed": [{"label": c["label"], "name": c.get("name"), "error": c.get("error")}
                          for c in row["deletes"] if c.get("state") != "removed"]}
     shown, hidden = masks(login)
-    return shorten_answer(answer, shown, svc.lab.values(), hidden)
+    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))
 
 
 def _kept_rows(rows: list[dict]) -> list[dict]:
@@ -1695,4 +1709,4 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                  for k in kept_now],
               "calls": done["calls"]}
     shown, hidden = masks(login)
-    return shorten_answer(answer, shown, svc.lab.values(), hidden)
+    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))

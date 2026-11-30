@@ -232,7 +232,7 @@ the password store (`pass`), one folder per tenant alias:
 |---|---|---|
 | `awb/tenant/<alias>/ak`, `sk` | the read key, best an IAM user with a read-only role | GET and HEAD |
 | `awb/tenant/<alias>/lab/ak`, `lab/sk` | the lab key | every method; a write needs the code of an active project |
-| `awb/tenant/<alias>/secret/<name>` | a login or a password | fills a password field of a request, never shown |
+| `awb/tenant/<alias>/secret/<name>` | a login or a password | fills a password field of a request, never shown; on a customer tenant only the `user_data_text` of its keyed helper, only in write mode |
 | `awb/tenant/<alias>/write/ak`, `write/sk` (or `write/login/...`) | the write credential of a customer tenant; without it write mode uses `ak`, `sk` or `login/...` above | every method, only in write mode (`awb tenant mode`) |
 | `awb/tenant/<alias>/helper/ak`, `helper/sk` | the helper key of a customer tenant: a separate IAM user of the customer with OBS read and write on named buckets | signs no call; only filled into the user data of a keyed server of a lab run, only in write mode |
 
@@ -391,6 +391,15 @@ public IP or data volume at create; attach a volume afterwards), a public image,
 `keep` and the masking above. Any other reference in the text is refused. Without a helper key, on `awb cloud call`
 and on a test tenant the two names in a text stay refused: a test tenant gets the key only in a script of the service.
 A text without the two names goes out unfilled as before.
+
+The same text may also name a secret of that customer tenant as `{{secret:NAME}}` (pass
+`awb/tenant/cust-1/secret/NAME`, for example the encryption password of a backup the helper restores; the owner's word
+of 2026-11-30). The service fills it there and nowhere else: a secret of a customer tenant fills no password field of
+any request. A name the tenant does not hold is refused, and so is a value with a line break. The key service holds
+the secrets of a customer tenant only while the tenant is in write mode. Every secret of the tenant is masked, plain,
+in base64 and in JSON form, in every answer of every call of the run (the console output of the helper and the end of
+the run included), so the run log the client writes from those answers never holds it either. A test tenant keeps the
+rule above: a secret fills a password field only, never user data.
 
 The owner creates the helper user in the customer tenant himself, in the IAM console of the customer's account:
 

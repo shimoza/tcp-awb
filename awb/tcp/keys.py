@@ -231,6 +231,8 @@ _JOB_ID_RE = re.compile(r"^[0-9a-f]{32}\Z")
 _SERVER_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 _SERVER_CREATE_RE = re.compile(r"^/v1(?:\.1)?/[^/]+/cloudservers\Z")
 _TENANT_KEY_REF_RE = re.compile(r"\{\{secret:(obs-ak|obs-sk)\}\}")
+_TEXT_SECRET_RE = re.compile(r"\{\{secret:([a-z0-9][a-z0-9_.-]{0,40})\}\}")
+"""A secret of a customer tenant in the user_data_text of its keyed helper (the owner's word of 2026-11-30)."""
 _USER_DATA_KEY_RE = re.compile(r"[^a-z0-9]")
 _USER_DATA_PAIR_RE = re.compile(r'(?i)("[A-Za-z0-9_.:-]*user[_-]?data"\s*:\s*)("(?:[^"\\]|\\.)*"?|null)')
 RANDOM_PASSWORD = "{{random:password}}"
@@ -559,7 +561,7 @@ def keyed_name_check(body) -> None:
 
 def with_user_data(body, method: str, service: str, path: str, pair: dict | None, *, project: str | None = None,
                    region: str | None = None, endpoint: str | None = None, fill_pairs: dict | None = None,
-                   alias: str | None = None, fill_role: str | None = None):
+                   alias: str | None = None, fill_role: str | None = None, text_secrets: dict | None = None):
     """(body, filled): a server create body whose `server.user_data_script` names a script of the service and its
     parameters gets that script, rendered here (script_text) with `{{secret:obs-ak}}` and `{{secret:obs-sk}}` filled
     with the two keys of the call, base64-encoded as `server.user_data`; `filled` is true then. A
@@ -588,6 +590,13 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
         if not isinstance(text, str):
             raise Refused("user_data_text is a text")
         rest = _TENANT_KEY_REF_RE.sub("", text)
+        named = _TEXT_SECRET_RE.findall(rest) if fill_role is not None else []
+        if any(n not in (text_secrets or {}) for n in named):
+            # the owner's word of 2026-11-30 (tcp-bytg ask 6): a secret of the customer tenant by its name only
+            raise Refused("refused: user_data_text takes no reference to a secret the tenant does not hold: the "
+                          "owner puts it into pass as awb/tenant/%s/secret/NAME and runs awb keys unlock"
+                          % (alias or "ALIAS"))
+        rest = _TEXT_SECRET_RE.sub("", rest) if named else rest
         keyed_text = rest != text
         if "{{secret" in rest or "{{random" in text or (keyed_text and fill_role is None):
             # a test tenant keeps the rule of findings F1 and F2: the key goes only into a script of the service
@@ -622,6 +631,12 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
             # break it and print the line with the key
             raise Refused("the key of the call is not of the plain form a script takes")
         filled = _TENANT_KEY_REF_RE.sub(lambda m: given[m.group(1)], text)
+        if field == USER_DATA_TEXT and fill_role is not None:
+            values = {n: (text_secrets or {}).get(n) for n in set(_TEXT_SECRET_RE.findall(filled))}
+            if not all(isinstance(v, str) and v and not set(v) & set("\r\n\0") for v in values.values()):
+                # a line break would split the line of the script that takes it
+                raise Refused("a secret of the tenant goes into user_data_text only as one line of text")
+            filled = _TEXT_SECRET_RE.sub(lambda m: values[m.group(1)], filled)
     out = {k: v for k, v in server.items() if k != field}
     out["user_data"] = base64.b64encode(filled.encode("utf-8")).decode("ascii")
     return dict(body, server=out), keyed
@@ -2570,7 +2585,9 @@ def _without_writes(tenants: dict, settings: dict) -> dict:
                     else tuple(ROLES))
             t = {k: v for k, v in t.items() if k != "write_login" or alias in writing}
             t["roles"] = {r: v for r, v in (t.get("roles") or {}).items() if r in keep}
-            if alias in held:
+            if alias in held and alias not in writing:
+                # a customer tenant in write mode keeps its secrets: they fill only the user_data_text of a keyed
+                # helper of a lab run (the owner's word of 2026-11-30, tcp-bytg ask 6)
                 t["secrets"] = {}
         out[alias] = t
     return labadmin.only_allowed(out, settings, held)
