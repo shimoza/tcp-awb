@@ -33284,8 +33284,43 @@
    "name": "a 404 without a delete still holds back the writes (tcp-bytg ask 8)",
    "run": ".venv/bin/pytest tests/test_keyed_deleted_helper.py -k a_404_without_a_delete_still_holds_back_the_writes",
    "status": "passing"
+  },
+  {
+   "id": "MVJSON-1130-1",
+   "phase": "ask",
+   "name": "json flag writes the answer alone and no tag note (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_bytg_plain_json.py -k json_flag_writes_the_answer_alone_and_no_tag_note",
+   "status": "passing"
+  },
+  {
+   "id": "MVJSON-1130-2",
+   "phase": "ask",
+   "name": "without the flag the tag note stays (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_bytg_plain_json.py -k without_the_flag_the_tag_note_stays",
+   "status": "passing"
+  },
+  {
+   "id": "MVJSON-1130-3",
+   "phase": "ask",
+   "name": "json flag keeps an error status and its exit code (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_bytg_plain_json.py -k json_flag_keeps_an_error_status_and_its_exit_code",
+   "status": "passing"
+  },
+  {
+   "id": "MVJSON-1130-4",
+   "phase": "ask",
+   "name": "json flag writes a text answer as a json string (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_bytg_plain_json.py -k json_flag_writes_a_text_answer_as_a_json_string",
+   "status": "passing"
+  },
+  {
+   "id": "MVJSON-1130-5",
+   "phase": "ask",
+   "name": "the keyed server fields stand in the tenant doc (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_bytg_plain_json.py -k the_keyed_server_fields_stand_in_the_tenant_doc",
+   "status": "passing"
   }
  ],
- "total_tests": 4755,
+ "total_tests": 4760,
  "checked": "2026-11-22"
 }

@@ -392,6 +392,25 @@ public IP or data volume at create; attach a volume afterwards), a public image,
 and on a test tenant the two names in a text stay refused: a test tenant gets the key only in a script of the service.
 A text without the two names goes out unfilled as before.
 
+The body of a keyed server create (one with `user_data_script` or `user_data_text`) may carry these fields of
+`server` and no other (`KEYED_SERVER_FIELDS` in `awb/tcp/keys.py`); any other field is refused with one line that
+lists the allowed ones:
+
+<!-- keyed-server-fields -->
+- `name` (required, a text: the service follows the server by it), `imageRef` (a public image), `flavorRef`,
+  `vpcid`, `availability_zone`
+- `nics`: a list of rows with `subnet_id` and optionally `ip_address`
+- `security_groups`: a list of rows with `id`
+- `root_volume`: `volumetype` and `size`
+- `adminPass`: only `{{random:password}}`, the drawn password nobody knows
+- `count`: only 1
+- `server_tags` and `tags` (the service sets the neutral tags of a customer tenant itself)
+- the user data itself: `user_data_script` or `user_data_text`
+<!-- /keyed-server-fields -->
+
+So no `key_name`, `metadata`, `personality`, `publicip`, `data_volumes` or `extendparam` at create. A data volume
+is created on its own and attached after the server is ACTIVE (`POST /v1/{project_id}/cloudservers/ID/attachvolume`).
+
 The same text may also name a secret of that customer tenant as `{{secret:NAME}}` (pass
 `awb/tenant/cust-1/secret/NAME`, for example the encryption password of a backup the helper restores; the owner's word
 of 2026-11-30). The service fills it there and nowhere else: a secret of a customer tenant fills no password field of
