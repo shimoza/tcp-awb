@@ -29,3 +29,12 @@ def test_a_failed_session_with_nothing_says_so(proj):
     p["exit"].write_text("1")
     lines = side.status_lines(proj)
     assert lines[1] == "  reason: the client gave no reason (no answer and an empty error file)"
+
+
+def test_a_stopped_session_says_stopped_not_no_reason(proj):
+    """tcp-bytg 2026-11-30-13: a side session ended by awb side stop reads stopped in its reason line."""
+    p = _record(proj)
+    p["exit"].write_text("143\n")
+    lines = side.status_lines(proj)
+    assert " failed " in lines[0]
+    assert lines[1].startswith("  reason: stopped (awb side stop")

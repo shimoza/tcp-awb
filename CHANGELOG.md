@@ -13,6 +13,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 ### Fixed
 - `awb import --auto` (`awb/importauto.py`) names each error of a run as `CODE step ErrorClass` at the end of its log line (fetch, import or drop); the message stays out because a bucket error can carry a file name. 620 runs a day had ended with "1 error(s)" and no project. The error was the ask project tcp-s2z5, which has a bucket folder but takes no material: the run now leaves an ask project alone.
 - A keyed server deleted inside a lab run before its system disk was read held back every write of the run as "not identified yet" until a lease dropped it (`awb/tcp/keys.py`, tcp-bytg ask 2026-11-30-tcp-bytg-8, 4 minutes of refused writes). A delete of a noted server (batch delete or DELETE) marks its record; a 404 after that delete or a DELETED answer drops it, so only the live keyed server stays guarded. A 404 with no delete before it still holds the writes back.
+- The pre-tool guard lets a session Read its own tool-results folder (`awb/toolguard.py`, tcp-bytg asks 2026-11-30-tcp-bytg-11 and -16): the client keeps a hook note or a command output over its inline limit there, next to the transcript, so a session saw only the first 2 KB of its hook notes. Only Read, only the folder of the session's own transcript, by its real path; the rest of the client's folder stays refused.
+- `awb side status` names a side session ended by `awb side stop` or a TERM or KILL signal as stopped in its reason line, not "the client gave no reason" (`awb/side.py`, tcp-bytg ask 2026-11-30-tcp-bytg-13).
 
 ## Week 48, 2026-11-23 to 2026-11-29
 ### Added

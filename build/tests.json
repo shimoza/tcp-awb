@@ -33284,8 +33284,43 @@
    "name": "a 404 without a delete still holds back the writes (tcp-bytg ask 8)",
    "run": ".venv/bin/pytest tests/test_keyed_deleted_helper.py -k a_404_without_a_delete_still_holds_back_the_writes",
    "status": "passing"
+  },
+  {
+   "id": "GUARD-1130-1",
+   "phase": "ask",
+   "name": "a read of the own tool-results passes (tcp-bytg)",
+   "run": ".venv/bin/pytest tests/test_guard_tool_results.py -k own_tool_results",
+   "status": "passing"
+  },
+  {
+   "id": "GUARD-1130-2",
+   "phase": "ask",
+   "name": "the rest of the client folder stays refused (tcp-bytg)",
+   "run": ".venv/bin/pytest tests/test_guard_tool_results.py -k client_folder_stays",
+   "status": "passing"
+  },
+  {
+   "id": "GUARD-1130-3",
+   "phase": "ask",
+   "name": "a link out of the tool-results stays refused (tcp-bytg)",
+   "run": ".venv/bin/pytest tests/test_guard_tool_results.py -k link_out",
+   "status": "passing"
+  },
+  {
+   "id": "GUARD-1130-4",
+   "phase": "ask",
+   "name": "other tools and a foreign transcript get nothing (tcp-bytg)",
+   "run": ".venv/bin/pytest tests/test_guard_tool_results.py -k foreign_transcript",
+   "status": "passing"
+  },
+  {
+   "id": "SIDE-1130-1",
+   "phase": "ask",
+   "name": "a stopped side session says stopped not no reason (tcp-bytg)",
+   "run": ".venv/bin/pytest tests/test_side_failure_reason.py -k stopped_session",
+   "status": "passing"
   }
  ],
- "total_tests": 4755,
+ "total_tests": 4760,
  "checked": "2026-11-22"
 }

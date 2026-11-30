@@ -1246,6 +1246,30 @@ def _ask_text_class(tool: str, tool_input: dict, own: Path, p: config.Paths, hom
     return None
 
 
+def _own_tool_result(data: dict, tool_input: dict, home: Path) -> bool:
+    """tcp-bytg 2026-11-30-11 and -16: the client keeps a hook note or a command output over its inline limit in the
+    tool-results folder of the session (<home>/.claude/projects/<folder>/<session>/tool-results/), next to the
+    transcript. A Read of a file there passes: it is what the session was already given. Only that folder of this
+    session's own transcript, by its real path, and only for Read."""
+    raw, target = data.get("transcript_path"), tool_input.get("file_path")
+    if not (isinstance(raw, str) and raw.endswith(".jsonl") and isinstance(target, str) and target):
+        return False
+    try:
+        projects = _realpath(home / ".claude" / "projects")
+        transcript = Path(os.path.normpath(raw))
+        if transcript.parent.parent != Path(os.path.normpath(str(home / ".claude" / "projects"))):
+            return False
+        folder = _realpath(transcript.with_suffix("") / "tool-results")
+        if not _inside(folder, projects):
+            return False
+        literal = Path(os.path.normpath(target))
+        real = _realpath(literal)
+        return all(t != folder and _inside(t, folder) for t in (literal, real)) and \
+            _inside(literal, Path(os.path.normpath(str(transcript.with_suffix("") / "tool-results"))))
+    except (OSError, ValueError):
+        return False
+
+
 def guard(data: dict, p: config.Paths | None = None, home: Path | None = None,
           sealed: bool | None = None, ask: bool | None = None) -> str | None:
     """The class of the place a tool call reaches outside its project, or None when it may run. Fails closed:
@@ -1272,6 +1296,8 @@ def guard(data: dict, p: config.Paths | None = None, home: Path | None = None,
             if not (_sealed() if sealed is None else sealed):
                 return None             # the plugin on an architect's own machine: Workflow was never denied there
             return _workflow_class(tool_input, home)
+        if tool == "Read" and _own_tool_result(data, tool_input, home):
+            return None
         unreadable = False
         try:
             checks = list(dict.fromkeys(_tool_paths(tool, tool_input, cwd, home)))

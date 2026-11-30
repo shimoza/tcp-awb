@@ -520,7 +520,14 @@ def status_lines(cwd: Path | None = None) -> list[str]:
 
 def _failure_reason(root: Path, p: dict[str, Path]) -> str:
     """Why a side session failed, in one line: the client prints its error into the JSON answer, not to standard
-    error (tcp-s2z5 2026-11-25), so the first line of its error text, then of the error file, else a plain line."""
+    error (tcp-s2z5 2026-11-25), so the first line of its error text, then of the error file, else a plain line.
+    A session ended by awb side stop or a TERM or KILL signal says so (tcp-bytg 2026-11-30-13)."""
+    try:
+        rc = _read(root, p["exit"], 32).strip() if os.path.lexists(p["exit"]) else ""
+    except (OSError, ValueError, SideError):
+        rc = ""
+    if rc in ("143", "-15", "137", "-9"):
+        return "stopped (awb side stop or a TERM or KILL signal), not an error of the client"
     for key in ("out", "err"):
         try:
             text = _read(root, p[key], MAX_RESULT) if os.path.lexists(p[key]) else ""
