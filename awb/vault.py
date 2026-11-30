@@ -11,7 +11,8 @@ answer per request:
     admin socket  <vault>/admin.sock, mode 600, peer uid must be the daemon's own uid
                   ping, unlock, lock, status, register_load, register_save, seal_file, open_file, reload
     check socket  /run/awb/check.sock, mode 660, the group of the daemon process
-                  ping, check, pin, revision (an opaque register mark, so a caller keeps verdicts per mark)
+                  ping, check, pin, revision (an opaque register mark, so a caller keeps verdicts per mark),
+                  handles (start, length and token of each registered bucket name, awb/handles.py)
 
 `reload` (T2, `awb vault reload`, what `awb deploy` runs after a code update) hands the daemon to a new process of
 the installed code without a lock: the daemon starts `awb vault serve --takeover FD` itself, passes it the two
@@ -489,6 +490,8 @@ class Daemon:
         self._plain: tuple | None = None
         self._encrypted_seen = False
         self._encrypted_revision: tuple | None = None
+        self._handles: tuple | None = None
+        """(revision of the handles file, Table): the bucket handles of awb/handles.py, read again when it changes"""
         self._revision_key = secrets.token_bytes(32)
         """Keys the register revision of `_op_revision`: a new daemon (a deploy, a reload) gives every revision anew."""
         self._rate: dict[int, deque] = {}
@@ -816,6 +819,7 @@ class Daemon:
         self._entries = None
         self._matcher = None
         self._plain = None
+        self._handles = None
 
     def state(self) -> str:
         with self._lock:
@@ -984,6 +988,45 @@ class Daemon:
                 except OSError:
                     pass
         return {"ok": True, "hits": [{"start": h["start"], "length": h["length"], "cls": h["cls"]} for h in hits]}
+
+    def _handle_table(self):
+        """The bucket handles (awb/handles.py): the sealed file while unlocked, the plain file of a plain vault, none
+        while locked. Kept in memory per revision of the file."""
+        from awb import handles
+
+        sealed, plain = self.p.vault / handles.SEALED, self.p.vault / handles.FILE
+        with self._lock:
+            state = self._state()
+            if state == "locked":
+                return handles.Table()
+            path = sealed if _is_regular(sealed) else plain
+            try:
+                st = os.stat(path, follow_symlinks=False)
+            except FileNotFoundError:
+                return handles.Table()
+            key = (str(path), _revision(st))
+            if self._handles is not None and self._handles[0] == key:
+                return self._handles[1]
+            data = _read_file(path)
+            if path == sealed:
+                if self._passphrase is None:
+                    return handles.Table()
+                data = decrypt_bytes(data, self._passphrase, self.homedir)
+            try:
+                table = handles.Table(handles.parse(data.decode("utf-8")))
+            except (handles.HandleError, UnicodeDecodeError):
+                raise _Refused("invalid", "the handles file is not valid") from None
+            self._handles = (key, table)
+            return table
+
+    def _op_handles(self, req: dict, uid: int) -> dict:
+        """The bucket handles in a text (awb/handles.py, the owner's word of 2026-11-30): start, length and token of
+        every registered bucket name, never a form. A token names a customer code; that is what a session writes."""
+        text = req.get("text")
+        if not isinstance(text, str) or len(text) > MAX_CHECK_CHARS:
+            return _error("bad request")
+        table = self._handle_table()
+        return {"ok": True, "spans": [{"start": a, "length": n, "token": t} for a, n, t in table.spans(text)]}
 
     def _op_pin(self, req: dict, uid: int) -> dict:
         """K16: pin the shared fingerprint of a closed project. The daemon reads and hashes the file itself and never
@@ -1202,7 +1245,8 @@ class Daemon:
             if not self.handed_over.is_set():
                 self.handing_over.clear()
 
-    _CHECK_OPS = {"ping": _op_ping, "check": _op_check, "pin": _op_pin, "revision": _op_revision}
+    _CHECK_OPS = {"ping": _op_ping, "check": _op_check, "pin": _op_pin, "revision": _op_revision,
+                  "handles": _op_handles}
     _ADMIN_OPS = {"ping": _op_ping_admin, "unlock": _op_unlock, "lock": _op_lock, "status": _op_status,
                   "register_load": _op_register_load, "register_save": _op_register_save,
                   "seal_file": _op_seal_file, "open_file": _op_open_file, "reload": _op_reload}

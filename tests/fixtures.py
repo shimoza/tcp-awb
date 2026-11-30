@@ -35,6 +35,11 @@ PLACE_CODE = CUSTOMER_CODE + "-SITE-1"
 FILE_NUMBER = "26-0999"
 TENDER_ID = "VG-2026-0457"
 
+# a bucket of the customer whose name carries a registered form, registered as a handle (awb/handles.py)
+BUCKET_FORM = "zyxwo-backup-eu-de"
+BUCKET_HANDLE_NAME = "backup"
+BUCKET_TOKEN = "<bucket:%s:%s>" % (CUSTOMER_CODE, BUCKET_HANDLE_NAME)
+
 # a control name that is NOT registered and must never be replaced
 CONTROL_UNREGISTERED = "Musterhausen"
 

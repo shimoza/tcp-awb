@@ -58,7 +58,9 @@ flowchart LR
   A tool guard keeps a session inside its project and an egress filter refuses every host outside a short list.
   Inside a project the checks read no content: the checks stay at the entry and at the exit.
 - **Key service.** The keys of the test tenants stay in the memory of a separate service. A session sends a call
-  and gets it signed; it never holds a key.
+  and gets it signed; it never holds a key. A customer bucket whose own name carries a registered name is registered
+  once by the owner (`awb register bucket`) and written everywhere as a token such as `<bucket:CUST-XXXX:backup>`:
+  the service fills the real name into a call of that customer's project and writes the token in its answers.
 - **Exit check.** A deliverable is reviewed (claims, evidence, house style) before it leaves. The commit gate
   (`awb gate`) refuses registered names, secrets, home paths and a local blocklist at the push of a public repository.
 - **Build queue.** The Workbench builds itself: a task runs as a separate build user in a sandbox, the whole test

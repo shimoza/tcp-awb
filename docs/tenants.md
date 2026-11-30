@@ -357,6 +357,19 @@ made this way may still be there: the service notes each such create and asks th
 gone (404 or `DELETED`). The answer comes back with every key and secret of the tenant taken out, also in base64 and JSON form. Every call is
 logged on the owner's side without its path or body.
 
+### A customer bucket by its token
+
+A customer bucket may carry the customer's name in its own name (a backup bucket of tcp-bytg on its customer tenant).
+Such a name is a registered name everywhere: a paste with it is refused and a session may not write it. Since the
+owner's word of 2026-11-30 the owner registers it once, in his own terminal, with the real name on standard input:
+`awb register bucket CUST-XXXX backup -`. The token `<bucket:CUST-XXXX:backup>` stands for it from then on. A session
+writes the token in a path, a query or a body of `awb cloud call`, of a lab call or lab run and of `awb lab obs put`,
+`get` or `link`; the key service fills the real name when the project of the call belongs to that customer and refuses
+the token for every other project (it never reaches the platform). Every answer of the service and every line it writes
+into a run log (`notes/lab-runs/*.log`) carries the token, never the name. The real name lives in the vault
+(`handles.tsv`) and in the memory of the vault daemon and the key service; the service reads it again at most once a
+minute, so a new handle works within a minute.
+
 ### The helper key of a customer tenant
 
 A helper server on a customer tenant (for example one that reads the customer's backup bucket in an isolated subnet)

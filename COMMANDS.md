@@ -74,6 +74,7 @@ session of the project.
 | `awb register keep --list` | the kept phrases (vault side only) |
 | `awb register keep --from tcp-xxxx --token "name 2" [--token ...] [--file F-XXXX]` | a public term the wipe took for a name, kept by the token the session sees: the value behind each wipe token (`[name N]`, `[person N]`, `[company N]`, `[place N]`) of the project's newest import run (or the run that took file F-XXXX) is read from its private report and goes on the keep list, never typed and never shown; then `awb import tcp-xxxx --redo` writes the copy with the term, and every later intake of any customer leaves it. A register code or a data code (URL-, MAIL-) is never kept this way; a token not in the report is named and the exit is 1 |
 | `awb register add CUST-XXXX CUST "full company name" "short name" ...` | register one or more written forms of a code in one call (one bad form and nothing is added); add every short form too. `-` alone reads the forms from standard input, one per line; `awb import` asks for the forms of a new customer itself |
+| `echo BUCKET \| awb register bucket CUST-XXXX backup -` | a customer bucket whose name carries a registered name gets a fixed token, `<bucket:CUST-XXXX:backup>`: the bucket name comes on standard input (never as an argument) and is kept in the vault only (`handles.tsv`, sealed once the vault is encrypted). From then on `awb paste` writes the token in place of the name and lets the text through, the prompt hook gives the session the token, the key service fills the real name into a call, lab call, lab run or lab obs request of a project of that customer (and refuses it for any other) and writes the token in its answers and run log lines; `awb check` and the commit gate read the token as clean. `awb register list` names the tokens, never a bucket name; `--drop` takes a handle out. Your own terminal only |
 | `awb register find words of a form` | the code and the kind of the entry whose form is these words, exact after the folding of the matcher (case, umlauts, whitespace), or `no code`; owner's own terminal only: refused with one fixed line in a pipe, as the work user and inside an assistant session, as `awb vault show` is. It never prints a form, a near miss or a count |
 | `awb register new CUST` or `PART` | print a fresh code; `PERS`, `ORG` and `SITE` codes come from `--review` only |
 | `awb register list` | codes, kinds and counts of forms, no names |
@@ -950,6 +951,14 @@ print a fresh code: CUST or PART (PERS, ORG, SITE only through --review)
 
 codes, kinds and counts of forms
 - `--forms`: also print the written forms (vault side only)
+
+### `awb register bucket CODE NAME [-] [--drop]`
+
+register a bucket whose name carries a registered name as the token <bucket:CODE:NAME> (owner's terminal: the bucket name on standard input)
+- `CODE`: the customer code (CUST-XXXX)
+- `NAME`: the name of the token: lower case letters, digits and hyphens (backup)
+- `[-]`: - to read the bucket name from standard input
+- `--drop`: drop the handle again
 
 ### `awb register retire CODE`
 
