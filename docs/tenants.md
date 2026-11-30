@@ -234,7 +234,7 @@ the password store (`pass`), one folder per tenant alias:
 | `awb/tenant/<alias>/lab/ak`, `lab/sk` | the lab key | every method; a write needs the code of an active project |
 | `awb/tenant/<alias>/secret/<name>` | a login or a password | fills a password field of a request, never shown |
 | `awb/tenant/<alias>/write/ak`, `write/sk` (or `write/login/...`) | the write credential of a customer tenant; without it write mode uses `ak`, `sk` or `login/...` above | every method, only in write mode (`awb tenant mode`) |
-| `awb/tenant/<alias>/helper/ak`, `helper/sk` | the helper key of a customer tenant: a separate IAM user of the customer with OBS read on named buckets | signs no call; only filled into the user data of a keyed server of a lab run, only in write mode |
+| `awb/tenant/<alias>/helper/ak`, `helper/sk` | the helper key of a customer tenant: a separate IAM user of the customer with OBS read and write on named buckets | signs no call; only filled into the user data of a keyed server of a lab run, only in write mode |
 
 The lab key signs a write (POST, PUT, PATCH, DELETE) only when the `lab_writes = METHOD service path[,...]` line in
 `keys.conf` names it: method, service and path are one triple, a `{name}` segment stands for exactly one segment
@@ -373,7 +373,7 @@ mode; `awb cloud tenants` lists the role `helper`, never a value.
 The owner creates the helper user in the customer tenant himself, in the IAM console of the customer's account:
 
 1. A user group (for example `awb-helper`) with one custom policy, scope global services (OBS is a global service in
-   IAM). The policy names the buckets the helper reads and nothing else:
+   IAM). The policy gives read and write (with multipart upload) on the buckets the helper uses and nothing else:
 
    ```json
    {
@@ -381,12 +381,14 @@ The owner creates the helper user in the customer tenant himself, in the IAM con
      "Statement": [
        {
          "Effect": "Allow",
-         "Action": ["obs:bucket:HeadBucket", "obs:bucket:ListBucket"],
+         "Action": ["obs:bucket:HeadBucket", "obs:bucket:ListBucket",
+                    "obs:bucket:ListBucketMultipartUploads"],
          "Resource": ["obs:*:*:bucket:BUCKET-A", "obs:*:*:bucket:BUCKET-B"]
        },
        {
          "Effect": "Allow",
-         "Action": ["obs:object:GetObject"],
+         "Action": ["obs:object:GetObject", "obs:object:PutObject", "obs:object:DeleteObject",
+                    "obs:object:AbortMultipartUpload", "obs:object:ListMultipartUploadParts"],
          "Resource": ["obs:*:*:object:BUCKET-A/*", "obs:*:*:object:BUCKET-B/*"]
        }
      ]
@@ -401,7 +403,9 @@ pass insert awb/tenant/cust-1/helper/ak       # and helper/sk, the secret key
 awb keys unlock
 ```
 
-The helper key is read only: a script that writes to OBS fails with it, which is the point. To take it back, delete
+The helper key reaches only the buckets its policy names; the write key of the customer never leaves the key service.
+The role is just a pair: the key service does not check what the IAM user may do, so the owner may register another
+key of the tenant under it (pass entries as above). To take it back, delete
 the access key in the customer's IAM, `pass rm -r awb/tenant/cust-1/helper` and `awb keys unlock`.
 
 `awb tenant snapshot` records what runs on each tenant every day, so that `awb tenant at test-1 2026-09-30` tells

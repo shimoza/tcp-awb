@@ -112,8 +112,8 @@ ROLES = {"read": ("GET", "HEAD"), "lab": ("GET", "HEAD", "POST", "PUT", "PATCH",
 FILL_ROLES = ("sqlserver", "helper")
 """Roles of the key store no call is signed with: their key is only filled into a script of the service (the
 `sqlserver` key of awb/tcp/sqlbackup.py, made by `awb tenant sqlserver`; the `helper` key of a customer tenant, a
-narrow IAM user of the customer with OBS read on named buckets, put into pass by the owner, the owner's word of
-2026-11-30)."""
+narrow IAM user of the customer with OBS read and write on named buckets, or any pair the owner registers under
+that role, put into pass by the owner, the owner's word of 2026-11-30)."""
 HELPER_ROLE = "helper"
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 NO_WRITE_SERVICES = frozenset({"iam"})
@@ -211,8 +211,8 @@ KEYED_UNKNOWN_LINE = ("refused: a server of %s that carries the tenant key in it
 KEYED_BUCKET_TENANT_LINE = ("refused: %s holds the exchange buckets (bucket_tenant): no server gets its key in user "
                             "data (a disk reader or a SQL backup test runs on another test tenant)")
 KEYED_CUSTOMER_LINE = ("refused: a server with the tenant key in its user data runs on a test tenant only, not on "
-                       "%s, unless the tenant holds a helper key: the owner creates an IAM user with OBS read on the "
-                       "named buckets in the customer tenant, puts its key into pass as awb/tenant/%s/helper/ak and "
+                       "%s, unless the tenant holds a helper key: the owner creates an IAM user with OBS read and "
+                       "write on the named buckets in the customer tenant, puts its key into pass as awb/tenant/%s/helper/ak and "
                        "helper/sk and runs awb keys unlock (docs/tenants.md, the helper key of a customer tenant); "
                        "the server then gets that key, never the write key")
 """The owner's word of 2026-11-30: a keyed server on a customer tenant gets the helper key or nothing."""
