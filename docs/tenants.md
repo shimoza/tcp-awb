@@ -469,6 +469,12 @@ project of a resource there is the one project the tenant is granted to and the 
 and the sweep give a resource with `purpose=migration` to that project. A test tenant keeps `awb-project` and
 `awb-expiry` and its names as before.
 
+To move the objects of such an old bucket to a neutral one in a lab run: make the new bucket (`PUT /migr-kit-2`), copy
+each object (`PUT /migr-kit-2/KEY` with the header `x-obs-copy-source: /OLD/KEY`), delete each old object and then the
+old bucket (`DELETE /OLD/KEY`, `DELETE /OLD`; a bucket listed live in RESOURCES.md needs `delete_listed=True`), and
+end the run with `awb lab run end --keep migr-kit-2`. Without `--keep` the end deletes the new bucket the run made, with
+what it holds; `keep` on a single call stays a lab tenant's only.
+
 ### Windows lab machines (WL)
 
 Your own Windows laptop serves as a lab (Hyper-V, an evaluation VM of Windows Server, no customer data). Part 1 is

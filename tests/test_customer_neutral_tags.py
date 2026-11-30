@@ -152,3 +152,30 @@ def test_neutral_the_snapshot_and_the_sweep_give_a_migration_resource_to_the_one
                       neutral_project=PROJECT)
     assert [(i.project, i.reasons) for i in rep.items] == [(PROJECT, ["expired"])]
     assert sweep.attribute({"purpose": "other"}, PROJECT) == {"purpose": "other"}
+
+
+# --------------------------------------------------------------------------- the move to a neutral bucket
+# Development's ask of 2026-11-30 (tcp-bytg): a lab run on a customer tenant makes a bucket with a neutral name, copies
+# the objects of the bucket the project made earlier (named after the project) into it and deletes that old bucket.
+
+
+def test_neutral_a_run_moves_the_objects_of_an_old_project_bucket_to_a_neutral_one_and_deletes_the_old(world):
+    w = world
+    old, new = PROJECT + "-kit", "migr-kit-ttqwtc"
+    w.fake.buckets[old] = {"objects": {"kit/a": {"data": b"theirs", "meta": {}, "etag": '"o"'}}, "uploads": {}}
+    run = start_run(w)
+    a = lab(w, "lab_call", run=run, method="PUT", service="obs", path="/" + new)
+    assert a["ok"] and a["created"] == ["obs bucket"], a
+    b = lab(w, "lab_call", run=run, method="PUT", service="obs", path="/%s/kit/a" % new,
+            headers={"x-obs-copy-source": "/%s/kit/a" % old})
+    assert b["ok"] and b["status"] == 200, b
+    c = lab(w, "lab_call", run=run, method="DELETE", service="obs", path="/%s/kit/a" % old)
+    assert c["ok"] and c["status"] == 204, c
+    d = lab(w, "lab_call", run=run, method="DELETE", service="obs", path="/" + old)
+    assert d["ok"] and d["status"] == 204, d
+    assert old not in w.fake.buckets and new in w.fake.buckets
+    # awb lab run end --keep NEW: the new bucket and what the run put in it outlive the run, in the kept list
+    end = lab(w, "lab_run", action="end", keep=[new])
+    assert end["ok"] and end["failed"] == [], end
+    assert new in w.fake.buckets and old not in w.fake.buckets
+    assert [(k["label"], k["id"]) for k in end["kept"]] == [("obs bucket", new)]
