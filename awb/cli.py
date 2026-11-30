@@ -193,6 +193,46 @@ def _cmd_register_list(args, p: config.Paths) -> int:
         if args.forms:
             for e in rows:
                 print("%*s  %-7s  %s" % (width, "", e.status, e.form))
+    from awb import handles
+
+    try:
+        tokens = [h.token for h in handles.load(p)]
+    except handles.HandleError as err:
+        print("bucket handles: unreadable (%s)" % err)
+        return EXIT_OK
+    if tokens:
+        print("bucket handles: %s" % ", ".join(tokens))
+    return EXIT_OK
+
+
+def _cmd_register_bucket(args, p: config.Paths) -> int:
+    """A bucket handle (awb/handles.py): the real bucket name on standard input, the token printed."""
+    from awb import handles, vault
+
+    if vault.in_assistant_session():
+        print("awb register bucket: never inside an assistant session; run it in your own terminal", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        tok = handles.token(args.code, args.name)
+        if args.drop:
+            if args.form is not None:
+                return _err("register bucket: --drop takes no bucket name")
+            if not handles.drop(p, args.code, args.name):
+                return _err("register bucket: %s is not registered" % tok)
+            print("dropped %s" % tok)
+            return EXIT_OK
+        if args.form != "-":
+            # a bucket name on the command line would stay in the shell history: it comes on standard input only
+            return _err("register bucket: give - and pipe the bucket name in on standard input")
+        if args.code not in register.codes(register.load(p.register)):
+            return _err("register bucket: %s is not in the register" % args.code)
+        lines = [line.strip() for line in sys.stdin.readlines() if line.strip()]
+        if len(lines) != 1:
+            return _err("register bucket: standard input holds %d bucket names, give exactly one" % len(lines))
+        h = handles.add(p, args.code, args.name, lines[0])
+    except handles.HandleError as err:
+        return _err("register bucket: %s" % err)
+    print("registered %s: the sessions write this token, the key service fills the bucket name" % h.token)
     return EXIT_OK
 
 
@@ -850,6 +890,14 @@ def _build() -> argparse.ArgumentParser:
     s = rsub.add_parser("list", help="codes, kinds and counts of forms")
     s.add_argument("--forms", action="store_true", help="also print the written forms (vault side only)")
     s.set_defaults(func=_cmd_register_list)
+    s = rsub.add_parser("bucket", help="register a bucket whose name carries a registered name as the token "
+                                       "<bucket:CODE:NAME> (owner's terminal: the bucket name on standard input)")
+    s.add_argument("code", help="the customer code (CUST-XXXX)")
+    s.add_argument("name", help="the name of the token: lower case letters, digits and hyphens (backup)")
+    s.add_argument("form", nargs="?", default=None, metavar="-",
+                   help="- to read the bucket name from standard input")
+    s.add_argument("--drop", action="store_true", help="drop the handle again")
+    s.set_defaults(func=_cmd_register_bucket)
     s = rsub.add_parser("retire", help="retire every form of a code")
     s.add_argument("code")
     s.set_defaults(func=_cmd_register_retire)

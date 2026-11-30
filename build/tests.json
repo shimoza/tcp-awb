@@ -33235,8 +33235,15 @@
    "name": "keyed helper on a customer tenant: its console output is served, the rest of the hold stays, a test tenant keeps the refusal",
    "run": ".venv/bin/pytest tests/test_keyed_console_customer.py",
    "status": "passing"
+  },
+  {
+   "id": "HANDLE-1130",
+   "phase": "ask",
+   "name": "a customer bucket registered as a handle is written as <bucket:CUST-XXXX:NAME>: paste and prompt replaced, the key service fills it for that customer only and masks it in answers and run logs, check and gate read the token as clean",
+   "run": ".venv/bin/pytest tests/test_bucket_handles.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4748,
+ "total_tests": 4749,
  "checked": "2026-11-22"
 }

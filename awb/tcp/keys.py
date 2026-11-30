@@ -115,6 +115,8 @@ FILL_ROLES = ("sqlserver", "helper")
 narrow IAM user of the customer with OBS read and write on named buckets, or any pair the owner registers under
 that role, put into pass by the owner, the owner's word of 2026-11-30)."""
 HELPER_ROLE = "helper"
+HANDLE_OPS = ("call", "lab_call", "lab_run", "lab_obs")
+"""The ops whose request may carry a bucket token (awb/handles.py) that the service fills with the real name."""
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 NO_WRITE_SERVICES = frozenset({"iam"})
 _NOT_ASKED = object()
@@ -744,6 +746,10 @@ class Service:
         self.obs_jobs = labobs.Jobs()     # LO: the transfers running in this process; their records are on disk
         self.keyed: dict[str, list[dict]] = {}   # F2: the servers with the tenant key in their user data
         self._keyed_read = False                 # C-07: the list is also in the vault file KEYED_FILE, read once
+        from awb import handles
+
+        # the bucket handles of awb/handles.py: read from the vault through its daemon, kept in memory only
+        self.handles = handles.Cache(lambda: handles.load(self.paths_fn()))
 
     # sockets
     def start(self, inherited: dict | None = None, accept: bool = True) -> None:
@@ -894,6 +900,32 @@ class Service:
                 self._open -= 1
                 if admin is not None:
                     self._open_by[admin] -= 1
+
+    def _handles_customer(self, req: dict, caller) -> str | None:
+        """The customer of the project of a call: the project of the folder token for a session, the project the
+        request names for the owner. None for a call without a live project or without a customer."""
+        code = req.get("project") if caller is _NOT_ASKED else caller
+        row = self._project_row(code)
+        customer = getattr(row, "customer", None)
+        return customer if isinstance(customer, str) and re.fullmatch(codes.CUST, customer) else None
+
+    def _handles_fill(self, req: dict, caller) -> dict:
+        """A bucket token (<bucket:CUST-XXXX:NAME>, awb/handles.py) in a call, a lab call, a lab run or a lab obs
+        request becomes the real bucket name, for the project of that customer only; HandleError else."""
+        from awb import handles
+
+        if req.get("op") not in HANDLE_OPS or handles.TOKEN_START not in json.dumps(req):
+            return req
+        table = self.handles.get()
+        customer = self._handles_customer(req, caller)
+        return {k: (v if k == "token" else table.fill(v, customer)) for k, v in req.items()}
+
+    def _handles_mask(self, answer):
+        """Every registered bucket name in an answer written as its token (awb/handles.py)."""
+        table = self.handles.get()
+        if not table or not isinstance(answer, dict):
+            return answer
+        return table.mask_obj(answer)
 
     def _serve(self, conn: socket.socket, admin: bool, uid: int) -> None:
         fds: list[int] = []
@@ -1367,6 +1399,20 @@ class Service:
 
     # the call socket
     def _call_socket(self, req: dict, uid: int, upload: Path | None = None, caller=_NOT_ASKED, fds=()):
+        """One request of the call socket. A bucket token in it is filled first and every registered bucket name in
+        the answer goes back as its token (awb/handles.py)."""
+        from awb import handles
+
+        try:
+            req = self._handles_fill(req, caller)
+        except handles.HandleError as err:
+            return {"ok": False, "error": str(err)}
+        answer = self._call_socket_op(req, uid, upload, caller, fds)
+        if isinstance(answer, tuple):
+            return (self._handles_mask(answer[0]),) + tuple(answer[1:])
+        return self._handles_mask(answer)
+
+    def _call_socket_op(self, req: dict, uid: int, upload: Path | None = None, caller=_NOT_ASKED, fds=()):
         if req.get("op") == "kind":
             # the hooks of a session ask before every check (awb/askkind.py): a read of the grants, never rated
             return self._kind(req)

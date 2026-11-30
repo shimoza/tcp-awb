@@ -5,7 +5,9 @@ Each hook reads the hook JSON of the client from standard input and answers the 
     prompt          UserPromptSubmit   once per change: the notice that the rules the session loaded changed
                                        (awb/rulesync.py), as additional context of a clean prompt; once per
                                        task the closest facts of the knowledge base (awb/kbfirst.py, KF);
-                                       once after a compaction the question for lesson cards (awb/lessons.py, L3).
+                                       once after a compaction the question for lesson cards (awb/lessons.py, L3);
+                                       a pasted block that names a registered bucket gets its token as
+                                       context (awb/handles.py, BUCKET_LINE; typed text is never read).
                                        DMZ 2: no name check and no structured-data check on typed text, a paste,
                                        the result of a background agent or a CI event. Exit 2 for one thing only:
                                        a private key block (BEGIN ... PRIVATE KEY) or an access key pair (a key
@@ -797,6 +799,31 @@ def _entry_key_hits(text: str) -> list[str]:
         return []
 
 
+BUCKET_LINE = ("awb: the prompt names %s by its real name. Write it as that token in every file, command and "
+               "answer, never the name: the key service fills the real name in a call of this customer's project "
+               "and writes the token in its answers and run logs.")
+"""The context of a prompt that names a registered bucket (awb/handles.py): the client cannot change a prompt, so the
+hook gives the session the token to write instead."""
+
+
+def _bucket_line(text: str) -> str | None:
+    """BUCKET_LINE with the tokens of the registered buckets the pasted blocks of the prompt name, None without one.
+    DMZ 2 stays for typed text and the client's events: only a pasted block is read, so a typed prompt never asks the
+    vault daemon. Never fails."""
+    try:
+        from awb import handles
+
+        spans = _paste_spans(text) if _prompt_kind(text) == "paste" else []
+        if not spans:
+            return None
+        _, tokens = handles.replace_text("\n".join(text[a:b] for a, b in spans))
+    except Exception:
+        return None
+    if not tokens:
+        return None
+    return BUCKET_LINE % ", ".join(sorted(set(tokens)))
+
+
 def hook_prompt(data: dict) -> int:
     _beat(data)
     text = data.get("prompt")
@@ -809,7 +836,7 @@ def hook_prompt(data: dict) -> int:
             return BLOCK
     found = _entry_key_hits(text)
     if not found:
-        _rules_notice(data)
+        _rules_notice(data, _bucket_line(text))
         return OK
     kind = _prompt_kind(text)
     what = ", ".join(found)

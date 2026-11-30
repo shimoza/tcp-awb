@@ -1233,7 +1233,9 @@ def _log_line(live: Live, job: dict) -> None:
         lines += ["sha1: %s" % (job.get("sha1") or "-"), "vendor hash: %s" % (job.get("vendor_hash") or "-")]
     lines += ["duration: %s s" % job.get("seconds", "-"),
               "state: %s%s" % (job["state"], ": %s" % job["error"] if job.get("error") else "")]
-    text = _public_text("\n".join(lines) + "\n")
+    from awb import handles
+
+    text = handles.mask(_public_text("\n".join(lines) + "\n"))      # a registered bucket as its token
     data = (text + "\n").encode("utf-8")
     try:
         with _LOG_LOCK:

@@ -7,6 +7,8 @@ structured data outside `hooks.SOFT_CLASSES` (a mail, bank data, a register or t
 written and the message names the classes only. Addresses, web addresses, phone numbers and MAC addresses are
 masked (`[ip]`, `[url]`, `[phone]`, `[mac]`) and the text is written to `notes/pastes/<date>-<n>.txt` of the project
 (`<date>-<NAME>.txt` with --as; a name taken today gets a number, `<date>-<NAME>-2.txt`, and the command says so).
+A bucket the owner registered as a handle (`awb register bucket`, awb/handles.py) is written as its token
+(<bucket:CUST-XXXX:NAME>) before any check, with and without --own, so its real name never refuses a paste.
 The command prints the path and the counts; the session then reads the file. Exit 0 written, 2 refused, 1 a usage
 error.
 
@@ -109,7 +111,7 @@ def paste(text: str, root: Path, name: str | None = None, today: date | None = N
     """Check `text`, mask it and write it into the project at `root`. Returns the path, the masked counts per
     class and the count of soft hits left in a decoded block. Raises PasteError (PasteRefused for the text),
     hooks.Unavailable."""
-    from awb import hooks
+    from awb import handles, hooks
 
     if not text.strip():
         raise PasteError("standard input is empty: pipe the text in")
@@ -117,6 +119,7 @@ def paste(text: str, root: Path, name: str | None = None, today: date | None = N
         raise PasteError("the text is over %d MB: split it" % (MAX_BYTES // (1024 * 1024)))
     if name is not None and not NAME_RE.fullmatch(name):
         raise PasteError("--as takes lower case letters, digits and hyphens, up to 40")
+    text, buckets = handles.replace_text(text)     # a registered bucket becomes its token first (awb/handles.py)
     hits = hooks.name_hits(text, entry=True)
     if name is not None and hooks.name_hits(name):
         raise PasteRefused("the name of --as carries a registered name: choose a code or a plain word")
@@ -132,6 +135,8 @@ def paste(text: str, root: Path, name: str | None = None, today: date | None = N
     counts: dict[str, int] = {}
     for h in soft:
         counts[str(h.get("cls"))] = counts.get(str(h.get("cls")), 0) + 1
+    if buckets:
+        counts["bucket"] = len(buckets)
     return path, counts, outside
 
 
@@ -257,13 +262,19 @@ def own(text: str, root: Path, name: str | None = None, today: date | None = Non
     return _write(root, name, today, clean), n
 
 
+def _own_buckets(text: str) -> str:
+    from awb import handles
+
+    return handles.replace_text(text)[0]
+
+
 def own_text(text: str) -> tuple[str, int]:
     """`text` by the rules of --own: its secrets shortened or replaced, refused only for a registered name
     (PasteRefused). Returns the text to write and the number of secrets shortened or replaced. Raises
     hooks.Unavailable. awb winlab (awb/winlabsession.py) lands the output of a lab machine through it."""
     from awb import hooks, labsecrets
 
-    short, counts = labsecrets.shorten(text)
+    short, counts = labsecrets.shorten(_own_buckets(text))
     clean, n = own_secrets(short)
     # the name check reads the text that is written, without the kept start of a shortened token: a short form of a
     # name inside a random token is chance and refused about one log in 350 (FL2, 2026-10-30)
