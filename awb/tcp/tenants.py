@@ -11,6 +11,8 @@
     awb tenant remove ALIAS                                             owner side: forget a read-only tenant
     awb tenant grant ALIAS CODE, awb tenant revoke ALIAS CODE           owner side: a project reads a read-only tenant
     awb tenant mode ALIAS write|readonly [--note TEXT]                  owner side: a customer tenant to write and back
+                                                                        (its helper key: pass insert
+                                                                        awb/tenant/ALIAS/helper/ak|sk, docs/tenants.md)
     awb tenant bucket-grant TENANT BUCKET CODE --owner-word TEXT [--day YYYY-MM-DD]
                                                                         owner side: one existing bucket to one project
     awb tenant bucket-revoke TENANT BUCKET, awb tenant bucket-grants    owner side: take it back, list them
@@ -1155,7 +1157,10 @@ def main(argv: list[str] | None = None) -> int:
     sq.add_argument("--region", default="eu-de")
     sq.add_argument("--yes", action="store_true", help="make what is missing; without it nothing changes")
     md = sub.add_parser("mode", help="switch a customer tenant to write after the customer's written OK, or back to "
-                                     "readonly at once (owner side, his own terminal)")
+                                     "readonly at once (owner side, his own terminal); a helper server with a key in "
+                                     "its user data needs the narrow helper key of the tenant: pass insert "
+                                     "awb/tenant/ALIAS/helper/ak and helper/sk, then awb keys unlock "
+                                     "(docs/tenants.md)")
     md.add_argument("alias")
     md.add_argument("mode", choices=("write", "readonly"))
     md.add_argument("--note", default=None,

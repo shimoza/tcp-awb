@@ -4,6 +4,9 @@ What changed in the Architect Workbench, one entry per week (ISO week, Monday to
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and projects appear as codes only.
 
 ## Week 49, 2026-11-30 to 2026-12-06 (in progress)
+### Added
+- The helper key of a customer tenant (`awb/tcp/keys.py`, `awb/tcp/labadmin.py`, the owner's word of 2026-11-30): a tenant may hold a `helper` key in pass (`awb/tenant/ALIAS/helper/ak` and `helper/sk`), a narrow IAM user of the customer with OBS read on named buckets. On a customer tenant in write mode a keyed server create of a lab run (`server.user_data_script`) is served only with it, and `{{secret:obs-ak}}` and `{{secret:obs-sk}}` get the helper key, never the write key; without it the refusal names the owner's step. The guards of REVIEW-SQLBACKUP-F5 stay (keyed-server hold, no keep, name check) and the helper key is masked in every answer of the run like the lab key. The key service holds it only while the tenant is in write mode. `awb cloud call` still refuses user data and now names the lab run path. tcp-bytg ask 2026-11-30-tcp-bytg-2.
+
 ### Fixed
 - `awb import --auto` (`awb/importauto.py`) names each error of a run as `CODE step ErrorClass` at the end of its log line (fetch, import or drop); the message stays out because a bucket error can carry a file name. 620 runs a day had ended with "1 error(s)" and no project. The error was the ask project tcp-s2z5, which has a bucket folder but takes no material: the run now leaves an ask project alone.
 

@@ -109,9 +109,12 @@ ADMIN_SOCKET_ENV = "AWB_KEYS_ADMIN"
 DEFAULT_CALL_SOCKET = Path("/run/awb-keys/cloud.sock")
 STORE_PREFIX = "awb/tenant"
 ROLES = {"read": ("GET", "HEAD"), "lab": ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")}
-FILL_ROLES = ("sqlserver",)
+FILL_ROLES = ("sqlserver", "helper")
 """Roles of the key store no call is signed with: their key is only filled into a script of the service (the
-`sqlserver` key of awb/tcp/sqlbackup.py, made by `awb tenant sqlserver`)."""
+`sqlserver` key of awb/tcp/sqlbackup.py, made by `awb tenant sqlserver`; the `helper` key of a customer tenant, a
+narrow IAM user of the customer with OBS read on named buckets, put into pass by the owner, the owner's word of
+2026-11-30)."""
+HELPER_ROLE = "helper"
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 NO_WRITE_SERVICES = frozenset({"iam"})
 _NOT_ASKED = object()
@@ -207,7 +210,15 @@ KEYED_UNKNOWN_LINE = ("refused: a server of %s that carries the tenant key in it
                       "(its id or its system disk): reads only, ask again in a minute")
 KEYED_BUCKET_TENANT_LINE = ("refused: %s holds the exchange buckets (bucket_tenant): no server gets its key in user "
                             "data (a disk reader or a SQL backup test runs on another test tenant)")
-KEYED_CUSTOMER_LINE = "refused: a server with the tenant key in its user data runs on a test tenant only, not on %s"
+KEYED_CUSTOMER_LINE = ("refused: a server with the tenant key in its user data runs on a test tenant only, not on "
+                       "%s, unless the tenant holds a helper key: the owner creates an IAM user with OBS read on the "
+                       "named buckets in the customer tenant, puts its key into pass as awb/tenant/%s/helper/ak and "
+                       "helper/sk and runs awb keys unlock (docs/tenants.md, the helper key of a customer tenant); "
+                       "the server then gets that key, never the write key")
+"""The owner's word of 2026-11-30: a keyed server on a customer tenant gets the helper key or nothing."""
+PLAIN_USER_DATA_LINE = ("refused: user_data_text and user_data_script are served only in the server create of a lab "
+                        "run (awb lab run start --tenant %s, then lab_call POST ecs /v1/{project_id}/cloudservers "
+                        "with server.user_data_script), never on awb cloud call")
 KEYED_GUARDED_SERVICES = frozenset(("ecs", "evs", "ims", "cbr", "csbs", "vbs", "sfs", "sfsturbo"))
 """The services a call of which could reach the disk of a server: held back while a keyed server is not known."""
 KEYED_IMAGE_LINE = ("a server with a user_data_script boots a public image of the platform only (imageRef is the id "
@@ -320,7 +331,7 @@ def collect(entries: list[str], reader=pass_reader) -> dict:
         elif len(parts) == 4 and parts[1:3] == ["write", "login"] and parts[3] in readonly.LOGIN_PARTS:
             t.setdefault("write_login", {})[parts[3]] = reader(entry)
         else:
-            raise KeysError("entry %d of awb/tenant does not follow the layout (ak, sk, lab/ak, lab/sk, sqlserver/ak, sqlserver/sk, secret/NAME, "
+            raise KeysError("entry %d of awb/tenant does not follow the layout (ak, sk, lab/ak, lab/sk, sqlserver/ak, sqlserver/sk, helper/ak, helper/sk, secret/NAME, "
                             "login/domain|user|password, write/ak|sk, write/login/domain|user|password)" % n)
     for alias, t in tenants.items():
         for role, pair in t["roles"].items():
@@ -537,7 +548,7 @@ def keyed_name_check(body) -> None:
 
 def with_user_data(body, method: str, service: str, path: str, pair: dict | None, *, project: str | None = None,
                    region: str | None = None, endpoint: str | None = None, fill_pairs: dict | None = None,
-                   alias: str | None = None):
+                   alias: str | None = None, fill_role: str | None = None):
     """(body, filled): a server create body whose `server.user_data_script` names a script of the service and its
     parameters gets that script, rendered here (script_text) with `{{secret:obs-ak}}` and `{{secret:obs-sk}}` filled
     with the two keys of the call, base64-encoded as `server.user_data`; `filled` is true then. A
@@ -545,7 +556,10 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
     unfilled. Either field is allowed once, in the server of a POST on ECS cloudservers (v1 and v1.1) only and without
     user_data; a user data field that names a reserved secret is refused. The body is left alone when it holds neither
     field. G2 of the review of 2026-11-28: the server of a script is the service's too (keyed_server_check) and its
-    image is a public one of the platform, asked with the key of the call (public_image, `endpoint` for the tests)."""
+    image is a public one of the platform, asked with the key of the call (public_image, `endpoint` for the tests).
+    With `fill_role` (the helper role of a customer tenant, the owner's word of 2026-11-30) the two names are filled
+    from that pair of `fill_pairs` and never from the key of the call; without that pair the create is refused with
+    KEYED_CUSTOMER_LINE."""
     if _user_data_refs(body):
         raise Refused("user data takes no {{secret:obs-ak}} or {{secret:obs-sk}}: the key service fills them only "
                       "into a script it renders (user_data_script)")
@@ -568,12 +582,16 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
     else:
         text = script_text(server[USER_DATA_SCRIPT], project, region)
         keyed_server_check(server)
+        fill = pair
+        if fill_role is not None:
+            fill = (fill_pairs or {}).get(fill_role)
+            if not (isinstance(fill, dict) and fill.get("ak") and fill.get("sk")):
+                raise Refused(KEYED_CUSTOMER_LINE % (alias or "the tenant", alias or "ALIAS"))
         if not pair:
             raise Refused("the key of the call is not there to fill the user data")
         if "imageRef" in server and not public_image(pair, region, server["imageRef"], endpoint):
             raise Refused(KEYED_IMAGE_LINE)
-        fill = pair
-        if server[USER_DATA_SCRIPT].get("name") == "sqlbackup":
+        if fill_role is None and server[USER_DATA_SCRIPT].get("name") == "sqlbackup":
             # the owner's word of 2026-11-28: the SQL Server test gets the key of awb-sqlserver, never the lab key
             fill = (fill_pairs or {}).get("sqlserver")
             if not (isinstance(fill, dict) and fill.get("ak") and fill.get("sk")):
@@ -2012,8 +2030,7 @@ class Service:
             if not isinstance(body, (dict, list)) or len(json.dumps(body)) > MAX_BODY:
                 raise Refused("a body is a JSON object of at most %d bytes" % MAX_BODY)
             if _holds_key(body, USER_DATA_TEXT) or _holds_key(body, USER_DATA_SCRIPT) or _user_data_refs(body):
-                raise Refused("user_data_text and user_data_script belong in the server of a server create on a test "
-                              "tenant only")
+                raise Refused(PLAIN_USER_DATA_LINE % alias)
             body = fill(body, {}, drawn=drawn)
         used: list[str] = list(drawn)
         extra = call_headers(req)
@@ -2451,7 +2468,9 @@ def _without_writes(tenants: dict, settings: dict) -> dict:
     out = {}
     for alias, t in tenants.items():
         if isinstance(t, dict) and (alias in held or "write_login" in t or "write" in (t.get("roles") or {})):
-            keep = ("read", "write") if alias in writing else ("read",) if alias in held else tuple(ROLES)
+            # the helper key of a customer tenant stays only in write mode, like its write credential (2026-11-30)
+            keep = (("read", "write", HELPER_ROLE) if alias in writing else ("read",) if alias in held
+                    else tuple(ROLES))
             t = {k: v for k, v in t.items() if k != "write_login" or alias in writing}
             t["roles"] = {r: v for r, v in (t.get("roles") or {}).items() if r in keep}
             if alias in held:
