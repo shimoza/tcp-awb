@@ -392,6 +392,25 @@ public IP or data volume at create; attach a volume afterwards), a public image,
 and on a test tenant the two names in a text stay refused: a test tenant gets the key only in a script of the service.
 A text without the two names goes out unfilled as before.
 
+The body of a keyed server create (one with `user_data_script` or `user_data_text`) may carry these fields of
+`server` and no other (`KEYED_SERVER_FIELDS` in `awb/tcp/keys.py`); any other field is refused with one line that
+lists the allowed ones:
+
+<!-- keyed-server-fields -->
+- `name` (required, a text: the service follows the server by it), `imageRef` (a public image), `flavorRef`,
+  `vpcid`, `availability_zone`
+- `nics`: a list of rows with `subnet_id` and optionally `ip_address`
+- `security_groups`: a list of rows with `id`
+- `root_volume`: `volumetype` and `size`
+- `adminPass`: only `{{random:password}}`, the drawn password nobody knows
+- `count`: only 1
+- `server_tags` and `tags` (the service sets the neutral tags of a customer tenant itself)
+- the user data itself: `user_data_script` or `user_data_text`
+<!-- /keyed-server-fields -->
+
+So no `key_name`, `metadata`, `personality`, `publicip`, `data_volumes` or `extendparam` at create. A data volume
+is created on its own and attached after the server is ACTIVE (`POST /v1/{project_id}/cloudservers/ID/attachvolume`).
+
 The same text may also name a secret of that customer tenant as `{{secret:NAME}}` (pass
 `awb/tenant/cust-1/secret/NAME`, for example the encryption password of a backup the helper restores; the owner's word
 of 2026-11-30). The service fills it there and nowhere else: a secret of a customer tenant fills no password field of
@@ -496,6 +515,31 @@ each object (`PUT /migr-kit-2/KEY` with the header `x-obs-copy-source: /OLD/KEY`
 old bucket (`DELETE /OLD/KEY`, `DELETE /OLD`; a bucket listed live in RESOURCES.md needs `delete_listed=True`), and
 end the run with `awb lab run end --keep migr-kit-2`. Without `--keep` the end deletes the new bucket the run made, with
 what it holds; `keep` on a single call stays a lab tenant's only.
+
+### A Veeam backup to a customer tenant (migrate-veeam)
+
+`awb lab migrate-veeam` holds the procedure that moved a VM from a Veeam backup into a customer tenant in write mode
+(tcp-bytg, 2026-11-30). It is a recipe of its own, not a JSON file under `recipes/`: the JSON recipes tear down
+everything within two hours on a test tenant, while this one runs for hours on a customer tenant and keeps the target.
+
+```bash
+awb lab migrate-veeam plan --vm app-01 --backup "<bucket:CUST-XXXX:backup>/jobs/app-01/" --password veeam-enc --flavor s3.xlarge.2
+awb lab migrate-veeam check --tenant cust-1          # step 1, reads only
+```
+
+`plan` checks the parameters of one VM and lists the fourteen steps, each marked as built (the module runs it),
+session (the session runs it with the commands above), owner (his step) or waits (an open decision of the owner). The
+parameters: `--vm` a short label, `--backup` the bucket (its token when the name is registered) and the object prefix
+of the backup, `--password` the name of the tenant secret with the encryption password (never the password),
+`--flavor` the target flavor (the deny list of `recipes/DENY.txt` holds) and `--boot bios|uefi` (left out, the
+analysis of phase 1 decides).
+
+`check` is step 1 with the read key, before any create: the VPC `migr-vpc` and its subnet `migr-subnet` by name, no
+peering, no NAT gateway, no EIP into the subnet, only the local route in each route table and no VPC route, the
+group `migr-target-sg` without any rule and the group `migr-helper-sg` with exactly the standing egress rules (TCP 80,
+443 and 53 and UDP 53 to 100.125.0.0/16, TCP 80 to 169.254.169.254/32) and no ingress rule. A list that answers with
+more pages is refused rather than read in part. Each step writes one line: `step 1 isolation: ok in 3 s; ...` or
+`refused: step 1 isolation after 2 s: REASON`.
 
 ### Windows lab machines (WL)
 

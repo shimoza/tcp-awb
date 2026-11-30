@@ -6,6 +6,8 @@
     awb lab run RECIPE [--project CODE] [--tenant ALIAS] [--param K=V]...
     awb lab run start --tenant T [--note TEXT] | awb lab run end [--tenant T] | awb lab run status
                                                              a lab run with the admin login (awb/labclient.py, LR)
+    awb lab migrate-veeam plan|check ...                     a Veeam backup to a customer tenant
+                                                             (awb/tcp/migrateveeam.py)
 
 A recipe is a JSON file under `recipes/` of the repository (recipes/README.md holds the format). It names the
 question it answers, its parameters with their defaults, the steps as calls through the key service with the lab
@@ -1909,6 +1911,8 @@ def list_lines() -> list[str]:
                    % ("", r["guard"]["resources"], r["guard"]["lifetime_minutes"], len(confirm_notes(r))))
     if not out:
         out.append("no recipe under recipes/")
+    out.append("%-22s %s" % ("migrate-veeam", "one VM from a Veeam backup into a customer tenant in write mode "
+                                              "(awb lab migrate-veeam plan|check)"))
     return out
 
 
@@ -2066,6 +2070,11 @@ def main(argv: list[str] | None = None) -> int:
         from awb import labclient
 
         return labclient.kept_main(argv[1:])
+    if argv[:1] == ["migrate-veeam"]:
+        # a Veeam backup to a customer tenant in write mode (tcp-bytg 2026-11-30-9, awb/tcp/migrateveeam.py)
+        from awb.tcp import migrateveeam
+
+        return migrateveeam.main(argv[1:])
     if argv[:1] == ["obs"]:
         # LO: a large object to or from OBS in a lab run, moved by the key service as a job (awb/tcp/labobs.py)
         from awb import labclient

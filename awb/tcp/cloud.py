@@ -432,6 +432,10 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--scope", default=None, metavar="NAME|ID",
                    help="a read-only tenant only: the TCP project to read (eu-de, eu-nl, eu-de_<suffix> or its id); "
                         "its region decides the endpoints")
+    k.add_argument("--json", dest="plain_json", action="store_true",
+                   help="stdout carries the JSON answer alone, nothing after it, and no note goes to stderr on a "
+                        "2xx answer (F6): a parser reads stdout as one JSON document; an answer that is not JSON "
+                        "is printed as a JSON string")
     lc = sub.add_parser("lease-check", help="the live check of a leased key: P2 and P3 of T12 part 3 (owner side)")
     lc.add_argument("alias")
     lc.add_argument("--region", default=None)
@@ -580,6 +584,15 @@ def _through_service(args) -> int:
     if not answer.get("ok"):
         print("awb cloud: %s" % answer.get("error"), file=sys.stderr)
         return 2
+    status = int(answer.get("status") or 0)
+    if getattr(args, "plain_json", False):
+        # F6 (tcp-bytg 2026-11-30): one JSON document on stdout and no note on a 2xx answer, so `2>&1 | json` holds
+        data = answer.get("data")
+        print(json.dumps(data if data is not None else answer.get("text") or None, ensure_ascii=False, sort_keys=True))
+        if not 200 <= status < 300:
+            print("awb cloud: HTTP %d" % status, file=sys.stderr)
+            return 1 if status else 2
+        return 0
     if answer.get("data") is not None:
         print(json.dumps(answer["data"], ensure_ascii=False, indent=2, sort_keys=True))
     elif answer.get("text"):
@@ -589,7 +602,6 @@ def _through_service(args) -> int:
     if answer.get("tagged"):
         # PT: what holds for the awb-project tag of a create (awb/tcp/projecttags.py)
         print("awb cloud: project tag %s" % answer["tagged"], file=sys.stderr)
-    status = int(answer.get("status") or 0)
     if not 200 <= status < 300:
         print("awb cloud: HTTP %d" % status, file=sys.stderr)
         return 1 if status else 2
