@@ -327,8 +327,8 @@ def _pick(root: Path, tenant: str | None, run: str | None) -> tuple[str, str]:
     if run is None:
         run = _run_of(runs, tenant)
         if not run:
-            raise LabClientError("no lab run is open here on %s: awb lab run start --tenant %s opens one, only on his word "
-                                 "(a granted customer tenant in write mode too)" % (tenant, tenant))
+            raise LabClientError("no lab run is open here on the requested tenant: awb lab run start --tenant T opens "
+                                 "one, only on his word (a granted customer tenant in write mode too)")
     return tenant, run
 
 
