@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import datetime
 import re
+
+from awb import codes
 from pathlib import Path
 
 KEY = "awb-project"
@@ -39,7 +41,7 @@ NEUTRAL_PURPOSE = ("purpose", "migration")
 NEUTRAL_EXPIRY = "expiry"
 NEUTRAL_DAYS = 14
 """The expiry a create on a customer tenant gets when it names none (or a past or unreadable one)."""
-OURS_RE = re.compile(r"awb|(?<![a-z0-9])(?:tcp|hcs)-[a-z0-9]{4}(?![a-z0-9])", re.I)
+OURS_RE = re.compile(r"awb|(?<![a-z0-9])%s(?![a-z0-9])" % codes.PROJECT, re.I)
 """What may not land in a customer tenant: the name of the tool and a project code."""
 NEUTRAL_LINE = ("refused: nothing created on the customer tenant %s may carry the tool name or a project code: %s "
                 "holds one; use a neutral name like migr-helper (the key service sets the tags purpose=migration "
