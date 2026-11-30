@@ -2,6 +2,8 @@
 
     awb lab obs put FILE obs://BUCKET/KEY [--tenant T]     a file of the session into a bucket of its project
     awb lab obs get obs://BUCKET/KEY FILE [--tenant T]     an object into the project folder or the scratch folder
+    awb lab obs put|get ... --kit                          kit/ and reports/ of the kit bucket of a customer tenant,
+                                                           without a run (awb/tcp/kitbucket.py, D1 of 2026-11-30)
     awb lab obs fetch URL FILE [--sha256 H|--sha1 H]       a vendor's appliance image into the same places (VF)
     awb lab obs hosts                                      the vendor download hosts and the portal hosts
     awb lab obs status [JOB]                               bytes done, total, rate and state of the project's jobs
@@ -768,6 +770,8 @@ def _pause(live: Live, n: int) -> None:
 def _record(svc, p, job: dict, made: list[dict]) -> None:
     from awb.tcp import labadmin
 
+    if job.get("kit"):
+        return                      # D1: an object of the kit bucket outlives every run, no record deletes it
     with svc.lab.lock:
         run = labruns.open_run(p, job["project"], job["tenant"])
         if run is None or run["id"] != job["run"]:
@@ -1337,6 +1341,50 @@ def _run_of(svc, req: dict, project: str, alias: str, p) -> dict:
     return run
 
 
+KIT_RUN_LINE = ("refused: a --kit transfer names its tenant (kit-%s) and works on a customer tenant in write mode that "
+                "holds a kit bucket (awb tenant kit, the owner's)")
+KIT_BUCKET_LINE = "refused: %s holds no kit bucket, or this is not it: the owner registers it with awb tenant kit %s BUCKET"
+KIT_KEY_LINE = "refused: a --kit transfer reaches only objects under kit/ or reports/ of the kit bucket"
+KIT_ACTION_LINE = "refused: a --kit transfer is a put or a get"
+KIT_IN_RUN_LINE = ("refused: %s is the kit bucket of %s: a lab obs put or get reaches it with --kit, outside the run, "
+                   "so the run end never deletes it")
+
+
+def kit_run(alias) -> str:
+    return "kit-%s" % alias
+
+
+def _is_kit_bucket(svc, alias, bucket) -> bool:
+    from awb import handles
+    from awb.tcp import kitbucket
+
+    try:
+        mask = svc.handles.get().mask
+    except Exception:
+        mask = handles.mask
+    try:
+        return kitbucket.is_kit(svc.paths_fn(), alias, bucket, mask=mask)
+    except Exception:
+        return False
+
+
+def _kit_check(svc, req: dict, project: str, alias: str, action: str) -> dict:
+    """D1 (the owner's word of 2026-11-30): the pseudo run of a --kit transfer, after the checks: a customer tenant
+    in write mode granted to the project (labadmin._tenant), its registered kit bucket, a key under kit/ or
+    reports/, a put or a get. The job belongs to no lab run, so no run end stops it or deletes its object."""
+    from awb.tcp import kitbucket, labadmin
+
+    if req.get("run") != kit_run(alias) or not labadmin._is_customer(svc, alias):
+        raise _refused(KIT_RUN_LINE % alias)
+    if action not in ("put", "get"):
+        raise _refused(KIT_ACTION_LINE)
+    if not _is_kit_bucket(svc, alias, req.get("bucket")):
+        raise _refused(KIT_BUCKET_LINE % (alias, alias))
+    if not kitbucket.key_ok(req.get("key")):
+        raise _refused(KIT_KEY_LINE)
+    return {"id": kit_run(alias), "kit": True}
+
+
 def _region(svc, req: dict, alias: str) -> str:
     from awb.tcp import labadmin
 
@@ -1368,7 +1416,11 @@ def _transfer_locked(svc, req: dict, uid: int, project: str, action: str, fds: l
     alias = req.get("tenant")
     labadmin._tenant(svc, alias, project)
     p = svc.paths_fn()
-    run = _run_of(svc, req, project, alias, p)
+    kit = isinstance(req.get("run"), str) and req["run"].startswith("kit-")
+    run = _kit_check(svc, req, project, alias, action) if kit else _run_of(svc, req, project, alias, p)
+    if not kit and action != "fetch" and labadmin._is_customer(svc, alias) and \
+            _is_kit_bucket(svc, alias, req.get("bucket")):
+        raise _refused(KIT_IN_RUN_LINE % (req.get("bucket"), alias))
     region = _region(svc, req, alias)
     if action == "fetch":
         bucket = key = None
@@ -1396,6 +1448,8 @@ def _transfer_locked(svc, req: dict, uid: int, project: str, action: str, fds: l
            and (action != "fetch" or j.get("url") == req.get("url"))]
     base = {"run": run["id"], "project": project, "tenant": alias, "region": region, "action": action,
             "bucket": bucket, "key": key, "error": None, "ended": None, "rate": 0}
+    if kit:
+        base["kit"] = True          # D1: no run records it, no run end stops it or deletes its object
     if action == "put":
         if st.st_size <= 0:
             raise _refused("refused: the file is empty")
@@ -1469,7 +1523,10 @@ def _transfer_locked(svc, req: dict, uid: int, project: str, action: str, fds: l
     # HEAD and disk checks may outlive the run or its write permission.
     with svc.lab.lock:
         labadmin._tenant(svc, alias, project)
-        _run_of(svc, req, project, alias, p)
+        if kit:
+            _kit_check(svc, req, project, alias, action)
+        else:
+            _run_of(svc, req, project, alias, p)
         with svc.obs_jobs.lock:
             if run["id"] in svc.obs_jobs.ending_runs:
                 raise _refused("refused: the lab run is ending")

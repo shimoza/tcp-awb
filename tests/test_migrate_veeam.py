@@ -183,7 +183,9 @@ def test_the_plan_marks_what_waits_on_the_owner(capsys):
                      "--password", "veeam-enc", "--flavor", "s3.xlarge.2"]) == 0
     out = capsys.readouterr().out
     assert "boot from the analysis of phase 1" in out
-    assert out.count("waits D") == 3 and " built " in out
+    # the owner decided D1 to D3 on 2026-11-30: every step but his console login runs in awb lab migrate-veeam run
+    who = [line[24:34].strip() for line in out.splitlines()[1:15]]
+    assert "waits D" not in out and who.count("built") == 13 and who.count("owner") == 1
     assert lab.main(["migrate-veeam", "plan", "--vm", "x", "--backup", "b-1/x", "--password", "s",
                      "--flavor", "s3.large.2"]) == 2
     assert capsys.readouterr().err.startswith("refused: --vm")

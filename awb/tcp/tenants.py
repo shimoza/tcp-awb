@@ -16,6 +16,8 @@
     awb tenant bucket-grant TENANT BUCKET CODE --owner-word TEXT [--day YYYY-MM-DD]
                                                                         owner side: one existing bucket to one project
     awb tenant bucket-revoke TENANT BUCKET, awb tenant bucket-grants    owner side: take it back, list them
+    awb tenant kit [ALIAS [BUCKET | --remove]]                          owner side: the kit bucket of a customer
+                                                                        tenant (awb/tcp/kitbucket.py)
     awb tenant sqlserver ALIAS [--region R] [--yes]                     owner side: the SQL Server test user, key
                                                                         and bucket (awb/tcp/sqlserverkey.py)
     awb tenant snapshot [ALIAS]...                                      owner side: list the tenant, GET only
@@ -1156,6 +1158,12 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument("tenant")
     br.add_argument("bucket")
     sub.add_parser("bucket-grants", help="every bucket grant with the owner's word (owner side)")
+    kt = sub.add_parser("kit", help="the kit bucket of a customer tenant: awb lab obs put|get --kit reaches its kit/ "
+                                    "and reports/ without a lab run and nothing deletes them (owner side, your own "
+                                    "terminal); without ALIAS every kit bucket")
+    kt.add_argument("alias", nargs="?", default=None)
+    kt.add_argument("bucket", nargs="?", default=None, help="the bucket name or its token <bucket:CUST-XXXX:NAME>")
+    kt.add_argument("--remove", action="store_true", help="the tenant has no kit bucket any more")
     sq = sub.add_parser("sqlserver", help="the IAM user awb-sqlserver, its key (role sqlserver of the key service) "
                                           "and the bucket awb-sqlserver-lab of the SQL Server tests on a lab tenant; "
                                           "a dry run without --yes (owner side)")
@@ -1244,6 +1252,8 @@ def main(argv: list[str] | None = None) -> int:
             return _readonly_command(p, args)
         elif args.command in ("bucket-grant", "bucket-revoke", "bucket-grants"):
             return _bucket_command(p, args)
+        elif args.command == "kit":
+            return _kit_command(p, args)
         elif args.command == "sqlserver":
             from awb.tcp import keys as _keys
             from awb.tcp import sqlserverkey
@@ -1403,6 +1413,43 @@ def _readonly_command(p: config.Paths, args) -> int:
         return 1
     except Exception as err:      # xchg.XchgError of a broken keys.conf line, an OS error
         print("awb tenant: %s" % (err if type(err).__name__ == "XchgError" else type(err).__name__), file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
+def _kit_command(p: config.Paths, args) -> int:
+    """`awb tenant kit` (awb/tcp/kitbucket.py), owner side only."""
+    from awb import vault
+    from awb.tcp import kitbucket
+
+    try:
+        if config.is_work_user() or vault.in_assistant_session():
+            raise kitbucket.KitError(kitbucket.OWNER_LINE)
+        if args.alias is None:
+            if args.bucket is not None or args.remove:
+                raise kitbucket.KitError("awb tenant kit ALIAS BUCKET, awb tenant kit ALIAS --remove or awb tenant kit")
+            lines = kitbucket.list_lines(p)
+        elif args.remove:
+            if args.bucket is not None:
+                raise kitbucket.KitError("--remove takes no bucket")
+            gone = kitbucket.remove(p, args.alias)
+            lines = ["%s: %s" % (args.alias, "kit bucket removed" if gone else "had no kit bucket")]
+        elif args.bucket is None:
+            from awb import handles
+
+            kit = kitbucket.kit_of(p, args.alias)
+            lines = ["%s: %s" % (args.alias, handles.mask(kit) if kit else "no kit bucket")]
+        else:
+            new = kitbucket.register(p, args.alias, args.bucket)
+            lines = ["%s: kit bucket %s%s; awb lab obs put|get --kit reaches its kit/ and reports/ in write mode"
+                     % (args.alias, args.bucket if args.bucket.startswith("<bucket:") else "set",
+                        "" if new else " (already)")]
+    except kitbucket.KitError as err:
+        print("awb tenant: %s" % err, file=sys.stderr)
+        return 1
+    except OSError as err:
+        print("awb tenant: %s" % type(err).__name__, file=sys.stderr)
         return 1
     print("\n".join(lines))
     return 0

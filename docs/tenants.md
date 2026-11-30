@@ -520,26 +520,62 @@ what it holds; `keep` on a single call stays a lab tenant's only.
 
 `awb lab migrate-veeam` holds the procedure that moved a VM from a Veeam backup into a customer tenant in write mode
 (tcp-bytg, 2026-11-30). It is a recipe of its own, not a JSON file under `recipes/`: the JSON recipes tear down
-everything within two hours on a test tenant, while this one runs for hours on a customer tenant and keeps the target.
+everything within two hours on a test tenant, while this one keeps the target on a customer tenant.
 
 ```bash
 awb lab migrate-veeam plan --vm app-01 --backup "<bucket:CUST-XXXX:backup>/jobs/app-01/" --password veeam-enc --flavor s3.xlarge.2
 awb lab migrate-veeam check --tenant cust-1          # step 1, reads only
+awb lab migrate-veeam run --vm app-01 --backup "<bucket:CUST-XXXX:backup>/jobs/app-01/" --password veeam-enc \
+    --flavor s3.xlarge.2 --kit "<bucket:CUST-XXXX:kit>" --helper-script notes/helper.sh --helper-image ID --analysis-only
+awb lab migrate-veeam run ... --target-image ID      # the whole run once the boot mode is known
 ```
 
-`plan` checks the parameters of one VM and lists the fourteen steps, each marked as built (the module runs it),
-session (the session runs it with the commands above), owner (his step) or waits (an open decision of the owner). The
-parameters: `--vm` a short label, `--backup` the bucket (its token when the name is registered) and the object prefix
-of the backup, `--password` the name of the tenant secret with the encryption password (never the password),
-`--flavor` the target flavor (the deny list of `recipes/DENY.txt` holds) and `--boot bios|uefi` (left out, the
-analysis of phase 1 decides).
+The parameters of a VM: `--vm` a short label, `--backup` the bucket (its token when the name is registered) and the
+object prefix of the backup, `--password` the name of the tenant secret with the encryption password (never the
+password), `--flavor` the target flavor (the deny list of `recipes/DENY.txt` holds) and `--boot bios|uefi` (left out,
+the analysis of phase 1 decides). `plan` lists the fourteen steps; `check` runs step 1 alone; `run` runs them all in
+one lab run and writes one line per step, `step 6 helper: ok in 2 min 10 s; ...` or `refused: step 9 target after
+4 s: REASON`. A refusal stops the steps; the volumes of the target go back to it and the run end always follows.
 
-`check` is step 1 with the read key, before any create: the VPC `migr-vpc` and its subnet `migr-subnet` by name, no
-peering, no NAT gateway, no EIP into the subnet, only the local route in each route table and no VPC route, the
-group `migr-target-sg` without any rule and the group `migr-helper-sg` with exactly the standing egress rules (TCP 80,
-443 and 53 and UDP 53 to 100.125.0.0/16, TCP 80 to 169.254.169.254/32) and no ingress rule. A list that answers with
-more pages is refused rather than read in part. Each step writes one line: `step 1 isolation: ok in 3 s; ...` or
-`refused: step 1 isolation after 2 s: REASON`.
+Step 1 reads, with the read key, before any create: the VPC `migr-vpc` and its subnet `migr-subnet` by name, no
+peering, no NAT gateway, no EIP into the subnet, only the local route in each route table and no VPC route, the group
+`migr-target-sg` without any rule and the group `migr-helper-sg` with exactly the standing egress rules (TCP 80, 443
+and 53 and UDP 53 to 100.125.0.0/16, TCP 80 to 169.254.169.254/32) and no ingress rule. A list that answers with more
+pages is refused rather than read in part. Step 2 reads the kit bucket, step 3 checks write mode, the helper key and
+the password secret by name.
+
+The kit bucket (the owner's word of 2026-11-30, D1): the owner registers one bucket per customer tenant in his own
+terminal, `awb tenant kit cust-1 BUCKET` (the name or its token; `awb tenant kit cust-1 --remove`, `awb tenant kit`
+lists them). `awb lab obs put FILE obs://BUCKET/kit/NAME --kit --tenant cust-1` and `get --kit` then reach its `kit/`
+and `reports/` without a lab run, in write mode only; the job belongs to no run, its log is
+`notes/lab-runs/kit-cust-1.log` and nothing deletes the object. Any other key, a fetch or a link is refused. A lab
+obs job of a run on the kit bucket is refused (use `--kit`), and a lab call of a run reaches it with GET and HEAD only:
+no object delete, no bucket, policy or ACL call.
+
+The target (D3): a run on a customer tenant may keep only a server named `migr-vm-<label>` from a public image (IMS
+visibility public), with no user data, key pair, injected file, metadata or public IP, in the group `migr-target-sg`
+alone, and the volumes named after it (`migr-vm-<label>-...`, new and empty). The service records such a create as a
+target, so `keep` at the create or `awb lab run keep` later holds for it and for nothing else; a keyed server is never
+kept.
+
+The egress of the helper (D2): the helper reaches the platform services only. The run sends a cloud-config before
+the helper script that switches off the boot steps of the image that wait on the internet (`--no-boot-trim` leaves
+it out). When the owner decides that a run needs the internet (a package the helper image lacks), the run takes his
+words: `--egress-owner-word "..." --egress-minutes 20` opens TCP 80, 443 and UDP 123 to 0.0.0.0/0 on
+`migr-helper-sg` for that run, waits for `reports/<vm>/boot.json` and deletes the rules before phase 1. The key
+service refuses such a rule on `migr-helper-sg` without his words (`owner_word` of `labclient.call`), keeps the words
+in the run record and the call log, and deletes the rule itself when the window (1 to 60 minutes) is over; the run
+end and the end of a keyed run delete it too. Step 1 of the next run refuses while such a rule stands.
+
+The helper protocol: the helper script (the project's own file, `--helper-script`) carries the places `${vm}`,
+`${kit}`, `${bucket}`, `${prefix}` and optionally `${region}` and `${password}` (filled as `{{secret:NAME}}`) and reads
+OBS with `{{secret:obs-ak}}` and `{{secret:obs-sk}}`. Under `reports/<vm>/` of the kit bucket it writes `boot.json`
+when booted, waits for `go/phase1.txt`, writes `phase1.json` (the analysis: `windows`, `edition`, `language`, `boot`,
+`virtio`, `format`, `system_gb`, `data_disks_gb` and `domain`) or `phase1.failed`, waits for `go/phase2.txt` (JSON with
+the volume ids of the system and data disks of the target, attached to it) and writes `phase2.json` or
+`phase2.failed`. The run prints the analysis (the domain only as joined or not) and the last console lines of the
+helper on a refusal. A run with a keyed helper ends by itself after 115 minutes (S5): the run checks before it starts
+that its waits fit (`--phase1-minutes`, `--phase2-minutes`).
 
 ### Windows lab machines (WL)
 

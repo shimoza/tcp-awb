@@ -304,12 +304,13 @@ def _validate_status(status: dict) -> None:
     status_shape.validate({k: v for k, v in status.items()
                            if k not in ("decisions", "decisions_built") + status_shape.LIST_FIELDS
                            + status_shape.RUNNING_FIELDS + status_shape.EXTRA_FIELDS
-                           + status_shape.WINLAB_FIELDS})
+                           + status_shape.WINLAB_FIELDS + status_shape.MIGRATION_FIELDS})
     status_shape.validate_extras(status)
     _validate_decisions(status)
     status_shape.validate_lists(status)
     status_shape.validate_running(status)
     status_shape.validate_winlab_sent(status)
+    status_shape.validate_migration(status)
 
 
 def _validate_decisions(status: dict) -> None:

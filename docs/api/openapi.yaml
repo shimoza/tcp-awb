@@ -4298,6 +4298,19 @@ paths:
                         - machine: lab-2
                           state: missing
                           at: "2026-11-28T09:12:40Z"
+                    migration:
+                      readable: true
+                      kit:
+                        - tenant: cust-1
+                          bucket: "<bucket:CUST-Q7M4:kit>"
+                          day: "2026-11-30"
+                      targets:
+                        - project: tcp-q7m4
+                          tenant: cust-1
+                          kind: server
+                          name: migr-vm-app-01
+                          run: run-20261130-091608-ab2c
+                          day: "2026-11-30"
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -7892,6 +7905,8 @@ components:
             "$ref": "#/components/schemas/OwnerLabRun"
         winlab_sent:
           "$ref": "#/components/schemas/OwnerWinlabSent"
+        migration:
+          "$ref": "#/components/schemas/OwnerMigration"
       required:
         - vault
         - keys
@@ -8114,6 +8129,71 @@ components:
         - learned
         - waiting
         - refused
+    OwnerMigration:
+      type: object
+      description: "The kit buckets and the kept targets of a migration (awb lab migrate-veeam, D1 and D3); read only, a change stays a command of the owner."
+      properties:
+        readable:
+          type: boolean
+          description: "false when the kit file or the run records could not be read: the lists may be incomplete."
+        kit:
+          type: array
+          description: "The kit buckets of the customer tenants: awb lab obs put|get --kit reaches their kit/ and reports/ without a run and nothing deletes them."
+          items:
+            type: object
+            properties:
+              tenant:
+                type: string
+                description: The alias of the customer tenant.
+              bucket:
+                type: string
+                description: Its kit bucket (awb tenant kit), as its token when its name is registered.
+              day:
+                type: string
+                description: The day the owner registered it, YYYY-MM-DD.
+            required:
+              - tenant
+              - bucket
+              - day
+        targets:
+          type: array
+          description: What a lab run on a customer tenant kept as the target of a migration, at most 200.
+          items:
+            type: object
+            properties:
+              project:
+                type: string
+                description: The project code of the run.
+              tenant:
+                type: string
+                description: The alias of the customer tenant.
+              kind:
+                type: string
+                enum:
+                  - server
+                  - volume
+              name:
+                type: string
+                description: "The name of the target server (migr-vm-*); for a volume the server it belongs to."
+              run:
+                type: string
+                description: The lab run that kept it.
+              day:
+                type:
+                  - string
+                  - "null"
+                description: The day it was kept, YYYY-MM-DD.
+            required:
+              - project
+              - tenant
+              - kind
+              - name
+              - run
+              - day
+      required:
+        - readable
+        - kit
+        - targets
     OwnerWinlabSent:
       type: object
       description: "What went out to the lab machines (the exit check of WinLab, F5), as the lab broker recorded it: numbers, machine names, project codes, class words and times only, never a text, a path or a hash. Empty for a status file without it."

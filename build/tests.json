@@ -33459,8 +33459,197 @@
    "name": "the plan marks what waits on the owner (tcp-bytg ask 9)",
    "run": ".venv/bin/pytest tests/test_migrate_veeam.py -k the_plan_marks_what_waits_on_the_owner",
    "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-1",
+   "phase": "ask",
+   "name": "the owner registers one kit bucket per customer tenant (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k the_owner_registers_one_kit_bucket_per_customer_tenant",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-2",
+   "phase": "ask",
+   "name": "a test tenant a bad bucket and the work user are refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_test_tenant_a_bad_bucket_and_the_work_user_are_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-3",
+   "phase": "ask",
+   "name": "a broken kit file registers nothing (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_broken_kit_file_registers_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-4",
+   "phase": "ask",
+   "name": "a token matches the real name through the mask (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_token_matches_the_real_name_through_the_mask",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-5",
+   "phase": "ask",
+   "name": "a kit put needs no run and outlives the next run (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_kit_put_needs_no_run_and_outlives_the_next_run",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-6",
+   "phase": "ask",
+   "name": "a kit transfer is refused with its reason (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_kit_transfer_is_refused_with_its_reason",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-7",
+   "phase": "ask",
+   "name": "a run reaches the kit bucket with get and head only (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_run_reaches_the_kit_bucket_with_get_and_head_only",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-8",
+   "phase": "ask",
+   "name": "only an egress rule beyond the platform addresses needs the word (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k only_an_egress_rule_beyond_the_platform_addresses_needs_the_word",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-9",
+   "phase": "ask",
+   "name": "the key service closes an egress window that is over (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k the_key_service_closes_an_egress_window_that_is_over",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-10",
+   "phase": "ask",
+   "name": "a target server may be kept and everything else is refused (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_target_server_may_be_kept_and_everything_else_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-11",
+   "phase": "ask",
+   "name": "a volume is kept only when named after the target of the run (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k a_volume_is_kept_only_when_named_after_the_target_of_the_run",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-12",
+   "phase": "ask",
+   "name": "keep on a customer tenant holds only for a recorded target (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k keep_on_a_customer_tenant_holds_only_for_a_recorded_target",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-13",
+   "phase": "ask",
+   "name": "the owner status lists kit buckets and kept targets (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k the_owner_status_lists_kit_buckets_and_kept_targets",
+   "status": "passing"
+  },
+  {
+   "id": "MVDEC-1130-14",
+   "phase": "ask",
+   "name": "the api contract and the page carry the migration field (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_decisions.py -k the_api_contract_and_the_page_carry_the_migration_field",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-1",
+   "phase": "ask",
+   "name": "the whole run keeps the target and ends the run (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k the_whole_run_keeps_the_target_and_ends_the_run",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-2",
+   "phase": "ask",
+   "name": "the helper user data carries the boot trim and the filled places (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k the_helper_user_data_carries_the_boot_trim_and_the_filled_places",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-3",
+   "phase": "ask",
+   "name": "analysis only stops after phase 1 and ends the run (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k analysis_only_stops_after_phase_1_and_ends_the_run",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-4",
+   "phase": "ask",
+   "name": "a boot mode mismatch is refused at step 9 and the run still ends (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k a_boot_mode_mismatch_is_refused_at_step_9_and_the_run_still_ends",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-5",
+   "phase": "ask",
+   "name": "a failed phase 1 is refused with the console tail (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k a_failed_phase_1_is_refused_with_the_console_tail",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-6",
+   "phase": "ask",
+   "name": "a phase that never ends is refused after its minutes (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k a_phase_that_never_ends_is_refused_after_its_minutes",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-7",
+   "phase": "ask",
+   "name": "a broken isolation stops before the run opens (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k a_broken_isolation_stops_before_the_run_opens",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-8",
+   "phase": "ask",
+   "name": "a tenant without write mode or the secret stops at step 3 (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k a_tenant_without_write_mode_or_the_secret_stops_at_step_3",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-9",
+   "phase": "ask",
+   "name": "egress opens with the owner word and closes before phase 1 (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k egress_opens_with_the_owner_word_and_closes_before_phase_1",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-10",
+   "phase": "ask",
+   "name": "without the word no egress rule is made (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k without_the_word_no_egress_rule_is_made",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-11",
+   "phase": "ask",
+   "name": "the waits must fit the end of a keyed run (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k the_waits_must_fit_the_end_of_a_keyed_run",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-12",
+   "phase": "ask",
+   "name": "a script without its places is refused before the helper (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k a_script_without_its_places_is_refused_before_the_helper",
+   "status": "passing"
+  },
+  {
+   "id": "MVRUN-1130-13",
+   "phase": "ask",
+   "name": "the report lines mask a bucket name and cut long values (tcp-bytg ask 9)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k the_report_lines_mask_a_bucket_name_and_cut_long_values",
+   "status": "passing"
   }
  ],
- "total_tests": 4780,
+ "total_tests": 4807,
  "checked": "2026-11-22"
 }

@@ -378,7 +378,17 @@ def collect(p: config.Paths | None = None) -> dict:
             "lists_built": lists_built,
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
             "de_words": de_words(), "wipe_learn": wipe_learn(p), "imports": imports(p), **_extras(p, REUSE, lists_built),
-            "winlab_sent": winlab_sent()}
+            "winlab_sent": winlab_sent(), "migration": migration(p)}
+
+
+def migration(p: config.Paths) -> dict:
+    """The kit buckets and the kept targets of a migration (awb/tcp/ownerextra.py); never stops the status."""
+    from awb.tcp import ownerextra
+
+    try:
+        return ownerextra.migration(p)
+    except Exception:
+        return {"readable": False, "kit": [], "targets": []}
 
 
 def winlab_sent() -> dict:
