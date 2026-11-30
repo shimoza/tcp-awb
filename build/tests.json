@@ -33228,8 +33228,15 @@
    "name": "a lab call refusal carries the refused: prefix and fits the 300 character relay of the lab client",
    "run": ".venv/bin/pytest tests/test_lab_refusal_line.py",
    "status": "passing"
+  },
+  {
+   "id": "KEYED-1130-1",
+   "phase": "ask",
+   "name": "keyed helper on a customer tenant: its console output is served, the rest of the hold stays, a test tenant keeps the refusal",
+   "run": ".venv/bin/pytest tests/test_keyed_console_customer.py",
+   "status": "passing"
   }
  ],
- "total_tests": 4747,
+ "total_tests": 4748,
  "checked": "2026-11-22"
 }

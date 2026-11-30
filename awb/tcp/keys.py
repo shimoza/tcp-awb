@@ -202,8 +202,8 @@ KEYED_SERVER_FIELDS = frozenset(("name", "imageRef", "flavorRef", "vpcid", "nics
 key of the tenant in its user data, so what runs on it and who logs in to it is not the caller's to choose."""
 KEYED_SERVER_PARTS = {"root_volume": frozenset(("volumetype", "size")), "nics": frozenset(("subnet_id", "ip_address")),
                       "security_groups": frozenset(("id",))}
-KEYED_SERVER_LINE = ("refused: the server %s of %s carries the tenant key in its user data: only its GET, its delete "
-                     "and the attach or detach of another volume are served while it lives")
+KEYED_SERVER_LINE = ("refused: the server %s of %s carries the tenant key in its user data: only its GET, its delete, "
+                     "its console output (customer tenant) and the attach or detach of another volume are served while it lives")
 KEYED_VOLUME_LINE = ("refused: the volume %s is the system disk of a server of %s that carries the tenant key in its "
                      "user data: no snapshot, backup, image or attach of it while the server lives")
 KEYED_UNKNOWN_LINE = ("refused: a server of %s that carries the tenant key in its user data is not identified yet "
@@ -2354,6 +2354,13 @@ class Service:
                                   path or "")
             if own and method in ("GET", "DELETE") and not named_vols:
                 return None
+            console = re.fullmatch(r"/v2(?:\.1)?/[^/]+/servers/%s/action" % re.escape(sid), path or "")
+            if (console and method == "POST" and isinstance(body, dict) and set(body) == {"os-getConsoleOutput"}
+                    and not named_vols and self._customer_tenant(alias)):
+                # the owner's word of 2026-11-30 (tcp-bytg 2026-11-30-5): the console output of a keyed server is
+                # read while it lives on a customer tenant (its key is the narrow helper key); it holds no disk content and
+                # every answer masks that key. A test tenant keeps the refusal of S1
+                return None
             if attach and method == "POST" and not named_vols:
                 return None
             if detach and method == "DELETE" and detach.group(1) not in vols:
@@ -2365,6 +2372,12 @@ class Service:
         if unknown and not reads and not create and service in KEYED_GUARDED_SERVICES:
             return KEYED_UNKNOWN_LINE % alias
         return None
+
+    def _customer_tenant(self, alias: str) -> bool:
+        """A customer tenant: a read-only tenant of keys.conf that is no lab tenant (labadmin._is_customer)."""
+        from awb.tcp import labadmin
+
+        return labadmin._is_customer(self, alias)
 
     def _keyed_resolve(self, rec: dict, read) -> None:
         """The ids of a noted server (from its create job, else by its name) and its system volume (bootIndex 0),
