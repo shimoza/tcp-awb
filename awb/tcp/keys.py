@@ -504,14 +504,15 @@ def public_image(pair: dict, region: str | None, image, endpoint: str | None = N
                                           and row.get("__imagetype") == "gold" for row in rows)
 
 
-def keyed_server_check(server: dict) -> None:
+def keyed_server_check(server: dict, field: str = USER_DATA_SCRIPT) -> None:
     """G2: the server of a create with a user_data_script carries only the fields of KEYED_SERVER_FIELDS, so no key
     pair, no injected file, no metadata, no public IP and no data volume; its password is the drawn one nobody
     knows ({{random:password}}), it is one server and its system volume is a plain one."""
-    odd = sorted(str(k) for k in server if k not in KEYED_SERVER_FIELDS)
+    fields = (KEYED_SERVER_FIELDS - {USER_DATA_SCRIPT}) | {field}
+    odd = sorted(str(k) for k in server if k not in fields)
     if odd:
-        raise Refused("a server with a user_data_script gets the key of the tenant, so it takes no %s: only %s"
-                      % (", ".join(odd)[:120], ", ".join(sorted(KEYED_SERVER_FIELDS - {USER_DATA_SCRIPT}))))
+        raise Refused("a server with a key in its user data gets the key of the tenant, so it takes no %s: only %s"
+                      % (", ".join(odd)[:120], ", ".join(sorted(fields - {field}))))
     if "adminPass" in server and server["adminPass"] != RANDOM_PASSWORD:
         raise Refused("a server with a user_data_script takes only the drawn password nobody knows: "
                       "adminPass %s" % RANDOM_PASSWORD)
@@ -573,15 +574,24 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
         raise Refused("user_data_text or user_data_script belongs once in the server of a server create (POST ecs "
                       "cloudservers) only and comes without user_data")
     if field == USER_DATA_TEXT:
-        filled = server[USER_DATA_TEXT]
-        if not isinstance(filled, str):
+        text = server[USER_DATA_TEXT]
+        if not isinstance(text, str):
             raise Refused("user_data_text is a text")
-        if "{{secret" in filled or "{{random" in filled:
+        rest = _TENANT_KEY_REF_RE.sub("", text)
+        keyed_text = rest != text
+        if "{{secret" in rest or "{{random" in text or (keyed_text and fill_role is None):
+            # a test tenant keeps the rule of findings F1 and F2: the key goes only into a script of the service
             raise Refused("user_data_text takes no reference: {{secret:obs-ak}} and {{secret:obs-sk}} are filled "
-                          "only into a script the key service renders (user_data_script)")
+                          "only into a script the key service renders (user_data_script), or on a customer tenant "
+                          "in write mode with a helper key into user_data_text (the helper key alone)")
+        if not keyed_text:
+            filled = text
     else:
         text = script_text(server[USER_DATA_SCRIPT], project, region)
-        keyed_server_check(server)
+    keyed = field == USER_DATA_SCRIPT or keyed_text
+    if keyed:
+        # G2 for a script and, the owner's word of 2026-11-30, for a text a customer tenant fills with its helper key
+        keyed_server_check(server, field)
         fill = pair
         if fill_role is not None:
             fill = (fill_pairs or {}).get(fill_role)
@@ -604,7 +614,7 @@ def with_user_data(body, method: str, service: str, path: str, pair: dict | None
         filled = _TENANT_KEY_REF_RE.sub(lambda m: given[m.group(1)], text)
     out = {k: v for k, v in server.items() if k != field}
     out["user_data"] = base64.b64encode(filled.encode("utf-8")).decode("ascii")
-    return dict(body, server=out), field == USER_DATA_SCRIPT
+    return dict(body, server=out), keyed
 
 
 def _job_servers(data) -> list[str]:

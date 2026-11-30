@@ -370,6 +370,15 @@ no `keep` past the run, a name it is followed by, and the helper key masked in e
 base64 and in JSON form, like the lab key. The key service holds the helper key only while the tenant is in write
 mode; `awb cloud tenants` lists the role `helper`, never a value.
 
+A helper of a customer tenant may also run its own script (the owner's word of 2026-11-30): in the same lab run, on a
+customer tenant in write mode that holds a helper key, `server.user_data_text` may carry `{{secret:obs-ak}}` and
+`{{secret:obs-sk}}`. The service fills them with the helper key only, never the write key, base64-encodes the text into
+`server.user_data` and treats the server as a keyed server: the fields of a keyed server only (no key pair, metadata,
+public IP or data volume at create; attach a volume afterwards), a public image, a name, the hold while it lives, no
+`keep` and the masking above. Any other reference in the text is refused. Without a helper key, on `awb cloud call`
+and on a test tenant the two names in a text stay refused: a test tenant gets the key only in a script of the service.
+A text without the two names goes out unfilled as before.
+
 The owner creates the helper user in the customer tenant himself, in the IAM console of the customer's account:
 
 1. A user group (for example `awb-helper`) with one custom policy, scope global services (OBS is a global service in
