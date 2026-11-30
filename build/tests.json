@@ -33186,8 +33186,15 @@
    "name": "intake wipe 2026-11-29 (tcp-7c7b, tcp-s5i3): a source code suffix is read as text; the secret wipe in code replaces only values; tokens in code and code paths take one safe form; a placed code is never matched again; a structured value keeps its earlier code on a redo",
    "run": ".venv/bin/pytest tests/test_intake_wipe_1129.py",
    "status": "passing"
+  },
+  {
+   "id": "AUTO-1130-1",
+   "phase": "ask",
+   "name": "import --auto: an error names its project, step and error class in the log line, never the message",
+   "run": ".venv/bin/pytest tests/test_import_auto.py -k names_its_project",
+   "status": "passing"
   }
  ],
- "total_tests": 4741,
+ "total_tests": 4742,
  "checked": "2026-11-22"
 }

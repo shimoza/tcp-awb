@@ -168,3 +168,18 @@ def test_trusted_learns_no_form_from_a_guess_so_the_words_stay_everywhere(home, 
     assert importcmd.run(home, pr.code, [f], tty=True, trusted=True) == 0
     text = _copies(home, pr.customer)
     assert text.count(fx.SECOND_PERSON) == 2 and "[person" not in text
+
+
+def test_an_error_names_its_project_step_and_kind_but_no_message(svc, own, home, project, monkeypatch):
+    """2026-11-30: 620 runs a day ended with "1 error(s)" and named neither the project nor the cause."""
+    from awb import bucket
+
+    def broken(p, c, code):
+        raise OSError("in/secret-file-name.md: permission denied")
+
+    monkeypatch.setattr(bucket, "fetch", broken)
+    own.objects[_base(project) + "in/a.md"] = b"ok\n"
+    assert importauto.run(home) == 2
+    line = (home.vault / importauto.LOG_NAME).read_text(encoding="utf-8").splitlines()[-1]
+    assert "1 error(s); errors: %s fetch OSError" % project.code in line
+    assert "secret-file-name" not in line

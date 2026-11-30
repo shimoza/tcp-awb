@@ -82,6 +82,11 @@ def running(p: config.Paths) -> list[str]:
     return out
 
 
+def _failure(code: str, step: str, err: BaseException) -> str:
+    """One error of a run as `CODE step ErrorClass`. The message is left out: a bucket error can carry a file name."""
+    return "%s %s %s" % (code, step, type(err).__name__)
+
+
 def _log(p: config.Paths, line: str) -> None:
     print(line, flush=True)
     try:
@@ -108,6 +113,7 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
         return importcmd.EXIT_ERROR
     looked = taken = trusted = dropped = left = skipped = errors = 0
     into: list[str] = []
+    failed: list[str] = []
     for pr in active:
         with project_lock(p, pr.code) as got:
             if not got:
@@ -118,8 +124,9 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 if bucket.find_folder(c, pr.code) is None:
                     continue
                 got_files = bucket.fetch(p, c, pr.code)
-            except (bucket.BucketError, obs.OBSError, OSError):
+            except (bucket.BucketError, obs.OBSError, OSError) as err:
                 errors += 1
+                failed.append(_failure(pr.code, "fetch", err))
                 continue
             files, keys = got_files["files"], got_files.get("keys") or []
             if not files:
@@ -134,8 +141,9 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                     with contextlib.redirect_stdout(quiet_out), contextlib.redirect_stderr(quiet_err):
                         importcmd.run(p, pr.code, group, tty=False, trusted=trust, auto=True)
                 except (importcmd.ImportRefused, intake.IntakeError, register.RegisterError, projects.ProjectError,
-                        vault.VaultError, OSError):
+                        vault.VaultError, OSError) as err:
                     errors += 1
+                    failed.append(_failure(pr.code, "import", err))
             done = 0
             for f, key in zip(files, keys):
                 if f.exists():
@@ -147,13 +155,14 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 try:
                     c.drop_in(key)
                     dropped += 1
-                except (bucket.BucketError, obs.OBSError, OSError):
+                except (bucket.BucketError, obs.OBSError, OSError) as err:
                     errors += 1
+                    failed.append(_failure(pr.code, "drop", err))
             taken += done
             if done:
                 into.append(pr.code)
     _log(p, "%s import --auto: %d project(s) looked at, %d file(s) imported (%d clean copies with --trusted)%s, "
             "%d dropped from in/, %d left in the vault inbox, %d project(s) skipped while their import runs, "
             "%d error(s)" % (stamp, looked, taken, trusted, " into " + ", ".join(into) if into else "", dropped, left,
-                             skipped, errors))
+                             skipped, errors) + ("; errors: " + ", ".join(failed) if failed else ""))
     return importcmd.EXIT_ERROR if errors else importcmd.EXIT_OK
