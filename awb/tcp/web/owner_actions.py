@@ -121,6 +121,7 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "kept": status.get("kept", []), "lab_runs": status.get("lab_runs", []),
                      "winlab_sent": status.get("winlab_sent", {"readable": True, "rows": [], "refused": [],
                                                            "rules": []}),
+                     "migration": status.get("migration", {"readable": True, "kit": [], "targets": []}),
                      **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}

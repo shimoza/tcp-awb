@@ -295,6 +295,40 @@ def validate_winlab_sent(status: dict) -> None:
         raise StatusError("the status field winlab_sent has an unexpected shape") from None
 
 
+MIGRATION_FIELDS = ("migration",)
+"""The optional field of the status with the kit buckets and the kept targets of a migration (migrate-veeam, D1 and
+D3): an older status file has none and stays valid."""
+_ALIAS_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
+_KIT_TOKEN_RE = re.compile(r"^<bucket:CUST-[A-Z0-9]{4}:[a-z0-9][a-z0-9-]{0,30}>$")
+_TARGET_NAME_RE = re.compile(r"^migr-vm-[a-z0-9][a-z0-9-]{0,60}$")
+
+
+def validate_migration(status: dict) -> None:
+    """{"readable": bool, "kit": [{tenant, bucket, day}], "targets": [{project, tenant, kind, name, run, day}]}."""
+    if "migration" not in status:
+        return
+    value = status["migration"]
+    try:
+        if set(value) != {"readable", "kit", "targets"} or type(value["readable"]) is not bool:
+            raise ValueError("keys")
+        if not isinstance(value["kit"], list) or not isinstance(value["targets"], list) \
+                or len(value["kit"]) > LIST_MAX or len(value["targets"]) > LIST_MAX:
+            raise ValueError("lists")
+        for row in value["kit"]:
+            if (set(row) != {"tenant", "bucket", "day"} or not _ALIAS_RE.match(row["tenant"])
+                    or not (BUCKET_RE.match(row["bucket"]) or _KIT_TOKEN_RE.match(row["bucket"]))
+                    or not DAY_RE.match(row["day"])):
+                raise ValueError("kit")
+        for row in value["targets"]:
+            if (set(row) != {"project", "tenant", "kind", "name", "run", "day"}
+                    or not PROJECT_CODE_RE.match(row["project"]) or not _ALIAS_RE.match(row["tenant"])
+                    or row["kind"] not in ("server", "volume") or not _TARGET_NAME_RE.match(row["name"])
+                    or not LAB_RUN_RE.match(row["run"]) or not (row["day"] is None or DAY_RE.match(row["day"]))):
+                raise ValueError("target")
+    except (AttributeError, TypeError, ValueError, KeyError):
+        raise StatusError("the status field migration has an unexpected shape") from None
+
+
 def validate_running(status: dict) -> None:
     """The open items of the events file: kind, id, project code or None, since, ETA or None, overdue."""
     def bad():

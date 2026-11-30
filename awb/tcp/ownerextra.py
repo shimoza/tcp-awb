@@ -12,6 +12,7 @@ egress grant) go through the screen of the owner status.
     grants         gap 6: the bucket grants (awb tenant bucket-grants) and the egress grants (awb egress allow --list)
     kept           gap 6: the buckets awb lab run end --keep left
     lab_runs       gap 9: the open lab runs with their age, calls and what an end would still delete
+    migration      the kit buckets of the customer tenants and the targets of a migration a run kept (migrate-veeam)
 
 The owner's timer also writes `<shared>/owner-waits/holds.json` (`holds`, `write_holds`): per project code the
 bucket grants it holds, its kept buckets and its open lab run. The console data service reads it for the project
@@ -146,6 +147,54 @@ def grants(p, screen, egress_folder: Path | None = None, now: float | None = Non
                         "word": word or None, "withheld": withheld} for e, (word, withheld) in zip(held, words)],
             "egress": [{"host": g.host, "project": g.project, "until": g.until, "active": g.active(now),
                         "why": why or None, "withheld": withheld} for g, (why, withheld) in zip(allowed, whys)]}
+
+
+MIGRATION_ALIAS_RE = re.compile(r"[a-z][a-z0-9-]{1,31}")
+MIGRATION_NAME_RE = re.compile(r"migr-vm-[a-z0-9][a-z0-9-]{0,60}")
+MIGRATION_TOKEN_RE = re.compile(r"<bucket:CUST-[A-Z0-9]{4}:[a-z0-9][a-z0-9-]{0,30}>")
+
+
+def migration(p) -> dict:
+    """{"readable", "kit", "targets"} (D1 and D3 of the migrate-veeam design, 2026-11-30): the kit buckets of the
+    customer tenants (awb tenant kit: tenant, bucket as its token when its name is registered, day) and what a lab run
+    on a customer tenant kept as the target of a migration (project, tenant, kind, name migr-vm-*, run, day). Codes,
+    aliases, tokens and plain names of the target only."""
+    from awb import handles, labruns
+    from awb.tcp import kitbucket
+
+    readable = True
+    try:
+        kits = kitbucket._load_for_write(p)
+    except Exception:
+        kits, readable = [], False
+    kit = []
+    for e in kits[:ROWS_MAX]:
+        bucket = handles.mask(e["bucket"])
+        if _full(MIGRATION_ALIAS_RE, e["tenant"]) and _full(_DAY_RE, e["day"]) and (
+                _full(_BUCKET_RE, bucket) or _full(MIGRATION_TOKEN_RE, bucket)):
+            kit.append({"tenant": e["tenant"], "bucket": bucket, "day": e["day"]})
+    targets = []
+    try:
+        runs = labruns.load_runs(p)
+    except Exception:
+        runs, readable = [], False
+    for run in runs:
+        if not _full(_RUN_RE, run.get("id")) or not _full(_PROJECT_RE, run.get("project")) \
+                or not _full(MIGRATION_ALIAS_RE, run.get("tenant")):
+            continue
+        servers = {str(c.get("target_name")) for c in run.get("created", []) if c.get("target_name")}
+        for c in run.get("created", []):
+            if not c.get("target") or c.get("state") != "kept":
+                continue
+            name = c.get("target_name") or next((s_ for s_ in servers if str(c.get("name") or "").startswith(s_)), None)
+            if not _full(MIGRATION_NAME_RE, name or ""):
+                continue
+            day = str(c.get("kept_at") or "")[:10]
+            targets.append({"project": run["project"], "tenant": run["tenant"],
+                            "kind": "server" if c.get("target_name") else "volume", "name": name, "run": run["id"],
+                            "day": day if _full(_DAY_RE, day) else None})
+    return {"readable": readable, "kit": sorted(kit, key=lambda r: r["tenant"]),
+            "targets": sorted(targets, key=lambda r: (r["project"], r["run"], r["name"]))[:ROWS_MAX]}
 
 
 def kept(p) -> list[dict]:

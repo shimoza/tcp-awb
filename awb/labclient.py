@@ -113,7 +113,7 @@ MAX_FILE = 1024 * 1024
 def _identifier(value, kind: str) -> str:
     from awb import codes
 
-    patterns = {"run": r"run-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}",
+    patterns = {"run": r"run-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}|kit-[a-z][a-z0-9-]{0,63}",
                 "tenant": r"[a-z][a-z0-9-]{0,63}", "project": codes.TCP_PROJECT_WIDE}
     if not isinstance(value, str) or not re.fullmatch(patterns[kind], value):
         raise LabClientError("invalid %s identifier" % kind)
@@ -464,7 +464,8 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
 @_boundary
 def call(method: str, service: str, path: str, body=None, params=None, region=None, *, tenant: str | None = None,
          run: str | None = None, headers: dict | None = None, scope: str | None = None, credential: str | None = None,
-         keep: str | None = None, delete_listed: bool = False, start: Path | None = None):
+         keep: str | None = None, delete_listed: bool = False, start: Path | None = None,
+         owner_word: str | None = None, egress_minutes: int | None = None):
     """(status, headers, body) of one call to the lab tenant of the open run. `body` is JSON (a dict or a list) or
     a text (an OBS body); `params` the query; `scope` a project name or id for a token of that project; `keep` a
     reason that keeps what the call creates past the end of the run (its row goes into RESOURCES.md);
@@ -484,6 +485,11 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
         req["keep"] = keep
     if delete_listed:
         req["delete_listed"] = True
+    if owner_word is not None:
+        # D2: an egress rule of the migration helper beyond the platform addresses, the owner's decision per case
+        req["owner_word"] = owner_word
+    if egress_minutes is not None:
+        req["egress_minutes"] = egress_minutes
     answer = _request(req, root)
     head = ["## %s %s %s %s" % (_stamp(), method.upper(), service, path)]
     head += ["region: %s" % region] if region else []
@@ -492,6 +498,8 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
     head += ["request body:", _pretty(body)] if body is not None else []
     head += ["keep: %s" % keep] if keep is not None else []
     head += ["delete_listed: yes"] if delete_listed else []
+    head += ["owner's word: \"%s\"%s" % (_safe_text(owner_word), ", %s min" % egress_minutes if egress_minutes
+                                          else "")] if owner_word is not None else []
     if not answer.get("ok"):
         log(root, run, head + ["refused: %s" % _service_error(answer)])
         raise LabClientError(_service_error(answer))
@@ -506,6 +514,8 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
         lines += ["recorded: %s" % ", ".join(answer["created"])]
     if answer.get("tagged"):
         lines += ["project tag: %s" % answer["tagged"]]
+    if isinstance(answer.get("egress"), dict):
+        lines += ["egress window open until %s (the key service deletes the rule then)" % answer["egress"].get("until")]
     for k in answer.get("kept") or []:
         lines += ["kept: %s %s (%s), row %s in RESOURCES.md" % (k["label"], k["id"], k["reason"],
                                                                   keep_row(root, run, tenant, k))]
@@ -625,9 +635,9 @@ def _object(url: str) -> tuple[str, str]:
 
 @_boundary
 def _transfer(action: str, path: str, url: str, tenant: str | None, run: str | None, region: str | None,
-              start: Path | None, vendor_hash: str | None = None) -> dict:
+              start: Path | None, vendor_hash: str | None = None, kit: bool = False) -> dict:
     root = _root(start)
-    tenant, run = _pick(root, tenant, run)
+    tenant, run = _kit_tenant(root, tenant) if kit else _pick(root, tenant, run)
     bucket, key = _object(url) if action != "fetch" else (None, None)
     where = Path(os.path.abspath(path))
     if action != "put":
@@ -686,19 +696,38 @@ def _transfer(action: str, path: str, url: str, tenant: str | None, run: str | N
     return answer
 
 
+def _kit_tenant(root: Path, tenant: str | None) -> tuple[str, str]:
+    """(tenant, pseudo run) of a --kit transfer (D1, awb/tcp/kitbucket.py): no lab run is needed; the tenant is
+    --tenant, else the one open run's, else the tenant: line of SCOPE.md."""
+    if tenant is None:
+        runs = _open_runs(root)
+        names = {tenantname.stored(t) for t in runs}
+        if len(names) == 1:
+            tenant = names.pop()
+        else:
+            from awb.tcp import lab
+
+            tenant = lab.scope_defaults(root)[1]
+    if not tenant:
+        raise LabClientError("name the tenant of the kit bucket: --tenant ALIAS")
+    _identifier(tenant, "tenant")
+    return tenant, "kit-%s" % tenant
+
+
 def obs_put(file, url: str, *, tenant: str | None = None, run: str | None = None, region: str | None = None,
-            start: Path | None = None) -> dict:
+            start: Path | None = None, kit: bool = False) -> dict:
     """Start the put of a file of the session to obs://BUCKET/KEY (a bucket named after the project) as a job of
     the key service: {"job", "state", "size", "parts", "part_size", "resumed", ...} at once. The file goes as an
-    open descriptor, never as a path. The same file to the same object resumes an interrupted job."""
-    return _transfer("put", str(file), url, tenant, run, region, start)
+    open descriptor, never as a path. The same file to the same object resumes an interrupted job. `kit`: the kit
+    bucket of a customer tenant, under kit/ or reports/, without a run (awb/tcp/kitbucket.py)."""
+    return _transfer("put", str(file), url, tenant, run, region, start, kit=kit)
 
 
 def obs_get(url: str, file, *, tenant: str | None = None, run: str | None = None, region: str | None = None,
-            start: Path | None = None) -> dict:
+            start: Path | None = None, kit: bool = False) -> dict:
     """Start the get of obs://BUCKET/KEY into a file inside the project folder or the session scratch folder as a
     job of the key service; the same object into the same file goes on where an interrupted job stopped."""
-    return _transfer("get", str(file), url, tenant, run, region, start)
+    return _transfer("get", str(file), url, tenant, run, region, start, kit=kit)
 
 
 def obs_fetch(url: str, file, *, sha256: str | None = None, sha1: str | None = None, tenant: str | None = None,
@@ -825,6 +854,10 @@ def _obs_parser(action: str) -> argparse.ArgumentParser:
         ap.add_argument("job", metavar="JOB", nargs="?", default=None)
     else:
         ap.add_argument("job", metavar="JOB")
+    if action in ("put", "get"):
+        ap.add_argument("--kit", action="store_true",
+                        help="the kit bucket of a customer tenant (awb tenant kit, the owner's): objects under kit/ "
+                             "or reports/, no lab run needed, nothing deletes them")
     if action in ("put", "get", "fetch", "link"):
         ap.add_argument("--tenant", default=None, help="test-10491, test-10497, test-10503 or a granted customer "
                                                        "tenant in write mode (default: the one open run)")
@@ -855,11 +888,11 @@ def obs_main(argv: list[str]) -> int:
             return EXIT_OK
         if action in ("put", "get", "fetch"):
             if action == "put":
-                a = obs_put(args.file, args.url, tenant=args.tenant)
+                a = obs_put(args.file, args.url, tenant=args.tenant, kit=args.kit)
             elif action == "fetch":
                 a = obs_fetch(args.url, args.file, sha256=args.sha256, sha1=args.sha1, tenant=args.tenant)
             else:
-                a = obs_get(args.url, args.file, tenant=args.tenant)
+                a = obs_get(args.url, args.file, tenant=args.tenant, kit=args.kit)
             _print("job %s %s: %s of %s%s; awb lab obs status %s" % (
                 a["job"], "resumed" if a.get("resumed") else "started", action, _size(a.get("size")),
                 " in %d parts" % a["parts"] if a.get("parts") else "", a["job"]))

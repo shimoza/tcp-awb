@@ -25,7 +25,8 @@ from awb import codes, config
 
 FILE = "owner-runs.tsv"
 LOGGED = {("import",): "import", ("start",): "start", ("images", "release"): "images release",
-          ("register", "keep"): "register keep", ("tenant", "bucket-grant"): "tenant bucket-grant"}
+          ("register", "keep"): "register keep", ("tenant", "bucket-grant"): "tenant bucket-grant",
+          ("tenant", "kit"): "tenant kit"}
 """The first words of an owner command a session hands him -> its name in the log."""
 COUNT_RE = re.compile(r"[a-z][a-z-]{0,23}")
 COUNTS_MAX = 12

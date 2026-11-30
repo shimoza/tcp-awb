@@ -204,7 +204,8 @@ function showGrants(s){
   try{
     var body=el("grants");clear(body);var g=s.grants||{readable:true,bucket:[],egress:[]},kept=s.kept||[];
     el("grants-note").textContent=g.readable?"":"A grants file could not be read: the list may be incomplete.";
-    if(!g.bucket.length&&!g.egress.length&&!kept.length){empty(body,6,"No grant and no kept bucket.");}
+    var mg=s.migration||{kit:[],targets:[]};
+    if(!g.bucket.length&&!g.egress.length&&!kept.length&&!(mg.kit||[]).length&&!(mg.targets||[]).length){empty(body,6,"No grant and no kept bucket.");}
     g.bucket.forEach(function(r){
       var tr=document.createElement("tr");cell(tr,"bucket grant");cell(tr,r.tenant,"mono");cell(tr,r.bucket,"mono");cell(tr,r.project,"mono");cell(tr,r.day);
       cell(tr,r.word!=null?r.word:r.withheld?"withheld by the name check ("+r.withheld+")":"-",r.word!=null?"":"muted");body.appendChild(tr);
@@ -213,6 +214,14 @@ function showGrants(s){
       var tr=document.createElement("tr");cell(tr,"egress grant");cell(tr,r.host,"mono");cell(tr,null);cell(tr,r.project,"mono");
       var day=cell(tr,"until "+r.until+(r.active?"":" "));if(!r.active){mark(day,"expired","warn");}
       cell(tr,r.why!=null?r.why:r.withheld?"withheld by the name check ("+r.withheld+")":"-",r.why!=null?"":"muted");body.appendChild(tr);
+    });
+    var m=s.migration||{readable:true,kit:[],targets:[]};
+    if(!m.readable){el("grants-note").textContent+=" The kit and target list could not be read: it may be incomplete.";}
+    (m.kit||[]).forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,"kit bucket");cell(tr,r.tenant,"mono");cell(tr,r.bucket,"mono");cell(tr,"-","muted");cell(tr,r.day);cell(tr,"awb tenant kit","mono");body.appendChild(tr);
+    });
+    (m.targets||[]).forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,"kept target "+r.kind);cell(tr,r.tenant,"mono");cell(tr,r.name,"mono");cell(tr,r.project,"mono");cell(tr,r.day||"-");cell(tr,r.run,"mono");body.appendChild(tr);
     });
     kept.forEach(function(r){
       var tr=document.createElement("tr");cell(tr,"kept bucket");cell(tr,r.tenant+(r.region?" "+r.region:""),"mono");cell(tr,r.bucket,"mono");cell(tr,r.project,"mono");cell(tr,r.date);cell(tr,r.run,"mono");body.appendChild(tr);

@@ -1090,9 +1090,75 @@ def entry_id(c: dict) -> str:
     return str(d.get("path") or "").rstrip("/").rsplit("/", 1)[-1] or str(c.get("name") or "")
 
 
-def _keep_check(svc, project: str, alias: str, rows: list[dict], anchored: str | None) -> None:
+TARGET_PREFIX = "migr-vm-"
+TARGET_GROUP = "migr-target-sg"
+TARGET_LINE = ("refused: keep on a customer tenant takes only the target of a migration (the owner's word of "
+               "2026-11-30): %s")
+TARGET_LATER_LINE = ("refused: keep on a customer tenant takes only the target of a migration (migr-vm-*) or its own "
+                     "volumes, recorded as such at their create: give keep with the create")
+TARGET_USER_DATA = ("user_data", "user_data_text", "user_data_script", "key_name",
+                    "personality", "metadata", "publicip")
+
+
+def _volume_create(method: str, service: str, path: str) -> bool:
+    return method == "POST" and service == "evs" and re.fullmatch(
+        r"/v[0-9.]+/[^/]+/(?:cloud)?volumes", (path or "").split("?")[0]) is not None
+
+
+def target_refusal(method: str, service: str, path: str, body, run: dict, read) -> str | None:
+    """D3 of presentations/migrate-veeam/DESIGN.md (the owner's word of 2026-11-30): what a run on a customer tenant
+    may keep. None for (a) a server create named migr-vm-* from a public image, with no user data, key pair, injected
+    file, metadata or public IP, in the group migr-target-sg alone, and (b) a volume create named after a server of
+    (a) this run recorded (`<server name>-...`); else the reason. `read(service, path)` is a GET of the run
+    answering (status, data). A keyed server is refused before this (KEYED_KEEP_LINE)."""
+    if projecttags.server_create(method, service, path):
+        server = body.get("server") if isinstance(body, dict) else None
+        if not isinstance(server, dict):
+            return "the create carries no server"
+        name = server.get("name")
+        if not isinstance(name, str) or not re.fullmatch(r"migr-vm-[a-z0-9][a-z0-9-]{0,40}", name):
+            return "a target server is named migr-vm-<label>"
+        odd = [k for k in TARGET_USER_DATA if k in server]
+        if odd:
+            return "a target server takes no %s" % ", ".join(odd)
+        if server.get("count", 1) != 1:
+            return "a target server is one server: count 1"
+        groups = server.get("security_groups")
+        if not (isinstance(groups, list) and len(groups) == 1 and isinstance(groups[0], dict)
+                and isinstance(groups[0].get("id"), str) and re.fullmatch(r"[A-Za-z0-9-]{1,64}", groups[0]["id"])):
+            return "a target server is in one security group, %s, given by its id" % TARGET_GROUP
+        st, data = read("vpc", "/v1/{project_id}/security-groups/%s" % groups[0]["id"])
+        group = (data or {}).get("security_group") if isinstance(data, dict) else None
+        if st != 200 or not isinstance(group, dict) or group.get("name") != TARGET_GROUP:
+            return "the security group of a target server is %s" % TARGET_GROUP
+        image = server.get("imageRef")
+        if not isinstance(image, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,64}", image):
+            return "a target server names its public image by id (imageRef)"
+        st, data = read("ims", "/v2/images/%s" % image)
+        if st != 200 or not isinstance(data, dict) or not (
+                data.get("visibility") == "public" or data.get("__imagetype") == "gold"):
+            return "a target server boots a public image"
+        return None
+    if _volume_create(method, service, path):
+        volume = body.get("volume") if isinstance(body, dict) else None
+        name = volume.get("name") if isinstance(volume, dict) else None
+        targets = [str(c.get("target_name") or "") for c in (run or {}).get("created", [])
+                   if c.get("target") and str(c.get("target_name") or "").startswith(TARGET_PREFIX)
+                   and c.get("state") in ("live", "kept")]
+        if not isinstance(name, str) or not any(name.startswith(t + "-") for t in targets):
+            return "a kept volume is named after the target server of this run (migr-vm-<label>-...)"
+        if any(k in volume for k in ("imageRef", "snapshot_id", "backup_id", "source_volid")):
+            return "a kept volume is a new empty volume"
+        return None
+    return "only a target server (migr-vm-*) and its own volumes"
+
+
+def _keep_check(svc, project: str, alias: str, rows: list[dict], anchored: str | None,
+                target: bool | None = None) -> None:
     if _is_customer(svc, alias):
-        raise _refused(KEEP_TENANT_LINE % " and ".join(ALLOWED))
+        if target:
+            return                  # D3: checked by target_refusal; no RESOURCES.md anchor on a customer tenant
+        raise _refused(TARGET_LATER_LINE if target is False else KEEP_TENANT_LINE % " and ".join(ALLOWED))
     if not anchored and not tenant_listed(rows, alias):
         raise _refused(KEEP_ANCHOR_LINE % (project, alias))
 
@@ -1173,6 +1239,10 @@ def _obs_fence(svc, p, alias, project: str, run: dict, customer: bool, region: s
     bucket = urllib.parse.unquote(path[1:].partition("/")[0])
     if bucket:
         targets.append((bucket, method == "PUT" and path.rstrip("/") == "/" + bucket and not query))
+    if bucket and customer and method not in ("GET", "HEAD") and labobs._is_kit_bucket(svc, alias, bucket):
+        # D1: the objects of the kit bucket change only through awb lab obs put --kit; no delete, bucket, policy or
+        # ACL call of a run reaches it
+        raise _refused(KIT_CALL_LINE % (bucket, alias))
     for k, v in headers.items():
         if k.lower() in COPY_SOURCE_HEADERS:
             targets.append((urllib.parse.unquote(v).lstrip("/").partition("/")[0].partition("?")[0], False))
@@ -1191,6 +1261,68 @@ def _obs_fence(svc, p, alias, project: str, run: dict, customer: bool, region: s
             raise _refused(OBS_EXISTS_LINE % (bucket, project))
 
 
+HELPER_GROUP = "migr-helper-sg"
+STANDING_EGRESS = ("100.125.0.0/16", "169.254.169.254/32")
+EGRESS_MAX_MINUTES = 60
+EGRESS_WORD_LINE = ("refused: an egress rule of %s beyond the platform services (100.125.0.0/16, the metadata address) "
+                    "opens the helper to the internet: the owner decides it per case; give his words with owner_word "
+                    "(labclient.call) or --egress-owner-word of awb lab migrate-veeam run")
+EGRESS_MINUTES_LINE = "refused: an egress window takes 1 to %d minutes (egress_minutes)" % EGRESS_MAX_MINUTES
+
+
+def _rule_create(method: str, service: str, path: str, body) -> dict | None:
+    """The rule of a security group rule create (v1, v3 or neutron form), None for any other call."""
+    if method != "POST" or service != "vpc" or not (path or "").split("?")[0].rstrip("/").endswith(
+            "security-group-rules") or not isinstance(body, dict):
+        return None
+    rule = body.get("security_group_rule")
+    return rule if isinstance(rule, dict) else None
+
+
+def egress_needs_word(rule: dict) -> bool:
+    """True for an egress rule whose remote is not one of the platform addresses a helper always reaches."""
+    if rule.get("direction") != "egress":
+        return False
+    if rule.get("remote_group_id") or rule.get("remote_address_group_id"):
+        return True
+    return rule.get("remote_ip_prefix") not in STANDING_EGRESS
+
+
+def close_expired_egress(svc, now: float | None = None) -> list[str]:
+    """D2: delete every egress rule a run opened with the owner's word once its window is over, whatever the session
+    does; the run end and the end of a keyed run (KEYED_RUN_SECONDS) delete it as well. Returns the ids deleted; a
+    failure is left for the next request."""
+    now = time.time() if now is None else now
+    p = svc.paths_fn()
+    with svc.lab.lock:
+        due = [(r, c) for r in load_runs(p) if r.get("state") == "open" for c in r.get("created", [])
+               if c.get("egress") and c.get("state") == "live" and now > float(c.get("egress_until") or 0)]
+    gone = []
+    for run, c in due:
+        try:
+            _tenant_, login = _tenant(svc, run["tenant"], run["project"])
+            d = c["delete"]
+            signer = auth(svc, run["tenant"], login, d.get("region") or _regions(svc, run["tenant"])[0])
+            status, _h, _raw, _e = _send(svc, signer, run["id"], d["method"], d["service"], d["path"],
+                                         d.get("query") or {}, d.get("body"), {}, None, None, None)
+        except Exception:
+            continue
+        if 200 <= status < 300 or status == 404:
+            with svc.lab.lock:
+                current = next((r for r in load_runs(p) if r.get("id") == run["id"]), None)
+                for x in (current or {}).get("created", []):
+                    if x.get("n") == c.get("n") and x.get("state") == "live":
+                        x.update(state="removed", removed_by="egress window closed")
+                if current is not None:
+                    save(p, current)
+            svc._log("-", run["tenant"], "admin", "DELETE", "vpc", d.get("region") or "-",
+                     "%s egress window closed" % status, run["project"])
+            gone.append(entry_id(c))
+    return gone
+
+
+KIT_CALL_LINE = ("refused: %s is the kit bucket of %s: a lab call reads it (GET, HEAD) and nothing else; its objects "
+                 "change only through awb lab obs put --kit")
 KEYED_KEEP_LINE = "refused: a server with the tenant key in its user data is never kept past the run"
 KEYED_RUN_SECONDS = (95 + 20) * 60
 """S5 of REVIEW-SQLBACKUP-F5: a lab run that holds a live server with the tenant key in its user data is ended by
@@ -1228,6 +1360,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     from awb.tcp import keys
 
     end_stale_keyed(svc)
+    close_expired_egress(svc)
     project = _project(svc, req, uid, caller)
     alias = req.get("tenant")
     tenant, login = _tenant(svc, alias, project)
@@ -1285,9 +1418,46 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     reason = None
     if req.get("keep") is not None and keys._holds_key(body, keys.USER_DATA_SCRIPT):
         raise _refused(KEYED_KEEP_LINE)
+    target = False
+    if customer and isinstance(body, dict) and (
+            req.get("keep") is not None or projecttags.server_create(method, service, path) and isinstance(
+                body.get("server"), dict) and str(body["server"].get("name") or "").startswith(TARGET_PREFIX)
+            or _volume_create(method, service, path)):
+        # D3: a target of a migration (or its own volume) may stay past the run; it is recorded as such at create
+        def target_read(rservice, rpath):
+            st, _h, raw, _e = _send(svc, auth(svc, alias, login, region),
+                                    run["id"], "GET", rservice, rpath, {}, None, {}, None, None, None)
+            return st, _parse(rservice, st, raw)[0]
+
+        why = target_refusal(method, service, path, body, run, target_read)
+        target = why is None
+        if req.get("keep") is not None and why is not None:
+            raise _refused(TARGET_LINE % why)
+    egress_word = egress_until = None
+    rule = _rule_create(method, service, path, body) if customer else None
+    if rule is not None and egress_needs_word(rule):
+        # D2 (the owner's word of 2026-11-30): internet egress of the migration helper is his decision per case
+        gid = rule.get("security_group_id")
+        st, _h, raw, _e = _send(svc, auth(svc, alias, login, region), run["id"], "GET", "vpc",
+                                "/v1/{project_id}/security-groups/%s" % gid, {}, None, {}, None, None, None) \
+            if isinstance(gid, str) and re.fullmatch(r"[A-Za-z0-9-]{1,64}", gid) else (0, {}, b"", "")
+        group = (_parse("vpc", st, raw)[0] or {}).get("security_group") if st == 200 else None
+        if not isinstance(group, dict) or group.get("name") == HELPER_GROUP:
+            from awb import ownerword
+
+            try:
+                egress_word = ownerword.clean(req.get("owner_word"))
+            except ownerword.WordError:
+                raise _refused(EGRESS_WORD_LINE % HELPER_GROUP) from None
+            minutes = req.get("egress_minutes", 30)
+            if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= EGRESS_MAX_MINUTES:
+                raise _refused(EGRESS_MINUTES_LINE)
+            egress_until = time.time() + 60 * minutes
+            if req.get("keep") is not None:
+                raise _refused("refused: an egress rule of the helper is never kept past the run")
     if req.get("keep") is not None:
         reason = keep_reason(req.get("keep"))
-        _keep_check(svc, project, alias, rows, anchored)
+        _keep_check(svc, project, alias, rows, anchored, target if customer else None)
     drawn: list[str] = []
     with_key = False
     # obs-ak and obs-sk of the script of a user_data_script, rendered by the key service: the lab key of a test
@@ -1385,6 +1555,12 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 entry["keyed"] = True               # S5: the run ends by itself after KEYED_RUN_SECONDS
             if anchored:
                 entry["anchor"] = anchored
+            if egress_word:
+                entry.update(egress=True, egress_until=egress_until, owner_word=egress_word)
+            if target and not with_key:
+                entry["target"] = True      # D3: a target of a migration or its own volume; it may be kept
+                if projecttags.server_create(method, service, path):
+                    entry["target_name"] = body["server"]["name"]
             if reason and entry["state"] == "live":
                 kept.append(mark_kept(entry, reason))
             run.setdefault("created", []).append(entry)
@@ -1411,7 +1587,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         run["calls"] = int(run.get("calls") or 0) + 1
         save(p, run)
     svc._log(uid, alias, "admin", method, service, region,
-             "%s %s" % (status, keys.USER_DATA_LOG) if with_key else status, project)
+             "%s %s" % (status, keys.USER_DATA_LOG) if with_key else
+             "%s egress with the owner's word" % status if egress_word else status, project)
     # the user data of a server never comes back, the key of the tenant may be in it: a note of its length instead
     answer = {"ok": True, "run": run["id"], "status": status, "headers": rh,
               "data": keys.without_user_data(data, keys.user_data_note),
@@ -1419,6 +1596,9 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
               "path": expanded, "created": [m["label"] for m in made]}
     if tagged:
         answer["tagged"] = tagged
+    if egress_word:
+        answer["egress"] = {"until": datetime.fromtimestamp(egress_until, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            "owner_word": egress_word}
     if kept:
         answer["kept"] = kept
     if removed_listed:
@@ -1618,6 +1798,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
         raise _refused("a lab run action is start, keep, end, status or drop")
     p = svc.paths_fn()
     end_stale_keyed(svc)
+    close_expired_egress(svc)
     if action == "drop":
         return _drop(svc, req, uid, caller)
     if action == "status":
@@ -1664,7 +1845,8 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             if entry is None:
                 shown = item if re.match(r"^[A-Za-z0-9_.:-]{1,64}$", item) else "of that number"
                 raise _refused(KEEP_ITEM_LINE % (run["id"], shown))
-            _keep_check(svc, project, alias, listed_rows(svc, project), entry.get("anchor"))
+            _keep_check(svc, project, alias, listed_rows(svc, project), entry.get("anchor"),
+                        bool(entry.get("target")) and not entry.get("keyed"))
             kept = mark_kept(entry, reason)
             save(p, run)
             svc._log(uid, alias, "admin", "KEEP", "lab-run", "-", "ok", project)

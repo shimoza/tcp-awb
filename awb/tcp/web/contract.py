@@ -594,6 +594,11 @@ OWNER_WINLAB_SENT = {
                  "classes": "name", "what": "file"}],
     "rules": [{"machine": "lab-1", "state": "on", "at": "2026-11-28T17:00:00Z"},
               {"machine": "lab-2", "state": "missing", "at": "2026-11-28T09:12:40Z"}]}
+OWNER_MIGRATION = {
+    "readable": True,
+    "kit": [{"tenant": "cust-1", "bucket": "<bucket:CUST-Q7M4:kit>", "day": "2026-11-30"}],
+    "targets": [{"project": "tcp-q7m4", "tenant": "cust-1", "kind": "server", "name": "migr-vm-app-01",
+                 "run": "run-20261130-091608-ab2c", "day": "2026-11-30"}]}
 OWNER_ENDED = [
     {"kind": "job", "id": "awb-refresh-weekly", "project": None, "start": "2026-11-20T06:00:00Z",
      "end": "2026-11-20T06:41:00Z", "outcome": "red"},
@@ -1189,6 +1194,7 @@ def _schemas() -> dict:
             "lab_runs": array(ref("OwnerLabRun"), "The open lab runs, oldest first, at most 200; empty for a "
                                                   "status file without them."),
             "winlab_sent": ref("OwnerWinlabSent"),
+            "migration": ref("OwnerMigration"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
         "OwnerGrants": obj({
             "readable": boolean("false when a grants file is there and cannot be read: the lists may be "
@@ -1253,6 +1259,25 @@ def _schemas() -> dict:
             "refused": integer("Words the pack or the review refused: they stay wiped."),
         }, description="The learning loop of the wipe (awb wipe-learn): counts only, never a word; 0 for a status "
                        "file without it."),
+        "OwnerMigration": obj({
+            "readable": boolean("false when the kit file or the run records could not be read: the lists may be "
+                                "incomplete."),
+            "kit": array(obj({
+                "tenant": string("The alias of the customer tenant."),
+                "bucket": string("Its kit bucket (awb tenant kit), as its token when its name is registered."),
+                "day": string("The day the owner registered it, YYYY-MM-DD."),
+            }), "The kit buckets of the customer tenants: awb lab obs put|get --kit reaches their kit/ and reports/ "
+                "without a run and nothing deletes them."),
+            "targets": array(obj({
+                "project": string("The project code of the run."),
+                "tenant": string("The alias of the customer tenant."),
+                "kind": string(enum=["server", "volume"]),
+                "name": string("The name of the target server (migr-vm-*); for a volume the server it belongs to."),
+                "run": string("The lab run that kept it."),
+                "day": string("The day it was kept, YYYY-MM-DD.", nullable=True),
+            }), "What a lab run on a customer tenant kept as the target of a migration, at most 200."),
+        }, description="The kit buckets and the kept targets of a migration (awb lab migrate-veeam, D1 and D3); "
+                       "read only, a change stays a command of the owner."),
         "OwnerWinlabSent": obj({
             "readable": boolean("false when the lab broker did not answer the owner's timer."),
             "rows": array(obj({
@@ -2183,7 +2208,7 @@ def _owner_paths() -> dict:
                 "de_words": {"present": True, "words": 268208, "built": "2026-11-29"},
                 "wipe_learn": {"learned": 12, "waiting": 3, "refused": 1},
                 "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
-                "winlab_sent": OWNER_WINLAB_SENT},
+                "winlab_sent": OWNER_WINLAB_SENT, "migration": OWNER_MIGRATION},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
