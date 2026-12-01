@@ -33648,8 +33648,36 @@
    "name": "the report lines mask a bucket name and cut long values (tcp-bytg ask 9)",
    "run": ".venv/bin/pytest tests/test_migrate_veeam_run.py -k the_report_lines_mask_a_bucket_name_and_cut_long_values",
    "status": "passing"
+  },
+  {
+   "id": "WFREAL-1201-1",
+   "phase": "ask",
+   "name": "the releases folder is the real folder behind the installed link (tcp-xjg4 ask 2026-12-01-1)",
+   "run": ".venv/bin/pytest tests/test_project_releases_dir.py -k test_the_releases_folder_is_the_real_folder_behind_the_installed_link",
+   "status": "passing"
+  },
+  {
+   "id": "WFREAL-1201-2",
+   "phase": "ask",
+   "name": "the folder lands outside git (tcp-xjg4 ask 2026-12-01-1)",
+   "run": ".venv/bin/pytest tests/test_project_releases_dir.py -k test_the_folder_lands_outside_git",
+   "status": "passing"
+  },
+  {
+   "id": "WFREAL-1201-3",
+   "phase": "ask",
+   "name": "sync adds it to an older project and keeps every other key (tcp-xjg4 ask 2026-12-01-1)",
+   "run": ".venv/bin/pytest tests/test_project_releases_dir.py -k test_sync_adds_it_to_an_older_project_and_keeps_every_other_key",
+   "status": "passing"
+  },
+  {
+   "id": "WFREAL-1201-4",
+   "phase": "ask",
+   "name": "a folder without git gets the settings only (tcp-xjg4 ask 2026-12-01-1)",
+   "run": ".venv/bin/pytest tests/test_project_releases_dir.py -k test_a_folder_without_git_gets_the_settings_only",
+   "status": "passing"
   }
  ],
- "total_tests": 4807,
+ "total_tests": 4811,
  "checked": "2026-11-22"
 }

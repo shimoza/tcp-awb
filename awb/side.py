@@ -368,6 +368,7 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
             from awb import projects
 
             projects.add_workflows_dir(p["wt"])
+            projects.add_releases_dir(p["wt"])
         except Exception:
             pass
         _write(root, prompt, PREAMBLE.format(code=root.name, name=name, result=RESULT) + text)

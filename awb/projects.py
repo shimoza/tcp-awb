@@ -770,6 +770,92 @@ IMAGE_IGNORE_LINES = tuple(_any_case(s) for s in DISK_IMAGE_SUFFIXES) + ("*.awb-
 """The exclude lines of the disk images in any case and of a part of a winlab transfer (FILE.awb-part)."""
 
 
+WORKFLOWS_RELEASES = "/opt/tcp-awb/releases"
+"""The real folder behind WORKFLOWS_INSTALLED (src links to releases/<commit>). The client resolves a Workflow
+scriptPath to its real path before it checks that the session may read it, so the added folder src/workflows alone
+is refused ("scriptPath must be a script path this tool returned, or a file you can already read", tcp-xjg4 ask
+2026-12-01-tcp-xjg4-1). It goes into .claude/settings.local.json of the project, which git never tracks."""
+LOCAL_SETTINGS = "settings.local.json"
+LOCAL_SETTINGS_EXCLUDE = "/.claude/settings.local.json"
+
+
+def add_releases_dir(folder: Path) -> bool:
+    """WORKFLOWS_RELEASES in permissions.additionalDirectories of .claude/settings.local.json of the project (or side
+    worktree) `folder`, the file created when missing, every other key kept; the file is named in .git/info/exclude
+    when .git is a folder. True when the settings changed. Raises OSError for a missing .claude, a link on the way or
+    a file with a second name, ValueError for settings of another shape."""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    top = os.open(os.path.abspath(folder), os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        sub = os.open(".claude", flags, dir_fd=top)
+        try:
+            git = os.open(".git", flags, dir_fd=top)
+        except OSError:
+            git = None
+    finally:
+        os.close(top)
+    if git is not None:
+        try:
+            try:
+                os.mkdir("info", 0o750, dir_fd=git)
+            except FileExistsError:
+                pass
+            info = os.open("info", flags, dir_fd=git)
+        finally:
+            os.close(git)
+        try:
+            efd = os.open("exclude", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o640, dir_fd=info)
+        finally:
+            os.close(info)
+        try:
+            if not stat.S_ISREG(os.fstat(efd).st_mode):
+                raise OSError("the exclude file is no regular file")
+            fcntl.flock(efd, fcntl.LOCK_EX)
+            raw = b""
+            while piece := os.read(efd, 65536):
+                raw += piece
+            if LOCAL_SETTINGS_EXCLUDE not in raw.decode("utf-8", "replace").splitlines():
+                os.lseek(efd, 0, os.SEEK_END)
+                os.write(efd, (("" if not raw or raw.endswith(b"\n") else "\n") + LOCAL_SETTINGS_EXCLUDE
+                               + "\n").encode("utf-8"))
+        finally:
+            os.close(efd)
+    try:
+        fd = os.open(LOCAL_SETTINGS, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o640, dir_fd=sub)
+    finally:
+        os.close(sub)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise OSError("the local settings file is no single regular file")
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        raw = b""
+        while piece := os.read(fd, 65536):
+            raw += piece
+            if len(raw) > 1024 * 1024:
+                raise OSError("the local settings file is too large")
+        data = json.loads(raw.decode("utf-8")) if raw.strip() else {}
+        if not isinstance(data, dict):
+            raise ValueError("the local settings are no object")
+        perms = data.setdefault("permissions", {})
+        if not isinstance(perms, dict):
+            raise ValueError("permissions is no object")
+        dirs = perms.setdefault("additionalDirectories", [])
+        if not isinstance(dirs, list):
+            raise ValueError("additionalDirectories is no list")
+        if WORKFLOWS_RELEASES in dirs:
+            return False
+        dirs.append(WORKFLOWS_RELEASES)
+        out = (json.dumps(data, indent=2) + "\n").encode("utf-8")
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.ftruncate(fd, 0)
+        while out:
+            out = out[os.write(fd, out):]
+        return True
+    finally:
+        os.close(fd)
+
+
 def ignore_disk_images(folder: Path) -> bool:
     """IMAGE_IGNORE_LINES in .git/info/exclude of the project `folder` (the file and info/ created when missing);
     True when it changed. Every line there stays. Raises OSError for a .git that is no folder, a link anywhere on

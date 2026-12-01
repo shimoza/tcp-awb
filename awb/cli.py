@@ -355,6 +355,11 @@ def _cmd_spawn(args, p: config.Paths) -> int:
                         review_tier=args.review_tier)
     print("spawned %s (%s, customer %s): %s" % (pr.code, pr.kind, pr.customer, pr.path))
     print(pr.folder_note)
+    try:  # ask 2026-12-01-tcp-xjg4-1: the real releases folder, so a review workflow starts by its scriptPath
+        projects.add_releases_dir(Path(pr.path))
+    except (OSError, ValueError) as err:
+        print("awb spawn: .claude/settings.local.json was not written (%s); awb projects sync adds it" % err,
+              file=sys.stderr)
     try:
         projects.record(p, pr, "Started %s (a %s): %s" % (pr.code, pr.kind, " ".join(args.goal.split())),
                         tags=args.tag or [])

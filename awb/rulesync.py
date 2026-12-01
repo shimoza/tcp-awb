@@ -337,7 +337,9 @@ def sync_settings(p: config.Paths, codes: list[str] | None = None) -> list[tuple
         if folder.parent != p.projects_root or folder.name != r.code:
             continue
         try:
-            out.append((r.code, "added" if projects.add_workflows_dir(folder) else "current"))
+            changed = projects.add_workflows_dir(folder)
+            changed = projects.add_releases_dir(folder) or changed
+            out.append((r.code, "added" if changed else "current"))
         except (OSError, ValueError):
             out.append((r.code, "cannot be written"))
     return out
