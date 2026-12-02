@@ -429,6 +429,9 @@ P_DETAIL = dict(P_QUERY, documents={
     {"file": "deliverables/storage-classes.md", "state": "valid", "tier": 1, "redacted": False}]},
     waiting={"items": [], "total": 0},
     app={"host": "awb-test", "folder": "/work/tcp-k2wd"},
+    requests={"status": "available", "minutes": 35, "items": [
+        {"date": "2026-10-03", "start": "2026-10-03T14:10+02:00", "end": "2026-10-03T14:45+02:00",
+         "kind": "inquiry", "tags": ["obs"], "minutes": 35, "done": "Checked the bucket policy of a partner document"}]},
     fetched_at="2026-10-04T09:30:00.120034+00:00")
 P_BOARD = {"source": "AWB project register", "generated_at": "2026-10-06T12:00:00.204511+00:00",
            "summary": {"projects": 2, "current": 1, "lagging": 1, "without_status": 0},
@@ -775,9 +778,26 @@ def _schemas() -> dict:
             "documents": obj({name: ref("ProjectDocument")
                               for name in ("SCOPE.md", "STATE.md", "OPEN.md", "RESOURCES.md")}),
             "deliverables": ref("Deliverables"),
+            "requests": ref("ProjectRequests"),
             "fetched_at": string(format="date-time"),
         }), required=list(summary) + ["waiting", "documents", "deliverables", "fetched_at"],
             description="One project with its four files, waiting locations and its deliverables."),
+        "RequestItem": obj({
+            "date": string("The day of the request.", format="date"),
+            "start": string("When it started, German time to the minute with its offset."),
+            "end": string("When it ended, German time to the minute with its offset."),
+            "kind": string("The kind of work of the ledger."),
+            "tags": array(string(), "The technologies (rules/tags.txt)."),
+            "minutes": integer("End minus start; the owner corrects start or end with awb ledger fix-request."),
+            "done": string("What was asked and done, a plain description as written."),
+        }, description="One request item of the ledger (awb ledger request): a side task done inside a project "
+                       "session, its own item, never counted as the host project's work."),
+        "ProjectRequests": obj({
+            "status": string("unavailable when the ledger cannot be read here.", enum=["available", "unavailable"]),
+            "items": array(ref("RequestItem"), "The requests done inside this project in the last 90 days, newest "
+                                               "first, at most 100."),
+            "minutes": integer("The minutes of all of them."),
+        }, description="The side tasks done inside this project's session; absent from an older data service."),
         "WaitingItems": obj({
             "items": array(obj({
                 "text": string("The waiting item after the data check."),
@@ -1208,7 +1228,23 @@ def _schemas() -> dict:
             "winlab_sent": ref("OwnerWinlabSent"),
             "migration": ref("OwnerMigration"),
             "host": ref("OwnerHost"),
+            "requests": ref("OwnerRequests"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
+        "OwnerRequests": obj({
+            "readable": boolean("false when the owner's timer could not read the ledger."),
+            "since": string("The first day of the rows (30 days back); null for a status file without them.",
+                            nullable=True),
+            "rows": array(obj(dict(inside=string("The host project code the request was done inside or none."),
+                                   **{k: v for k, v in (("date", string("The day.")),
+                                                        ("start", string("When it started, German time.")),
+                                                        ("end", string("When it ended, German time.")),
+                                                        ("kind", string("The kind of work.")),
+                                                        ("tags", array(string(), "The technologies.")),
+                                                        ("minutes", integer("The time spent.")),
+                                                        ("done", string("What was asked and done, as written.")))})),
+                          "Newest first, at most 200."),
+        }, description="The request items of the ledger (awb ledger request): side tasks done inside a project "
+                       "session, each its own item; empty for a status file without them."),
         "OwnerHost": obj({
             "state": string("off (a host without the check), missing (the check never wrote), stale (the last check "
                             "is older than 45 minutes), ok or bad.", enum=["off", "missing", "stale", "ok", "bad"]),
@@ -2265,7 +2301,11 @@ def _owner_paths() -> dict:
                                     "since": "2026-11-29T17:30:00Z"}],
                          "drift": [{"path": "/etc/sudoers.d/awb-extract", "what": "content", "repair": "deploy",
                                     "since": "2026-12-02T13:15:00Z"}],
-                         "access": [{"area": "refresh/2026-11-28", "count": 3}], "unchecked": []}},
+                         "access": [{"area": "refresh/2026-11-28", "count": 3}], "unchecked": []},
+                "requests": {"readable": True, "since": "2026-11-03", "rows": [
+                    {"date": "2026-12-02", "start": "2026-12-02T18:10+01:00", "end": "2026-12-02T18:45+01:00",
+                     "inside": "tcp-q7m4", "kind": "inquiry", "tags": ["rds-mssql"], "minutes": 35,
+                     "done": "Fixed the sizing table of a partner document"}]}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -2274,7 +2314,8 @@ def _owner_paths() -> dict:
             "and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items "
             "of the events file, a lock of the vault or the key service and a lapsed login of the build user "
             "among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the "
-            "commands and puts to the lab machines and the last refusals of its exit check (awb winlab).")},
+            "commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the "
+            "request items of the ledger of the last 30 days (awb ledger request), the texts as written.")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [
                 {"id": "ui-20261008-001", "state": "completed", "finished": "2026-10-08T11:20:04+00:00",

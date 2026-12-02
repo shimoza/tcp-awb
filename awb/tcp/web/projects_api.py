@@ -297,6 +297,25 @@ def platform(paths):
     return board_file.platform_data(paths)
 
 
+REQUEST_DAYS = 90
+REQUEST_ROWS = 100
+
+
+def requests_inside(code,paths,today=None):
+    """The request items done inside the project (awb ledger request) of the last REQUEST_DAYS days, newest first:
+    side tasks recorded as their own items, never counted as the project's work. unavailable when the ledger
+    cannot be read here."""
+    from awb import ledger
+    day=today or ledger.today()
+    try:
+        found=[e for e in ledger.requests_of(ledger.load(paths,day-datetime.timedelta(days=REQUEST_DAYS-1),day)) if e.inside==code]
+    except (ledger.LedgerError,OSError):
+        return {'status':'unavailable','items':[],'minutes':0}
+    found.reverse()
+    items=[{'date':e.date,'start':e.start,'end':e.end,'kind':e.kind,'tags':list(e.tags),'minutes':e.minutes,'done':e.done} for e in found[:REQUEST_ROWS]]
+    return {'status':'available','items':items,'minutes':sum(e.minutes for e in found)}
+
+
 def project_detail(code,paths):
     if not CODE.fullmatch(code):
         return None
@@ -313,6 +332,7 @@ def project_detail(code,paths):
     texts,_=checked_items(waiting[:BOARD_ITEMS],paths)
     result['waiting']=waiting_items(texts,len(waiting))
     result['deliverables']=safe_review_status(root,paths)
+    result['requests']=requests_inside(record.code,paths)
     result['fetched_at']=datetime.datetime.now(datetime.timezone.utc).isoformat()
     return result
 

@@ -107,11 +107,18 @@ def imports_ok(rows) -> bool:
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
-                   "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed")
+                   "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed",
+                   "requests")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed")
+                "import_failed", "requests")
+REQUEST_KEYS = {"date", "start", "end", "inside", "kind", "tags", "minutes", "done"}
+REQUEST_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}$")           # awb.ledger.stamp
+REQUEST_TEXT_MAX = 2000                                                                            # awb.ledger.MAX_TEXT
+REQUEST_MINUTES_MAX = 100 * 60                                                                     # awb.ledger.MAX_MINUTES
+TAG_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]{0,47}$")                                                # awb.ledger._TAG_RE
+KIND_RE = re.compile(r"^[a-z]{2,20}$")
 IMPORT_FAILED_KEYS = {"project", "stamp", "file", "state"}
 FILE_ID_RE = re.compile(r"^F-[A-Z2-7]{4}$")
 STATE_WORD_RE = re.compile(r"^[a-z][a-z -]{0,23}$")
@@ -120,6 +127,32 @@ HOST_UNIT_RE = re.compile(r"^awb-[a-z0-9@-]{1,60}\.(?:service|timer)$")         
 HOST_PATH_RE = re.compile(r"^(?:/[A-Za-z0-9._@/+-]{1,200}|(?:useradd|groupadd|usermod|gpasswd) [a-z][a-z0-9-]{0,31})$")
 HOST_AREA_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}(?:/[A-Za-z0-9._-]{1,80})?$")
 HOST_WORD_RE = re.compile(r"^[a-z][a-z-]{0,29}$")
+
+
+def requests_ok(view) -> bool:
+    """The optional status field `requests` (awb/tcp/ownerextra.py requests): the request items of the ledger (awb
+    ledger request) of the last days: the day, start and end in German time, the host project code, a kind, tags,
+    minutes and the text as written (B-089)."""
+    if (not isinstance(view, dict) or set(view) != {"readable", "since", "rows"}
+            or not isinstance(view["readable"], bool) or not (isinstance(view["since"], str)
+                                                              and DAY_RE.match(view["since"]))
+            or not isinstance(view["rows"], list) or len(view["rows"]) > LIST_MAX):
+        return False
+    for row in view["rows"]:
+        if (not isinstance(row, dict) or set(row) != REQUEST_KEYS
+                or not (isinstance(row["date"], str) and DAY_RE.match(row["date"]))
+                or not (row["inside"] == "none" or (isinstance(row["inside"], str)
+                                                    and PROJECT_CODE_RE.match(row["inside"])))
+                or not all(isinstance(row[k], str) and REQUEST_TIME_RE.match(row[k]) for k in ("start", "end"))
+                or not row["start"].startswith(row["date"])
+                or not (isinstance(row["kind"], str) and KIND_RE.match(row["kind"]))
+                or not isinstance(row["tags"], list) or len(row["tags"]) > 50
+                or not all(isinstance(t, str) and TAG_RE.match(t) for t in row["tags"])
+                or type(row["minutes"]) is not int or not 1 <= row["minutes"] <= REQUEST_MINUTES_MAX
+                or not (isinstance(row["done"], str) and 0 < len(row["done"]) <= REQUEST_TEXT_MAX
+                        and row["done"].isprintable())):
+            return False
+    return True
 
 
 def host_ok(view) -> bool:
@@ -245,6 +278,8 @@ def validate_extras(status: dict) -> None:
             bad("lab_runs")
     if "host" in status and not host_ok(status["host"]):
         bad("host")
+    if "requests" in status and not requests_ok(status["requests"]):
+        bad("requests")
     imports = status.get("imports", {})
     if (not isinstance(imports, dict) or len(imports) > LIST_MAX
             or not all(isinstance(k, str) and CUSTOMER_RE.match(k) and imports_ok(v) and v

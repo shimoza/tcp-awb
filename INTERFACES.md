@@ -675,12 +675,23 @@ entry was withdrawn), why (one line, only then). `INDEX.md` is generated.
 
 Ledger: `<shared>/ledger/YYYY-Www.jsonl`, appended under an exclusive `fcntl` lock. Fields: date, project (tcp code
 or "none"), customer (CUST code or "none"), partner (PART code or "none"), tags (from `rules/tags.txt`), kind (proof,
-inquiry, pricing, tender, training, tooling, code, other), done, outcome, deliverables (list), open (list).
+inquiry, pricing, tender, training, tooling, code, other), done, outcome, deliverables (list), open (list). A request
+item (`awb ledger request`) carries five more: request (true), inside (the host project code or "none"), start and
+end (German time to the minute with the offset, `ledger.stamp`) and minutes (end minus start); its project, customer
+and partner are "none".
 
 - `awb ledger add --kind K --done TEXT [--project C] [--customer C] [--partner C] [--tag T]... [--outcome TEXT]
   [--deliverable P]... [--open TEXT]... [--date D]`: the texts are one line each and kept as written (B-088: no name,
   structured data or secret check inside; a control character is refused); codes must have the right shape.
 - `awb ledger list [--from D] [--to D]`.
+- `awb ledger request --done TEXT (--started HH:MM | --start-words TEXT | --minutes N) [--ended HH:MM] [--inside C]
+  [--tag T]... [--kind K] [--outcome TEXT] [--deliverable P]... [--date D]`: one request item, a side task done
+  inside a project session, a plain description without a code; `ledger.session_start(words, root, home)` takes the
+  start from the newest transcript of the project (`lessons.transcripts`), `ledger.at(hhmm, day)` makes a German time.
+  `awb ledger fix-request [--started HH:MM] [--ended HH:MM] [--minutes N] [--inside C]`:
+  `ledger.fix_request(started, ended, minutes, inside, p)` rewrites the newest request line of this week or the
+  week before in place under the lock of its week file. The career feed (`awb career feed`) makes each request a
+  record of its own with its minutes.
 - `awb report --by customer|tech|kind|project [--from D] [--to D] [--format md|html]`: Markdown (or a small HTML
   table page) grouped by the key, newest first inside a group, codes only. Written in plain style: no em-dash, no
   comma before "and" or "or".

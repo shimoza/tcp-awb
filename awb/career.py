@@ -581,9 +581,12 @@ def _project_folders(p: config.Paths) -> dict[str, Path]:
 
 
 def _item_key(e: ledger.Entry) -> str:
-    """The item an entry belongs to: its project, else the entry itself."""
+    """The item an entry belongs to: its project, else the entry itself (a request of awb ledger request by its
+    start, each its own item)."""
     import hashlib
 
+    if e.request:
+        return "request:%s:%s" % (e.start, hashlib.sha256(e.done.encode("utf-8")).hexdigest()[:12])
     if e.project != ledger.NONE:
         return "project:" + e.project
     return "entry:%s:%s:%s" % (e.date, e.kind, hashlib.sha256(e.done.encode("utf-8")).hexdigest()[:12])
@@ -648,9 +651,14 @@ def ledger_records(p: config.Paths, since: date | None, day: date) -> list[Recor
             numbers=[Number("ledger entries", len(entries),
                             "the lines of this item in the week files of the ledger (awb ledger list)"),
                      Number("deliverables", sum(len(e.deliverables) for e in entries),
-                            "the deliverables named on those lines")],
-            evidence="ledger weeks %s, kinds %s" % (", ".join(sorted({_week(e.date) for e in entries})),
-                                                    ", ".join(sorted(set(kinds)))),
+                            "the deliverables named on those lines")]
+                    + ([Number("minutes", newest.minutes, "end minus start of the request line in the ledger (awb "
+                                                          "ledger list)")] if newest.request else []),
+            evidence="ledger weeks %s, kinds %s%s" % (", ".join(sorted({_week(e.date) for e in entries})),
+                                                      ", ".join(sorted(set(kinds))),
+                                                      ", a request done inside a project session, %s %s"
+                                                      % (newest.date, ledger.span_text(newest))
+                                                      if newest.request else ""),
             measured=day.isoformat(),
             weekly=False,
             note=scrub(newest.outcome),

@@ -7,7 +7,9 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        task the closest facts of the knowledge base (awb/kbfirst.py, KF);
                                        once after a compaction the question for lesson cards (awb/lessons.py, L3);
                                        a pasted block that names a registered bucket gets its token as
-                                       context (awb/handles.py, BUCKET_LINE; typed text is never read).
+                                       context (awb/handles.py, BUCKET_LINE; typed text is never read for it);
+                                       "Запиши в отчет" or "write it to the report" gets REPORT_LINE, the order
+                                       to record the side task just finished with `awb ledger request`.
                                        DMZ 2: no name check and no structured-data check on typed text, a paste,
                                        the result of a background agent or a CI event. Exit 2 for one thing only:
                                        a private key block (BEGIN ... PRIVATE KEY) or an access key pair (a key
@@ -996,6 +998,27 @@ def _bucket_line(text: str) -> str | None:
     return BUCKET_LINE % ", ".join(sorted(set(tokens)))
 
 
+REPORT_PHRASE_RE = re.compile(r"(?:запиши|занеси|записать)\s+(?:это\s+|в\s+это\s+)?в\s+отч[её]т"
+                              r"|\b(?:write|put|add|record)\s+(?:it|this)\s+(?:in|into|to)\s+the\s+report\b",
+                              re.IGNORECASE)
+"""His words for a side task to be counted as its own request item (awb ledger request)."""
+REPORT_LINE = ("awb: he asks to record the side task just finished as its own request item. Run `awb ledger request "
+               "--done \"task about X, Y, Z\" --tag TECH --start-words \"A FEW WORDS OF THE PROMPT THAT STARTED THE "
+               "TASK\"` (or --started HH:MM): one item per task, never merged with this project's work or another "
+               "request; this session is recorded as where it was done, start and end in German time; its time "
+               "never counts for this project. A plain description: no code is needed and none is asked for; "
+               "never a person or company name (write partner, colleague or customer). Tell him start, end and "
+               "minutes in one line; he may correct them (`awb ledger fix-request --started HH:MM --ended HH:MM`).")
+"""The context of a prompt that carries REPORT_PHRASE_RE."""
+
+
+def report_line(text) -> str | None:
+    """REPORT_LINE when the prompt he typed asks to write the side task to the report, else None."""
+    if not isinstance(text, str) or _prompt_kind(text) in ("agent", "ci"):
+        return None
+    return REPORT_LINE if REPORT_PHRASE_RE.search(text) else None
+
+
 def hook_prompt(data: dict) -> int:
     _beat(data)
     text = data.get("prompt")
@@ -1008,7 +1031,8 @@ def hook_prompt(data: dict) -> int:
             return BLOCK
     found = _entry_key_hits(text)
     if not found:
-        _rules_notice(data, _bucket_line(text))
+        extra = [t for t in (_bucket_line(text), report_line(text)) if t]
+        _rules_notice(data, "\n".join(extra) or None)
         return OK
     kind = _prompt_kind(text)
     what = ", ".join(found)

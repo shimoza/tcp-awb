@@ -13,6 +13,11 @@ of SCOPE.md, the ledger kinds and technologies with counts, the files of deliver
 tenant was used (rows of RESOURCES.md and calls of the key service's log, counts only) and the Status line of
 STATE.md. Above the blocks a summary: projects per block and per kind, ledger entries per kind and per technology.
 
+Requests (`awb ledger request`, a side task done inside a project session) come after the three blocks in a block of
+their own, one line per request: date, start and end in German time with the minutes, kind, technologies, the project
+session it was done inside and the plain description. Below them the counts and minutes per technology and per
+session. A request has no project of its own, so it never counts as activity of the project it was done inside.
+
 The goal and the status are his texts and are shown as written: no name, data or secret check inside (DMZ 4).
 
 Codes only by default. `--reveal` replaces each code by its registered name (`awb.reveal`). It is refused for the
@@ -255,6 +260,33 @@ def _fields(it: Item) -> list[tuple[str, str]]:
     ]
 
 
+def _tally(rows: list[tuple[str, int]]) -> str:
+    count: Counter = Counter()
+    minutes: Counter = Counter()
+    for key, m in rows:
+        count[key] += 1
+        minutes[key] += m
+    keys = sorted(count, key=lambda k: (k == ledger.NONE, -minutes[k], k))
+    return ", ".join("%s %d (%d min)" % (k, count[k], minutes[k]) for k in keys) if keys else "none"
+
+
+def request_lines(entries: list[ledger.Entry]) -> tuple[list[str], list[tuple[str, str]]]:
+    """The request block: one line per request (oldest first) and the counts per technology and per project it was
+    done inside."""
+    reqs = ledger.requests_of(entries)
+    lines = ["%s %s (%d min), %s, %s, inside %s: %s" % (
+        e.date, ledger.span_text(e), e.minutes, e.kind, "/".join(e.tags) or "no technology", e.inside, e.done)
+        for e in reqs]
+    counts = [("by technology", _tally([(t, e.minutes) for e in reqs for t in (e.tags or [ledger.NONE])])),
+              ("by session done inside", _tally([(e.inside, e.minutes) for e in reqs]))]
+    return lines, counts
+
+
+REQUESTS_TITLE = "Requests"
+REQUESTS_RULE = ("Requests: side tasks done inside a project session (awb ledger request), each its own item; they "
+                 "are not counted as work of the project they were done inside.")
+
+
 def _summary(items: list[Item], entries: list[ledger.Entry]) -> list[tuple[str, str]]:
     per_block = Counter({n: 0 for n, _, _ in BLOCKS})
     per_block.update(it.block for it in items)
@@ -266,6 +298,8 @@ def _summary(items: list[Item], entries: list[ledger.Entry]) -> list[tuple[str, 
         ("projects by kind", _counts(Counter(it.kind for it in items))),
         ("ledger entries", "%d, by kind: %s" % (len(entries), _counts(Counter(e.kind for e in entries)))),
         ("ledger entries by technology", _counts(tech)),
+        ("requests", "%d, %d min" % (len(ledger.requests_of(entries)),
+                                     sum(e.minutes for e in ledger.requests_of(entries)))),
     ]
 
 
@@ -282,8 +316,10 @@ def render(items: list[Item], entries: list[ledger.Entry], start: date | None, e
     rules = ["%d %s: %s." % (n, name, rule) for n, name, rule in BLOCKS]
     rules.append("Activity: ledger entries, commits of the project's repository and changes of its STATE.md in the "
                  "period. The rules are applied in the order 3, 1, 2.")
+    rules.append(REQUESTS_RULE)
+    req_lines, req_counts = request_lines(entries)
     if fmt == "html":
-        return _render_html(title, intro, summary, blocks, rules)
+        return _render_html(title, intro, summary, blocks, rules, req_lines, req_counts)
     out = ["# %s" % title, "", intro, "", "## Summary", ""]
     out += ["- %s: %s" % kv for kv in summary]
     out.append("")
@@ -295,12 +331,18 @@ def render(items: list[Item], entries: list[ledger.Entry], start: date | None, e
             out += ["### %s" % it.code, ""]
             out += ["- %s: %s" % kv for kv in _fields(it)]
             out.append("")
+    out += ["## %s (%d)" % (REQUESTS_TITLE, len(req_lines)), ""]
+    out += ["- %s" % line for line in req_lines] or ["none"]
+    out.append("")
+    if req_lines:
+        out += ["- %s: %s" % kv for kv in req_counts]
+        out.append("")
     out += ["## Block rules", ""]
     out += ["- %s" % r for r in rules]
     return "\n".join(ledger.plain(line) if line else line for line in out) + "\n"
 
 
-def _render_html(title, intro, summary, blocks, rules) -> str:
+def _render_html(title, intro, summary, blocks, rules, req_lines=(), req_counts=()) -> str:
     esc = lambda s: html.escape(ledger.plain(s))  # noqa: E731
     out = ["<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
            "<title>%s</title>" % esc(title), "<style>%s</style>" % ledger._STYLE, "</head>", "<body>",
@@ -315,6 +357,13 @@ def _render_html(title, intro, summary, blocks, rules) -> str:
             out += ["<h3>%s</h3>" % esc(it.code), "<table><tbody>"]
             out += ["<tr><th>%s</th><td>%s</td></tr>" % (esc(k), esc(v)) for k, v in _fields(it)]
             out.append("</tbody></table>")
+    out.append("<h2>%s (%d)</h2>" % (REQUESTS_TITLE, len(req_lines)))
+    if not req_lines:
+        out.append("<p>none</p>")
+    else:
+        out += ["<ul>"] + ["<li>%s</li>" % esc(line) for line in req_lines] + ["</ul>", "<table><tbody>"]
+        out += ["<tr><th>%s</th><td>%s</td></tr>" % (esc(k), esc(v)) for k, v in req_counts]
+        out.append("</tbody></table>")
     out += ["<h2>Block rules</h2>", "<ul>"] + ["<li>%s</li>" % esc(r) for r in rules] + ["</ul>", "</body>", "</html>"]
     return "\n".join(out) + "\n"
 

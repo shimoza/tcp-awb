@@ -13,6 +13,9 @@ egress grant) go through the screen of the owner status.
     kept           gap 6: the buckets awb lab run end --keep left
     lab_runs       gap 9: the open lab runs with their age, calls and what an end would still delete
     migration      the kit buckets of the customer tenants and the targets of a migration a run kept (migrate-veeam)
+    requests       the request items of the ledger (awb ledger request: a side task done inside a project session)
+                   of the last REQUEST_DAYS days, newest first: date, start and end (German time), host project,
+                   kind, tags, minutes and the plain description as written
 
 The owner's timer also writes `<shared>/owner-waits/holds.json` (`holds`, `write_holds`): per project code the
 bucket grants it holds, its kept buckets and its open lab run. The console data service reads it for the project
@@ -32,6 +35,8 @@ from awb.tcp.web.holds import (NAMES_MAX, _BUCKET_RE, _DAY_RE, _PROJECT_RE, _REG
                                _TIME_RE, _full)
 
 IMPORTS_MAX = 5
+REQUEST_DAYS = 30
+REQUEST_ROWS = 200
 FEED_RE = re.compile(r"cv-evidence-(\d{4}-\d{2}-\d{2})\.md")
 FEED_READ_MAX = 4 * 1024 * 1024
 LATE_WEEKDAY, LATE_HOUR = 5, 12
@@ -70,6 +75,22 @@ def career_feed(p, now: dt.datetime | None = None) -> dict:
     this_week = newest is not None and newest >= monday
     late = not this_week and (local.weekday(), local.hour) >= (LATE_WEEKDAY, LATE_HOUR)
     return {"date": newest.isoformat() if newest else None, "records": records, "late": late}
+
+
+def requests(p, today: dt.date | None = None) -> dict:
+    """{"readable", "since", "rows"}: the request items of the ledger from REQUEST_DAYS days back, newest first, at
+    most REQUEST_ROWS. A ledger that cannot be read gives no rows and readable false."""
+    from awb import ledger
+
+    day = today or ledger.today()
+    since = day - dt.timedelta(days=REQUEST_DAYS - 1)
+    try:
+        reqs = ledger.requests_of(ledger.load(p, since, day))
+    except (ledger.LedgerError, OSError):
+        return {"readable": False, "since": since.isoformat(), "rows": []}
+    rows = [{"date": e.date, "start": e.start, "end": e.end, "inside": e.inside, "kind": e.kind,
+             "tags": list(e.tags), "minutes": e.minutes, "done": e.done} for e in reversed(reqs)]
+    return {"readable": True, "since": since.isoformat(), "rows": rows[:REQUEST_ROWS]}
 
 
 def _import_module():
