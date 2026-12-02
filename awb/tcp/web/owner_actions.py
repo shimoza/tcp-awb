@@ -22,7 +22,7 @@ nothing else, holds no key, reaches no vault and runs no command.
                               gaps 6 and 9); the files whose import failed and that no redo brought yet
                               (import_failed: project, stamp, file, state; awb/importfail.py); the request
                               items of the ledger of the last 30 days (requests: readable, since, rows of date,
-                              inside, customer, partner, kind, tags, minutes, done; awb ledger request)
+                              start, end, inside, kind, tags, minutes, done; awb ledger request)
     GET /api/owner/ui-runs    the newest runs of the UI queue, the one Publish would take marked
     GET /api/ui-runs          the same runs for the UI runs page (T7 part 2): id, state, created, finished,
                               validation and the summary the owner's timer let pass the name check, else withheld

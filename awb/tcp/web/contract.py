@@ -430,8 +430,8 @@ P_DETAIL = dict(P_QUERY, documents={
     waiting={"items": [], "total": 0},
     app={"host": "awb-test", "folder": "/work/tcp-k2wd"},
     requests={"status": "available", "minutes": 35, "items": [
-        {"date": "2026-10-03", "customer": "none", "partner": "PART-T5KD", "kind": "inquiry", "tags": ["obs"],
-         "minutes": 35, "done": "Checked the bucket policy of a partner document"}]},
+        {"date": "2026-10-03", "start": "2026-10-03T14:10+02:00", "end": "2026-10-03T14:45+02:00",
+         "kind": "inquiry", "tags": ["obs"], "minutes": 35, "done": "Checked the bucket policy of a partner document"}]},
     fetched_at="2026-10-04T09:30:00.120034+00:00")
 P_BOARD = {"source": "AWB project register", "generated_at": "2026-10-06T12:00:00.204511+00:00",
            "summary": {"projects": 2, "current": 1, "lagging": 1, "without_status": 0},
@@ -781,13 +781,12 @@ def _schemas() -> dict:
             description="One project with its four files, waiting locations and its deliverables."),
         "RequestItem": obj({
             "date": string("The day of the request.", format="date"),
-            "customer": string("The CUST code the request belongs to or none."),
-            "partner": string("The PART code the request belongs to or none."),
+            "start": string("When it started, German time to the minute with its offset."),
+            "end": string("When it ended, German time to the minute with its offset."),
             "kind": string("The kind of work of the ledger."),
             "tags": array(string(), "The technologies (rules/tags.txt)."),
-            "minutes": integer("The time spent, estimated from the session history unless given; the owner may "
-                               "correct it (awb ledger fix-request)."),
-            "done": string("What was asked and done, as written."),
+            "minutes": integer("End minus start; the owner corrects start or end with awb ledger fix-request."),
+            "done": string("What was asked and done, a plain description as written."),
         }, description="One request item of the ledger (awb ledger request): a side task done inside a project "
                        "session, its own item, never counted as the host project's work."),
         "ProjectRequests": obj({
@@ -1234,8 +1233,8 @@ def _schemas() -> dict:
                             nullable=True),
             "rows": array(obj(dict(inside=string("The host project code the request was done inside or none."),
                                    **{k: v for k, v in (("date", string("The day.")),
-                                                        ("customer", string("The CUST code or none.")),
-                                                        ("partner", string("The PART code or none.")),
+                                                        ("start", string("When it started, German time.")),
+                                                        ("end", string("When it ended, German time.")),
                                                         ("kind", string("The kind of work.")),
                                                         ("tags", array(string(), "The technologies.")),
                                                         ("minutes", integer("The time spent.")),
@@ -2298,8 +2297,8 @@ def _owner_paths() -> dict:
                                     "since": "2026-12-02T13:15:00Z"}],
                          "access": [{"area": "refresh/2026-11-28", "count": 3}], "unchecked": []},
                 "requests": {"readable": True, "since": "2026-11-03", "rows": [
-                    {"date": "2026-12-02", "inside": "tcp-q7m4", "customer": "none", "partner": "PART-T5KD",
-                     "kind": "inquiry", "tags": ["rds-mssql"], "minutes": 35,
+                    {"date": "2026-12-02", "start": "2026-12-02T18:10+01:00", "end": "2026-12-02T18:45+01:00",
+                     "inside": "tcp-q7m4", "kind": "inquiry", "tags": ["rds-mssql"], "minutes": 35,
                      "done": "Fixed the sizing table of a partner document"}]}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "

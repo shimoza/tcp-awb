@@ -14,9 +14,9 @@ tenant was used (rows of RESOURCES.md and calls of the key service's log, counts
 STATE.md. Above the blocks a summary: projects per block and per kind, ledger entries per kind and per technology.
 
 Requests (`awb ledger request`, a side task done inside a project session) come after the three blocks in a block of
-their own, one line per request: date, customer or partner code, kind, technologies, minutes, the host project it was
-done inside and the text. Below them the counts and minutes per customer (or partner) code and per technology. A
-request has no project of its own, so it never counts as activity of the project it was done inside.
+their own, one line per request: date, start and end in German time with the minutes, kind, technologies, the project
+session it was done inside and the plain description. Below them the counts and minutes per technology and per
+session. A request has no project of its own, so it never counts as activity of the project it was done inside.
 
 The goal and the status are his texts and are shown as written: no name, data or secret check inside (DMZ 4).
 
@@ -260,11 +260,6 @@ def _fields(it: Item) -> list[tuple[str, str]]:
     ]
 
 
-def request_owner(e: ledger.Entry) -> str:
-    """Whom a request is counted for: its customer code, else its partner code, else none."""
-    return e.customer if e.customer != ledger.NONE else e.partner
-
-
 def _tally(rows: list[tuple[str, int]]) -> str:
     count: Counter = Counter()
     minutes: Counter = Counter()
@@ -276,13 +271,14 @@ def _tally(rows: list[tuple[str, int]]) -> str:
 
 
 def request_lines(entries: list[ledger.Entry]) -> tuple[list[str], list[tuple[str, str]]]:
-    """The request block: one line per request (oldest first) and the counts per customer code and technology."""
+    """The request block: one line per request (oldest first) and the counts per technology and per project it was
+    done inside."""
     reqs = ledger.requests_of(entries)
-    lines = ["%s %s, %s, %s, %d min, inside %s: %s" % (
-        e.date, request_owner(e), e.kind, "/".join(e.tags) or "no technology", e.minutes, e.inside, e.done)
+    lines = ["%s %s (%d min), %s, %s, inside %s: %s" % (
+        e.date, ledger.span_text(e), e.minutes, e.kind, "/".join(e.tags) or "no technology", e.inside, e.done)
         for e in reqs]
-    counts = [("by customer or partner", _tally([(request_owner(e), e.minutes) for e in reqs])),
-              ("by technology", _tally([(t, e.minutes) for e in reqs for t in (e.tags or [ledger.NONE])]))]
+    counts = [("by technology", _tally([(t, e.minutes) for e in reqs for t in (e.tags or [ledger.NONE])])),
+              ("by session done inside", _tally([(e.inside, e.minutes) for e in reqs]))]
     return lines, counts
 
 

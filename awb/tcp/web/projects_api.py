@@ -312,7 +312,7 @@ def requests_inside(code,paths,today=None):
     except (ledger.LedgerError,OSError):
         return {'status':'unavailable','items':[],'minutes':0}
     found.reverse()
-    items=[{'date':e.date,'customer':e.customer,'partner':e.partner,'kind':e.kind,'tags':list(e.tags),'minutes':e.minutes,'done':e.done} for e in found[:REQUEST_ROWS]]
+    items=[{'date':e.date,'start':e.start,'end':e.end,'kind':e.kind,'tags':list(e.tags),'minutes':e.minutes,'done':e.done} for e in found[:REQUEST_ROWS]]
     return {'status':'available','items':items,'minutes':sum(e.minutes for e in found)}
 
 

@@ -35108,194 +35108,222 @@
   {
    "id": "REQ-1202-1",
    "phase": "ledger",
-   "name": "a request is its own item with the host project as done inside (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_request_is_its_own_item_with_the_host_project_as_done_inside",
+   "name": "a request is a plain item with start end and the session it was done inside (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_request_is_a_plain_item_with_start_end_and_the_session_it_was_done_inside",
    "status": "passing"
   },
   {
    "id": "REQ-1202-2",
+   "phase": "ledger",
+   "name": "summer time is written with its offset (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_summer_time_is_written_with_its_offset",
+   "status": "passing"
+  },
+  {
+   "id": "REQ-1202-3",
    "phase": "ledger",
    "name": "two requests stay two items (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_two_requests_stay_two_items",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-3",
-   "phase": "ledger",
-   "name": "a request without a code says how the owner registers one (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_request_without_a_code_says_how_the_owner_registers_one",
-   "status": "passing"
-  },
-  {
    "id": "REQ-1202-4",
    "phase": "ledger",
-   "name": "inside can be given and a name in a code field is refused (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_inside_can_be_given_and_a_name_in_a_code_field_is_refused",
+   "name": "the end is now by default (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_end_is_now_by_default",
    "status": "passing"
   },
   {
    "id": "REQ-1202-5",
    "phase": "ledger",
-   "name": "the time is given exactly once and in range (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_time_is_given_exactly_once_and_in_range",
+   "name": "a request carries no code and inside is a project code (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_request_carries_no_code_and_inside_is_a_project_code",
    "status": "passing"
   },
   {
    "id": "REQ-1202-6",
+   "phase": "ledger",
+   "name": "the time is given once in range and in order (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_time_is_given_once_in_range_and_in_order",
+   "status": "passing"
+  },
+  {
+   "id": "REQ-1202-7",
    "phase": "ledger",
    "name": "an ordinary entry keeps its ten fields and old week files stay valid (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_an_ordinary_entry_keeps_its_ten_fields_and_old_week_files_stay_valid",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-7",
+   "id": "REQ-1202-8",
    "phase": "ledger",
    "name": "a request line of a wrong shape is refused on load (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_request_line_of_a_wrong_shape_is_refused_on_load",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-8",
+   "id": "REQ-1202-9",
+   "phase": "ledger",
+   "name": "a good request line loads (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_good_request_line_loads",
+   "status": "passing"
+  },
+  {
+   "id": "REQ-1202-10",
    "phase": "ledger",
    "name": "an ordinary line with only part of the request fields is refused (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_an_ordinary_line_with_only_part_of_the_request_fields_is_refused",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-9",
-   "phase": "ledger",
-   "name": "inside and minutes belong to a request only (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_inside_and_minutes_belong_to_a_request_only",
-   "status": "passing"
-  },
-  {
-   "id": "REQ-1202-10",
-   "phase": "ledger",
-   "name": "the minutes are estimated from the session history (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_minutes_are_estimated_from_the_session_history",
-   "status": "passing"
-  },
-  {
    "id": "REQ-1202-11",
    "phase": "ledger",
-   "name": "session minutes takes the newest match and skips tool results (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_session_minutes_takes_the_newest_match_and_skips_tool_results",
+   "name": "inside start end and minutes belong to a request only (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_inside_start_end_and_minutes_belong_to_a_request_only",
    "status": "passing"
   },
   {
    "id": "REQ-1202-12",
    "phase": "ledger",
-   "name": "no transcript or no match asks for the minutes (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_no_transcript_or_no_match_asks_for_the_minutes",
+   "name": "the start is taken from the session history (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_start_is_taken_from_the_session_history",
    "status": "passing"
   },
   {
    "id": "REQ-1202-13",
    "phase": "ledger",
-   "name": "started counts from a german time of today (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_started_counts_from_a_german_time_of_today",
+   "name": "session start takes the newest match and skips tool results (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_session_start_takes_the_newest_match_and_skips_tool_results",
    "status": "passing"
   },
   {
    "id": "REQ-1202-14",
    "phase": "ledger",
-   "name": "the owner corrects the minutes of the newest request (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_owner_corrects_the_minutes_of_the_newest_request",
+   "name": "no transcript or no match asks for the start (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_no_transcript_or_no_match_asks_for_the_start",
    "status": "passing"
   },
   {
    "id": "REQ-1202-15",
    "phase": "ledger",
-   "name": "a fix without a request is refused (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_fix_without_a_request_is_refused",
+   "name": "at is german time (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_at_is_german_time",
    "status": "passing"
   },
   {
    "id": "REQ-1202-16",
+   "phase": "ledger",
+   "name": "the owner corrects start and end of the newest request (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_owner_corrects_start_and_end_of_the_newest_request",
+   "status": "passing"
+  },
+  {
+   "id": "REQ-1202-17",
+   "phase": "ledger",
+   "name": "a fix is refused without a request or with an end before the start (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_fix_is_refused_without_a_request_or_with_an_end_before_the_start",
+   "status": "passing"
+  },
+  {
+   "id": "REQ-1202-18",
    "phase": "ledger",
    "name": "the period report lists each request on its own line (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_period_report_lists_each_request_on_its_own_line",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-17",
+   "id": "REQ-1202-19",
    "phase": "ledger",
    "name": "a request is not activity of the project it was done inside (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_a_request_is_not_activity_of_the_project_it_was_done_inside",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-18",
+   "id": "REQ-1202-20",
    "phase": "ledger",
    "name": "the period report says none without requests and carries them in html (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_period_report_says_none_without_requests_and_carries_them_in_html",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-19",
+   "id": "REQ-1202-21",
    "phase": "ledger",
    "name": "the reports by key and the list mark a request (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_reports_by_key_and_the_list_mark_a_request",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-20",
+   "id": "REQ-1202-22",
+   "phase": "ledger",
+   "name": "the career feed makes each request a record with its minutes (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_career_feed_makes_each_request_a_record_with_its_minutes",
+   "status": "passing"
+  },
+  {
+   "id": "REQ-1202-23",
+   "phase": "ledger",
+   "name": "the weekly feed file carries the requests (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_weekly_feed_file_carries_the_requests",
+   "status": "passing"
+  },
+  {
+   "id": "REQ-1202-24",
    "phase": "ledger",
    "name": "the owner status carries the requests and its shape is checked (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_owner_status_carries_the_requests_and_its_shape_is_checked",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-21",
+   "id": "REQ-1202-25",
    "phase": "ledger",
    "name": "an unreadable ledger gives no rows (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_an_unreadable_ledger_gives_no_rows",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-22",
+   "id": "REQ-1202-26",
    "phase": "ledger",
    "name": "owner state answers the requests and a default for an old status (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_owner_state_answers_the_requests_and_a_default_for_an_old_status",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-23",
+   "id": "REQ-1202-27",
    "phase": "ledger",
    "name": "the project page lists the requests done inside it (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_project_page_lists_the_requests_done_inside_it",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-24",
+   "id": "REQ-1202-28",
    "phase": "ledger",
    "name": "the pages and the contract show the requests (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_pages_and_the_contract_show_the_requests",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-25",
+   "id": "REQ-1202-29",
    "phase": "ledger",
    "name": "the phrase gives the session the order (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_phrase_gives_the_session_the_order",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-26",
+   "id": "REQ-1202-30",
    "phase": "ledger",
    "name": "other prompts get no order (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_other_prompts_get_no_order",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-27",
+   "id": "REQ-1202-31",
    "phase": "ledger",
-   "name": "the work rules name the phrase the command and the question (request items, owner's word 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_work_rules_name_the_phrase_the_command_and_the_question",
+   "name": "the work rules name the phrase the command and no code (request items, owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_work_rules_name_the_phrase_the_command_and_no_code",
    "status": "passing"
   },
   {
-   "id": "REQ-1202-28",
+   "id": "REQ-1202-32",
    "phase": "ledger",
    "name": "the prompt hook gives the order as context (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_prompt_hook_gives_the_order_as_context",

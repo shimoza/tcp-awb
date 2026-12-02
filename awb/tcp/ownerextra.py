@@ -14,8 +14,8 @@ egress grant) go through the screen of the owner status.
     lab_runs       gap 9: the open lab runs with their age, calls and what an end would still delete
     migration      the kit buckets of the customer tenants and the targets of a migration a run kept (migrate-veeam)
     requests       the request items of the ledger (awb ledger request: a side task done inside a project session)
-                   of the last REQUEST_DAYS days, newest first: date, host project, customer and partner code, kind,
-                   tags, minutes and the text as written
+                   of the last REQUEST_DAYS days, newest first: date, start and end (German time), host project,
+                   kind, tags, minutes and the plain description as written
 
 The owner's timer also writes `<shared>/owner-waits/holds.json` (`holds`, `write_holds`): per project code the
 bucket grants it holds, its kept buckets and its open lab run. The console data service reads it for the project
@@ -88,7 +88,7 @@ def requests(p, today: dt.date | None = None) -> dict:
         reqs = ledger.requests_of(ledger.load(p, since, day))
     except (ledger.LedgerError, OSError):
         return {"readable": False, "since": since.isoformat(), "rows": []}
-    rows = [{"date": e.date, "inside": e.inside, "customer": e.customer, "partner": e.partner, "kind": e.kind,
+    rows = [{"date": e.date, "start": e.start, "end": e.end, "inside": e.inside, "kind": e.kind,
              "tags": list(e.tags), "minutes": e.minutes, "done": e.done} for e in reversed(reqs)]
     return {"readable": True, "since": since.isoformat(), "rows": rows[:REQUEST_ROWS]}
 

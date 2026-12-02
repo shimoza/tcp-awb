@@ -1060,8 +1060,8 @@ paths:
                       minutes: 35
                       items:
                         - date: "2026-10-03"
-                          customer: none
-                          partner: PART-T5KD
+                          start: "2026-10-03T14:10+02:00"
+                          end: "2026-10-03T14:45+02:00"
                           kind: inquiry
                           tags:
                             - obs
@@ -4351,9 +4351,9 @@ paths:
                       since: "2026-11-03"
                       rows:
                         - date: "2026-12-02"
+                          start: "2026-12-02T18:10+01:00"
+                          end: "2026-12-02T18:45+01:00"
                           inside: tcp-q7m4
-                          customer: none
-                          partner: PART-T5KD
                           kind: inquiry
                           tags:
                             - rds-mssql
@@ -6231,12 +6231,12 @@ components:
           type: string
           description: The day of the request.
           format: date
-        customer:
+        start:
           type: string
-          description: The CUST code the request belongs to or none.
-        partner:
+          description: When it started, German time to the minute with its offset.
+        end:
           type: string
-          description: The PART code the request belongs to or none.
+          description: When it ended, German time to the minute with its offset.
         kind:
           type: string
           description: The kind of work of the ledger.
@@ -6247,14 +6247,14 @@ components:
             type: string
         minutes:
           type: integer
-          description: "The time spent, estimated from the session history unless given; the owner may correct it (awb ledger fix-request)."
+          description: "End minus start; the owner corrects start or end with awb ledger fix-request."
         done:
           type: string
-          description: What was asked and done, as written.
+          description: What was asked and done, a plain description as written.
       required:
         - date
-        - customer
-        - partner
+        - start
+        - end
         - kind
         - tags
         - minutes
@@ -8077,12 +8077,12 @@ components:
               date:
                 type: string
                 description: The day.
-              customer:
+              start:
                 type: string
-                description: The CUST code or none.
-              partner:
+                description: When it started, German time.
+              end:
                 type: string
-                description: The PART code or none.
+                description: When it ended, German time.
               kind:
                 type: string
                 description: The kind of work.
@@ -8100,8 +8100,8 @@ components:
             required:
               - inside
               - date
-              - customer
-              - partner
+              - start
+              - end
               - kind
               - tags
               - minutes

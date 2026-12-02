@@ -3,9 +3,9 @@
     awb ledger add --kind K --done TEXT [--project C] [--customer C] [--partner C] [--tag T]... [--outcome TEXT]
                    [--deliverable P]... [--open TEXT]... [--date D]
     awb ledger list [--from D] [--to D]
-    awb ledger request --done TEXT --minutes N|--started HH:MM|--start-words TEXT [--inside C] [--customer C]
-                       [--partner C] [--tag T]... [--kind K] [--outcome TEXT] [--deliverable P]... [--date D]
-    awb ledger fix-request --minutes N [--inside C]
+    awb ledger request --done TEXT --started HH:MM|--start-words TEXT|--minutes N [--ended HH:MM] [--inside C]
+                       [--tag T]... [--kind K] [--outcome TEXT] [--deliverable P]... [--date D]
+    awb ledger fix-request [--started HH:MM] [--ended HH:MM] [--minutes N] [--inside C]
     awb report --by customer|tech|kind|project [--from D] [--to D] [--format md|html]
     awb report --by questions                     the monthly count of replies that end with a question
     awb report --period [--from D] [--to D] ...   the period report in three blocks (awb/period.py)
@@ -26,15 +26,17 @@ What comes out. `awb ledger list` and `awb report` show the texts as written. A 
 newest first inside a group. It carries codes, dates, kinds and tags besides his texts. It is written in plain
 style: no em-dash and no comma before "and" or "or" (`plain` rewrites both in his texts too).
 
-Requests. A side task the owner does inside a running project session (a partner asks to look at something, a
+Requests. A side task the owner does inside a running project session (someone asks to look at something, a
 document to fix) is its own item: when he says "write it to the report" ("Запиши в отчет") the session runs `awb
-ledger request`. The entry carries three more fields, `REQUEST_FIELDS`: request (true), inside (the code of the host
-project the session runs in or none) and minutes (the time spent). Its project is none: the item is never counted as
-work of the host project and every request is one line of its own. The minutes are given (--minutes), counted from
-a German time of today (--started HH:MM) or estimated from the session history (--start-words: the newest prompt of
-this project's newest transcript that holds these words starts the task, now ends it). `awb ledger fix-request`
-sets the minutes of the newest request again when the owner corrects them. An entry without the three fields is an
-ordinary entry, so every older week file stays valid.
+ledger request`. The entry carries five more fields, `REQUEST_FIELDS`: request (true), inside (the code of the host
+project the session runs in or none), start and end (German time to the minute, `2026-12-02T18:10+01:00`, from
+awb/when.py) and minutes (end minus start). Its project, customer and partner are none: the item is a plain
+description of the task (he finds who asked in his work mail), never counted as work of the host project, and
+every request is one line of its own. The start is given (--started HH:MM), taken from the session history
+(--start-words: the newest prompt of this project's newest transcript that holds these words) or counted back
+(--minutes N); the end is --ended HH:MM or now. `awb ledger fix-request` sets the start or the end of the newest
+request again when the owner corrects them. An entry without the five fields is an ordinary entry, so every older
+week file stays valid.
 
 Messages name fields, counts, week files and line numbers. They never carry a text.
 """
@@ -61,7 +63,7 @@ EXIT_ERROR = 2
 
 KINDS = ("proof", "inquiry", "pricing", "tender", "training", "tooling", "code", "other")
 FIELDS = ("date", "project", "customer", "partner", "tags", "kind", "done", "outcome", "deliverables", "open")
-REQUEST_FIELDS = ("request", "inside", "minutes")
+REQUEST_FIELDS = ("request", "inside", "start", "end", "minutes")
 """The fields of a request entry (awb ledger request), on top of FIELDS; an ordinary entry has none of them."""
 REQUEST_KIND = "inquiry"
 """The kind of a request when the session gives none."""
@@ -118,6 +120,8 @@ class Entry:
     open: list[str] = field(default_factory=list)
     request: bool = False
     inside: str = NONE
+    start: str = ""
+    end: str = ""
     minutes: int = 0
 
     def as_dict(self) -> dict:
@@ -383,32 +387,77 @@ def clean_minutes(value) -> int:
     return value
 
 
+def moment(value):
+    """A time of a request as an aware datetime in German time to the minute: a datetime (a naive one is UTC) or
+    the ISO text of `stamp`. Raises LedgerError without the value."""
+    from datetime import datetime
+    from awb import when
+
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            raise LedgerError("start and end must be ISO times with their offset") from None
+        if value.tzinfo is None:
+            raise LedgerError("start and end must be ISO times with their offset")
+    if not isinstance(value, datetime):
+        raise LedgerError("start and end must be times")
+    return when.local(value).replace(second=0, microsecond=0)
+
+
+def stamp(t) -> str:
+    """`2026-12-02T18:10+01:00`: a time of a request as written into the ledger."""
+    return moment(t).isoformat(timespec="minutes")
+
+
+def span_text(e: "Entry") -> str:
+    """`18:10 to 18:45 MEZ` (the end with its date when it falls on another day)."""
+    from awb import when
+
+    a, b = moment(e.start), moment(e.end)
+    tail = b.strftime("%H:%M") if a.date() == b.date() else b.strftime("%Y-%m-%d %H:%M")
+    return "%s to %s %s" % (a.strftime("%H:%M"), tail, when.word(b))
+
+
 def make_entry(*, kind: str, done: str, project=None, customer=None, partner=None, tags=(), outcome="",
                deliverables=(), open_items=(), day=None, known_tags: list[str] | None = None,
-               request: bool = False, inside=None, minutes=None) -> Entry:
-    """A validated entry. Shapes only. A request (`request` true) has no project of its own: `inside` names the
-    host project and `minutes` the time spent."""
+               request: bool = False, inside=None, start=None, end=None, minutes=None) -> Entry:
+    """A validated entry. Shapes only. A request (`request` true) has no project, customer or partner of its own:
+    `inside` names the host project, `start` and `end` when it happened; its date is the German day of the start
+    and its minutes follow from the two (a stored `minutes` must match them)."""
     if kind not in KINDS:
         raise LedgerError("kind must be one of %s" % ", ".join(KINDS))
+    extra = {}
+    if request is True:
+        if NONE != clean_code(project, "project"):
+            raise LedgerError("a request has no project of its own; the host project goes into inside")
+        if clean_code(customer, "customer") != NONE or clean_code(partner, "partner") != NONE:
+            raise LedgerError("a request carries no customer or partner code; it is a plain description")
+        try:
+            inside = clean_code(inside, "project")
+        except LedgerError:
+            raise LedgerError("inside must be a project code (tcp- and four characters) or none") from None
+        if start is None or end is None:
+            raise LedgerError("a request needs its start and end")
+        a, b = moment(start), moment(end)
+        spent = round((b - a).total_seconds() / 60)
+        if minutes is not None and minutes != spent:
+            raise LedgerError("minutes do not match start and end")
+        extra = {"request": True, "inside": inside, "start": stamp(a), "end": stamp(b),
+                 "minutes": clean_minutes(spent)}
+        if day is not None and parse_date(day) != a.date():
+            raise LedgerError("the date of a request is the day of its start")
+        day = a.date()
+    elif request is not False:
+        raise LedgerError("request must be true")
+    elif inside not in (None, NONE) or minutes is not None or start is not None or end is not None:
+        raise LedgerError("inside, start, end and minutes belong to a request")
     if day is None:
         day = today()
     try:
         d = parse_date(day)
     except ValueError as err:
         raise LedgerError("date: %s" % err) from None
-    extra = {}
-    if request is True:
-        if clean_code(project, "project") != NONE:
-            raise LedgerError("a request has no project of its own; the host project goes into inside")
-        try:
-            inside = clean_code(inside, "project")
-        except LedgerError:
-            raise LedgerError("inside must be a project code (tcp- and four characters) or none") from None
-        extra = {"request": True, "inside": inside, "minutes": clean_minutes(minutes)}
-    elif request is not False:
-        raise LedgerError("request must be true")
-    elif inside not in (None, NONE) or minutes is not None:
-        raise LedgerError("inside and minutes belong to a request")
     return Entry(
         date=d.isoformat(),
         project=clean_code(project, "project"),
@@ -500,13 +549,13 @@ def append_line(path: Path, obj: dict, mode: int = 0o640) -> None:
 
 def add(kind: str, done: str, *, project=None, customer=None, partner=None, tags=(), outcome="",
         deliverables=(), open_items=(), day=None, p: config.Paths | None = None, request: bool = False,
-        inside=None, minutes=None) -> Entry:
+        inside=None, start=None, end=None) -> Entry:
     """Validate and append one entry to the week file of its date. Returns the entry. Raises LedgerError on a
     wrong shape."""
     p = p or config.paths()
     e = make_entry(kind=kind, done=done, project=project, customer=customer, partner=partner, tags=tags,
                    outcome=outcome, deliverables=deliverables, open_items=open_items, day=day,
-                   known_tags=load_tags(), request=request, inside=inside, minutes=minutes)
+                   known_tags=load_tags(), request=request, inside=inside, start=start, end=end)
     append_line(week_file(p, e.date), e.as_dict())
     return e
 
@@ -521,9 +570,9 @@ def _entry_from(obj, known_tags=None) -> Entry:
         missing = len(expected - keys)
         extra = len(keys - expected)
         raise LedgerError("fields do not match (%d missing, %d unknown)" % (missing, extra))
-    if is_request and (obj["request"] is not True or not isinstance(obj["inside"], str)
+    if is_request and (obj["request"] is not True or not all(isinstance(obj[k], str) for k in ("inside", "start", "end"))
                        or type(obj["minutes"]) is not int):
-        raise LedgerError("request must be true, inside text and minutes a whole number")
+        raise LedgerError("request must be true, inside, start and end text and minutes a whole number")
     for name in ("date", "project", "customer", "partner", "kind", "done", "outcome"):
         if not isinstance(obj[name], str):
             raise LedgerError("%s must be text" % name)
@@ -534,7 +583,8 @@ def _entry_from(obj, known_tags=None) -> Entry:
                       partner=obj["partner"], tags=obj["tags"], outcome=obj["outcome"],
                       deliverables=obj["deliverables"], open_items=obj["open"], day=obj["date"],
                       known_tags=known_tags, request=is_request,
-                      inside=obj["inside"] if is_request else None, minutes=obj["minutes"] if is_request else None)
+                      inside=obj["inside"] if is_request else None, start=obj["start"] if is_request else None,
+                      end=obj["end"] if is_request else None, minutes=obj["minutes"] if is_request else None)
 
 
 def load(p: config.Paths | None = None, start=None, end=None) -> list[Entry]:
@@ -636,8 +686,9 @@ COLUMNS = ("Date", "Kind", "Project", "Customer", "Partner", "Tech", "Done", "Ou
 
 
 def request_mark(e: Entry) -> str:
-    """How a request shows beside its kind: `request inside tcp-xxxx, 35 min`; empty for an ordinary entry."""
-    return "request inside %s, %d min" % (e.inside, e.minutes) if e.request else ""
+    """How a request shows beside its kind: `request inside tcp-xxxx, 18:10 to 18:45 MEZ, 35 min`; empty for an
+    ordinary entry."""
+    return "request inside %s, %s, %d min" % (e.inside, span_text(e), e.minutes) if e.request else ""
 
 
 def _cells(e: Entry) -> list[str]:
@@ -803,38 +854,33 @@ def _prompts(path: Path) -> list[tuple[object, str]]:
     return out
 
 
-def session_minutes(start_words: str, root: Path, home: Path, now=None) -> int:
-    """The minutes from the newest prompt of the project's newest transcript that holds `start_words` (case and
-    spacing ignored) to `now`: the time of a request estimated from the session history. Raises LedgerError, which
-    never repeats the words, when no transcript or no such prompt is found."""
-    from datetime import datetime, timezone
+def session_start(start_words: str, root: Path, home: Path):
+    """The time of the newest prompt of the project's newest transcript that holds `start_words` (case and spacing
+    ignored): the start of a request taken from the session history. Raises LedgerError, which never repeats the
+    words, when no transcript or no such prompt is found."""
     from awb import lessons
 
     words = _words(clean_text(start_words, "start words", required=True, limit=MAX_ITEM))
     files = lessons.transcripts(Path(root), Path(home))
     if not files:
-        raise LedgerError("no transcript of this project's sessions was found; give --minutes or --started")
+        raise LedgerError("no transcript of this project's sessions was found; give --started or --minutes")
     newest = max(files, key=lambda f: f.stat().st_mtime)
     found = [t for t, text in _prompts(newest) if words in _words(text)]
     if not found:
-        raise LedgerError("no prompt of this session holds the start words; give --minutes or --started")
-    now = now or datetime.now(timezone.utc)
-    return max(1, min(MAX_MINUTES, round((now - found[-1]).total_seconds() / 60)))
+        raise LedgerError("no prompt of this session holds the start words; give --started or --minutes")
+    return moment(found[-1])
 
 
-def started_minutes(hhmm: str, now=None) -> int:
-    """The minutes from HH:MM German time of today to `now`."""
-    from datetime import datetime, timezone
+def at(hhmm: str, day=None, what: str = "--started"):
+    """HH:MM German time on `day` (default today German time) as an aware datetime."""
+    from datetime import datetime, time
     from awb import when
 
     m = re.fullmatch(r"([01]?[0-9]|2[0-3]):([0-5][0-9])", hhmm or "")
     if not m:
-        raise LedgerError("--started must be a time HH:MM (German time of today)")
-    local = when.local(now or datetime.now(timezone.utc))
-    start = local.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
-    if start > local:
-        raise LedgerError("--started lies after now")
-    return max(1, min(MAX_MINUTES, round((local - start).total_seconds() / 60)))
+        raise LedgerError("%s must be a time HH:MM (German time)" % what)
+    d = parse_date(day) if day is not None else when.now().date()
+    return datetime.combine(d, time(int(m.group(1)), int(m.group(2))), tzinfo=when.zone())
 
 
 def host_project(cwd: Path | None = None) -> str:
@@ -851,12 +897,19 @@ def requests_of(entries: list[Entry]) -> list[Entry]:
     return [e for e in entries if e.request]
 
 
-def fix_request(minutes: int, inside=None, p: config.Paths | None = None, day=None) -> Entry:
-    """Set the minutes of the newest request (of the week of `day` and the week before; with `inside` the newest
-    one done inside that project) and return it. The week file is rewritten in place under its exclusive lock, so
-    an append of another session waits. Raises LedgerError when there is none."""
+def fix_request(started=None, ended=None, minutes=None, inside=None, p: config.Paths | None = None,
+                day=None) -> Entry:
+    """Set the start (HH:MM), the end (HH:MM) or the minutes (the start counted back from the end) of the newest
+    request (of the week of `day` and the week before; with `inside` the newest one done inside that project) and
+    return it. A time is on the day of the request's start. The week file is rewritten in place under its exclusive
+    lock, so an append of another session waits. Raises LedgerError when there is none."""
     p = p or config.paths()
-    minutes = clean_minutes(minutes)
+    if started is None and ended is None and minutes is None:
+        raise LedgerError("give --started, --ended or --minutes")
+    if started is not None and minutes is not None:
+        raise LedgerError("give --started or --minutes, not both")
+    if minutes is not None:
+        clean_minutes(minutes)
     inside = clean_code(inside, "project") if inside not in (None, NONE) else None
     d = parse_date(day) if day is not None else today()
     for week_day in (d, d - timedelta(days=7)):
@@ -878,7 +931,17 @@ def fix_request(minutes: int, inside=None, p: config.Paths | None = None, day=No
                             raise LedgerError("ledger %s line %d cannot be read" % (path.name, n + 1)) from None
                         if not e.request or (inside and e.inside != inside):
                             continue
-                        e.minutes = minutes
+                        first = moment(e.start).date()
+                        end = at(ended, first, "--ended") if ended is not None else moment(e.end)
+                        start = (at(started, first) if started is not None
+                                 else end - timedelta(minutes=minutes) if minutes is not None else moment(e.start))
+                        if start >= end:
+                            raise LedgerError("the start must lie before the end")
+                        if week_name(start.date()) != path.name[:-len(".jsonl")]:
+                            raise LedgerError("the start must stay in the week of the request")
+                        e = make_entry(kind=e.kind, done=e.done, tags=e.tags, outcome=e.outcome,
+                                       deliverables=e.deliverables, open_items=e.open, request=True,
+                                       inside=e.inside, start=start, end=end)
                         lines[n] = json.dumps(e.as_dict(), ensure_ascii=False)
                         new = "\n".join(lines).encode("utf-8")
                         os.pwrite(fd, new, 0)
@@ -924,36 +987,42 @@ def _cmd_add(args, p: config.Paths) -> int:
 
 
 def _cmd_request(args, p: config.Paths) -> int:
+    from awb import when
+
     given = [x for x in (args.minutes, args.started, args.start_words) if x is not None]
     if len(given) != 1:
-        raise LedgerError("give one of --minutes, --started or --start-words")
+        raise LedgerError("give one of --started, --start-words or --minutes")
+    if args.date is not None and args.ended is None:
+        raise LedgerError("--date goes with --ended (and --started or --minutes)")
+    if args.date is not None and args.start_words is not None:
+        raise LedgerError("--start-words takes today's session; give --started for another day")
     inside = args.inside if args.inside is not None else host_project()
+    end = at(args.ended, args.date, "--ended") if args.ended is not None else moment(when.now())
     if args.minutes is not None:
-        minutes, how = args.minutes, "as given"
+        clean_minutes(args.minutes)
+        start, how = end - timedelta(minutes=args.minutes), "counted back from the end"
     elif args.started is not None:
-        minutes, how = started_minutes(args.started), "from the start time given"
+        start, how = at(args.started, args.date or end.date()), "as given"
     else:
         root = Path.cwd()
         for d in [root, *root.parents]:
             if codes.is_project_code(d.name):
                 root = d
                 break
-        minutes, how = session_minutes(args.start_words, root, Path.home()), "estimated from the session history"
-    e = add(args.kind, args.done, customer=args.customer, partner=args.partner, tags=args.tag,
-            outcome=args.outcome, deliverables=args.deliverable, day=args.date, p=p, request=True,
-            inside=inside, minutes=minutes)
-    print("ledger: one request recorded in %s (%s, customer %s, partner %s, inside %s, %d min %s)"
-          % (week_name(e.date), e.kind, e.customer, e.partner, e.inside, e.minutes, how))
-    if e.customer == NONE and e.partner == NONE:
-        print("ledger: the request has no customer or partner code; once the owner registers it (awb register, "
-              "his own shell), record it again with the code")
-    print("ledger: to correct the time: awb ledger fix-request --minutes N --inside %s" % e.inside)
+        start, how = session_start(args.start_words, root, Path.home()), "from the session history"
+    if start >= end:
+        raise LedgerError("the start must lie before the end")
+    e = add(args.kind, args.done, tags=args.tag, outcome=args.outcome, deliverables=args.deliverable, p=p,
+            request=True, inside=inside, start=start, end=end)
+    print("ledger: one request recorded in %s (%s, inside %s, %s %s, %s, %d min)"
+          % (week_name(e.date), e.kind, e.inside, e.date, span_text(e), how, e.minutes))
+    print("ledger: to correct the time: awb ledger fix-request --started HH:MM --ended HH:MM --inside %s" % e.inside)
     return EXIT_OK
 
 
 def _cmd_fix_request(args, p: config.Paths) -> int:
-    e = fix_request(args.minutes, args.inside, p)
-    print("ledger: the request of %s inside %s now counts %d min" % (e.date, e.inside, e.minutes))
+    e = fix_request(args.started, args.ended, args.minutes, args.inside, p)
+    print("ledger: the request of %s inside %s now runs %s, %d min" % (e.date, e.inside, span_text(e), e.minutes))
     return EXIT_OK
 
 
@@ -1043,23 +1112,27 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=_cmd_list)
     s = sub.add_parser("request", help="record a side task done inside a project session as its own request item "
                                        "(\"write it to the report\")")
-    s.add_argument("--done", required=True, help="what was asked and done (one line)")
+    s.add_argument("--done", required=True, help="what was asked and done, a plain description without any name "
+                                                 "(one line)")
     s.add_argument("--kind", choices=KINDS, default=REQUEST_KIND)
     s.add_argument("--inside", default=None, help="the host project code (default: the project folder of the "
                                                   "session) or none")
-    s.add_argument("--customer", default=None, help="the CUST code the request belongs to or none")
-    s.add_argument("--partner", default=None, help="the PART code the request belongs to or none")
     s.add_argument("--tag", action="append", default=[], help="a technology of rules/tags.txt (repeat for more)")
     s.add_argument("--outcome", default="", help="the outcome (one line)")
     s.add_argument("--deliverable", action="append", default=[], metavar="P", help="a deliverable path")
-    s.add_argument("--minutes", type=int, default=None, metavar="N", help="the time spent in minutes")
-    s.add_argument("--started", default=None, metavar="HH:MM", help="the start of the task, German time of today")
+    s.add_argument("--started", default=None, metavar="HH:MM", help="the start of the task, German time")
     s.add_argument("--start-words", dest="start_words", default=None, metavar="TEXT",
-                   help="a few words of the prompt that started the task: the time from that prompt to now")
-    s.add_argument("--date", type=iso_date, default=None, metavar="D", help="the date (ISO, default today)")
+                   help="a few words of the prompt that started the task: its time in the session history")
+    s.add_argument("--minutes", type=int, default=None, metavar="N", help="the time spent, counted back from the end")
+    s.add_argument("--ended", default=None, metavar="HH:MM", help="the end of the task, German time (default now)")
+    s.add_argument("--date", type=iso_date, default=None, metavar="D",
+                   help="the day of --started and --ended (ISO, default today)")
     s.set_defaults(func=_cmd_request)
-    s = sub.add_parser("fix-request", help="set the minutes of the newest request again (the owner's correction)")
-    s.add_argument("--minutes", type=int, required=True, metavar="N")
+    s = sub.add_parser("fix-request", help="set the start or the end of the newest request again (the owner's "
+                                           "correction)")
+    s.add_argument("--started", default=None, metavar="HH:MM", help="the new start, German time")
+    s.add_argument("--ended", default=None, metavar="HH:MM", help="the new end, German time")
+    s.add_argument("--minutes", type=int, default=None, metavar="N", help="the start counted back from the end")
     s.add_argument("--inside", default=None, help="the host project code of the request")
     s.set_defaults(func=_cmd_fix_request)
     try:

@@ -113,7 +113,8 @@ OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
                 "import_failed", "requests")
-REQUEST_KEYS = {"date", "inside", "customer", "partner", "kind", "tags", "minutes", "done"}
+REQUEST_KEYS = {"date", "start", "end", "inside", "kind", "tags", "minutes", "done"}
+REQUEST_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}$")           # awb.ledger.stamp
 REQUEST_TEXT_MAX = 2000                                                                            # awb.ledger.MAX_TEXT
 REQUEST_MINUTES_MAX = 100 * 60                                                                     # awb.ledger.MAX_MINUTES
 TAG_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]{0,47}$")                                                # awb.ledger._TAG_RE
@@ -130,11 +131,8 @@ HOST_WORD_RE = re.compile(r"^[a-z][a-z-]{0,29}$")
 
 def requests_ok(view) -> bool:
     """The optional status field `requests` (awb/tcp/ownerextra.py requests): the request items of the ledger (awb
-    ledger request) of the last days, codes, a kind, tags, minutes and the text as written (B-089)."""
-    def code(v, kind):
-        return v == "none" or (isinstance(v, str) and codes.is_code(v) and v.count("-") == 1
-                               and codes.kind_of(v) == kind)
-
+    ledger request) of the last days: the day, start and end in German time, the host project code, a kind, tags,
+    minutes and the text as written (B-089)."""
     if (not isinstance(view, dict) or set(view) != {"readable", "since", "rows"}
             or not isinstance(view["readable"], bool) or not (isinstance(view["since"], str)
                                                               and DAY_RE.match(view["since"]))
@@ -145,7 +143,8 @@ def requests_ok(view) -> bool:
                 or not (isinstance(row["date"], str) and DAY_RE.match(row["date"]))
                 or not (row["inside"] == "none" or (isinstance(row["inside"], str)
                                                     and PROJECT_CODE_RE.match(row["inside"])))
-                or not code(row["customer"], "CUST") or not code(row["partner"], "PART")
+                or not all(isinstance(row[k], str) and REQUEST_TIME_RE.match(row[k]) for k in ("start", "end"))
+                or not row["start"].startswith(row["date"])
                 or not (isinstance(row["kind"], str) and KIND_RE.match(row["kind"]))
                 or not isinstance(row["tags"], list) or len(row["tags"]) > 50
                 or not all(isinstance(t, str) and TAG_RE.match(t) for t in row["tags"])

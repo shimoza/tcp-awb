@@ -1003,13 +1003,12 @@ REPORT_PHRASE_RE = re.compile(r"(?:запиши|занеси|записать)\s
                               re.IGNORECASE)
 """His words for a side task to be counted as its own request item (awb ledger request)."""
 REPORT_LINE = ("awb: he asks to record the side task just finished as its own request item. Run `awb ledger request "
-               "--done \"WHAT WAS ASKED AND DONE\" --tag TECH --customer CUST-XXXX (or --partner PART-XXXX) "
-               "--start-words \"A FEW WORDS OF THE PROMPT THAT STARTED THE TASK\"`: one item per task, never merged "
-               "with this project's work or another request; the host project is filled in and the minutes are "
-               "estimated from the session history. Tell him the minutes in one line; he may correct them "
-               "(`awb ledger fix-request --minutes N`). No customer or partner code known: ask him in one line whom "
-               "it belongs to (a new one he registers with `awb register` in his own shell) and record it with "
-               "the code; never write or repeat a name.")
+               "--done \"task about X, Y, Z\" --tag TECH --start-words \"A FEW WORDS OF THE PROMPT THAT STARTED THE "
+               "TASK\"` (or --started HH:MM): one item per task, never merged with this project's work or another "
+               "request; this session is recorded as where it was done, start and end in German time; its time "
+               "never counts for this project. A plain description: no code is needed and none is asked for; "
+               "never a person or company name (write partner, colleague or customer). Tell him start, end and "
+               "minutes in one line; he may correct them (`awb ledger fix-request --started HH:MM --ended HH:MM`).")
 """The context of a prompt that carries REPORT_PHRASE_RE."""
 
 
