@@ -168,7 +168,12 @@ On the host the timer `awb-import-auto` (seal/setup.sh, every 2 minutes) runs `a
 secret wipe, mail addresses and phones still apply) and any other file in wipe mode. Every import runs the secret
 wipe of `awb clean` before the names: keys, tokens, password fields and passwords in prose become `[secret]`. The original moves into the
 vault and is deleted from `in/`, the session of the project reads "new input: N files (FILE IDS)" at its next prompt, a project whose import runs is skipped and each run
-writes one line to the journal and to `~/tcp-vault/import-auto.log`.
+writes one line to the journal and to `~/tcp-vault/import-auto.log`. A file that could not be read (state failed or
+unreadable, no copy) moves into the vault all the same and is counted apart in that line. It stays visible until a redo
+brings its copy: `intake-log.md` in the outbox keeps one row per file of every import, and `awb owner status`, `awb
+board show`, the owner console and the project's sessions name the file id and the one command, `awb import CODE
+--redo STAMP`. Putting the same file into `in/` again after the cause is fixed does the same: its file id runs again
+from the vault. Two files need two names: a file put under the name of another replaces it in the bucket.
 
 Every import copy, also with `--trusted` and `--redo`, has its home paths replaced by `[path]` and its blocklist words by `[withheld]`, so the commit gate accepts the copies; the import ends with the gate's check on them: `N copies, gate clean` or the classes left.
 

@@ -711,7 +711,7 @@ def take_outbox() -> tuple[str, bool]:
                     wanted.setdefault((code, name), False)
     except (XchgError, OSError):
         pass                            # no folder of its own: a project of a customer
-    lines, ok, taken, same = [], True, 0, 0
+    lines, ok, taken, same = [], True, 0, []
     with _directory(root) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
@@ -722,7 +722,7 @@ def take_outbox() -> tuple[str, bool]:
                     line = _take_copy(root, code, p.outbox / cust, name, replaced)
                     if line == SAME:
                         # a redo wrote the same bytes: said once in the count, never silent (tcp-bj3o 2026-11-29)
-                        same += 1
+                        same.append(name.rsplit(".", 1)[0] if name.startswith("F-") else "1 other")
                         continue
                 except XchgError as err:
                     line = "%s not taken: %s" % (_public_text(name, "copy"), err)
@@ -738,23 +738,41 @@ def take_outbox() -> tuple[str, bool]:
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)
     if same:
-        lines.append("%d copy(ies) of awb import --redo unchanged: input/ holds the same bytes, they left the outbox"
-                     % same)
+        ids = [s for s in same if s.startswith("F-")]
+        shown = ", ".join(ids[:12]) + (", and %d more" % (len(same) - 12) if len(same) > 12 else "")
+        lines.append("%d copy(ies) of awb import --redo unchanged%s: input/ holds the same bytes, they left the outbox"
+                     % (len(same), " (%s)" % shown if ids else ""))
+    failed = _failed_lines(p, code, own)
     if not lines:
-        return OUTBOX_NONE % code, True
+        return "\n".join([OUTBOX_NONE % code] + failed), True
     if taken:
         lines.append("%d copy(ies) from the outbox in input/; the intake reports stay in the outbox" % taken)
-    return "\n".join(lines), ok
+    return "\n".join(lines + failed), ok
+
+
+def _failed_lines(p, code: str, own: set[str]) -> list[str]:
+    """The files of this project's imports that failed and have no copy (awb/importfail.py): file ids, the stamp of
+    their import and the one command of the owner that runs them again."""
+    from awb import importfail
+
+    rows = []
+    for cust in sorted(own):
+        try:
+            rows += importfail.open_failures(p, cust, code)
+        except OSError:
+            pass
+    return importfail.lines(rows)
 
 
 SAME = "same"
 """What `_take_copy` returns for a copy of a redo whose bytes input/ holds already."""
 
-_REPORT_RE = re.compile(r"intake-report(?:-before-[0-9a-z-]{1,40})?\.md")
+_REPORT_RE = re.compile(r"intake-report(?:-before-[0-9a-z-]{1,40}|-\d{4}-\d{2}-\d{2}-\d{6})?\.md|intake-log\.md")
 
 
 def is_report(name: str) -> bool:
-    """The public intake report and the earlier ones a redo keeps (intake-report-before-STAMP.md): reports, never a
+    """The public intake report, the earlier ones a redo keeps (intake-report-before-STAMP.md), the report of each
+    import (intake-report-STAMP.md) and the intake log (intake-log.md, awb/importfail.py): reports, never a
     copy, so the take neither counts nor takes them."""
     return bool(_REPORT_RE.fullmatch(name))
 

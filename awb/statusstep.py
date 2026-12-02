@@ -2,7 +2,7 @@
 
 Some lines of the board and of `awb owner status` named a state and no step: a failed weekly refresh, the entries of
 a recheck that are for the owner, documentation hosts added on the host, a wipe that was never measured, deliverables
-without a review record, a red check. `of(line)` reads such a line and returns its steps as (who, what): who is one
+without a review record, a red check, imports with failed files. `of(line)` reads such a line and returns its steps as (who, what): who is one
 of WHO, what is the command the code that writes the line names; for a red check `awb build wait C-NNN`, which prints
 the state of the check and the path of its result (the step itself carries ids only, never a path of the host). A
 line it does not know has no step. `his(steps)` says whether one of them is the owner's: a line with steps and none of
@@ -21,6 +21,8 @@ _HOSTS = re.compile(r"^[0-9]+ hosts? added on the host, not in the repository$")
 _WIPE = re.compile(r"^wipe: not measured yet$")
 _DELIVERABLES = re.compile(r"^(?:- )?Deliverables: .*\b[0-9]+ (?:missing|unreadable)\b")
 _RED_CHECK = re.compile(r"\bcheck (C-[0-9]{3,4}) red\b")
+_IMPORTS = re.compile(r"^imports: [0-9]+ file\(s\) failed, originals in the vault: ")
+_IMPORT = re.compile(r"\b(tcp-[a-z0-9]{4}) ([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6})\b")
 
 
 def of(line: str) -> list[tuple[str, str]]:
@@ -40,6 +42,9 @@ def of(line: str) -> list[tuple[str, str]]:
         return [(DEVELOPMENT, "awb refresh --part wipe")]
     if _DELIVERABLES.match(line):
         return [(PROJECT, "awb review status")]
+    if _IMPORTS.match(line):
+        # awb/importfail.py: once the cause is fixed, one command per import runs its failed files again
+        return [(OWNER, "awb import %s --redo %s" % pair) for pair in dict.fromkeys(_IMPORT.findall(line))]
     # U-3 of the review of 2026-11-28: ids and a command only, never a path of the host (the board is codes only)
     return [(DEVELOPMENT, "awb build wait %s" % check) for check in dict.fromkeys(_RED_CHECK.findall(line))]
 

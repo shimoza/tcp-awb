@@ -234,6 +234,17 @@ def wipe_learn(p: config.Paths) -> dict:
         return {"learned": 0, "waiting": 0, "refused": 0}
 
 
+def import_failed(p: config.Paths) -> list[dict]:
+    """The files whose import failed and that no redo brought yet (awb/importfail.py): project, stamp, file id and
+    state per file; never stops the status."""
+    try:
+        from awb import importfail
+
+        return importfail.console_rows(p)
+    except Exception:
+        return []
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -388,7 +399,8 @@ def collect(p: config.Paths | None = None) -> dict:
             "decisions_built": built, "dev_asks": asks, "desk_asks": _desk_asks(p, REUSE, lists_built), "queue": queue,
             "lists_built": lists_built,
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
-            "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p), **_extras(p, REUSE, lists_built),
+            "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
+            "import_failed": import_failed(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p)}
 
 

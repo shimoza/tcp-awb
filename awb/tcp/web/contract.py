@@ -1189,6 +1189,14 @@ def _schemas() -> dict:
             "de_words": ref("OwnerDeWords"),
             "browser": ref("OwnerBrowser"),
             "wipe_learn": ref("OwnerWipeLearn"),
+            "import_failed": array(obj({
+                "project": string("The project code of the import."),
+                "stamp": string("The stamp of the import: what awb import CODE --redo STAMP takes."),
+                "file": string("The file id, F-XXXX."),
+                "state": string("The state of the file in the intake report: failed, unreadable or another word."),
+            }, required=["project", "stamp", "file", "state"]),
+                "The files whose import failed (no copy written) and that no redo brought yet, oldest first, at "
+                "most 200; their originals are in the vault. Empty for a status file without them."),
             "grants": ref("OwnerGrants"),
             "kept": array(ref("OwnerKept"), "The buckets awb lab run end --keep left, by project and bucket, at "
                                             "most 200; empty for a status file without them."),
@@ -2215,6 +2223,8 @@ def _owner_paths() -> dict:
                 "de_words": {"present": True, "words": 268208, "built": "2026-11-29"},
                 "browser": {"set": True},
                 "wipe_learn": {"learned": 12, "waiting": 3, "refused": 1},
+                "import_failed": [{"project": "tcp-q7m4", "stamp": "2026-12-02-130400", "file": "F-ABCD",
+                                   "state": "failed"}],
                 "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
                 "winlab_sent": OWNER_WINLAB_SENT, "migration": OWNER_MIGRATION},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "

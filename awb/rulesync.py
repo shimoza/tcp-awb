@@ -511,10 +511,17 @@ AUTO_IDS_SHOWN of them."""
 AUTO_IDS_SHOWN = 8
 
 
+FAILED_INPUT = ("import %s: %d file(s) failed, no copy (%s); the originals are in the vault, nothing is lost. Once the "
+                "cause is fixed the owner runs: awb import %s --redo %s (rows in intake-log.md of the outbox)")
+"""The line of an import with failed files (awb/importfail.py): told while the files are still open failures."""
+_STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{6}")
+
+
 def post_input(p: config.Paths, customer: str, project: str, file_ids: list[str], replaced: bool = False,
-               auto: bool = False) -> Path:
+               auto: bool = False, failed: list[str] | None = None, failed_stamp: str = "") -> Path:
     """Leave the notice of one import for the sessions (owner side): codes and file ids only. `auto` marks the
-    import of the timer: its notice reads "new input: N files (FILE IDS)"."""
+    import of the timer: its notice reads "new input: N files (FILE IDS)". `failed` are the file ids with no copy
+    of the import `failed_stamp`: the sessions of the project read FAILED_INPUT while the files stay failed."""
     if not _notice_codes(customer, project) or not isinstance(file_ids, list):
         raise ValueError("a notice carries a customer code, a project code and a list of file ids")
     ids = list(dict.fromkeys(f for f in file_ids if isinstance(f, str) and _FILE_ID_RE.fullmatch(f)))
@@ -523,6 +530,9 @@ def post_input(p: config.Paths, customer: str, project: str, file_ids: list[str]
     data = {"customer": customer, "project": project, "ids": ids, "replaced": bool(replaced)}
     if auto:
         data["auto"] = True
+    bad = [f for f in (failed or []) if isinstance(f, str) and re.fullmatch(r"F-[A-Z2-7]{4}", f)]
+    if bad and _STAMP_RE.fullmatch(failed_stamp or ""):
+        data["failed"], data["stamp"] = bad, failed_stamp
     try:
         with _directory(path.parent, create=True) as parent:
             _publish(parent, path.name, data, 0o640, exclusive=True)
@@ -572,6 +582,20 @@ def project_copies(p: config.Paths, code: str) -> dict[tuple[str, str], bool]:
     return out
 
 
+def _still_failed(p: config.Paths, cust: str, project: str, data: dict) -> list[str]:
+    """The failed file ids of a notice that are open failures of that import still (no redo wrote their copy)."""
+    from awb import importfail
+
+    failed, stamp = data.get("failed"), data.get("stamp")
+    if not isinstance(failed, list) or not isinstance(stamp, str) or not _STAMP_RE.fullmatch(stamp):
+        return []
+    try:
+        still = {r["file"] for r in importfail.open_failures(p, cust, project) if r["stamp"] == stamp}
+    except OSError:
+        return []
+    return [f for f in dict.fromkeys(failed) if isinstance(f, str) and f in still]
+
+
 def _project_customer(p: config.Paths, code: str) -> str | None:
     from awb import projects
 
@@ -616,7 +640,12 @@ def input_notices(p: config.Paths, session_id: str | None, root: Path | None) ->
             continue
         waiting = list(dict.fromkeys(i for i in ids if isinstance(i, str) and _FILE_ID_RE.fullmatch(i)
                                     and _waiting(p.outbox / cust / (i if "." in i else "%s.md" % i))))
+        bad = _still_failed(p, cust, proj, data) if proj == code else []
+        if bad:
+            out.append(FAILED_INPUT % (data["stamp"], len(bad), ", ".join(bad), proj, data["stamp"]))
         if not waiting:
+            if bad:
+                seen.append(name)
             continue
         if data.get("auto") is True:
             shown = ", ".join(i.rsplit(".", 1)[0] for i in waiting[:AUTO_IDS_SHOWN])

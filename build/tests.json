@@ -33977,8 +33977,148 @@
    "name": "wipe class 2026-12-02, rule 5: a registered form with IT after it is wiped spaced, hyphenated, glued, split and in lower case (tcp-bytg asks 2026-11-30-15 and -17, check only)",
    "run": ".venv/bin/pytest tests/test_wipe_class_1202.py -k speech_recognition",
    "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-1",
+   "phase": "import",
+   "name": "a failed file is named with its file id and the redo command (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_a_failed_file_is_named_with_its_file_id_and_the_redo_command",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-2",
+   "phase": "import",
+   "name": "the intake log and the reports keep every import of the day (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_the_intake_log_and_the_reports_keep_every_import_of_the_day",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-3",
+   "phase": "import",
+   "name": "one redo command brings the copy once the cause is fixed (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_one_redo_command_brings_the_copy_once_the_cause_is_fixed",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-4",
+   "phase": "import",
+   "name": "a redo that fails again names its own stamp (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_a_redo_that_fails_again_names_its_own_stamp",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-5",
+   "phase": "import",
+   "name": "the take of the project names the failed file and the redo (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_the_take_of_the_project_names_the_failed_file_and_the_redo",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-6",
+   "phase": "import",
+   "name": "the sessions of the project are told until the redo brings the copy (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_the_sessions_of_the_project_are_told_until_the_redo_brings_the_copy",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-7",
+   "phase": "import",
+   "name": "owner status the board and the console show it (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_owner_status_the_board_and_the_console_show_it",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-8",
+   "phase": "import",
+   "name": "nothing is shown while no file is failed and an old failure ages out (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_nothing_is_shown_while_no_file_is_failed_and_an_old_failure_ages_out",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-9",
+   "phase": "import",
+   "name": "a row out of its form never reaches a line (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_a_row_out_of_its_form_never_reaches_a_line",
+   "status": "passing"
+  },
+  {
+   "id": "IMPFAIL-1202-10",
+   "phase": "import",
+   "name": "the timer counts failed files apart (tcp-6edq asks 2026-12-02-5 and -6)",
+   "run": ".venv/bin/pytest tests/test_import_failed_visible.py::test_the_timer_counts_failed_files_apart",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-1",
+   "phase": "import",
+   "name": "the key service drops only the bytes the vault holds (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_the_key_service_drops_only_the_bytes_the_vault_holds",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-2",
+   "phase": "import",
+   "name": "a second file put under the same name during the import is not deleted (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_a_second_file_put_under_the_same_name_during_the_import_is_not_deleted",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-3",
+   "phase": "import",
+   "name": "a failed file put again runs again under its file id (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_a_failed_file_put_again_runs_again_under_its_file_id",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-4",
+   "phase": "import",
+   "name": "a file put again while the cause stays is named again and never loops (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_a_file_put_again_while_the_cause_stays_is_named_again_and_never_loops",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-5",
+   "phase": "import",
+   "name": "awb import names a known failed file and runs it again (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_awb_import_names_a_known_failed_file_and_runs_it_again",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-6",
+   "phase": "import",
+   "name": "a new file under the name of a failed one closes the failure (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_a_new_file_under_the_name_of_a_failed_one_closes_the_failure",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-7",
+   "phase": "import",
+   "name": "a file that cannot be downloaded does not strand the others (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_a_file_that_cannot_be_downloaded_does_not_strand_the_others",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-8",
+   "phase": "import",
+   "name": "the timer imports what came down and counts the file that did not (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_the_timer_imports_what_came_down_and_counts_the_file_that_did_not",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-9",
+   "phase": "import",
+   "name": "the import of another project never takes a file fetched for this one (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_the_import_of_another_project_never_takes_a_file_fetched_for_this_one",
+   "status": "passing"
+  },
+  {
+   "id": "IMPCLASS-1202-10",
+   "phase": "import",
+   "name": "the take names the file ids of unchanged redo copies (import class sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_class_1202.py::test_the_take_names_the_file_ids_of_unchanged_redo_copies",
+   "status": "passing"
   }
  ],
- "total_tests": 4854,
+ "total_tests": 4874,
  "checked": "2026-11-22"
 }

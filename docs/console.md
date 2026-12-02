@@ -99,7 +99,9 @@ open rows of `awb queue` (id, who, what and next step, age, a stale mark after 2
 both from the status file of `awb owner status --write`, rebuilt at most every five minutes, every text through the
 name check and withheld with its class on a finding. They are read only for now. The Intake table prints under a customer its newest imports as `awb import
 CODE --redo-list` numbers them (number, stamp, files, folder import; `imports` of `GET /api/owner/intake`, at most
-5), so the stamp for `--redo STAMP` needs no terminal; the redo itself stays a command. The owner page lists "Grants and kept": the bucket grants of `awb tenant bucket-grants` (tenant,
+5), so the stamp for `--redo STAMP` needs no terminal; the redo itself stays a command. The tile "Failed imports"
+(`import_failed` of `GET /api/owner/state`: project, stamp, file id, state) names the files whose import failed and
+that no redo brought yet, with the command `awb import CODE --redo STAMP` per import; the originals are in the vault. The owner page lists "Grants and kept": the bucket grants of `awb tenant bucket-grants` (tenant,
 bucket, project, day, his word), the egress grants of `awb egress allow --list` (host, project, last day, an
 expired mark, the reason) and the buckets `awb lab run end --keep` left (project, tenant, region, bucket, date,
 run), then "Lab runs", the open runs of `awb lab run` (project, run, tenant, started, last call, calls, live creates,

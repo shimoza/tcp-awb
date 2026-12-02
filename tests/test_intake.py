@@ -195,11 +195,13 @@ def test_wipe_run_end_to_end(home):
         fx.assert_no_fixture_name(out.read_text(encoding="utf-8"), "an output")
     fx.assert_no_fixture_name(public, "the public report")
 
-    # output file names are file ids only. The outbox holds nothing else
+    # output file names are file ids only. The outbox holds nothing else but the report, the report of this
+    # import under its stamp and the intake log (awb/importfail.py, 2026-12-02)
     for out in res.outputs:
         assert re.fullmatch(r"F-[A-Z2-7]{4}\.md", out.name)
         assert out.parent == out_dir
-    assert sorted(p.name for p in out_dir.iterdir()) == sorted([o.name for o in res.outputs] + ["intake-report.md"])
+    assert sorted(p.name for p in out_dir.iterdir()) == sorted(
+        [o.name for o in res.outputs] + ["intake-report.md", "intake-report-%s.md" % res.stamp, "intake-log.md"])
 
     # at least 10 distinct planted forms were found and replaced, counted from the private report
     planted = {f.casefold() for f in fx.ALL_REGISTERED + [DOMAIN, fx.FILE_NUMBER, fx.TENDER_ID]}
@@ -1932,6 +1934,12 @@ def test_ih_public_minimal_report_is_checked_for_secrets(home, monkeypatch):
     _ih_no_run_files(home)
 
 
+def _ih_log_files(first) -> list:
+    """The intake log and the report of the first run under its stamp (awb/importfail.py)."""
+    return [first.public_report.with_name("intake-log.md"),
+            first.public_report.with_name("intake-report-%s.md" % first.stamp)]
+
+
 def test_ih_public_write_failure_restores_previous_report(home, monkeypatch):
     first = intake.run([_ih_note(home)], fx.CUSTOMER_CODE, home)
     previous = {path: path.read_bytes() for path in first.outputs + [first.public_report, first.private_report]}
@@ -1949,7 +1957,9 @@ def test_ih_public_write_failure_restores_previous_report(home, monkeypatch):
     assert value not in str(err.value) and str(home.shared) not in str(err.value)
     assert all(path.read_bytes() == data for path, data in previous.items())
     assert source.exists() and list(original.parent.iterdir()) == [original]
-    assert sorted(home.outbox.rglob("*.md")) == sorted(first.outputs + [first.public_report])
+    # the failed run added nothing: the outbox holds what the first run left (its copies, the report, the report
+    # under its stamp and the intake log, awb/importfail.py 2026-12-02)
+    assert sorted(home.outbox.rglob("*.md")) == sorted(first.outputs + [first.public_report] + _ih_log_files(first))
 
 
 def test_ih_redo_refuses_unreadable_or_mismatched_archives(home, monkeypatch):
@@ -2196,7 +2206,7 @@ def test_ih_partial_redo_write_restores_previous_output(home, monkeypatch):
     assert value not in str(err.value) and calls == [output]
     assert source.read_text() == "updated text for the server\n"
     assert all(path.read_bytes() == data for path, data in previous.items())
-    assert sorted(home.outbox.rglob("*.md")) == sorted([output, first.public_report])
+    assert sorted(home.outbox.rglob("*.md")) == sorted([output, first.public_report] + _ih_log_files(first))
 
 
 def test_ih_move_detects_same_size_edit_with_restored_mtime(tmp_path, monkeypatch):

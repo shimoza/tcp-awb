@@ -19,7 +19,8 @@ nothing else, holds no key, reaches no vault and runs no command.
                               whether the browser of the project sessions is named (browser: set); the weekly career feed
                               (career_feed: date, records, late; console gap 11); the bucket and egress
                               grants, the kept buckets and the open lab runs (grants, kept, lab_runs; console
-                              gaps 6 and 9)
+                              gaps 6 and 9); the files whose import failed and that no redo brought yet
+                              (import_failed: project, stamp, file, state; awb/importfail.py)
     GET /api/owner/ui-runs    the newest runs of the UI queue, the one Publish would take marked
     GET /api/ui-runs          the same runs for the UI runs page (T7 part 2): id, state, created, finished,
                               validation and the summary the owner's timer let pass the name check, else withheld
@@ -119,6 +120,7 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "de_words": status.get("de_words", {"present": False, "words": 0, "built": None}),
                      "browser": status.get("browser", {"set": False}),
                      "wipe_learn": status.get("wipe_learn", {"learned": 0, "waiting": 0, "refused": 0}),
+                     "import_failed": status.get("import_failed", []),
                      "grants": status.get("grants", {"readable": True, "bucket": [], "egress": []}),
                      "kept": status.get("kept", []), "lab_runs": status.get("lab_runs", []),
                      "winlab_sent": status.get("winlab_sent", {"readable": True, "rows": [], "refused": [],

@@ -361,13 +361,18 @@ class KeyServiceClient:
         refused raises BucketError and leaves the source."""
         return self._ask({"op": "bucket_archive", "key": key, "target": target})
 
-    def drop_in(self, key: str) -> None:
+    def drop_in(self, key: str, etag: str | None = None) -> bool:
         """Delete one file of a project's in/ after `awb import --auto` took it into the vault (the one delete the
-        key service offers, `bucket_drop_in`: a file of in/ of an active project and nothing else)."""
+        key service offers, `bucket_drop_in`: a file of in/ of an active project and nothing else). With `etag`
+        (the bytes the vault holds) the file is deleted only while it still has that etag: False when another
+        file was put under the same name since the fetch, which stays in in/ for the next import."""
         if not _is_original(key):
             raise BucketError("only a file of in/ is dropped after its import")
         owner_terminal("a drop of a file of in/")
-        self._ask({"op": "bucket_drop_in", "key": key})
+        req = {"op": "bucket_drop_in", "key": key}
+        if etag:
+            req["etag"] = etag
+        return self._ask(req).get("state") != "changed"
 
 
 def client() -> KeyServiceClient:
@@ -487,6 +492,93 @@ def _remember(p: config.Paths, key: str, etag: str) -> None:
             raise
 
 
+FAILED = "bucket-failed.tsv"
+"""<vault>/bucket-failed.tsv: key, etag, project code and file id of a file of in/ whose import failed
+(awb/importfail.py). The same object put into in/ again is not "known and skipped": its file id runs again."""
+ORIGIN = "inbox-origin.tsv"
+"""<vault>/inbox-origin.tsv: the name of a file in the vault inbox and the project whose in/ it came from, so the
+import of another project never takes it from the vault inbox."""
+_FID_RE = re.compile(r"F-[A-Z2-7]{4}")
+_CODE_RE = re.compile(r"tcp-[a-z0-9]{4}")
+
+
+def _rows(p: config.Paths, name: str, width: int) -> list[list[str]]:
+    """The rows of a small tab-separated file of the vault; [] when it is missing, a row out of its width skipped."""
+    try:
+        with _directory(p.vault) as directory, _regular(directory, name) as source:
+            raw = source.read(MAX_ANSWER + 1)
+    except (FileNotFoundError, BucketError, OSError):
+        return []
+    out = []
+    for line in raw[:MAX_ANSWER].decode("utf-8", "replace").splitlines():
+        cells = line.split("\t")
+        if len(cells) == width:
+            out.append(cells)
+    return out
+
+
+def _write_rows(p: config.Paths, name: str, rows: list[list[str]]) -> None:
+    with _directory(p.vault, create=True) as directory, _regular(directory, name, os.O_RDWR | os.O_CREAT) as out:
+        fcntl.flock(out.fileno(), fcntl.LOCK_EX)
+        os.fchmod(out.fileno(), 0o600)
+        data = "".join("\t".join(r) + "\n" for r in rows).encode("utf-8")
+        out.seek(0)
+        out.truncate()
+        out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+
+
+def failed_objects(p: config.Paths) -> dict[tuple[str, str], tuple[str, str]]:
+    """(key, etag) -> (project code, file id) of the files of in/ whose import failed."""
+    return {(k, e): (code, fid) for k, e, code, fid in _rows(p, FAILED, 4)
+            if _key(k) and _plain(e) and _CODE_RE.fullmatch(code) and _FID_RE.fullmatch(fid)}
+
+
+def note_failed(p: config.Paths, code: str, pairs: list[tuple[str, str, str]]) -> None:
+    """Remember (key, etag, file id) of files of in/ of `code` whose import failed; never raises."""
+    try:
+        rows = [r for r in _rows(p, FAILED, 4) if (r[0], r[1]) not in {(k, e) for k, e, _ in pairs}]
+        rows += [[k, e, code, fid] for k, e, fid in pairs if _key(k) and _plain(e) and _FID_RE.fullmatch(fid)]
+        _write_rows(p, FAILED, rows[-2000:])
+    except (BucketError, OSError):
+        pass
+
+
+def forget_failed(p: config.Paths, fids: set[str]) -> None:
+    """Drop the rows of file ids a redo brought; never raises."""
+    try:
+        rows = _rows(p, FAILED, 4)
+        left = [r for r in rows if r[3] not in fids]
+        if len(left) != len(rows):
+            _write_rows(p, FAILED, left)
+    except (BucketError, OSError):
+        pass
+
+
+def _inode(path: Path) -> str:
+    try:
+        return str(path.lstat().st_ino)
+    except OSError:
+        return ""
+
+
+def inbox_origin(p: config.Paths) -> dict[str, str]:
+    """The name of a file of the vault inbox -> the project whose in/ it was fetched from. A row counts only while
+    the inbox holds that very file (its inode): a file he put there himself under the same name has no origin."""
+    return {name: code for name, code, inode in _rows(p, ORIGIN, 3)
+            if _CODE_RE.fullmatch(code) and inode and _inode(p.inbox / name) == inode}
+
+
+def _note_origin(p: config.Paths, code: str, names: list[str]) -> None:
+    try:
+        rows = [r for r in _rows(p, ORIGIN, 3) if r[0] not in names and _inode(p.inbox / r[0]) == r[2]]
+        _write_rows(p, ORIGIN, rows + [[n, code, _inode(p.inbox / n)] for n in names
+                                       if "\t" not in n and "\n" not in n])
+    except (BucketError, OSError):
+        pass
+
+
 def _local_name(rel: str, folder: Path | int) -> str:
     base = _UNSAFE_RE.sub(" ", rel.rsplit("/", 1)[-1]).strip() or "file"
     if base.startswith("."):
@@ -520,14 +612,19 @@ def pull(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> d
     result = fetch(p, c, code, again=again)
     if result["files"]:
         customer = _project(p, code).customer
-        result["intake"] = intake.run(result["files"], code if customer == projects.NO_CUSTOMER else customer, p)
+        result["intake"] = intake.run(result["files"], code if customer == projects.NO_CUSTOMER else customer, p,
+                                      project=code)
     return result
 
 
 @_serialized
 def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> dict:
     """The new files of in/ into the vault inbox, without the intake (`awb import` runs it): the counts and the
-    downloaded files under "files"."""
+    downloaded files under "files", their keys and etags under "keys" and "etags". "retry" lists (key, etag, file
+    id) of the files of in/ that were fetched before and whose import failed (`failed_objects`): the caller runs
+    their file ids again, they are never skipped without a word. A file that cannot be downloaded is counted in
+    "get_errors" and tried again by the next fetch; the files that came down are still returned (they would lie
+    in the vault inbox unseen), and only a fetch that brought nothing raises."""
     owner_terminal("awb bucket pull")
     _project(p, code)
     from awb import askkind
@@ -542,13 +639,18 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
     outside = [o for o in objects if not o[0].startswith((folder + IN, folder + OUT))]
     done = set() if again else pulled(p)
     fresh = [o for o in incoming if (o[0], o[2]) not in done and _key(o[0]) and _plain(o[2])]
+    broke = failed_objects(p)
+    retry = [(o[0], o[2], broke[(o[0], o[2])][1]) for o in incoming
+             if (o[0], o[2]) in done and broke.get((o[0], o[2]), ("",))[0] == code]
     result = {"new": len(fresh), "known": len(incoming) - len(fresh), "outside": len(outside), "intake": None,
-              "files": [], "keys": []}
+              "files": [], "keys": [], "etags": [], "retry": retry, "get_errors": 0}
     if not fresh:
         return result
     files = []
+    first_error: BaseException | None = None
     with _directory(p.inbox, create=True) as directory:
         for key, size, etag in fresh:
+          try:
             # A failed get never leaves an original or a partly written file in the inbox.
             with tempfile.TemporaryDirectory(prefix="awb-bucket-") as tmp:
                 download = Path(tmp) / "download"
@@ -581,6 +683,14 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
                             raise
                 files.append(p.inbox / name)
                 result["keys"].append(key)
+                result["etags"].append(etag)
+          except (BucketError, obs.OBSError, OSError) as err:
+            # one file that cannot come down never strands the ones that did: they are returned and imported
+            result["get_errors"] += 1
+            first_error = first_error or err
+    if first_error is not None and not files:
+        raise first_error
+    _note_origin(p, code, [f.name for f in files])
     result["files"] = files
     return result
 

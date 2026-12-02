@@ -285,7 +285,12 @@ function loadState(){
     /* the learning loop of the wipe (awb wipe-learn): learned, waiting for review, refused */
     var wl=s.wipe_learn||{};
     tile(box,"Wipe learning",(wl.learned||0)+" learned, "+(wl.waiting||0)+" waiting, "+(wl.refused||0)+" refused",wl.waiting?"warn":wl.learned?"ok":"muted");
+    /* awb/importfail.py: files whose import failed, no copy; originals in the vault, one redo command per import */
+    var bad=s.import_failed||[],redo={},redos=[];
+    bad.forEach(function(r){var k=r.project+" --redo "+r.stamp;if(!redo[k]){redo[k]=[];redos.push(k);}redo[k].push(r.file);});
+    tile(box,"Failed imports",bad.length?bad.length+" file(s), no copy: "+redos.map(function(k){return "awb import "+k+" ("+redo[k].join(", ")+")";}).join("; "):"none",bad.length?"warn":"ok");
     var note=[];
+    if(bad.length){note.push(bad.length+" imported file(s) failed and have no copy. The originals are in the vault: fix the cause, then run the redo command of the tile Failed imports.");}
     if(s.vault&&s.vault.state==="locked"){note.push("The vault is locked. Unlock it in your terminal.");}
     if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Unlock it in your terminal.");}
     if(s.stale){note.push("The status is older than five minutes ("+when(s.written)+").");}
