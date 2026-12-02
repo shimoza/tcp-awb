@@ -45,7 +45,8 @@ when a session puts a file and when a take holds one.
 
 The key of a put is readable (task BK1) and the key service alone builds it: `<code>/from-session/<YYYY-MM-DD>/<kind>/
 <code>-<kind>-<lang>-<HHMM>.<ext>`, the kind word of --kind (doc without it), the language of --lang or the guess of
-awb/review.py, the UTC minute of the put, the plain extension; -2, -3 before the extension when the key is taken.
+awb/review.py, the German minute of the put (Europe/Berlin, since 2026-12-02), the plain extension; -2, -3 before
+the extension when the key is taken.
 --as NAME gives `<code>-<kind>-<stem of NAME>.<ext>` when NAME is a plain name (no folder and no control character),
 else the neutral form `<code>-<kind>-<lang>-<HHMM>.<ext>` and one line that never names it. No name check runs on the
 --as name or on the key (B-089: an object name is inside). Keys of the old form `<date>/put-<hex>` stay valid for
@@ -473,7 +474,7 @@ def _size(n: int) -> str:
 
 def describe(e: dict) -> str:
     """One inbox file for the session and for him: id, inbox, kind, size, time and, for the lab inbox, the name."""
-    when = (e.get("modified") or "")[:16].replace("T", " ")
+    when = _shown_time(e.get("modified") or "")
     where = {"lab": "lab inbox", "project": "folder in/"}.get(e["bucket"], "owner inbox")
     if e["bucket"] in ("owner", "project"):
         name = "name not shown"
@@ -481,7 +482,19 @@ def describe(e: dict) -> str:
         name = _public_text(e.get("name") or "", "name withheld: the name check found a hit") \
             if e.get("name") else "name withheld: the name check found a hit"
     return "%s  %-11s  %-4s  %8s  %s  %s" % (e["id"], where, e["kind"], _size(e["size"]),
-                                            (when + " UTC") if when else "time unknown", name)
+                                            when or "time unknown", name)
+
+
+def _shown_time(modified: str) -> str:
+    """The time of an inbox file as he reads it: German time with its zone (`when.full`); the stored time is UTC."""
+    from awb import when
+
+    text = modified[:19].replace(" ", "T")
+    try:
+        t = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return (modified[:16].replace("T", " ") + " UTC") if modified else ""
+    return when.full(t)
 
 
 @contextlib.contextmanager

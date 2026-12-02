@@ -260,8 +260,9 @@ def _bring(c, folder: Path, csv_name: str, meta_name: str, previous_name: str, h
         state = "replaced"
     when = _written(meta)
     now = now or datetime.now(timezone.utc)
-    stamp = (", written %s UTC (%s)" % (when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M"), _age(when, now))
-             if when else "")
+    from awb import when as when_
+
+    stamp = (", written %s (%s)" % (when_.full(when), _age(when, now)) if when else "")
     say("%s: %d row%s, %d text%s withheld%s, %s. In Excel: %s."
         % (csv_name, rows, "" if rows == 1 else "s", withheld, "" if withheld == 1 else "s", stamp, state, line_end))
     if tuple(h.strip() for h in head) != header:

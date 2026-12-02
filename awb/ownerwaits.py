@@ -303,7 +303,10 @@ def read_summary(p, now: dt.datetime | None = None) -> dict:
 
 
 def _show(t: str) -> str:
-    return t.replace("T", " ")[:16]
+    """A stored time (UTC) as he reads it: German time with its zone, `2026-11-23 18:48 MEZ` (`awb.when.full`)."""
+    from awb import when
+
+    return when.full(parse(t))
 
 
 def history_lines(code: str, entries: list[dict], now: dt.datetime | None = None) -> list[str]:
@@ -313,10 +316,10 @@ def history_lines(code: str, entries: list[dict], now: dt.datetime | None = None
     if not mine:
         return ["%s: no wait recorded (the history keeps %d days)" % (code, KEEP_DAYS)]
     open_n = sum(1 for e in mine if e["end"] is None)
-    lines = ["%s: %d wait%s, %d open (UTC)" % (code, len(mine), "" if len(mine) == 1 else "s", open_n),
-             "start             end               hours  where"]
+    lines = ["%s: %d wait%s, %d open (German time)" % (code, len(mine), "" if len(mine) == 1 else "s", open_n),
+             "start                 end                   hours  where"]
     for e in mine:
         end = parse(e["end"]) if e["end"] else now
-        lines.append("%-16s  %-16s  %5s  %s" % (_show(e["first"]), _show(e["end"]) if e["end"] else "open",
+        lines.append("%-20s  %-20s  %5s  %s" % (_show(e["first"]), _show(e["end"]) if e["end"] else "open",
                                                hours_text(hours(e["first"], end)), e["where"] or "-"))
     return lines

@@ -295,7 +295,11 @@ def choose(mode: str, runs: Path, wall: float, cap: float) -> tuple[str, str | N
 
 
 def _utc(epoch: int | None) -> str:
-    return dt.datetime.fromtimestamp(epoch, dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if epoch else "-"
+    """An epoch as he reads it: German time with its zone, `2026-11-24 13:00 MEZ` (`awb.when.full`; UTC before
+    2026-12-02, hence the name)."""
+    from awb import when
+
+    return when.full(dt.datetime.fromtimestamp(epoch, dt.timezone.utc)) if epoch else "-"
 
 
 def spend_text(runs: Path, wall: float, cap: float) -> str:

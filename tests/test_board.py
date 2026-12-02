@@ -73,27 +73,27 @@ def test_a_closed_project_is_not_on_the_board_and_a_refused_check_withholds_ever
         t.tearDown()
 
 
-def test_the_file_marks_a_lagging_status_and_escapes_every_text():
+def test_the_file_marks_a_lagging_status_escapes_every_text_and_names_the_german_zone():
     data = copy.deepcopy(contract.P_BOARD)
     data["projects"][1]["open"]["items"][0] = "<b>bold</b>"
     data["projects"][1]["status"]["summary"] = "image in | boot open"
     md, page = board.markdown(data), board.page(data)
-    assert "# Project status, 06.10.2026 14:00 CEST" in md
+    assert "# Project status, 06.10.2026 14:00 MESZ" in md and "CEST" not in md
     assert "3 change(s) since: may be out of date" in md and "image in \\| boot open" in md
     assert "&lt;b&gt;bold&lt;/b&gt;" in page and "<b>bold</b>" not in page
     assert '<span class="late">' in page and "@page{size:A4" in page
     assert "tcp-m3fx: Test a virtual firewall appliance on a test tenant" in md
 
 
-def test_the_command_writes_the_markdown_and_the_html(tmp_path, capsys):
+def test_the_command_writes_the_markdown_and_the_html_named_by_the_german_time(tmp_path, capsys):
     with patch.object(api, "board", return_value=copy.deepcopy(contract.P_BOARD)):
         assert cli.main(["board", "write", "--out", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "2 active project(s), 1 current, 1 lagging, 0 without a status line" in out
-    assert sorted(f.name for f in tmp_path.iterdir()) == ["board-2026-10-06-1200.html", "board-2026-10-06-1200.md"]
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["board-2026-10-06-1400.html", "board-2026-10-06-1400.md"]
     with patch.object(api, "board", return_value=copy.deepcopy(contract.P_BOARD)):
         assert cli.main(["board", "show"]) == 0
-    assert capsys.readouterr().out.startswith("# Project status, 06.10.2026 14:00 CEST")
+    assert capsys.readouterr().out.startswith("# Project status, 06.10.2026 14:00 MESZ")
     assert cli.main(["board"]) == 2
 
 

@@ -1707,6 +1707,8 @@ class Run:
         return " ".join(shlex.quote(a) for a in argv)
 
     def evidence(self, path: Path) -> str:
+        from awb import when
+
         r = self.r
         left = [x for x in self.made if x.state == "live"]
         nots = [x for x in self.made if x.state == "not created"]
@@ -1720,7 +1722,7 @@ class Run:
                  + ("; %d kept on purpose: %s" % (len(kept), ", ".join(x.handle for x in kept)) if kept else ""),
                  "- project %s, tenant %s, region %s" % (self.project, self.tenant, self.region),
                  "- started %s, took %.1f minutes, %d resource(s) created, %d call(s)%s"
-                 % (self.started_at.strftime("%Y-%m-%d %H:%M UTC"), minutes,
+                 % (when.full(self.started_at), minutes,
                     len([x for x in self.made if x.state != "not created"]), sum(c.polls for c in self.calls),
                     "; %d create(s) proven not made" % len(nots) if nots else ""),
                  "- cost guard: at most %d resource(s) for at most %d minutes; time budget %d minutes plus %d for the "

@@ -191,8 +191,10 @@ def by_import(rows: list[dict]) -> list[tuple[str, str, list[str]]]:
 
 def lines(rows: list[dict]) -> list[str]:
     """One line per import with failed files: what failed and the one command that redoes it."""
+    from awb import when
+
     return ["%s: import %s: %d file(s) failed, no copy (%s); the originals are in the vault, once the cause is fixed "
-            "the owner runs %s" % (code, stamp, len(ids), ", ".join(ids), redo_command(code, stamp))
+            "the owner runs %s" % (code, when.stamp_shown(stamp), len(ids), ", ".join(ids), redo_command(code, stamp))
             for code, stamp, ids in by_import(rows)]
 
 

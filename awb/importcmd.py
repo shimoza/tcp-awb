@@ -247,12 +247,12 @@ def redo_choice(text: str) -> int | str:
 def redo_list(p: config.Paths, customer: str) -> list[str]:
     """One line per import of `_imports`: number, stamp of the report (what `--redo STAMP` takes), its time, files,
     folder import. No name, no path."""
+    from awb import when as when_
+
     out = []
     for i, (stamp, rows, paths) in enumerate(_imports(p, customer), 1):
-        when = stamp
-        m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(\d{2})", stamp)
-        if m:
-            when = "%s %s:%s:%s UTC" % m.groups()
+        t = when_.of_stamp(stamp)          # the stamp is UTC; he reads its German time beside it
+        when = when_.full(t) if t else stamp
         out.append("%d  %s  %s  %d file(s)  folder import: %s"
                    % (i, stamp, when, len(rows), "yes" if paths else "no"))
     return out

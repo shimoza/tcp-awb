@@ -787,7 +787,7 @@ def tenant_mode_items(path: Path | None = None) -> list[Item]:
 def import_failed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[Item]:
     """The imports with failed files no redo brought yet (awb/importfail.py): one item per project and import with
     its file ids and the command that runs them again once the cause is fixed."""
-    from awb import importfail
+    from awb import importfail, when
 
     try:
         rows = importfail.all_open(p, now)
@@ -796,7 +796,7 @@ def import_failed_items(p: config.Paths, now: datetime.datetime | None = None) -
     out: list[Item] = []
     for code, stamp, ids in importfail.by_import(rows):
         text = "import %s: %d file(s) failed, no copy (%s); originals in the vault, redo once the cause is fixed" % (
-            stamp, len(ids), ", ".join(ids))
+            when.stamp_shown(stamp), len(ids), ", ".join(ids))
         out.append(Item(code, _short(text), WHERE_TERMINAL, importfail.redo_command(code, stamp), source=text))
     return out
 

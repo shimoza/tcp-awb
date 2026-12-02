@@ -224,7 +224,7 @@ def lap(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_kpi_the_laptop_brings_the_file_keeps_the_previous_and_says_when_there_is_none(lap):
+def test_kpi_the_laptop_brings_the_file_keeps_the_previous_and_says_when_there_is_none_in_german_time(lap):
     folder = lap / "awb-report"
     lines: list[str] = []
     kw = dict(now=NOW, sleep=lambda s: None, say=lines.append)
@@ -236,7 +236,7 @@ def test_kpi_the_laptop_brings_the_file_keeps_the_previous_and_says_when_there_i
         bkt.objects["reports/projects-kpi.meta.json"] = _bucket_meta(first)
         lines.clear()
         assert cleanreport.fetch_kpi(folder, client=bkt.client(), **kw) == 2
-        assert lines[0].startswith("projects-kpi.csv: 2 rows, 0 texts withheld, written 2026-10-29 07:50 UTC")
+        assert lines[0].startswith("projects-kpi.csv: 2 rows, 0 texts withheld, written 2026-10-29 08:50 MEZ")
         assert len(lines) == 1 and (folder / "projects-kpi.csv").read_bytes() == first
         second = _bucket_csv(ROWS)
         bkt.objects["reports/projects-kpi.csv"] = second
