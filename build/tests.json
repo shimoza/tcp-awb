@@ -33823,8 +33823,71 @@
    "name": "the work settings carry the hooks and deny the chrome tools that run code (successor, 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code",
    "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-1",
+   "phase": "docs",
+   "name": "the command check of the texts can fail: an unknown command, subcommand or flag is named (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_the_command_checker_can_fail",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-2",
+   "phase": "docs",
+   "name": "every awb command and flag in backticks or a code block of a text exists in the parsers (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_every_command_and_flag_a_text_names_exists",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-3",
+   "phase": "docs",
+   "name": "COMMANDS.md names the commands a main dispatches by hand (awb clean update, awb report --period, awb lab obs link, awb lab migrate-veeam) (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_commands_md_names_the_commands_whose_main_picks_the_parser",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-4",
+   "phase": "docs",
+   "name": "the path check of the texts can fail: /opt/tcp-awb/workflows (T6) and an unknown file are found (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_the_path_checker_can_fail",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-5",
+   "phase": "docs",
+   "name": "every path under /opt/tcp-awb, /etc/awb, the work user's home or <shared> in a text is one the code or a release has (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_every_path_a_text_names_is_one_the_code_uses",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-6",
+   "phase": "docs",
+   "name": "every rules/ file a text names exists (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_every_rules_file_a_text_names_exists",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-7",
+   "phase": "docs",
+   "name": "the tables of owner-only commands carry the refusal text their code prints (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_the_refusal_tables_name_the_refusal_the_code_prints",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-8",
+   "phase": "docs",
+   "name": "the who-runs check can fail: a desk claim on a session-refused command and an owner command in a session text (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_the_claim_checker_can_fail",
+   "status": "passing"
+  },
+  {
+   "id": "DOCS-1202-9",
+   "phase": "docs",
+   "name": "no text gives the desk or a session a command the code refuses there; a session text names an owner command as his step (docs class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_who_runs_a_command_matches_its_refusal",
+   "status": "passing"
   }
  ],
- "total_tests": 4832,
+ "total_tests": 4841,
  "checked": "2026-11-22"
 }

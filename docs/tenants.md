@@ -81,8 +81,8 @@ vault only.
 ### A bucket of the owner granted to one project
 
 On a test tenant a session reaches only the buckets named after its project (`tcp-q7m4-...`). A bucket the owner made
-before under another name and gave to one project alone gets a grant, written by the owner user (the desk runs it on
-his word, never the work user):
+before under another name and gave to one project alone gets a grant, written by the owner in his own terminal (never an assistant session, never the
+work user):
 
 ```bash
 awb tenant bucket-grant tcp-10491 shared-images tcp-q7m4 --owner-word "the bucket shared-images belongs only to tcp-q7m4" --day 2026-11-27

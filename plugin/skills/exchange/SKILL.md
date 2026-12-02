@@ -5,16 +5,16 @@ description: Take a file the owner dropped into an inbox into the project and pu
 
 # Files in and out
 
-The owner drops files into an inbox in the OBS console and names one in his prompt ("read FILE from the inbox").
+The owner drops files into an inbox in the OBS console and describes one in his prompt ("the offer from yesterday").
 
-1. Take only the file he names: `awb inbox take FILE`. From the lab inbox you get the file after the name check;
+1. Take only the file he describes: `awb inbox take HIS WORDS` (none or several match: pick or ask, then `--id ID`). From the lab inbox you get the file after the name check;
    from the owner inbox you get only the sanitised copies of his intake, never the original. A held file stays
    where it is and the owner gets a mail: tell him in one line and go on.
-2. A project without a customer takes from the owner inbox only with the code he gives: `--customer CUST-XXXX`.
+2. A project without a customer takes nothing from the owner inbox; `--customer CUST-XXXX` only has to agree with the customer of the project's grant.
 3. A file from or about a customer that reached you through the lab inbox: stop, tell him, keep it out of git
    and ask him to drop it into the owner inbox.
 4. Name a deliverable `<project code>-<kind word>-<language>.<ext>` from the start (`tcp-q7m4-mapping-de.md`); the
-   review commands propose one. Results go out with `awb xchg put FILE` into `<project>/from-session/<date>/`; he gets a mail. Codes only
+   review commands propose one. Results go out with `awb xchg put FILE` into `<code>/from-session/<date>/<kind>/` of the lab bucket; say its `get it:` line. Codes only
    for customers; logs of our own lab runs keep their ids. An image only with `--image --reason "what it shows, checked for names"`, a
    console image never. A put never waits for a review and replaces only secrets.
 5. `awb xchg list` shows what you put; `awb inbox list` shows the lab inbox.

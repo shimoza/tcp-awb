@@ -30,7 +30,8 @@ You never hold a key. The key service of the owner signs every call:
 
 ## Lab recipes
 
-A live check that a recipe covers runs in one command, with its evidence and its teardown:
+A live check that a recipe covers runs in one command, with its evidence and its teardown, and like every lab run
+only on his word ('прогони', 'run'):
 
 - The recipes and their question: `awb lab list`. The calls one would make, no call made: `awb lab dry-run RECIPE`.
 - Run it as a background command (it takes minutes): `awb lab run RECIPE --project tcp-xxxx --tenant ALIAS

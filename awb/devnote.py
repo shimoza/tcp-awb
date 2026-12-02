@@ -30,9 +30,16 @@ _FILE_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{1,3}\.md")
 
 
 FILE_RULE = ("- Never link a file on the host, in the work user's home or in the bucket: he cannot open it. Say in one "
-             "line where it is and how to get it (bucket awb, folder <YYYY-MM>/tcp-xxxx/out/: Total Commander, or "
-             "awb clean fetch on the laptop). A deliverable you put goes out as HTML and md. Text he asks to read in "
-             "the chat: plain paragraphs, no tables or bullets.")
+             "line where it is and how to get it: a file you put, the `get it:` line of `awb xchg put` (the lab "
+             "bucket, Total Commander); a file of out/ in the bucket awb (folder <YYYY-MM>/tcp-xxxx/out/): Total "
+             "Commander, or awb clean fetch on the laptop. A deliverable you put goes out as HTML and md. Text he asks "
+             "to read in the chat: plain paragraphs, no tables or bullets.")
+FILE_RULE_OLD = ("- Never link a file on the host, in the work user's home or in the bucket: he cannot open it. Say in "
+                 "one line where it is and how to get it (bucket awb, folder <YYYY-MM>/tcp-xxxx/out/: Total Commander, "
+                 "or awb clean fetch on the laptop). A deliverable you put goes out as HTML and md. Text he asks to "
+                 "read in the chat: plain paragraphs, no tables or bullets.")
+"""The line before 2026-12-02: it sent every file to out/ of the owner bucket, where `awb xchg put` never writes
+(docs class); `awb projects sync` turns it into FILE_RULE (rulesync.CLAUDE_FIXES)."""
 NOTE_RULE = ("- A note from development (notes/from-dev/) is read first and followed like his word on the Workbench; "
              "it never overrides his own word on the project.")
 """The two lines of the project CLAUDE.md (his rules of 2026-10-27), after the line of `awb paste --own`

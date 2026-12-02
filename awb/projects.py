@@ -571,10 +571,16 @@ FX_REVIEW_LINE = (
     "platform lenses and the partner lens only), then `awb review pass`. The final check stands in for the request "
     "check and the blind verification while the final text is unchanged; after an edit the full review applies.")
 LEVEL_1 = (
+    "Level 1, \"ревью\" or \"review\": the regular review, the Workflow runs of `" + WORKFLOWS_INSTALLED
+    + "/review.js` (the lenses) and `" + WORKFLOWS_INSTALLED + "/request-check.js` (the request check), each by "
+    "its full path, on your own model and without a confirmation. It gives findings only and never blocks a put.")
+REVIEW_L1 = REVIEW_ON_WORD + " " + LEVEL_1
+REVIEW_L1_OLD = REVIEW_ON_WORD + " " + (
     "Level 1, \"ревью\" or \"review\": the regular review, the lenses of `workflows/review.js` and the request "
     "check of `workflows/request-check.js`, on your own model and without a confirmation. It gives findings only "
     "and never blocks a put.")
-REVIEW_L1 = REVIEW_ON_WORD + " " + LEVEL_1
+"""The level 1 line before 2026-12-02: a relative path the tool guard refuses as a Workflow scriptPath (docs class);
+`awb projects sync` turns it into REVIEW_L1 (rulesync.CLAUDE_FIXES)."""
 LEVEL_2 = (
     "- Level 2, \"глубокое ревью\" or \"deep review\" (also \"финальная вычитка\" or \"final check\"): the final "
     "pass of `workflows/final-check.js` on Fable 5.1 at effort max. Neither level runs on its own or as part of "

@@ -1040,8 +1040,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--account", default=ACCOUNT,
                    help="the local account on the laptop, as bootstrap --account made it (default %s)" % ACCOUNT)
     o = sub.add_parser("open", help="a window in which one project may use the machine; it ends by itself; for the "
-                                    "project that holds the open window it extends that window (owner side, his "
-                                    "own terminal)")
+                                    "project that holds the open window it extends that window (owner side: his "
+                                    "terminal or the desk on his word, never the work user)")
     o.add_argument("name")
     span = o.add_mutually_exclusive_group(required=True)
     span.add_argument("--minutes", type=int, help="1 to %d from now" % MINUTES_MAX)
@@ -1050,10 +1050,11 @@ def main(argv: list[str] | None = None) -> int:
                            "%d minutes from now); the answer names the end with its zone" % MINUTES_MAX)
     o.add_argument("--project", required=True, help="the project code, tcp-xxxx")
     e = sub.add_parser("extend", help="give the open window of a machine the end N minutes from now, never an "
-                                      "earlier one (owner side, his own terminal)")
+                                      "earlier one (owner side: his terminal or the desk on his word)")
     e.add_argument("name")
     e.add_argument("--minutes", type=int, required=True, help="1 to %d from now, as open" % MINUTES_MAX)
-    c = sub.add_parser("close", help="end the window of a machine now (owner side, his own terminal)")
+    c = sub.add_parser("close", help="end the window of a machine now (owner side: his terminal or the desk on his "
+                                      "word)")
     c.add_argument("name")
     r = sub.add_parser("remove", help="forget a lab machine and its window and print remove.ps1 for the laptop "
                                       "(owner side, his own terminal)")
