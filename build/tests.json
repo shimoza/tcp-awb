@@ -33942,8 +33942,43 @@
    "name": "the work settings carry the hooks and deny the chrome tools that run code (successor, 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code",
    "status": "passing"
+  },
+  {
+   "id": "WIPE-1202-1",
+   "phase": "ask",
+   "name": "wipe class 2026-12-02, rule 1: a Python or JSON copy still parses whenever the original did, a script keeps its lines and indentation; a copy that breaks the rule carries a copy check note in its head and both reports (awb/intake/copycheck.py; tcp-7c7b asks 2026-11-29-1 and -2)",
+   "run": ".venv/bin/pytest tests/test_wipe_class_1202.py -k 'parses or fault or silently or says_nothing'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1202-2",
+   "phase": "ask",
+   "name": "wipe class 2026-12-02, rule 2: one company has one token across an import and a token is written once (tcp-s5i3 ask 2026-11-29-2)",
+   "run": ".venv/bin/pytest tests/test_wipe_class_1202.py -k one_company_has_one_token",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1202-3",
+   "phase": "ask",
+   "name": "wipe class 2026-12-02, rule 3: a company that stands only in a heading is wiped in ten heading shapes, the words of a heading that are no name stay, the abbreviation of a wiped company (its initials, a short form in brackets) takes its token (tcp-s5i3 ask 2026-11-29-1)",
+   "run": ".venv/bin/pytest tests/test_wipe_class_1202.py -k 'heading or abbreviation'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1202-4",
+   "phase": "ask",
+   "name": "wipe class 2026-12-02, rule 4: a first name is wiped in ten positions of a spoken sentence, an unlisted one by a person's verb or a request to ask and then everywhere, a participant with one line is a speaker, the words of a transcript of numbered speakers stay (tcp-xjg4 ask 2026-11-30-1)",
+   "run": ".venv/bin/pytest tests/test_wipe_class_1202.py -k 'spoken or unlisted or participant or numbered or legend'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1202-5",
+   "phase": "ask",
+   "name": "wipe class 2026-12-02, rule 5: a registered form with IT after it is wiped spaced, hyphenated, glued, split and in lower case (tcp-bytg asks 2026-11-30-15 and -17, check only)",
+   "run": ".venv/bin/pytest tests/test_wipe_class_1202.py -k speech_recognition",
+   "status": "passing"
   }
  ],
- "total_tests": 4849,
+ "total_tests": 4854,
  "checked": "2026-11-22"
 }

@@ -350,6 +350,11 @@ _VTT_V_RE = re.compile(r"<v[ \t]+(?P<label>[^>\n]{1,40})>")
 _LABEL_AFTER_VON_RE = re.compile(r"[ \t]+(?:von|van|de|vom|aus|from)[ \t]+(?P<company>[^\W\d_][\w'’.-]*(?:[ \t]+[^\W\d_][\w'’.-]*){0,2})[ \t]*$")
 
 
+def _legend_number(text: str, m: re.Match) -> str:
+    """The numbered speaker of a legend line (sprecher 1), case folded and without its blanks."""
+    return re.sub(r"[\s=:>*_-]+", "", text[m.start():m.start("label")]).casefold()
+
+
 def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     counts: Counter = Counter()
     speech: dict[str, bool] = {}
@@ -410,6 +415,12 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         a = m.start("label") + m.group("label").find(rest[0])
         found.append((a, a + len(" ".join(rest)), rkey, company))
     out = []
+    # a dialogue: two labels or more that are speakers on their own; there a label of one unknown word that speaks
+    # once is a speaker too (a participant with one line whose first name no list holds, tcp-xjg4)
+    speakers = {k for _, _, k, _ in found if not k.startswith("initials:")
+                and (len(k.split()) >= 2 or counts[k] >= 2 or k in _FIRST_NAMES)
+                and not (k in fields and not speech.get(k))}
+    dialogue = len(speakers) >= 2
     for a, b, key, company in found:
         words = key.split()
         if key.startswith("initials:"):
@@ -417,6 +428,9 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
                 out.append((a, b, "person"))   # "TB:" that repeats and speaks is a person's initials, not a unit
             continue
         strong = len(words) >= 2 or counts[key] >= 2 or key in _FIRST_NAMES
+        if (not strong and dialogue and len(words) == 1 and key in fields and speech.get(key)
+                and text[a:a + 1].isupper() and not _dictionary_word(key) and not _compound_known(key)):
+            strong = True
         if key in fields and not speech.get(key):
             continue   # a product or a field name: its values are data, nobody speaks
         if strong and not blocked.hit(a, b):
@@ -433,8 +447,19 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         a, b = m.start("company"), m.end("company")
         if not blocked.hit(a, b) and not all(_known_word(w) for w in text[a:b].split()):
             out.append((a, b, "company"))
+    # "Sprecher 1: Guten Morgen zusammen. NAME, kannst du" is a line of a transcript of numbered speakers, no legend
+    # (Sprecher 1: NAME): a number that speaks twice, or a value that speaks, names nobody
+    said: dict[str, set[str]] = {}
+    for m in _LEGEND_RE.finditer(text):
+        if text[m.start("label") - 1:m.start("label")] != "=" and ":" in text[m.start():m.start("label")]:
+            said.setdefault(_legend_number(text, m), set()).add(m.group("label").strip().casefold())
+    transcript = any(len(v) >= 2 for v in said.values())
     for rx in (_STAMP_ONLY_RE, _TEAMS_RE, _ZOOM_RE, _QA_PAREN_RE, _LEGEND_RE, _NOUN_VON_RE, _VTT_V_RE):
         for m in rx.finditer(text):
+            if rx is _LEGEND_RE and ":" in text[m.start():m.start("label")]:
+                line_end = text.find("\n", m.start("label"))
+                if transcript or _speech_shaped(text[m.start("label"):line_end if line_end >= 0 else len(text)]):
+                    continue
             span = _person_value(text, m.start("label"), m.end("label"), blocked, allow_lower=True, max_words=4,
                                  vocabulary=(rx is _STAMP_ONLY_RE or rx is _NOUN_VON_RE))
             if span:
@@ -1347,6 +1372,93 @@ def _sent_to_after_slash(text: str, m: re.Match, glued: re.Match, word: str) -> 
             and not _known_word(word) and not _dictionary_word(word))
 
 
+_SENTENCE_LEADS = frozenset("""der die den dem und oder aber also dann danke weil dass wenn ob mit von vom für bei
+an auf nach ja nein okay ok gut genau and but then thanks with ask so da doch nur auch noch""".split())
+"""A word that stands capitalised before a first name only because it opens the sentence (Der Ralf hat, Und Katrin
+macht, Danke Henrik): it makes no run of names with it."""
+
+
+def _plain_noun(word: str) -> bool:
+    """A capitalised word after a first name that is a weekday or a month (kommt Lena Montag): a word of the
+    sentence, no surname the run rule would read. A dictionary word is not enough: Grace Period is a term."""
+    low = word.casefold()
+    return low not in _FIRST_NAMES and low in _MONTHS_DAYS
+
+
+_PERSON_VERBS = (r"sagt|sagte|meint|meinte|weiß|wusste|fragt|fragte|kennt|schreibt|schrieb|schickt|klärt|prüft|"
+                 r"entscheidet|bestellt|kümmert|glaubt|denkt|erklärt|antwortet|says|said|knows|asked|thinks|wrote")
+_SPOKEN_BEFORE_RE = re.compile(r"(?<![\w-])(?P<v>[A-ZÄÖÜ][^\W\d_]{3,})[ \t]+(?:%s)(?![\w-])" % _PERSON_VERBS)
+_SPOKEN_ASK_RE = re.compile(r"(?i:(?<![\w-])(?:frag|frage|fragt|fragen|ask)(?:[ \t]+(?:ich|wir|du|mal|doch|bitte|dann|"
+                            r"noch|einfach))*(?:[ \t]+(?:den|die|dem|der))?)[ \t]+(?P<v>[A-ZÄÖÜ][^\W\d_]{3,})(?![\w-])")
+
+
+def _spoken_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A person of a spoken sentence whose first name no list holds (ask 2026-11-30-tcp-xjg4-1): one capitalised
+    word no list knows right before a verb only a person does (X sagt, X meint, X weiß) or right after a request to
+    ask (frag ich den X). The learned forms carry it to the other places of the import (mit X nächste Woche). A
+    known word, a product, a technical term and a word the text writes in lower case are never taken."""
+    out = []
+    lows = None
+    for rx in (_SPOKEN_BEFORE_RE, _SPOKEN_ASK_RE):
+        for m in rx.finditer(text):
+            v = m.group("v")
+            a, b = m.start("v"), m.end("v")
+            if (blocked.hit(a, b) or v.isupper() or not _name_shaped(v) or _known_word(v) or _dictionary_word(v)
+                    or _generic_word(v) or codes.is_code(v) or _compound_known(v.casefold())):
+                continue
+            if lows is None:
+                lows = set(x.casefold() for x in re.findall(r"(?<![\w.@/-])[a-zäöüß]{3,}(?![\w.@/-])", text))
+            if v.casefold() in lows:
+                continue
+            out.append((a, b, "person"))
+    return out
+
+
+_HEAD_LINE_RE = re.compile(r"(?m)^[ \t]{0,3}(?:#{1,6}[ \t]+(?P<h>[^\n]+?)[ \t#]*$|\*\*(?P<b>[^*\n]{2,80})\*\*[ \t]*$"
+                         r"|(?P<s>[^\n|]{2,80})\n[ \t]*(?:={3,}|-{3,})[ \t]*$)"
+                           r"|(?:(?<=\n\n)|\A)[ \t]*(?P<l>[^\n|.:;,!?]{2,50})[ \t]*(?=\n[ \t]*\n)")
+_HEADING_WORD_RE = re.compile(r"(?<![\w./@\\-])[A-ZÄÖÜ][^\W\d_]{3,}(?![\w./@\\]|-\d)")
+_HEADING_MIN_WORDS = 30
+_COMPANY_TAILS = _GENERIC_COMPANY_WORDS | frozenset(("systemhaus", "gruppe", "group", "holding", "werke", "stadtwerke"))
+
+
+def _heading_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A word no list knows in a heading of a document (# ..., a bold line, an underlined title): a name of the
+    customer or of a third party (ask 2026-11-29-tcp-s5i3-1: a company with no legal form stood only in headings,
+    where the run rule reads the capitals of a German text as nouns). Only in a text of a document's length (a
+    comment of a code file is none), only a capitalised word of four letters or more that is no known word, no
+    dictionary, vendor or technical word, no compound of known nouns, no code and that the text never writes in
+    lower case. A company word right after it (Systemhaus, Consulting, Gruppe) goes with it as a company."""
+    if len(_WORD_RE.findall(text[:20_000])) < _HEADING_MIN_WORDS:
+        return []
+    out = []
+    lows = None
+    for h in _HEAD_LINE_RE.finditer(text):
+        group = next(g for g in "hbsl" if h.group(g) is not None)
+        if group == "l" and len(h.group("l").split()) > 4:
+            continue   # a lone line of up to four words between blank lines: a heading of a text without marks
+        base = h.start(group)
+        line = h.group(group)
+        for m in _HEADING_WORD_RE.finditer(line):
+            w = m.group(0)
+            a, b = base + m.start(), base + m.end()
+            if (blocked.hit(a, b) or not _name_shaped(w) or _known_word(w) or _dictionary_word(w) or _generic_word(w)
+                    or codes.is_code(w) or codes.is_project_code(w) or _compound_known(w.casefold())
+                    or w.casefold() in _FIRST_NAMES or (w.isupper() and len(w) <= 4)):
+                continue
+            if lows is None:
+                lows = set(x.casefold() for x in re.findall(r"(?<![\w.@/-])[a-zäöüß]{3,}(?![\w.@/-])", text))
+            if w.casefold() in lows:
+                continue
+            cls = "unknown"
+            tail = re.match(r"[ \t]+([^\W\d_]{3,})(?![\w-])", line[m.end():])
+            if tail and tail.group(1).casefold() in _COMPANY_TAILS:
+                b = base + m.end() + tail.end()
+                cls = "company"
+            out.append((a, b, cls))
+    return out
+
+
 def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """A first name of the list standing alone in prose (Markus hat die Firewall gebaut), capitalised, not a word
     of the public corpus and not written in lower case elsewhere in the text."""
@@ -1356,8 +1468,11 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
         w = m.group("v")
         if not w[:1].isupper() or w.isupper() or w.casefold() not in _FIRST_NAMES or blocked.hit(m.start(), m.end()):
             continue
-        if w.casefold() in _UNIT_WORDS or w.casefold() in _ABBREVIATIONS or text[m.end():m.end() + 1] == ".":
+        if w.casefold() in _UNIT_WORDS or w.casefold() in _ABBREVIATIONS:
             continue   # Max. Bandbreite is an abbreviation
+        if text[m.end():m.end() + 1] == "." and (len(w) <= 3 or w.casefold() in _MONTHS_DAYS
+                                                 or text[m.end() + 1:m.end() + 2].strip()):
+            continue   # Jan. 2026, Jonas.Vrelkam: a dot that ends no sentence; "Das macht Henrik." ends one
         glued = re.search(r"([^\W_]+)([-_/.])$", text[max(0, m.start() - 40):m.start()])
         if glued and _sent_to_after_slash(text, m, glued, w):
             glued = None   # support/NAME: a name sent to (C-40)
@@ -1365,8 +1480,10 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
             continue   # QwenVL-Max, Max_concurrency: a piece of a product name or an identifier (B-117)
         prev =re.search(r"([^\W\d_][\w'’-]*)[ \t]+$", text[max(0, m.start() - 40):m.start()])
         nxt = re.match(r"[ \t]+([^\W\d_][\w'’-]*)", text[m.end():m.end() + 40])
-        if (prev and prev.group(1)[:1].isupper()) or (nxt and nxt.group(1)[:1].isupper()):
+        if prev and prev.group(1)[:1].isupper() and prev.group(1).casefold() not in _SENTENCE_LEADS:
             continue   # part of a run of capitalised words, the run rule's business
+        if nxt and nxt.group(1)[:1].isupper() and not _plain_noun(nxt.group(1)):
+            continue   # the same; "Der Ralf hat", "Und Katrin macht", "kommt Lena Montag" are no run (tcp-xjg4)
         if re.match(r"[ \t]+\d", text[m.end():m.end() + 4]):
             continue   # Julia 1.9 is a language, not a person
         if nxt and nxt.group(1).casefold() in _PARTICLE_WORDS | {"of", "del", "da"}:
@@ -1629,6 +1746,8 @@ PROPOSED_RULES = (
     _hyphen_break_candidates,
     _lone_line_candidates,
     _lone_first_name_candidates,
+    _spoken_name_candidates,
+    _heading_name_candidates,
     _login_candidates,
     _login_shape_candidates,
     _host_name_candidates,

@@ -4,6 +4,7 @@ package text is awb/intake/wipe/__init__.py.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 from collections import Counter
@@ -77,6 +78,8 @@ RULE_LABELS = {
     "_hyphen_break_candidates": "hyphen at a line end",
     "_lone_line_candidates": "lone line before a company or role line",
     "_lone_first_name_candidates": "lone first name",
+    "_spoken_name_candidates": "name before a person's verb or after a request to ask",
+    "_heading_name_candidates": "unknown word in a heading",
     "_login_candidates": "login or handle",
     "_host_name_candidates": "first name in a host name or account of a code host",
     "_login_shape_candidates": "login of a person",
@@ -159,6 +162,14 @@ def _canon(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip().casefold()
 
 
+@functools.lru_cache(maxsize=4096)
+def _distinct_words(canon: str) -> frozenset[str]:
+    """The words of a company value that tell it from another company: four letters or more, no known word, no
+    word of the dictionary lists, no legal form."""
+    return frozenset(w for w in re.split(r"[\s'’.&/+-]+", canon)
+                     if _letters(w) >= 4 and not _known_word(w) and not _dictionary_word(w))
+
+
 def token_for_key(state: WipeState, key: tuple[str, str]) -> str:
     """The token of one value: one number per value and class in the run; a person value that shares a word of four
     letters or more with an earlier person gets that person's number."""
@@ -169,6 +180,14 @@ def token_for_key(state: WipeState, key: tuple[str, str]) -> str:
             words = {w for w in re.split(r"[\s'’.-]+", canon) if _letters(w) >= 4}
             for (k_cls, k_canon), k_tok in state.tokens.items():
                 if k_cls == "person" and words & {w for w in re.split(r"[\s'’.-]+", k_canon) if _letters(w) >= 4}:
+                    tok = k_tok
+                    break
+        if cls == "company":
+            # one company, one token: the full name, the name without its legal form and the name in a heading share
+            # the word no list knows (every token stays consistent across one import)
+            words = _distinct_words(canon)
+            for (k_cls, k_canon), k_tok in state.tokens.items():
+                if words and k_cls == "company" and words & _distinct_words(k_canon):
                     tok = k_tok
                     break
         if tok is None:
@@ -385,6 +404,8 @@ def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]
                 continue
         if s.cls in ("person", "company"):
             _learn(state, s.cls, value, (s.cls, _canon(value)), weak=_weak_seed(s, value))
+            if s.cls == "company":
+                state.learned.learn_short(value, ("company", _canon(value)), text[s.end:s.end + 40])
         elif s.cls == "unknown" and _person_like_run(value):
             # a run that looks like a person (a first name first, or unknown words only): its words are learned
             # with the run's token, so the surname of a full name is wiped where it stands alone later
@@ -419,10 +440,15 @@ def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]
 _CODE_MERGE_RE = re.compile(r"(?<![\w-])(" + codes.CUST + r")[ \t]+\[company(?: \d+)?\]")
 
 
+_TWICE_RE = re.compile(r"(\[(?:person|company|place|name) \d+\])(?:[ \t]+\1)+")
+"""One token written twice in a row with only blanks between: the two words of one value, each replaced on its own."""
+
+
 def merge_customer_code(text: str) -> str:
     """A [company] token right after the customer code is a longer form of the customer: one code. A [name] after
-    the code is not merged ("CUST-Q7M4 Technische Zielarchitektur" keeps its heading)."""
-    return _CODE_MERGE_RE.sub(r"\1", text)
+    the code is not merged ("CUST-Q7M4 Technische Zielarchitektur" keeps its heading). One token twice in a row is
+    one value ([company 1] [company 1] for a name of two words): written once."""
+    return _CODE_MERGE_RE.sub(r"\1", _TWICE_RE.sub(r"\1", text))
 
 
 def learned_skeletons(state: WipeState) -> set[str]:

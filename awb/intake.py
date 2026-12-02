@@ -60,7 +60,7 @@ __path__ = [os.path.join(os.path.dirname(__file__), "intake")]
 """The parts of the intake live in awb/intake/: with this path this module is their package (F1 step 8) and stays
 the one door every caller imports."""
 
-from awb.intake import wipe  # noqa: E402
+from awb.intake import copycheck, wipe  # noqa: E402
 from awb.intake.engine import FILE_ID_RE, IntakeError, _Engine, _body_hits  # noqa: E402
 from awb.intake.keep import load_keep  # noqa: E402
 from awb.matcher import Span  # noqa: E402
@@ -1378,6 +1378,12 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         part.counts.update(counts)
         for note in part.notes:
             part.public_notes.append(_clean_note(engine, note, "%s note" % part.part_id))
+        # the rules every copy keeps (awb/intake/copycheck.py): a code file still parses and keeps its lines, a
+        # token is written once and whole; a copy that breaks one is written with the fault in its notes and in
+        # both reports, never silently
+        for fault in copycheck.faults(pex.code, source, body):
+            part.public_notes.append(fault)
+            part.notes.append(fault)
         if pex.code:
             # the trade of the code wipe, measured (G7): what the candidate rules and the learned forms would still
             # take in the data literals, which stay as written so that the file runs; the private report alone
