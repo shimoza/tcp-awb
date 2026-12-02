@@ -25,6 +25,12 @@ class, the pictures held and the files withheld, and leaves a notice for the ses
   names the same import whatever came in since; `--redo N` takes line N of the list of now (1 is the newest), and
   an import or a redo in between moves the numbers.
 
+A file whose extraction failed has no copy: its original is in the vault, the import prints "files failed: N, no
+copy (F-...)" with `awb import CODE --redo STAMP`, its row stays in `intake-log.md` of the outbox and the owner
+status, the board and the console name it (awb/importfail.py). The same file found in in/ again runs again from the
+vault under its file id; a file of in/ that imported before is counted in one line, never skipped without a word.
+The vault inbox is taken only for the files that did not come from in/ of another project.
+
 The report workbook of his laptop (a workbook with both sheets Names and Projects, awb/reportbook.py and
 rules/report-workbook.txt) is held: nothing of it is imported, it stays where it is (in/ of the bucket, the vault
 inbox or the path given), the run says `file N of M held: the report workbook never leaves the laptop` and he gets
@@ -146,17 +152,48 @@ def ask_forms(p: config.Paths, customer: str, read=None, tty=None, allow_none: b
     return added
 
 
-def _from_bucket(p: config.Paths, code: str) -> list[Path] | None:
-    """The new files of the project's in/ folder, downloaded into the vault inbox; None when the bucket cannot be
-    read here (no key, no folder)."""
+def _from_bucket(p: config.Paths, code: str) -> dict | None:
+    """The result of `bucket.fetch` for the project's in/ folder (the new files downloaded into the vault inbox
+    under "files"); None when the bucket cannot be read here (no key, no folder)."""
     from awb import bucket, obs
 
     try:
         c = bucket.client()
         with bucket.import_door():
-            return bucket.fetch(p, c, code)["files"]
+            return bucket.fetch(p, c, code)
     except (bucket.BucketError, obs.OBSError, OSError):
         return None
+
+
+def _bucket_lines(code: str, pulled: dict) -> None:
+    """What the fetch saw beside the new files, never left unsaid (tcp-6edq 2026-12-02: the same three files put
+    again were skipped as known without a word)."""
+    again = len(pulled.get("retry") or [])
+    known = int(pulled.get("known") or 0) - again
+    if known > 0:
+        _say("%s: %d file(s) in in/ were imported before (the same name and content) and are not taken again"
+             % (code, known))
+    if again:
+        _say("%s: %d file(s) in in/ were put again after their import failed (%s): they run again from the vault "
+             "under their file ids" % (code, again, ", ".join(fid for _, _, fid in pulled["retry"])))
+    if pulled.get("get_errors"):
+        _say("%s: %d file(s) of in/ could not be downloaded, the next import tries them again"
+             % (code, pulled["get_errors"]))
+
+
+def retry_failed(p: config.Paths, code: str, cust: str, fids: list[str], *, auto: bool = False,
+                 project_dir: Path | None = None) -> int:
+    """The failed files whose object was put into in/ again: each import they belong to is redone for these file
+    ids alone, from the originals in the vault. A file id that is no open failure any more is left."""
+    from awb import importfail
+
+    rows = [r for r in importfail.open_failures(p, cust, code) if r["file"] in set(fids)]
+    out = EXIT_OK
+    for stamp in sorted({r["stamp"] for r in rows}):
+        only = {r["file"] for r in rows if r["stamp"] == stamp}
+        out = max(out, _take(p, code, [], cust, review=False, redo=stamp, edit=None, confirm=None, trusted=False,
+                             auto=auto, project_dir=project_dir, only=only))
+    return out
 
 
 def _last_import(p: config.Paths, customer: str) -> list[tuple[str, Path]]:
@@ -257,9 +294,12 @@ def session_may(files: list[Path], *, customer: str | None, review: bool, redo: 
 
 def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None = None, review: bool = False,
         redo: bool = False, read=None, tty=None, edit=None, confirm=None, trusted: bool = False,
-        auto: bool = False, pulled: bool = False, paths: dict | None = None) -> int:
+        auto: bool = False, pulled: bool = False, paths: dict | None = None, origins: dict | None = None,
+        retry: list[str] | None = None) -> int:
     """`pulled`: the files came from the bucket folder in/ (awb start), not from the command line. `paths`: file ->
-    its relative path below the folder given (`folder_files`), carried wiped into the copy."""
+    its relative path below the folder given (`folder_files`), carried wiped into the copy. `origins`: file -> (key,
+    etag) of its object in in/ (the timer), so a failed file is known when it is put again. `retry` (the timer, no
+    FILE): the file ids of failed files that were put into in/ again, run again from the vault (`retry_failed`)."""
     from awb import projects, vault
 
     session = vault.in_assistant_session()
@@ -310,8 +350,18 @@ def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None =
         if not got:
             raise ImportRefused("an import of %s is running (awb import --auto or another terminal): try again when "
                                 "it ends" % code)
-        return _take(p, code, files, cust, review=review, redo=redo, edit=edit, confirm=confirm, trusted=trusted,
-                     auto=auto, paths=paths, project_dir=Path(project.path))
+        if retry is not None:
+            LAST_FAILED.clear()
+            return retry_failed(p, code, cust, retry, auto=auto, project_dir=Path(project.path))
+        RETRY.clear()
+        out = _take(p, code, files, cust, review=review, redo=redo, edit=edit, confirm=confirm, trusted=trusted,
+                    auto=auto, paths=paths, project_dir=Path(project.path), origins=origins)
+        if RETRY:
+            again, failed = list(RETRY), list(LAST_FAILED)
+            RETRY.clear()
+            out = max(out, retry_failed(p, code, cust, again, auto=auto, project_dir=Path(project.path)))
+            LAST_FAILED[:] = list(dict.fromkeys(failed + LAST_FAILED))
+        return out
 
 
 REDO_WAIT = 30 * 60
@@ -448,11 +498,14 @@ def redo_compare(p: config.Paths, cust: str) -> dict | None:
 
 
 def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: bool, redo: bool, edit, confirm,
-          trusted: bool, auto: bool = False, paths: dict | None = None, project_dir: Path | None = None) -> int:
+          trusted: bool, auto: bool = False, paths: dict | None = None, project_dir: Path | None = None,
+          origins: dict | None = None, only: set[str] | None = None) -> int:
     """The files of the import (the arguments, the bucket, the vault inbox or the last import) through the intake,
-    under the import lock of the project."""
-    from awb import rulesync, vault
+    under the import lock of the project. `only`: the file ids of a redo that run again, the others of that import
+    stay as they are."""
+    from awb import bucket, rulesync, vault
 
+    LAST_FAILED.clear()
     tmp: Path | None = None
     mapping = None
     kept_before: tuple[str, str] | None = None
@@ -462,6 +515,10 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                 raise ImportRefused("--redo takes the files of the last import, give no FILE")
             n = 1 if redo is True else redo if isinstance(redo, str) else int(redo)
             last, last_paths = _last_report(p, cust, n)
+            if only is not None and last:
+                last = [row for row in last if row[0] in only]
+                if not last:
+                    return EXIT_OK
             if not last:
                 if isinstance(n, str) and _imports(p, cust):
                     raise ImportRefused("%s has no import with the stamp %s (awb import CODE --redo-list)"
@@ -487,18 +544,32 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
             where = "the command line"
         else:
             pulled = _from_bucket(p, code)
-            if pulled:
-                files, where = pulled, "the bucket folder in/ of %s" % code
+            if pulled is not None:
+                _bucket_lines(code, pulled)
+                RETRY[:] = [fid for _, _, fid in pulled.get("retry") or []]
+                origins = {f: (k, e) for f, k, e in zip(pulled["files"], pulled["keys"], pulled.get("etags") or [])}
+            if pulled and pulled["files"]:
+                files, where = pulled["files"], "the bucket folder in/ of %s" % code
             elif vault.in_assistant_session():
                 # the vault inbox may hold files of another customer: a session takes the bucket folder alone
                 if pulled is None:
                     raise ImportRefused("%s: the bucket folder in/ cannot be read here" % code)
-                _say("%s: no new file in the bucket folder in/" % code)
+                if not RETRY:
+                    _say("%s: no new file in the bucket folder in/" % code)
                 return EXIT_OK
             else:
-                files, where = intake.inbox_files(p), "the vault inbox"
+                # a file the fetch of another project left in the vault inbox is that project's, never this one's
+                origin = bucket.inbox_origin(p)
+                found = intake.inbox_files(p)
+                files = [f for f in found if origin.get(f.name, code) == code]
+                where = "the vault inbox"
+                if len(files) != len(found):
+                    others = sorted({origin[f.name] for f in found if origin.get(f.name, code) != code})
+                    _say("%s: %d file(s) of the vault inbox came from in/ of %s and stay there: awb import of that "
+                         "project takes them" % (code, len(found) - len(files), ", ".join(others)))
         if not files:
-            _say("%s: no new file in the bucket folder in/ and none in the vault inbox" % code)
+            if not RETRY:
+                _say("%s: no new file in the bucket folder in/ and none in the vault inbox" % code)
             return EXIT_OK
         _say("%s: %d file(s) from %s" % (code, len(files), where))
         files = _hold_report_workbooks(p, code, files)
@@ -507,14 +578,16 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         if trusted:
             _say("trusted: no name is guessed; registered forms, secrets, mail addresses and phones are still wiped")
         res = intake.run(files, cust, p, review=review, edit=edit, confirm=confirm, redo=mapping, trusted=trusted,
-                         progress=_progress, paths=paths, learn=True)
+                         progress=_progress, paths=paths, learn=True, project=code)
     finally:
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
     copies = [o for o in res.outputs if o.name != "intake-report.md"]
     from awb import ownerrun
 
+    LAST_FAILED[:] = list(res.failed)
     ownerrun.note(code, files=len(res.states), copies=len(copies), pictures=res.pictures, withheld=len(res.held),
+                  failed=len(res.failed),
                   gate_left=len(res.gate_left), redo=int(bool(redo)), learned=int(res.learn.get("learned", 0)),
                   learn_waiting=int(res.learn.get("waiting", 0)), learn_refused=int(res.learn.get("refused", 0)))
     _say("files taken: %d" % len(res.states))
@@ -538,12 +611,59 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         from awb import fplearn
 
         fplearn.record("import", extra={"withheld": len(res.held)}, p=p)
-    if copies:
-        rulesync.post_input(p, res.customer, code, [o.stem for o in copies], replaced=bool(redo), auto=auto)
+    _note_objects(p, code, cust, files, res, origins, bool(redo))
+    if res.failed:
+        from awb import importfail
+
+        _say("files failed: %d, no copy (%s); the originals are in the vault. Once the cause is fixed: %s"
+             % (len(res.failed), ", ".join(res.failed), importfail.redo_command(code, res.stamp)))
+    if copies or res.failed:
+        rulesync.post_input(p, res.customer, code, [o.stem for o in copies], replaced=bool(redo), auto=auto,
+                            failed=res.failed, failed_stamp=res.stamp)
     if kept_before:
         _compare_after_redo(p, cust, *kept_before)
     return EXIT_HELD if res.held or res.unsealed else EXIT_OK
 
+
+LAST_FAILED: list[str] = []
+"""The file ids that failed in the last import of this process (`awb import --auto` counts them)."""
+RETRY: list[str] = []
+"""The file ids of failed files the last fetch found in in/ again: `run` redoes them after the new files."""
+
+
+def _note_objects(p: config.Paths, code: str, cust: str, files: list[Path], res, origins: dict | None,
+                  redo: bool) -> None:
+    """The memory of the files of in/ whose import failed (bucket-failed.tsv). A failed file with its object is
+    remembered; a redo that wrote a copy forgets its file id; a new file put under the name of a failed one that
+    imported well closes the old failure with a row "replaced" in the intake log and one line."""
+    from awb import bucket, importfail
+
+    fids = list(res.states)
+    if redo:
+        bucket.forget_failed(p, {fid for fid in fids if fid not in res.failed})
+        return
+    if not origins:
+        return
+    old = {key: fid for (key, _), (proj, fid) in bucket.failed_objects(p).items() if proj == code}
+    pairs, closed = [], []
+    for f, fid in zip(files, fids):
+        if f not in origins:
+            continue
+        key, etag = origins[f]
+        if fid in res.failed:
+            pairs.append((key, etag, fid))
+        elif key in old and old[key] != fid:
+            closed.append((old[key], fid))
+    if closed:
+        try:
+            importfail.append(p, cust, res.stamp, code, [(was, "file", "replaced", "replaced", "vault")
+                                                         for was, _ in closed])
+        except OSError:
+            pass
+        bucket.forget_failed(p, {was for was, _ in closed})
+        _say("replaced: %s" % ", ".join("%s by the new file of the same name %s" % pair for pair in closed))
+    if pairs:
+        bucket.note_failed(p, code, pairs)
 
 HELD_MARK = "report-workbook.mailed"
 

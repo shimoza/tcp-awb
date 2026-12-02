@@ -872,7 +872,7 @@ def serve_take_owner(ctx: Context, req: dict, caller: str | None = None) -> dict
         raise XchgError("the copy into the project's folder did not arrive; the inbox keeps the file")
     c.delete(src)
     try:
-        res = intake.run([dst], customer, p)
+        res = intake.run([dst], customer, p, project=code)
     except intake.IntakeError:
         return _hold(ctx, code, customer, "intake")
     return _taken(ctx, code, customer, res)
@@ -909,7 +909,7 @@ def _take_project(ctx: Context, code: str, project, ident: str, named: str | Non
     os.chmod(dst, 0o600)
     bucket._remember(p, f["key"], f["etag"])
     try:
-        res = intake.run([dst], customer, p)
+        res = intake.run([dst], customer, p, project=code)
     except intake.IntakeError:
         return _hold(ctx, code, customer, "intake")
     return _taken(ctx, code, customer, res)
@@ -1206,8 +1206,19 @@ def serve_bucket(ctx: Context, req: dict, upload: Path | None) -> tuple[dict, Pa
             # never the .keep that keeps an empty in/ visible in S3 clients
             if key.rsplit("/", 1)[-1] == ".keep":
                 return {"ok": False, "kind": "refused", "error": "refused"}, None
+            etag = req.get("etag")
+            if etag is not None:
+                # the drop names the bytes the vault holds: a file put under the same name since the fetch is a
+                # new file and stays for the next import (tcp-bytg ask 2026-11-30-14: a second file was lost)
+                if not isinstance(etag, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,80}", etag):
+                    return {"ok": False, "kind": "refused", "error": "refused"}, None
+                head = c.head(key)
+                if head is None:
+                    return {"ok": True, "state": "gone"}, None
+                if str(head.get("ETag", "")).strip('"').lower() != etag.lower():
+                    return {"ok": True, "state": "changed"}, None
             c.delete(key)
-            return {"ok": True}, None
+            return {"ok": True, "state": "dropped"}, None
         if op == "bucket_get":
             head = c.head(key)
             if head is None:

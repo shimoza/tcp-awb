@@ -4211,6 +4211,11 @@ paths:
                       learned: 12
                       waiting: 3
                       refused: 1
+                    import_failed:
+                      - project: tcp-q7m4
+                        stamp: "2026-12-02-130400"
+                        file: F-ABCD
+                        state: failed
                     grants:
                       readable: true
                       bucket:
@@ -7895,6 +7900,29 @@ components:
           "$ref": "#/components/schemas/OwnerBrowser"
         wipe_learn:
           "$ref": "#/components/schemas/OwnerWipeLearn"
+        import_failed:
+          type: array
+          description: "The files whose import failed (no copy written) and that no redo brought yet, oldest first, at most 200; their originals are in the vault. Empty for a status file without them."
+          items:
+            type: object
+            properties:
+              project:
+                type: string
+                description: The project code of the import.
+              stamp:
+                type: string
+                description: "The stamp of the import: what awb import CODE --redo STAMP takes."
+              file:
+                type: string
+                description: The file id, F-XXXX.
+              state:
+                type: string
+                description: "The state of the file in the intake report: failed, unreadable or another word."
+            required:
+              - project
+              - stamp
+              - file
+              - state
         grants:
           "$ref": "#/components/schemas/OwnerGrants"
         kept:

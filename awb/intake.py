@@ -142,6 +142,8 @@ class IntakeResult:
     gate_left: dict[str, list[str]] = field(default_factory=dict)   # output name -> gate classes still in the copy
     kept: Counter = field(default_factory=Counter)    # reason -> candidates and numbers the checks kept as written
     learn: Counter = field(default_factory=Counter)   # the learning loop (awb/wipelearn.py): learned, waiting, refused
+    stamp: str = ""           # the stamp of the private report: what `awb import CODE --redo STAMP` takes
+    failed: list[str] = field(default_factory=list)   # file ids with no copy whose original is in the vault (importfail)
 
     @property
     def blocked(self) -> bool:
@@ -860,7 +862,7 @@ def selftest() -> list[str]:
 @_quiet_io
 def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = False, edit=None,
         confirm=None, redo: dict | None = None, trusted: bool = False, progress=None,
-        paths: dict | None = None, learn: bool = False) -> IntakeResult:
+        paths: dict | None = None, learn: bool = False, project: str | None = None) -> IntakeResult:
     """Take `files` in for `customer` (a CUST code, "new" or the code of a project without a customer, tcp-xxxx)
     in wipe mode. See the module text for the steps.
     Nothing is read before the self-test passed. With `review` the run first stops on the candidates and hands
@@ -875,7 +877,9 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
     the last import on `--redo`): the path is wiped like the content and written into the copy (`- path:`) and the
     public report, as written into the private one.
     With `learn` (awb import) the values the guessing rules tokenised go into the learning loop of the wipe
-    (awb/wipelearn.py) before the reports are written; the public report carries its counts."""
+    (awb/wipelearn.py) before the reports are written; the public report carries its counts.
+    Every run appends one row per file to the intake log of the outbox and keeps its public report under its stamp
+    (awb/importfail.py, `project` the code of the import): a failed file stays visible after the next import."""
     try:
         files = [Path(f) for f in files]
     except (TypeError, ValueError):
@@ -907,7 +911,7 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
         with vault.vault_lock(p):
             _validate_files(files)
             return _run(files, customer, p, reviewed=reviewed, redo=redo, trusted=trusted, progress=progress,
-                        paths=paths, learn=learn)
+                        paths=paths, learn=learn, project=project)
     except vault.VaultError as err:
         raise IntakeError(_vault_message(err)) from None
 
@@ -998,7 +1002,7 @@ def _review_stop(files: list[Path], customer: str, p: config.Paths) -> tuple[str
 
 def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0,
          redo: dict | None = None, trusted: bool = False, progress=None, paths: dict | None = None,
-         learn: bool = False) -> IntakeResult:
+         learn: bool = False, project: str | None = None) -> IntakeResult:
     # an encrypted register is read through the vault daemon; originals and private reports are then sealed
     encrypted = vault_encrypted(p)
     if progress:
@@ -1096,8 +1100,16 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
         _undo(p, cust, moved, outputs, [])
         _restore(saved)
         raise
-    from awb import intake_counts
+    from awb import importfail, intake_counts
     intake_counts.record_intake(p, cust, len(rec.candidates), extractor=_report.extractor_word(rec))
+    run_stamp = private_written.name.split(".", 1)[0][:17]
+    log_rows = importfail.rows_of(rec.files, check_failed)
+    try:
+        importfail.append(p, cust, run_stamp, project, log_rows)
+    except OSError as err:
+        if progress:
+            progress("the intake log could not be written (%s)" % type(err).__name__)
+    importfail.keep_report(p, cust, run_stamp, public_text)
     wiped: Counter = Counter()
     for f in rec.files:
         for part in f.parts:
@@ -1117,7 +1129,8 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                         gate_left=gate_left,
                         unsealed=unsealed + report_unsealed, wiped=wiped, held=sorted(check_failed),
                         pictures=pictures_total, reviewed=reviewed, candidates=len(rec.candidates),
-                        kept=kept_counts(rec), learn=Counter(rec.learn))
+                        kept=kept_counts(rec), learn=Counter(rec.learn), stamp=run_stamp,
+                        failed=[r[0] for r in log_rows if importfail.is_failure(r[2], r[3], r[4])])
 
 
 @_quiet_io

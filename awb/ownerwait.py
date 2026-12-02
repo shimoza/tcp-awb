@@ -19,6 +19,8 @@ The sources, read on the owner's side only:
 - the last put of the codes file of his report workbook (`awb report --codes --put`, awb-report-codes.timer, every
   hour): a failed one is the item "reports: ..." with its reason until a put succeeds; it says
   "projects.csv older than 24 h" when the last good put is that old or there was none.
+- the imports with failed files (awb/importfail.py, the intake logs of the outbox): "tcp-xxxx: import STAMP: N
+  file(s) failed, no copy (F-...)" with `awb import CODE --redo STAMP`, until a redo writes the copies or 14 days.
 - the open windows of his Windows lab machines (task WL, awb/winlab.py: winlab.json beside keys.conf) with the
   project and the end, until the window ends by itself or he closes it, and the command that closes each; a window
   that ends within an hour once more as "lab window of NAME for CODE ends in N min" with the open command that
@@ -782,6 +784,23 @@ def tenant_mode_items(path: Path | None = None) -> list[Item]:
     return out
 
 
+def import_failed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[Item]:
+    """The imports with failed files no redo brought yet (awb/importfail.py): one item per project and import with
+    its file ids and the command that runs them again once the cause is fixed."""
+    from awb import importfail
+
+    try:
+        rows = importfail.all_open(p, now)
+    except Exception:  # noqa: BLE001  an intake log that cannot be read never stops the owner's list
+        return []
+    out: list[Item] = []
+    for code, stamp, ids in importfail.by_import(rows):
+        text = "import %s: %d file(s) failed, no copy (%s); originals in the vault, redo once the cause is fixed" % (
+            stamp, len(ids), ", ".join(ids))
+        out.append(Item(code, _short(text), WHERE_TERMINAL, importfail.redo_command(code, stamp), source=text))
+    return out
+
+
 def winlab_items(path: Path | None = None, now: datetime.datetime | None = None) -> list[Item]:
     """Every open window of a lab machine (task WL) with its project and end in German time (`when.full`); an ended
     window is not listed. A window in use (`window_in_use`) is quiet: closing it is no step of his now, "Running
@@ -958,6 +977,7 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
     items += report_items()
     items += lab_run_items(p)
     items += tenant_mode_items()
+    items += import_failed_items(p)
     items += winlab_items()
     items += winlab_ending_items()
     egress = winlab_egress_items()

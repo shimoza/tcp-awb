@@ -97,7 +97,11 @@ def imports_ok(rows) -> bool:
 # --------------------------------------------------------------------------- the extras (console gaps of 2026-11-28)
 
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn")
+EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn",
+                "import_failed")
+IMPORT_FAILED_KEYS = {"project", "stamp", "file", "state"}
+FILE_ID_RE = re.compile(r"^F-[A-Z2-7]{4}$")
+STATE_WORD_RE = re.compile(r"^[a-z][a-z -]{0,23}$")
 TENANT_RE = re.compile(r"^(?:%s|%s)$" % (codes.TENANT, codes.TENANT_OLD))
 BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")    # awb.egressgrant
@@ -139,6 +143,16 @@ def validate_extras(status: dict) -> None:
             bad("wipe_learn")
     def is_str(rx, v):
         return isinstance(v, str) and bool(rx.match(v))
+
+    failed = status.get("import_failed", [])
+    if not isinstance(failed, list) or len(failed) > LIST_MAX:
+        bad("import_failed")
+    for row in failed:
+        if (not isinstance(row, dict) or set(row) != IMPORT_FAILED_KEYS
+                or not (is_str(PROJECT_CODE_RE, row["project"]) or row["project"] == "tcp-xxxx")
+                or not is_str(IMPORT_STAMP_RE, row["stamp"]) or not is_str(FILE_ID_RE, row["file"])
+                or not is_str(STATE_WORD_RE, row["state"])):
+            bad("import_failed")
 
     def count(v):
         return type(v) is int and 0 <= v <= 10 ** 7

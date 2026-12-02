@@ -34,6 +34,9 @@ under a heading with closed, done, erledigt or abgeschlossen in it (any case) ar
 The column "Waits on you" is the oldest open owner wait of each project, in hours, from <shared>/owner-waits/waits.tsv,
 which the owner's hourly `awb owner status --record` writes (awb/ownerwaits.py); a summary older than 3 hours gives
 the line "waits on you: not measured since <time>" and no hours.
+The line "imports:" names the files whose import failed and that no `awb import CODE --redo STAMP` brought yet, per
+project and import, from the intake logs of the outbox (awb/importfail.py); `awb board show` prints the redo command
+as the step under it. No line while no file is failed.
 While the vault is locked both commands open with "locked since <time>" (T3); the project texts are shown as
 written all the same (B-088: the board runs no content check, so it needs no unlock).
 """
@@ -134,7 +137,7 @@ def markdown(board: dict, steps: bool = False) -> str:
                                   s["without_status"]), ""]
     from awb import statusstep
 
-    for k in ("wipe", "build", "recheck", "packages"):     # each with whose step it is and the command (statusstep)
+    for k in ("wipe", "build", "recheck", "packages", "imports"):     # each with whose step and command (statusstep)
         if board.get(k):
             out += [board[k]] + (statusstep.lines(board[k], "  ") if steps else []) + [""]
     if waits_line(board):
@@ -248,7 +251,7 @@ def page(board: dict) -> str:
                 e(when(board["generated_at"])), STYLE, e(when(board["generated_at"])), s["projects"],
                 len(board.get("parked") or []), s["current"],
                 s["lagging"], s["without_status"],
-                "".join('<p class="lead">%s</p>' % e(board[k]) for k in ("wipe", "build", "recheck", "packages") if board.get(k))
+                "".join('<p class="lead">%s</p>' % e(board[k]) for k in ("wipe", "build", "recheck", "packages", "imports") if board.get(k))
                 + ('<p class="lead">%s</p>' % e(waits_line(board)) if waits_line(board) else ""), platform, rows,
                 "".join(sections), parked))
 
@@ -290,6 +293,18 @@ def wipe_history(p) -> list[dict]:
             continue
         rows.append(row)
     return rows
+
+
+def imports_line(p) -> str:
+    """The line of the files whose import failed and that no redo brought yet (awb/importfail.py, the intake logs of
+    the outbox): "imports: 2 file(s) failed, originals in the vault: tcp-q7m4 2026-12-02-130400 F-ABCD, F-EFGH";
+    empty when there is none or the outbox cannot be read."""
+    from awb import importfail
+
+    try:
+        return importfail.board_line(importfail.all_open(p))
+    except OSError:
+        return ""
 
 
 def wipe_line(p) -> str:
@@ -757,6 +772,7 @@ def main(argv: list[str] | None = None) -> int:
     board["build"] = build_line(p)
     board["recheck"] = recheck_line(p)
     board["packages"] = packages_line(p)
+    board["imports"] = imports_line(p)
     from awb import ownerwaits
 
     board["waits"] = ownerwaits.read_summary(p)

@@ -7,12 +7,15 @@ files of `<YYYY-MM>/<code>/in/` come down into the vault inbox. The clean copies
 `.clean.md`, `.clean.log` ...) are imported with `--trusted`: no name is guessed, the registered forms, the secret
 check, mail addresses and phones still apply. Any other file is imported in plain wipe mode, as `awb import` does.
 The original of each file the intake took moves into the vault (the intake does that) and is then deleted from
-in/ through the key service (`bucket_drop_in`); a file the final check withheld stays in in/ and in the vault inbox.
+in/ through the key service (`bucket_drop_in`, with the etag of the bytes the vault holds: a file put under the same
+name since the fetch is a new file, stays in in/ and is taken by the next run); a file the final check withheld stays in in/ and in the vault inbox.
 Each import leaves the "new input" notice for the sessions of the project (rulesync). A project whose customer has no
 form yet is left for `awb import CODE` in his own terminal (it asks the forms).
 
 One line per run goes to standard output (the journal of the unit) and to `<vault>/import-auto.log`: projects, files,
-drops, skips and errors as counts and codes, never a file name.
+drops, skips and errors as counts and codes, never a file name. A file whose extraction failed is counted apart
+("N failed, originals in the vault (tcp-xxxx)"), never as imported: its original is in the vault, its row in the
+intake log of the outbox and `awb import CODE --redo STAMP` runs it again (awb/importfail.py).
 """
 from __future__ import annotations
 
@@ -111,8 +114,9 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
     except (bucket.BucketError, projects.ProjectError) as err:
         _log(p, "%s import --auto: nothing done (%s)" % (stamp, err))
         return importcmd.EXIT_ERROR
-    looked = taken = trusted = dropped = left = skipped = errors = 0
+    looked = taken = trusted = dropped = left = skipped = errors = nocopy = redone = bad_again = changed = 0
     into: list[str] = []
+    broke: list[str] = []
     failed: list[str] = []
     for pr in active:
         with project_lock(p, pr.code) as got:
@@ -131,8 +135,15 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 failed.append(_failure(pr.code, "fetch", err))
                 continue
             files, keys = got_files["files"], got_files.get("keys") or []
-            if not files:
+            etags = got_files.get("etags") or [None] * len(keys)
+            again = got_files.get("retry") or []
+            if got_files.get("get_errors"):
+                errors += 1
+                failed.append("%s fetch %d file(s) not downloaded" % (pr.code, got_files["get_errors"]))
+            if not files and not again:
                 continue
+            bad = 0
+            origins = {f: (k, e) for f, k, e in zip(files, keys, etags) if e}
             groups = ([f for f in files if clean.is_clean_name(f.name)], True), \
                      ([f for f in files if not clean.is_clean_name(f.name)], False)
             for group, trust in groups:
@@ -141,30 +152,63 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 quiet_out, quiet_err = io.StringIO(), io.StringIO()
                 try:
                     with contextlib.redirect_stdout(quiet_out), contextlib.redirect_stderr(quiet_err):
-                        importcmd.run(p, pr.code, group, tty=False, trusted=trust, auto=True)
+                        importcmd.run(p, pr.code, group, tty=False, trusted=trust, auto=True, origins=origins)
+                    bad += len(importcmd.LAST_FAILED)
                 except (importcmd.ImportRefused, intake.IntakeError, register.RegisterError, projects.ProjectError,
                         vault.VaultError, OSError) as err:
                     errors += 1
                     failed.append(_failure(pr.code, "import", err))
+            if again:
+                # the same file put into in/ again after its import failed: its file id runs again from the
+                # vault, once; the object leaves in/ whatever the outcome (the original is in the vault)
+                quiet_out, quiet_err = io.StringIO(), io.StringIO()
+                try:
+                    with contextlib.redirect_stdout(quiet_out), contextlib.redirect_stderr(quiet_err):
+                        importcmd.run(p, pr.code, [], tty=False, auto=True, retry=[fid for _, _, fid in again])
+                    still = len(importcmd.LAST_FAILED)
+                    bad_again += still
+                    redone += len(again) - still
+                    if still:
+                        broke.append(pr.code)
+                    if len(again) - still:
+                        into.append(pr.code)
+                except (importcmd.ImportRefused, intake.IntakeError, register.RegisterError, projects.ProjectError,
+                        vault.VaultError, OSError) as err:
+                    errors += 1
+                    failed.append(_failure(pr.code, "redo", err))
+                    again = []
             done = 0
-            for f, key in zip(files, keys):
-                if f.exists():
+            for f, key, etag in list(zip(files, keys, etags)) + [(None, k, e) for k, e, _ in again]:
+                if f is not None and f.exists():
                     left += 1
                     continue
-                done += 1
-                if clean.is_clean_name(f.name):
-                    trusted += 1
+                if f is not None:
+                    done += 1
+                    if clean.is_clean_name(f.name):
+                        trusted += 1
                 try:
-                    c.drop_in(key)
-                    dropped += 1
+                    if (c.drop_in(key, etag) if etag else c.drop_in(key)) is not False:
+                        dropped += 1
+                    else:
+                        changed += 1
                 except (bucket.BucketError, obs.OBSError, OSError) as err:
                     errors += 1
                     failed.append(_failure(pr.code, "drop", err))
-            taken += done
-            if done:
+            bad = min(bad, done)
+            taken += done - bad
+            nocopy += bad
+            if bad and pr.code not in broke:
+                broke.append(pr.code)
+            if done - bad and pr.code not in into:
                 into.append(pr.code)
     _log(p, "%s import --auto: %d project(s) looked at, %d file(s) imported (%d clean copies with --trusted)%s, "
-            "%d dropped from in/, %d left in the vault inbox, %d project(s) skipped while their import runs, "
-            "%d error(s)" % (stamp, looked, taken, trusted, " into " + ", ".join(into) if into else "", dropped, left,
-                             skipped, errors) + ("; errors: " + ", ".join(failed) if failed else ""))
+            "%d dropped from in/, %d failed, originals in the vault%s, %d left in the vault inbox, %d project(s) "
+            "skipped while their import runs, %d error(s)"
+            % (stamp, looked, taken + redone, trusted, " into " + ", ".join(into) if into else "", dropped,
+               nocopy + bad_again, " (%s: awb import CODE --redo-list)" % ", ".join(broke) if broke else "", left,
+               skipped, errors)
+            + (", %d put again after a failed import and run again from the vault" % (redone + bad_again)
+               if redone + bad_again else "")
+            + (", %d changed in in/ since the fetch and kept for the next run" % changed if changed else "")
+            + ("; errors: " + ", ".join(failed) if failed else ""))
     return importcmd.EXIT_ERROR if errors else importcmd.EXIT_OK
