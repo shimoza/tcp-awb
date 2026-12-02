@@ -3280,7 +3280,7 @@
    "id": "R10-50",
    "phase": "R10",
    "name": "finding 18 and BK1: a put lands under its readable key and tells the owner by the checked key alone",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_put_lands_under_its_readable_key_and_tells_the_owner_by_the_checked_key_alone",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_put_lands_under_its_readable_key_and_tells_the_owner_by_the_checked_key_alone_on_a_german_clock",
    "status": "passing"
   },
   {
@@ -11295,7 +11295,7 @@
    "id": "ux13-8",
    "phase": "ux13",
    "name": "hand-over: session start prints existing handover time",
-   "run": ".venv/bin/pytest tests/test_handover_write.py::test_session_start_prints_existing_handover_time",
+   "run": ".venv/bin/pytest tests/test_handover_write.py::test_session_start_prints_existing_handover_time_in_german_time",
    "status": "passing"
   },
   {
@@ -11939,7 +11939,7 @@
    "id": "dn-11",
    "phase": "dn-notes-html",
    "name": "DN and BK1: xchg put of a markdown file writes the html beside it under the same readable stem and names both",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_put_of_a_markdown_file_writes_the_html_beside_it_and_names_both",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_put_of_a_markdown_file_writes_the_html_beside_it_and_names_both_on_a_german_clock",
    "status": "passing"
   },
   {
@@ -14494,21 +14494,21 @@
    "id": "b041-bk1-1",
    "phase": "b041-bk1",
    "name": "BK1: a put without --kind and --lang gets doc, the guessed language and the UTC minute",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_put_without_kind_and_lang_gets_doc_the_guessed_language_and_the_minute",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_put_without_kind_and_lang_gets_doc_the_guessed_language_and_the_minute_on_a_german_clock",
    "status": "passing"
   },
   {
    "id": "b041-bk1-2",
    "phase": "b041-bk1",
    "name": "BK1: --kind and --lang name the kind folder and the key; a bad word or language is refused",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_kind_and_lang_name_the_folder_and_the_key",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_kind_and_lang_name_the_folder_and_the_key_on_a_german_clock",
    "status": "passing"
   },
   {
    "id": "b041-bk1-3",
    "phase": "b041-bk1",
    "name": "BK1: a second put of the key in the same minute gets -2, -3, never overwrites a put or a page",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_second_put_in_the_same_minute_gets_2_and_never_overwrites",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_second_put_in_the_same_minute_gets_2_and_never_overwrites_on_a_german_clock",
    "status": "passing"
   },
   {
@@ -14529,14 +14529,14 @@
    "id": "b041-bk1-6",
    "phase": "b041-bk1",
    "name": "BK1: a kind word that is a registered name falls back to doc",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_kind_word_that_is_a_registered_name_falls_back_to_doc",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_kind_word_that_is_a_registered_name_falls_back_to_doc_on_a_german_clock",
    "status": "passing"
   },
   {
    "id": "b041-bk1-7",
    "phase": "b041-bk1",
    "name": "BK1: a session never chooses a readable key: the key service builds it",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_session_never_chooses_a_readable_key",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_a_session_never_chooses_a_readable_key_on_a_german_clock",
    "status": "passing"
   },
   {
@@ -14557,7 +14557,7 @@
    "id": "b041-bk1-10",
    "phase": "b041-bk1",
    "name": "BK1: INDEX.md after two puts and one fetch, newest first, no name and no title",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_index_after_two_puts_and_one_fetch",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_index_after_two_puts_and_one_fetch_on_a_german_clock",
    "status": "passing"
   },
   {
@@ -14578,7 +14578,7 @@
    "id": "b041-bk1-13",
    "phase": "b041-bk1",
    "name": "BK1: fetch, list and clean still work on an old put-<hex> key",
-   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_fetch_list_and_clean_still_work_on_an_old_put_key",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_fetch_list_and_clean_still_work_on_an_old_put_key_on_a_german_clock",
    "status": "passing"
   },
   {
@@ -29978,14 +29978,14 @@
    "id": "BUDGET-008",
    "phase": "T",
    "name": "budget: each switch is one event and one mail with the spend, the cap holds until the next week",
-   "run": ".venv/bin/pytest tests/test_build_budget.py::test_each_switch_is_one_event_and_one_mail_with_the_spend_and_the_cap_holds_until_the_next_week",
+   "run": ".venv/bin/pytest tests/test_build_budget.py::test_each_switch_is_one_event_and_one_mail_with_the_spend_and_the_cap_holds_until_the_next_week_in_mez",
    "status": "passing"
   },
   {
    "id": "BUDGET-009",
    "phase": "T",
    "name": "budget: a hit without a reset waits an hour, the host file reads auto and the cap",
-   "run": ".venv/bin/pytest tests/test_build_budget.py::test_a_hit_without_a_reset_waits_an_hour_and_the_host_file_reads_auto_and_the_cap",
+   "run": ".venv/bin/pytest tests/test_build_budget.py::test_a_hit_without_a_reset_waits_an_hour_and_the_host_file_reads_auto_and_the_cap_in_mez",
    "status": "passing"
   },
   {
@@ -30398,14 +30398,14 @@
    "id": "OWT-10",
    "phase": "T",
    "name": "owner wait times: the board has a column waits on you",
-   "run": ".venv/bin/pytest tests/test_owner_wait_times.py::test_the_board_has_a_column_waits_on_you",
+   "run": ".venv/bin/pytest tests/test_owner_wait_times.py::test_the_board_has_a_column_waits_on_you_with_the_german_zone",
    "status": "passing"
   },
   {
    "id": "OWT-11",
    "phase": "T",
    "name": "owner wait times: history lists closed and open waits of a project",
-   "run": ".venv/bin/pytest tests/test_owner_wait_times.py::test_history_lists_closed_and_open_waits_of_a_project",
+   "run": ".venv/bin/pytest tests/test_owner_wait_times.py::test_history_lists_closed_and_open_waits_of_a_project_in_german_time",
    "status": "passing"
   },
   {
@@ -31105,7 +31105,7 @@
    "id": "KPI-9",
    "phase": "T",
    "name": "report kpi: laptop fetch, previous kept, sha256 checked",
-   "run": ".venv/bin/pytest tests/test_report_kpi.py::test_kpi_the_laptop_brings_the_file_keeps_the_previous_and_says_when_there_is_none",
+   "run": ".venv/bin/pytest tests/test_report_kpi.py::test_kpi_the_laptop_brings_the_file_keeps_the_previous_and_says_when_there_is_none_in_german_time",
    "status": "passing"
   },
   {
@@ -34248,7 +34248,7 @@
    "id": "DRIFT-1202-10",
    "phase": "ask",
    "name": "the board names the units and files with whose step it is (drift audit 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_board_names_the_units_and_files_with_whose_step_it_is",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_board_names_the_units_and_files_with_whose_step_it_is_in_mez",
    "status": "passing"
   },
   {
@@ -34964,8 +34964,64 @@
    "name": "the build guard refuses workflow from inside its own clone (hollow-class 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_hollow_guard.py::test_the_build_guard_refuses_workflow_from_inside_its_own_clone",
    "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-1",
+   "phase": "check",
+   "name": "the German time helper follows both switch dates (2026-03-29 and 2026-10-25), MEZ and MESZ (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_the_helper_follows_both_switch_dates",
+   "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-2",
+   "phase": "check",
+   "name": "a time shown by awb.when reads back on both sides of the switch; the old form without a zone reads as UTC (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_a_shown_time_reads_back_on_both_sides_of_the_switch",
+   "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-3",
+   "phase": "check",
+   "name": "an old UTC import stamp is still a stamp for --redo and shows its German time beside it (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_an_old_utc_stamp_is_still_a_stamp_and_shows_its_german_time",
+   "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-4",
+   "phase": "check",
+   "name": "awb import --redo-list and the failure lines of an import show the stamp with its German time (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_the_redo_list_and_the_failure_lines_show_german_time",
+   "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-5",
+   "phase": "check",
+   "name": "a put name carries the German minute and the German date of the put (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_a_put_name_carries_the_german_minute_and_date",
+   "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-6",
+   "phase": "check",
+   "name": "the board names MEZ and MESZ, never CET or CEST (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_the_board_names_mez_and_mesz_never_cet",
+   "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-7",
+   "phase": "check",
+   "name": "awb build list shows German time and the hand-over reads both forms of its since (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_build_lines_show_german_time_and_the_hand_over_reads_both_forms",
+   "status": "passing"
+  },
+  {
+   "id": "BERLIN-1202-8",
+   "phase": "check",
+   "name": "the project rules tell sessions to give German time and how to give an import stamp (owner's word 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_berlin_time.py::test_the_rules_tell_sessions_to_give_german_time",
+   "status": "passing"
   }
  ],
- "total_tests": 4995,
+ "total_tests": 5003,
  "checked": "2026-11-22"
 }

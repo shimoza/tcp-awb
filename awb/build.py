@@ -655,8 +655,24 @@ def _deploy_wait(run: Run) -> str:
     return text if text.isdigit() else ""
 
 
+def _shown(t: datetime) -> datetime:
+    """A time of the records (host local time, no zone, `_STAMP`) as an aware time for `awb.when`."""
+    return t.astimezone() if t.tzinfo is None else t
+
+
 def _hm(t: datetime | None) -> str:
-    return t.strftime("%H:%M") if t else "?"
+    """`14:05 MEZ`, with the German date in front when it is not today (`awb.when.hm`)."""
+    from awb import when
+
+    return when.hm(_shown(t), when.today(datetime.now().astimezone())) if t else "?"
+
+
+def _since_shown(t: datetime | None) -> str:
+    """`2026-12-02 16:16 MEZ`: the time of a record as he reads it in `awb build list`; `_since` stays the form of the
+    mark files."""
+    from awb import when
+
+    return when.full(_shown(t)) if t else "?"
 
 
 def _since(t: datetime | None) -> str:
@@ -720,19 +736,19 @@ def list_lines(qdir: Path | None = None, runs: Path | None = None) -> list[str]:
             except PromptHeld as err:
                 held = str(err)
         state = r.state if r else ("held: prompt" if held else "new")
-        since = _since(r.since) if r else "-"
+        since = _since_shown(r.since) if r else "-"
         out.append("%s  %s  since %s  waits on %s" % (t.id, state, since, _waits(t, r, done, states, reserved, held)))
     out.extend(n.text() for n in notes)
     queued = {t.id for t in tasks}
     for tid in ids_with_runs(runs):
         r = latest(tid, runs)
         if tid not in queued and r is not None:
-            out.append("%s  %s  since %s  not in the queue" % (tid, r.state, _since(r.since)))
+            out.append("%s  %s  since %s  not in the queue" % (tid, r.state, _since_shown(r.since)))
     for cid in check_ids(runs):
         r = latest(cid, runs)
         if r is not None:
             out.append("%s  %s  since %s  a check of a branch, %s" % (
-                cid, r.state, _since(r.since), "waits on the runner" if r.open else "result in %s" % r.rel))
+                cid, r.state, _since_shown(r.since), "waits on the runner" if r.open else "result in %s" % r.rel))
     return out
 
 
@@ -1157,7 +1173,7 @@ def wait_line(r: Run) -> str:
     """One line of `awb build wait`: id, state, the time it ended and the path of its result."""
     result = r.folder / "result.md"
     where = result if os.path.lexists(result) else r.folder
-    return "%s  %s  %s  %s" % (r.id, r.state, r.since.strftime("%Y-%m-%d %H:%M") if r.since else "?", where)
+    return "%s  %s  %s  %s" % (r.id, r.state, _since_shown(r.since), where)
 
 
 def _passed(r: Run) -> bool:

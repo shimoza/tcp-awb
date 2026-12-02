@@ -239,13 +239,13 @@ def test_a_check_that_stopped_running_is_a_finding_of_its_own(tmp_path):
     assert unchecked["state"] == "bad" and hostwatch.line(unchecked) == "host: not checked: drift"
 
 
-def test_the_board_names_the_units_and_files_with_whose_step_it_is(tmp_path, monkeypatch):
+def test_the_board_names_the_units_and_files_with_whose_step_it_is_in_mez(tmp_path, monkeypatch):
     """`awb board show` prints the host line first, with the times as the readers in Germany read them, and under it
     the step: the journal of each failed unit and the deploy for development, the full seal for the owner."""
     deploy = dict(DRIFT, path="/etc/needrestart/conf.d/awb.conf", repair="deploy")
     monkeypatch.setenv(hostwatch.STATE_ENV, str(write_state(tmp_path, state(units=[UNIT], drift=[DRIFT, deploy]))))
     line = board.host_line(NOW)
-    assert line == ("host: 1 unit(s) failed: awb-owner-status (exit-code since 29.11.2026 18:30 CET); "
+    assert line == ("host: 1 unit(s) failed: awb-owner-status (exit-code since 29.11.2026 18:30 MEZ); "
                     "1 file(s) differ from the release, the next deploy repairs: /etc/needrestart/conf.d/awb.conf "
                     "(content); 1 file(s) differ from the release, only the full seal repairs: "
                     "/etc/sudoers.d/awb-extract (content)")

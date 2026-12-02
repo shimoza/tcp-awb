@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime
 import os
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -25,7 +26,8 @@ from tests.test_dn_notes_html import OFFER
 from tests.test_gt_put_no_gate import secret_value, with_secret
 from tests.test_xchg import AK, SK, cust_project, lab_project, quiet, run, short_dir  # noqa: F401 (fixtures)
 
-NOW = datetime.datetime(2026, 11, 6, 14, 32, 10, tzinfo=datetime.timezone.utc)
+# the clock of the fixtures is German time: since 2026-12-02 a put name carries the German minute (awb.when)
+NOW = datetime.datetime(2026, 11, 6, 14, 32, 10, tzinfo=ZoneInfo("Europe/Berlin"))
 DAY = NOW.date().isoformat()
 ENGLISH = "The image of the lab was imported in four minutes and the test of the load balancer passed.\n"
 GERMAN = "die migration der zwei cluster ist fertig und der test ist mit dem load balancer nicht fehlgeschlagen.\n"
@@ -136,7 +138,7 @@ def put(argv, capsys):
 # --------------------------------------------------------------------------- the key of a put
 
 
-def test_bk1_a_put_without_kind_and_lang_gets_doc_the_guessed_language_and_the_minute(svc, lab, lab_project,
+def test_bk1_a_put_without_kind_and_lang_gets_doc_the_guessed_language_and_the_minute_on_a_german_clock(svc, lab, lab_project,
                                                                                         capsys):
     c = lab_project.code
     put([str(write(lab_project, "result.csv", "flavor,count\ns3.large.2,4\n"))], capsys)
@@ -145,7 +147,7 @@ def test_bk1_a_put_without_kind_and_lang_gets_doc_the_guessed_language_and_the_m
                             "%s/from-session/%s/doc/%s-doc-en-1432.csv" % (c, DAY, c)]
 
 
-def test_bk1_kind_and_lang_name_the_folder_and_the_key(svc, lab, lab_project, capsys, clock):
+def test_bk1_kind_and_lang_name_the_folder_and_the_key_on_a_german_clock(svc, lab, lab_project, capsys, clock):
     c = lab_project.code
     clock["t"] = NOW.replace(hour=9, minute=5)
     out, _ = put([str(write(lab_project, "sizes.csv", "a,b\n")), "--kind", "Sizing", "--lang", "de"], capsys)
@@ -158,7 +160,7 @@ def test_bk1_kind_and_lang_name_the_folder_and_the_key(svc, lab, lab_project, ca
         assert code == 1 and ("--kind" in err or "--lang" in err)
 
 
-def test_bk1_a_second_put_in_the_same_minute_gets_2_and_never_overwrites(svc, lab, lab_project, capsys, clock):
+def test_bk1_a_second_put_in_the_same_minute_gets_2_and_never_overwrites_on_a_german_clock(svc, lab, lab_project, capsys, clock):
     c = lab_project.code
     base = "%s/from-session/%s/doc/%s-doc-en-1432" % (c, DAY, c)
     for n in range(3):
@@ -209,7 +211,7 @@ def test_bk1_as_with_a_registered_name_gives_the_neutral_key_and_a_line_without_
     assert "%s/from-session/%s/doc/%s-doc-%s.csv" % (c, DAY, c, stem) in lab.objects and xchg.AS_NOT_USED not in out
 
 
-def test_bk1_a_kind_word_that_is_a_registered_name_falls_back_to_doc(svc, lab, lab_project, capsys):
+def test_bk1_a_kind_word_that_is_a_registered_name_falls_back_to_doc_on_a_german_clock(svc, lab, lab_project, capsys):
     c = lab_project.code
     word = fx.CUSTOMER_FORMS[1].lower()
     out, _ = put([str(write(lab_project, "r.csv", "a\n")), "--kind", word], capsys)
@@ -218,7 +220,7 @@ def test_bk1_a_kind_word_that_is_a_registered_name_falls_back_to_doc(svc, lab, l
     assert xchg.KIND_NOT_USED not in out
 
 
-def test_bk1_a_session_never_chooses_a_readable_key(svc, lab, lab_project, tmp_path):
+def test_bk1_a_session_never_chooses_a_readable_key_on_a_german_clock(svc, lab, lab_project, tmp_path):
     c = lab_project.code
     up = tmp_path / "x.csv"
     up.write_text("a\n", encoding="utf-8")
@@ -275,7 +277,7 @@ def test_bk1_put_key_ok_refuses_every_other_key(key):
 # --------------------------------------------------------------------------- INDEX.md
 
 
-def test_bk1_index_after_two_puts_and_one_fetch(svc, lab, cust_project, capsys, clock, tmp_path, owner_terminal):
+def test_bk1_index_after_two_puts_and_one_fetch_on_a_german_clock(svc, lab, cust_project, capsys, clock, tmp_path, owner_terminal):
     c = cust_project.code
     named = write(cust_project, "offer %s.md" % fx.CUSTOMER_FORMS[0], "# Offer\n\nThe offer for %s.\n" % fx.CUSTOMER_CODE)
     put([str(named), "--kind", "offer"], capsys)
@@ -329,7 +331,7 @@ def test_bk1_clean_drops_the_deleted_rows_and_the_last_one_takes_index_md(svc, l
     assert not a["ok"]
 
 
-def test_bk1_fetch_list_and_clean_still_work_on_an_old_put_key(svc, lab, cust_project, capsys, tmp_path,
+def test_bk1_fetch_list_and_clean_still_work_on_an_old_put_key_on_a_german_clock(svc, lab, cust_project, capsys, tmp_path,
                                                                  owner_terminal):
     c = cust_project.code
     old = "%s/from-session/2026-10-14/put-0123456789ab.md" % c
@@ -352,7 +354,7 @@ def test_bk1_fetch_list_and_clean_still_work_on_an_old_put_key(svc, lab, cust_pr
 # --------------------------------------------------------------------------- the replaced tests
 
 
-def test_bk1_a_put_lands_under_its_readable_key_and_tells_the_owner_by_the_checked_key_alone(svc, lab, lab_project,
+def test_bk1_a_put_lands_under_its_readable_key_and_tells_the_owner_by_the_checked_key_alone_on_a_german_clock(svc, lab, lab_project,
                                                                                                capsys):
     """Replaces test_xchg.py::test_a_put_lands_under_its_id_and_tells_the_owner_by_the_id_alone: the key is the
     readable key the service built, and the mail names the file by it alone, never by a name the session chose; the
@@ -369,7 +371,7 @@ def test_bk1_a_put_lands_under_its_readable_key_and_tells_the_owner_by_the_check
     assert ident in out
 
 
-def test_bk1_a_put_of_a_markdown_file_writes_the_html_beside_it_and_names_both(svc, lab, lab_project, capsys):
+def test_bk1_a_put_of_a_markdown_file_writes_the_html_beside_it_and_names_both_on_a_german_clock(svc, lab, lab_project, capsys):
     """Replaces test_dn_notes_html.py::test_xchg_put_of_a_markdown_file_writes_the_html_beside_it_and_names_both:
     two put objects with one stem, INDEX.md counted apart."""
     c = lab_project.code

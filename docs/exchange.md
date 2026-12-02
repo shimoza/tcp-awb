@@ -38,8 +38,9 @@ that.
 The key of a put is readable and the key service builds it:
 `<code>/from-session/<YYYY-MM-DD>/<kind>/<code>-<kind>-<lang>-<HHMM>.<ext>`, for example
 `tcp-q7m4/from-session/2026-11-06/offer/tcp-q7m4-offer-de-1432.md`. The kind is the word of `--kind` (`doc` without
-it), the language is `--lang` or read from the text, the time is the UTC minute of the put. A second put of the same
-key in the same minute gets `-2`, `-3` and never overwrites. `--as NAME` puts the stem of NAME in place of language
+it), the language is `--lang` or read from the text, the date and the time are the German minute of the put
+(Europe/Berlin, since 2026-12-02; an older key keeps its UTC minute). A second put of the same key in the same minute
+gets `-2`, `-3` and never overwrites. `--as NAME` puts the stem of NAME in place of language
 and time (`tcp-q7m4-offer-sizing-notes.md`, at most 40 characters of a-z, 0-9 and -) when the name check of the key
 service passes it; otherwise the key stays neutral and the session gets one line that the name was not used. The
 service runs the name check on the whole key and falls back to `<code>-doc-<lang>-<HHMM>.<ext>` on a hit, so no

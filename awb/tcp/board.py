@@ -56,17 +56,13 @@ ZONE = "Europe/Berlin"
 
 
 def when(value: str | None) -> str:
-    """A time of the board as the readers in Germany read it: 06.10.2026 14:11 CEST."""
+    """A time of the board as the readers in Germany read it: 06.10.2026 14:11 MESZ (`awb.when.german`; CEST before
+    2026-12-02)."""
+    from awb import when as when_
+
     if not value:
         return "unknown"
-    t = dt.datetime.fromisoformat(value)
-    try:
-        from zoneinfo import ZoneInfo
-
-        t = t.astimezone(ZoneInfo(ZONE))
-    except Exception:
-        t = t.astimezone(dt.timezone.utc)
-    return t.strftime("%d.%m.%Y %H:%M ") + (t.tzname() or "UTC")
+    return when_.german(dt.datetime.fromisoformat(value))
 
 
 def _customer(p: dict) -> str:
@@ -258,7 +254,10 @@ def page(board: dict) -> str:
 
 def write(board: dict, out: Path) -> tuple[Path, Path]:
     out.mkdir(parents=True, exist_ok=True)
-    stamp = dt.datetime.fromisoformat(board["generated_at"]).astimezone(dt.timezone.utc).strftime("%Y-%m-%d-%H%M")
+    from awb import when as when_
+
+    # the name carries the German time of the board, as its first line does (UTC before 2026-12-02)
+    stamp = when_.local(dt.datetime.fromisoformat(board["generated_at"])).strftime("%Y-%m-%d-%H%M")
     md, page_path = out / ("board-%s.md" % stamp), out / ("board-%s.html" % stamp)
     md.write_text(markdown(board), encoding="utf-8")
     page_path.write_text(page(board), encoding="utf-8")

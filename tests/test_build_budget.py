@@ -51,7 +51,7 @@ def test_the_fallback_model_is_sonnet_unless_the_block_is_an_opus_security_revie
 
 # --------------------------------------------------------------------------- the switches, the ledger, the cap
 
-def test_each_switch_is_one_event_and_one_mail_with_the_spend_and_the_cap_holds_until_the_next_week(tmp_path):
+def test_each_switch_is_one_event_and_one_mail_with_the_spend_and_the_cap_holds_until_the_next_week_in_mez(tmp_path):
     runs, board = tmp_path / "runs", tmp_path / "board"
     board.mkdir()
     mails: list[tuple[str, list[str]]] = []
@@ -69,7 +69,7 @@ def test_each_switch_is_one_event_and_one_mail_with_the_spend_and_the_cap_holds_
     assert buildbudget.tick("auto", runs, wall + 60, 25, board, mail) == []
     assert [s for s, _ in mails] == ["Workbench build: on the API key"]
     assert "key spend: 0.00 of 25.00 USD this week" in mails[0][1]
-    assert "until 2026-11-24 12:00 UTC" in buildbudget.mode_line("auto", runs, wall, 25)
+    assert "until 2026-11-24 13:00 MEZ" in buildbudget.mode_line("auto", runs, wall, 25)
     # the ledger: a reported cost, a run that reports none counts its budget, a second look adds nothing
     assert buildbudget.cost_of({"total_cost_usd": 4.5}, 10) == (4.5, "reported")
     assert buildbudget.cost_of({"result": "DONE: x"}, 10) == (10.0, "budget")
@@ -82,7 +82,7 @@ def test_each_switch_is_one_event_and_one_mail_with_the_spend_and_the_cap_holds_
     assert buildbudget.tick("auto", runs, wall + 120, 25, board, mail) == ["cap"]
     assert buildbudget.tick("auto", runs, wall + 180, 25, board, mail) == []
     assert mails[-1][0] == "Workbench build: key cap reached"
-    assert "Build tasks wait until 2026-11-23 00:00 UTC." in mails[-1][1]
+    assert "Build tasks wait until 2026-11-23 01:00 MEZ." in mails[-1][1]
     assert "key spend: 25.50 of 25.00 USD this week" in mails[-1][1]
     assert buildbudget.mode_line("auto", runs, wall, 25).startswith("build model: key cap reached")
     # the next week: no spend yet, the key again, then the reset: the login
@@ -103,7 +103,7 @@ def test_each_switch_is_one_event_and_one_mail_with_the_spend_and_the_cap_holds_
     assert "B-10" not in text
 
 
-def test_a_hit_without_a_reset_waits_an_hour_and_the_host_file_reads_auto_and_the_cap(monkeypatch, tmp_path):
+def test_a_hit_without_a_reset_waits_an_hour_and_the_host_file_reads_auto_and_the_cap_in_mez(monkeypatch, tmp_path):
     runs = tmp_path / "runs"
     wall = at("2026-11-22 10:00")
     assert buildbudget.hit(runs, wall, None) == int(wall) + buildbudget.DEFAULT_WAIT
@@ -115,10 +115,10 @@ def test_a_hit_without_a_reset_waits_an_hour_and_the_host_file_reads_auto_and_th
                                                       "key_week_cap_usd": "30"})
     h = buildrun.Host.from_config()
     assert (h.model, h.mode, h.build_mode, h.model_key, h.key_cap) == ("login", "auto", "auto", Path("/k"), 30.0)
-    assert buildbudget.host_line(runs, wall) == ("build model: key fallback until 2026-11-22 11:00 UTC, 0.00 of "
+    assert buildbudget.host_line(runs, wall) == ("build model: key fallback until 2026-11-22 12:00 MEZ, 0.00 of "
                                                  "30.00 USD this week")
     monkeypatch.setattr(config, "host_conf", lambda: {})
-    assert buildbudget.host_line(runs, wall) == "build model: login, usage limit until 2026-11-22 11:00 UTC, the " \
+    assert buildbudget.host_line(runs, wall) == "build model: login, usage limit until 2026-11-22 12:00 MEZ, the " \
                                                 "queue waits"
 
 

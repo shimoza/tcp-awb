@@ -247,7 +247,8 @@ HOLD_REASONS = {"intake": "the intake stopped", "withheld": "the final check wit
                 "unreadable": "the file cannot be read as text"}
 
 # The readable key of a put (task BK1): <code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>], the rest
-# being <lang>-<HHMM> or the stem of --as, with -2, -3 when the key was taken in the same minute.
+# being <lang>-<HHMM> or the stem of --as, with -2, -3 when the key was taken in the same minute. The date and the
+# HHMM are German time (Europe/Berlin) since 2026-12-02, as he reads them; a key of before stays as it was (UTC).
 KIND_RE = re.compile(r"[a-z]{2,20}")
 """The kind word of a put: the rule of awb/review.py _KIND_WORD_RE."""
 LANG_RE = re.compile(r"[a-z]{2}")
@@ -352,18 +353,20 @@ def authorise_put(ctx: Context, req: dict) -> None:
 def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, str, str, list[str]]:
     """(the key without its extension, the extension, the kind, the language, the lines for the session) of a new
     put (task BK1). The kind is the session's word or doc, the language its two letters or the guess of
-    awb/review.py on the received bytes, the time the UTC minute of the put. An --as name gives the stem when it is
-    a plain name; else the neutral form and the session gets a line that never names it. No name check runs on the
-    --as name or on the key (B-089: an object name is inside)."""
+    awb/review.py on the received bytes, the date and the time the German minute of the put (`when.hhmm`). An --as
+    name gives the stem when it is a plain name; else the neutral form and the session gets a line that never names
+    it. No name check runs on the --as name or on the key (B-089: an object name is inside)."""
     from awb import review
 
-    project, now = req["project"], _now()
+    from awb import when
+
+    project, now = req["project"], when.local(_now())
     kind = req.get("kind") or DEFAULT_KIND
     lang = req.get("lang") or review.guess_language(body_path)
     lang = lang if LANG_RE.fullmatch(lang) else "en"
     ext = put_ext(req.get("name"))
     folder = "%s/%s%s/" % (project, FROM, now.date().isoformat())
-    neutral = "%s-%s" % (lang, now.strftime("%H%M"))
+    neutral = "%s-%s" % (lang, when.hhmm(now))
     notes = []
     rest = neutral
     as_name = req.get("as")
@@ -445,7 +448,7 @@ def write_index(c, project: str, rows: list[dict]) -> None:
     rows = sorted(rows, key=lambda r: (r["date"], r["time"], r["key"]), reverse=True)
     lines = ["# What %s put" % project, "",
              "Written by the key service on every put, delete and fetch. Newest first; the key is the object key in "
-             "this bucket.", "",
+             "this bucket. Date and time are German time (Europe/Berlin).", "",
              "| " + " | ".join(INDEX_COLUMNS) + " |", "|" + "---|" * len(INDEX_COLUMNS)]
     lines += ["| " + " | ".join(str(r[col]) for col in INDEX_COLUMNS) + " |" for r in rows]
     c.put_bytes(key, ("\n".join(lines) + "\n").encode("utf-8"), "text/markdown")
@@ -456,7 +459,9 @@ def index_put(ctx: Context, c, project: str, key: str, kind: str, lang: str, siz
     m = _REVIEW_RE.fullmatch(review.strip()) if isinstance(review, str) else None
     present = {k for k, _, _ in c.list("%s/%s" % (project, FROM)).objects}
     rows = [r for r in read_index(ctx, c, project) if r["key"] in present and r["key"] != key]
-    now = _now()
+    from awb import when
+
+    now = when.local(_now())
     rows.append({"date": now.date().isoformat(), "time": now.strftime("%H:%M"), "key": key, "kind": kind,
                  "lang": lang, "size": int(size), "review": m.group(1) if m else "none", "fetched": "no"})
     write_index(c, project, rows)

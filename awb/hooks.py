@@ -381,6 +381,18 @@ def _size(text: str) -> int:
     return len(text.encode("utf-8", errors="replace"))
 
 
+def _since_shown(value) -> str:
+    """The claim time of another session (an ISO time, awb/sessions.py) as he reads it: `awb.when.full`."""
+    import datetime as _dt
+
+    from awb import when
+
+    try:
+        return when.full(_dt.datetime.fromisoformat(str(value)))
+    except (TypeError, ValueError):
+        return str(value or "")[:16]
+
+
 def _emit(event: str, context: str, notice: str | None = None, root: Path | None = None,
           brief: str | None = None) -> None:
     """Print the answer of a hook. An answer over INLINE_LIMIT bytes is split (tcp-bytg 2026-11-30-11 and -16): its
@@ -2102,7 +2114,7 @@ def _project_notes(p: config.Paths, root: Path, sid, shown: str | None = None) -
             if other:
                 out.append("another session (%s, since %s) holds this project: two sessions in one project "
                            "overwrite each other's STATE.md, finish the other one first"
-                           % (sessions.short(other["session"]), str(other.get("since", ""))[:16]))
+                           % (sessions.short(other["session"]), _since_shown(other.get("since"))))
     except Exception:
         pass
     try:

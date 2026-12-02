@@ -486,6 +486,8 @@ CHECK_HOURS = 48
 def open_build_lines(lines: list[str], now: dt.datetime | None = None) -> list[str]:
     """The lines of `awb build list` the hand-over keeps: a task that is not done or stopped and a check that did not
     pass, of the last CHECK_HOURS hours (a check with no time yet stays)."""
+    from awb import when
+
     now = now or dt.datetime.now()
     out = []
     for line in lines:
@@ -498,9 +500,15 @@ def open_build_lines(lines: list[str], now: dt.datetime | None = None) -> list[s
         if re.fullmatch(r"C-[0-9]{3,4}", cells[0]):
             if word == "passed":
                 continue
-            stamp = re.match(r"since (\d{4}-\d{2}-\d{2} \d{2}:\d{2})$", cells[2]) if len(cells) > 2 else None
-            if stamp and now - dt.datetime.strptime(stamp.group(1), "%Y-%m-%d %H:%M") > dt.timedelta(
-                    hours=CHECK_HOURS):
+            # `awb build list` says `since 2026-12-02 16:16 MEZ` since 2026-12-02, a host time without a zone before
+            stamp = re.match(r"since (\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?: MEZ| MESZ)?)$", cells[2]) \
+                if len(cells) > 2 else None
+            at = None
+            if stamp and len(stamp.group(1)) > 16:
+                at = when.parse_full(stamp.group(1))
+            elif stamp:
+                at = dt.datetime.strptime(stamp.group(1), "%Y-%m-%d %H:%M").astimezone()
+            if at is not None and now.astimezone() - at > dt.timedelta(hours=CHECK_HOURS):
                 continue
         out.append(line)
     return out
@@ -537,8 +545,10 @@ def write(root: Path | None = None) -> Path:
                     ("Held notes", held), ("Open asks", asks),
                     ("Owner status", [_home_as_tilde(line) for line in
                                       ownerwait.render(items, parked, ownerwait.notes(p=p))]))
-        body = "# Hand-over\n\nWritten: %s UTC\n<!-- handover-head: %s -->\n" % (
-            dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"), head)
+        from awb import when
+
+        body = "# Hand-over\n\nWritten: %s\n<!-- handover-head: %s -->\n" % (
+            when.full(dt.datetime.now(dt.timezone.utc)), head)
         screened = body
         for title, lines in sections:
             part = "\n## %s\n\n%s\n" % (title, "\n".join(lines) or "(none)")
@@ -569,7 +579,10 @@ def start_line(folder: Path | str) -> str:
     try:
         if (root / "build").is_symlink() or target.is_symlink() or not target.is_file():
             return ""
-        stamp = dt.datetime.fromtimestamp(target.stat().st_mtime, dt.timezone.utc).strftime("%H:%M")
+        from awb import when
+
+        written = dt.datetime.fromtimestamp(target.stat().st_mtime, dt.timezone.utc)
+        stamp = when.hm(written, when.today(dt.datetime.now(dt.timezone.utc)))
     except (OSError, ValueError, OverflowError):
         return ""
     return "hand-over: %s, written %s" % (HANDOVER, stamp)

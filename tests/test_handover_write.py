@@ -180,14 +180,14 @@ def test_compaction_writes_and_only_second_prompt_notifies_once(desk, monkeypatc
     assert "session-13" not in state
 
 
-def test_session_start_prints_existing_handover_time(desk, monkeypatch, capsys):
+def test_session_start_prints_existing_handover_time_in_german_time(desk, monkeypatch, capsys):
     root, _ = desk
     assert cli.main(["handover", "write"]) == 0
     target = root / "build/HANDOVER.md"
     os.utime(target, (1794398760, 1794398760))
     capsys.readouterr()
     out = run_hook("session-start", root, monkeypatch, capsys)
-    assert "hand-over: build/HANDOVER.md, written 12:06" in out
+    assert "hand-over: build/HANDOVER.md, written 11-11 13:06 MEZ" in out
     target.unlink()
     assert "hand-over:" not in run_hook("session-start", root, monkeypatch, capsys)
 

@@ -182,7 +182,7 @@ def _board(waits=None) -> dict:
     return data
 
 
-def test_the_board_has_a_column_waits_on_you():
+def test_the_board_has_a_column_waits_on_you_with_the_german_zone():
     data = _board({"state": "ok", "written": "2026-11-24T06:57:00Z", "hours": {A: 13.15}})
     md, page = board.markdown(data), board.page(data)
     assert "| Project | Customer | Status | Next | Status as of | Open | Waits on you | Live |" in md
@@ -191,23 +191,24 @@ def test_the_board_has_a_column_waits_on_you():
     assert "<th>Waits on you</th>" in page and "<td>13 h</td>" in page
     assert "waits on you:" not in md
     stale = board.markdown(_board({"state": "stale", "written": "2026-11-23T20:00:00Z", "hours": {}}))
-    assert "waits on you: not measured since 23.11.2026 21:00 CET" in stale
+    assert "waits on you: not measured since 23.11.2026 21:00 MEZ" in stale
     assert "waits on you: not measured yet" in board.page(_board({"state": "missing", "written": None, "hours": {}}))
     assert "waits on you:" not in board.markdown(_board())
 
 
-def test_history_lists_closed_and_open_waits_of_a_project(capsys):
+def test_history_lists_closed_and_open_waits_of_a_project_in_german_time(capsys):
     ownerwaits.record(items("first", "second", where=WHERE_TERMINAL) + items("other", code=B), at(0))
     ownerwaits.record(items("first", where=WHERE_TERMINAL), at(13.15))
     lines = ownerwaits.history_lines(A, ownerwaits.load(), at(20))
-    assert lines[:2] == ["%s: 2 waits, 1 open (UTC)" % A, "start             end               hours  where"]
-    assert sorted(lines[2:]) == ["2026-11-23 17:48  2026-11-24 06:57   13 h  his terminal",
-                                 "2026-11-23 17:48  open               20 h  his terminal"]
+    assert lines[:2] == ["%s: 2 waits, 1 open (German time)" % A,
+                         "start                 end                   hours  where"]
+    assert sorted(lines[2:]) == ["2026-11-23 18:48 MEZ  2026-11-24 07:57 MEZ   13 h  his terminal",
+                                 "2026-11-23 18:48 MEZ  open                   20 h  his terminal"]
     assert owner.main(["status", "--history", "tcp-zz99"]) == 0
     assert capsys.readouterr().out == "tcp-zz99: no wait recorded (the history keeps 60 days)\n"
     assert owner.main(["status", "--history", A]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("%s: 2 waits, 1 open (UTC)\n" % A) and "first" not in out and B not in out
+    assert out.startswith("%s: 2 waits, 1 open (German time)\n" % A) and "first" not in out and B not in out
 
 
 def test_record_prints_one_line_and_fails_when_nothing_could_be_written(monkeypatch, capsys, tmp_path):

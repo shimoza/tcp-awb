@@ -12,6 +12,7 @@ import datetime
 import hashlib
 import os
 import re
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -21,7 +22,8 @@ from tests import fixtures as fx
 from tests.test_bk1_put_keys import MemBucket, put, puts, rows, write
 from tests.test_xchg import AK, SK, cust_project, quiet, run, short_dir  # noqa: F401 (fixtures)
 
-NOW = datetime.datetime(2026, 10, 1, 9, 15, tzinfo=datetime.timezone.utc)
+# the clock of the fixtures is German time: since 2026-12-02 a put name carries the German minute (awb.when)
+NOW = datetime.datetime(2026, 10, 1, 9, 15, tzinfo=ZoneInfo("Europe/Berlin"))
 DAY = datetime.timedelta(days=1)
 NOTES = "# Notes\n\nThe sizing of the two clusters and the load balancer.\n"
 
@@ -139,7 +141,7 @@ def two_fetched(project, lab, clock, capsys, into) -> tuple[str, str]:
     return old, new
 
 
-def test_bk4_fetch_archives_a_put_fetched_30_days_ago_and_keeps_one_fetched_29_days_ago(svc, lab, cust_project,
+def test_bk4_fetch_archives_a_put_fetched_30_days_ago_and_keeps_one_fetched_29_days_ago_on_a_german_clock(svc, lab, cust_project,
                                                                                         capsys, clock, tmp_path):
     c = cust_project.code
     old, new = two_fetched(cust_project, lab, clock, capsys, tmp_path / "f")
@@ -156,7 +158,7 @@ def test_bk4_fetch_archives_a_put_fetched_30_days_ago_and_keeps_one_fetched_29_d
     assert "archived 0 put(s)" in out and lab.objects[target] == body
 
 
-def test_bk4_no_archive_keeps_both(svc, lab, cust_project, capsys, clock, tmp_path):
+def test_bk4_no_archive_keeps_both_on_a_german_clock(svc, lab, cust_project, capsys, clock, tmp_path):
     c = cust_project.code
     old, new = two_fetched(cust_project, lab, clock, capsys, tmp_path / "f")
     out = fetch(c, tmp_path / "f", capsys, "--no-archive")
@@ -167,7 +169,7 @@ def test_bk4_no_archive_keeps_both(svc, lab, cust_project, capsys, clock, tmp_pa
 
 
 @pytest.mark.parametrize("fault", ["copy", "size", "md5"])
-def test_bk4_a_failed_copy_or_a_size_or_md5_mismatch_leaves_the_source_and_is_counted(svc, lab, cust_project, capsys,
+def test_bk4_a_failed_copy_or_a_size_or_md5_mismatch_leaves_the_source_and_is_counted_on_a_german_clock(svc, lab, cust_project, capsys,
                                                                                      clock, tmp_path, fault):
     c = cust_project.code
     old, new = two_fetched(cust_project, lab, clock, capsys, tmp_path / "f")
@@ -187,7 +189,7 @@ def test_bk4_a_failed_copy_or_a_size_or_md5_mismatch_leaves_the_source_and_is_co
     assert old[:-3] + ".html" in lab.objects, "the page stays with its put"
 
 
-def test_bk4_the_archive_op_is_the_owners_alone(svc, lab, cust_project, capsys, clock, tmp_path):
+def test_bk4_the_archive_op_is_the_owners_alone_on_a_german_clock(svc, lab, cust_project, capsys, clock, tmp_path):
     c = cust_project.code
     two_fetched(cust_project, lab, clock, capsys, tmp_path / "f")
     before = dict(lab.objects)

@@ -1152,8 +1152,10 @@ def _subjects(host: Host, ctx: Ctx) -> list[str]:
 def write_result(host: Host, ctx: Ctx, state: str, info: dict, note: str = "") -> None:
     """result.md: fixed fields only (state, commits after the gate, the suite line, the check lines, the diff stat,
     the lines lost in shared files, live / main / not deployed). The agent's text is in message.txt, not here."""
+    from awb import when as _when
+
     lines = ["# build %s run %d" % (ctx.tid, ctx.n), "",
-             "state: %s" % state, "since: %s" % host.now().strftime("%Y-%m-%d %H:%M")]
+             "state: %s" % state, "since: %s" % _when.full(host.now().astimezone())]
     if note:
         lines.append("note: %s" % note)
     start = ctx.start[:7] if SHA_RE.fullmatch(ctx.start or "") else "-"
