@@ -4205,6 +4205,8 @@ paths:
                       present: true
                       words: 268208
                       built: "2026-11-29"
+                    browser:
+                      set: true
                     wipe_learn:
                       learned: 12
                       waiting: 3
@@ -7889,6 +7891,8 @@ components:
           "$ref": "#/components/schemas/OwnerCareerFeed"
         de_words:
           "$ref": "#/components/schemas/OwnerDeWords"
+        browser:
+          "$ref": "#/components/schemas/OwnerBrowser"
         wipe_learn:
           "$ref": "#/components/schemas/OwnerWipeLearn"
         grants:
@@ -8112,6 +8116,15 @@ components:
         - present
         - words
         - built
+    OwnerBrowser:
+      type: object
+      description: "The browser of the project sessions (awb/browserguard.py); never the id itself, false for a status file without it."
+      properties:
+        set:
+          type: boolean
+          description: "true when the host file names the browser project sessions may use (browser_device, the deviceId of a Chrome profile with Claude in Chrome); false: every Chrome tool of a project session is refused."
+      required:
+        - set
     OwnerWipeLearn:
       type: object
       description: "The learning loop of the wipe (awb wipe-learn): counts only, never a word; 0 for a status file without it."

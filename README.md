@@ -56,6 +56,11 @@ flowchart LR
 - **Inside.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
   watch every prompt, every write, every file or shell call, the start and the end of a session and the compaction.
   A tool guard keeps a session inside its project and an egress filter refuses every host outside a short list.
+  The guard also takes every connector tool: a session may use Claude in Chrome only, in the one browser the owner
+  names (`browser_device` in `/etc/awb/paths.conf`, a separate Chrome profile without his sign-ins). It refuses the
+  tools that run code on a page or upload a file, the consoles, sign-in, mail and account pages of
+  `rules/browser-deny-hosts.txt`, and every web address or typed text that carries a name, a code, a secret or a
+  home path.
   Inside a project the checks read no content: the checks stay at the entry and at the exit.
 - **Key service.** The keys of the test tenants stay in the memory of a separate service. A session sends a call
   and gets it signed; it never holds a key. A customer bucket whose own name carries a registered name is registered

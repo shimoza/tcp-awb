@@ -794,7 +794,7 @@ build_model_mode() {
 }
 
 step_conf() {
-    local web_keys owner_host recheck_tenant recheck_project extract_conf doc_hosts
+    local web_keys owner_host recheck_tenant recheck_project extract_conf doc_hosts browser_device
     info "the host file of the Workbench paths: /etc/awb root:awb 751 (a user outside the group may reach a file it"
     info "owns there, awb-owner its secret, and lists nothing), paths.conf and blocklist.txt 640 root:awb"
     run mkdir -p "$CONF_DIR"
@@ -822,6 +822,11 @@ recheck_project = $recheck_project"
     doc_hosts=$(kept_conf doc_hosts "")
     [ -z "$doc_hosts" ] || web_keys="$web_keys
 doc_hosts = $doc_hosts"
+    # browser_device is the owner's too, the deviceId of the Chrome profile project sessions may use
+    # (awb/browserguard.py): kept as it was, never set
+    browser_device=$(kept_conf browser_device "")
+    [ -z "$browser_device" ] || web_keys="$web_keys
+browser_device = $browser_device"
     write_file "$CONF_FILE" 640 root:"$WORK_GROUP" <<EOF
 # written by seal/setup.sh, read by awb/config.py
 owner = $owner
@@ -1231,7 +1236,7 @@ step_managed() {
     local src="$seal_dir/work-claude/managed-settings.json"
     info "the six hooks as managed settings of the client (a drop-in file): no user or project file can switch"
     info "them off, disableAllHooks included. awb hook exits 0 for every user but work_user of $CONF_FILE, so the"
-    info "owner's own sessions are not checked. The deny rule for connectors stays in the work user's settings"
+    info "owner's own sessions are not checked. The pre-tool hook refuses every connector but Claude in Chrome"
     if [ "$real" -eq 1 ] && [ -e "$MANAGED_FILE" ] && ! cmp -s -- "$src" "$MANAGED_FILE"; then
         info "replacing an older copy of $MANAGED_FILE"
     fi

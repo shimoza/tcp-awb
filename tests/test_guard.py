@@ -178,18 +178,18 @@ def test_seal_check_runs_the_self_test_of_the_guard(home, tmp_path, monkeypatch)
     assert [r.ok for r in seal.run_checks(home, tmp_path) if r.what == what] == [False]
 
 
-def test_client_settings_guard_the_workflow_tool_and_run_the_pinned_block_at_compaction():
-    """Replaces test_client_settings_guard_the_workflow_tool_and_the_work_user_denies_the_rest_but_workflow
-    (Q-0006, 2026-11-20): the same settings carry a PreCompact entry that runs `compact`, the pinned block of a
-    project. Kept from the replaced test: the place guard takes Workflow next to every file and shell tool and the
-    work user's settings still deny every tool they denied but Workflow."""
+def test_client_settings_guard_the_connectors_and_deny_the_chrome_tools_that_run_code():
+    """Replaces test_client_settings_guard_the_workflow_tool_and_run_the_pinned_block_at_compaction (Claude in
+    Chrome for project sessions, 2026-12-02): the pre-tool matcher takes every connector tool (mcp__.*) and the deny
+    list carries the three Chrome tools that run code or move a file in place of mcp__*. Kept from the replaced test:
+    the PreCompact entry, Workflow next to every file and shell tool and every other tool the work user denied."""
     s = hooks.client_settings("/usr/local/bin/awb hook")
     got = {event: [(e.get("matcher"), h["command"]) for e in entries for h in e["hooks"]]
            for event, entries in s["hooks"].items()}
     assert got == {
         "UserPromptSubmit": [(None, "/usr/local/bin/awb hook prompt")],
         "PreToolUse": [("Write|Edit|MultiEdit|NotebookEdit", "/usr/local/bin/awb hook pre-write"),
-                       ("Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash|Monitor|Workflow",
+                       ("Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash|Monitor|Workflow|mcp__.*",
                         "/usr/local/bin/awb hook pre-tool")],
         "PostToolUse": [("Write|Edit|MultiEdit|NotebookEdit", "/usr/local/bin/awb hook post-write")],
         "Stop": [(None, "/usr/local/bin/awb hook stop")],
@@ -198,7 +198,8 @@ def test_client_settings_guard_the_workflow_tool_and_run_the_pinned_block_at_com
     }
     assert set(hooks.SHELL_TOOLS) <= set(hooks.GUARD_TOOLS) and "Workflow" in hooks.GUARD_TOOLS
     assert not set(hooks.GUARD_TOOLS) & set(hooks.DENIED_TOOLS)
-    assert hooks.DENIED_TOOLS == ("mcp__*", "PowerShell", "LSP", "NotebookRead", "Artifact", "ArtifactComments",
+    assert hooks.DENIED_TOOLS == ("mcp__claude-in-chrome__javascript_tool", "mcp__claude-in-chrome__file_upload",
+                                  "mcp__claude-in-chrome__upload_image", "PowerShell", "LSP", "NotebookRead", "Artifact", "ArtifactComments",
                                   "ArtifactData", "DesignSync", "SendUserFile", "EnterWorktree", "ExitWorktree",
                                   "RemoteTrigger", "ListMcpResourcesTool", "ReadMcpResourceTool",
                                   "ReadMcpResourceDirTool")

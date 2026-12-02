@@ -21,7 +21,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from awb import config, safefile
+from awb import browserguard, config, safefile
 
 
 # --------------------------------------------------------------------------- the exit codes, the host and the project
@@ -175,10 +175,13 @@ def project_root(start: str | os.PathLike | None) -> Path | None:
 
 # --------------------------------------------------------------------------- pre-tool: a session stays in its project
 
-GUARD_MATCHER = "Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash|Monitor|Workflow"
+GUARD_TOOLS = ("Read", "Edit", "MultiEdit", "NotebookEdit", "Write", "Glob", "Grep", "Bash", "Monitor", "Workflow")
 """The tools whose target paths the pre-tool hook guards: every file tool, every tool of the client that runs a
 shell command (Bash, Monitor) and the Workflow tool (PD3)."""
-GUARD_TOOLS = tuple(GUARD_MATCHER.split("|"))
+CONNECTOR_MATCH = "mcp__.*"
+"""Every connector tool: on a sealed host the pre-tool hook passes Claude in Chrome under its checks and refuses
+every other connector (awb/browserguard.py, 2026-12-02)."""
+GUARD_MATCHER = "|".join(GUARD_TOOLS + (CONNECTOR_MATCH,))
 SHELL_TOOLS = ("Bash", "Monitor")
 """The guarded tools whose `command` runs in a shell."""
 WORKFLOW_TOOL = "Workflow"
@@ -189,13 +192,16 @@ by their scriptPath. Their agents run in the session's client, so their tool cal
 deny rules and hooks as the session's own. An inline script or a workflow by name is refused: its script could
 start another workflow from any file (`workflow({scriptPath})` reads a file inside the client, where no hook
 sees it)."""
-DENIED_TOOLS = ("mcp__*", "PowerShell", "LSP", "NotebookRead", "Artifact", "ArtifactComments", "ArtifactData",
+DENIED_TOOLS = ("mcp__claude-in-chrome__javascript_tool", "mcp__claude-in-chrome__file_upload",
+                "mcp__claude-in-chrome__upload_image", "PowerShell", "LSP", "NotebookRead", "Artifact", "ArtifactComments", "ArtifactData",
                 "DesignSync", "SendUserFile", "EnterWorktree", "ExitWorktree", "RemoteTrigger",
                 "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool")
-"""The deny rules of the work user's settings: the connectors, and every tool of the client that reads or sends a
+"""The deny rules of the work user's settings: the Chrome tools that run code on a page or move a file, and every tool of the client that reads or sends a
 file, runs a command or starts work elsewhere and is not guarded. The rest of the client's tools (agents, tasks,
 questions, skills, the web tools, plan mode, schedules of a prompt) reach no path; their prompts and their agents'
-tool calls meet the hooks. Workflow left the list with PD3: the guard passes the Workbench's own workflows only."""
+tool calls meet the hooks. Workflow left the list with PD3: the guard passes the Workbench's own workflows only.
+`mcp__*` left it on 2026-12-02: a deny rule wins over everything, so Claude in Chrome could not pass under it; the
+pre-tool hook now refuses every connector but Chrome (awb/browserguard.py) and fails closed."""
 ANOTHER_PROJECT = "another project"
 CLIENT_FOLDER = "the client's folder"
 KEY_FOLDER = "a key folder"
@@ -205,7 +211,17 @@ UNKNOWN_PROJECT = "an unknown project"
 FOREIGN_WORKFLOW = "a workflow other than the Workbench's own"
 """The classes of a refused place; a refusal names the class, never the path."""
 _PLACE_CLASSES = (ANOTHER_PROJECT, CLIENT_FOLDER, KEY_FOLDER, SESSION_RECORDS, UNREADABLE,
-                  UNKNOWN_PROJECT, FOREIGN_WORKFLOW)
+                  UNKNOWN_PROJECT, FOREIGN_WORKFLOW) + browserguard.CLASSES
+_LOG_TOOLS = GUARD_TOOLS + ("browser", "connector", "other")
+"""The tool column of guard.log: a guarded tool, a Chrome tool, another connector or other."""
+
+
+def _log_tool(tool) -> str:
+    if browserguard.is_browser(tool):
+        return "browser"
+    if browserguard.is_connector(tool):
+        return "connector"
+    return tool if tool in GUARD_TOOLS else "other"
 KEY_FOLDERS = (".ssh", ".config")
 _PROJECT_DIR_RE = re.compile(r"^(?:tcp|hcs)-")
 _GLOB_CHARS = "*?[{"
@@ -1168,7 +1184,7 @@ def _log_refusal(p: config.Paths, data: dict, tool: str, cls: str, own: Path | N
             sid = "unknown"
         elif not re.fullmatch(r"(?:s-[0-9]{1,12}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})", sid):
             sid = "unknown"
-        tool = tool if tool in GUARD_TOOLS else "other"
+        tool = _log_tool(tool)
         cls = cls if cls in _PLACE_CLASSES else UNKNOWN_PROJECT
         from awb import questions
         code = questions.project_of(own)
@@ -1279,14 +1295,19 @@ def guard(data: dict, p: config.Paths | None = None, home: Path | None = None,
     if not isinstance(data, dict) or not isinstance(data.get("tool_name"), str) or not data["tool_name"]:
         return UNKNOWN_PROJECT
     tool = data.get("tool_name")
-    if tool not in GUARD_TOOLS:
+    connector = browserguard.is_connector(tool)
+    if tool not in GUARD_TOOLS and not connector:
         return None
     try:
+        if connector and not (_sealed() if sealed is None else sealed):
+            return None                 # the plugin on an architect's own machine: his connectors are his
         p = p or config.paths()
         home = home or Path.home()
         own = _own_project(data, p)
         if own is None:
             return UNKNOWN_PROJECT if (_sealed() if sealed is None else sealed) else None
+        if connector:
+            return browserguard.check(data, p)
         cwd_raw = data.get("cwd")
         cwd = Path(cwd_raw) if isinstance(cwd_raw, str) and cwd_raw else own
         tool_input = data.get("tool_input")
@@ -1329,6 +1350,8 @@ def guard(data: dict, p: config.Paths | None = None, home: Path | None = None,
 
 def refusal(cls: str) -> str:
     cls = cls if cls in _PLACE_CLASSES else UNKNOWN_PROJECT
+    if cls in browserguard.CLASSES:
+        return browserguard.refusal(cls)
     if cls == UNKNOWN_PROJECT:
         return ("refused: the project folder of this session cannot be determined, so no tool call runs. Start the "
                 "session in its project folder.")
@@ -1464,6 +1487,8 @@ def build_guard(data: dict, root: Path | None = None, home: Path | None = None, 
     if not isinstance(data, dict) or not isinstance(data.get("tool_name"), str) or not data["tool_name"]:
         return NO_CLONE
     tool = data.get("tool_name")
+    if browserguard.is_connector(tool):
+        return OUTSIDE_BUILD            # the build settings deny every connector; the guard does as well
     if tool not in GUARD_TOOLS:
         return None
     try:
@@ -1529,7 +1554,7 @@ def refusals(p: config.Paths, code: str, day: date | None = None) -> int:
             continue
         stamp, sid, tool, cls, project = cells
         if (not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", stamp)
-                or not _SID_RE.fullmatch(sid) or tool not in (*GUARD_TOOLS, "other")
+                or not _SID_RE.fullmatch(sid) or tool not in _LOG_TOOLS
                 or cls not in _PLACE_CLASSES or project != code):
             continue
         try:

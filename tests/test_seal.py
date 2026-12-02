@@ -320,18 +320,19 @@ def test_the_units_declare_notify_and_reload(unit, command):
     assert "Supervising process N which is not our child" in path.read_text(encoding="utf-8")
 
 
-def test_work_settings_carry_the_hooks_with_precompact_and_deny_every_tool_the_guard_does_not_see():
-    """Replaces test_work_settings_carry_the_hooks_and_deny_every_tool_the_guard_does_not_see (Q-0006,
-    2026-11-20): the work user's settings carry PreCompact as well, the pinned block of a project. Kept from the
-    replaced test: the deny list carries the connectors and every tool of the client that reaches a file, a
-    command or work elsewhere outside the guard."""
+def test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code():
+    """Replaces test_work_settings_carry_the_hooks_with_precompact_and_deny_every_tool_the_guard_does_not_see
+    (Claude in Chrome, 2026-12-02): the deny list starts with the three Chrome tools that run code or move a file
+    in place of mcp__*; the pre-tool hook refuses every other connector. Kept from the replaced test: PreCompact
+    and every tool of the client that reaches a file, a command or work elsewhere outside the guard."""
     data = json.loads(WORK_SETTINGS.read_text(encoding="utf-8"))
     assert set(data) == {"hooks", "permissions"}
     assert data["hooks"] == hooks.client_settings("/usr/local/bin/awb hook")["hooks"]
     assert set(data["hooks"]) == {"UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionStart",
                                   "PreCompact"}
     assert data["permissions"] == {"deny": list(hooks.DENIED_TOOLS)}
-    assert data["permissions"]["deny"][0] == "mcp__*" and "PowerShell" in data["permissions"]["deny"]
+    assert data["permissions"]["deny"][0] == "mcp__claude-in-chrome__javascript_tool"
+    assert "mcp__*" not in data["permissions"]["deny"] and "PowerShell" in data["permissions"]["deny"]
 
 
 def test_work_claude_md_is_short_clean_and_complete(tmp_path):

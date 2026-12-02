@@ -212,6 +212,17 @@ def de_words() -> dict:
         return {"present": False, "words": 0, "built": None}
 
 
+def browser() -> dict:
+    """Whether the owner named the browser of project sessions (`browser_device` of the host file,
+    awb/browserguard.py); never the id itself."""
+    try:
+        from awb import browserguard
+
+        return {"set": browserguard.device() is not None}
+    except Exception:
+        return {"set": False}
+
+
 def wipe_learn(p: config.Paths) -> dict:
     """The learning loop of the wipe (awb/wipelearn.py): learned, waiting for review and refused words, counts only."""
     try:
@@ -377,7 +388,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "decisions_built": built, "dev_asks": asks, "desk_asks": _desk_asks(p, REUSE, lists_built), "queue": queue,
             "lists_built": lists_built,
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
-            "de_words": de_words(), "wipe_learn": wipe_learn(p), "imports": imports(p), **_extras(p, REUSE, lists_built),
+            "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p)}
 
 

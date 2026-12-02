@@ -214,11 +214,19 @@ BEFORE_PD3 = ("mcp__*", "PowerShell", "LSP", "NotebookRead", "Artifact", "Artifa
               "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool")
 
 
-def test_the_generated_settings_allow_workflow_and_still_deny_what_they_denied():
+CHROME_DENIED = ["mcp__claude-in-chrome__javascript_tool", "mcp__claude-in-chrome__file_upload",
+                 "mcp__claude-in-chrome__upload_image"]
+
+
+def test_the_generated_settings_allow_workflow_and_chrome_and_still_deny_the_rest():
+    """Replaces test_the_generated_settings_allow_workflow_and_still_deny_what_they_denied (Claude in Chrome,
+    2026-12-02): the work user's deny list holds the three Chrome tools that run code or move a file in place of
+    mcp__*, and the pre-tool matcher takes every connector tool, so the guard refuses every connector but Chrome.
+    Kept: Workflow allowed, every other tool denied as before, the build settings deny all of BEFORE_PD3."""
     work = json.loads((ROOT / "seal" / "work-claude" / "settings.json").read_text(encoding="utf-8"))
     deny = work["permissions"]["deny"]
-    assert "Workflow" not in deny
-    assert deny == [t for t in BEFORE_PD3 if t != "Workflow"]
+    assert "Workflow" not in deny and "mcp__*" not in deny
+    assert deny == CHROME_DENIED + [t for t in BEFORE_PD3 if t not in ("Workflow", "mcp__*")]
     for name in ("seal/work-claude/settings.json", "seal/work-claude/managed-settings.json",
                  "plugin/hooks/hooks.json", "seal/build-claude/settings.json"):
         data = json.loads((ROOT / name).read_text(encoding="utf-8"))
@@ -226,6 +234,8 @@ def test_the_generated_settings_allow_workflow_and_still_deny_what_they_denied()
                    if any(h["command"].endswith("hook pre-tool") for h in e["hooks"])]
         assert len(guarded) == 1 and re.fullmatch(guarded[0], "Workflow"), name
         assert re.fullmatch(guarded[0], "Bash") and re.fullmatch(guarded[0], "Read"), name
+        assert re.fullmatch(guarded[0], "mcp__claude-in-chrome__navigate"), name
+        assert re.fullmatch(guarded[0], "mcp__another-server__tool"), name
     build = json.loads((ROOT / "seal" / "build-claude" / "settings.json").read_text(encoding="utf-8"))
     assert set(BEFORE_PD3) <= set(build["permissions"]["deny"])
     managed = json.loads((ROOT / "seal" / "work-claude" / "managed-settings.json").read_text(encoding="utf-8"))

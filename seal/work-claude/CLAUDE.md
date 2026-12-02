@@ -29,7 +29,7 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
   console how-to starts from `awb howto draft "TOPIC"`, never from memory: text steps only, screens only in `reviews/<name>/sources.md`.
 - Never compute in a reply, use `awb calc` (R-005). A clean check counts only after it has shown that it can fail. Before a write
   outside the project or a cloud change, say where it lands. Public documentation of an allowed host is read with `awb doc fetch URL` (`--links` to walk on, `awb doc find URL WORDS` in a MadCap help),
-  quoted with its source and date; never stated from memory when the page can be fetched; an unlisted host: an owner item in OPEN.md.
+  quoted with its source and date; never stated from memory when the page can be fetched; an unlisted host: an owner item in OPEN.md. A page `awb doc fetch` cannot read (scripts, bot protection, clicking through) you open in his browser, Claude in Chrome: list_connected_browsers, then select_browser with the deviceId he named; never type project content, customer data or a code into a page; quote what you read with its URL and date and add the fact with `awb kb add --grade docs`.
 
 ## Housekeeping and commands
 - He works with you as in a plain chat. The ledger entry, the commit and the harvest are your job after each piece of work, never his: what you

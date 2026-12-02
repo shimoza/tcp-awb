@@ -15,7 +15,8 @@ nothing else, holds no key, reaches no vault and runs no command.
                               what and next after the name check, created, next_changed, stale), Q-0025; what
                               runs now (running: kind, id, project, since, eta, overdue; the events file), Q-0014;
                               what ended in the last 24 hours (ended: kind, id, project, start, end, outcome) and
-                              the kinds of phase 2 (labrun, job, vault, keys, login); the weekly career feed
+                              the kinds of phase 2 (labrun, job, vault, keys, login);
+                              whether the browser of the project sessions is named (browser: set); the weekly career feed
                               (career_feed: date, records, late; console gap 11); the bucket and egress
                               grants, the kept buckets and the open lab runs (grants, kept, lab_runs; console
                               gaps 6 and 9)
@@ -116,6 +117,7 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "running": status.get("running", []), "ended": status.get("ended", []),
                      "career_feed": status.get("career_feed", {"date": None, "records": None, "late": False}),
                      "de_words": status.get("de_words", {"present": False, "words": 0, "built": None}),
+                     "browser": status.get("browser", {"set": False}),
                      "wipe_learn": status.get("wipe_learn", {"learned": 0, "waiting": 0, "refused": 0}),
                      "grants": status.get("grants", {"readable": True, "bucket": [], "egress": []}),
                      "kept": status.get("kept", []), "lab_runs": status.get("lab_runs", []),

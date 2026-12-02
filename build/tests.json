@@ -2503,7 +2503,7 @@
    "id": "TG-13",
    "phase": "T-guard",
    "name": "client settings guard every file and shell tool and Workflow (PD3) and run compact at PreCompact (Q-0006), the work user denies every tool the guard does not see; the tests of the old deny list and of the settings without PreCompact replaced",
-   "run": ".venv/bin/pytest tests/test_guard.py::test_client_settings_guard_the_workflow_tool_and_run_the_pinned_block_at_compaction",
+   "run": ".venv/bin/pytest tests/test_guard.py::test_client_settings_guard_the_connectors_and_deny_the_chrome_tools_that_run_code",
    "status": "passing"
   },
   {
@@ -10777,7 +10777,7 @@
    "id": "pd23-13",
    "phase": "pd23",
    "name": "the generated settings allow workflow and still deny what they denied",
-   "run": ".venv/bin/pytest tests/test_pd23_guard.py::test_the_generated_settings_allow_workflow_and_still_deny_what_they_denied",
+   "run": ".venv/bin/pytest tests/test_pd23_guard.py::test_the_generated_settings_allow_workflow_and_chrome_and_still_deny_the_rest",
    "status": "passing"
   },
   {
@@ -33697,8 +33697,134 @@
    "name": "before the date nothing changes (owner's word 2026-12-02, WAF Classic)",
    "run": ".venv/bin/pytest tests/test_dataset_bookable_note.py -k test_before_the_date_nothing_changes",
    "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-1",
+   "phase": "ask",
+   "name": "every connector but chrome is refused on a sealed host and passes on an architects own (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_every_connector_but_chrome_is_refused_on_a_sealed_host_and_passes_on_an_architects_own",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-2",
+   "phase": "ask",
+   "name": "the tools that run code or move a file are refused always (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_the_tools_that_run_code_or_move_a_file_are_refused_always",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-3",
+   "phase": "ask",
+   "name": "the deny list of the work user holds the three tools (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_the_deny_list_of_the_work_user_holds_the_three_tools",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-4",
+   "phase": "ask",
+   "name": "the build guard refuses every connector (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_the_build_guard_refuses_every_connector",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-5",
+   "phase": "ask",
+   "name": "with no browser named every chrome tool is refused with the owner line (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_with_no_browser_named_every_chrome_tool_is_refused_with_the_owner_line",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-6",
+   "phase": "ask",
+   "name": "a device of the wrong shape counts as none (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_a_device_of_the_wrong_shape_counts_as_none",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-7",
+   "phase": "ask",
+   "name": "only the named browser is selected and only for its session (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_only_the_named_browser_is_selected_and_only_for_its_session",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-8",
+   "phase": "ask",
+   "name": "the pages of the deny list and private addresses are refused (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_the_pages_of_the_deny_list_and_private_addresses_are_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-9",
+   "phase": "ask",
+   "name": "public pages pass (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_public_pages_pass",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-10",
+   "phase": "ask",
+   "name": "the deny file says why and parses (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_the_deny_file_says_why_and_parses",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-11",
+   "phase": "ask",
+   "name": "a planted name code or home path in a text for a page is refused (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_a_planted_name_code_or_home_path_in_a_text_for_a_page_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-12",
+   "phase": "ask",
+   "name": "a clean text passes and a click types nothing (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_a_clean_text_passes_and_a_click_types_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-13",
+   "phase": "ask",
+   "name": "a text the name check cannot read is refused (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_a_text_the_name_check_cannot_read_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-14",
+   "phase": "ask",
+   "name": "a batch is checked item by item (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_a_batch_is_checked_item_by_item",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-15",
+   "phase": "ask",
+   "name": "the hook refuses with exit 2 one line and a log row (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_the_hook_refuses_with_exit_2_one_line_and_a_log_row",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-16",
+   "phase": "ask",
+   "name": "an internal error of the browser check refuses (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_an_internal_error_of_the_browser_check_refuses",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-17",
+   "phase": "ask",
+   "name": "the owner console says whether a browser is named (tcp-6edq asks 2026-12-02-3 and -4)",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py -k test_the_owner_console_says_whether_a_browser_is_named",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-1202-18",
+   "phase": "ask",
+   "name": "the work settings carry the hooks and deny the chrome tools that run code (successor, 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code",
+   "status": "passing"
   }
  ],
- "total_tests": 4814,
+ "total_tests": 4832,
  "checked": "2026-11-22"
 }

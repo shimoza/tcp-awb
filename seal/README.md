@@ -38,10 +38,15 @@ The seal keeps the register of names away from every working session. It uses tw
 - The package holds (T9 step 4, RT-26): `apt-mark hold cloudflared terraform`, so the routine upgrade leaves the
   tunnel and Terraform alone; an upgrade is a deliberate step (`apt-mark unhold`, upgrade, `apt-mark hold`).
 - `work-claude/settings.json`: the client settings of the work user: the six Workbench hooks (`/usr/local/bin/awb hook
-  NAME`) and deny rules for every connector tool (`mcp__*`) and for every tool of the client that reads or sends a file,
-  runs a command or starts work elsewhere and that the tool guard does not see (`DENIED_TOOLS` of `awb/toolguard.py`:
-  PowerShell, LSP, the artifact and worktree tools, RemoteTrigger, SendUserFile, the MCP resource tools).
-  Connectors of the account would hand raw customer text to a session. Workflow is not denied: the tool guard takes
+  NAME`) and deny rules for the three Chrome tools that run code on a page or move a file (`javascript_tool`,
+  `file_upload`, `upload_image`) and for every tool of the client that reads or sends a file, runs a command or
+  starts work elsewhere and that the tool guard does not see (`DENIED_TOOLS` of `awb/toolguard.py`: PowerShell, LSP,
+  the artifact and worktree tools, RemoteTrigger, SendUserFile, the MCP resource tools). Connectors of the account
+  would hand raw customer text to a session: the pre-tool matcher takes every connector tool (`mcp__.*`) and the
+  guard refuses all of them but Claude in Chrome (`awb/browserguard.py`, since 2026-12-02; a deny rule `mcp__*`
+  would win over every allow, so it is gone). Chrome passes only in the browser `browser_device` of the host file
+  names, once the session selected it, never on a page of `rules/browser-deny-hosts.txt` and never with a typed
+  text or web address that carries a name, a code, a secret or a home path. Workflow is not denied: the tool guard takes
   it and passes only the Workbench's own `workflows/review.js`, `workflows/request-check.js` and
   `workflows/final-check.js` by their scriptPath.
 - `work-claude/CLAUDE.md`: the instructions of the work user, at most 60 lines.
@@ -345,7 +350,8 @@ bash, coreutils, util-linux (`runuser`, `mount`, `mountpoint`, `fallocate`, `los
   configuration folder leaves the work user's settings behind (the managed hooks still run).
 - The commit gate of a project is a session-owned control: `--no-verify` or another `core.hooksPath` skip it.
   It holds nothing against a hostile session; push stays off, so a committed name stays on the host.
-- The deny rule `mcp__*` bounds what a session takes in through connectors, not what it sends out. What it sends out
+- The connector guard bounds what a session takes in through connectors and what it types into a page, not what a
+  page it reads sends on (a link it follows carries no project text, but the page sees the owner's browser). What it sends out
   is bounded by the egress filter, and only in the mode enforce: until then every connection passes and is counted.
   Even then the allowed hosts stay ways out (an upload to the model API under another account's key, the telemetry
   intake) and so does DNS through the host's resolver; `egress/ALLOW.md` lists the limits. A session holds sanitised

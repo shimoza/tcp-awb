@@ -37,7 +37,9 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        (PD2). On a sealed host a Workflow call passes only for the Workbench's own
                                        workflows/review.js, request-check.js and final-check.js by their
                                        scriptPath (PD3, FX). The work user's settings deny the tools of
-                                       DENIED_TOOLS
+                                       DENIED_TOOLS. On a sealed host every connector tool (mcp__) comes here
+                                       too: Claude in Chrome passes under awb/browserguard.py, every other
+                                       connector is refused
     post-write      PostToolUse        a file written inside a project (SCOPE.md in its folder or above) is
                                        checked for a bidi override, the size and (under a deliverables folder at
                                        any depth) the blocking tells of the writing check, class and line only;

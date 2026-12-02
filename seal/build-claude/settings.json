@@ -20,7 +20,7 @@
         ]
       },
       {
-        "matcher": "Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash|Monitor|Workflow",
+        "matcher": "Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash|Monitor|Workflow|mcp__.*",
         "hooks": [
           {
             "type": "command",
@@ -44,6 +44,9 @@
   "permissions": {
     "deny": [
       "mcp__*",
+      "mcp__claude-in-chrome__javascript_tool",
+      "mcp__claude-in-chrome__file_upload",
+      "mcp__claude-in-chrome__upload_image",
       "WebFetch",
       "WebSearch",
       "PowerShell",

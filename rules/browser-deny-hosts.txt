@@ -1,0 +1,38 @@
+# Hosts the browser of a project session never opens (awb/browserguard.py). One host per line, or host/path for a
+# part of a host; a host covers its subdomains. A session reads public pages; it never acts in a console, never
+# signs in and never sees mail, accounts or the Workbench's own pages. The domain of the owner console comes from
+# the host file (owner_host), not from this list.
+
+# T Cloud Public (TCP) consoles and sign-in: a session changes no cloud resource in a browser and never sees a
+# tenant through the owner's sign-in
+console.otc.t-systems.com
+console-intl.otc.t-systems.com
+auth.otc.t-systems.com
+iam.otc.t-systems.com
+account.otc.t-systems.com
+
+# Claude and the Anthropic console: the owner's account, its chats and keys
+claude.ai
+claude.com
+console.anthropic.com
+platform.claude.com
+
+# mail and account pages: the owner's mail, sign-ins and recovery settings
+accounts.google.com
+myaccount.google.com
+mail.google.com
+outlook.live.com
+outlook.office.com
+outlook.office365.com
+login.live.com
+login.microsoftonline.com
+account.microsoft.com
+
+# code hosting settings: keys, tokens and access of the owner's account
+github.com/settings
+gitlab.com/-/profile
+
+# password managers and DNS: the owner's secrets and the Workbench's domain records
+vault.bitwarden.com
+vault.bitwarden.eu
+dash.cloudflare.com

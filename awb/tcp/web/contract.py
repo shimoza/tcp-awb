@@ -1187,6 +1187,7 @@ def _schemas() -> dict:
                                               "most 200; empty for a status file without it."),
             "career_feed": ref("OwnerCareerFeed"),
             "de_words": ref("OwnerDeWords"),
+            "browser": ref("OwnerBrowser"),
             "wipe_learn": ref("OwnerWipeLearn"),
             "grants": ref("OwnerGrants"),
             "kept": array(ref("OwnerKept"), "The buckets awb lab run end --keep left, by project and bucket, at "
@@ -1252,6 +1253,12 @@ def _schemas() -> dict:
             "built": string("The day it was built; null when absent.", nullable=True),
         }, description="The local German word list of the wipe (D-W1); absent and 0 words for a status file "
                        "without it."),
+        "OwnerBrowser": obj({
+            "set": boolean("true when the host file names the browser project sessions may use (browser_device, "
+                           "the deviceId of a Chrome profile with Claude in Chrome); false: every Chrome tool of a "
+                           "project session is refused."),
+        }, description="The browser of the project sessions (awb/browserguard.py); never the id itself, false for "
+                       "a status file without it."),
         "OwnerWipeLearn": obj({
             "learned": integer("Words the wipe tokenised and learned as harmless after the calibration pack let them "
                                "through: kept as written from the next import on."),
@@ -2206,6 +2213,7 @@ def _owner_paths() -> dict:
                 "dev_asks": OWNER_ASKS, "desk_asks": OWNER_DESK_ASKS, "queue": OWNER_QUEUE,
                 "career_feed": {"date": "2026-11-20", "records": 41, "late": False},
                 "de_words": {"present": True, "words": 268208, "built": "2026-11-29"},
+                "browser": {"set": True},
                 "wipe_learn": {"learned": 12, "waiting": 3, "refused": 1},
                 "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
                 "winlab_sent": OWNER_WINLAB_SENT, "migration": OWNER_MIGRATION},
