@@ -20,6 +20,11 @@ _RECHECK = re.compile(r"^recheck: .*?\b([0-9]{1,5}) for the owner\b")
 _HOSTS = re.compile(r"^[0-9]+ hosts? added on the host, not in the repository$")
 _WIPE = re.compile(r"^wipe: not measured yet$")
 _DELIVERABLES = re.compile(r"^(?:- )?Deliverables: .*\b[0-9]+ (?:missing|unreadable)\b")
+_HOST = re.compile(r"^host: ")
+_HOST_UNIT = re.compile(r"\b(awb-[a-z0-9-]{1,60}(?:\.timer)?) \((?:[a-z-]{1,20}) since ")
+_HOST_SEAL = re.compile(r"\bonly the full seal repairs: ")
+_HOST_DEPLOY = re.compile(r"\bthe next deploy repairs: ")
+_HOST_ACCESS = re.compile(r"\bone side wrote and the other cannot read: ")
 _RED_CHECK = re.compile(r"\bcheck (C-[0-9]{3,4}) red\b")
 _IMPORTS = re.compile(r"^imports: [0-9]+ file\(s\) failed, originals in the vault: ")
 _IMPORT = re.compile(r"\b(tcp-[a-z0-9]{4}) ([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6})\b")
@@ -40,6 +45,16 @@ def of(line: str) -> list[tuple[str, str]]:
         return [(DEVELOPMENT, "awb doc hosts lists them; they go into rules/allow-domains.txt with the next commit")]
     if _WIPE.match(line):
         return [(DEVELOPMENT, "awb refresh --part wipe")]
+    if _HOST.match(line):
+        steps = [(DEVELOPMENT, "journalctl -u %s -n 50" % unit) for unit in dict.fromkeys(_HOST_UNIT.findall(line))]
+        if _HOST_DEPLOY.search(line):
+            steps.append((DEVELOPMENT, "sudo awb deploy"))
+        if _HOST_SEAL.search(line):
+            steps.append((OWNER, "sudo seal/setup.sh in the repository, then sudo seal/verify.sh"))
+        if _HOST_ACCESS.search(line):
+            steps.append((DEVELOPMENT, "chgrp and chmod g+rX of the places named, as the owner; then the fix of what "
+                                       "wrote them"))
+        return steps or [(DEVELOPMENT, "sudo awb host watch")]
     if _DELIVERABLES.match(line):
         return [(PROJECT, "awb review status")]
     if _IMPORTS.match(line):

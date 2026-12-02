@@ -26239,8 +26239,8 @@
   {
    "id": "RFH-037",
    "phase": "RFH",
-   "name": "refresh hardening: report is private and atomically replaced",
-   "run": ".venv/bin/pytest tests/test_refresh.py::test_hardening_report_is_private_and_atomically_replaced",
+   "name": "refresh hardening: report is private and atomically replaced (successor 2026-12-02: closed to others, readable by the group of the shared side)",
+   "run": ".venv/bin/pytest tests/test_refresh.py::test_hardening_report_is_closed_to_others_open_to_the_group_and_atomically_replaced",
    "status": "passing"
   },
   {
@@ -26414,8 +26414,8 @@
   {
    "id": "RFH-064",
    "phase": "RFH",
-   "name": "refresh hardening: wipe publication is atomic and private",
-   "run": ".venv/bin/pytest tests/test_refresh.py::test_hardening_wipe_publication_is_atomic_and_private",
+   "name": "refresh hardening: wipe publication is atomic and private (successor 2026-12-02: closed to others, readable by the group of the shared side)",
+   "run": ".venv/bin/pytest tests/test_refresh.py::test_hardening_wipe_publication_is_atomic_and_readable_by_the_group",
    "status": "passing"
   },
   {
@@ -26463,8 +26463,8 @@
   {
    "id": "RFH-071",
    "phase": "RFH",
-   "name": "refresh hardening: price snapshot publication preserves prior output",
-   "run": ".venv/bin/pytest tests/test_refresh.py::test_hardening_price_snapshot_publication_preserves_prior_output",
+   "name": "refresh hardening: price snapshot publication preserves prior output (successor 2026-12-02: closed to others, readable by the group of the shared side)",
+   "run": ".venv/bin/pytest tests/test_refresh.py::test_hardening_price_snapshot_publication_is_readable_by_the_group_and_preserves_prior_output",
    "status": "passing"
   },
   {
@@ -34180,8 +34180,148 @@
    "name": "no text gives the desk or a session a command the code refuses there; a session text names an owner command as his step (docs class 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_texts_match_code.py::test_who_runs_a_command_matches_its_refusal",
    "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-01",
+   "phase": "ask",
+   "name": "the real plan of the seal is read file by file (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_real_plan_of_the_seal_is_read_file_by_file",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-02",
+   "phase": "ask",
+   "name": "a file of the seal that differs is found with who repairs it (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_file_of_the_seal_that_differs_is_found_with_who_repairs_it",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-03",
+   "phase": "ask",
+   "name": "a copied file, an appended line and an account of the plan are compared (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_copied_file_an_appended_line_and_an_account_of_the_plan_are_compared",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-04",
+   "phase": "ask",
+   "name": "every step of the seal is in the update or named as seal only (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_every_step_of_the_seal_is_in_the_update_or_named_as_seal_only",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-05",
+   "phase": "ask",
+   "name": "a unit whose last run failed and a timer that would not fire are rows (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_unit_whose_last_run_failed_and_a_timer_that_would_not_fire_are_rows",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-06",
+   "phase": "ask",
+   "name": "a failed unit that is starting again stays until a run succeeds (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_failed_unit_that_is_starting_again_stays_until_a_run_succeeds",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-07",
+   "phase": "ask",
+   "name": "the state carries names, paths, words and times only (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_state_carries_names_paths_words_and_times_only",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-08",
+   "phase": "ask",
+   "name": "a drift row counts from its second check and keeps its first time (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_drift_row_counts_from_its_second_check_and_keeps_its_first_time",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-09",
+   "phase": "ask",
+   "name": "a check that stopped running is a finding of its own (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_check_that_stopped_running_is_a_finding_of_its_own",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-10",
+   "phase": "ask",
+   "name": "the board names the units and files with whose step it is (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_board_names_the_units_and_files_with_whose_step_it_is",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-11",
+   "phase": "ask",
+   "name": "the owner list carries the host item (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_owner_list_carries_the_host_item",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-12",
+   "phase": "ask",
+   "name": "the owner console shows the host check and a status that stopped (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_owner_console_shows_the_host_check_and_a_status_that_stopped",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-13",
+   "phase": "ask",
+   "name": "the import of the last redo carries its token totals in a valid status (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_import_of_the_last_redo_carries_its_token_totals_in_a_valid_status",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-14",
+   "phase": "ask",
+   "name": "an optional field of a refused shape is left out and the rest is written (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_an_optional_field_of_a_refused_shape_is_left_out_and_the_rest_is_written",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-15",
+   "phase": "ask",
+   "name": "a billed pull that fails reaches the owner list (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_billed_pull_that_fails_reaches_the_owner_list",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-16",
+   "phase": "ask",
+   "name": "a pull that fails once is no item and one that keeps failing is (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_pull_that_fails_once_is_no_item_and_one_that_keeps_failing_is",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-17",
+   "phase": "ask",
+   "name": "what the owner wrote and the work user cannot read is counted per area (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_what_the_owner_wrote_and_the_work_user_cannot_read_is_counted_per_area",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-18",
+   "phase": "ask",
+   "name": "the refresh writes what the group of the shared side can read (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_the_refresh_writes_what_the_group_of_the_shared_side_can_read",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-19",
+   "phase": "ask",
+   "name": "a rewrite of the host file keeps every key it does not name (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_a_rewrite_of_the_host_file_keeps_every_key_it_does_not_name",
+   "status": "passing"
+  },
+  {
+   "id": "DRIFT-1202-20",
+   "phase": "ask",
+   "name": "every host file key the code reads survives a rewrite (drift audit 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_host_watch.py -k test_every_host_file_key_the_code_reads_survives_a_rewrite",
+   "status": "passing"
   }
  ],
- "total_tests": 4883,
+ "total_tests": 4903,
  "checked": "2026-11-22"
 }

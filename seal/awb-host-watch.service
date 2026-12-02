@@ -1,0 +1,30 @@
+# The regular check of the host against the live release (awb/hostwatch.py): every file the seal writes compared
+# with the plan of seal/setup.sh --dry-run, and every awb unit whose last run failed. Root, because the files of
+# the seal are root's (sudoers, the keys of the work user); it reads and writes nothing but its own state folder.
+# The state is unit names, fixed paths, words and times (mode 644): the owner console, awb board show and the
+# owner's list read it. A deploy never restarts it: the timer runs the new code at its next run.
+[Unit]
+Description=Architect Workbench: the installed host against the live release, and the awb units that failed
+
+[Service]
+Type=oneshot
+Environment=AWB_CONF=/etc/awb/paths.conf
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/local/bin/awb host watch --write
+StateDirectory=awb-host-watch
+StateDirectoryMode=0755
+UMask=0022
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+LimitCORE=0
+TimeoutStartSec=300

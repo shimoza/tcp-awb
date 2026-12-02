@@ -106,6 +106,10 @@ def stale(written: str | None, now: float) -> bool:
     return now - t > STALE
 
 
+HOST_OFF = {"state": "off", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
+"""`host` of a status file without it: no regular check of the host is known."""
+
+
 def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
     if status is None:
         return 503, {"error": UNAVAILABLE}
@@ -126,7 +130,7 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "winlab_sent": status.get("winlab_sent", {"readable": True, "rows": [], "refused": [],
                                                            "rules": []}),
                      "migration": status.get("migration", {"readable": True, "kit": [], "targets": []}),
-                     **meta}
+                     "host": status.get("host", HOST_OFF), **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/ui-runs":

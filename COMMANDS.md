@@ -1595,6 +1595,11 @@ copy pictures into input/FILEID-img/ of the project after a look
 
 run the checks that need no root for the current user, PASS or FAIL per line
 
+### `awb host watch [--write]`
+
+as root: the files of the seal against the live release, the awb units whose last run failed and what one side wrote and the other cannot read
+- `--write`: write the state the console and the board read
+
 ### `awb egress [--ask-mode count|enforce]`
 
 the egress filter of the work user and the Ask uid: status; sudo awb egress load|enforce|count|--ask-mode; awb egress allow|revoke (the owner: one host for a limited time)
@@ -2374,7 +2379,7 @@ step 1: the isolated network of the tenant, reads only
 - `--vpc VPC`
 - `--subnet SUBNET`
 
-### `awb lab migrate-veeam run --vm VM --backup BUCKET/PREFIX --password SECRET --flavor FLAVOR [--boot BOOT] --kit BUCKET --helper-script FILE --helper-image ID [--target-image ID] [--analysis-only] [--helper-flavor HELPER_FLAVOR] [--az AZ] [--tenant TENANT] [--project PROJECT] [--vpc VPC] [--subnet SUBNET] [--phase1-minutes PHASE1_MINUTES] [--phase2-minutes PHASE2_MINUTES] [--no-boot-trim] [--egress-owner-word TEXT] [--egress-minutes EGRESS_MINUTES]`
+### `awb lab migrate-veeam run --vm VM --backup BUCKET/PREFIX --password SECRET --flavor FLAVOR [--boot BOOT] --kit BUCKET --helper-script FILE --helper-image ID [--target-image ID] [--analysis-only] [--helper-flavor HELPER_FLAVOR] [--az AZ] [--tenant TENANT] [--project PROJECT] [--vpc VPC] [--subnet SUBNET] [--phase1-minutes PHASE1_MINUTES] [--phase2-minutes PHASE2_MINUTES] [--no-boot-trim] [--egress-owner-word TEXT] [--egress-minutes EGRESS_MINUTES] [--helper-disk-gb HELPER_DISK_GB] [--helper-disk-type HELPER_DISK_TYPE] [--target-disk-type TARGET_DISK_TYPE]`
 
 steps 1 to 14 of one VM in one lab run on a customer tenant in write mode
 - `--vm VM`
@@ -2398,6 +2403,9 @@ steps 1 to 14 of one VM in one lab run on a customer tenant in write mode
 - `--no-boot-trim`: send the helper script alone, without BOOT_TRIM
 - `--egress-owner-word TEXT`: the owner's words that open TCP 80, 443 and UDP 123 to 0.0.0.0/0 for the helper's boot commands in this run only (a package the image lacks); quote him exactly
 - `--egress-minutes EGRESS_MINUTES`: the egress window, 1 to 60 minutes
+- `--helper-disk-gb HELPER_DISK_GB`: the data volume of the helper: the backup files and the restored disks must fit (10 to 32768)
+- `--helper-disk-type HELPER_DISK_TYPE`: the type of that volume; GPSSD or SSD move a large backup faster than SAS
+- `--target-disk-type TARGET_DISK_TYPE`: the type of the system and data volumes of the target (they are kept)
 
 ### `awb cost billed [--tenant TENANT] [--month MONTH] [--project PROJECT] [--resource RESOURCE] [--date DATE] [--from START] [--to END] [--json] [--hourly]`
 

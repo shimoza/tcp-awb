@@ -956,6 +956,58 @@ def decide(items: list[Item], view: str = "decisions", code: str | None = None) 
     return out
 
 
+BILLED_PULL_HOURS = 3     # a pull that fails for less (one timeout of the dashboard) is no item; a refused token is at once
+
+
+def billed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[Item]:
+    """A tenant whose billed pull fails (awb/tcp/billed.py note_pull, the owner's hourly cron job): a refused
+    dashboard token at once, any other failure after BILLED_PULL_HOURS. The token is his to renew."""
+    from awb.tcp import tenants
+
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    out = []
+    try:
+        folders = sorted(f for f in tenants.root(p).iterdir() if tenants._ALIAS_RE.fullmatch(f.name))
+    except (OSError, AttributeError, TypeError):
+        return []
+    for f in folders:
+        try:
+            state = json.loads(_read_text(f / "pull-state.json", 4096))
+            if not isinstance(state, dict) or state.get("state") != "failed":
+                continue
+            since = datetime.datetime.strptime(state["since"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=datetime.timezone.utc)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        day = since.strftime("%Y-%m-%d")
+        if state.get("word") == "token":
+            out.append(Item("billed", "the dashboard token of %s is refused since %s, no billed cost is pulled: "
+                            "make a new token" % (f.name, day), WHERE_TERMINAL, source="billed token %s" % f.name))
+        elif now - since > datetime.timedelta(hours=BILLED_PULL_HOURS):
+            out.append(Item("billed", "the dashboard pull of %s fails since %s" % (f.name, day), "",
+                            kind="dev", source="billed pull %s" % f.name))
+    return out
+
+
+def host_items(path: Path | None = None, now: datetime.datetime | None = None) -> list[Item]:
+    """What the regular host check found (awb/hostwatch.py) as one item: awb units whose last run failed and files
+    of the seal that differ from the live release; nothing when the check is clean or this host has none. The key of
+    its wait history names the units and the files, not the times."""
+    from awb import hostwatch
+
+    try:
+        view = hostwatch.read(path, now)
+        text = hostwatch.line(view)
+    except Exception:
+        return []
+    if not text:
+        return []
+    key = "host %s %s %s %s" % (view["state"], " ".join(u["unit"] for u in view["units"]),
+                                " ".join(d["path"] for d in view["drift"]),
+                                " ".join(a["area"] for a in view["access"]))
+    return [Item("host", text[len("host: "):], "", source=key)]
+
+
 def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path | None = None,
             view: str = "decisions", code: str | None = None, record: bool = False,
             now: datetime.datetime | None = None) -> tuple[list[Item], int]:
@@ -972,6 +1024,8 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
     items += [Item(n["project"], "held note %s after %s" % (n["file"], n["after"]), "", kind="dev")
               for n in projects.held_notes(p) if n["after"] not in commits]
     items += build_items(runs)
+    items += host_items()
+    items += billed_items(p)
     items += dataset_items()
     items += refresh_items()
     items += report_items()
