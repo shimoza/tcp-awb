@@ -6,6 +6,7 @@ hear of the copies at their next prompt (awb/rulesync.py). Every name is an inve
 """
 from __future__ import annotations
 
+import itertools
 import re
 from pathlib import Path
 
@@ -42,11 +43,16 @@ def lab(home, register_path, monkeypatch):
     return projects.spawn(home, "lab", GOAL, None, register_path)
 
 
+_SERIAL = itertools.count(1)
+
+
 def _files(folder: Path, n: int = 2) -> list[Path]:
+    """`n` files of different content: since 2026-12-02 two files of the same content are one import
+    (awb/importdupes.py), so each file carries its own serial line."""
     out = []
     for i in range(n):
         f = folder / ("note-%s-%d.txt" % (LAST.lower(), i))
-        f.write_text(TEXT, encoding="utf-8")
+        f.write_text(TEXT + "Notiz %d.\n" % next(_SERIAL), encoding="utf-8")
         out.append(f)
     return out
 

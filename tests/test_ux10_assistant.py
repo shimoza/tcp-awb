@@ -77,8 +77,9 @@ def _copies(home, customer: str) -> list[Path]:
 def _folder(tmp_path: Path) -> Path:
     d = tmp_path / "export"
     (d / "sub").mkdir(parents=True)
-    (d / "a.md").write_text(TEXT, encoding="utf-8")
-    (d / "sub" / "b.md").write_text(TEXT, encoding="utf-8")
+    # two files of different content, and both other than one.md: the same content is one import (importdupes)
+    (d / "a.md").write_text(TEXT + "Teil a.\n", encoding="utf-8")
+    (d / "sub" / "b.md").write_text(TEXT + "Teil b.\n", encoding="utf-8")
     return d
 
 

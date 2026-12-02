@@ -31,6 +31,13 @@ status, the board and the console name it (awb/importfail.py). The same file fou
 vault under its file id; a file of in/ that imported before is counted in one line, never skipped without a word.
 The vault inbox is taken only for the files that did not come from in/ of another project.
 
+A file is known by its content (sha256), never its name, across every import of the project (awb/importdupes.py):
+a file whose import gave a copy is not imported again and gets no new file id, it leaves the vault inbox and in/
+with one line "already in the project as F-XXXX (import STAMP)"; a file whose import failed runs again under its
+file id; two files of the same content in one upload are imported once and the other is named as its duplicate. A
+FILE of the command line is only left out, never deleted. A redo prints one line per file with its file id and
+state and names another import only for a file that is really missing (no copy).
+
 The report workbook of his laptop (a workbook with both sheets Names and Projects, awb/reportbook.py and
 rules/report-workbook.txt) is held: nothing of it is imported, it stays where it is (in/ of the bucket, the vault
 inbox or the path given), the run says `file N of M held: the report workbook never leaves the laptop` and he gets
@@ -183,11 +190,14 @@ def _bucket_lines(code: str, pulled: dict) -> None:
 
 def retry_failed(p: config.Paths, code: str, cust: str, fids: list[str], *, auto: bool = False,
                  project_dir: Path | None = None) -> int:
-    """The failed files whose object was put into in/ again: each import they belong to is redone for these file
-    ids alone, from the originals in the vault. A file id that is no open failure any more is left."""
-    from awb import importfail
+    """The failed files whose object (or content, awb/importdupes.py) was put into in/ again: each import they belong
+    to is redone for these file ids alone, from the originals in the vault. A file id whose newest row of the intake
+    log is no failure is left; the age of the failure does not count."""
+    from awb import importdupes
 
-    rows = [r for r in importfail.open_failures(p, cust, code) if r["file"] in set(fids)]
+    wanted = set(fids)
+    rows = [r for fid, r in importdupes.newest_rows(p, cust).items()
+            if fid in wanted and importdupes.failed(r) and r["project"] in (code, "-")]
     out = EXIT_OK
     for stamp in sorted({r["stamp"] for r in rows}):
         only = {r["file"] for r in rows if r["stamp"] == stamp}
@@ -350,6 +360,7 @@ def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None =
         if not got:
             raise ImportRefused("an import of %s is running (awb import --auto or another terminal): try again when "
                                 "it ends" % code)
+        DUPLICATES.clear()
         if retry is not None:
             LAST_FAILED.clear()
             return retry_failed(p, code, cust, retry, auto=auto, project_dir=Path(project.path))
@@ -435,7 +446,6 @@ def keep_before(p: config.Paths, cust: str, project_dir: Path | None) -> tuple[s
             shutil.copy2(folder / _report.PUBLIC_NAME, target)
             if target.stat().st_gid != source.st_gid:
                 os.chown(target, -1, source.st_gid)
-            _say("kept the earlier report as %s" % target.name)
         except OSError:
             target.unlink(missing_ok=True)
             _say("the earlier report could not be kept in %s" % ("the outbox" if folder == outbox.parent
@@ -444,19 +454,27 @@ def keep_before(p: config.Paths, cust: str, project_dir: Path | None) -> tuple[s
 
 
 def redo_source_line(p: config.Paths, cust: str, n: int | str) -> str | None:
-    """The line a redo prints about the import it takes: its stamp and file count, and a warning when an earlier
-    import of the customer had more files (tcp-7c7b 2026-11-29: the redo of an import of 273 files was taken for
-    a redo that lost one of the 274 of the first import). Codes and counts only."""
+    """The line a redo prints about the import it takes: its stamp and file count. Another import is named only when
+    a file of it is really missing from the project (its newest row of the intake log says failed or no copy) and
+    this redo does not bring it: then the line says which `--redo STAMP` does. tcp-7c7b 2026-11-29 asked for the
+    warning, tcp-6edq 2026-12-02 was confused by it when nothing was missing. Codes and counts only."""
+    from awb import importdupes
+
     found = _imports(p, cust)
     i = next((k for k, row in enumerate(found) if row[0] == n), None) if isinstance(n, str) else n - 1
     if i is None or not 0 <= i < len(found):
         return None
     stamp, rows = found[i][0], found[i][1]
     line = "redo of the import %s: %d file(s)" % (stamp, len(rows))
-    bigger = [(s, len(r)) for s, r, _ in found[i + 1:] if len(r) > len(rows)]
-    if bigger:
-        line += ("; an earlier import %s had %d file(s), a file missing here is not in this import: "
-                 "--redo-list and --redo STAMP take that one" % bigger[0])
+    here = {fid for fid, _ in rows}
+    newest = importdupes.newest_rows(p, cust)
+    missing: dict[str, list[str]] = {}
+    for fid in dict.fromkeys(fid for _, other_rows, _ in found for fid, _ in other_rows):
+        if fid not in here and importdupes.failed(newest.get(fid)):
+            missing.setdefault(newest[fid]["stamp"], []).append(fid)
+    for other, fids in sorted(missing.items()):
+        line += "; %s missing, no copy: --redo %s takes %s" % (", ".join(fids), other,
+                                                               "it" if len(fids) == 1 else "them")
     return line
 
 
@@ -508,6 +526,7 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
     LAST_FAILED.clear()
     tmp: Path | None = None
     mapping = None
+    dupes = None
     kept_before: tuple[str, str] | None = None
     try:
         if redo:
@@ -575,6 +594,11 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         files = _hold_report_workbooks(p, code, files)
         if not files:
             return EXIT_HELD
+        if not redo:
+            files, dupes = _duplicates(p, code, cust, files, origins, auto=auto)
+            if not files:
+                _after_duplicates(p, code, cust, dupes, {}, None)
+                return EXIT_OK
         if trusted:
             _say("trusted: no name is guessed; registered forms, secrets, mail addresses and phones are still wiped")
         res = intake.run(files, cust, p, review=review, edit=edit, confirm=confirm, redo=mapping, trusted=trusted,
@@ -612,6 +636,15 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
 
         fplearn.record("import", extra={"withheld": len(res.held)}, p=p)
     _note_objects(p, code, cust, files, res, origins, bool(redo))
+    if redo:
+        for fid, state in res.states.items():
+            _say("%s: %s, %s" % (fid, state, "withheld by the final check" if fid in res.held
+                                 else "failed, no copy" if fid in res.failed else "copy replaced"))
+    else:
+        fid_of = dict(zip(files, res.states))
+        _record_hashes(p, code, dupes, fid_of, res)
+        if dupes:
+            _after_duplicates(p, code, cust, dupes, fid_of, res.stamp)
     if res.failed:
         from awb import importfail
 
@@ -623,6 +656,125 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
     if kept_before:
         _compare_after_redo(p, cust, *kept_before)
     return EXIT_HELD if res.held or res.unsealed else EXIT_OK
+
+
+DUPLICATES: list[tuple[Path, str, str | None]] = []
+"""The files of the last import of this process left out as duplicates by content: (file, "known" | "again" |
+"batch", the file id it duplicates or None); `awb import --auto` counts them apart and drops them from in/ like
+the files it took."""
+
+
+def _duplicates(p: config.Paths, code: str, cust: str, files: list[Path], origins: dict | None, *,
+                auto: bool) -> tuple[list[Path], dict]:
+    """The files of an import whose content (sha256) the project has already (awb/importdupes.py) or that came
+    twice in this upload. Returns the files to import and what was left out: {"hash": file -> sha256, "known":
+    [(file, fid, stamp)], "again": [(file, fid, stamp)], "batch": [(file, first file)]}. A left-out file leaves the
+    vault inbox (in/ too: the timer drops it, a plain import here) and a FILE of the command line stays where it
+    is. The file id of an "again" file runs again from the vault after the import (RETRY)."""
+    from awb import importdupes, projects
+
+    out = {"hash": {}, "known": [], "again": [], "batch": []}
+    hashes = {}
+    for f in files:
+        try:
+            hashes[f] = importdupes.digest(f)
+        except OSError:
+            pass
+    if not hashes:
+        return files, out
+    single = cust == code or sum(1 for pr in projects.load(p) if pr.customer == cust) <= 1
+    importdupes.backfill(p, code, cust, single=single)
+    seen = importdupes.known(p, code)
+    newest = importdupes.newest_rows(p, cust)
+    first: dict[str, Path] = {}
+    take = []
+    for f in files:
+        sha = hashes.get(f)
+        if sha is None:
+            take.append(f)
+            continue
+        if sha in seen:
+            fid, stamp = seen[sha]
+            if importdupes.failed(newest.get(fid)):
+                out["again"].append((f, fid, newest[fid]["stamp"]))
+                _say("%s: the same content as %s, whose import %s failed: it runs again from the vault under %s"
+                     % (code, fid, newest[fid]["stamp"], fid))
+                if fid not in RETRY:
+                    RETRY.append(fid)
+            else:
+                out["known"].append((f, fid, stamp))
+                _say("%s: already in the project as %s (import %s)" % (code, fid, stamp))
+        elif sha in first:
+            out["batch"].append((f, first[sha]))
+        else:
+            first[sha] = f
+            take.append(f)
+    out["hash"] = hashes
+    gone = [f for f, *_ in out["known"]] + [f for f, *_ in out["again"]] + [f for f, _ in out["batch"]]
+    drop = []
+    for kind in ("known", "again", "batch"):
+        DUPLICATES.extend((x[0], kind, x[1] if kind != "batch" else None) for x in out[kind])
+    for f in gone:
+        try:
+            inbox = f.parent.resolve() == Path(p.inbox).resolve()
+        except OSError:
+            inbox = False
+        if inbox:
+            try:
+                f.unlink()
+            except OSError:
+                pass
+        if not auto and origins and f in origins:
+            drop.append(origins[f])
+    if drop:
+        _drop_in(drop)
+    return take, out
+
+
+def _drop_in(pairs: list[tuple[str, str]]) -> None:
+    """Drop the objects of duplicates from in/ in a plain `awb import CODE` (the timer drops them itself)."""
+    from awb import bucket, obs
+
+    try:
+        c = bucket.client()
+        for key, etag in pairs:
+            c.drop_in(key, etag) if etag else c.drop_in(key)
+    except (bucket.BucketError, obs.OBSError, OSError):
+        _say("a duplicate could not be dropped from in/, the next import finds it again")
+
+
+def _record_hashes(p: config.Paths, code: str, dupes: dict | None, fid_of: dict, res) -> None:
+    """The hash of each file this import moved into the vault (not one the final check withheld)."""
+    from awb import importdupes
+
+    hashes = (dupes or {}).get("hash") or {}
+    rows = [(hashes[f], fid, res.stamp) for f, fid in fid_of.items() if f in hashes and fid not in res.held]
+    importdupes.record(p, code, rows)
+
+
+def _after_duplicates(p: config.Paths, code: str, cust: str, dupes: dict, fid_of: dict, stamp: str | None) -> None:
+    """The lines of the files of one upload with the same content and the rows of every duplicate in the intake
+    log of the outbox (state duplicate)."""
+    import datetime as _dt
+
+    from awb import importdupes, importfail
+
+    newest = importdupes.newest_rows(p, cust)
+    rows = []
+    for f, fid, _ in dupes["known"]:
+        rows.append(importdupes.log_row(fid, newest.get(fid)))
+    for f, firstf in dupes["batch"]:
+        fid = fid_of.get(firstf)
+        if fid is None:
+            continue
+        _say("%s: a second file of this upload has the same content as %s and was not imported twice" % (code, fid))
+        rows.append(importdupes.log_row(fid, newest.get(fid)))
+    if not rows:
+        return
+    try:
+        importfail.append(p, cust, stamp or _dt.datetime.now().strftime("%Y-%m-%d-%H%M%S"), code, rows)
+    except OSError:
+        pass
 
 
 LAST_FAILED: list[str] = []

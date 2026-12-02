@@ -34320,8 +34320,92 @@
    "name": "every host file key the code reads survives a rewrite (drift audit 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_host_watch.py -k test_every_host_file_key_the_code_reads_survives_a_rewrite",
    "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-1",
+   "phase": "import",
+   "name": "the timer takes a file put again under another name once and drops it from in/ (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_the_timer_takes_a_file_put_again_under_another_name_once_and_drops_it",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-2",
+   "phase": "import",
+   "name": "a plain awb import says already in the project as F-XXXX (import STAMP) and drops the file from in/ (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_a_plain_import_names_the_file_id_and_the_import_and_drops_it_from_in",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-3",
+   "phase": "import",
+   "name": "a FILE of the command line with known content is left out and never deleted (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_a_file_of_the_command_line_with_known_content_is_left_out_and_never_deleted",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-4",
+   "phase": "import",
+   "name": "the timer runs a duplicate of a failed file again under its file id (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_a_duplicate_of_a_failed_file_runs_again_under_its_file_id",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-5",
+   "phase": "import",
+   "name": "a plain import says a duplicate of a failed file runs again under its file id (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_a_duplicate_of_a_failed_file_in_a_plain_import_says_so",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-6",
+   "phase": "import",
+   "name": "two identical files in one upload are imported once and the other is named as its duplicate (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_two_identical_files_in_one_upload_are_imported_once",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-7",
+   "phase": "import",
+   "name": "the timer journal counts two identical files of one upload (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_the_timer_counts_two_identical_files_of_one_upload",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-8",
+   "phase": "import",
+   "name": "an import made before the hash index is hashed once from the vault (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_an_import_made_before_the_index_is_hashed_once_from_the_vault",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-9",
+   "phase": "import",
+   "name": "the same content in another project is imported there (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_the_same_content_in_another_project_is_imported_there",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-10",
+   "phase": "import",
+   "name": "a redo prints one line per file and no other import (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_a_redo_prints_one_line_per_file_and_no_other_import",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-11",
+   "phase": "import",
+   "name": "a redo names another import only for a file really missing (tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_dupes.py::test_a_redo_names_another_import_only_for_a_file_really_missing",
+   "status": "passing"
+  },
+  {
+   "id": "IMPDUP-1202-12",
+   "phase": "import",
+   "name": "the redo names its import and count and no other import while no file is missing (successor of the earlier-import line, tcp-6edq 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_import_redo_keeps_report.py::test_the_redo_says_which_import_it_takes_and_no_other_import_while_no_file_is_missing",
+   "status": "passing"
   }
  ],
- "total_tests": 4903,
+ "total_tests": 4915,
  "checked": "2026-11-22"
 }

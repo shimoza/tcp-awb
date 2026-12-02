@@ -38,10 +38,11 @@ def project(home, register_path, monkeypatch):
 
 def _tree(root: Path) -> Path:
     """An invented code tree: a plain path, a folder named after a person and one named like the customer."""
-    for rel in ("src/app/main.py", "docs/%s/notes.md" % PERSON_DIR, "%s/deploy/run.py" % FORM_DIR):
+    for i, rel in enumerate(("src/app/main.py", "docs/%s/notes.md" % PERSON_DIR, "%s/deploy/run.py" % FORM_DIR)):
         f = root / rel
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(CODE if rel.endswith(".py") else "Notes on the build.\n", encoding="utf-8")
+        # each file of its own content: the same content is one import (awb/importdupes.py)
+        f.write_text(CODE + "# %d\n" % i if rel.endswith(".py") else "Notes on the build.\n", encoding="utf-8")
     return root
 
 

@@ -86,20 +86,21 @@ def test_a_redo_writes_no_owner_file_into_an_input_folder_of_the_work_user(home,
     assert "the earlier report stays in the outbox" in out
 
 
-def test_the_redo_says_which_import_it_takes_and_an_earlier_import_with_more_files(home, project, capsys):
-    """tcp-7c7b 2026-11-29: a redo of an import of 273 files looked like a redo that lost one of the 274 of the
-    first import. The redo names its import and its count and says when an earlier import had more files."""
+def test_the_redo_says_which_import_it_takes_and_no_other_import_while_no_file_is_missing(home, project, capsys):
+    """tcp-7c7b 2026-11-29 asked the redo to name its import and its count. tcp-6edq 2026-12-02 was confused by the
+    line on an earlier import with more files when no file was missing: another import is named only for a file
+    that has no copy (tests/test_import_dupes.py), and each file of the redo gets one line with its state."""
     (home.inbox / "note-0.txt").write_text(TEXT, encoding="utf-8")
     (home.inbox / "note-1.txt").write_text("second note without names.\n", encoding="utf-8")
     importcmd.run(home, project.code, [])
-    first = importcmd._imports(home, fx.CUSTOMER_CODE)[0][0]
     time.sleep(1.1)
     (home.inbox / "note-2.txt").write_text("third note without names.\n", encoding="utf-8")
     importcmd.run(home, project.code, [])
-    newest = importcmd._imports(home, fx.CUSTOMER_CODE)[0][0]
+    newest, rows, _ = importcmd._imports(home, fx.CUSTOMER_CODE)[0]
     time.sleep(1.1)
     capsys.readouterr()
     assert importcmd.run(home, project.code, [], redo=True) == 0
     out = capsys.readouterr().out
-    assert "redo of the import %s: 1 file(s)" % newest in out
-    assert "an earlier import %s had 2 file(s)" % first in out
+    assert "redo of the import %s: 1 file(s)\n" % newest in out
+    assert "earlier import" not in out and "missing" not in out
+    assert "%s: ok, copy replaced" % rows[0][0] in out
