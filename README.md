@@ -60,7 +60,10 @@ flowchart LR
   names (`browser_device` in `/etc/awb/paths.conf`, a separate Chrome profile without his sign-ins). It refuses the
   tools that run code on a page or upload a file, the consoles, sign-in, mail and account pages of
   `rules/browser-deny-hosts.txt`, and every web address or typed text that carries a name, a code, a secret or a
-  home path.
+  home path. It reads a web address the way Chrome does (backslashes, encoded hosts, number forms of an IPv4
+  address), refuses intranet and laptop-local names, screens every field of a tool and joins the texts a session
+  types, so a code split over two inputs is read whole. A session may not add a connector (`.mcp.json`,
+  `claude mcp`).
   Inside a project the checks read no content: the checks stay at the entry and at the exit.
 - **Key service.** The keys of the test tenants stay in the memory of a separate service. A session sends a call
   and gets it signed; it never holds a key. A customer bucket whose own name carries a registered name is registered

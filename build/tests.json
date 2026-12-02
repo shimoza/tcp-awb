@@ -34600,8 +34600,78 @@
    "name": "bytg a server create with server ids is recorded as before on a customer tenant (key-service sweep 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_bytg_a_server_create_with_server_ids_is_recorded_as_before_on_a_customer_tenant",
    "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-1",
+   "phase": "review",
+   "name": "an address the browser reads as a denied or private page is refused (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_an_address_the_browser_reads_as_a_denied_or_private_page_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-2",
+   "phase": "review",
+   "name": "the same hole inside a batch (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_the_same_hole_inside_a_batch",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-3",
+   "phase": "review",
+   "name": "ordinary public addresses still pass (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_ordinary_public_addresses_still_pass",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-4",
+   "phase": "review",
+   "name": "a text in any field of a chrome tool is read (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_a_text_in_any_field_of_a_chrome_tool_is_read",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-5",
+   "phase": "review",
+   "name": "a name or code in any part of an address is refused (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_a_name_or_code_in_any_part_of_an_address_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-6",
+   "phase": "review",
+   "name": "a name in an idn host is refused (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_a_name_in_an_idn_host_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-7",
+   "phase": "review",
+   "name": "a code split over two inputs of one batch is refused (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_a_code_split_over_two_inputs_of_one_batch_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-8",
+   "phase": "review",
+   "name": "a code split over two calls is refused (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_a_code_split_over_two_calls_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-9",
+   "phase": "review",
+   "name": "clean fields still pass (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_clean_fields_still_pass",
+   "status": "passing"
+  },
+  {
+   "id": "CHROME-RT-1202-10",
+   "phase": "review",
+   "name": "a session cannot add a connector that takes the name of chrome (attacker review of the Chrome guard 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_browser_redteam.py -k test_a_session_cannot_add_a_connector_that_takes_the_name_of_chrome",
+   "status": "passing"
   }
  ],
- "total_tests": 4943,
+ "total_tests": 4953,
  "checked": "2026-11-22"
 }
