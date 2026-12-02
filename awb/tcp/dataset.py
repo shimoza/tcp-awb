@@ -758,10 +758,30 @@ def facts_check(records: list[dict], catalog: offered.Catalog, day: str) -> tupl
     for r in records:
         named = offered.mentions(r["statement"], catalog, day)
         if named and not (r.get("negative") or _NEG_RE.search(r["statement"])):
-            flagged.append((r["id"], named))
+            note = bookable_note(named, catalog, day)
+            if note:
+                kept.append(dict(r, statement=r["statement"].rstrip() + " " + note))
+            else:
+                flagged.append((r["id"], named))
         else:
             kept.append(r)
     return kept, flagged
+
+
+def bookable_note(named: list[str], catalog: offered.Catalog, day: str) -> str:
+    """The note a fact gets when every service it names that is not offered is one the service description marks
+    only "no longer bookable" (still running for those who have it, owner's word 2026-12-02 on WAF Classic for
+    CUST-XJG4), "" otherwise: a service no longer available or on the hand-kept list keeps the fact out."""
+    services = []
+    for n in named:
+        found = [s for s in catalog.find(n) if s.withdrawn(day)]
+        if not found or any(s.end_kind != "bookable" for s in found):
+            return ""
+        services += [s for s in found if s not in services]
+    if not services:
+        return ""
+    return " ".join("(Existing installations only: the service description marks %s as no longer bookable for new "
+                    "orders from %s.)" % (s.name, offered._dmy(s.ends)) for s in services)
 
 
 def _prove_facts_check(catalog: offered.Catalog, day: str) -> None:

@@ -33676,8 +33676,29 @@
    "name": "a folder without git gets the settings only (tcp-xjg4 ask 2026-12-01-1)",
    "run": ".venv/bin/pytest tests/test_project_releases_dir.py -k test_a_folder_without_git_gets_the_settings_only",
    "status": "passing"
+  },
+  {
+   "id": "DSBOOK-1202-1",
+   "phase": "ask",
+   "name": "a fact on a service no longer bookable stays with the note (owner's word 2026-12-02, WAF Classic)",
+   "run": ".venv/bin/pytest tests/test_dataset_bookable_note.py -k test_a_fact_on_a_service_no_longer_bookable_stays_with_the_note",
+   "status": "passing"
+  },
+  {
+   "id": "DSBOOK-1202-2",
+   "phase": "ask",
+   "name": "a service no longer available or on the hand list still keeps the fact out (owner's word 2026-12-02, WAF Classic)",
+   "run": ".venv/bin/pytest tests/test_dataset_bookable_note.py -k test_a_service_no_longer_available_or_on_the_hand_list_still_keeps_the_fact_out",
+   "status": "passing"
+  },
+  {
+   "id": "DSBOOK-1202-3",
+   "phase": "ask",
+   "name": "before the date nothing changes (owner's word 2026-12-02, WAF Classic)",
+   "run": ".venv/bin/pytest tests/test_dataset_bookable_note.py -k test_before_the_date_nothing_changes",
+   "status": "passing"
   }
  ],
- "total_tests": 4811,
+ "total_tests": 4814,
  "checked": "2026-11-22"
 }
