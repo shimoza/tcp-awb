@@ -122,7 +122,10 @@ def test_the_workbench_has_its_own_push_hook():
 # --------------------------------------------------------------------------- what a session loads at start
 
 
-def test_the_start_context_has_a_size_limit(home, register_path, monkeypatch, capsys):
+def test_the_start_context_has_its_size_limits_inline_and_in_the_note_file(home, register_path, monkeypatch, capsys):
+    """Replaces test_the_start_context_has_a_size_limit (tcp-bytg asks 2026-11-30-11 and -16): the client shows
+    about 2 KB of a hook note, so the limits of the files (SECTION_CHARS, START_CHARS) now hold for the whole start
+    in .claude/hook-notes/session-start.md and the printed answer has INLINE_LIMIT bytes at most."""
     from awb import projects
     pr = projects.spawn(home, "lab", "size limit of the start", None, register_path)
     folder = Path(pr.path)
@@ -133,7 +136,12 @@ def test_the_start_context_has_a_size_limit(home, register_path, monkeypatch, ca
                                      + "\n" + "a long note line of the invented test\n" * 400, encoding="utf-8")
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"cwd": str(folder), "session_id": "s-1"})))
     assert hooks.main(["session-start"]) == 0
-    text = json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
+    out = capsys.readouterr().out
+    assert len(out.encode("utf-8")) <= hooks.INLINE_LIMIT
+    inline = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+    assert hooks.START_READ in inline and "a long note line of the invented test" not in inline
+    assert inline.splitlines()[-1].endswith(".claude/hook-notes/session-start.md of this project: read it now.)")
+    text = (folder / ".claude" / "hook-notes" / "session-start.md").read_text(encoding="utf-8")
     body, _, checks = text.partition("## Checks")
     assert len(body.rstrip("\n")) <= hooks.START_CHARS
     for name in ("SCOPE.md", "STATE.md", "OPEN.md"):

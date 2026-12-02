@@ -90,3 +90,18 @@ www.nvidia.com
 resources.nvidia.com
 en.wikipedia.org
 de.wikipedia.org
+# CAD vendors of a CAD PoC (tcp-6edq asks 2026-12-02-1 and -2, the owner's word): system requirements and help pages
+www.autodesk.com
+help.autodesk.com
+knowledge.autodesk.com
+graphisoft.com
+www.graphisoft.com
+trimble.com
+www.trimble.com
+mep.trimble.com
+dds-cad.net
+www.dds-cad.net
+mh-software.de
+www.mh-software.de
+equa.se
+www.equa.se

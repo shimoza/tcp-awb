@@ -234,19 +234,26 @@ def test_session_start_never_shows_a_project_folder_named_with_a_name(home, monk
     assert "Workbench project %s." % SHORT in text and err == ""      # DMZ 2: the folder name as written
 
 
-def test_session_start_checks_past_the_cut_and_cuts_at_a_line_end(project, monkeypatch, capsys):
+def test_session_start_cuts_a_section_at_a_line_end_in_the_note_file(project, monkeypatch, capsys):
+    """Replaces test_session_start_checks_past_the_cut_and_cuts_at_a_line_end (tcp-bytg asks 2026-11-30-11 and
+    -16): a start this long is printed up to INLINE_LIMIT bytes and the sections lie in the note file, where the
+    cut of a section still falls at a line end and nothing is withheld."""
     missing_module(monkeypatch, "kb")
     missing_module(monkeypatch, "career")
+    note = project / ".claude" / "hook-notes" / "session-start.md"
     filler = "\n".join("line %d of the open items, nothing in it" % n for n in range(400))
     head = filler[:hooks.SECTION_CHARS - 4]
     (project / "OPEN.md").write_text(head + PERSON + "\n" + filler, encoding="utf-8")
     code, out, _ = run_hook("session-start", {"cwd": str(project)}, monkeypatch, capsys)
-    text = context_of(out, "SessionStart")["hookSpecificOutput"]["additionalContext"]
+    inline = context_of(out, "SessionStart")["hookSpecificOutput"]["additionalContext"]
+    assert len(out.encode("utf-8")) <= hooks.INLINE_LIMIT and "withheld" not in inline and PERSON not in inline
+    text = note.read_text(encoding="utf-8")
     assert "OPEN.md" in text and "withheld" not in text     # DMZ 2: no check, the cut is the only limit
     assert PERSON in text.split("## OPEN.md")[1]           # the line that straddles the cut is loaded whole
     (project / "OPEN.md").write_text(filler, encoding="utf-8")
     code, out, _ = run_hook("session-start", {"cwd": str(project)}, monkeypatch, capsys)
-    text = context_of(out, "SessionStart")["hookSpecificOutput"]["additionalContext"]
+    assert len(out.encode("utf-8")) <= hooks.INLINE_LIMIT
+    text = note.read_text(encoding="utf-8")
     loaded = text.split("## OPEN.md")[1].split("## Checks")[0]
     assert loaded.rstrip().endswith("nothing in it"), "the cut falls at a line end"
 

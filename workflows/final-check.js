@@ -3,14 +3,14 @@ export const meta = {
   description: 'The final pass of a high-stakes deliverable on his phrase: one strong agent reads the request, the project files, the evidence and the review record, writes the answer again from the request into deliverables/<stem>.final.md and the table into reviews/<name>/final-check.md; the run is recorded in reviews/<name>/final-check.json',
   whenToUse: 'Only on his phrase "final check" or "финальная вычитка", after he said yes to the cost. Never on its own and never as part of another step. Args: {project: absolute project folder, deliverable: deliverables/<name> or absolute, date: "YYYY-MM-DD"}',
   phases: [
-    { title: 'Final check', detail: 'one agent on Fable 5.1 at effort max: request, caveats, the answer again from the request, the table', model: 'fable' },
+    { title: 'Final check', detail: 'one agent on Fable 5.2 at effort max: request, caveats, the answer again from the request, the table', model: 'fable' },
     { title: 'Record', detail: 'write reviews/<name>/final-check.json' },
   ],
 }
 
 // The final check of the Architect Workbench (FX, 2026-10-27).
 //
-// A one-off run on Fable 5.1 at effort max over a project's files found exactly the known failures of the review
+// A one-off run on Fable (then 5.1) at effort max over a project's files found exactly the known failures of the review
 // pipeline: caveats of the research lost, a customer request dropped by contract.md, claims stronger than the
 // evidence, answers not in the customer's order, noodle text. This workflow makes that run a step he starts by
 // his phrase.
@@ -32,9 +32,11 @@ export const meta = {
 // for the request check and the blind verification, so its review runs workflows/review.js with after_fx: true
 // (the platform lenses and the partner lens). After an edit or without a hash the full review applies.
 
-const MODEL = 'fable'          // Fable 5.1, pinned: the run that found the failures was on this model
+const MODEL = 'fable'          // the alias: it runs the current Fable, 5.2 since 2026-11 (tcp-xjg4 ask 2026-11-30-5)
 const EFFORT = 'max'
-const MODEL_LABEL = 'Fable 5.1'
+// The model the alias resolves to now, as the record and the log name it. A workflow cannot ask the client which
+// model an alias ran, so the label moves by hand with the alias (awb/projects.py FX_MODEL_LABEL, held by a test).
+const MODEL_LABEL = 'Fable 5.2'
 
 function fail(message) {
   throw new Error('awb-final-check: ' + message)

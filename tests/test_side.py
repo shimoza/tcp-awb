@@ -119,7 +119,11 @@ def test_a_second_start_of_the_same_name_is_refused_and_a_side_cannot_start_a_si
         side.start("deeper", "notes/brief-mail.md", cwd=proj / ".side" / "mail")
 
 
-def test_take_refuses_a_running_side_and_stop_ends_it(proj, tmp_path, monkeypatch):
+def test_take_refuses_a_running_side_and_stop_ends_it_as_stopped_by_this_session(proj, tmp_path, monkeypatch):
+    """Replaces test_take_refuses_a_running_side_and_stop_ends_it, which read a stopped side session as failed
+    (tcp-bytg 2026-11-30-13): after awb side stop the state is stopped and the reason names the session that ran
+    the stop; open then prints the owner's way to talk to it (tcp-bytg 2026-11-30-10)."""
+    monkeypatch.setenv(side.SESSION_ENV, "3f0c9d52-6a1b-4c7e-9d2a-5b8e7f4a1c63")
     slow = tmp_path / "slow-client"
     slow.write_text("#!%s\nimport time, sys\nsys.stdin.read()\ntime.sleep(60)\n" % sys.executable)
     slow.chmod(0o755)
@@ -128,9 +132,20 @@ def test_take_refuses_a_running_side_and_stop_ends_it(proj, tmp_path, monkeypatc
     _wait(proj, "long", "running")
     with pytest.raises(side.SideError, match="still runs"):
         side.take("long", cwd=proj)
+    with pytest.raises(side.SideError, match="still runs headless and takes no message: awb side stop NAME first"):
+        side.open_lines("long", cwd=proj)
     assert side.stop("long", cwd=proj) == "side session long stopped"
-    line = _wait(proj, "long", "failed")
+    line = _wait(proj, "long", "stopped")
     assert "result: no" in line
+    reason = side.status_lines(proj)[1]
+    assert reason.startswith("  reason: stopped (awb side stop) at 20") and "by this session (3f0c9d52)" in reason
+    said = side.open_lines("long", cwd=proj)
+    wt = str(proj / ".side" / "long")
+    assert said[0].startswith("side session long (stopped) is open for the owner")
+    assert "folder %s." % wt in said[2] and str(proj / "notes" / "brief-mail.md") in said[2]
+    assert ": cd %s && claude --continue" % wt in said[3] and "sudo -u " in said[4]
+    assert all("\n" not in x for x in said) and "awb side take long" in said[-1]
+    assert any(x.startswith("  open for the owner since 20") for x in side.status_lines(proj))
     assert side.drop("long", cwd=proj) == "side session long removed"
 
 
@@ -741,7 +756,9 @@ def test_failed_history_read_never_drops_unmerged_work(proj, monkeypatch):
     assert _git(proj, "branch", "--list", "side/audit").strip()
 
 
-def test_stop_kills_a_client_that_ignores_termination(proj, tmp_path, monkeypatch):
+def test_stop_kills_a_client_that_ignores_termination_and_the_state_reads_stopped(proj, tmp_path, monkeypatch):
+    """Replaces test_stop_kills_a_client_that_ignores_termination, whose last line read the stopped session as
+    failed (tcp-bytg 2026-11-30-13: a stopped one reads stopped). The kill of the whole group is unchanged."""
     import signal
 
     slow = tmp_path / "slow-client"
@@ -762,7 +779,8 @@ def test_stop_kills_a_client_that_ignores_termination(proj, tmp_path, monkeypatc
         while side._alive(pid) and time.monotonic() < end:
             time.sleep(0.01)
         assert not side._alive(pid)
-        assert " failed " in side.status_lines(proj)[0]
+        lines = side.status_lines(proj)
+        assert lines[0].split()[1] == "stopped" and lines[1].startswith("  reason: stopped (awb side stop) at 20")
     finally:
         try:
             os.kill(pid, signal.SIGKILL)

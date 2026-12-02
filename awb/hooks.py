@@ -81,6 +81,13 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        session (T-62) and says when another live session holds it, when the
                                        project is idle (close it) and
                                        when STATE.md is over its size (move older layers to history/).
+                                       No answer is longer than INLINE_LIMIT bytes, what the client shows
+                                       inline: a longer start keeps the lines before the files, a short
+                                       SCOPE.md, the order to read the three files, Status: and Next: and
+                                       the checks (`_start_brief`), and its last line names the file
+                                       .claude/hook-notes/session-start.md with the whole start. A prompt
+                                       note is cut the same way (prompt.md), after folding a long list of
+                                       notes from development to the newest FOLD_KEEP.
                                        On a sealed host it first takes the receipt: the hooks of the managed
                                        settings run the installed command, the project's repository carries
                                        the commit gate, the vault daemon answers a check, the key service a
@@ -144,6 +151,7 @@ start is awb/receipt.py. Every name of theirs is still reached through this modu
 from __future__ import annotations
 
 import bisect
+import contextlib
 import datetime
 import stat
 import subprocess
@@ -187,6 +195,25 @@ SECTION_CHARS = 5000
 """At most this many characters of one file go into the context of a starting session."""
 START_CHARS = 12000
 """At most this many characters of files go into the context of a starting session; the checks always follow."""
+INLINE_LIMIT = 2000
+"""Bytes of one printed hook answer the client shows a session inline. A longer one is saved by the client in its
+own folder and the session sees only its first 2 KB (tcp-bytg 2026-11-30-11 and -16: a session start of 12.6 KB
+and a prompt note of 14.2 KB). So no answer of `_emit` is longer: the essential lines come first and the last line
+names the file of the project with the whole note."""
+NOTES_DIR = Path(".claude") / "hook-notes"
+NOTES_EXCLUDE = "/.claude/hook-notes/"
+NOTE_CUT = ("(cut here: this hook note has %d bytes and the client shows about 2 KB inline. The whole note is in "
+            "%s of this project: read it now.)")
+NOTE_LOST = "(cut here: this hook note has %d bytes and the client shows about 2 KB inline; the rest was left out.)"
+START_READ = ("Read SCOPE.md, STATE.md and OPEN.md of this project before the first step: they are left out of this "
+              "note, which the client shows only up to about 2 KB.")
+BRIEF_SCOPE = 600
+"""SCOPE.md stays in the short start when its section has at most this many bytes."""
+FOLD_KEEP = 5
+"""A prompt note lists at most this many notes from development, the newest; the others become one line."""
+FOLD_LINE = ("%d earlier notes from development are not listed here: they are in %s/ of this project, the newest "
+             "last (ls -tr %s)")
+PREFLIGHT_FOLD = "%d access checks of this project are not ok: awb projects preflight %s lists them"
 CAREER_DUE_DAYS = 90
 DRAFT_HOURS = 2
 _SNIFF = 8192
@@ -343,11 +370,116 @@ def _module(name: str):
         return None
 
 
-def _emit(event: str, context: str, notice: str | None = None) -> None:
+def _dump(event: str, context: str, notice: str | None) -> str:
     out: dict = {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
     if notice:
         out["systemMessage"] = notice
-    print(json.dumps(out, ensure_ascii=False))
+    return json.dumps(out, ensure_ascii=False)
+
+
+def _size(text: str) -> int:
+    return len(text.encode("utf-8", errors="replace"))
+
+
+def _emit(event: str, context: str, notice: str | None = None, root: Path | None = None,
+          brief: str | None = None) -> None:
+    """Print the answer of a hook. An answer over INLINE_LIMIT bytes is split (tcp-bytg 2026-11-30-11 and -16): its
+    first lines stay (those of `brief` when the caller wrote the essential part apart), the last line names the
+    file of the project that holds the whole note (`root` given), and the printed line is never over the limit."""
+    line = _dump(event, context, notice)
+    if _size(line) > INLINE_LIMIT:
+        line = _dump(event, _fit(event, context, notice, root, brief), notice)
+    print(line)
+
+
+def _note_name(event: str) -> str:
+    return next((k for k, v in EVENTS.items() if v == event), "hook") + ".md"
+
+
+def _store_note(root: Path | None, event: str, text: str) -> str | None:
+    """The whole note of a hook as NOTES_DIR/<hook>.md of the project, where the session may read it; the folder is
+    named in .git/info/exclude so it never enters a commit. The path relative to the project, None when it could
+    not be written (no project, a link on the way)."""
+    if root is None:
+        return None
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    name, fds = _note_name(event), []
+    try:
+        fds.append(os.open(os.path.abspath(root), os.O_RDONLY | os.O_DIRECTORY))
+        for part in NOTES_DIR.parts:
+            try:
+                os.mkdir(part, 0o750, dir_fd=fds[-1])
+            except FileExistsError:
+                pass
+            fds.append(os.open(part, flags, dir_fd=fds[-1]))
+        temp = ".%s.%d" % (name, os.getpid())
+        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o640, dir_fd=fds[-1])
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as fh:
+                fh.write(text)
+            os.replace(temp, name, src_dir_fd=fds[-1], dst_dir_fd=fds[-1])
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(temp, dir_fd=fds[-1])
+            raise
+    except (OSError, ValueError):
+        return None
+    finally:
+        for fd in fds:
+            os.close(fd)
+    _quietly(_exclude_notes, root)
+    return str(NOTES_DIR / name)
+
+
+def _exclude_notes(root: Path) -> None:
+    """NOTES_EXCLUDE in the exclude file of the repository, which holds for its worktrees too: the main folder's
+    .git/info/exclude, found from a side worktree through the gitdir line of its .git file."""
+    git = root / ".git"
+    if git.is_symlink():
+        return
+    if git.is_file():                       # a worktree: "gitdir: <main>/.git/worktrees/NAME"
+        line = git.read_text(encoding="utf-8").strip()
+        there = Path(line[len("gitdir:"):].strip()) if line.startswith("gitdir:") else None
+        if there is None or there.parent.name != "worktrees" or there.parent.parent.name != ".git":
+            return
+        git = there.parent.parent
+        if git.is_symlink() or os.path.realpath(git.parent) not in (
+                os.path.realpath(root.parent.parent), os.path.realpath(root)):
+            return                          # only the project a side worktree .side/NAME lies in
+    info = git / "info"
+    if not git.is_dir() or info.is_symlink():
+        return
+    info.mkdir(mode=0o750, exist_ok=True)
+    f = info / "exclude"
+    if f.is_symlink():
+        return
+    text = f.read_text(encoding="utf-8") if f.is_file() else ""
+    if NOTES_EXCLUDE not in text.splitlines():
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(("" if not text or text.endswith("\n") else "\n") + NOTES_EXCLUDE + "\n")
+
+
+def _fit(event: str, context: str, notice: str | None, root: Path | None, brief: str | None = None) -> str:
+    """The start of `context` that fits INLINE_LIMIT as a printed answer, whole lines first, and a last line that
+    says where the whole note is."""
+    whole = context if context.endswith("\n") else context + "\n"
+    rel = _store_note(root, event, whole)
+    tail = (NOTE_CUT % (_size(whole), rel)) if rel else NOTE_LOST % _size(context)
+    room = INLINE_LIMIT - _size(_dump(event, "\n" + tail, notice))
+    kept: list[str] = []
+    for line in (context if brief is None else brief).splitlines():
+        cost = _size(json.dumps(line + "\n", ensure_ascii=False)) - 2
+        if cost > room:
+            if not kept:                    # one long line: its start
+                while line and _size(json.dumps(line + "...\n", ensure_ascii=False)) - 2 > room:
+                    line = line[:max(0, len(line) - max(1, (len(line) // 8)))]
+                kept.append(line + "...")
+            break
+        kept.append(line)
+        room -= cost
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return "\n".join(kept + [tail])
 
 
 def _readable(path: Path) -> bool:
@@ -656,11 +788,37 @@ def _rules_notice(data: dict, extra: str | None = None) -> None:
         if extra:
             _emit(EVENTS["prompt"], extra)
         return
-    said = "\n".join(t for t in (extra, _rules_text(data), _kb_text(data), _dev_requests(data),
-                               _desk_requests(data), _handover_notice(data), _lessons_notice(data),
-                               _unclear_notice(data)) if t)
+    texts = [t for t in (extra, _rules_text(data), _kb_text(data), _dev_requests(data),
+                         _desk_requests(data), _handover_notice(data), _lessons_notice(data),
+                         _unclear_notice(data)) if t]
+    said = "\n".join(texts)
     if said:
-        _emit(EVENTS["prompt"], said)
+        # over the inline limit the knowledge block (a lead) goes last and a long list of notes is folded
+        first = [_fold_notes(t) for t in texts if not _is_kb(t)]
+        brief = "\n".join(first + [t for t in texts if _is_kb(t)])
+        _emit(EVENTS["prompt"], said, root=project_root(_session_folder(data)), brief=brief)
+
+
+def _is_kb(text: str) -> bool:
+    return text.startswith("Known from the knowledge base") or text.startswith("Learned in other projects")
+
+
+def _fold_notes(text: str) -> str:
+    """`text` with at most FOLD_KEEP lines of notes from development, the newest; one line counts the others."""
+    from awb import devnote
+
+    lines = text.splitlines()
+    at = [i for i, line in enumerate(lines) if "note from development" in line]
+    if len(at) <= FOLD_KEEP:
+        return text
+    drop, first = set(at[:-FOLD_KEEP]), at[-FOLD_KEEP]
+    out = []
+    for i, line in enumerate(lines):
+        if i == first:
+            out.append(FOLD_LINE % (len(drop), devnote.FOLDER, devnote.FOLDER))
+        if i not in drop:
+            out.append(line)
+    return "\n".join(out)
 
 
 def _dev_requests(data: dict) -> str:
@@ -2023,6 +2181,8 @@ def hook_session_start(data: dict) -> int:
         pass
     notes: list[str] = []
     parts: list[str] = []
+    files_at = None                         # where the files of the project begin in `parts`
+    access: list[str] = []
     handover_line = _handover_notice(data, start=True)
     if handover_line:
         parts.append(handover_line + "\n")
@@ -2053,12 +2213,14 @@ def hook_session_start(data: dict) -> int:
         parked = _parked_line(p, root)
         if parked:
             parts.append(parked + "\n")
+        files_at = len(parts)
         parts.append(_section(root, "SCOPE.md", None, notes))
         parts.append(_section(root, "STATE.md", STATE_LINES, notes))
         parts.append(_section(root, "OPEN.md", None, notes))
         notes += _project_notes(p, root, data.get("session_id"), shown)
         notes += _pin_notes(root)
-        notes += _preflight_notes(p, root, data.get("session_id"))
+        access = _preflight_notes(p, root, data.get("session_id"))
+        notes += access
     expired = _kb_expired(p)
     if expired is not None:
         notes.append("knowledge base: %d expired entries (awb kb expired)" % expired)
@@ -2072,8 +2234,39 @@ def hook_session_start(data: dict) -> int:
                      "and OPEN.md in full when the work needs them" % START_CHARS)
     if notes:
         body += "\n## Checks\n\n%s\n" % "\n".join("- %s" % n for n in notes)
-    _emit(EVENTS["session-start"], body)
+    brief = None
+    if root is not None and files_at is not None:
+        brief = _start_brief(root, parts[:files_at + 1], notes, access, parts[files_at:])
+    _emit(EVENTS["session-start"], body, root=root, brief=brief)
     return OK
+
+
+def _start_brief(root: Path, head: list[str], notes: list[str], access: list[str], files: list[str]) -> str:
+    """The essential part of a session start that is over INLINE_LIMIT: the lines before the files, SCOPE.md when
+    it is short (the last of `head`), the order to read the three files, the Status: and Next: lines of STATE.md
+    and the checks, the access checks as one line. A file the start withheld (a bidi override) or could not read
+    is a check line of its own, the first ones. `_emit` uses it only when the whole start does not fit."""
+    from awb import status
+
+    out = list(head[:-1]) + ([head[-1]] if _size(head[-1]) <= BRIEF_SCOPE else []) + [START_READ + "\n"]
+    text = _project_text(root, status.STATE)
+    if text is not None and not _has_override(text):
+        rec = status.lines(text)
+        said = [k + status.cut(v) for k, v in (("Status: ", rec.summary), ("Next: ", rec.next)) if v is not None]
+        if said:
+            out.append("\n".join(said) + "\n")
+    cut_notes = ("only its start was loaded", "were cut at")       # true of the whole note, not of this part
+    kept = []
+    for section in files:
+        m = re.match(r"## (\S+)[^\n]*\n\n\((withheld: [^\n]*|missing or unreadable)\)\n\Z", section)
+        if m:
+            kept.append("%s is %s" % (m.group(1), m.group(2)))
+    kept += [n for n in notes if n not in access and not any(c in n for c in cut_notes)]
+    if access:
+        kept.append(PREFLIGHT_FOLD % (len(access), root.name))
+    if kept:
+        out.append("## Checks\n\n%s\n" % "\n".join("- %s" % n for n in kept))
+    return "\n".join(out)
 
 
 def _preflight_notes(p: config.Paths, root: Path, sid) -> list[str]:
