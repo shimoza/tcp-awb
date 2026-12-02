@@ -16,8 +16,8 @@ TIMERS = [u for u in UNITS if u.endswith(".timer")]
 def test_su_the_update_path_writes_the_extract_sudoers_and_calls_the_work_unit_step_after_the_units(fakebin):
     """Replaces test_su_the_update_path_calls_the_work_unit_step_after_the_units (tcp-6edq asks 2026-12-02-5 and -6:
     the sudoers line of the pdf unit stayed in its form of 2026-10-19 while K20 of 2026-10-23 changed the unit, so
-    every PDF of an owner-side import failed with "sudo refused"): update_steps runs step_extract_user after
-    step_conf, so a deploy writes the sudoers line of the code it installs. Kept: step_work_units right after
+    every PDF of an owner-side import failed with "sudo refused"): update_steps runs step_extract_user (in an
+    update the sudoers line alone, no user) after step_conf, so a deploy writes the sudoers line of the code it installs. Kept: step_work_units right after
     step_units; its dry run plans an install of each of the six units where it differs, one daemon-reload and an
     enable --now and a try-restart of each timer where it changed; no service is enabled or started, cron.deny and
     the crontab stay out. --units-only leaves it out."""

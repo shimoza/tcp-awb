@@ -501,14 +501,18 @@ step_users() {
 
 step_extract_user() {
     local uid tool path line=""
-    info "the throwaway user $EXTRACT_USER of the pdf extraction: a system user with no home and no login shell, in its"
-    info "own group alone; the owner's uid may start the one fixed systemd-run form of awb/extract/pdf.py as root"
-    if getent passwd "$EXTRACT_USER" >/dev/null; then
-        skip "the user exists" useradd --system --user-group --no-create-home -d /nonexistent \
-            --shell /usr/sbin/nologin "$EXTRACT_USER"
-    else
-        run useradd --system --user-group --no-create-home -d /nonexistent --shell /usr/sbin/nologin \
-            --comment "Architect Workbench pdf extraction" "$EXTRACT_USER"
+    # the deploy (update_steps) runs this step too, so the sudoers line has the form of the code it installs (it
+    # stayed in its form of 2026-10-19 while K20 changed the unit: tcp-6edq 2026-12-02); an update creates no user
+    if [ "${update:-0}" -ne 1 ]; then
+        info "the throwaway user $EXTRACT_USER of the pdf extraction: a system user with no home and no login shell, in its"
+        info "own group alone; the owner's uid may start the one fixed systemd-run form of awb/extract/pdf.py as root"
+        if getent passwd "$EXTRACT_USER" >/dev/null; then
+            skip "the user exists" useradd --system --user-group --no-create-home -d /nonexistent \
+                --shell /usr/sbin/nologin "$EXTRACT_USER"
+        else
+            run useradd --system --user-group --no-create-home -d /nonexistent --shell /usr/sbin/nologin \
+                --comment "Architect Workbench pdf extraction" "$EXTRACT_USER"
+        fi
     fi
     uid=$(id -u "$owner" 2>/dev/null || echo 0)
     for tool in pdftotext pdfinfo; do
