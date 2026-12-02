@@ -1,0 +1,94 @@
+# What a lab run records and ends
+
+A lab run (`awb lab run start`, `awb/tcp/labadmin.py`) records every create a session or a recipe sends through the key
+service and deletes it at `awb lab run end`. This page is the table of the creates it knows, checked by
+`tests/test_lab_creates_table.py`: a row here that the code does not hold fails the test and so does a case of the
+test that has no row here. The shapes of the answers were read from the public API reference of T Cloud Public (TCP)
+on 2026-12-02.
+
+## The rules
+
+- A create is a `POST` that answers 2xx and is no action (`action`, `delete`, `batch-delete`, `query` and the like), or
+  a `PUT` or `PATCH` of a path that answered 404 before it (an OBS bucket or object, a resource made by its name).
+- The id is read from the answer: `id`, `log_group_id` or `log_stream_id` for every service, `alarm_id` for CES,
+  `topic_urn` and `subscription_urn` for SMN and `instance_id` for DCS, at the top level or under the one key of the
+  answer. A list under one key (`{"instances": [{"id": ...}]}`) gives one record per row for the dedicated WAF and
+  DCS only: a list answer of any other POST may be a query and a record would have the end delete what the run never
+  made. CCE answers the Kubernetes shape and the id is `metadata.uid`.
+- A create that answers a job and no id (EVS `cloudvolumes`, an image made by `cloudimages/action`, a server create
+  without `serverIds`) is recorded with its job. The end reads `GET /v1/{project_id}/jobs/{job_id}` and deletes what
+  the job names. On a customer tenant and for a create sent with `keep=`, the end deletes nothing of a job: the
+  leftover is listed as "not recorded".
+- A Kubernetes object sent through the CCE endpoint with the header `X-Cluster-ID` is recorded by its name and deleted
+  with the same header. The delete of its cluster by the session takes it off the record.
+- A route added with `PUT /v1/{project_id}/routetables/{id}` to a table that is there is recorded as `vpc routes`; the
+  end sends the same destinations as `del`. On a customer tenant a `PUT` outside OBS makes no record, as before.
+- A create whose id the code cannot find (a 201 without a known id key, a job or an order of a collection no rule
+  reads, a job that names nothing) is recorded as "not recorded": `awb lab run status` and the end list it as a
+  leftover with its create path. It is never silent. The session deletes it itself; a 2xx delete below its path
+  clears the record.
+
+## The end
+
+The end deletes newest first, in up to six passes with a pause while a delete fails, so a resource goes before the
+one it lives in (the last column). After each delete that answers 2xx the end reads the resource again: only a 404
+(or an empty list for a v2 alarm, a table without the routes) counts as removed. A resource that still answers is
+listed as "still there after delete" and a second `awb lab run end` takes it up; a CCE cluster needs minutes, so its
+first end usually lists it and the network under it.
+
+Before the delete of a route table of the run the end disassociates its subnets (not on a customer tenant). On a
+customer tenant a server delete keeps its elastic IP and its data disks.
+
+## The table
+
+| Service | Create | Id field | Recorded | Delete at the end and its place in the order |
+| --- | --- | --- | --- | --- |
+| ECS | `POST ecs /v1/{project_id}/cloudservers` | `serverIds` | yes | `POST /v1/{project_id}/cloudservers/delete`; with its disks and its elastic IP |
+| ECS | `POST ecs /v2.1/{project_id}/servers` | `server.id` | yes | `DELETE /v2.1/{project_id}/servers/{id}`; newest first |
+| EVS | `POST evs /v2/{project_id}/volumes` | `volume.id` | yes | `DELETE /v2/{project_id}/volumes/{id}`; after the server that holds it |
+| IMS | `POST ims /v2/images` | `id` | yes | `DELETE /v2/images/{id}`; newest first |
+| VPC | `POST vpc /v1/{project_id}/vpcs` | `vpc.id` | yes | `DELETE /v1/{project_id}/vpcs/{id}`; last, after everything in it |
+| VPC subnet | `POST vpc /v1/{project_id}/subnets` | `subnet.id, subnet.vpc_id` | yes | `DELETE /v1/{project_id}/vpcs/{id}/subnets/{id}`; before its VPC |
+| VPC route table | `POST vpc /v1/{project_id}/routetables` | `routetable.id` | yes | `DELETE /v1/{project_id}/routetables/{id}`; its subnets are disassociated first |
+| VPC peering | `POST vpc /v2.0/vpc/peerings` | `peering.id` | yes | `DELETE /v2.0/vpc/peerings/{id}`; before its VPCs |
+| NAT gateway | `POST nat /v2/{project_id}/nat_gateways` | `nat_gateway.id` | yes | `DELETE /v2/{project_id}/nat_gateways/{id}`; after its rules |
+| NAT gateway rule | `POST nat /v2/{project_id}/snat_rules` | `snat_rule.id` | yes | `DELETE /v2/{project_id}/snat_rules/{id}`; before its gateway |
+| EIP | `POST vpc /v1/{project_id}/publicips` | `publicip.id` | yes | `DELETE /v1/{project_id}/publicips/{id}`; after what it is bound to |
+| Security group | `POST vpc /v1/{project_id}/security-groups` | `security_group.id` | yes | `DELETE /v1/{project_id}/security-groups/{id}`; after its servers |
+| ELB | `POST elb /v3/{project_id}/elb/loadbalancers` | `loadbalancer.id` | yes | `DELETE /v3/{project_id}/elb/loadbalancers/{id}`; after listeners and pools |
+| ELB listener | `POST elb /v3/{project_id}/elb/listeners` | `listener.id` | yes | `DELETE /v3/{project_id}/elb/listeners/{id}`; before its ELB |
+| ELB member | `POST elb /v3/{project_id}/elb/pools/{id}/members` | `member.id` | yes | `DELETE /v3/{project_id}/elb/pools/{id}/members/{id}`; before its pool |
+| WAF domain | `POST waf /v1/{project_id}/waf/instance` | `id` | yes | `DELETE /v1/{project_id}/waf/instance/{id}`; newest first |
+| WAF dedicated instance | `POST waf /v1/{project_id}/premium-waf/instance` | `instances[].id` | yes | `DELETE /v1/{project_id}/premium-waf/instance/{id}`; after its domains |
+| WAF dedicated domain | `POST waf /v1/{project_id}/premium-waf/host` | `id` | yes | `DELETE /v1/{project_id}/premium-waf/host/{id}`; before its instance |
+| CCE cluster | `POST cce /api/v3/projects/{project_id}/clusters` | `metadata.uid` | yes | `DELETE /api/v3/projects/{project_id}/clusters/{id}`; after its nodes and objects; delete_evs, delete_eni, delete_net, delete_obs, delete_sfs, delete_efs = true |
+| CCE node | `POST cce /api/v3/projects/{project_id}/clusters/{id}/nodes` | `metadata.uid` | yes | `DELETE /api/v3/projects/{project_id}/clusters/{id}/nodes/{id}`; before its cluster |
+| CCE node pool | `POST cce /api/v3/projects/{project_id}/clusters/{id}/nodepools` | `metadata.uid` | yes | `DELETE /api/v3/projects/{project_id}/clusters/{id}/nodepools/{id}`; before its cluster |
+| RDS | `POST rds /v3/{project_id}/instances` | `instance.id` | yes | `DELETE /v3/{project_id}/instances/{id}`; before its subnet |
+| LTS group | `POST lts /v2/{project_id}/groups` | `log_group_id` | yes | `DELETE /v2/{project_id}/groups/{id}`; after its streams |
+| LTS stream | `POST lts /v2/{project_id}/groups/{id}/streams` | `log_stream_id` | yes | `DELETE /v2/{project_id}/groups/{id}/streams/{id}`; before its group |
+| SMN topic | `POST smn /v2/{project_id}/notifications/topics` | `topic_urn` | yes | `DELETE /v2/{project_id}/notifications/topics/{topic_urn}`; after its subscriptions |
+| SMN subscription | `POST smn /v2/{project_id}/notifications/topics/{topic_urn}/subscriptions` | `subscription_urn` | yes | `DELETE /v2/{project_id}/notifications/subscriptions/{topic_urn}:dddddddddddddddddddddddddddddddd`; before its topic |
+| CES alarm (v2) | `POST ces /v2/{project_id}/alarms` | `alarm_id` | yes | `POST /v2/{project_id}/alarms/batch-delete`; newest first; read back from the alarm list |
+| CES alarm (V1.0) | `POST ces /V1.0/{project_id}/alarms` | `alarm_id` | yes | `DELETE /V1.0/{project_id}/alarms/{alarm_id}`; newest first |
+| DNS zone | `POST dns /v2/zones` | `id` | yes | `DELETE /v2/zones/{project_id}`; after its record sets |
+| DNS record set | `POST dns /v2/zones/{id}/recordsets` | `id` | yes | `DELETE /v2/zones/{id}/recordsets/{id}`; before its zone |
+| DCS (v2) | `POST dcs /v2/{project_id}/instances` | `instances[].instance_id` | yes | `DELETE /v2/{project_id}/instances/{id}`; before its subnet |
+| DCS (v1.0) | `POST dcs /v1.0/{project_id}/instances` | `instance_id` | yes | `DELETE /v1.0/{project_id}/instances/{id}`; before its subnet |
+| ECS (job answer alone) | `POST ecs /v1/{project_id}/cloudservers` | `job_id, then entities.sub_jobs[].entities.server_id of the job` | yes | `POST /v1/{project_id}/cloudservers/delete`; read from the job at the end |
+| EVS | `POST evs /v2/{project_id}/cloudvolumes` | `job_id, then entities.volume_id of the job` | yes | `DELETE /v2/{project_id}/cloudvolumes/{id}`; read from the job at the end |
+| IMS (image from a server or a file) | `POST ims /v2/cloudimages/action` | `job_id, then entities.image_id of the job` | yes | `DELETE /v2/images/{id}`; read from the job at the end |
+| OBS bucket | `PUT obs /{bucket}` (the path answered 404 before) | the bucket name | yes | `DELETE /{bucket}`; after its objects and its open multipart uploads |
+| OBS object | `PUT obs /{bucket}/{key}` (the path answered 404 before) | the object key | yes | `DELETE /{bucket}/{key}`; before its bucket |
+| CCE Kubernetes object | `POST cce /api/v1/namespaces/{ns}/{kind}` or `/apis/{group}/{version}/namespaces/{ns}/{kind}` with the header `X-Cluster-ID` | `metadata.name` | yes | `DELETE {create path}/{name}` with the same header; before the nodes and the cluster |
+| VPC route in a table that is there | `PUT vpc /v1/{project_id}/routetables/{id}` with `routes.add` | the destinations | yes (not on a customer tenant) | `PUT` of the same path with `routes.del`; read back from the table |
+
+## Not a record of its own
+
+| Call | Why |
+| --- | --- |
+| `POST .../cloudservers/{id}/attachvolume`, `.../action`, `.../os-getConsoleOutput` | an action on a resource that is there |
+| `POST vpc /v1/{project_id}/routetables/{id}/action` (associate) | undone by the end before the delete of a table of the run; on a table the run did not make the session disassociates itself |
+| `PUT` or `PATCH` of a resource that is there (a rename, a PTR record of an elastic IP, a bucket policy) | a setting; it goes with its resource |
+| `POST ims /v2/cloudimages/{id}/upload`, `PUT ims /v2/images/{id}/file` | fills an image that is recorded already |
+| OBS objects written by `awb lab obs put` | deleted with the bucket of the run (`awb/tcp/labobs.py`) |

@@ -116,7 +116,10 @@ def _identifier(value, kind: str) -> str:
     patterns = {"run": r"run-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}|kit-[a-z][a-z0-9-]{0,63}",
                 "tenant": r"[a-z][a-z0-9-]{0,63}", "project": codes.TCP_PROJECT_WIDE}
     if not isinstance(value, str) or not re.fullmatch(patterns[kind], value):
-        raise LabClientError("invalid %s identifier" % kind)
+        raise LabClientError("invalid %s identifier: %s" % (kind, {
+            "run": "a run reads run-YYYYMMDD-HHMMSS-xxxx, as awb lab run status prints it",
+            "tenant": "a tenant alias reads like tcp-10491, lowercase letters, digits and dashes",
+            "project": "a project code reads like tcp-ab2c"}[kind]))
     return value
 
 
@@ -146,6 +149,8 @@ def _service_error(answer: dict) -> str:
     error = answer.get("error")
     if isinstance(error, str) and re.fullmatch(r"refused: (?:test-|tcp-)[0-9]+ is no lab tenant.*", error):
         return "refused: no lab tenant"
+    if isinstance(error, str) and error in BARE_REASONS:
+        return BARE_REASONS[error]
     # The key service's own refusals ("refused: ...", one short line) carry the reason the session needs; they are
     # relayed only when the screen leaves them unchanged. Anything else stays generic.
     if isinstance(error, str) and re.fullmatch(r"refused: [^\r\n]{1,300}", error) and _safe_text(error) == error:
@@ -155,13 +160,53 @@ def _service_error(answer: dict) -> str:
     line = answer.get("refusal")
     if isinstance(line, str) and re.fullmatch(r"refused: [^\r\n]{1,300}", line) and _safe_text(line) == line:
         return line
+    # The screen changed the line: it names a pass entry (awb/tenant/ALIAS/helper/ak reads as a secret to the screen
+    # once the alias is long enough) or a value that is one. The session gets the line as the screen leaves it, the
+    # form every printed answer has, in place of no reason at all (the sweep of 2026-12-02, class A).
+    for own in (error, line):
+        if isinstance(own, str) and re.fullmatch(r"refused: [^\r\n]{1,300}", own):
+            screened = _safe_text(own)
+            if screened != "[withheld]" and re.fullmatch(r"refused: [^\r\n]{1,400}", screened):
+                return screened
     # A call the service answered with an error (a 401 of a lab call): its HTTP status and error code (HTTP 401
     # TMS.0003) are relayed, the rest of the line stays withheld (tcp-ui5o, 2026-11-20).
     m = re.match(r"HTTP [1-5][0-9]{2}(?: [A-Z][A-Za-z]{1,11}\.[0-9]{1,8})?(?=[;:,) ]|\Z)", error) \
         if isinstance(error, str) else None
     if m:
         return m.group(0)
-    return "the key service refused the request"
+    return GENERIC_LINE
+
+
+BARE_REASONS = {
+    "rate": "refused: too many calls of this project (or user) reached the key service within a minute (its rate "
+            "limit): wait a minute and send the call again, spaced out",
+    "refused": "refused: this call is the owner's or the console's, not a session's: ask the owner to run it",
+    "locked": "refused: the key service is locked: the owner runs awb keys unlock",
+    "busy": "refused: the key service is busy with a reload: send the call again in a few seconds",
+    "failed": "refused: the key service could not finish the step: send it again, then tell development (awb dev ask)",
+    "unknown operation": "refused: the key service knows no such operation: the client is older or newer than the "
+                         "service, tell development (awb dev ask)",
+}
+"""The one-word answers of the call socket of the key service with the line a session reads in their place: why and
+what to do. The service answers the word alone (its clients compare it); this client and `awb cloud call` print the
+line."""
+GENERIC_LINE = "the key service refused the request"
+"""What is left when a refusal carries no line this client may relay. A key service since the sweep of 2026-12-02
+sends a reason with every refusal (awb/tcp/keys.py `reason`), so this line means an older service or a line the
+screen changed; tests/test_refusal_reasons.py holds that no refusal path of the service ends here."""
+RETRY_CODES = {("POST", "elb", "loadbalancers", "ELB.8950"): (20.0, 4)}
+"""(method, service, last path segment, error code of a 4xx answer): (seconds between tries, tries after the
+first). ELB.8950 "Resources cannot be allocated to the load balancer" answers the create of a dedicated load
+balancer in a subnet that went ACTIVE seconds ago; the same create passes about a minute later (ask
+2026-11-27-tcp-s2z5-1). A refused create made nothing, so it is sent again."""
+
+
+def _retry_of(method: str, service: str, path: str, status, data):
+    code = data.get("error_code") if isinstance(data, dict) else None
+    last = path.rstrip("/").rsplit("/", 1)[-1]
+    if isinstance(status, int) and 400 <= status < 500 and isinstance(code, str):
+        return RETRY_CODES.get((method.upper(), service, last, code))
+    return None
 
 
 def _display_error(value) -> str:
@@ -172,6 +217,21 @@ def _display_error(value) -> str:
             r"the platform keeps an IAM project after delete: [A-Za-z0-9_.:-]{1,128} is left behind", value):
         return value
     return "operation failed"
+
+
+JOB_LINES = re.compile(r"(?:the key service restarted during the job|the transfer was interrupted \([A-Za-z]{1,40}\))"
+                       r": (?:put|get|fetch) the same file again to resume|the transfer stopped \([A-Za-z]{1,40}\)")
+"""The lines the key service itself writes into a lab obs job that ended early (awb/tcp/labobs.py: RESUME_LINE and
+the two forms of a broken transfer), by their exact form: they say why and how to go on. Any other stored text stays
+behind "operation failed", because a stored error may carry a bare value (tests/test_lr_lab_runs.py)."""
+
+
+def _job_error(value) -> str:
+    """The error of a lab obs job as the session sees it: one of JOB_LINES as it is, else the strict form of a
+    stored error."""
+    if isinstance(value, str) and JOB_LINES.fullmatch(value):
+        return value
+    return _display_error(value)
 
 
 def _json_object(pairs):
@@ -224,7 +284,8 @@ def _read(parent: int, name: str, limit: int = MAX_FILE) -> str:
     with os.fdopen(fd, "rb") as fh:
         raw = fh.read(limit + 1)
     if len(raw) > limit:
-        raise LabClientError("refused: project file is too large")
+        raise LabClientError("refused: a file the lab client reads in the project folder is over %d bytes: a run "
+                                 "marker or key token of that size is not one, remove it" % limit)
     return raw.decode("utf-8")
 
 
@@ -257,7 +318,9 @@ def _boundary(fn):
         try:
             return fn(*args, **kwargs)
         except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, OverflowError):
-            raise LabClientError("lab client could not read or write valid data") from None
+            raise LabClientError("lab client could not read or write valid data (a file of notes/lab-runs, the "
+                                 "key token of the folder or an argument of the call has an unexpected form): "
+                                 "check the arguments, then tell development (awb dev ask)") from None
     return wrapped
 
 
@@ -339,13 +402,16 @@ def _pick(root: Path, tenant: str | None, run: str | None) -> tuple[str, str]:
         if len({tenantname.stored(t) for t in runs}) != 1 or len(set(runs.values())) != 1:
             raise LabClientError("name the tenant: %s" % ("no lab run is open here (awb lab run start --tenant T, "
                                                          "only on his word)" if not runs else
-                                                         "multiple runs are open"))
+                                                         "multiple runs are open: give --tenant (or tenant=) "
+                                                         "with one of them, awb lab run status lists them"))
         tenant = tenantname.stored(next(iter(runs)))
     if run is None:
         run = _run_of(runs, tenant)
         if not run:
+            # ask 2026-11-30-tcp-bytg-1: the line names the tenant, the start and the way without a run
             raise LabClientError("no lab run is open here on the requested tenant: awb lab run start --tenant T opens "
-                                 "one, only on his word (a granted customer tenant in write mode too)")
+                                 "one, only on his word (a granted customer tenant in write mode too); the kit "
+                                 "bucket of a customer tenant takes a file without a run: awb lab obs put --kit")
     return tenant, run
 
 
@@ -373,7 +439,8 @@ def _log_place(logs: int, run: str) -> int:
     try:
         return lablog.open_live(logs, run + ".log")
     except lablog.LabLogError:
-        raise LabClientError("refused: expected a regular file with one link") from None
+        raise LabClientError("refused: the run log in notes/lab-runs is no regular file with one link (a link or a "
+                             "folder stands in its place): remove it and send the call again") from None
 
 
 BOOT_SCRIPT_KEYS = frozenset({"userdata", "alphaccepreinstall", "alphaccepostinstall", "preinstall", "postinstall",
@@ -446,14 +513,16 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
         while b"\n" not in buf:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise LabClientError("the key service answer timed out")
+                raise LabClientError("the key service answer timed out after %d seconds: the call may still have reached the "
+                                     "cloud, read its state before sending it again" % TIMEOUT)
             s.settimeout(remaining)
             chunk = s.recv(1 << 16)
             if not chunk:
                 break
             buf += chunk
             if len(buf) > MAX_ANSWER:
-                raise LabClientError("the answer of the key service is too large")
+                raise LabClientError("the answer of the key service is too large (over %d MiB): narrow the call with a "
+                                     "limit or a filter in its query" % (MAX_ANSWER >> 20))
         if b"\n" not in buf:
             raise ValueError
         answer = json.loads(bytes(buf).partition(b"\n")[0], object_pairs_hook=_json_object,
@@ -462,13 +531,16 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
             raise ValueError
         return answer
     except (FileNotFoundError, ConnectionRefusedError):
-        raise LabClientError("the key service is not running") from None
+        raise LabClientError("the key service is not running: the owner starts it and runs awb keys unlock") from None
     except PermissionError:
-        raise LabClientError("the key service refused this user") from None
+        raise LabClientError("the key service refused this user: a lab call runs as the work user inside a project "
+                             "folder") from None
     except (ValueError, TypeError, RecursionError):
-        raise LabClientError("the key service gave no readable answer") from None
+        raise LabClientError("the key service gave no readable answer (it may have restarted during the call): read "
+                             "the state of what the call touched, then send it again") from None
     except OSError as err:
-        raise LabClientError("no answer from the key service (%s)" % type(err).__name__) from None
+        raise LabClientError("no answer from the key service (%s): send the call again in a few seconds; if it stays, "
+                             "the owner checks awb keys status" % type(err).__name__) from None
     finally:
         s.close()
 
@@ -504,6 +576,17 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
     if egress_minutes is not None:
         req["egress_minutes"] = egress_minutes
     answer = _request(req, root)
+    tries = 0
+    while answer.get("ok"):
+        again = _retry_of(method, service, path, answer.get("status"), answer.get("data"))
+        if again is None or tries >= again[1]:
+            break
+        tries += 1
+        log(root, run, ["## %s %s %s %s" % (_stamp(), method.upper(), service, path),
+                        "answer: %s %s; the platform needs a moment after a new subnet, try %d of %d in %d s" % (
+                            answer.get("status"), answer["data"]["error_code"], tries, again[1], again[0])])
+        time.sleep(again[0])
+        answer = _request(req, root)
     head = ["## %s %s %s %s" % (_stamp(), method.upper(), service, path)]
     head += ["region: %s" % region] if region else []
     head += ["query: %s" % json.dumps(query, ensure_ascii=False)] if query else []
@@ -697,7 +780,8 @@ def _transfer(action: str, path: str, url: str, tenant: str | None, run: str | N
         if action != "put" and not where.parent.is_dir():
             raise LabClientError("no such folder: %s (make it first, then %s again)" %
                                  (_safe_text(str(where.parent)), action)) from None
-        raise LabClientError("no such file or folder for the transfer") from None
+        raise LabClientError("no such file or folder for the transfer: check the path of the file (it is not "
+                             "repeated here)") from None
     head = ["## %s obs %s %s %s" % (_stamp(), action, where if action == "put" else url,
                                     url if action == "put" else where)]
     if not answer.get("ok"):
@@ -788,7 +872,8 @@ def obs_link(bucket: str, key: str, *, minutes: int | None = None, tenant: str |
     shown = "obs://%s/%s" % (answer.get("bucket"), answer.get("key"))
     if not isinstance(url, str) or not LINK_RE.fullmatch(url) or answer.get("bucket") != bucket \
             or answer.get("key") != key or _safe_text(shown) != shown:
-        raise LabClientError("the key service gave no usable link")
+        raise LabClientError("the key service gave no usable link (its answer did not have the form of a signed "
+                             "link to this object): ask again, then tell development (awb dev ask)")
     log(root, run, ["## %s obs link obs://%s/<key sha256 %s> GET, %s min, until %s (the URL is not logged)" % (
         _stamp(), bucket, answer.get("key_sha256"), answer.get("minutes"), answer.get("expires"))])
     return {k: answer.get(k) for k in ("url", "expires", "minutes", "bucket", "key", "key_sha256", "run")}
@@ -823,7 +908,7 @@ def obs_wait(job: str, *, every: float = 15.0, start: Path | None = None) -> dic
     while True:
         rows = obs_status(job, start=start)
         if not rows:
-            raise LabClientError("no lab obs job found")
+            raise LabClientError("no lab obs job found under this id for the project: awb lab obs status lists the jobs")
         if rows[0].get("state") in OBS_ENDED:
             return rows[0]
         time.sleep(every)
@@ -929,7 +1014,7 @@ def obs_main(argv: list[str]) -> int:
                 "obs://%s/%s" % (j["bucket"], j["key"])
             _print("%s  %s %s  %s  %s of %s (%.0f%%)  %.1f MB/s%s" % (
                 j["id"], j["action"], what, j["state"], _size(j.get("done")), _size(j.get("size")),
-                pct, (j.get("rate") or 0) / 1e6, "  %s" % _display_error(j["error"]) if j.get("error") else ""))
+                pct, (j.get("rate") or 0) / 1e6, "  %s" % _job_error(j["error"]) if j.get("error") else ""))
             if j.get("state") == "done" and j.get("sha256"):
                 _print("    sha256 %s, %s s" % (j["sha256"], j.get("seconds")))
             if j["action"] == "fetch" and j.get("sha1"):
@@ -1086,7 +1171,8 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
         rows = answer.get(key, [])
         if not isinstance(rows, list) or any(not isinstance(row, dict) or
                                             not isinstance(row.get("label"), str) for row in rows):
-            raise LabClientError("the key service gave invalid resource rows")
+            raise LabClientError("the key service gave invalid resource rows for the kept creates: RESOURCES.md was not "
+                                 "changed, tell development (awb dev ask)")
     failed = answer.get("failed") or []
     if root is not None:
         lines = ["## %s end of run %s" % (_stamp(), run)]

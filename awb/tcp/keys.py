@@ -102,6 +102,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from awb import codes, config, obs
+from awb import labclient as _labclient
 from awb.tcp import bucketgrant, projecttags, readonly
 
 CALL_SOCKET_ENV = "AWB_KEYS_SOCKET"
@@ -210,6 +211,12 @@ KEYED_VOLUME_LINE = ("refused: the volume %s is the system disk of a server of %
                      "user data: no snapshot, backup, image or attach of it while the server lives")
 KEYED_UNKNOWN_LINE = ("refused: a server of %s that carries the tenant key in its user data is not identified yet "
                       "(its id or its system disk): reads only, ask again in a minute")
+KEYED_UNKNOWN_MORE = ("; it may be another project's and a record whose server the platform no longer shows is "
+                      "dropped %d minutes after its create")
+KEYED_UNKNOWN_SECONDS = 300.0
+"""Ask 2026-11-30-tcp-xjg4-2: a noted server that was deleted by the end of its run (or whose create made nothing)
+before its system disk was read held back every write to ECS of the whole tenant, for every project, until a lease
+dropped it. A record this old whose ids all answer 404 or that has no id and no server of its name, is gone."""
 KEYED_BUCKET_TENANT_LINE = ("refused: %s holds the exchange buckets (bucket_tenant): no server gets its key in user "
                             "data (a disk reader or a SQL backup test runs on another test tenant)")
 KEYED_CUSTOMER_LINE = ("refused: a keyed server runs on a test tenant only, not on %s, unless it holds a helper key: "
@@ -514,6 +521,35 @@ def refusal_line(text: str) -> str:
     if not line.startswith("refused: "):
         line = "refused: " + line
     return line if len(line) <= 300 else line[:297].rsplit(" ", 1)[0] + " ..."
+
+
+BARE_REASONS = _labclient.BARE_REASONS
+"""The one-word answers of the call socket (rate, refused, busy, failed, unknown operation) and the line a session
+reads in their place. The answer keeps the word alone, because clients and tests compare it; the lab client and
+`awb cloud call` print the line (awb/labclient.py holds the table, it is core code)."""
+LAB_OPS = ("lab_call", "lab_run", "lab_obs")
+_HTTP_ERROR_RE = re.compile(r"HTTP [1-5][0-9]{2}(?=[;:,) ]|\Z)")
+
+
+def reason(answer, op=None):
+    """`answer` with the reason a session reads (class A of the sweep of 2026-12-02: no refusal without a reason).
+    A refusal of a lab op gets its relay form (refusal_line: `refused: `, one line, at most 300 characters) unless
+    it is an HTTP status the lab client relays as status and code alone; an answer with no error text gets a line
+    that says so. A one-word error (BARE_REASONS) stays as it is: the clients print its line. The field `error`
+    is never changed."""
+    if not isinstance(answer, dict) or answer.get("ok") is not False or isinstance(answer.get("refusal"), str):
+        return answer
+    error = answer.get("error")
+    if not isinstance(error, str) or not error.strip():
+        return dict(answer, refusal="refused: the key service gave no reason for this refusal: tell development "
+                                    "(awb dev ask) and name the call")
+    if error in BARE_REASONS:
+        return answer
+    if op in LAB_OPS and not _HTTP_ERROR_RE.match(error):
+        line = refusal_line(error)
+        if line != error:
+            return dict(answer, refusal=line)
+    return answer
 
 
 def keyed_server_check(server: dict, field: str = USER_DATA_SCRIPT) -> None:
@@ -1024,14 +1060,14 @@ class Service:
                                 break
                             conn.sendall(chunk)
             except KeysError as err:
-                self._send(conn, {"ok": False, "error": str(err)})
+                self._send(conn, reason({"ok": False, "error": str(err)}, req.get("op")))
             except (OSError, socket.timeout):
                 raise
             except Exception as err:
                 # a request of a shape no check foresaw: one refusal with the kind of the fault, never a value
                 # of the request, and never a silent close
-                self._send(conn, {"ok": False, "error": "refused: the request could not be served (%s)"
-                                  % type(err).__name__})
+                self._send(conn, {"ok": False, "error": "refused: the request could not be served (%s): send it "
+                                  "again, then tell development (awb dev ask) with the call" % type(err).__name__})
             finally:
                 for f in (upload, stream):
                     if f is not None:
@@ -1418,14 +1454,15 @@ class Service:
         the answer goes back as its token (awb/handles.py)."""
         from awb import handles
 
+        op = req.get("op")
         try:
             req = self._handles_fill(req, caller)
         except handles.HandleError as err:
-            return {"ok": False, "error": str(err)}
+            return reason({"ok": False, "error": str(err)}, op)
         answer = self._call_socket_op(req, uid, upload, caller, fds)
         if isinstance(answer, tuple):
-            return (self._handles_mask(answer[0]),) + tuple(answer[1:])
-        return self._handles_mask(answer)
+            return (self._handles_mask(reason(answer[0], op)),) + tuple(answer[1:])
+        return self._handles_mask(reason(answer, op))
 
     def _call_socket_op(self, req: dict, uid: int, upload: Path | None = None, caller=_NOT_ASKED, fds=()):
         if req.get("op") == "kind":
@@ -2365,10 +2402,11 @@ class Service:
         job = data.get("job_id") if isinstance(data, dict) else None
         with self.lock:
             self._keyed_load()
-            self.keyed.setdefault(alias, []).append({"region": region, "name": name if isinstance(name, str) else "",
-                                                     "ids": ids,
-                                                     "job": job if isinstance(job, str) and _JOB_ID_RE.match(job)
-                                                     else ""})
+            rec = {"region": region, "name": name if isinstance(name, str) else "", "ids": ids,
+                   "job": job if isinstance(job, str) and _JOB_ID_RE.match(job) else ""}
+            self.keyed.setdefault(alias, []).append(rec)
+            # the age of the record counts from this create (KEYED_UNKNOWN_SECONDS), never from an older record
+            self.__dict__.setdefault("_keyed_first", {})[(region, rec["name"], rec["job"], id(rec))] = time.time()
             self._keyed_save()
 
     def _bucket_tenant_named(self, alias) -> bool:
@@ -2407,6 +2445,9 @@ class Service:
         if gone:
             with self.lock:
                 self.keyed[alias] = [r for r in self.keyed.get(alias, []) if not any(r is g for g in gone)]
+                first = self.__dict__.get("_keyed_first") or {}
+                for key in [k for k in first if any(k[3] == id(g) for g in gone)]:
+                    first.pop(key, None)
                 self._keyed_save()
         text = "%s %s %s" % (path, json.dumps(query or {}, sort_keys=True), json.dumps(body, sort_keys=True))
         named = sorted(i for i in ids if i in text)
@@ -2440,8 +2481,40 @@ class Service:
             return KEYED_VOLUME_LINE % (named_vols[0], alias)
         create = method == "POST" and service == "ecs" and _SERVER_CREATE_RE.match(path or "") is not None
         if unknown and not reads and not create and service in KEYED_GUARDED_SERVICES:
-            return KEYED_UNKNOWN_LINE % alias
+            if self._console_of_another(held, method, service, path, body, read):
+                return None
+            return KEYED_UNKNOWN_LINE % alias + KEYED_UNKNOWN_MORE % (KEYED_UNKNOWN_SECONDS // 60)
         return None
+
+    @staticmethod
+    def _console_of_another(held, method, service, path, body, read) -> bool:
+        """Ask 2026-11-30-tcp-xjg4-2: the console output of a server is a read sent as a POST. While a keyed server
+        is not identified it is served for a server that a read proves to be another one: it answers and its name
+        is not the name (or the name with the suffix the platform adds) of any record still without an id."""
+        m = re.fullmatch(r"/v2(?:\.1)?/[^/]+/servers/([0-9a-f-]{36})/action", path or "")
+        if not (m and method == "POST" and service == "ecs" and isinstance(body, dict)
+                and set(body) == {"os-getConsoleOutput"}):
+            return False
+        waiting = [rec for rec in held if not rec.get("gone") and not rec.get("ids")]
+        if any(not rec.get("name") for rec in waiting):
+            return False
+        try:
+            regions = {rec["region"] for rec in held} or {None}
+            for region in regions:
+                st, data = read(region, "/v1/{project_id}/cloudservers/%s" % m.group(1), None)
+                server = data.get("server") if 200 <= st < 300 and isinstance(data, dict) else None
+                name = server.get("name") if isinstance(server, dict) else None
+                if isinstance(name, str) and name:
+                    return not any(name.startswith(rec["name"]) for rec in waiting)
+        except Exception:
+            return False
+        return False
+
+    def keyed_deleted(self, alias: str, method: str, service: str, path: str, body) -> None:
+        """The end of a lab run deleted a server (awb/tcp/labadmin.py `_end`): a noted server among them is marked
+        like a delete of the session, so its 404 drops the record at the next call (ask 2026-11-30-tcp-xjg4-2)."""
+        with self.lock:
+            self._keyed_mark_delete(self.keyed.get(alias, []), method, service, path, body)
 
     @staticmethod
     def _keyed_mark_delete(held, method, service, path, body) -> None:
@@ -2469,6 +2542,11 @@ class Service:
     def _keyed_resolve(self, rec: dict, read) -> None:
         """The ids of a noted server (from its create job, else by its name) and its system volume (bootIndex 0),
         read once and kept in the record; a read that fails leaves them for the next call."""
+        # the first time this process saw the record, kept beside it (the record and its file keep their form)
+        first = self.__dict__.setdefault("_keyed_first", {})
+        at = first.setdefault((rec.get("region"), rec.get("name"), rec.get("job") or "", id(rec)), time.time())
+        old = time.time() - at > KEYED_UNKNOWN_SECONDS
+        listed_none = False
         try:
             if not rec.get("ids") and rec.get("job"):
                 st, data = read(rec["region"], "/v1/{project_id}/jobs/%s" % rec["job"], None)
@@ -2480,12 +2558,14 @@ class Service:
                 if isinstance(rows, list):
                     rec["ids"] = [r["id"] for r in rows if isinstance(r, dict) and isinstance(r.get("id"), str)
                                   and _SERVER_ID_RE.match(r["id"]) and str(r.get("name") or "").startswith(rec["name"])]
+                    listed_none = not rec["ids"]
             if rec.get("ids") and not rec.get("volumes"):
                 found = []
-                dead = 0
+                dead = missing = 0
                 for sid in rec["ids"]:
                     st, data = read(rec["region"], "/v1/{project_id}/cloudservers/%s" % sid, None)
                     server = data.get("server") if 200 <= st < 300 and isinstance(data, dict) else None
+                    missing += st == 404
                     if (st == 404 and rec.get("deleting")) or (isinstance(server, dict)
                                                                 and server.get("status") == "DELETED"):
                         dead += 1
@@ -2499,6 +2579,10 @@ class Service:
                     rec["volumes"] = found
                 elif dead == len(rec["ids"]):
                     rec["gone"] = True
+                elif old and missing == len(rec["ids"]):
+                    rec["gone"] = True          # every id answers 404 for KEYED_UNKNOWN_SECONDS: deleted elsewhere
+            elif old and listed_none and not rec.get("ids"):
+                rec["gone"] = True              # no id, no job result and no server of the name: nothing was made
         except Exception:
             return
 
@@ -2513,6 +2597,9 @@ class Service:
         gone = [rec for rec in held if self._keyed_gone(alias, pair, rec)]
         with self.lock:
             self.keyed[alias] = [r for r in self.keyed.get(alias, []) if not any(r is g for g in gone)]
+            first = self.__dict__.get("_keyed_first") or {}
+            for key in [k for k in first if any(k[3] == id(g) for g in gone)]:
+                first.pop(key, None)
             if gone:
                 self._keyed_save()
             return len(self.keyed[alias])

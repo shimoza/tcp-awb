@@ -582,7 +582,10 @@ def _through_service(args) -> int:
         print("awb cloud: %s" % err, file=sys.stderr)
         return 2
     if not answer.get("ok"):
-        print("awb cloud: %s" % answer.get("error"), file=sys.stderr)
+        # a one-word answer of the key service (rate, refused) is printed as its reason line
+        error = answer.get("error")
+        print("awb cloud: %s" % (_keys.BARE_REASONS.get(error, error) if isinstance(error, str) and error
+                                 else answer.get("refusal") or error), file=sys.stderr)
         return 2
     status = int(answer.get("status") or 0)
     if getattr(args, "plain_json", False):
