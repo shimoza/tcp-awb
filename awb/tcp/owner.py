@@ -245,6 +245,16 @@ def import_failed(p: config.Paths) -> list[dict]:
         return []
 
 
+def requests(p: config.Paths) -> dict:
+    """The request items of the ledger (awb/tcp/ownerextra.py); never stops the status."""
+    from awb.tcp import ownerextra
+
+    try:
+        return ownerextra.requests(p)
+    except Exception:
+        return {"readable": False, "since": "1970-01-01", "rows": []}
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -401,7 +411,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
             "import_failed": import_failed(p), **_extras(p, REUSE, lists_built),
-            "winlab_sent": winlab_sent(), "migration": migration(p), "host": host()}
+            "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p)}
 
 
 def host() -> dict:

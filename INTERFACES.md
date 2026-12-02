@@ -675,12 +675,20 @@ entry was withdrawn), why (one line, only then). `INDEX.md` is generated.
 
 Ledger: `<shared>/ledger/YYYY-Www.jsonl`, appended under an exclusive `fcntl` lock. Fields: date, project (tcp code
 or "none"), customer (CUST code or "none"), partner (PART code or "none"), tags (from `rules/tags.txt`), kind (proof,
-inquiry, pricing, tender, training, tooling, code, other), done, outcome, deliverables (list), open (list).
+inquiry, pricing, tender, training, tooling, code, other), done, outcome, deliverables (list), open (list). A request
+item (`awb ledger request`) carries three more: request (true), inside (the host project code or "none") and minutes
+(1 to 6000); its project is "none".
 
 - `awb ledger add --kind K --done TEXT [--project C] [--customer C] [--partner C] [--tag T]... [--outcome TEXT]
   [--deliverable P]... [--open TEXT]... [--date D]`: the texts are one line each and kept as written (B-088: no name,
   structured data or secret check inside; a control character is refused); codes must have the right shape.
 - `awb ledger list [--from D] [--to D]`.
+- `awb ledger request --done TEXT (--minutes N | --started HH:MM | --start-words TEXT) [--inside C] [--customer C]
+  [--partner C] [--tag T]... [--kind K] [--outcome TEXT] [--deliverable P]... [--date D]`: one request item, a side
+  task done inside a project session; `ledger.session_minutes(words, root, home, now)` estimates the minutes from the
+  newest transcript of the project (`lessons.transcripts`), `ledger.started_minutes(hhmm, now)` from a German time.
+  `awb ledger fix-request --minutes N [--inside C]`: `ledger.fix_request(minutes, inside, p)` rewrites the newest
+  request line of this week or the week before in place under the lock of its week file.
 - `awb report --by customer|tech|kind|project [--from D] [--to D] [--format md|html]`: Markdown (or a small HTML
   table page) grouped by the key, newest first inside a group, codes only. Written in plain style: no em-dash, no
   comma before "and" or "or".

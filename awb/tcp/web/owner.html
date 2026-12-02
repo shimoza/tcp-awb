@@ -58,6 +58,7 @@ h3{font-size:13px;margin:14px 0 6px}
 <section class="wide" aria-labelledby="h-asks"><h2 id="h-asks">Asks</h2><div class="scroll"><table><thead><tr><th>Kind</th><th>Project</th><th>Title</th><th>Age</th><th>Blocks</th></tr></thead><tbody id="asks"></tbody></table></div><p class="note" id="asks-note" role="status"></p></section>
 <section class="wide" aria-labelledby="h-grants"><h2 id="h-grants">Grants and kept</h2><div class="scroll"><table aria-labelledby="h-grants"><thead><tr><th>Kind</th><th>Tenant or host</th><th>Bucket</th><th>Project</th><th>Day</th><th>His word, reason or run</th></tr></thead><tbody id="grants"></tbody></table></div><p class="note" id="grants-note" role="status"></p><p class="note muted">Read only. A bucket grant and a kept bucket block the close of their project until the grant is revoked and the bucket dropped.</p>
 <h3 id="h-labruns">Lab runs</h3><div class="scroll"><table aria-labelledby="h-labruns"><thead><tr><th>Project</th><th>Run</th><th>Tenant</th><th>Started</th><th>Last call</th><th>Calls</th><th>Live creates</th><th>Kept</th></tr></thead><tbody id="labruns"></tbody></table></div></section>
+<section class="wide" aria-labelledby="h-requests"><h2 id="h-requests">Requests</h2><div class="scroll"><table aria-labelledby="h-requests"><thead><tr><th>Date</th><th>Customer or partner</th><th>Done inside</th><th>Kind and technology</th><th>Minutes</th><th>What was done</th></tr></thead><tbody id="requests"></tbody></table></div><p class="note" id="requests-note" role="status"></p><p class="note muted">Side tasks done inside a project session, each its own item (awb ledger request, when you say "write it to the report"). They count for their customer or partner code, never as work of the project they were done inside. A time is corrected in the session: awb ledger fix-request --minutes N.</p></section>
 <section class="wide" aria-labelledby="h-queue"><h2 id="h-queue">Queue</h2><div class="scroll"><table><thead><tr><th>Id</th><th>Who</th><th>What and next step</th><th>Age</th><th>Next unchanged</th></tr></thead><tbody id="queue"></tbody></table></div><p class="note" id="queue-note" role="status"></p></section>
 <section class="wide" aria-labelledby="h-sent"><h2 id="h-sent">Lab sends</h2><div class="scroll"><table aria-labelledby="h-sent"><thead><tr><th>Machine</th><th>Project</th><th>Commands</th><th>Puts</th><th>Sent</th><th>Not read</th><th>Refused</th><th>Last</th></tr></thead><tbody id="sent"></tbody></table></div>
 <h3 id="h-sent-rules">Egress rule of the lab account</h3><div class="scroll"><table aria-labelledby="h-sent-rules"><thead><tr><th>Machine</th><th>Rule</th><th>Read</th></tr></thead><tbody id="sent-rules"></tbody></table></div>
@@ -199,6 +200,21 @@ function showRunning(s){
     });
   }catch(e){empty(el("running"),5,"Running now unavailable.");empty(el("ended"),5,"Not available.");}
 }
+function showRequests(s){
+  /* awb ledger request: the side tasks of the last 30 days, one row each, with the counts per code and technology */
+  try{
+    var body=el("requests");clear(body);var r=s.requests||{readable:true,since:null,rows:[]},rows=r.rows||[];
+    var per={},tech={},total=0;
+    rows.forEach(function(x){var who=x.customer!=="none"?x.customer:x.partner;per[who]=(per[who]||0)+x.minutes;total+=x.minutes;(x.tags.length?x.tags:["none"]).forEach(function(t){tech[t]=(tech[t]||0)+x.minutes;});});
+    var sum=function(m){return Object.keys(m).sort(function(a,b){return m[b]-m[a];}).map(function(k){return k+" "+m[k]+" min";}).join(", ");};
+    el("requests-note").textContent=(r.readable?"":"The ledger could not be read. ")+(rows.length?rows.length+" request"+(rows.length===1?"":"s")+(r.since?" since "+r.since:"")+", "+total+" min. By code: "+sum(per)+". By technology: "+sum(tech)+".":"");
+    if(!rows.length){empty(body,6,"No request in the last 30 days.");return;}
+    rows.forEach(function(x){
+      var tr=document.createElement("tr");cell(tr,x.date);cell(tr,x.customer!=="none"?x.customer:x.partner,"mono");cell(tr,x.inside,"mono");
+      cell(tr,x.kind+(x.tags.length?", "+x.tags.join(", "):""));cell(tr,String(x.minutes));cell(tr,x.done);body.appendChild(tr);
+    });
+  }catch(e){empty(el("requests"),6,"Requests unavailable.");}
+}
 function showGrants(s){
   /* console gaps 6 and 9: the bucket and egress grants he gave, the buckets a lab run kept and the open lab runs */
   try{
@@ -266,7 +282,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);var box=el("state");clear(box);
+    csrf=s.csrf||"";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");

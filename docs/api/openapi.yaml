@@ -1055,6 +1055,18 @@ paths:
                     app:
                       host: awb-test
                       folder: /work/tcp-k2wd
+                    requests:
+                      status: available
+                      minutes: 35
+                      items:
+                        - date: "2026-10-03"
+                          customer: none
+                          partner: PART-T5KD
+                          kind: inquiry
+                          tags:
+                            - obs
+                          minutes: 35
+                          done: Checked the bucket policy of a partner document
                     fetched_at: "2026-10-04T09:30:00.120034+00:00"
         "401":
           description: No valid session. Sign in first.
@@ -4128,7 +4140,7 @@ paths:
       tags:
         - owner
       summary: The vault, the key service, the release and the page, with the csrf of the owner session.
-      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab)."
+      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written."
       responses:
         "200":
           description: From the status file of the owner's timer.
@@ -4334,6 +4346,19 @@ paths:
                         - area: refresh/2026-11-28
                           count: 3
                       unchecked: []
+                    requests:
+                      readable: true
+                      since: "2026-11-03"
+                      rows:
+                        - date: "2026-12-02"
+                          inside: tcp-q7m4
+                          customer: none
+                          partner: PART-T5KD
+                          kind: inquiry
+                          tags:
+                            - rds-mssql
+                          minutes: 35
+                          done: Fixed the sizing table of a partner document
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -6177,6 +6202,8 @@ components:
             - RESOURCES.md
         deliverables:
           "$ref": "#/components/schemas/Deliverables"
+        requests:
+          "$ref": "#/components/schemas/ProjectRequests"
         fetched_at:
           type: string
           format: date-time
@@ -6196,6 +6223,64 @@ components:
         - documents
         - deliverables
         - fetched_at
+    RequestItem:
+      type: object
+      description: "One request item of the ledger (awb ledger request): a side task done inside a project session, its own item, never counted as the host project's work."
+      properties:
+        date:
+          type: string
+          description: The day of the request.
+          format: date
+        customer:
+          type: string
+          description: The CUST code the request belongs to or none.
+        partner:
+          type: string
+          description: The PART code the request belongs to or none.
+        kind:
+          type: string
+          description: The kind of work of the ledger.
+        tags:
+          type: array
+          description: The technologies (rules/tags.txt).
+          items:
+            type: string
+        minutes:
+          type: integer
+          description: "The time spent, estimated from the session history unless given; the owner may correct it (awb ledger fix-request)."
+        done:
+          type: string
+          description: What was asked and done, as written.
+      required:
+        - date
+        - customer
+        - partner
+        - kind
+        - tags
+        - minutes
+        - done
+    ProjectRequests:
+      type: object
+      description: "The side tasks done inside this project's session; absent from an older data service."
+      properties:
+        status:
+          type: string
+          description: unavailable when the ledger cannot be read here.
+          enum:
+            - available
+            - unavailable
+        items:
+          type: array
+          description: The requests done inside this project in the last 90 days, newest first, at most 100.
+          items:
+            "$ref": "#/components/schemas/RequestItem"
+        minutes:
+          type: integer
+          description: The minutes of all of them.
+      required:
+        - status
+        - items
+        - minutes
     WaitingItems:
       type: object
       properties:
@@ -7957,6 +8042,8 @@ components:
           "$ref": "#/components/schemas/OwnerMigration"
         host:
           "$ref": "#/components/schemas/OwnerHost"
+        requests:
+          "$ref": "#/components/schemas/OwnerRequests"
       required:
         - vault
         - keys
@@ -7966,6 +8053,63 @@ components:
         - stale
         - csrf
         - shared_password_active
+    OwnerRequests:
+      type: object
+      description: "The request items of the ledger (awb ledger request): side tasks done inside a project session, each its own item; empty for a status file without them."
+      properties:
+        readable:
+          type: boolean
+          description: false when the owner's timer could not read the ledger.
+        since:
+          type:
+            - string
+            - "null"
+          description: "The first day of the rows (30 days back); null for a status file without them."
+        rows:
+          type: array
+          description: Newest first, at most 200.
+          items:
+            type: object
+            properties:
+              inside:
+                type: string
+                description: The host project code the request was done inside or none.
+              date:
+                type: string
+                description: The day.
+              customer:
+                type: string
+                description: The CUST code or none.
+              partner:
+                type: string
+                description: The PART code or none.
+              kind:
+                type: string
+                description: The kind of work.
+              tags:
+                type: array
+                description: The technologies.
+                items:
+                  type: string
+              minutes:
+                type: integer
+                description: The time spent.
+              done:
+                type: string
+                description: What was asked and done, as written.
+            required:
+              - inside
+              - date
+              - customer
+              - partner
+              - kind
+              - tags
+              - minutes
+              - done
+      required:
+        - readable
+        - since
+        - rows
     OwnerHost:
       type: object
       description: "The regular check of the host (awb host watch, awb-host-watch.timer, root, every 15 minutes) as the owner's timer read it into the status file; off for a status file without it. While the owner's timer itself fails the page shows the stale status as a red tile and awb board show still reads the check's own file."
