@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import re
 import sys
@@ -56,8 +57,8 @@ SERVICE_NET = "100.125.0.0/16"
 METADATA_NET = "169.254.169.254/32"
 HELPER_RULES = frozenset({("tcp", 80, 80, SERVICE_NET), ("tcp", 443, 443, SERVICE_NET), ("tcp", 53, 53, SERVICE_NET),
                           ("udp", 53, 53, SERVICE_NET), ("tcp", 80, 80, METADATA_NET)})
-"""The standing egress rules of migr-helper-sg: OBS, DNS and NTP of the platform and the metadata service. Nothing
-else: the helper holds a key of the customer tenant."""
+"""The standing egress rules of migr-helper-sg: OBS and DNS of the platform and the metadata service. Nothing else:
+the helper holds a key of the customer tenant. No NTP rule: the clock of the helper comes from the hypervisor."""
 BOOTS = ("bios", "uefi")
 
 STEPS = (
@@ -228,10 +229,19 @@ def isolation(read: Read, vpc_name: str = VPC, subnet_name: str = SUBNET, found:
     the ids the later steps use: vpc, subnet, target_sg, helper_sg and the az of the subnet when it names one."""
     vpc = _one(_list(read, "vpc", "/v1/{project_id}/vpcs", "vpcs"), vpc_name, "VPC")
     vid = vpc.get("id")
+    if vpc.get("routes"):
+        # the VPC v1 answer lists the custom routes of its default route table (seen on a test tenant 2026-12-02)
+        raise Refused("the VPC %s has %d route(s): an isolated VPC routes nowhere" % (vpc_name, len(vpc["routes"])))
     subnet = _one(_list(read, "vpc", "/v1/{project_id}/subnets", "subnets", {"vpc_id": [vid]}), subnet_name,
                   "subnet")
     if subnet.get("vpc_id") not in (None, vid):
         raise Refused("the subnet %s is not in the VPC %s" % (subnet_name, vpc_name))
+    if subnet.get("dhcp_enable") is False:
+        raise Refused("the subnet %s has DHCP off: the helper gets no address (KB-7MAW)" % subnet_name)
+    if "primary_dns" in subnet and not subnet.get("primary_dns"):
+        # without the platform resolvers the helper never resolves the OBS endpoint and its boot stalls (KB-QHR6)
+        raise Refused("the subnet %s names no DNS server: set primary_dns 100.125.4.25 and secondary_dns "
+                      "100.125.129.199 (KB-N2BY)" % subnet_name)
     try:
         net = ipaddress.ip_network(subnet.get("cidr") or "", strict=False)
     except ValueError:
@@ -334,12 +344,21 @@ BOOT_TRIM = """#cloud-config
 package_update: false
 package_upgrade: false
 bootcmd:
-  - [sh, -c, "systemctl mask --now snapd.seeded.service snapd.service apt-daily.timer apt-daily-upgrade.timer motd-news.timer ua-timer.timer 2>/dev/null || true"]
+  - [sh, -c, "systemctl mask --now --no-block snapd.seeded.service snapd.service apt-daily.timer apt-daily-upgrade.timer motd-news.timer ua-timer.timer 2>/dev/null || true"]
 """
 """D2 step 1: the boot steps of the public Ubuntu image that wait on the internet, switched off; sent as the first
-part of a multipart user data before the helper script. Not proven live yet: proven on a test tenant first."""
+part of a multipart user data before the helper script. --no-block: a stop job that waits on the network never holds
+the boot step (cloud-init runs bootcmd inside the boot transaction). Not proven live yet: proven on a test tenant
+first."""
 _BOUNDARY = "==migr-helper-boundary=="
-_PLACE_RE = re.compile(r"\$\{(vm|kit|bucket|prefix|region|password)\}")
+_PLACE_RE = re.compile(r"\$\{(vm|kit|bucket|prefix|region|password|run)\}")
+PROTOCOL = ("boot.json", "phase1.json", "phase1.failed", "phase2.json", "phase2.failed", "go/phase1.txt",
+            "go/phase2.txt")
+"""The objects of the helper protocol under the report folder of a VM (docs/tenants.md)."""
+MAX_DATA_DISKS = 7
+"""The data disks of a target the run moves: the helper takes them as /dev/vdd to /dev/vdj."""
+DISK_TYPES = ("SAS", "SSD", "GPSSD", "ESSD")
+"""The EVS types a run may create (SATA is sold out in eu-de, KB-KPZZ; GPSSD2 needs its own IOPS fields)."""
 
 
 @dataclass
@@ -363,6 +382,21 @@ class RunOptions:
     boot_trim: bool = True
     egress_word: str | None = None
     egress_minutes: int = 20
+    helper_disk_type: str = "SAS"
+    target_disk_type: str = "SAS"
+    run_label: str | None = None     # the folder of this run under reports/<vm>/ when the script has ${run}
+    leftovers: bool = False          # step 2 also looks for servers and volumes of an earlier run of the VM
+
+    def folder(self, vm: str) -> str:
+        """The report folder of the VM in the kit bucket: reports/<vm>/<run>/ for a script with ${run}, which keeps
+        the reports and triggers of an earlier run apart, else reports/<vm>/."""
+        if "${run}" in self.script and self.run_label:
+            return "reports/%s/%s/" % (vm, self.run_label)
+        return "reports/%s/" % vm
+
+
+def run_label(now: float | None = None) -> str:
+    return time.strftime("run-%Y%m%d-%H%M%S", time.gmtime(time.time() if now is None else now))
 
 
 def budget_refusal(o: RunOptions) -> str | None:
@@ -384,8 +418,13 @@ def render_script(p: VmParams, o: RunOptions) -> str:
                       % ", ".join("${%s}" % n for n in missing))
     if "{{secret:obs-ak}}" not in o.script or "{{secret:obs-sk}}" not in o.script:
         raise Refused("the helper script reads OBS with {{secret:obs-ak}} and {{secret:obs-sk}} (the helper key)")
+    if o.boot_trim and not o.script.startswith("#!"):
+        # it goes as the text/x-shellscript part; cloud-init skips a script whose #! is not the first line (KB-ZYW7)
+        raise Refused("the helper script starts with its #! line (no blank line or space before it)")
+    if "${run}" in o.script and not o.run_label:
+        raise Refused("the helper script names ${run} and the run has no label")
     values = {"vm": p.vm, "kit": o.kit, "bucket": p.bucket, "prefix": p.prefix, "region": o.region,
-              "password": "{{secret:%s}}" % p.password}
+              "password": "{{secret:%s}}" % p.password, "run": o.run_label or ""}
     text = _PLACE_RE.sub(lambda m: values[m.group(1)], o.script)
     if not o.boot_trim:
         return text
@@ -458,6 +497,21 @@ class Lab:
             raise Refused("the put of %s ended %s" % (key, end.get("state")))
 
 
+def _gb(value, what: str) -> int:
+    """A size in GB of the analysis or the image, rounded up: 59.6 GB of a disk needs a 60 GB volume."""
+    if isinstance(value, bool):
+        raise Refused("the analysis gives %s as no number" % what)
+    if value in (None, ""):
+        return 0
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise Refused("the analysis gives %s as no number" % what) from None
+    if not 0 <= number <= 65536:
+        raise Refused("the analysis gives %s out of range" % what)
+    return int(math.ceil(number))
+
+
 def _data(status: int, data):
     if isinstance(data, (dict, list)):
         return data
@@ -478,17 +532,36 @@ class Driver:
         self.on_helper: list[str] = []          # target volumes attached to the helper now
         self.rules: list[str] = []
         self.report: dict = {}
+        self.deadline: float | None = None      # the end of the keyed run budget, set when the run opens
+        if "${run}" in o.script and not o.run_label:
+            o.run_label = run_label()
+        self.folder = o.folder(p.vm)
 
     # ---- small helpers
     def wait(self, what: str, minutes: float, probe: Callable[[], bool], on_fail: Callable[[], str] | None = None):
+        """Probe until true. A wait never runs past the deadline of the keyed run (S5): the run gives the volumes of
+        the target back and ends itself before the key service ends it, which would delete the helper with the
+        target's disks still on it."""
         end = self.clock() + minutes * 60
         while True:
             if probe():
                 return
-            if self.clock() >= end:
+            now = self.clock()
+            if self.deadline is not None and now >= self.deadline:
+                tail = on_fail() if on_fail else ""
+                raise Refused("%s not reached before the keyed run budget ran out (%d min after the run start, the "
+                              "key service ends the run at %d)%s" % (what, KEYED_RUN_MINUTES - BUDGET_SPARE,
+                                                                     KEYED_RUN_MINUTES, "; " + tail if tail else ""))
+            if now >= end:
                 tail = on_fail() if on_fail else ""
                 raise Refused("%s not reached within %d min%s" % (what, minutes, "; " + tail if tail else ""))
             self.sleep(self.o.every)
+
+    def status_is(self, sid: str, want: str) -> bool:
+        status = str(self.server(sid).get("status") or "")
+        if status == "ERROR":
+            raise Refused("the server went to ERROR (a create or an action the platform could not do)")
+        return status == want
 
     def server(self, sid: str) -> dict:
         st, data = self.lab.call("GET", "ecs", "/v1/{project_id}/cloudservers/%s" % sid)
@@ -514,7 +587,8 @@ class Driver:
         return "the last console lines are above" if text else "no console output"
 
     def report_of(self, name: str):
-        st, data = self.lab.call("GET", "obs", "/%s/reports/%s/%s" % (self.o.kit, self.p.vm, name))
+        # quiet: the run log gets no body of a report (the analysis names the domain, which is never written)
+        st, data = self.lab.call("GET", "obs", "/%s/%s%s" % (self.o.kit, self.folder, name), quiet=True)
         if st != 200:
             return None
         parsed = _data(st, data)
@@ -541,10 +615,10 @@ class Driver:
             raise Refused("the server create answered HTTP %d without one server id" % st)
         return str(ids[0])
 
-    def volume_create(self, name: str, size: int, keep: str | None = None) -> str:
+    def volume_create(self, name: str, size: int, keep: str | None = None, kind: str = "SAS") -> str:
         az = self.o.az or self.found.get("az") or "eu-de-01"
         st, data = self.lab.call("POST", "evs", "/v2/{project_id}/volumes",
-                                 {"volume": {"name": name, "size": int(size), "volume_type": "SAS",
+                                 {"volume": {"name": name, "size": int(size), "volume_type": kind,
                                              "availability_zone": az}}, **({"keep": keep} if keep else {}))
         vid = ((_data(st, data) or {}).get("volume") or {}).get("id") if 200 <= st < 300 else None
         if not isinstance(vid, str):
@@ -555,11 +629,59 @@ class Driver:
     # ---- the steps
     def s2_kit(self) -> str:
         try:
-            self.read("obs", "/%s" % self.o.kit, {"prefix": "kit/", "max-keys": "5"})
+            listing = self.read("obs", "/%s" % self.o.kit, {"prefix": "kit/", "max-keys": "5"})
         except Refused as exc:
             raise Refused("the kit bucket is not readable (%s): the owner registers it with awb tenant kit and the "
                           "kit goes in with awb lab obs put --kit" % exc) from None
-        return "kit bucket readable"
+        if isinstance(listing, dict) and listing.get("keys") == []:
+            raise Refused("the kit bucket holds nothing under kit/: put the kit first with awb lab obs put --kit")
+        stale = self.stale_reports()
+        if stale:
+            raise Refused("%s of the kit bucket holds %s of an earlier run: the helper and the run would take them "
+                          "for this run's; add ${run} to the helper script (docs/tenants.md, the helper protocol) or "
+                          "give another --vm label" % (self.folder, ", ".join(stale)))
+        if self.o.leftovers:
+            self.leftovers()
+        return "kit bucket readable, %s free" % self.folder
+
+    def stale_reports(self) -> list[str]:
+        """The protocol objects already in the report folder of this run (an earlier run with the same folder)."""
+        listing = self.read("obs", "/%s" % self.o.kit, {"prefix": self.folder, "max-keys": "1000"})
+        rows = listing.get("keys") if isinstance(listing, dict) else None
+        if not isinstance(rows, list):
+            return []
+        if listing.get("truncated"):
+            raise Refused("%s of the kit bucket holds more than 1000 objects: the check refuses rather than read a "
+                          "part" % self.folder)
+        have = {str(r.get("key") or "")[len(self.folder):] for r in rows if isinstance(r, dict)}
+        return [n for n in PROTOCOL if n in have]
+
+    def leftovers(self) -> None:
+        """A server or volume of an earlier run of this VM stops the run: a second target would be kept beside the
+        first, and a helper left standing still holds the key. The name filters of ECS and EVS match in part
+        (seen on a test tenant 2026-12-02), so the names are compared here."""
+        vm = self.p.vm
+        mine = ("migr-vm-%s" % vm, "migr-helper-%s" % vm)
+
+        def ours(name: str) -> bool:
+            return any(name == m or name.startswith(m + "-") for m in mine)
+
+        found = []
+        for service, path, key in (("ecs", "/v1/{project_id}/cloudservers/detail", "servers"),
+                                   ("evs", "/v2/{project_id}/cloudvolumes/detail", "volumes")):
+            for name in mine:
+                answer = self.read(service, path, {"name": name, "limit": "1000"})
+                rows = answer.get(key) if isinstance(answer, dict) else None
+                if not isinstance(rows, list):
+                    raise Refused("the answer of GET %s %s holds no list %s" % (service, path, key))
+                if isinstance(answer.get("count"), int) and answer["count"] > len(rows):
+                    raise Refused("GET %s %s has more pages than one read" % (service, path))
+                found += ["%s %s" % (key[:-1], r.get("name")) for r in rows
+                          if isinstance(r, dict) and ours(str(r.get("name") or "")) and r.get("status") != "deleting"]
+        if found:
+            raise Refused("an earlier run of %s left %s: awb lab run status names a run still open; a kept target is "
+                          "deleted by the owner (with its volumes) or the VM gets another --vm label"
+                          % (vm, ", ".join(sorted(set(found)))[:200]))
 
     def s14_end(self) -> str:
         if self.lab.end() != 0:
@@ -617,22 +739,23 @@ class Driver:
                            "root_volume": {"volumetype": "SAS", "size": 40}, "availability_zone": az,
                            "adminPass": "{{random:password}}", "user_data_text": render_script(self.p, self.o)}}
         self.helper = self.server_create(body)
-        self.wait("the helper ACTIVE", self.o.boot_minutes, lambda: self.server(self.helper).get("status") == "ACTIVE",
+        self.wait("the helper ACTIVE", self.o.boot_minutes, lambda: self.status_is(self.helper, "ACTIVE"),
                   lambda: self.console_tail(self.helper))
         return "migr-helper-%s ACTIVE" % self.p.vm
 
     def s7_data_volume(self) -> str:
-        self.helper_disk = self.volume_create("migr-helper-%s-data" % self.p.vm, self.o.helper_disk_gb)
+        self.helper_disk = self.volume_create("migr-helper-%s-data" % self.p.vm, self.o.helper_disk_gb,
+                                              kind=self.o.helper_disk_type)
         self.attach(self.helper, self.helper_disk, "/dev/vdb")
-        return "%d GB attached to the helper" % self.o.helper_disk_gb
+        return "%d GB %s attached to the helper" % (self.o.helper_disk_gb, self.o.helper_disk_type)
 
     def s8_phase1(self) -> str:
         if self.o.egress_word:
-            self.wait("the helper's boot commands (reports/%s/boot.json)" % self.p.vm, self.o.egress_minutes,
+            self.wait("the helper's boot commands (%sboot.json)" % self.folder, self.o.egress_minutes,
                       lambda: self.report_of("boot.json") is not None, lambda: self.console_tail(self.helper))
             self.close_egress()
             self.out("egress: closed before phase 1")
-        self.lab.put_text(self.o.kit, "reports/%s/go/phase1.txt" % self.p.vm, "go\n")
+        self.lab.put_text(self.o.kit, "%sgo/phase1.txt" % self.folder, "go\n")
         failed: list = []
 
         def done() -> bool:
@@ -645,7 +768,7 @@ class Driver:
                 return True
             return False
 
-        self.wait("phase 1 (reports/%s/phase1.json)" % self.p.vm, self.o.phase1_minutes, done,
+        self.wait("phase 1 (%sphase1.json)" % self.folder, self.o.phase1_minutes, done,
                   lambda: self.console_tail(self.helper))
         if failed:
             raise Refused("the helper wrote phase1.failed: %s" % self.console_tail(self.helper))
@@ -663,24 +786,34 @@ class Driver:
         if boot in BOOTS and firmware != boot:
             raise Refused("the backup boots %s and the image %s: give a public Windows image of the boot mode %s"
                           % (boot, firmware, boot))
-        size = max(int(self.report.get("system_gb") or 0), int(image.get("min_disk") or 0), 40)
+        system_gb = _gb(self.report.get("system_gb"), "system_gb")
+        disks = self.report.get("data_disks_gb") or []
+        if not isinstance(disks, list):
+            raise Refused("the analysis gives data_disks_gb as no list")
+        disks = [_gb(gb, "data_disks_gb") for gb in disks]
+        if len(disks) > MAX_DATA_DISKS:
+            raise Refused("the analysis names %d data disks: the run moves at most %d" % (len(disks), MAX_DATA_DISKS))
+        size = max(system_gb, _gb(image.get("min_disk"), "min_disk"), 40)
         az = self.o.az or self.found.get("az") or "eu-de-01"
         body = {"server": {"name": "migr-vm-%s" % self.p.vm, "imageRef": self.o.target_image,
                            "flavorRef": self.p.flavor, "vpcid": self.found["vpc"],
                            "nics": [{"subnet_id": self.found["subnet"]}],
                            "security_groups": [{"id": self.found["target_sg"]}],
-                           "root_volume": {"volumetype": "SAS", "size": size}, "availability_zone": az,
-                           "adminPass": "{{random:password}}", "count": 1}}
+                           "root_volume": {"volumetype": self.o.target_disk_type, "size": size},
+                           "availability_zone": az, "adminPass": "{{random:password}}", "count": 1}}
         self.target = self.server_create(body, keep="target of %s" % self.p.vm)
-        self.wait("the target ACTIVE", 15, lambda: self.server(self.target).get("status") == "ACTIVE")
+        self.wait("the target ACTIVE", 15, lambda: self.status_is(self.target, "ACTIVE"))
+        # HARD: the disk is overwritten anyway, and a Windows image in its first-boot setup may not answer an ACPI
+        # stop within the wait (KB-NHZB: a HARD stop of a public UEFI image done within seconds on bytg-key)
         st, _d = self.lab.call("POST", "ecs", "/v1/{project_id}/cloudservers/action",
-                               {"os-stop": {"type": "SOFT", "servers": [{"id": self.target}]}})
+                               {"os-stop": {"type": "HARD", "servers": [{"id": self.target}]}})
         if not 200 <= st < 300:
             raise Refused("the stop of the target answered HTTP %d" % st)
-        self.wait("the target SHUTOFF", 10, lambda: self.server(self.target).get("status") == "SHUTOFF")
-        for n, gb in enumerate(self.report.get("data_disks_gb") or [], start=1):
-            self.data_vols.append(self.volume_create("migr-vm-%s-data-%d" % (self.p.vm, n), int(gb),
-                                                     keep="data disk %d of %s" % (n, self.p.vm)))
+        self.wait("the target SHUTOFF", 10, lambda: self.status_is(self.target, "SHUTOFF"))
+        for n, gb in enumerate(disks, start=1):
+            self.data_vols.append(self.volume_create("migr-vm-%s-data-%d" % (self.p.vm, n), gb,
+                                                     keep="data disk %d of %s" % (n, self.p.vm),
+                                                     kind=self.o.target_disk_type))
         return "migr-vm-%s, %d GB system disk, %d data disk(s), stopped and kept" % (self.p.vm, size,
                                                                                      len(self.data_vols))
 
@@ -700,7 +833,7 @@ class Driver:
                                                                     if self.data_vols else "")
 
     def s11_phase2(self) -> str:
-        self.lab.put_text(self.o.kit, "reports/%s/go/phase2.txt" % self.p.vm,
+        self.lab.put_text(self.o.kit, "%sgo/phase2.txt" % self.folder,
                           json.dumps({"system": self.sysvol, "data": self.data_vols}) + "\n")
         failed: list = []
 
@@ -710,21 +843,30 @@ class Driver:
                 return True
             return self.report_of("phase2.json") is not None
 
-        self.wait("phase 2 (reports/%s/phase2.json)" % self.p.vm, self.o.phase2_minutes, done,
+        self.wait("phase 2 (%sphase2.json)" % self.folder, self.o.phase2_minutes, done,
                   lambda: self.console_tail(self.helper))
         if failed:
             raise Refused("the helper wrote phase2.failed: %s" % self.console_tail(self.helper))
         return "disk written, VirtIO and password step done"
 
+    def attached_to(self, vid: str) -> set:
+        st, data = self.lab.call("GET", "evs", "/v2/{project_id}/volumes/%s" % vid)
+        vol = (_data(st, data) or {}).get("volume") if st == 200 else None
+        rows = (vol or {}).get("attachments") if isinstance(vol, dict) else None
+        return {str(a.get("server_id")) for a in rows or [] if isinstance(a, dict) and a.get("server_id")}
+
     def give_back(self) -> None:
-        """The volumes of the target back from the helper: the system volume as /dev/vda, the data disks after."""
+        """The volumes of the target back from the helper: the system volume as /dev/vda, the data disks after.
+        Also after a stop between the detach from the target and the attach to the helper: a volume on neither
+        server goes back to the target."""
         for vid in list(self.on_helper):
             self.detach(self.helper, vid)
             self.on_helper.remove(vid)
-        if self.sysvol:
-            self.attach(self.target, self.sysvol, "/dev/vda")
-        for n, vid in enumerate(self.data_vols):
-            self.attach(self.target, vid, "/dev/vd%s" % "bcdefghi"[n])
+        back = ([(self.sysvol, "/dev/vda")] if self.sysvol else []) + [
+            (vid, "/dev/vd%s" % "bcdefghij"[n]) for n, vid in enumerate(self.data_vols)]
+        for vid, device in back:
+            if self.target not in self.attached_to(vid):
+                self.attach(self.target, vid, device)
 
     def s12_volume_back(self) -> str:
         self.give_back()
@@ -732,7 +874,7 @@ class Driver:
                                {"os-start": {"servers": [{"id": self.target}]}})
         if not 200 <= st < 300:
             raise Refused("the start of the target answered HTTP %d" % st)
-        self.wait("the target ACTIVE", 15, lambda: self.server(self.target).get("status") == "ACTIVE")
+        self.wait("the target ACTIVE", 15, lambda: self.status_is(self.target, "ACTIVE"))
         return "migr-vm-%s started from its own disk" % self.p.vm
 
     def go(self) -> int:
@@ -750,6 +892,7 @@ class Driver:
             return 2
         if not run(4, "run start", lambda: self.lab.start("migrate-veeam %s" % self.p.vm) or "open"):
             return 2
+        self.deadline = self.clock() + (KEYED_RUN_MINUTES - BUDGET_SPARE) * 60
         ok = False
         try:
             ok = (run(5, "helper egress", self.s5_egress)
@@ -764,9 +907,10 @@ class Driver:
                     run(13, "console", lambda: "the owner logs in to migr-vm-%s in the console of %s"
                         % (self.p.vm, o.tenant))
         finally:
+            self.deadline = None            # the clean-up waits on its own minutes
             if self.rules:
                 run(5, "egress closed", lambda: self.close_egress() or "the rules deleted")
-            if self.on_helper and self.target:
+            if self.target and (self.on_helper or (self.sysvol and not ok)):
                 run(12, "volume back after a stop", lambda: self.give_back() or "the target holds its volumes again")
             run(14, "run end", self.s14_end)
         return 0 if ok else 2
@@ -825,6 +969,13 @@ def main(argv: list[str]) -> int:
                     help="the owner's words that open TCP 80, 443 and UDP 123 to 0.0.0.0/0 for the helper's boot "
                          "commands in this run only (a package the image lacks); quote him exactly")
     rn.add_argument("--egress-minutes", type=int, default=20, help="the egress window, 1 to 60 minutes")
+    rn.add_argument("--helper-disk-gb", type=int, default=300,
+                    help="the data volume of the helper: the backup files and the restored disks must fit (10 to "
+                         "32768)")
+    rn.add_argument("--helper-disk-type", default="SAS", choices=DISK_TYPES,
+                    help="the type of that volume; GPSSD or SSD move a large backup faster than SAS")
+    rn.add_argument("--target-disk-type", default="SAS", choices=DISK_TYPES,
+                    help="the type of the system and data volumes of the target (they are kept)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
@@ -873,6 +1024,8 @@ def _run_command(args, lab=None, read=None, out=print, err=None) -> int:
             raise Refused("--helper-flavor reads like s3.xlarge.2 and is not on recipes/DENY.txt")
         if args.egress_owner_word is not None and not 1 <= args.egress_minutes <= 60:
             raise Refused("--egress-minutes is 1 to 60")
+        if not 10 <= args.helper_disk_gb <= 32768:
+            raise Refused("--helper-disk-gb is 10 to 32768")
         try:
             with open(args.helper_script, encoding="utf-8") as fh:
                 script = fh.read(64 * 1024 + 1)
@@ -895,7 +1048,9 @@ def _run_command(args, lab=None, read=None, out=print, err=None) -> int:
                    target_image=None if args.analysis_only else args.target_image, helper_flavor=args.helper_flavor,
                    az=args.az, vpc=args.vpc, subnet=args.subnet, phase1_minutes=args.phase1_minutes,
                    phase2_minutes=args.phase2_minutes, boot_trim=not args.no_boot_trim,
-                   egress_word=args.egress_owner_word, egress_minutes=args.egress_minutes)
+                   egress_word=args.egress_owner_word, egress_minutes=args.egress_minutes,
+                   helper_disk_gb=args.helper_disk_gb, helper_disk_type=args.helper_disk_type,
+                   target_disk_type=args.target_disk_type, leftovers=True)
     driver = Driver(p, o, lab or Lab(tenant, args.project), read or service_read(tenant, project),
                     Steps(out=out, err=err), out=out)
     return driver.go()

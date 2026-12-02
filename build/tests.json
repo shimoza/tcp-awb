@@ -33461,6 +33461,125 @@
    "status": "passing"
   },
   {
+   "id": "MVEEAM-1202-1",
+   "phase": "ask",
+   "name": "step 1 passes the field names a test tenant answers (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k step_1_passes_the_field_names_a_test_tenant_answers",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-2",
+   "phase": "ask",
+   "name": "step 1 refuses a vpc route dhcp off and a subnet without dns (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k step_1_refuses_a_vpc_route_dhcp_off_and_a_subnet_without_dns",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-3",
+   "phase": "ask",
+   "name": "the user data parses into a cloud config and the helper script (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k the_user_data_parses_into_a_cloud_config_and_the_helper_script",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-4",
+   "phase": "ask",
+   "name": "the boot trim is a valid cloud config (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k the_boot_trim_is_a_valid_cloud_config",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-5",
+   "phase": "ask",
+   "name": "a helper script without its first line is refused (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_helper_script_without_its_first_line_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-6",
+   "phase": "ask",
+   "name": "reports of an earlier run stop a script without run at step 2 (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k reports_of_an_earlier_run_stop_a_script_without_run_at_step_2",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-7",
+   "phase": "ask",
+   "name": "a script with run gets its own report folder beside an earlier one (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_script_with_run_gets_its_own_report_folder_beside_an_earlier_one",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-8",
+   "phase": "ask",
+   "name": "a run label is made when the script names run (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_run_label_is_made_when_the_script_names_run",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-9",
+   "phase": "ask",
+   "name": "a target or helper left by an earlier run stops the run before it opens (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_target_or_helper_left_by_an_earlier_run_stops_the_run_before_it_opens",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-10",
+   "phase": "ask",
+   "name": "a name the filter matches only in part is no leftover (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_name_the_filter_matches_only_in_part_is_no_leftover",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-11",
+   "phase": "ask",
+   "name": "no wait runs past the keyed run budget (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k no_wait_runs_past_the_keyed_run_budget",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-12",
+   "phase": "ask",
+   "name": "a phase 2 that meets the budget gives the disks back and ends the run (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_phase_2_that_meets_the_budget_gives_the_disks_back_and_ends_the_run",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-13",
+   "phase": "ask",
+   "name": "a stop between the detach and the attach gives the system volume back (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_stop_between_the_detach_and_the_attach_gives_the_system_volume_back",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-14",
+   "phase": "ask",
+   "name": "a server in error is refused at once (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k a_server_in_error_is_refused_at_once",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-15",
+   "phase": "ask",
+   "name": "sizes are rounded up the stop is hard and the disk types are given (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k sizes_are_rounded_up_the_stop_is_hard_and_the_disk_types_are_given",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-16",
+   "phase": "ask",
+   "name": "more than seven data disks or an odd size are refused before the target (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k more_than_seven_data_disks_or_an_odd_size_are_refused_before_the_target",
+   "status": "passing"
+  },
+  {
+   "id": "MVEEAM-1202-17",
+   "phase": "ask",
+   "name": "the report reads are quiet and the run log holds no domain (migrate-veeam first-run review 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_migrate_veeam_firstrun.py -k the_report_reads_are_quiet_and_the_run_log_holds_no_domain",
+   "status": "passing"
+  },
+  {
    "id": "MVDEC-1130-1",
    "phase": "ask",
    "name": "the owner registers one kit bucket per customer tenant (tcp-bytg ask 9)",
@@ -33825,6 +33944,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 4832,
+ "total_tests": 4849,
  "checked": "2026-11-22"
 }

@@ -155,7 +155,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 | `awb price pool ecs --flavor F --os Windows --hours 2720 --term R24` | Reserved for many machines; a workbook line with `mode: pool` does the same | [architect guide](docs/architect-guide.md) |
 | `awb pricebook build estimate.txt --lang de` | a price workbook (.xlsx) from a specification, priced live; `awb pricebook diff OLD NEW` compares versions | [architect guide](docs/architect-guide.md) |
 | `awb lab run ecs-boot-ssh --project CODE --tenant NAME` | a live check on a test tenant: raise, check, evidence, always torn down | [tenants](docs/tenants.md) |
-| `awb lab migrate-veeam plan\|check\|run` | one VM from a Veeam backup into a customer tenant: the steps, the read-only check of the isolated network, the whole run that keeps the target | [tenants](docs/tenants.md) |
+| `awb lab migrate-veeam plan\|check\|run` | one VM from a Veeam backup into a customer tenant: the steps, the read-only check of the isolated network, the whole run that keeps the target | [tenants](docs/tenants.md), [first run](docs/migrate-veeam-first-run.md) |
 | `awb tenant kit ALIAS BUCKET` | owner side: the kit bucket of a customer tenant, reached with `awb lab obs put\|get --kit` without a run | [tenants](docs/tenants.md) |
 | `awb review init`, `claims`, `l0`, `pass` | the review of a deliverable before it leaves | [architect guide](docs/architect-guide.md) |
 | `awb side start NAME --brief FILE` | side work (a report, research) in a headless session of its own | [architect guide](docs/architect-guide.md) |
@@ -169,6 +169,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 - [docs/dmz.md](docs/dmz.md): customer data at the entry, inside a project and at the exit
 - [docs/architect-guide.md](docs/architect-guide.md): what it does for an architect, the main commands, PDF and Word
 - [docs/tenants.md](docs/tenants.md): test tenants, the key service, lab runs, the helper key of a customer tenant (its IAM policy and pass entries) and Windows lab machines
+- [docs/migrate-veeam-first-run.md](docs/migrate-veeam-first-run.md): the first live run of `awb lab migrate-veeam` on a customer tenant, command by command, with what to watch and the 115-minute limit
 - [docs/exchange.md](docs/exchange.md): files in and out of a project
 - [docs/console.md](docs/console.md): the board, the console and the console how-tos
 - [docs/dataset.md](docs/dataset.md): the knowledge as the dataset TCP Facts, its signing and its MCP server

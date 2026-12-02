@@ -477,12 +477,13 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
 def call(method: str, service: str, path: str, body=None, params=None, region=None, *, tenant: str | None = None,
          run: str | None = None, headers: dict | None = None, scope: str | None = None, credential: str | None = None,
          keep: str | None = None, delete_listed: bool = False, start: Path | None = None,
-         owner_word: str | None = None, egress_minutes: int | None = None):
+         owner_word: str | None = None, egress_minutes: int | None = None, quiet: bool = False):
     """(status, headers, body) of one call to the lab tenant of the open run. `body` is JSON (a dict or a list) or
     a text (an OBS body); `params` the query; `scope` a project name or id for a token of that project; `keep` a
     reason that keeps what the call creates past the end of the run (its row goes into RESOURCES.md);
-    `delete_listed` allows the delete of a resource listed live in RESOURCES.md. A refusal of the key service
-    raises LabClientError with its one line."""
+    `delete_listed` allows the delete of a resource listed live in RESOURCES.md; `quiet` keeps the answer body out
+    of the run log (its size only: a report of a migration helper that may name the customer's domain). A refusal
+    of the key service raises LabClientError with its one line."""
     root = _root(start)
     tenant, run = _pick(root, tenant, run)
     query = {str(k): (v if isinstance(v, (str, list)) else str(v)) for k, v in (params or {}).items()}
@@ -521,7 +522,8 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
                                       if answer.get("path") not in (None, path) else ""),
                     "answer headers: %s" % json.dumps(answer.get("headers") or {}, ensure_ascii=False, sort_keys=True)]
     if out not in ("", None):
-        lines += ["answer body:", _pretty(out)]
+        lines += ["answer body: [withheld, %d characters]" % len(json.dumps(out) if not isinstance(out, str) else out)
+                  ] if quiet else ["answer body:", _pretty(out)]
     if answer.get("created"):
         lines += ["recorded: %s" % ", ".join(answer["created"])]
     if answer.get("tagged"):

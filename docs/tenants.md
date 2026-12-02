@@ -541,8 +541,12 @@ Step 1 reads, with the read key, before any create: the VPC `migr-vpc` and its s
 peering, no NAT gateway, no EIP into the subnet, only the local route in each route table and no VPC route, the group
 `migr-target-sg` without any rule and the group `migr-helper-sg` with exactly the standing egress rules (TCP 80, 443
 and 53 and UDP 53 to 100.125.0.0/16, TCP 80 to 169.254.169.254/32) and no ingress rule. A list that answers with more
-pages is refused rather than read in part. Step 2 reads the kit bucket, step 3 checks write mode, the helper key and
-the password secret by name.
+pages is refused rather than read in part. Step 1 also refuses a VPC that lists routes, a subnet with DHCP off and a
+subnet without DNS servers (the helper would never resolve the OBS endpoint). Step 2 reads the kit bucket (something
+under `kit/`), refuses a report folder that already holds objects of the protocol (an earlier run of the same VM) and,
+in `awb lab migrate-veeam run`, any server or volume named `migr-vm-<vm>`, `migr-helper-<vm>` or after them (a target
+or helper an earlier run left). Step 3 checks write mode, the helper key and the password secret by name. Steps 1 to 3
+only read: a refusal there costs nothing.
 
 The kit bucket (the owner's word of 2026-11-30, D1): the owner registers one bucket per customer tenant in his own
 terminal, `awb tenant kit cust-1 BUCKET` (the name or its token; `awb tenant kit cust-1 --remove`, `awb tenant kit`
@@ -567,15 +571,22 @@ service refuses such a rule on `migr-helper-sg` without his words (`owner_word` 
 in the run record and the call log, and deletes the rule itself when the window (1 to 60 minutes) is over; the run
 end and the end of a keyed run delete it too. Step 1 of the next run refuses while such a rule stands.
 
-The helper protocol: the helper script (the project's own file, `--helper-script`) carries the places `${vm}`,
-`${kit}`, `${bucket}`, `${prefix}` and optionally `${region}` and `${password}` (filled as `{{secret:NAME}}`) and reads
-OBS with `{{secret:obs-ak}}` and `{{secret:obs-sk}}`. Under `reports/<vm>/` of the kit bucket it writes `boot.json`
+The helper protocol: the helper script (the project's own file, `--helper-script`, its `#!` line first) carries the
+places `${vm}`, `${kit}`, `${bucket}`, `${prefix}` and optionally `${region}`, `${password}` (filled as
+`{{secret:NAME}}`) and `${run}`, and reads OBS with `{{secret:obs-ak}}` and `{{secret:obs-sk}}`. With `${run}` its
+report folder is `reports/<vm>/${run}/` (the run fills a label like `run-20261202-140000`), so the reports and
+triggers of an earlier run of the VM are never taken for this run's; without it the folder is `reports/<vm>/` and a
+run refuses at step 2 while that folder holds a protocol object. Under its report folder of the kit bucket it writes `boot.json`
 when booted, waits for `go/phase1.txt`, writes `phase1.json` (the analysis: `windows`, `edition`, `language`, `boot`,
 `virtio`, `format`, `system_gb`, `data_disks_gb` and `domain`) or `phase1.failed`, waits for `go/phase2.txt` (JSON with
 the volume ids of the system and data disks of the target, attached to it) and writes `phase2.json` or
 `phase2.failed`. The run prints the analysis (the domain only as joined or not) and the last console lines of the
-helper on a refusal. A run with a keyed helper ends by itself after 115 minutes (S5): the run checks before it starts
-that its waits fit (`--phase1-minutes`, `--phase2-minutes`).
+helper on a refusal; the body of a report never goes into the run log. A run with a keyed helper ends by itself
+after 115 minutes (S5): the run checks before it starts that its waits fit (`--phase1-minutes`, `--phase2-minutes`)
+and no wait runs past 105 minutes after the run start, so the run gives the target its volumes back and ends itself
+first. The helper data volume is `--helper-disk-gb` (default 300) of `--helper-disk-type` (default SAS; GPSSD or SSD
+move a large backup faster), the target's volumes are `--target-disk-type` (default SAS). The first live run, step by
+step: `docs/migrate-veeam-first-run.md`.
 
 ### Windows lab machines (WL)
 
