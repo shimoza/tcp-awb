@@ -9,13 +9,21 @@ The work user's settings no longer deny every connector tool (`mcp__*`): the pre
 - `select_browser` passes only for that device and records it for the session (<shared>/sessions/browser-<sid>.json);
   every other Chrome tool but `list_connected_browsers` waits for that record. `switch_browser` is refused: the
   browser it connects is the one somebody clicks, which the guard cannot tie to the owner's choice;
-- a web address must be http or https and its host must not be on rules/browser-deny-hosts.txt or a private,
-  loopback or link-local address;
-- a web address and every text a tool would type into a page (`form_input` values, `computer` type and key text,
-  `find` queries, the same inside `browser_batch`) go through the one text screen of the doors (check.screen: the
+- a web address is read the way Chrome reads it (`browser_url`: backslashes, encoded and fullwidth hosts, dot
+  segments, number forms of IPv4); it must be http or https, its host must not be on rules/browser-deny-hosts.txt,
+  an address that is not global, localhost or a single-label name (an intranet host of the laptop's network);
+- a web address (also decoded and with its host in Unicode) and every string field of every Chrome tool, the same
+  inside `browser_batch`, go through the one text screen of the doors (check.screen: the
   registered names, the structured data but web and IP addresses, secrets, private keys, tokens, home paths), the
-  owner's blocklist, and the code shapes (a register code such as CUST-Q7M4, a project code, a tenant alias). A
+  owner's blocklist, and the code shapes (a register code such as CUST-Q7M4, a project code, a tenant alias). The
+  typed texts (`form_input` values, `computer` type and key text) are also read joined, across the items of a batch
+  and with the last TAIL characters the session typed before, so a code split over two inputs is read whole. A
   check that cannot run refuses.
+
+What the guard cannot hold (attacker review 2026-12-02): a session that means to leak can still spell or encode a
+name in a way no screen reads, a click on a link or a redirect reaches a page of the deny list without `navigate`,
+and the browser the extension acts in is its own choice, not the record's. The real limits are the separate Chrome
+profile without the owner's sign-ins and the owner's account settings.
 
 The answer is a class (a fixed string); the caller (awb/toolguard.py) logs it and prints its refusal line.
 """
@@ -25,8 +33,9 @@ import ipaddress
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
-from urllib.parse import unquote_plus, urlsplit
+from urllib.parse import unquote, unquote_plus
 
 from awb import codes, config
 
@@ -99,7 +108,7 @@ def selected(p: config.Paths, sid: str | None) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _record(p: config.Paths, sid: str, dev: str) -> None:
+def _record(p: config.Paths, sid: str, dev: str, tail: str = "") -> None:
     path = state_path(p, sid)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
@@ -107,7 +116,8 @@ def _record(p: config.Paths, sid: str, dev: str) -> None:
     tmp = path.with_name(".%s.tmp" % path.name)
     if tmp.is_symlink():
         tmp.unlink()
-    tmp.write_text(json.dumps({"device": dev}) + "\n", encoding="utf-8")
+    tmp.write_text(json.dumps({"device": dev, "tail": tail} if tail else {"device": dev}) + "\n",
+                   encoding="utf-8")
     os.replace(tmp, path)
 
 
@@ -126,6 +136,122 @@ def deny_entries(path: Path | None = None) -> list[tuple[str, str]]:
     return out
 
 
+_DOTS = str.maketrans({"\u3002": ".", "\uff0e": ".", "\uff61": "."})
+_SCHEME_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://")
+
+
+def _ipv4(host: str):
+    """The IPv4 address a browser reads from `host` (a number, hex, octal or a short form such as 127.1), None for a
+    domain name, False for a host that ends in a number but is no address (the browser refuses it)."""
+    parts = host.split(".")
+    if len(parts) > 1 and parts[-1] == "":
+        parts = parts[:-1]
+    if not re.fullmatch(r"[0-9]+|0[xX][0-9A-Fa-f]*", parts[-1]):
+        return None
+    if len(parts) > 4:
+        return False
+    nums = []
+    for part in parts:
+        if re.fullmatch(r"0[xX][0-9A-Fa-f]*", part):
+            nums.append(int(part[2:] or "0", 16))
+        elif re.fullmatch(r"0[0-7]+", part):
+            nums.append(int(part, 8))
+        elif re.fullmatch(r"[0-9]+", part):
+            nums.append(int(part, 10))
+        else:
+            return False
+    if any(n > 255 for n in nums[:-1]) or nums[-1] >= 256 ** (5 - len(nums)):
+        return False
+    value = nums[-1]
+    for i, n in enumerate(nums[:-1]):
+        value += n << (8 * (3 - i))
+    return ipaddress.IPv4Address(value)
+
+
+def _not_public(ip) -> bool:
+    mapped = getattr(ip, "ipv4_mapped", None)
+    if mapped is not None:
+        ip = mapped
+    return not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+
+
+def _host_forms(host: str) -> tuple[str, str]:
+    """(the host as the browser compares it, the same with each punycode label decoded) for a host already folded."""
+    labels = []
+    for label in host.split("."):
+        if label.startswith("xn--"):
+            try:
+                label = label[4:].encode("ascii").decode("punycode")
+            except (UnicodeError, ValueError):
+                pass
+        labels.append(label)
+    return host, ".".join(labels)
+
+
+def browser_url(url: str):
+    """(host, path, unicode host) of a web address the way Chrome reads it, None for one it refuses or the guard
+    cannot read. Chrome drops tabs and line breaks, reads a backslash as a slash, skips extra slashes after the
+    scheme, takes the userinfo up to the last @ of the authority, decodes percent signs in the host, folds the
+    host by NFKC (fullwidth letters, the ideographic full stop) and reads a number, hex or octal host as IPv4."""
+    url = re.sub(r"[\t\n\r]", "", url).strip("\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f"
+                                                "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c"
+                                                "\x1d\x1e\x1f ")
+    m = _SCHEME_RE.match(url)
+    if m is None or m.group(1).lower() not in ("http", "https"):
+        return None
+    rest = url[m.end():].lstrip("/\\")
+    cut = re.search(r"[/\\?#]", rest)
+    authority, tail = (rest[:cut.start()], rest[cut.start():]) if cut else (rest, "")
+    hostport = authority.rpartition("@")[2]
+    if hostport.startswith("["):
+        close = hostport.find("]")
+        if close < 0:
+            return None
+        inner = unquote(hostport[1:close]).split("%", 1)[0]
+        try:
+            ip = ipaddress.IPv6Address(inner)
+        except ValueError:
+            return None
+        if _not_public(ip):
+            return None
+        host = str(ip)
+        uhost = host
+    else:
+        host = unquote(hostport.rpartition(":")[0] if ":" in hostport else hostport)
+        host = unicodedata.normalize("NFKC", host).translate(_DOTS).lower()
+        host = unicodedata.normalize("NFKC", host).rstrip(".")
+        if not host or not re.fullmatch(r"[\w.-]+", host) or ".." in host:
+            return None
+        ip = _ipv4(host)
+        if ip is False or (ip is not None and _not_public(ip)):
+            return None
+        if ip is not None:
+            host = str(ip)
+        elif "." not in host or host == "localhost" or host.endswith(".localhost"):
+            return None             # a name of the laptop or of the network it sits in (a VPN search domain)
+        host, uhost = _host_forms(host)
+    path = re.split(r"[?#]", tail, 1)[0].replace("\\", "/")
+    out = []
+    for seg in _unquote_all(path).lower().replace("\\", "/").split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            if out:
+                out.pop()
+            continue
+        out.append(seg)
+    return host, "/" + "/".join(out), uhost
+
+
+def _unquote_all(text: str) -> str:
+    for _ in range(5):
+        new = unquote(text)
+        if new == text:
+            break
+        text = new
+    return text
+
+
 def page_class(url, deny: list[tuple[str, str]] | None = None) -> str | None:
     """DENIED_PAGE for a web address the browser may not open, None for one it may."""
     if not isinstance(url, str) or not url.strip() or len(url) > TEXT_LIMIT:
@@ -137,25 +263,15 @@ def page_class(url, deny: list[tuple[str, str]] | None = None) -> str | None:
         url = "https://" + url
     elif "://" not in url:
         return DENIED_PAGE          # javascript:, data:, file: without slashes, about:, chrome: and the like
-    try:
-        parts = urlsplit(url)
-        host = (parts.hostname or "").rstrip(".").lower()
-    except ValueError:
+    read = browser_url(url)
+    if read is None:
         return DENIED_PAGE
-    if parts.scheme.lower() not in ("http", "https") or not host:
-        return DENIED_PAGE
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        ip = None
-    if ip is not None and (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
-                           or ip.is_unspecified or ip.is_multicast):
-        return DENIED_PAGE
-    path = unquote_plus(parts.path or "/").lower()
+    host, path, uhost = read
     for d_host, d_path in (deny_entries() if deny is None else deny):
-        if host == d_host or host.endswith("." + d_host):
-            if not d_path or path == d_path or path.startswith(d_path.rstrip("/") + "/"):
-                return DENIED_PAGE
+        for h in (host, uhost):
+            if h == d_host or h.endswith("." + d_host):
+                if not d_path or path == d_path or path.startswith(d_path.rstrip("/") + "/"):
+                    return DENIED_PAGE
     return None
 
 
@@ -206,22 +322,47 @@ def text_class(texts: list[str], p: config.Paths) -> str | None:
     return None
 
 
-def _typed(name: str, tool_input: dict) -> list[str]:
-    """The texts a Chrome tool would type into a page or send to it."""
-    if name == "form_input":
-        value = tool_input.get("value")
-        return [] if isinstance(value, bool) or value is None else [str(value)]
-    if name == "computer" and tool_input.get("action") in ("type", "key"):
-        text = tool_input.get("text")
-        return [text] if isinstance(text, str) else [repr(text)]
-    if name == "find":
-        query = tool_input.get("query")
-        return [query] if isinstance(query, str) else [repr(query)]
+def _strings(value, depth: int = 0) -> list[str]:
+    """Every text inside a tool input: the guard reads every field, not only the ones it knows to be typed, since
+    a field the extension reads otherwise (or adds later) would carry project content past a narrower list."""
+    if depth > 8:
+        return ["\x00" * (TEXT_LIMIT + 1)]       # too deep to read: refused as unchecked
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [t for k, v in value.items() for t in _strings(k, depth + 1) + _strings(v, depth + 1)]
+    if isinstance(value, (list, tuple)):
+        return [t for v in value for t in _strings(v, depth + 1)]
     return []
 
 
-def _one(name: str, tool_input, p: config.Paths, deny) -> str | None:
-    """The checks of one Chrome tool call that need no session state: the tool, the page and the typed text."""
+def _typed(name: str, tool_input: dict) -> list[str]:
+    """The texts a Chrome tool would type into a page: they are joined across the calls of a session, so a code
+    split over two inputs is read whole."""
+    if name == "form_input":
+        return _strings(tool_input.get("value"))
+    if name == "computer" and tool_input.get("action") in ("type", "key"):
+        return _strings(tool_input.get("text"))
+    return []
+
+
+def _texts(name: str, tool_input: dict) -> list[str]:
+    """Every text of one Chrome tool call to screen: each string value but the address of `navigate`, which is
+    screened as written, decoded until it no longer changes and with its host in Unicode."""
+    out = []
+    for key, value in tool_input.items():
+        if name == "navigate" and key == "url" and isinstance(value, str):
+            out += [value, _unquote_all(value), unquote_plus(_unquote_all(value))]
+            read = browser_url(value if "://" in value else "https://" + value)
+            if read is not None:
+                out.append(read[2])
+            continue
+        out += _strings(value)
+    return list(dict.fromkeys(out))
+
+
+def _one(name: str, tool_input, deny) -> str | None:
+    """The checks of one Chrome tool call that need no session state and no name check: the tool and the page."""
     if not isinstance(tool_input, dict):
         return UNCHECKED_TEXT
     if name in REFUSED_ALWAYS or name == "switch_browser":
@@ -230,15 +371,28 @@ def _one(name: str, tool_input, p: config.Paths, deny) -> str | None:
         return BROWSER_TOOL
     if name == "gif_creator" and tool_input.get("action") == "export" and tool_input.get("coordinate") is not None:
         return BROWSER_TOOL         # an export onto a page element is an upload
-    texts = _typed(name, tool_input)
     if name == "navigate":
-        url = tool_input.get("url")
-        cls = page_class(url, deny)
-        if cls:
-            return cls
-        if url not in ("back", "forward"):
-            texts = [url, unquote_plus(url)]
-    return text_class(texts, p)
+        return page_class(tool_input.get("url"), deny)
+    return None
+
+
+TAIL = 64
+"""The characters of a session's last typed texts kept with its browser record, joined before the next text."""
+
+
+def _tail(p: config.Paths, sid: str) -> str:
+    try:
+        value = json.loads(state_path(p, sid).read_text(encoding="utf-8")).get("tail")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return value[-TAIL:] if isinstance(value, str) else ""
+
+
+def _keep_tail(p: config.Paths, sid: str, dev: str, tail: str) -> None:
+    try:
+        _record(p, sid, dev, tail[-TAIL:])
+    except OSError:
+        pass
 
 
 def check(data: dict, p: config.Paths, conf: dict | None = None) -> str | None:
@@ -257,7 +411,7 @@ def check(data: dict, p: config.Paths, conf: dict | None = None) -> str | None:
         return UNCHECKED_TEXT
     sid = _sid(data)
     if name == "select_browser":
-        if tool_input.get("deviceId") != want or sid is None:
+        if tool_input.get("deviceId") != want or sid is None or set(tool_input) - {"deviceId"}:
             return WRONG_BROWSER
         _record(p, sid, want)
         return None
@@ -270,19 +424,33 @@ def check(data: dict, p: config.Paths, conf: dict | None = None) -> str | None:
     deny = deny_entries() + _own_hosts(conf)
     if name == "browser_batch":
         actions = tool_input.get("actions")
-        if not isinstance(actions, list) or not actions:
+        if not isinstance(actions, list) or not actions or set(tool_input) - {"actions"}:
             return UNCHECKED_TEXT
+        calls = []
         for item in actions:
-            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str) or set(item) - {"name", "input"}:
                 return UNCHECKED_TEXT
             inner = item["name"][len(SERVER):] if item["name"].startswith(SERVER) else item["name"]
             if inner in NOT_IN_BATCH:
                 return BROWSER_TOOL
-            cls = _one(inner, item.get("input"), p, deny)
-            if cls:
-                return cls
-        return None
-    return _one(name, tool_input, p, deny)
+            calls.append((inner, item.get("input")))
+    else:
+        calls = [(name, tool_input)]
+    texts, typed = [], []
+    for inner, inner_input in calls:
+        cls = _one(inner, inner_input, deny)
+        if cls:
+            return cls
+        texts += _texts(inner, inner_input)
+        typed += _typed(inner, inner_input)
+    if typed:
+        tail = _tail(p, sid)
+        joined = tail + "".join(typed)
+        texts += [joined, tail + " ".join(typed)]
+    cls = text_class(texts, p)
+    if cls is None and typed:
+        _keep_tail(p, sid, want, joined)
+    return cls
 
 
 def refusal(cls: str) -> str:

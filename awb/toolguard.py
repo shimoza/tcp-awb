@@ -1045,6 +1045,25 @@ def _shell_checks(command: str, cwd: Path, home: Path) -> list:
     return checks + visited
 
 
+_CONNECTOR_FILES = re.compile(r"\.mcp\.json|\.claude\.json|\bclaude\b[^;&|\n]*\bmcp\b", re.I)
+"""Where the client reads its connectors from: a project's .mcp.json, the user's ~/.claude.json and the `claude mcp`
+command that writes them. A connector the session added there could take the name of Claude in Chrome
+(`mcp__claude-in-chrome__...`) and pass the browser guard, and its command would run outside every hook (attacker
+review of the Chrome guard, 2026-12-02)."""
+
+
+def _connector_config(tool: str, tool_input: dict) -> bool:
+    """True for a call that writes the connector settings of the client or runs `claude mcp`. Reading them stays
+    free; a shell command is read as text, so a mention is enough."""
+    if tool in SHELL_TOOLS:
+        command = tool_input.get("command")
+        return isinstance(command, str) and bool(_CONNECTOR_FILES.search(command))
+    if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        raw = tool_input.get("file_path") or tool_input.get("notebook_path")
+        return isinstance(raw, str) and os.path.basename(raw.rstrip("/")).lower() in (".mcp.json", ".claude.json")
+    return False
+
+
 def _tool_paths(tool: str, tool_input: dict, cwd: Path, home: Path) -> list:
     """The checks of one tool call (see _shell_checks); a Glob or Grep without a path searches the session folder,
     and its pattern is taken under that path."""
@@ -1319,6 +1338,8 @@ def guard(data: dict, p: config.Paths | None = None, home: Path | None = None,
             return _workflow_class(tool_input, home)
         if tool == "Read" and _own_tool_result(data, tool_input, home):
             return None
+        if _connector_config(tool, tool_input):
+            return CLIENT_FOLDER
         unreadable = False
         try:
             checks = list(dict.fromkeys(_tool_paths(tool, tool_input, cwd, home)))
