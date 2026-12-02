@@ -2327,10 +2327,11 @@ keep one recorded create of the open run past its end (a change to a stand the p
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
 
-### `awb lab run end [--keep NAME[,NAME...]] [--tenant TENANT] [--project PROJECT]`
+### `awb lab run end [--keep NAME[,NAME...]] [--owner-word TEXT] [--tenant TENANT] [--project PROJECT]`
 
 delete what the run made, newest first, report created, removed and failed, close the run
 - `--keep NAME[,NAME...]`: OBS bucket names of the run that stay (the kept list of the project); any other kind is refused before a delete
+- `--owner-word TEXT`: his words that he checked the answer the run backs; without them the end of such a run is refused and its resources stay
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
 

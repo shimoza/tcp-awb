@@ -2103,7 +2103,7 @@ def _answer_hold(svc, p, run: dict, req: dict, uid: int) -> None:
         try:
             words = ownerword.clean(word)
         except ownerword.WordError as err:
-            raise _refused("refused: --owner-word: %s" % err) from None
+            raise _refused("refused: --owner-word holds no usable word of the owner: %s" % err) from None
         if answers:
             run["answer_checked"] = {"word": words, "at": _now()}
             save(p, run)
