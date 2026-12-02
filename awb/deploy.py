@@ -289,6 +289,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("seal/needrestart-awb.conf", ()),
     ("seal/egress/", ()),
     ("seal/awb-egress.timer", ()),
+    ("seal/awb-host-watch.timer", ()),
     ("seal/build-claude/", ()),
     ("hooks-build/", ()),
     ("seal/web/install.sh", ()),

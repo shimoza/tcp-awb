@@ -114,6 +114,17 @@ OWNER_JOBS="awb-report-codes"   # seal/work-jobs/NAME.service and NAME.timer tha
 KB_COMMIT=/usr/local/libexec/awb/nightly-kb-commit   # the root owned copy of seal/work-jobs/nightly-kb-commit
 KB_COMMIT_OLD=.local/bin/nightly-kb-commit           # where the crontab ran it, in the work home
 BUILD_PENDING=/opt/tcp-awb/BUILD-PENDING   # awb/deploy.py BUILD_PENDING: the build side a deploy left out
+# The steps of the full seal that a deploy (update_steps) leaves out on purpose, each with its reason. A step of
+# steps() is in update_steps or here (tests/test_host_watch.py): a step that is in neither was forgotten, as
+# step_extract_user was from 2026-10-23 to 2026-12-02. What a seal-only step leaves behind is checked every 15
+# minutes by awb host watch (awb/hostwatch.py), which names a file that differs and says that only the seal repairs it.
+#   step_users      makes accounts and changes group memberships
+#   step_homes      chmod and chown of the two homes
+#   step_moves      moves the shared side and chowns its whole tree
+#   step_ssh        copies the owner's ssh keys to the work user and reloads sshd
+#   step_winlab     the lab broker: its own flag --winlab, a key and an sshd drop-in
+#   step_work_jobs  cron.deny and the crontab of the work user (its units are step_work_units in a deploy)
+SEAL_ONLY_STEPS="step_users step_homes step_moves step_ssh step_winlab step_work_jobs"
 BUILD_KEY_HELPER='  "apiKeyHelper": "cat \"$HOME/.config/awb-build/model.key\"",'   # the template's line with build_model = key
 
 usage() {
@@ -782,6 +793,22 @@ kept_conf() {
     printf '%s' "${value:-$2}"
 }
 
+# other_conf TEXT: the `key = value` lines of the host file whose key TEXT does not carry, in their order. A
+# rewrite of the host file dropped whatever step_conf did not name: doc_hosts on 2026-11-24 (awb doc hosts add
+# refused), and work_ssh_host, work_host, mode, build_push_url and admin_socket, which the code reads, were never
+# named. The host file is root's (640 root:awb), so a line it carries was put there by root.
+other_conf() {
+    local from="${conf_read:-$CONF_FILE}" line key
+    [ -r "$from" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        [[ "$line" =~ ^[[:space:]]*([a-z][a-z0-9_]*)[[:space:]]*= ]] || continue
+        key="${BASH_REMATCH[1]}"
+        # a key with no value says nothing: the list above leaves such a key of its own out as well
+        [[ "$line" =~ =[[:space:]]*$ ]] && continue
+        grep -Eq "^$key[[:space:]]*=" <<<"$1" || printf '%s\n' "$line"
+    done <"$from"
+}
+
 # build_model_mode: build_model of the host file (login unless it says key or auto; a test's dry run may name it);
 # any other value refuses the plan before the first change
 build_model_mode() {
@@ -794,7 +821,7 @@ build_model_mode() {
 }
 
 step_conf() {
-    local web_keys owner_host recheck_tenant recheck_project extract_conf doc_hosts browser_device
+    local web_keys owner_host recheck_tenant recheck_project extract_conf doc_hosts browser_device conf_text others
     info "the host file of the Workbench paths: /etc/awb root:awb 751 (a user outside the group may reach a file it"
     info "owns there, awb-owner its secret, and lists nothing), paths.conf and blocklist.txt 640 root:awb"
     run mkdir -p "$CONF_DIR"
@@ -827,7 +854,7 @@ doc_hosts = $doc_hosts"
     browser_device=$(kept_conf browser_device "")
     [ -z "$browser_device" ] || web_keys="$web_keys
 browser_device = $browser_device"
-    write_file "$CONF_FILE" 640 root:"$WORK_GROUP" <<EOF
+    conf_text=$(cat <<EOF
 # written by seal/setup.sh, read by awb/config.py
 owner = $owner
 work_user = $WORK_USER
@@ -850,6 +877,12 @@ build_push = $(kept_conf build_push yes)
 key_week_cap_usd = $(kept_conf key_week_cap_usd 25)
 $web_keys
 EOF
+)
+    # every other key of the host file stays as it is (other_conf): a key this list does not name is never dropped
+    others=$(other_conf "$conf_text")
+    [ -z "$others" ] || conf_text="$conf_text
+$others"
+    write_file "$CONF_FILE" 640 root:"$WORK_GROUP" <<<"$conf_text"
     run_if_present "$CONF_DIR/blocklist.txt" chown root:"$WORK_GROUP" "$CONF_DIR/blocklist.txt"
     run_if_present "$CONF_DIR/blocklist.txt" chmod 640 "$CONF_DIR/blocklist.txt"
 }

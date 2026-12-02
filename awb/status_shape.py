@@ -77,6 +77,7 @@ def validate(status: dict) -> None:
 IMPORT_STAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{6}$")                                    # awb.importcmd.STAMP_RE
 IMPORTS_MAX = 5
 IMPORT_KEYS = {"n", "stamp", "files", "folder"}
+REDO_TOKENS_MAX = 10 ** 9
 
 
 def imports_ok(rows) -> bool:
@@ -86,18 +87,65 @@ def imports_ok(rows) -> bool:
     if not isinstance(rows, list) or len(rows) > IMPORTS_MAX:
         return False
     for i, row in enumerate(rows, 1):
-        if (not isinstance(row, dict) or set(row) != IMPORT_KEYS or type(row["n"]) is not int or row["n"] != i
+        # the import of the last redo carries redo_tokens {before, after} (awb/tcp/ownerextra.py imports_of)
+        if (not isinstance(row, dict) or set(row) - {"redo_tokens"} != IMPORT_KEYS or type(row["n"]) is not int
+                or row["n"] != i
                 or not isinstance(row["stamp"], str) or not IMPORT_STAMP_RE.match(row["stamp"])
                 or type(row["files"]) is not int or not 0 <= row["files"] <= 100000
                 or not isinstance(row["folder"], bool)):
             return False
+        if "redo_tokens" in row:
+            t = row["redo_tokens"]
+            if (not isinstance(t, dict) or set(t) != {"before", "after"}
+                    or any(type(v) is not int or not 0 <= v <= REDO_TOKENS_MAX for v in t.values())):
+                return False
     return True
 
 
 # --------------------------------------------------------------------------- the extras (console gaps of 2026-11-28)
 
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn")
+FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
+OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
+                   "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host")
+"""The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
+them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
+EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host")
+HOST_STATES = ("off", "missing", "stale", "ok", "bad")
+HOST_UNIT_RE = re.compile(r"^awb-[a-z0-9@-]{1,60}\.(?:service|timer)$")                          # awb.hostwatch.UNIT_RE
+HOST_PATH_RE = re.compile(r"^(?:/[A-Za-z0-9._@/+-]{1,200}|(?:useradd|groupadd|usermod|gpasswd) [a-z][a-z0-9-]{0,31})$")
+HOST_AREA_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}(?:/[A-Za-z0-9._-]{1,80})?$")
+HOST_WORD_RE = re.compile(r"^[a-z][a-z-]{0,29}$")
+
+
+def host_ok(view) -> bool:
+    """The view of the regular host check (awb/hostwatch.py read) in the optional status field `host`: a state word,
+    a time, unit names, host paths, areas of the shared side, fixed words and counts."""
+    def time_ok(v):
+        return isinstance(v, str) and bool(TIME_RE.match(v))
+
+    def word(v):
+        return isinstance(v, str) and bool(HOST_WORD_RE.match(v))
+
+    if (not isinstance(view, dict) or set(view) != {"state", "written", "units", "drift", "access", "unchecked"}
+            or view["state"] not in HOST_STATES or not (view["written"] is None or time_ok(view["written"]))
+            or not all(isinstance(view[k], list) and len(view[k]) <= 50 for k in ("units", "drift", "access",
+                                                                                   "unchecked"))):
+        return False
+    for u in view["units"]:
+        if (not isinstance(u, dict) or set(u) != {"unit", "result", "since"} or not isinstance(u["unit"], str)
+                or not HOST_UNIT_RE.match(u["unit"]) or not word(u["result"]) or not time_ok(u["since"])):
+            return False
+    for d in view["drift"]:
+        if (not isinstance(d, dict) or set(d) != {"path", "what", "repair", "since"} or not isinstance(d["path"], str)
+                or not HOST_PATH_RE.match(d["path"]) or not word(d["what"]) or not word(d["repair"])
+                or not time_ok(d["since"])):
+            return False
+    for a in view["access"]:
+        if (not isinstance(a, dict) or set(a) != {"area", "count"} or not isinstance(a["area"], str)
+                or not HOST_AREA_RE.match(a["area"]) or type(a["count"]) is not int or not 1 <= a["count"] <= 10 ** 7):
+            return False
+    return all(word(w) for w in view["unchecked"])
 TENANT_RE = re.compile(r"^(?:%s|%s)$" % (codes.TENANT, codes.TENANT_OLD))
 BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")    # awb.egressgrant
@@ -180,6 +228,8 @@ def validate_extras(status: dict) -> None:
                 or not (row["last_call"] is None or is_str(TIME_RE, row["last_call"]))
                 or not count(row["calls"]) or not count(row["live_creates"]) or not count(row["kept"])):
             bad("lab_runs")
+    if "host" in status and not host_ok(status["host"]):
+        bad("host")
     imports = status.get("imports", {})
     if (not isinstance(imports, dict) or len(imports) > LIST_MAX
             or not all(isinstance(k, str) and CUSTOMER_RE.match(k) and imports_ok(v) and v

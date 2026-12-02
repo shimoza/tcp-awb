@@ -31,6 +31,9 @@ The seal keeps the register of names away from every working session. It uses tw
   `web/`.
 - `awb-egress.service`, `awb-egress.timer`: the egress filter of the work user (section "The egress filter"). Root
   runs `awb egress load` at boot, before the logins and the units of the work user, and every 5 minutes.
+- `awb-host-watch.service`, `awb-host-watch.timer`: the regular check of the host (`awb host watch --write`, root,
+  every 15 minutes): the files of the seal against the plan of the live release and the awb units whose last run
+  failed, written to `/var/lib/awb-host-watch/state.json` for the owner console, the board and the owner's list.
 - `egress/ALLOW.md`, `egress/work-egress.nft`, `egress/ask-egress.nft`: the allow list with the reason per destination and how it was
   measured, and the nftables templates of the filter (the work user and the Ask uid, two tables).
 - `needrestart-awb.conf`: goes to `/etc/needrestart/conf.d/awb.conf`, so that a package upgrade never restarts

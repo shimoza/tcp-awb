@@ -307,6 +307,33 @@ def pull_hourly(p, alias, date):
     return _pull(p, alias, date, True)
 
 
+PULL_STATE = "pull-state.json"
+PULL_WORDS = ("token", "pull")
+
+
+def note_pull(p, alias, word=None):
+    """The outcome of the owner's pull of one tenant in <tenant folder>/pull-state.json: {"state": "ok" | "failed",
+    "word": token | pull, "since", "written"}, so that a pull that fails hour after hour reaches the owner's list
+    (awb/ownerwait.py billed_items) and not only the log of cron: the token of one tenant was refused 302 times in
+    twelve days and nobody heard (2026-12-02). `since` is the first failure of the row. Never raises."""
+    try:
+        path = folder(p, alias) / PULL_STATE
+        stamp = now().astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        state = {"state": "ok", "written": stamp}
+        if word:
+            try:
+                old = read(path)
+            except (FileNotFoundError, BilledError):
+                old = {}
+            since = old.get("since") if isinstance(old, dict) and old.get("state") == "failed" else None
+            state = {"state": "failed", "word": word if word in PULL_WORDS else "pull",
+                     "since": since if isinstance(since, str) else stamp, "written": stamp}
+        if path.parent.is_dir():
+            write(path, state)
+    except Exception:
+        pass
+
+
 def owner_command(p, args):
     try:
         # the work user has no route and no token; the steering session may pull (his word 2026-11-18: the
@@ -338,9 +365,11 @@ def owner_command(p, args):
                                            for rs in products_.values() for r in rs), ZERO))
                         if args.hourly else data["total"], data["rows"], 1 if args.hourly else len(data["days"])))
                 print(alias + ": " + "; ".join(summaries))
+                note_pull(p, alias)
             except BilledError as err:
                 print(str(err), file=sys.stderr)
                 failed = True
+                note_pull(p, alias, "token" if "token of" in str(err) else "pull")
         return 2 if failed else 0
     except (BilledError, OSError, ValueError, KeyError, TypeError, tenants.TenantError) as err:
         # BilledError messages are fixed safe text.

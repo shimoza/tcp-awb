@@ -134,7 +134,7 @@ def markdown(board: dict, steps: bool = False) -> str:
                                   s["without_status"]), ""]
     from awb import statusstep
 
-    for k in ("wipe", "build", "recheck", "packages"):     # each with whose step it is and the command (statusstep)
+    for k in ("host", "wipe", "build", "recheck", "packages"):     # each with whose step it is and the command (statusstep)
         if board.get(k):
             out += [board[k]] + (statusstep.lines(board[k], "  ") if steps else []) + [""]
     if waits_line(board):
@@ -421,6 +421,23 @@ def build_state(p, stamps: bool = False) -> dict | None:
             if m_unit and m and cells[2] in UNIT_RESULTS:
                 out["failed"].append({"unit": m_unit.group(1), "result": cells[2], "time": m.group(1)})
     return out
+
+
+def host_line(now: dt.datetime | None = None) -> str:
+    """The board's host line from the state of the regular host check (awb/hostwatch.py): the awb units whose last
+    run failed and the files of the seal that differ from the live release, "" when there is nothing to say."""
+    from awb import hostwatch
+
+    try:
+        view = hostwatch.read(now=now)
+    except Exception:
+        return "host: the state of the host check cannot be read"
+    for rows in (view["units"], view["drift"]):
+        for row in rows:
+            row["since"] = when(row["since"])
+    if view["written"]:
+        view["written"] = when(view["written"])
+    return hostwatch.line(view)
 
 
 def packages_line(p) -> str:
@@ -753,6 +770,7 @@ def main(argv: list[str] | None = None) -> int:
     except projects_api.Unavailable as err:
         print("awb board: %s" % err, file=sys.stderr)
         return 1
+    board["host"] = host_line()
     board["wipe"] = wipe_line(p)
     board["build"] = build_line(p)
     board["recheck"] = recheck_line(p)

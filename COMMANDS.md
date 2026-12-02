@@ -682,6 +682,7 @@ creating or not created, the last two from `awb lab run`) and a note.
 | `awb voice learn DRAFT SENT` | store a draft and the version you sent, write suggestions for the style rules |
 | `awb voice learn DRAFT - [--project CODE]` | the same on the owner side: the sent text comes on standard input and is wiped first |
 | `awb seal check` | the checks of the seal that need no root, for the current user; on a host with the egress filter also its load and mode, and its counts as comment lines |
+| `sudo awb host watch [--write]` | as root: every file the seal writes against the plan of the live release (content, mode, owner) with who repairs a difference (the next deploy or only the full seal), and every awb unit whose last run failed; `--write` writes the state the owner console, `awb board show` and the owner's list read (awb-host-watch.timer runs it every 15 minutes) |
 
 ## The red-team pack (owner side)
 
@@ -1541,6 +1542,11 @@ copy pictures into input/FILEID-img/ of the project after a look
 ### `awb seal check`
 
 run the checks that need no root for the current user, PASS or FAIL per line
+
+### `awb host watch [--write]`
+
+as root: the files of the seal against the live release, the awb units whose last run failed and what one side wrote and the other cannot read
+- `--write`: write the state the console and the board read
 
 ### `awb egress [--ask-mode count|enforce]`
 

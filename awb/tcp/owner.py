@@ -389,7 +389,18 @@ def collect(p: config.Paths | None = None) -> dict:
             "lists_built": lists_built,
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p), **_extras(p, REUSE, lists_built),
-            "winlab_sent": winlab_sent(), "migration": migration(p)}
+            "winlab_sent": winlab_sent(), "migration": migration(p), "host": host()}
+
+
+def host() -> dict:
+    """The view of the regular host check (awb/hostwatch.py): units whose last run failed, files of the seal that
+    differ from the release, files of the owner the work user cannot read; never stops the status."""
+    from awb import hostwatch
+
+    try:
+        return hostwatch.read()
+    except Exception:
+        return {"state": "missing", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
 
 
 def migration(p: config.Paths) -> dict:
@@ -517,9 +528,38 @@ def _status_text(status: dict, checker) -> tuple[str, str]:
     return text, result
 
 
+DROPPED: list[str] = []
+"""The optional fields the last `write` of this process left out because their shape was refused."""
+
+
+def without_refused(status: dict) -> dict:
+    """STATUS without the optional fields whose shape the check refuses (status_shape.OPTIONAL_FIELDS: the page reads
+    each with a default); their names go to DROPPED. A refused field that is not optional still raises. One field
+    of a wrong shape stopped every write for three days (2026-11-29 to 2026-12-02) and froze the owner console."""
+    from awb.status_shape import FIELD_OF, OPTIONAL_FIELDS
+
+    DROPPED.clear()
+    for _ in OPTIONAL_FIELDS:
+        try:
+            validate(status)
+            return status
+        except StatusError as err:
+            if not isinstance(status, dict):
+                raise
+            status = dict(status)
+            m = FIELD_OF.match(str(err))
+            if not m or m.group(1) not in OPTIONAL_FIELDS or m.group(1) not in status:
+                raise
+            del status[m.group(1)]
+            DROPPED.append(m.group(1))
+    validate(status)
+    return status
+
+
 def write(status: dict, path: Path = STATUS, checker=name_check) -> str:
-    """Write the status atomically (mode 640); returns the result of the checker ("passed" for the default)."""
-    text, result = _status_text(status, checker)
+    """Write the status atomically (mode 640); returns the result of the checker ("passed" for the default). An
+    optional field of a refused shape is left out (without_refused) and named in DROPPED."""
+    text, result = _status_text(without_refused(status), checker)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".status.", dir=path.parent)
     try:
@@ -625,6 +665,11 @@ def main(argv: list[str] | None = None) -> int:
             result = write(status, Path(a.out) if a.out else STATUS)
             print("written: %d runs, %d customers, name check %s" % (len(status["ui_runs"]), len(status["intake"]),
                                                                        result))
+            if DROPPED:
+                # the page has the rest; the exit code fails the unit, so the host check names it (awb/hostwatch.py)
+                print("awb owner: written without %s (the status field has an unexpected shape)"
+                      % ", ".join(DROPPED), file=sys.stderr)
+                return 1
         else:
             text, _ = _status_text(status, name_check)
             print(text, end="")

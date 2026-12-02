@@ -387,10 +387,11 @@ def test_hardening_report_refuses_unsafe_destinations(home, tmp_path, kind):
     assert target.read_text() == "keep me"
 
 
-def test_hardening_report_is_private_and_atomically_replaced(home, monkeypatch):
+def test_hardening_report_is_closed_to_others_open_to_the_group_and_atomically_replaced(home, monkeypatch):
     _, path = refresh.run(home, parts=("projects",), update=False, today=TODAY)
     original = path.read_bytes()
-    assert path.stat().st_mode & 0o077 == 0
+    # the shared side is the work user's to read (successor of the private form, 2026-12-02)
+    assert path.stat().st_mode & 0o777 == 0o640
 
     def no_sync(fd):
         raise OSError("private disk error")
@@ -627,11 +628,12 @@ def test_hardening_wipe_history_cannot_be_followed_or_ignored(home, tmp_path, sm
     assert outside.read_text() == "private history\n"
 
 
-def test_hardening_wipe_publication_is_atomic_and_private(home, small_wipe, monkeypatch):
+def test_hardening_wipe_publication_is_atomic_and_readable_by_the_group(home, small_wipe, monkeypatch):
     refresh.part_wipe(home, today=TODAY)
     path = refresh.board.wipe_tsv(home)
     before = path.read_bytes()
-    assert path.stat().st_mode & 0o077 == 0
+    # the shared side is the work user's to read (successor of the private form, 2026-12-02)
+    assert path.stat().st_mode & 0o777 == 0o640
 
     def failed(fd):
         raise OSError("private-write-value")
@@ -730,7 +732,7 @@ def test_hardening_price_snapshots_are_checked_before_use(home, tmp_path, monkey
     assert parts[0].error and "ERROR" in report.read_text()
 
 
-def test_hardening_price_snapshot_publication_preserves_prior_output(home, monkeypatch):
+def test_hardening_price_snapshot_publication_is_readable_by_the_group_and_preserves_prior_output(home, monkeypatch):
     from types import SimpleNamespace
 
     record = price.Record.from_raw({"id": "TEST_EVS_SSD", "priceAmount": "0.1"})
@@ -740,7 +742,8 @@ def test_hardening_price_snapshot_publication_preserves_prior_output(home, monke
     monkeypatch.setattr(price, "fetch", lambda *a, **kw: fetched)
     part = refresh.part_prices(home, today=TODAY, job=jobs.Job("t", None, out=io.StringIO()))
     path = price.snapshot_dir(home) / "eu-de" / (TODAY.isoformat() + ".json")
-    assert not part.error and path.stat().st_mode & 0o077 == 0
+    # the shared side is the work user's to read (successor of the private form, 2026-12-02)
+    assert not part.error and path.stat().st_mode & 0o777 == 0o640
     assert json.loads(path.read_text())["records"][0]["id"] == record.id
     assert not list(path.parent.glob(".*.tmp"))
 

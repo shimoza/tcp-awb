@@ -121,12 +121,33 @@ def _directory(path: Path, *, create: bool = False):
                     os.mkdir(name, 0o700, dir_fd=fd)
                 except FileExistsError:
                     pass
+                else:
+                    _like_parent(fd, name, folder=True)
             child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
             os.close(fd)
             fd = child
         yield fd
     finally:
         os.close(fd)
+
+
+def _like_parent(parent: int, name: str, *, folder: bool = False) -> int:
+    """The mode a new entry NAME of the open folder PARENT gets, and for a new folder sets it: private (600, 700)
+    under a private folder, and under a folder its group may enter (the shared side: <shared>/refresh,
+    <shared>/prices) the group of that folder with its read bits (640; 750 or 2750). The review of 2026-11-19 made
+    every write private, and from 2026-11-21 on the weekly refresh as the owner left wipe.tsv, the day folders and
+    the price snapshots where the work user could not read them: the board said "wipe: not measured yet"."""
+    st = os.fstat(parent)
+    if not st.st_mode & stat.S_IXGRP:
+        return 0o700 if folder else 0o600
+    mode = (0o750 | (st.st_mode & stat.S_ISGID)) if folder else 0o640
+    if folder:
+        try:
+            os.chown(name, -1, st.st_gid, dir_fd=parent, follow_symlinks=False)
+            os.chmod(name, mode, dir_fd=parent)
+        except OSError:
+            pass          # not a member of that group: the folder stays private
+    return mode
 
 
 def _read(path: Path) -> str:
@@ -147,7 +168,8 @@ def _read(path: Path) -> str:
 
 
 def _write(path: Path, text: str) -> None:
-    """Publish one complete private file, preserving the old file on failure."""
+    """Publish one complete file, preserving the old file on failure: private under a private folder, readable by
+    the group of a folder that group may enter (_like_parent)."""
     with _directory(path.parent, create=True) as parent:
         try:
             st = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
@@ -159,7 +181,13 @@ def _write(path: Path, text: str) -> None:
         fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                os.fchmod(fh.fileno(), 0o600)
+                mode = _like_parent(parent, name)
+                try:
+                    if mode != 0o600:
+                        os.fchown(fh.fileno(), -1, os.fstat(parent).st_gid)
+                except OSError:
+                    mode = 0o600          # not a member of the folder's group: private, as before
+                os.fchmod(fh.fileno(), mode)
                 fh.write(text)
                 fh.flush()
                 os.fsync(fh.fileno())

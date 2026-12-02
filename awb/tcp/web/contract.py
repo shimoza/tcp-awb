@@ -1196,7 +1196,34 @@ def _schemas() -> dict:
                                                   "status file without them."),
             "winlab_sent": ref("OwnerWinlabSent"),
             "migration": ref("OwnerMigration"),
+            "host": ref("OwnerHost"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
+        "OwnerHost": obj({
+            "state": string("off (a host without the check), missing (the check never wrote), stale (the last check "
+                            "is older than 45 minutes), ok or bad.", enum=["off", "missing", "stale", "ok", "bad"]),
+            "written": string("When the check last wrote.", nullable=True),
+            "units": array(obj({"unit": string("An awb service whose last run failed or an awb timer that would not "
+                                               "fire."),
+                                "result": string("The result word of systemd, or disabled, inactive for a timer."),
+                                "since": string("When the check first saw it.")}),
+                           "The awb units that failed, at most 50."),
+            "drift": array(obj({"path": string("A file the seal writes, or the account step the seal would still "
+                                               "run."),
+                                "what": string("missing, content, mode or account."),
+                                "repair": string("deploy (the next sudo awb deploy writes it) or seal (only the "
+                                                 "full seal does)."),
+                                "since": string("When the check first saw it.")}),
+                           "The files of the seal that differ from the live release, at most 50."),
+            "access": array(obj({"area": string("A place of the shared side (its first two folder names) or CODE/input, "
+                                                "CODE/deliverables of a project."),
+                                 "count": integer("The files and folders there that the owner wrote and the work user "
+                                                  "cannot read, or a deliverable the owner cannot read.")}),
+                            "Where one side wrote what the other cannot read, at most 50."),
+            "unchecked": array(string(), "drift, units or access when that part of the check could not run."),
+        }, description="The regular check of the host (awb host watch, awb-host-watch.timer, root, every 15 "
+                       "minutes) as the owner's timer read it into the status file; off for a status file without it. "
+                       "While the owner's timer itself fails the page shows the stale status as a red tile and "
+                       "awb board show still reads the check's own file."),
         "OwnerGrants": obj({
             "readable": boolean("false when a grants file is there and cannot be read: the lists may be "
                                 "incomplete and are never to be taken for no grant."),
@@ -2216,7 +2243,13 @@ def _owner_paths() -> dict:
                 "browser": {"set": True},
                 "wipe_learn": {"learned": 12, "waiting": 3, "refused": 1},
                 "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
-                "winlab_sent": OWNER_WINLAB_SENT, "migration": OWNER_MIGRATION},
+                "winlab_sent": OWNER_WINLAB_SENT, "migration": OWNER_MIGRATION,
+                "host": {"state": "bad", "written": "2026-12-02T13:45:00Z",
+                         "units": [{"unit": "awb-owner-status.service", "result": "exit-code",
+                                    "since": "2026-11-29T17:30:00Z"}],
+                         "drift": [{"path": "/etc/sudoers.d/awb-extract", "what": "content", "repair": "deploy",
+                                    "since": "2026-12-02T13:15:00Z"}],
+                         "access": [{"area": "refresh/2026-11-28", "count": 3}], "unchecked": []}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "

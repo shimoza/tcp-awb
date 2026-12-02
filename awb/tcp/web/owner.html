@@ -285,7 +285,14 @@ function loadState(){
     /* the learning loop of the wipe (awb wipe-learn): learned, waiting for review, refused */
     var wl=s.wipe_learn||{};
     tile(box,"Wipe learning",(wl.learned||0)+" learned, "+(wl.waiting||0)+" waiting, "+(wl.refused||0)+" refused",wl.waiting?"warn":wl.learned?"ok":"muted");
+    /* the regular check of the host (awb host watch): awb units whose last run failed, files of the seal that differ from the release */
+    var h=s.host||{state:"off"},hu=h.units||[],hd=h.drift||[],ha=h.access||[],hn=h.unchecked||[];
+    if(h.state!=="off"){tile(box,"Host check",h.state==="ok"?"ok, "+when(h.written):h.state==="missing"?"never ran":h.state==="stale"?"not run since "+when(h.written):hu.length+" unit"+(hu.length===1?"":"s")+" failed, "+hd.length+" file"+(hd.length===1?"":"s")+" differ"+(ha.length?", "+ha.length+" place"+(ha.length===1?"":"s")+" closed to the other side":"")+(hn.length?", not checked: "+hn.join(", "):""),h.state==="ok"?"ok":"bad");}
+    if(s.stale){tile(box,"Owner status","not written since "+when(s.written),"bad");}
     var note=[];
+    hu.forEach(function(u){note.push(u.unit+" failed ("+u.result+") since "+when(u.since)+".");});
+    hd.forEach(function(d){note.push(d.path+" differs from the release ("+d.what+") since "+when(d.since)+": "+(d.repair==="deploy"?"the next deploy repairs it.":"only the full seal repairs it."));});
+    ha.forEach(function(a){note.push(a.count+" file"+(a.count===1?"":"s")+" under "+a.area+" cannot be read by the other side (owner or work user).");});
     if(s.vault&&s.vault.state==="locked"){note.push("The vault is locked. Unlock it in your terminal.");}
     if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Unlock it in your terminal.");}
     if(s.stale){note.push("The status is older than five minutes ("+when(s.written)+").");}
