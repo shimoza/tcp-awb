@@ -12450,7 +12450,7 @@
    "id": "su-1",
    "phase": "su-setup-update",
    "name": "SU: the update path calls the work unit step after the units",
-   "run": ".venv/bin/pytest tests/test_su_setup_update.py::test_su_the_update_path_calls_the_work_unit_step_after_the_units",
+   "run": ".venv/bin/pytest tests/test_su_setup_update.py::test_su_the_update_path_writes_the_extract_sudoers_and_calls_the_work_unit_step_after_the_units",
    "status": "passing"
   },
   {

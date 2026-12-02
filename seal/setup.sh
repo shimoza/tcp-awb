@@ -2183,6 +2183,7 @@ update_steps() {
     fi
     step_code
     step_conf
+    step_extract_user
     step_units
     step_work_units
     step_egress
