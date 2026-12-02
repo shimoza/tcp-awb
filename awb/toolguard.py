@@ -1620,6 +1620,23 @@ def selftest() -> list[str]:
             if guard({"tool_name": "Read", "cwd": tmp, "tool_input": {"file_path": str(own / "x")}}, p, home,
                      sealed=True) != UNKNOWN_PROJECT:
                 problems.append("a call without a project folder passed")
+            # the browser guard through the same hook path: a connector, a Chrome tool that runs code, a private
+            # address and a planted project code in a text for a page (hollow-class 2026-12-02: none was planted)
+            browser = [
+                ({"tool_name": "mcp__planted-server__read", "tool_input": {}}, browserguard.OTHER_CONNECTOR),
+                ({"tool_name": browserguard.SERVER + "javascript_tool", "tool_input": {"text": "1"}},
+                 browserguard.BROWSER_TOOL),
+            ]
+            for payload, want in browser:
+                payload.update(cwd=str(own), session_id="s-1")
+                got = guard(payload, p, home, sealed=True)
+                if got != want:
+                    problems.append("browser connector case %s: %s where %s was due"
+                                    % (payload["tool_name"], got or "passed", want))
+            if browserguard.page_class("http://169.254.169.254/latest", []) != browserguard.DENIED_PAGE:
+                problems.append("the browser guard let a private address pass")
+            if browserguard.text_class(["the offer of tcp-bbbb"], p) != browserguard.PROJECT_TEXT:
+                problems.append("the browser guard let a project code in a text for a page pass")
         finally:
             if saved is not None:
                 os.environ["CLAUDE_PROJECT_DIR"] = saved
