@@ -31440,7 +31440,7 @@
   {
    "id": "C04-unrecorded-cleared-1128",
    "phase": "lab",
-   "name": "C-04: an unrecorded create the script deleted itself (2xx) ends clean; a second end of an unrecorded leftover is taken (the first C-04 test replaced)",
+   "name": "C-04: an unrecorded create the script deleted itself (2xx) ends clean; a second end of an unrecorded leftover is taken (successor with a key no rule knows, 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k unrecorded_create",
    "status": "passing"
   },
@@ -31636,7 +31636,7 @@
   {
    "id": "R5-unrecorded-404-1128",
    "phase": "lab",
-   "name": "R-5: a 404 delete or a delete of a recorded sibling leaves the unrecorded create",
+   "name": "R-5: a 404 delete or a delete of a recorded sibling leaves the unrecorded create (successor with a key no rule knows, 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_lab_end_lts_iam.py -k recorded_sibling",
    "status": "passing"
   },
@@ -33823,8 +33823,288 @@
    "name": "the work settings carry the hooks and deny the chrome tools that run code (successor, 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code",
    "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-01",
+   "phase": "ask",
+   "name": "the walk finds the refusal paths (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_the_walk_finds_the_refusal_paths",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-02",
+   "phase": "ask",
+   "name": "no refusal is empty or generic (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_no_refusal_is_empty_or_generic",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-03",
+   "phase": "ask",
+   "name": "every bare word has a line that says why and what to do (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_every_bare_word_has_a_line_that_says_why_and_what_to_do",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-04",
+   "phase": "ask",
+   "name": "no line of the service reaches the session as the generic line (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_no_line_of_the_service_reaches_the_session_as_the_generic_line",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-05",
+   "phase": "ask",
+   "name": "a line that names a pass entry reaches the session (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_a_line_that_names_a_pass_entry_reaches_the_session",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-06",
+   "phase": "ask",
+   "name": "an answer without a reason gets one and a good answer is left alone (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_an_answer_without_a_reason_gets_one_and_a_good_answer_is_left_alone",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-07",
+   "phase": "ask",
+   "name": "the live refusals of a lab op carry their line (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_the_live_refusals_of_a_lab_op_carry_their_line",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-08",
+   "phase": "ask",
+   "name": "the rate limit of the call socket says what it is (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_the_rate_limit_of_the_call_socket_says_what_it_is",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-09",
+   "phase": "ask",
+   "name": "awb cloud call prints the line of a bare word (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_awb_cloud_call_prints_the_line_of_a_bare_word",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-10",
+   "phase": "ask",
+   "name": "an unknown operation says what to do (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_an_unknown_operation_says_what_to_do",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-11",
+   "phase": "ask",
+   "name": "bytg 4 a keyed create with a field it may not carry names the field (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_bytg_4_a_keyed_create_with_a_field_it_may_not_carry_names_the_field",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-12",
+   "phase": "ask",
+   "name": "bytg 1 no open run names the start and the way without a run (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_bytg_1_no_open_run_names_the_start_and_the_way_without_a_run",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-13",
+   "phase": "ask",
+   "name": "a job line of the key service is shown and any other stored text stays hidden (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_a_job_line_of_the_key_service_is_shown_and_any_other_stored_text_stays_hidden",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-14",
+   "phase": "ask",
+   "name": "xjg4 2 the console of another server is read while a keyed server is not identified (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_xjg4_2_the_console_of_another_server_is_read_while_a_keyed_server_is_not_identified",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-15",
+   "phase": "ask",
+   "name": "xjg4 2 a record whose server never appeared is dropped after five minutes (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_xjg4_2_a_record_whose_server_never_appeared_is_dropped_after_five_minutes",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-16",
+   "phase": "ask",
+   "name": "xjg4 2 a record whose server answers 404 for five minutes is dropped (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_xjg4_2_a_record_whose_server_answers_404_for_five_minutes_is_dropped",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-17",
+   "phase": "ask",
+   "name": "xjg4 2 a new keyed create starts its own five minutes (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_xjg4_2_a_new_keyed_create_starts_its_own_five_minutes",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-18",
+   "phase": "ask",
+   "name": "xjg4 2 the end of a run marks the keyed server it deleted (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_xjg4_2_the_end_of_a_run_marks_the_keyed_server_it_deleted",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-19",
+   "phase": "ask",
+   "name": "bytg 2 the exit check of a link waits for the budget of the name check (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_bytg_2_the_exit_check_of_a_link_waits_for_the_budget_of_the_name_check",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-20",
+   "phase": "ask",
+   "name": "bytg 2 a rate answer is tried again until the budget is back (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_bytg_2_a_rate_answer_is_tried_again_until_the_budget_is_back",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-A-21",
+   "phase": "ask",
+   "name": "s2z5 1 an elb create answered elb 8950 is sent again (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_refusal_reasons.py::test_s2z5_1_an_elb_create_answered_elb_8950_is_sent_again",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-01",
+   "phase": "ask",
+   "name": "every create of the table is recorded with its delete (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-02",
+   "phase": "ask",
+   "name": "a create that answers a job alone is recorded with its job (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_create_that_answers_a_job_alone_is_recorded_with_its_job",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-03",
+   "phase": "ask",
+   "name": "the special deletes carry what the platform needs (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_the_special_deletes_carry_what_the_platform_needs",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-04",
+   "phase": "ask",
+   "name": "a create whose id is not found is a loud not recorded (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_create_whose_id_is_not_found_is_a_loud_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-05",
+   "phase": "ask",
+   "name": "an id key or a list of another service is no record (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_an_id_key_or_a_list_of_another_service_is_no_record",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-06",
+   "phase": "ask",
+   "name": "an action on a resource that is there makes no record (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_an_action_on_a_resource_that_is_there_makes_no_record",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-07",
+   "phase": "ask",
+   "name": "an obs bucket and its object are recorded by their put (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_an_obs_bucket_and_its_object_are_recorded_by_their_put",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-08",
+   "phase": "ask",
+   "name": "every service the task names has a row (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_every_service_the_task_names_has_a_row",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-09",
+   "phase": "ask",
+   "name": "the table in docs is this table (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_the_table_in_docs_is_this_table",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-10",
+   "phase": "ask",
+   "name": "xjg4 a cluster its node and its objects are recorded and ended objects first (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_xjg4_a_cluster_its_node_and_its_objects_are_recorded_and_ended_objects_first",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-11",
+   "phase": "ask",
+   "name": "xjg4 the delete of a cluster by the session takes its objects off the record (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_xjg4_the_delete_of_a_cluster_by_the_session_takes_its_objects_off_the_record",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-12",
+   "phase": "ask",
+   "name": "a job answer is read at the end and its volume deleted (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_job_answer_is_read_at_the_end_and_its_volume_deleted",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-13",
+   "phase": "ask",
+   "name": "a job that names nothing stays a loud not recorded (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_job_that_names_nothing_stays_a_loud_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-14",
+   "phase": "ask",
+   "name": "a job create sent with keep or on a customer tenant is never deleted by the end (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_job_create_sent_with_keep_or_on_a_customer_tenant_is_never_deleted_by_the_end",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-15",
+   "phase": "ask",
+   "name": "a route added to a table that is there is taken out at the end (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_route_added_to_a_table_that_is_there_is_taken_out_at_the_end",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-16",
+   "phase": "ask",
+   "name": "a route the session took out itself ends clean without a second put (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_route_the_session_took_out_itself_ends_clean_without_a_second_put",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-17",
+   "phase": "ask",
+   "name": "a route table of the run gives its subnets back before its delete (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_route_table_of_the_run_gives_its_subnets_back_before_its_delete",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-18",
+   "phase": "ask",
+   "name": "a v2 alarm is deleted by the batch call and read back from the list (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_v2_alarm_is_deleted_by_the_batch_call_and_read_back_from_the_list",
+   "status": "passing"
+  },
+  {
+   "id": "KEYS-1202-B-19",
+   "phase": "ask",
+   "name": "bytg a server create with server ids is recorded as before on a customer tenant (key-service sweep 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_bytg_a_server_create_with_server_ids_is_recorded_as_before_on_a_customer_tenant",
+   "status": "passing"
   }
  ],
- "total_tests": 4832,
+ "total_tests": 4872,
  "checked": "2026-11-22"
 }

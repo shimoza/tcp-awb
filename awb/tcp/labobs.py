@@ -328,10 +328,12 @@ def _read_record(folder: int, name: str) -> dict | None:
 
 def save_job(p, job: dict) -> None:
     if not isinstance(job.get("id"), str) or not JOB_RE.fullmatch(job["id"]):
-        raise _refused("refused: invalid job identifier")
+        raise _refused("refused: invalid job identifier: a job id reads like obs-20261103-101500-abcd, as awb lab obs "
+                       "status prints it")
     raw = json.dumps(job, indent=1, sort_keys=True).encode("utf-8")
     if len(raw) > MAX_RECORD:
-        raise _refused("refused: oversized job record")
+        raise _refused("refused: oversized job record: the job file of the key service is damaged, tell development "
+                       "(awb dev ask)")
     try:
         with _directory(jobs_dir(p), create=True) as folder:
             os.fchmod(folder, 0o700)
@@ -1116,7 +1118,8 @@ def _vendor_head(url: str) -> tuple[str, int, dict]:
             url = urljoin(url, rh["location"])
             continue
         return url, status, rh
-    raise _refused("refused: more than %d redirects" % MAX_REDIRECTS)
+    raise _refused("refused: more than %d redirects: the link does not end at a file, give the vendor's direct "
+                   "download link" % MAX_REDIRECTS)
 
 
 def _hash_both(fd: int, upto: int) -> tuple:
@@ -1391,7 +1394,7 @@ def _region(svc, req: dict, alias: str) -> str:
     regions = labadmin._regions(svc, alias)
     region = req.get("region") or regions[0]
     if region not in regions:
-        raise _refused("the region is not one of the tenant's")
+        raise _refused("the region is not one of the tenant's: leave it out or name one of %s" % ", ".join(regions))
     return region
 
 
@@ -1452,7 +1455,7 @@ def _transfer_locked(svc, req: dict, uid: int, project: str, action: str, fds: l
         base["kit"] = True          # D1: no run records it, no run end stops it or deletes its object
     if action == "put":
         if st.st_size <= 0:
-            raise _refused("refused: the file is empty")
+            raise _refused("refused: the file is empty: an empty file is not put, check the path of the file")
         if st.st_size > limit:
             raise _refused(LIMIT_LINE % ("file", st.st_size / GB, written))
         try:
@@ -1624,6 +1627,12 @@ def _opaque(raw: bytes) -> bool:
     return b"\x00" in raw[:gate.BINARY_PROBE] or raw.startswith(gate._OPAQUE_MAGICS)
 
 
+EXIT_RATE_WAIT = 75.0
+"""Seconds the exit check of a link waits and tries again (0.2, 0.5, 1 and 2 seconds, then every second) while the
+vault daemon answers with its rate limit: a little over the minute its budget counts, well inside the 200 seconds a
+lab client waits for an answer."""
+
+
 def _exit_check(svc, bucket: str, key: str, raw: bytes) -> list[str]:
     """The classes the exit check finds in the bytes of an object (a registered name, a secret, a private key, a
     token): the gate's scan of a push with the identifier class left out (EXIT_FREE, B-087). Raises _refused when
@@ -1631,13 +1640,16 @@ def _exit_check(svc, bucket: str, key: str, raw: bytes) -> list[str]:
     from awb import gate, labsecrets, register
 
     try:
-        matcher = gate._load_matcher(svc.paths_fn().vault / "register.tsv")
+        # ask 2026-11-27-tcp-bytg-2: four links in a row spent the minute budget of the name check (requests and
+        # bytes per user) and the fourth was refused after four seconds; the check now waits for the budget
+        matcher = gate._load_matcher(svc.paths_fn().vault / "register.tsv", rate_wait=EXIT_RATE_WAIT)
         found = gate._scan_decoded("obs://%s/%s" % (bucket, key), raw, matcher,
                                    classes=frozenset(labsecrets.GATE_CLASSES))
     except (register.RegisterError, gate.GateError) as err:
         raise _refused("refused: the exit check cannot run: %s" % err) from None
-    except Exception:
-        raise _refused("refused: the exit check cannot run") from None
+    except Exception as err:
+        raise _refused("refused: the exit check cannot run (%s): ask for the link again in a minute, then tell "
+                       "development (awb dev ask)" % type(err).__name__) from None
     return sorted({f.cls for f in found} - gate.EXIT_FREE)
 
 
@@ -1724,7 +1736,8 @@ def _link(svc, req: dict, uid: int, project: str) -> dict:
         raise _refused(LINK_BUCKET_LINE % (run["id"], bucket))
     region = (made.get("delete") or {}).get("region") or _region(svc, req, alias)
     if region not in labadmin._regions(svc, alias):
-        raise _refused("the region is not one of the tenant's")
+        raise _refused("the region is not one of the tenant's: leave it out or name one of %s"
+                       % ", ".join(labadmin._regions(svc, alias)))
     o = _Obs(svc, {"tenant": alias, "project": project, "region": region})
     try:
         status, head, _raw = o.small("HEAD", "/%s/%s" % (bucket, key))

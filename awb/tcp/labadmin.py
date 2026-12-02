@@ -107,7 +107,7 @@ _ID_SEG_RE = re.compile(r"^(?:[0-9a-f]{32}|[0-9a-f-]{36}|\{[a-z_]+\})$")
 BLOCKED_HEADERS = frozenset({"authorization", "host", "x-security-token", "x-obs-security-token", "x-sdk-date",
                              "date", "content-length", "cookie", "x-subject-token"})
 NOT_CREATE = frozenset({"tokens", "securitytokens", "action", "actions", "delete", "publish", "query", "search",
-                        "detail", "batch", "count", "validate", "check", "logout"})
+                        "detail", "batch", "count", "validate", "check", "logout", "batch-delete"})
 """Last path segments of a POST that never makes a resource of its own."""
 
 FOREIGN_TAG_LINE = ("refused: the create carries the tag awb-project of another project: a create of %s carries "
@@ -382,37 +382,159 @@ def _label(service: str, segs: list[str], put: bool) -> str:
 
 
 ID_KEYS = ("id", "log_group_id", "log_stream_id")
-"""The keys of an answer that hold the id of a new resource (LTS answers log_group_id and log_stream_id)."""
+"""The keys of an answer that hold the id of a new resource, for every service (LTS answers log_group_id and
+log_stream_id)."""
+SERVICE_ID_KEYS = {"ces": ("alarm_id",), "smn": ("topic_urn", "subscription_urn"), "dcs": ("instance_id",)}
+"""The id keys only their own service answers: CES alarm_id, SMN topic_urn and subscription_urn, DCS instance_id
+(docs/lab-creates.md lists every create). A key counts for its service alone, so no answer of another service that
+happens to name an instance is taken for a create."""
+LIST_CREATES = {("waf", "instance"), ("dcs", "instances")}
+"""(service, last path segment) of the creates that answer a list of what they made ({"instances": [{"id": ...}]}:
+the dedicated WAF and DCS v2). A list answer of any other POST is no record: it may be a query sent as a POST, and a
+record would have the end delete what the run never made."""
+JOB_SERVICES = {"ecs": ("ecs cloudservers", "server_id"), "evs": ("evs cloudvolumes", "volume_id"),
+                "ims": ("ims images", "image_id")}
+"""The services whose create may answer a job and no id: the label of what the job makes and the key of its id in
+the job answer (GET /v1/{project_id}/jobs/{job_id}: entities or the entities of its sub_jobs). The end of the run
+reads the job and deletes what it names; a job it cannot read stays a "not recorded" leftover."""
+IMS_JOB_PATHS = ("/v2/cloudimages/action", "/v2/cloudimages/quickimport/action", "/v1/cloudimages/wholeimages/action",
+                 "/v1/cloudimages/dataimages/action")
+"""The image creates that end in `action` and answer a job."""
+CLUSTER_DELETE_QUERY = {k: "true" for k in ("delete_evs", "delete_eni", "delete_net", "delete_obs", "delete_sfs",
+                                            "delete_efs")}
+"""The delete of a CCE cluster the run made takes what the cluster made with it (the disks of its volumes, the
+network interfaces, the load balancers of its services, buckets and file systems): each flag defaults to false."""
+CLUSTER_HEADER = "x-cluster-id"
+"""A Kubernetes call through the CCE endpoint names its cluster in this header (ask 2026-11-30-tcp-xjg4-3)."""
+_JOB_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+_PLAIN_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 
 
-def _id_value(obj: dict):
-    return next((obj[k] for k in ID_KEYS if isinstance(obj.get(k), (str, int))), None)
+def _id_value(obj: dict, service: str | None = None):
+    return next((obj[k] for k in ID_KEYS + SERVICE_ID_KEYS.get(service, ()) if isinstance(obj.get(k), (str, int))),
+                None)
 
 
-def _new_id(data) -> tuple[str | None, str | None]:
+def _plain(value) -> str | None:
+    return str(value) if isinstance(value, (str, int)) and not isinstance(value, bool) and _PLAIN_ID_RE.match(
+        str(value)) else None
+
+
+def _new_id(data, service: str | None = None) -> tuple[str | None, str | None]:
     """(id, name) of the new resource in an answer: top level or under its one key ({"user": {"id": ...}})."""
     if not isinstance(data, dict):
         return None, None
     inner = data
-    if _id_value(data) is None:
+    if _id_value(data, service) is None:
         dicts = [v for v in data.values() if isinstance(v, dict)]
         inner = dicts[0] if len(dicts) == 1 else {}
-    rid, name = _id_value(inner), inner.get("name")
+    rid, name = _id_value(inner, service), inner.get("name")
     rid = str(rid) if isinstance(rid, (str, int)) and str(rid) and re.match(r"^[A-Za-z0-9_.:-]{1,128}$", str(rid)) \
         else None
     name = name if isinstance(name, str) and re.match(r"^[A-Za-z0-9_.-]{1,128}$", name) else None
     return rid, name
 
 
+def _new_ids(data, service: str | None = None) -> list[tuple[str, str | None]]:
+    """(id, name) of each new resource of an answer that lists them under its one list ({"instances": [{"id": ...,
+    "name": ...}]}, the dedicated WAF and DCS v2); [] for any other shape or when one row has no id."""
+    if not isinstance(data, dict):
+        return []
+    lists = [v for v in data.values() if isinstance(v, list) and v]
+    if len(lists) != 1 or not all(isinstance(row, dict) for row in lists[0]):
+        return []
+    out = []
+    for row in lists[0]:
+        rid = _plain(_id_value(row, service))
+        if rid is None:
+            return []
+        name = next((row[k] for k in ("name", "instance_name") if isinstance(row.get(k), str)
+                     and re.match(r"^[A-Za-z0-9_.-]{1,128}$", row[k])), None)
+        out.append((rid, name))
+    return out
+
+
+def _header(headers, name: str) -> str | None:
+    return next((v for k, v in (headers or {}).items() if isinstance(k, str) and k.lower() == name
+                 and isinstance(v, str)), None)
+
+
+def _job(data) -> str | None:
+    job = data.get("job_id") if isinstance(data, dict) else None
+    return job if isinstance(job, str) and _JOB_RE.match(job) else None
+
+
+def _below_a_resource(segs: list[str]) -> bool:
+    """True for a POST below one resource (/v1/PID/cloudservers/ID/attachvolume): the segment before the last is an
+    id and not the project id of the path (its second segment)."""
+    return len(segs) >= 4 and bool(_RID_RE.match(segs[-2]))
+
+
+def _job_entry(service: str, base: str, job: str, region: str, customer: bool) -> dict:
+    """A create that answered a job and no id: recorded as not recorded yet with its job; the end of the run reads
+    the job (`_resolve_jobs`) and deletes what it made."""
+    label = JOB_SERVICES[service][0]
+    segs = _segs(base)
+    return {"label": label, "name": base[:128], "state": "unrecorded",
+            "job": {"service": service, "id": job, "path": "/v1/%s/jobs/%s" % (segs[1] if len(segs) > 1 and
+                                                                                 _PROJECT_ID_RE.match(segs[1])
+                                                                                 else "{project_id}", job),
+                    "customer": bool(customer)},
+            "delete": {"method": "POST", "service": service, "path": base, "region": region}}
+
+
+def job_deletes(service: str, project_id: str, rid: str, customer: bool) -> dict:
+    """The delete of what a job of `service` made, by its id."""
+    if service == "ecs":
+        return {"method": "POST", "service": "ecs", "path": "/v1/%s/cloudservers/delete" % project_id,
+                "body": {"servers": [{"id": rid}], "delete_publicip": not customer, "delete_volume": not customer}}
+    if service == "evs":
+        return {"method": "DELETE", "service": "evs", "path": "/v2/%s/cloudvolumes/%s" % (project_id, rid)}
+    return {"method": "DELETE", "service": "ims", "path": "/v2/images/%s" % rid}
+
+
+def job_ids(service: str, data) -> list[str]:
+    """The ids a job answer names for `service`: in its entities or in the entities of its sub_jobs."""
+    key = JOB_SERVICES[service][1]
+    ent = data.get("entities") if isinstance(data, dict) else None
+    rows = [ent] + [j.get("entities") for k in ("sub_jobs", "sub_jobs_result") for j in (ent.get(k) or [])
+                    if isinstance(j, dict)] if isinstance(ent, dict) else []
+    out = []
+    for row in rows:
+        rid = row.get(key) if isinstance(row, dict) else None
+        if isinstance(rid, str) and _RID_RE.match(rid) and rid not in out:
+            out.append(rid)
+    return out
+
+
+def _route_adds(body) -> list[str]:
+    """The destinations a PUT of a route table adds ({"routetable": {"routes": {"add": [{"destination": ...}]}}})."""
+    table = body.get("routetable") if isinstance(body, dict) else None
+    routes = table.get("routes") if isinstance(table, dict) else None
+    add = routes.get("add") if isinstance(routes, dict) else None
+    out = [r.get("destination") for r in add if isinstance(r, dict)] if isinstance(add, list) else []
+    return [d for d in out if isinstance(d, str) and re.match(r"^[0-9A-Fa-f.:/]{3,64}$", d)]
+
+
 def creates(method: str, service: str, path: str, query: dict, status: int, data, region: str,
-            absent: bool = False, customer: bool = False) -> list[dict]:
+            absent: bool = False, customer: bool = False, headers: dict | None = None, body=None) -> list[dict]:
     """The resources a call of the run made, each with the call that deletes it ([] for none). `path` is the
     expanded path; `absent` says that a read of the path before a PUT or PATCH answered 404. On a `customer` tenant
     (TW) a PUT or PATCH outside OBS makes no record and a server's delete keeps its elastic IP and data disks: the
-    end of the run deletes nothing the run did not make."""
+    end of the run deletes nothing the run did not make. `headers` are the extra headers of the call (the cluster of
+    a Kubernetes call), `body` its body (the routes a PUT adds). docs/lab-creates.md is the table of what is
+    recorded; a create whose id is not found is recorded as "unrecorded" and the end names it, never silent."""
     if not 200 <= status < 300:
         return []
     segs = [s for s in path.strip("/").split("/") if s]
+    if method == "PUT" and service == "vpc" and not customer and len(segs) == 4 and segs[0] == "v1" \
+            and segs[2] == "routetables" and _route_adds(body):
+        # a route added to a table that is there (the default table of a VPC; the known gap next to ask
+        # 2026-11-28-tcp-j5sy-3): the end takes the same destinations out again
+        adds = _route_adds(body)
+        return [{"label": "vpc routes", "name": ("%s:%s" % (segs[3], ",".join(adds)))[:128],
+                 "delete": {"method": "PUT", "service": "vpc", "path": path, "region": region, "check": "routes",
+                            "body": {"routetable": {"routes": {"del": [{"destination": d} for d in adds]}}}}}]
     if method in ("PUT", "PATCH"):
         if not absent or not segs or (customer and service != "obs") or (service, segs[-1].lower()) in UPLOADS:
             return []
@@ -422,10 +544,13 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if method != "POST" or service == "obs" or not segs:
         return []
     last = segs[-1]
+    base = "/" + "/".join(segs)
+    if service == "ims" and base in IMS_JOB_PATHS and _job(data):
+        # an image made from a server or from a file in OBS answers a job; the path ends in `action`
+        return [_job_entry("ims", base, _job(data), region, customer)]
     if last.lower() in NOT_CREATE or last.endswith("action") or "auth" in [s.lower() for s in segs] \
             or "OS-AUTH" in segs:
         return []
-    base = "/" + "/".join(segs)
     data = data if isinstance(data, dict) else {}
 
     def item(label, name, delete):
@@ -436,10 +561,47 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
         if not isinstance(ids, list):
             ids = [s.get("id") for s in data.get("servers") or [] if isinstance(s, dict)]
         ids = [i for i in ids if isinstance(i, str) and re.match(r"^[A-Za-z0-9-]{1,64}$", i)]
+        if not ids and _job(data):
+            # a create that answers its job alone: the end reads the job for the server (was silent before)
+            return [_job_entry("ecs", base, _job(data), region, customer)]
         return [item("ecs cloudservers", i, {"method": "POST", "service": "ecs",
                                              "path": "/v1/%s/cloudservers/delete" % segs[1],
                                              "body": {"servers": [{"id": i}], "delete_publicip": not customer,
                                                       "delete_volume": not customer}}) for i in ids]
+    if service == "evs" and len(segs) == 3 and last == "cloudvolumes":
+        ids = [i for i in data.get("volume_ids") or [] if isinstance(i, str) and _RID_RE.match(i)] \
+            if isinstance(data.get("volume_ids"), list) else []
+        if ids:
+            return [item("evs cloudvolumes", i, job_deletes("evs", segs[1], i, customer)) for i in ids]
+        if _job(data):
+            return [_job_entry("evs", base, _job(data), region, customer)]
+    meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else None
+    if service == "cce" and meta is not None:
+        # ask 2026-11-30-tcp-xjg4-3: CCE answers the Kubernetes shape, the id under metadata. A cluster, a node or a
+        # node pool is deleted by metadata.uid; an object sent with X-Cluster-ID by its name, with the same header
+        cluster = _header(headers, CLUSTER_HEADER)
+        if cluster is not None:
+            name = meta.get("name")
+            if isinstance(name, str) and re.match(r"^[A-Za-z0-9_.:-]{1,128}$", name) and _RID_RE.match(cluster):
+                return [item("cce %s" % last[:40], name, {"method": "DELETE", "service": "cce",
+                                                          "path": "%s/%s" % (base, name),
+                                                          "headers": {"X-Cluster-ID": cluster}})]
+        elif _plain(meta.get("uid")):
+            name = meta.get("name")
+            extra = {"query": dict(CLUSTER_DELETE_QUERY), "read": {"path": "%s/%s" % (base, meta["uid"])}} \
+                if last == "clusters" else \
+                {"query": {"cluster_id": query["cluster_id"]}} if "cluster_id" in (query or {}) else {}
+            return [item(_label(service, segs, False),
+                         name if isinstance(name, str) and re.match(r"^[A-Za-z0-9_.-]{1,128}$", name)
+                         else meta["uid"],
+                         dict({"method": "DELETE", "service": "cce", "path": "%s/%s" % (base, meta["uid"])},
+                              **extra))]
+    if service == "ces" and last == "alarms" and segs[0].lower() == "v2" and _plain(data.get("alarm_id")):
+        # Cloud Eye v2 deletes by a batch call and reads one alarm from the list
+        aid = _plain(data.get("alarm_id"))
+        return [item("ces alarms", aid, {"method": "POST", "service": "ces", "path": base + "/batch-delete",
+                                         "body": {"alarm_ids": [aid]}, "check": "alarms",
+                                         "read": {"path": base, "query": {"alarm_id": aid}}})]
     if service == "iam" and base.endswith("/OS-CREDENTIAL/credentials"):
         access = (data.get("credential") or {}).get("access") if isinstance(data.get("credential"), dict) else None
         if isinstance(access, str) and re.match(r"^[A-Za-z0-9]{8,64}$", access):
@@ -447,7 +609,7 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
                          {"method": "DELETE", "service": "iam",
                           "path": "/v3.0/OS-CREDENTIAL/credentials/%s" % access})]
         return []
-    rid, name = _new_id(data)
+    rid, name = _new_id(data, service)
     if service == "iam" and base == "/v3.0/OS-USER/users" and rid:
         return [item("iam users", name or rid, {"method": "DELETE", "service": "iam", "path": "/v3/users/%s" % rid})]
     if service == "vpc" and len(segs) == 3 and segs[0] == "v1" and last == "subnets" and rid:
@@ -455,11 +617,22 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
         if isinstance(vpc, str) and re.match(r"^[A-Za-z0-9-]{1,64}$", vpc):
             return [item("vpc subnets", name or rid, {"method": "DELETE", "service": "vpc",
                                                       "path": "/v1/%s/vpcs/%s/subnets/%s" % (segs[1], vpc, rid)})]
+    if service == "smn" and last == "subscriptions" and rid and len(segs) >= 4:
+        # a subscription is deleted beside the topics, not below its topic
+        return [item("smn subscriptions", rid, {"method": "DELETE", "service": "smn", "path": "/%s/subscriptions/%s"
+                                                % ("/".join(segs[:segs.index("topics")] if "topics" in segs
+                                                            else segs[:-1]), rid)})]
     if rid or name:
         return [item(_label(service, segs, False), name or rid,
                      {"method": "DELETE", "service": service, "path": "%s/%s" % (base, rid or name)})]
-    if status == 201:
-        # a create answered without a known id key: nothing can delete it, the end lists it as left behind
+    many = _new_ids(data, service) if (service, last) in LIST_CREATES else []
+    if many:
+        # one answer lists what it made ({"instances": [{"id": ...}]}: the dedicated WAF, DCS)
+        return [item(_label(service, segs, False), n or i,
+                     {"method": "DELETE", "service": service, "path": "%s/%s" % (base, i)}) for i, n in many]
+    if status == 201 or ((_job(data) or isinstance(data.get("order_id"), str)) and not _below_a_resource(segs)):
+        # a create answered without a known id key (a 201 or a job or an order of a collection): nothing can
+        # delete it, the end lists it as left behind
         return [{"label": _label(service, segs, False), "name": base[:128], "state": "unrecorded",
                  "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     return []
@@ -502,17 +675,31 @@ def under(child: str, parent: str) -> bool:
     return any(c[i:i + 2] == p[-2:] for i in range(len(c) - 2))
 
 
-def matches_delete(entry: dict, method: str, service: str, path: str, query: dict, body) -> bool:
+def matches_delete(entry: dict, method: str, service: str, path: str, query: dict, body,
+                   headers: dict | None = None) -> bool:
     """True when a call of the session is the recorded delete of `entry` (it removed the resource itself), the
     delete of the same resource by another API version, or the delete of the resource `entry` lives in (the data of
     an image goes with the image)."""
     d = entry.get("delete") or {}
     if d.get("service") != service:
         return False
+    cluster = _header(d.get("headers"), CLUSTER_HEADER)
+    if cluster is not None:
+        # an object of a cluster: gone with the delete of its cluster, else only by a call to the same cluster
+        if method == "DELETE" and _header(headers, CLUSTER_HEADER) is None:
+            segs = _segs(path)
+            return len(segs) >= 2 and segs[-2] == "clusters" and segs[-1] == cluster
+        if _header(headers, CLUSTER_HEADER) != cluster:
+            return False
+    elif _header(headers, CLUSTER_HEADER) is not None:
+        return False
     if method == "DELETE" and service != "obs" and (same_resource(d.get("path"), path) or under(d.get("path"), path)):
         return True
     if d.get("method") != method:
         return False
+    if d.get("check") == "alarms":
+        ids = body.get("alarm_ids") if isinstance(body, dict) else None
+        return path == d.get("path") and isinstance(ids, list) and set(d["body"]["alarm_ids"]) <= set(ids)
     if d.get("path") == path and (d.get("query") or {}) == (query or {}):
         return True
     if method == "POST" and path == d.get("path") and isinstance(body, dict):
@@ -1378,7 +1565,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     if region == "eu-nl" and not customer:
         raise _refused(REGION_CLOSED_LINE)
     if region not in regions:
-        raise _refused("the region is not one of the tenant's")
+        raise _refused("the region is not one of the tenant's: leave it out or name one of %s" % ", ".join(regions))
     if service == "obs":
         _obs_fence(svc, p, alias, project, run, customer, region, method, path, query, headers)
     scope = req.get("scope")
@@ -1540,11 +1727,11 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
             if foreign:
                 svc.lab.hold(run["id"], "foreign", True, "foreign:" + labsecrets.short(c[0]))
         run = open_run(p, project, alias) or run
-        made = creates(method, service, expanded, query, status, data, region, absent, customer)
+        made = creates(method, service, expanded, query, status, data, region, absent, customer, extra, body)
         if method in ("PUT", "PATCH") and service != "obs":
             # a PUT below a resource the run made fills it and makes nothing of its own (tcp-bytg ask 5); an object
             # of a bucket stays a create of its own, the end deletes it before the bucket
-            made = [m for m in made if not any(
+            made = [m for m in made if m["delete"].get("check") == "routes" or not any(
                 c.get("state") in ("live", "failed", "kept") and (c.get("delete") or {}).get("service") == service
                 and under(m["delete"]["path"], (c.get("delete") or {}).get("path")) for c in run.get("created", []))]
         n = len(run.get("created", []))
@@ -1563,11 +1750,14 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                     entry["target_name"] = body["server"]["name"]
             if reason and entry["state"] == "live":
                 kept.append(mark_kept(entry, reason))
+            elif reason and entry.get("job"):
+                entry["keep_reason"] = reason       # a job answer sent with keep: the end deletes nothing of it
             run.setdefault("created", []).append(entry)
         if method in ("DELETE", "POST") and (200 <= status < 300 or status == 404):
             matched = False
             for c in run.get("created", []):
-                if c.get("state") in ("live", "failed") and matches_delete(c, method, service, expanded, query, body):
+                if c.get("state") in ("live", "failed") and matches_delete(c, method, service, expanded, query, body,
+                                                                           extra):
                     c["state"] = "removed"
                     matched = True
             if method == "DELETE" and 200 <= status < 300 and not matched:
@@ -1625,15 +1815,90 @@ def _gone(svc, signer, run_id: str, d: dict) -> bool:
     """True when a read of the resource after its delete answers 404, or answers an ECS server in status DELETED
     (the platform still shows a deleted server for a while, tcp-s2z5 2026-11-25); False for any other answer or
     none."""
+    read = d.get("read") if isinstance(d.get("read"), dict) else None
     try:
         status, _headers, raw, _path = _send(svc, signer, run_id, "HEAD" if d["service"] == "obs" else "GET",
-                                             d["service"], _read_path(d), d.get("query") or {}, None, {}, None,
-                                             None, None)
+                                             d["service"], read["path"] if read else _read_path(d),
+                                             (read.get("query") if read else d.get("query")) or {}, None,
+                                             dict(d.get("headers") or {}), None, None, None)
     except LabAdminError:
         return False
     if status == 404:
         return True
+    if status == 200 and d.get("check") == "alarms":
+        try:
+            return json.loads(raw or b"{}").get("alarms") == []
+        except (ValueError, AttributeError):
+            return False
+    if status == 200 and d.get("check") == "routes":
+        return _routes_gone(raw, d)
     return status == 200 and d.get("service") == "ecs" and _server_deleted(raw)
+
+
+def _routes_gone(raw: bytes, d: dict) -> bool:
+    """True when the route table of the answer holds none of the destinations the recorded PUT takes out."""
+    try:
+        routes = json.loads(raw or b"{}")["routetable"]["routes"]
+        want = {r["destination"] for r in d["body"]["routetable"]["routes"]["del"]}
+    except (ValueError, KeyError, TypeError):
+        return False
+    return isinstance(routes, list) and not any(isinstance(r, dict) and r.get("destination") in want for r in routes)
+
+
+def _free_route_table(svc, signer, run_id: str, d: dict) -> None:
+    """Before the delete of a route table the run made: its subnets go back to the default table, because the
+    platform deletes no table that still has a subnet. Any failure is left to the delete, which then says it."""
+    segs = _segs(d.get("path"))
+    if len(segs) != 4 or segs[0] != "v1" or segs[2] != "routetables":
+        return
+    try:
+        status, _h, raw, _e = _send(svc, signer, run_id, "GET", "vpc", d["path"], {}, None, {}, None, None, None)
+        rows = json.loads(raw or b"{}")["routetable"].get("subnets") if status == 200 else None
+        ids = [r.get("id") for r in rows or [] if isinstance(r, dict) and isinstance(r.get("id"), str)
+               and _RID_RE.match(r["id"])]
+        if ids:
+            _send(svc, signer, run_id, "POST", "vpc", d["path"] + "/action", {},
+                  {"routetable": {"subnets": {"disassociate": ids}}}, {}, None, None, None)
+    except (LabAdminError, ValueError, KeyError, TypeError, AttributeError):
+        return
+
+
+def _resolve_jobs(svc, run: dict, alias: str, login: dict) -> None:
+    """A create that answered a job alone (JOB_SERVICES) becomes a live record of each resource the job names, with
+    its delete; one whose job cannot be read or names nothing stays "unrecorded" and the end says so. So does one
+    of a customer tenant and one sent with keep: what such a job made is never deleted by the end."""
+    made = []
+    for c in run.get("created", []):
+        job = c.get("job")
+        if c.get("state") != "unrecorded" or not isinstance(job, dict) or job.get("service") not in JOB_SERVICES:
+            continue
+        if job.get("customer") or c.get("keep_reason"):
+            # a customer tenant (the end deletes there only what a create named by its id) and a create sent with
+            # keep: nothing is deleted from a job, the leftover stays listed as not recorded
+            continue
+        region = (c.get("delete") or {}).get("region") or _regions(svc, alias)[0]
+        signer = auth(svc, alias, login, region)
+        try:
+            status, _h, raw, expanded = _send(svc, signer, run["id"], "GET", job["service"], job["path"], {}, None,
+                                              {}, None, None, None)
+        except LabAdminError:
+            continue
+        data = _parse(job["service"], status, raw)[0]
+        ids = job_ids(job["service"], data) if status == 200 else []
+        if not ids:
+            continue
+        pid = _path_project(expanded) or ""
+        for k, rid in enumerate(ids):
+            entry = c if k == 0 else dict(c, n=None)
+            entry.update(state="live", name=rid, label=JOB_SERVICES[job["service"]][0],
+                         delete=dict(job_deletes(job["service"], pid, rid, bool(job.get("customer"))), region=region))
+            if _gone(svc, signer, run["id"], entry["delete"]):
+                entry["state"] = "removed"          # the session deleted it itself before the end
+            if k:
+                made.append(entry)
+    for k, entry in enumerate(made, start=1):
+        entry["n"] = len(run.get("created", [])) + k
+    run.setdefault("created", []).extend(made)
 
 
 def _server_deleted(raw: bytes) -> bool:
@@ -1667,14 +1932,23 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
     for n in range(END_PASSES):
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)
+        _resolve_jobs(svc, run, alias, login)
         for c in sorted(leftovers(run), key=lambda c: -int(c.get("n") or 0)):
             if c.get("state") in ("unrecorded", "left"):
                 continue
             d = c["delete"]
             signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
+            if d["method"] == "DELETE" and d["service"] == "vpc" and not _is_customer(svc, alias):
+                _free_route_table(svc, signer, run["id"], d)
+            if d.get("check") == "routes" and _gone(svc, signer, run["id"], d):
+                # the session took the routes out itself or their table is gone: nothing to send
+                c["state"] = "removed"
+                c.pop("error", None)
+                continue
             try:
                 status, _h, raw, _e = _send(svc, signer, run["id"], d["method"], d["service"], d["path"],
-                                            d.get("query") or {}, d.get("body"), {}, None, None, None)
+                                            d.get("query") or {}, d.get("body"), dict(d.get("headers") or {}),
+                                            None, None, None)
             except LabAdminError as err:
                 if str(err).startswith("HTTP 401") and str(err).endswith(STALE_LOGIN_LINE.partition("; ")[2]):
                     c["state"], c["error"] = "failed", str(err)
@@ -1683,6 +1957,9 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
                     raise
                 status, raw = 0, str(err).encode()
             ok = 200 <= status < 300 or status == 404
+            if ok and c.get("keyed"):
+                # ask 2026-11-30-tcp-xjg4-2: the keyed server this end deleted no longer counts as not identified
+                svc.keyed_deleted(alias, d["method"], d["service"], d["path"], d.get("body"))
             if 200 <= status < 300 and not _gone(svc, signer, run["id"], d):
                 # a delete that answers 2xx proves nothing: only a 404 of the read after it counts as removed
                 c["state"] = "left" if _kept_by_platform(d) else "failed"
@@ -1721,7 +1998,8 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,63}$")
 def _keep_names(req: dict) -> list[str]:
     names = req.get("keep") or []
     if not isinstance(names, list) or any(not isinstance(n, str) for n in names):
-        raise _refused("refused: --keep takes bucket names")
+        raise _refused("refused: --keep takes bucket names: --keep NAME [NAME ...], the buckets of this run as awb lab "
+                       "run status lists them")
     return list(dict.fromkeys(names))
 
 

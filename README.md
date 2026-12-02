@@ -169,6 +169,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 - [docs/dmz.md](docs/dmz.md): customer data at the entry, inside a project and at the exit
 - [docs/architect-guide.md](docs/architect-guide.md): what it does for an architect, the main commands, PDF and Word
 - [docs/tenants.md](docs/tenants.md): test tenants, the key service, lab runs, the helper key of a customer tenant (its IAM policy and pass entries) and Windows lab machines
+- [docs/lab-creates.md](docs/lab-creates.md): what a lab run records and ends, the table of every create with its id field and its delete
 - [docs/exchange.md](docs/exchange.md): files in and out of a project
 - [docs/console.md](docs/console.md): the board, the console and the console how-tos
 - [docs/dataset.md](docs/dataset.md): the knowledge as the dataset TCP Facts, its signing and its MCP server

@@ -113,9 +113,14 @@ through the key service with
     status, headers, body = labclient.call("POST", "iam", "/v3/users", body={...})
 
 and `awb lab run end` deletes what the run made, newest first, and reports created, removed and failed (`awb lab
-run status` lists the open runs and their leftovers). The id of a create is taken from `id`, `log_group_id` or
-`log_stream_id` of the answer (LTS groups and streams are removed, streams first); a create with no such key is
-listed as "not recorded". After each delete the end reads the resource again and only a 404 counts as removed: one
+run status` lists the open runs and their leftovers). The id of a create is taken from the answer; [lab-creates.md](lab-creates.md) is the
+table of every create a run records, its id field and its delete (ECS, EVS, IMS, the VPC family, ELB, WAF, CCE with
+the Kubernetes objects sent with `X-Cluster-ID`, RDS, OBS, LTS, SMN, CES, DNS and DCS). A create that answers a job
+alone is read from its job at the end, a route added to a table that is there is taken out again and a create
+whose id cannot be found is listed as "not recorded", never silent. Every refusal of the key service and of the lab
+client is one line that says why and what to do; for a one-word answer of the call socket (`rate`, `refused`) the
+lab client and `awb cloud call` print that line. A create of a dedicated load balancer answered `ELB.8950` (a subnet that went ACTIVE seconds ago) is
+sent again by `labclient.call`, four times 20 seconds apart. After each delete the end reads the resource again and only a 404 counts as removed: one
 that still answers is "still there after delete", and an IAM project, which the platform keeps, is named as left
 behind. Every call needs the open run of its project and tenant. The
 key service takes the token itself (domain scoped for iam, project scoped for the other services, a temporary key
