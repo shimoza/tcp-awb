@@ -292,6 +292,8 @@ class _Engine:
         out = []
         for low, (word, key) in sorted(self.wipe.learned.words.items()):
             out.append((word, key[0], self.wipe.sources.get(low, "")))
+        for short, key in sorted(self.wipe.learned.short.items()):
+            out.append((short, key[0], "abbreviation of %s" % key[1]))
         return out
 
     # spans

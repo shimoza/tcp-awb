@@ -62,6 +62,10 @@ customer data out of the model as far as it can:
   sentence), a quoted value inside a statement is prose, a placeholder (`${name}`, `%(name)s`) cuts a literal and the
   sentence around it is read, and the private report says `left in data: N guessed name(s)` for a code file in whose
   data literals the rules still read a name (G7 of the review of 2026-11-28).
+  Every copy is checked against three rules after the wipe (`awb/intake/copycheck.py`): a Python copy still parses
+  whenever the original did and a JSON copy too, a script of another kind keeps its lines and their indentation, and
+  every token is written once and whole. A copy that breaks one is still written, with a note `copy check: ...` in
+  its head and in both reports: do not run it, send the note with `awb dev ask`.
   `awb images release CUST-XXXX FILEID N... [--project CODE]` puts a released picture into `input/FILEID-img/` of the
   project and the take note says so; the commit gate of a project checks no content (DMZ 3), so it can be committed. A
   script line that only reads or sets a variable (`pm.environment.set("token", pm.response.json().access_token)`,

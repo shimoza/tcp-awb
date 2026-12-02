@@ -9,7 +9,7 @@ import re
 from awb import codes, patterns, register
 from awb.intake.wipe import _REPORT_WORDS, skeleton
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_ADJ,
-                                     _GERMAN_FUNCTION, _NEUTRAL_LABELS, _PARTICLE_WORDS, _TITLE_WORDS,
+                                     _GERMAN_FUNCTION, _LEGAL_WORDS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _TITLE_WORDS,
                                      _dictionary_word, _known_word, _letters, _person_known)
 from awb.intake.wipe.basic import _ABBREVIATIONS
 from awb.intake.wipe.proposed import _SYSTEM_USERS, _name_shaped
@@ -112,6 +112,7 @@ class _Learned:
         self.weak: dict[str, bool] = {}   # learned only from one value of a weak rule (label, Last-First, ...)
         self.guarded: dict[str, bool] = {}   # a known word: capitalised only and only where it stands as a name
         self.glue: dict[str, bool] = {}   # also found next to a hyphen, a digit or a change of case (G8)
+        self.short: dict[str, tuple[str, str]] = {}   # the abbreviation of a wiped company, as written -> token key
         self.version = 0
         self.matcher: Matcher | None = None
         self.short_res: list[tuple[re.Pattern, tuple[str, str], bool, str]] = []
@@ -167,6 +168,25 @@ class _Learned:
                 self.strong[low] = strong
                 self.caps_only[low] = caps_only
                 self.version += 1
+
+    def learn_short(self, value: str, key: tuple[str, str], after: str = "") -> None:
+        """Learn the abbreviation of a wiped company (ask 2026-11-29-tcp-s5i3-1: the full name went, its
+        abbreviation stayed in three headings): the initials of its three words or more, with and without the legal
+        form, and a short form in capitals that stands in brackets right after it (`after`, the text behind the
+        value). Never a known word, a word of the dictionary, vendor or technical lists or a code; matched as
+        written, in capitals, as a word of its own (`find`)."""
+        words = re.findall(r"[^\W\d_]+", value)
+        core = [w for w in words if w.casefold() not in _LEGAL_WORDS]
+        found = {"".join(w[0] for w in ws).upper() for ws in (words, core) if len(ws) >= 3}
+        m = _BRACKET_SHORT_RE.match(after)
+        if m:
+            found.add(m.group(1))
+        for short in found:
+            if (not _SHORT_MIN <= len(short) <= _SHORT_MAX or short in self.short or _known_word(short)
+                    or _dictionary_word(short) or codes.is_code(short) or short.casefold() in _FIRST_NAMES):
+                continue
+            self.short[short] = key
+            self.version += 1
 
     def _common(self, low: str) -> bool:
         """A Latin word that stands in lower case somewhere in the run's prose is a common word, not a name: not
@@ -306,6 +326,11 @@ class _Learned:
             for m in rx.finditer(text):
                 if not taken(m.start(), m.end()):
                     out.append(Span(m.start(), m.end(), key[0], "L:%s:%s" % key))
+        for short, key in self.short.items():
+            # as written and as a word of its own: a hyphen or a digit may follow (NAME-APP01), a letter never
+            for m in re.finditer(r"(?<![^\W_])%s(?![^\W\d_])" % re.escape(short), text):
+                if not taken(m.start(), m.end()):
+                    out.append(Span(m.start(), m.end(), key[0], "L:%s:%s" % key))
         if guarded:
             names = sorted(out + guarded, key=lambda s: s.start)
             for s in guarded:
@@ -340,6 +365,11 @@ class _Learned:
     def skeletons(self) -> set[str]:
         return {skeleton(w) for w, _ in self.words.values() if _letters(w) >= 5 and not self._common(w.casefold())}
 
+
+_SHORT_MIN, _SHORT_MAX = 3, 6
+_BRACKET_SHORT_RE = re.compile(r"[ \t]*\((?:(?:kurz|im Folgenden|nachfolgend|hereinafter|in short)[:,]?[ \t]*)?"
+                               r"[\"„“”'‚‘’]?([A-ZÄÖÜ][A-ZÄÖÜ0-9]{2,5})[\"„“”'‚‘’]?\)")
+"""A short form in capitals in brackets right after a company: Company Name GmbH (CNG), (kurz: CNG)."""
 
 _OPENING_MARKS = " \t*_#>\"'“„«([-–•"
 

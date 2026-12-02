@@ -137,6 +137,15 @@ SHORT_SURNAME = "Plu"
 COMPOUND_SURNAMES = ("Kundenberg", "Lagermann", "Zeitstein")
 COMPOUND_PLACE = "Lagerhausen"
 
+# the wipe classes of 2026-12-02 (tests/test_wipe_class_1202.py): the abbreviation of the second company by its
+# initials and one a text introduces in brackets, two invented first names no list holds and an invented service
+# company registered with the word IT after it
+SECOND_COMPANY_SHORT = "GSA"
+SECOND_COMPANY_BRACKET_SHORT = "GRVX"
+UNLISTED_FIRSTS = ("Zdravimir", "Yevhorn")
+SERVICE_COMPANY_FORM = " ".join((MEETING_BRANDS[1], "IT"))
+SERVICE_COMPANY_CODE = "ORG-PZ2A"
+
 # the self-test's own customer (awb/planted.py carries the same strings): its short form inside a company shape must
 # become the code
 SELFTEST_CUSTOMER_CODE = "CUST-SELF"
