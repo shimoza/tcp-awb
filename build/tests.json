@@ -10223,8 +10223,8 @@
   {
    "id": "df-doc-reader-18",
    "phase": "df-doc-reader",
-   "name": "awb doc fetch refuses with one line naming the rule",
-   "run": ".venv/bin/pytest tests/test_doc.py::test_awb_doc_fetch_refuses_with_one_line_naming_the_rule",
+   "name": "awb doc fetch refuses with one line naming the rule and its cause (successor, the doc fetch class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_doc.py::test_awb_doc_fetch_refuses_with_one_line_naming_the_rule_and_its_cause",
    "status": "passing"
   },
   {
@@ -12022,8 +12022,8 @@
   {
    "id": "gt-11",
    "phase": "gt-no-gate",
-   "name": "GT: the template carries review level 1 and level 2 with their phrases and workflows",
-   "run": ".venv/bin/pytest tests/test_gt_put_no_gate.py::test_gt_the_template_carries_both_review_levels_with_their_workflows",
+   "name": "GT: the template names review level 1 and level 2 and the model level 2 runs now (successor, tcp-xjg4 ask 2026-11-30-5)",
+   "run": ".venv/bin/pytest tests/test_gt_put_no_gate.py::test_gt_the_template_names_both_review_levels_and_the_model_level_two_runs_now",
    "status": "passing"
   },
   {
@@ -16026,8 +16026,8 @@
   {
    "id": "ss-5",
    "phase": "ss",
-   "name": "side sessions: take refuses a running side and stop ends it",
-   "run": ".venv/bin/pytest tests/test_side.py::test_take_refuses_a_running_side_and_stop_ends_it",
+   "name": "take refuses a running side and stop ends it as stopped by this session (successor, tcp-bytg asks 2026-11-30-10 and -13)",
+   "run": ".venv/bin/pytest tests/test_side.py::test_take_refuses_a_running_side_and_stop_ends_it_as_stopped_by_this_session",
    "status": "passing"
   },
   {
@@ -16957,8 +16957,8 @@
   {
    "id": "ss-hardening-33",
    "phase": "ss",
-   "name": "side hardening: stop kills a client that ignores termination",
-   "run": ".venv/bin/pytest tests/test_side.py::test_stop_kills_a_client_that_ignores_termination",
+   "name": "stop kills a client that ignores termination and the state reads stopped (successor, tcp-bytg ask 2026-11-30-13)",
+   "run": ".venv/bin/pytest tests/test_side.py::test_stop_kills_a_client_that_ignores_termination_and_the_state_reads_stopped",
    "status": "passing"
   },
   {
@@ -23236,8 +23236,8 @@
   {
    "id": "OWNER-20261117-15",
    "phase": "OWNER-20261117",
-   "name": "test_final_check_keeps_model_and_records_with_owner_text_rules: owner rules of 2026-11-17",
-   "run": ".venv/bin/pytest tests/test_fx_final_check.py::test_final_check_keeps_model_and_records_with_owner_text_rules",
+   "name": "the final check runs the alias fable and records the model it resolves to, Fable 5.2 (successor, tcp-xjg4 ask 2026-11-30-5)",
+   "run": ".venv/bin/pytest tests/test_fx_final_check.py::test_final_check_runs_the_alias_fable_and_records_the_model_it_resolves_to",
    "status": "passing"
   },
   {
@@ -33316,8 +33316,8 @@
   {
    "id": "SIDE-1130-1",
    "phase": "ask",
-   "name": "a stopped side session says stopped not no reason (tcp-bytg)",
-   "run": ".venv/bin/pytest tests/test_side_failure_reason.py -k stopped_session",
+   "name": "a stopped side session reads stopped and names who stopped it (successor, tcp-bytg asks 2026-11-30-12 and -13)",
+   "run": ".venv/bin/pytest tests/test_side_failure_reason.py -k test_a_stopped_session_reads_stopped_and_names_who_stopped_it",
    "status": "passing"
   },
   {
@@ -33823,8 +33823,183 @@
    "name": "the work settings carry the hooks and deny the chrome tools that run code (successor, 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code",
    "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-1",
+   "phase": "ask",
+   "name": "the session start of a big project stays under the inline limit (tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hook_inline_limit.py -k test_the_session_start_of_a_big_project_stays_under_the_inline_limit",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-2",
+   "phase": "ask",
+   "name": "the first prompt note of a big project stays under the inline limit (tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hook_inline_limit.py -k test_the_first_prompt_note_of_a_big_project_stays_under_the_inline_limit",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-3",
+   "phase": "ask",
+   "name": "a short note is printed whole and leaves no file (tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hook_inline_limit.py -k test_a_short_note_is_printed_whole_and_leaves_no_file",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-4",
+   "phase": "ask",
+   "name": "no answer of a hook is longer than the inline limit (tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hook_inline_limit.py -k test_no_answer_of_a_hook_is_longer_than_the_inline_limit",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-5",
+   "phase": "ask",
+   "name": "a link in place of the notes folder is never followed (tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hook_inline_limit.py -k test_a_link_in_place_of_the_notes_folder_is_never_followed",
+   "status": "passing"
+  },
+  {
+   "id": "SIDEOPEN-1202-1",
+   "phase": "ask",
+   "name": "open names the conversation of the client answer (tcp-bytg ask 2026-11-30-10)",
+   "run": ".venv/bin/pytest tests/test_side_open.py -k test_open_names_the_conversation_of_the_client_answer",
+   "status": "passing"
+  },
+  {
+   "id": "SIDEOPEN-1202-2",
+   "phase": "ask",
+   "name": "the command prints the lines and refuses outside a project (tcp-bytg ask 2026-11-30-10)",
+   "run": ".venv/bin/pytest tests/test_side_open.py -k test_the_command_prints_the_lines_and_refuses_outside_a_project",
+   "status": "passing"
+  },
+  {
+   "id": "SIDEOPEN-1202-3",
+   "phase": "ask",
+   "name": "open finds the newest transcript of a stopped session (tcp-bytg ask 2026-11-30-10)",
+   "run": ".venv/bin/pytest tests/test_side_open.py -k test_open_finds_the_newest_transcript_of_a_stopped_session",
+   "status": "passing"
+  },
+  {
+   "id": "SIDEOPEN-1202-4",
+   "phase": "ask",
+   "name": "open without a conversation id continues the last one (tcp-bytg ask 2026-11-30-10)",
+   "run": ".venv/bin/pytest tests/test_side_open.py -k test_open_without_a_conversation_id_continues_the_last_one",
+   "status": "passing"
+  },
+  {
+   "id": "SIDEOPEN-1202-5",
+   "phase": "ask",
+   "name": "open refuses an unknown name (tcp-bytg ask 2026-11-30-10)",
+   "run": ".venv/bin/pytest tests/test_side_open.py -k test_open_refuses_an_unknown_name",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-1",
+   "phase": "ask",
+   "name": "a redirect to the www name of the same site or back is followed (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_a_redirect_to_the_www_name_of_the_same_site_or_back_is_followed",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-2",
+   "phase": "ask",
+   "name": "a redirect to any other host is refused and names that host (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_a_redirect_to_any_other_host_is_refused_and_names_that_host",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-3",
+   "phase": "ask",
+   "name": "a redirect refused for another rule names no host (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_a_redirect_refused_for_another_rule_names_no_host",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-4",
+   "phase": "ask",
+   "name": "the client takes the www twin as the source of a page (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_the_client_takes_the_www_twin_as_the_source_of_a_page",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-5",
+   "phase": "ask",
+   "name": "a page whose text only scripts draw is refused as such (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_a_page_whose_text_only_scripts_draw_is_refused_as_such",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-6",
+   "phase": "ask",
+   "name": "a host that refuses the reader is named as a sign in or a bot check (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_a_host_that_refuses_the_reader_is_named_as_a_sign_in_or_a_bot_check",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-7",
+   "phase": "ask",
+   "name": "every refusal a session meets says its cause (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_every_refusal_a_session_meets_says_its_cause",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-8",
+   "phase": "ask",
+   "name": "each refusal of the reader has a cause (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_each_refusal_of_the_reader_has_a_cause",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-9",
+   "phase": "ask",
+   "name": "invisible and private use characters are dropped not a reason to refuse (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_invisible_and_private_use_characters_are_dropped_not_a_reason_to_refuse",
+   "status": "passing"
+  },
+  {
+   "id": "DOCCAUSE-1202-10",
+   "phase": "ask",
+   "name": "the cad vendor hosts of the poc are on the list (tcp-6edq asks 2026-12-02-1 and -2, the doc fetch class)",
+   "run": ".venv/bin/pytest tests/test_doc_refusal_causes.py -k test_the_cad_vendor_hosts_of_the_poc_are_on_the_list",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-6",
+   "phase": "ask",
+   "name": "the session start prints scope, state and open inline or in the note file (successor, tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hooks.py::test_session_start_prints_scope_state_and_open_inline_or_in_the_note_file",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-7",
+   "phase": "ask",
+   "name": "the note file of a side worktree is excluded in the main folder (tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hook_inline_limit.py -k test_the_note_file_of_a_side_worktree_is_excluded_in_the_main_folder",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-8",
+   "phase": "ask",
+   "name": "the start context has its size limits inline and in the note file (successor, tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_leftovers.py::test_the_start_context_has_its_size_limits_inline_and_in_the_note_file",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-9",
+   "phase": "ask",
+   "name": "the session start cuts a section at a line end in the note file (successor, tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hooks_redteam.py::test_session_start_cuts_a_section_at_a_line_end_in_the_note_file",
+   "status": "passing"
+  },
+  {
+   "id": "HOOKSIZE-1202-10",
+   "phase": "ask",
+   "name": "a withheld file is told in the short start (tcp-bytg asks 2026-11-30-11 and -16)",
+   "run": ".venv/bin/pytest tests/test_hook_inline_limit.py -k test_a_withheld_file_is_told_in_the_short_start",
+   "status": "passing"
   }
  ],
- "total_tests": 4832,
+ "total_tests": 4857,
  "checked": "2026-11-22"
 }

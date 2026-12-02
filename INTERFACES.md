@@ -624,6 +624,9 @@ translate prompt starts at the folder of the file. `review` and `pricebook` rais
   STATE.md, OPEN.md, counts of expired knowledge entries, days since the last career update when over 90. A
   section is shown as written (DMZ 2) and withheld on a bidi override only; a section cut at `SECTION_CHARS` is cut
   at a line end. The project folder's name and the reason a project is parked are shown as written.
+- `hooks._emit(event, context, notice=None, root=None, brief=None)` prints no answer over `INLINE_LIMIT` (2000)
+  bytes: a longer one keeps the first lines of `brief` (or of `context`) and ends with `NOTE_CUT`, which names
+  `.claude/hook-notes/<hook>.md` of the project `root` with the whole context (`NOTE_LOST` without a project).
 - Every hook stops itself after `HOOK_BUDGET` seconds (50, under the client's own 60) and fails closed: exit 2 for
   prompt, pre-write, pre-tool and post-write, a warning in the context for session-start.
 - pre-tool (PreToolUse, matcher `Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash`): `hooks.guard(data, p,
@@ -857,7 +860,7 @@ def send_check(project, file, for_customer, register_path=None) -> tuple[str, st
   deliverable outside deliverables/ or one that ends in `.final.md` throws. One agent with `model: 'fable'` and
   `effort: 'max'` reads input/, SCOPE.md, STATE.md, OPEN.md, evidence/, reviews/FILE/ and the draft and writes
   `deliverables/STEM.final.md` and `reviews/FILE/final-check.md`; the Record agent writes `reviews/FILE/final-check.json`:
-  {kind: "final-check", deliverable, date, model: "Fable 5.1", effort, final, table, final_written,
+  {kind: "final-check", deliverable, date, model: "Fable 5.2", effort, final, table, final_written,
   table_written, draft_bytes, final_bytes, questions, answered, dropped, invented, caveats, unsupported, open_points,
   final_sha256}. final_sha256 (RV2) is the `sha256sum` of the final text the agent returns, "" when it is not 64 hex.
 - `review.final_name(name) -> str` (deliverables/STEM.final.md), `review.final_check(project, name) -> dict | None`

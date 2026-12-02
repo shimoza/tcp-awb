@@ -387,9 +387,10 @@ only writer. `AWB_UI_QUEUE` gives another queue folder and `AWB_UI_STATE` anothe
 | command | what it does |
 |---|---|
 | `awb side start NAME --brief FILE [--model MODEL] [--effort LEVEL]` | in the root of a project folder: a git worktree `.side/NAME` on the branch `side/NAME` (`.side/` in `.git/info/exclude`) and a headless client session there in the background, with the brief file of the project as its task and the model and effort the main session chose (default sonnet, medium). The side session is a session of the same user in the same project: the managed settings, deny rules and hooks apply; it runs without approval prompts and without MCP servers, writes `SIDE-RESULT.md` in its worktree and commits there. A side session cannot start another one |
-| `awb side status` | one line per side session: name, state (running, done, failed, lost), model and effort, commits on its branch and whether a result is there |
+| `awb side status` | one line per side session: name, state (running, done, stopped, failed, lost), model and effort, commits on its branch and whether a result is there. A failed one has a `reason:` line; a stopped one says who stopped it: `awb side stop` with its time, run by this session, by another session (the first eight characters of its id) or from a terminal, or a TERM or KILL signal that no `awb side stop` sent. A session opened for the owner has the line `open for the owner since TIME` |
 | `awb side take NAME [--merge]` | copies `SIDE-RESULT.md` to `notes/side-NAME.md` of the main folder when the side session wrote it (one equal to the `SIDE-RESULT.md` of the start commit, an earlier result the project carries, is not copied) and lists the commits and files of the branch; `--merge` merges `side/NAME` (no fast-forward) with the result committed as `notes/side-NAME.md` and without `SIDE-RESULT.md`, which stays as the main branch has it, so a plain take before it and a second or third merge do not conflict; a conflict on any other file is aborted and named, and the result copy stays; then it removes the worktree and the branch |
-| `awb side stop NAME`, `awb side drop NAME` | end a running side session; remove a side session's worktree and branch without taking anything |
+| `awb side stop NAME`, `awb side drop NAME` | end a running side session (the record keeps the time and who ran the stop; the worktree, the branch and the conversation stay); remove a side session's worktree and branch without taking anything |
+| `awb side open NAME` | for the owner who wants to talk to a side session himself: a headless session takes no message while it runs, so a running one is refused with "awb side stop NAME first". For an ended one (done, stopped, failed) it prints, one line each, the folder of the worktree for a session of the app (a new conversation with the same worktree and rules, pointed at the brief) and the terminal command that goes on in the side session's own conversation, `cd WORKTREE && claude --resume ID` (the id from the client's answer or its newest transcript, else `claude --continue`), as the work user and through `sudo -u`. The record is marked, so `status` says the owner talks to it; `awb side take NAME [--merge]` takes its commits afterwards |
 
 The main session never writes in `.side/NAME` and the side session never writes outside it, so two writers never touch the same files.
 
@@ -412,7 +413,7 @@ side (op `doc_get`). Sessions run these.
 
 | command | what it does |
 |---|---|
-| `awb doc fetch URL [--out FILE]` | one page as text with the first line `source: URL, fetched YYYY-MM-DD HH:MM UTC`; `--out` writes it to a file inside the project folder. Only https, the host exactly a line of `rules/allow-domains.txt`, no port, no user info, no query string, no fragment, a path of at most 300 URL-safe characters; redirects only to such a URL, which may carry a query string (at most 3); at most 5 MB; HTML, Markdown, plain text or JSON (HTML becomes headings, paragraphs, lists, code and tables as text); a PDF of up to 32 MB through pdftotext, each page after `--- page N ---` and the first line ending `, pdf, N pages` (an encrypted PDF, a broken one or a scan without a text layer is refused). No cookie, no auth header, a fixed User-Agent. At most 30 fetches a minute and 500 a day per project; one line per fetch in `<vault>/log/doc-YYYY-MM.tsv` (time, project, host, path, size, status, never content). A refusal is one line naming the rule (exit 1); for a host off the list it says to leave one owner item in OPEN.md under the owner heading, `Steering: allow documentation host HOST (vendor, why)`, instead of a question. A page runs no content check (B-089): a sample password, a name, an address or a key shaped value shows whole, with no withholding and no masking; only a control character in the text is refused |
+| `awb doc fetch URL [--out FILE]` | one page as text with the first line `source: URL, fetched YYYY-MM-DD HH:MM UTC`; `--out` writes it to a file inside the project folder. Only https, the host exactly a line of `rules/allow-domains.txt`, no port, no user info, no query string, no fragment, a path of at most 300 URL-safe characters; redirects only to such a URL, which may carry a query string (at most 3), or to the `www.` name of the same host or back (HOST and www.HOST are one site); at most 5 MB; HTML, Markdown, plain text or JSON (HTML becomes headings, paragraphs, lists, code and tables as text); a PDF of up to 32 MB through pdftotext, each page after `--- page N ---` and the first line ending `, pdf, N pages` (an encrypted PDF, a broken one or a scan without a text layer is refused). No cookie, no auth header, a fixed User-Agent. At most 30 fetches a minute and 500 a day per project; one line per fetch in `<vault>/log/doc-YYYY-MM.tsv` (time, project, host, path, size, status, never content). A refusal is one line (exit 1): the rule, then `cause:` with what stands behind it and the way on, which is Claude in Chrome for a page the reader cannot read (a host that is not allowed yet, a redirect to another host, a page whose text only scripts draw, a host that answers 401, 403 or 429 to a reader that is no browser, a file that is no text). For a host off the list, of the address or of a redirect (the line then names the host the redirect goes to), it ends with the owner item to leave in OPEN.md under the owner heading, `Steering: allow documentation host HOST (vendor, why)`, instead of a question. A page runs no content check (B-089): a sample password, a name, an address or a key shaped value shows whole, with no withholding and no masking; invisible format marks, private-use characters of icon fonts and stray control characters are dropped from the text |
 | `awb doc fetch URL --links` | the page as above, then `## Links (N)`: every link as `- TEXT: URL`, absolute, without the fragment, each once, a host off the list marked `(not an allowed host)`; the links of the page body come first, those inside nav, header, aside and footer after them; a MadCap Flare page also names its help root and the find command |
 | `awb doc find URL WORDS [--out FILE]` | the pages of the MadCap Flare help the page belongs to whose title or path holds every word, as `- TITLE: URL` (at most 60); the service reads the help index (Data/HelpSystem.xml, the Toc file, its chunks), each file one fetch of the rate and one ledger line; a page without a help index is refused with the hint to use `--links` |
 | `awb doc hosts` | the hosts a page may come from, one per line; a host from the owner-side file is marked `(added on the host, not in the repository)` |
@@ -794,7 +795,7 @@ own model, without a confirmation, findings only, never a block of a put.
 
 Review level 2, "глубокое ревью" or "deep review" (also "финальная вычитка" or "final check"), is a third
 workflow, `workflows/final-check.js`, for a high-stakes deliverable. A project session says the cost in one line
-first (one agent on Fable 5.1 at effort max, about 200-300k tokens and 10 to 15 minutes) and runs it after one word
+first (one agent on Fable 5.2 at effort max, about 200-300k tokens and 10 to 15 minutes) and runs it after one word
 of his. Neither level runs on its own. The agent reads input/, SCOPE.md, STATE.md, OPEN.md,
 evidence/, the review folder and the draft, writes the answer again from the request into `deliverables/STEM.final.md`
 and the table of questions, caveats, cuts and unsupported claims into `reviews/FILE/final-check.md`; each caveat and
@@ -817,7 +818,12 @@ a last step and both checks again. After he sends it, `awb voice learn DRAFT SEN
 
 ## Used by the client, not by hand
 
-`awb hook prompt | pre-write | pre-tool | post-write | stop | session-start` are the hooks of working sessions
+`awb hook prompt | pre-write | pre-tool | post-write | stop | session-start` are the hooks of working sessions. No
+answer of a hook is longer than 2000 bytes, which is what the client shows a session inline: a longer session start
+keeps the project line, the footer rule, a short SCOPE.md, the order to read SCOPE.md, STATE.md and OPEN.md, the
+Status: and Next: lines and the checks (the access checks as one count), a longer prompt note lists the newest five
+notes from development and counts the others, and the last line names `.claude/hook-notes/session-start.md` or
+`prompt.md` of the project, which holds the whole note (never committed: `.git/info/exclude`).
 (`pre-tool` is the tool guard that keeps a session inside its project; it passes a `for` loop over plain relative paths or files in /tmp and refuses a list item that is a variable or a substitution when the body may read it as a path, another absolute path, a home path or one with `..`; a hook that runs over 50 seconds stops itself
 and fails closed). `awb hook selftest` plants refused cases and a pass in a throw-away home and exits 1 when a planted refusal passes. The hooks read no content inside a project
 (DMZ 2): the prompt hook refuses a private key block or an access key pair and nothing else, a file written inside a
@@ -2567,6 +2573,11 @@ end a running side session
 ### `awb side drop NAME`
 
 remove a side session unused
+- `NAME`
+
+### `awb side open NAME`
+
+print what the owner runs to talk to an ended side session himself
 - `NAME`
 
 ### `awb codex usage [--json]`

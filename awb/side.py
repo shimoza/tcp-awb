@@ -5,6 +5,7 @@ its own next to the main session, so it does not fill the main session's context
     awb side status
     awb side take NAME [--merge]
     awb side stop NAME
+    awb side open NAME
     awb side drop NAME
 
 It runs in the root of a project folder (a project code). `start` makes a git worktree .side/NAME on the
@@ -17,12 +18,22 @@ one) and without MCP servers. It writes its result to SIDE-RESULT.md in its work
 session never writes in .side/NAME and the side session never writes outside it, so two writers never touch the
 same files.
 
-`status` prints one line per side session: name, state (running, done, failed, lost), model, effort, commits and
-whether a result of its own is there. `take` copies SIDE-RESULT.md to notes/side-NAME.md of the main folder (not
+`status` prints one line per side session: name, state (running, done, stopped, failed, lost), model, effort,
+commits and whether a result of its own is there. A stopped one names who stopped it: `awb side stop` leaves the
+time and the client session it ran in (or a terminal) in the record, so a stop by another session reads as such;
+a TERM or KILL signal without that record is named as a signal from outside (tcp-bytg 2026-11-30-12 and -13). `take` copies SIDE-RESULT.md to notes/side-NAME.md of the main folder (not
 one equal to the SIDE-RESULT.md of the start commit: an earlier result a merge brought in) and lists the
 commits and files of the branch; with `--merge` it merges side/NAME into the main branch (no fast-forward; a
 conflict is aborted and named) and removes the worktree and the branch. `stop` ends a running side session,
 `drop` removes its worktree and branch without taking anything.
+
+`open` is for the owner who wants to talk to a side session himself (tcp-bytg 2026-11-30-10). A headless session
+takes no message while it runs, so `open` refuses a running one (stop it first: its worktree, its branch and its
+conversation stay). For an ended one it prints the two ways for him, each one line: a session of the app in the
+folder of the worktree (a new conversation with the same worktree and rules, pointed at the brief) and the command
+for a terminal on this host that goes on in the side session's own conversation (`claude --resume ID`, the id from
+the client's answer or its newest transcript, else `claude --continue`). It marks the record, so `status` says that
+the owner talks to it and the main session leaves the name alone until he is done.
 
 The model and the effort are the main session's choice per task (for example fable at effort high for an
 analysis, sonnet for a report). AWB_SIDE_CLIENT names another client binary (tests).
@@ -443,6 +454,18 @@ def _alive(pid: int) -> bool:
         return True
 
 
+STOP_CODES = ("143", "-15", "137", "-9")
+"""The exit codes of a client ended by TERM or KILL: what `awb side stop` writes and what a signal leaves."""
+_SESSION_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
+
+
+def _caller() -> str:
+    """Who runs this command: the first eight characters of the client session it runs in, else "terminal"."""
+    sid = os.environ.get(SESSION_ENV) or ""
+    return sid[:8] if _SESSION_RE.fullmatch(sid) else "terminal"
+
+
 def _state(p: dict[str, Path]) -> tuple[str, dict]:
     root = p["base"].parent
     try:
@@ -456,6 +479,8 @@ def _state(p: dict[str, Path]) -> tuple[str, dict]:
     if os.path.lexists(p["exit"]):
         try:
             rc = int(_read(root, p["exit"], 32).strip())
+            if str(rc) in STOP_CODES:
+                return "stopped", meta
             if rc != 0:
                 return "failed", meta
             out = json.loads(_read(root, p["out"]))
@@ -516,7 +541,35 @@ def status_lines(cwd: Path | None = None) -> list[str]:
                         "yes" if _has_result(root, p, name, meta) else "no"))
         if st == "failed":
             lines.append("  reason: %s" % _failure_reason(root, p))
+        elif st == "stopped":
+            lines.append("  reason: %s" % _stop_reason(meta))
+        if st != "running" and _stamp(meta.get("opened")):
+            lines.append("  open for the owner since %s: he talks to it himself; leave the name alone until he is "
+                         "done, then awb side take %s" % (meta["opened"], name))
     return lines or ["no side sessions"]
+
+
+_STAMP_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+
+
+def _stamp(value) -> bool:
+    return isinstance(value, str) and bool(_STAMP_RE.fullmatch(value))
+
+
+def _stop_reason(meta: dict) -> str:
+    """Who stopped a side session, in one line (tcp-bytg 2026-11-30-13): `awb side stop` with its time and the
+    session it ran in, named as this session or another one, or a signal that no `awb side stop` sent."""
+    by, at = meta.get("stopped_by"), meta.get("stopped")
+    if not _stamp(at) or not isinstance(by, str) or not re.fullmatch(r"[0-9a-f]{8}|terminal", by):
+        return ("stopped by a TERM or KILL signal that awb side stop did not send (another process, a restart or "
+                "a deploy), not an error of the client")
+    if by == "terminal":
+        who = "from a terminal or a command outside a client session, not by this session"
+    elif by == _caller():
+        who = "by this session (%s)" % by
+    else:
+        who = "by another session (%s), not by this one" % by
+    return "stopped (awb side stop) at %s %s; not an error of the client, its work stays in the worktree" % (at, who)
 
 
 def _failure_reason(root: Path, p: dict[str, Path]) -> str:
@@ -527,8 +580,6 @@ def _failure_reason(root: Path, p: dict[str, Path]) -> str:
         rc = _read(root, p["exit"], 32).strip() if os.path.lexists(p["exit"]) else ""
     except (OSError, ValueError, SideError):
         rc = ""
-    if rc in ("143", "-15", "137", "-9"):
-        return "stopped (awb side stop or a TERM or KILL signal), not an error of the client"
     for key in ("out", "err"):
         try:
             text = _read(root, p[key], MAX_RESULT) if os.path.lexists(p[key]) else ""
@@ -687,8 +738,64 @@ def stop(name: str, cwd: Path | None = None) -> str:
         os.waitpid(meta["pid"], 0)
     except ChildProcessError:
         pass
+    _write(root, p["state"], json.dumps(dict(meta, stopped=now(), stopped_by=_caller())) + "\n")
     _write(root, p["exit"], "143\n")
     return "side session %s stopped" % name
+
+
+def _conversation(root: Path, p: dict[str, Path]) -> str | None:
+    """The id of the side session's conversation: from the client's answer, else its newest transcript in the
+    client's folder of the worktree; None when neither is there."""
+    try:
+        answer = json.loads(_read(root, p["out"], MAX_RESULT)) if os.path.lexists(p["out"]) else {}
+    except (OSError, ValueError, SideError, RecursionError):
+        answer = {}
+    sid = answer.get("session_id") if isinstance(answer, dict) else None
+    if isinstance(sid, str) and _SESSION_RE.fullmatch(sid):
+        return sid
+    try:
+        folder = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(p["wt"]))
+        found = [(f.stat().st_mtime, f.stem) for f in folder.iterdir()
+                 if f.suffix == ".jsonl" and _SESSION_RE.fullmatch(f.stem) and not f.is_symlink()]
+    except OSError:
+        return None
+    return max(found)[1] if found else None
+
+
+@_command
+def open_lines(name: str, cwd: Path | None = None) -> list[str]:
+    """`awb side open NAME`: what the owner runs to talk to an ended side session himself."""
+    import pwd
+    import shlex
+
+    root = project_root(cwd)
+    name = _name(name)
+    p = _paths(root, name)
+    st, meta = _state(p)
+    if st == "running":
+        raise SideError("the side session still runs headless and takes no message: awb side stop NAME first (its "
+                        "worktree, branch and conversation stay), then awb side open NAME")
+    if st == "lost" or not _plain(root, p["wt"], directory=True):
+        raise SideError("no side session of that name with a worktree: awb side status")
+    sid = _conversation(root, p)
+    go_on = "claude --resume %s" % sid if sid else "claude --continue"
+    user = pwd.getpwuid(os.getuid()).pw_name
+    brief = meta.get("brief")
+    brief = brief if isinstance(brief, str) and _display_safe(brief) and _plain(root, root / brief) else None
+    _write(root, p["state"], json.dumps(dict(meta, opened=now(), opened_by=_caller())) + "\n")
+    wt = shlex.quote(str(p["wt"]))
+    return [
+        "side session %s (%s) is open for the owner: its worktree, its branch side/%s and its conversation stay."
+        % (name, st, name),
+        "Give him one of these two, as written:",
+        "- the app: a new session on the SSH host of this machine, folder %s. A new conversation in the same "
+        "worktree with the same rules%s." % (p["wt"], "; its first prompt: read %s and go on from the commits and "
+                                             "files here" % (root / brief) if brief else ""),
+        "- a terminal on this host, user %s: cd %s && %s" % (user, wt, go_on),
+        "  from his own user: sudo -u %s -H bash -lc %s" % (user, shlex.quote("cd %s && %s" % (wt, go_on))),
+        "  It goes on in the side session's own conversation, with all it read.",
+        "Until he says he is done: no awb side start or drop of %s. Then awb side take %s [--merge]." % (name, name),
+    ]
 
 
 @_command
@@ -714,7 +821,8 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("take", help="copy the result to notes/side-NAME.md; --merge merges the branch and removes it")
     t.add_argument("name", metavar="NAME")
     t.add_argument("--merge", action="store_true")
-    for cmd, helptext in (("stop", "end a running side session"), ("drop", "remove a side session unused")):
+    for cmd, helptext in (("stop", "end a running side session"), ("drop", "remove a side session unused"),
+                          ("open", "print what the owner runs to talk to an ended side session himself")):
         sub.add_parser(cmd, help=helptext).add_argument("name", metavar="NAME")
     args = ap.parse_args(argv)
     try:
@@ -726,6 +834,8 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(take(args.name, args.merge)))
         elif args.command == "stop":
             print(stop(args.name))
+        elif args.command == "open":
+            print("\n".join(open_lines(args.name)))
         else:
             print(drop(args.name))
     except SideError as err:

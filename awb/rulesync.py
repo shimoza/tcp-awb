@@ -39,8 +39,8 @@ from pathlib import Path
 
 from awb import config, devnote, safefile
 from awb.projects import (FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, KB_FIRST, LAB_LOGS,
-                          LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LEVEL_2, LEVEL_2_RUN,
-                          OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, PROJECT_LINE, PUT_KEY_RULE, REVIEW_L1, SCRUB_REPORT_RULE,
+                          LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LEVEL_2, LEVEL_2_OLD, LEVEL_2_RUN,
+                          OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, OWN_OUTPUT_RULE_OLD, PROJECT_LINE, PUT_KEY_RULE, REVIEW_L1, SCRUB_REPORT_RULE,
                           START_RULE)
 
 CLAUDE_FIXES = (
@@ -89,6 +89,10 @@ CLAUDE_FIXES = (
 CLAUDE_FIXES += tuple((old + " " + SCRUB_REPORT_RULE, new + " " + SCRUB_REPORT_RULE) for old, new in CLAUDE_FIXES
                       if old.startswith("- Files from him come through the bucket inboxes"))
 """The inbox fixes hold for a line that already ends with the scrub report rule (his rule of 2026-11-27)."""
+CLAUDE_FIXES += tuple((old, LEVEL_2) for old in LEVEL_2_OLD)
+"""tcp-xjg4 ask 2026-11-30-5: the level 2 line names the model the alias fable runs now."""
+CLAUDE_FIXES += (("- " + OWN_OUTPUT_RULE_OLD, "- " + OWN_OUTPUT_RULE),)
+"""tcp-xjg4 ask 2026-11-30-6: the paste rule says where its command runs."""
 CLAUDE_ADD = (
     ("- Proof goes to evidence/, results to deliverables/, review records to reviews/.",
      "- Files for him leave with `awb xchg put FILE` (the lab bucket, from-session/<date>/).",

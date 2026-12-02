@@ -359,17 +359,23 @@ def test_awb_doc_fetch_prints_the_text_with_its_source_and_date(tmp_path, projec
         assert not (tmp_path / "out.md").exists()
 
 
-def test_awb_doc_fetch_refuses_with_one_line_naming_the_rule(project_folder, monkeypatch, capsys):
+def test_awb_doc_fetch_refuses_with_one_line_naming_the_rule_and_its_cause(project_folder, monkeypatch, capsys):
+    """Replaces test_awb_doc_fetch_refuses_with_one_line_naming_the_rule (tcp-6edq asks 2026-12-02-1 and -2, the
+    refusal class): the line still starts with the rule and, for a host off the list, still ends with the owner
+    item; between them it names the cause and, where a browser can read the page, Claude in Chrome."""
     monkeypatch.setattr(keys, "request", lambda *a, **k: pytest.fail("nothing is sent for a refused URL"))
-    for url, line in (("https://learn.microsoft.com/x?q=1", "refused: no query string"),
-                      ("http://learn.microsoft.com/x", "refused: https only"),
-                      ("https://attacker.example.net/x",
-                       "refused: the host is not on rules/allow-domains.txt (awb doc hosts); leave one owner item in "
-                       "OPEN.md under the owner heading: Steering: allow documentation host attacker.example.net "
-                       "(vendor, why)")):
+    for url, line, chrome in (
+            ("https://learn.microsoft.com/x?q=1", "refused: no query string; cause: a fetch never sends a query; ",
+             True),
+            ("http://learn.microsoft.com/x", "refused: https only; cause: the reader takes https addresses only",
+             False),
+            ("https://attacker.example.net/x",
+             "refused: the host is not on rules/allow-domains.txt (awb doc hosts); cause: the host is not an "
+             "allowed documentation host; until it is, " + doc.CHROME + "; leave one owner item in OPEN.md under "
+             "the owner heading: Steering: allow documentation host attacker.example.net (vendor, why)", True)):
         assert cli.main(["doc", "fetch", url]) == 1
         err = capsys.readouterr().err
-        assert err == line + "\n"
+        assert err.startswith(line) and err.count("\n") == 1 and (doc.CHROME in err) is chrome
 
 
 def test_awb_doc_fetch_outside_a_project_is_refused(tmp_path, monkeypatch, capsys):

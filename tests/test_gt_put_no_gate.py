@@ -182,7 +182,10 @@ def test_gt_the_sync_takes_the_old_put_condition_out_and_adds_the_review_line_on
 # --------------------------------------------------------------------------- the review levels
 
 
-def test_gt_the_template_carries_both_review_levels_with_their_workflows():
+def test_gt_the_template_names_both_review_levels_and_the_model_level_two_runs_now():
+    """Replaces test_gt_the_template_carries_both_review_levels_with_their_workflows, which pinned "Fable 5.1"
+    (tcp-xjg4 ask 2026-11-30-5): level 2 names the model the alias fable resolves to now, and the sync moves the
+    line of an older project to it once."""
     text = projects._claude("tcp-q7m4", "lab", projects.NO_CUSTOMER)
     lines = text.split("\n")
     one = next(line for line in lines if "Level 1," in line)
@@ -190,7 +193,10 @@ def test_gt_the_template_carries_both_review_levels_with_their_workflows():
     assert '"ревью"' in one and '"review"' in one and "workflows/review.js" in one
     assert "workflows/request-check.js" in one and "never blocks a put" in one
     assert '"глубокое ревью"' in two and '"deep review"' in two and "workflows/final-check.js" in two
-    assert "Fable 5.1 at effort max" in two and '"финальная вычитка"' in two
+    assert "Fable 5.2 at effort max" in two and '"финальная вычитка"' in two and "Fable 5.1" not in text
+    assert two == projects.LEVEL_2 and projects.LEVEL_2_OLD == (two.replace("Fable 5.2", "Fable 5.1"),)
+    old = rulesync._fix_lines(text.replace(two, projects.LEVEL_2_OLD[0]), rulesync.CLAUDE_FIXES)
+    assert old == text and rulesync._fix_lines(text, rulesync.CLAUDE_FIXES) == text
     assert any("200-300k tokens" in line and "wait for one word" in line for line in lines)
     assert "Neither level runs on its own" in text and "## Final check (FX)" not in text
     assert not [line for line in lines if line in (projects.FX_PHRASE_OLD, projects.FX_SCRIPT_LINE,

@@ -442,11 +442,17 @@ def _rules_ref() -> str:
         return str(RULES_FILE)
 
 
-OWN_OUTPUT_RULE = (
+OWN_OUTPUT_RULE_OLD = (
     "When you hand him a command that runs a script of this project, its output goes to a file first and then into "
     "`awb paste --own`: `python3 evidence/x.py --tenant T > /tmp/x.log; awb paste --own --as x-log < /tmp/x.log`. "
     "Never pipe a script straight into `awb paste`.")
-"""P1: our own output gets the secret check only; a log kept in a file survives a refused paste."""
+OWN_OUTPUT_RULE = (
+    OWN_OUTPUT_RULE_OLD + " That is a command for his terminal on this host, in this project folder: `awb` is not "
+    "on his laptop. For a command he runs on his own machine, say that he saves the output to a file and puts it "
+    "into the bucket inbox, then run `awb inbox take <his words>`.")
+"""P1: our own output gets the secret check only; a log kept in a file survives a refused paste. Since tcp-xjg4 ask
+2026-11-30-6 (zsh: command not found: awb on his MacBook) the rule says where the command runs and names the way
+of a machine without awb; `awb projects sync` moves the old line (rulesync.CLAUDE_FIXES)."""
 LAB_LOGS = ("- Logs of our own lab runs keep full requests and responses with all ids; only passwords and logins are "
             "masked, temporary tokens and keys are shortened to 8 characters, a permanent key is never written.")
 """Task GT (2026-10-27): a project keeps live examples of the lab tenants whole; customer names still never enter
@@ -575,11 +581,17 @@ LEVEL_1 = (
     "check of `workflows/request-check.js`, on your own model and without a confirmation. It gives findings only "
     "and never blocks a put.")
 REVIEW_L1 = REVIEW_ON_WORD + " " + LEVEL_1
-LEVEL_2 = (
+FX_MODEL_LABEL = "Fable 5.2"
+"""The model the alias `fable` of `workflows/final-check.js` resolves to now (its MODEL_LABEL; a test holds the two
+together). It moves with the alias: 5.1 until 2026-11-30 (tcp-xjg4 ask 2026-11-30-tcp-xjg4-5)."""
+_LEVEL_2 = (
     "- Level 2, \"глубокое ревью\" or \"deep review\" (also \"финальная вычитка\" or \"final check\"): the final "
-    "pass of `workflows/final-check.js` on Fable 5.1 at effort max. Neither level runs on its own or as part of "
+    "pass of `workflows/final-check.js` on %s at effort max. Neither level runs on its own or as part of "
     "another step. It may name a deliverable; else take the latest file of deliverables/ that is not `*.final.md` "
     "and not a translation (`*.de.md`, `*.ru.md`).")
+LEVEL_2 = _LEVEL_2 % FX_MODEL_LABEL
+LEVEL_2_OLD = tuple(_LEVEL_2 % label for label in ("Fable 5.1",))
+"""The line with each earlier label: `awb projects sync` turns it into LEVEL_2 (rulesync.CLAUDE_FIXES)."""
 LEVEL_2_RUN = (
     "- Before level 2 say the cost in one line (about 200-300k tokens, 10-15 minutes) and wait for one word. Then "
     "run Workflow with scriptPath `" + WORKFLOWS_INSTALLED + "/final-check.js` and args {project: this folder, "

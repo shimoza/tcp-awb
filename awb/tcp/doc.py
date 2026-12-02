@@ -41,6 +41,15 @@ Toc file its chunks, which map every page path to its title. `awb doc find URL W
 chain (each file one fetch of the rate and one ledger line, each from an allowed host) and hand back only the
 matching titles with their URLs, never the script itself. A plain fetch still takes no script.
 
+Why a public page is refused, and what then (the class of asks 2026-11-20 to 2026-12-02): a redirect from a listed
+host to its own `www.` name or back is followed (HOST and www.HOST are one site; every other host stays exact); a
+redirect to another host names that host, so the owner item asks for the right one; an HTML page whose text only
+scripts draw (under SCRIPT_MIN characters of text in more than SCRIPT_BODY bytes with a script) is refused as
+such, not handed back empty; a 401, 403 or 429 is named as a sign-in or a bot check; invisible format marks,
+private-use characters of icon fonts and stray control characters are dropped from the text, never a reason to
+refuse the page. The client ends each refusal with its cause and the fallback (`_refusal`): Claude in Chrome reads
+what the reader cannot (work rules).
+
 The project of a session is the one its key token names (K4) or, when the project has no grant, the active project
 the request names; the client takes it from the SCOPE.md of the folder it runs in.
 """
@@ -91,6 +100,13 @@ PDFTOTEXT = "/usr/bin/pdftotext"
 PDF_MIN_CHARS = 20
 """Fewer characters a page than this on average: a scan without a text layer."""
 REDIRECTS = (301, 302, 303, 307, 308)
+SCRIPT_MIN = 200
+SCRIPT_BODY = 2000
+"""An HTML page of more than SCRIPT_BODY bytes with a script and fewer than SCRIPT_MIN characters of text draws its
+text with scripts (help.autodesk.com: 6607 bytes, the text "# Help"): refused with that cause."""
+NO_READER = (401, 403, 407, 429)
+"""Statuses of a host that refuses this reader: a sign-in or a bot check (www.autodesk.com answers 403 to every
+reader that is no browser)."""
 MAX_LINKS = 400
 MAX_FOUND = 60
 INDEX_TYPES = {"application/javascript": "script", "text/javascript": "script", "application/x-javascript": "script",
@@ -233,6 +249,17 @@ def current_hosts() -> list[str]:
     """The repository list and then the owner-side list, each read at each call."""
     hosts = allowed_hosts()
     return hosts + [h for h in extra_hosts() if h not in hosts]
+
+
+def www_twin(host: str) -> str:
+    """www.HOST for HOST and HOST for www.HOST: the two names of one site."""
+    return host[4:] if host.startswith("www.") else "www." + host
+
+
+def with_twins(hosts: list[str]) -> list[str]:
+    """The hosts and the www twin of each: what a redirect from a listed host may land on and what the service
+    may name as the source of a page."""
+    return hosts + [t for t in map(www_twin, hosts) if t not in hosts and _HOST_RE.fullmatch(t)]
 
 
 def check_url(url, hosts: list[str] | None = None) -> tuple[str, str]:
@@ -522,12 +549,24 @@ def html_text(page: str) -> str:
     return p.text()
 
 
+_DROP_RE = re.compile(
+    "[\x00-\x08\x0b-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u180e\u200b-\u200f\u202a-\u202e"
+    "\u2060-\u206f\ufeff\ufff9-\ufffb\ue000-\uf8ff\ud800-\udfff\U000e0001\U000e0020-\U000e007f"
+    "\U000f0000-\U000ffffd\U00100000-\U0010fffd]")
+"""The characters of the Unicode categories C a page carries without meaning for a reader of its text: control
+characters but tab and newline (C1 too), format marks (soft hyphen, zero-width and bidi marks, byte order mark),
+private-use characters (the glyphs of an icon font) and lone surrogates."""
+
+
 def _plain(text: str) -> str:
-    """Text without control characters but tab and newline, and without the invisible marks a page carries
-    harmlessly: a byte order mark, zero-width spaces and joiners, the word joiner and the soft hyphen (tcp-s2z5
-    2026-11-25: the archive help pages of a vendor carry a byte order mark in an included part)."""
-    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f\ufeff\u200b-\u200d\u2060\u00ad]", "",
-                  text.replace("\r\n", "\n").replace("\r", "\n"))
+    """Text without the characters `private_reason` refuses: every character of a category C but tab and newline
+    is dropped (tcp-s2z5 2026-11-25: a byte order mark in an included part held back every archive help page of a
+    vendor; the same holds for a direction mark, a C1 control of a page in a legacy encoding and an icon glyph).
+    A dropped bidi override cannot reverse a line any more."""
+    text = _DROP_RE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
+    if private_reason(text) is not None:        # a rarer format character or an unassigned code point
+        text = "".join(c for c in text if c in "\n\t" or not unicodedata.category(c).startswith("C"))
+    return text
 
 
 # --------------------------------------------------------------------------- the service side
@@ -747,14 +786,16 @@ def fetch(url: str, *, getter=https_get, hosts: list[str] | None = None, cap: in
                 if where.startswith("/") and not where.startswith("//"):
                     where = "https://%s%s" % (host, where)
                 try:
-                    host, path, query = _check_url(where, hosts, allow_query=True)
+                    # the site's own www name (or the name without www) is the same site: followed
+                    host, path, query = _check_url(where, hosts + [www_twin(host)], allow_query=True)
                 except DocError as err:
-                    raise DocError("refused: a redirect to a URL the rules refuse (%s)"
-                                   % str(err).split(": ", 1)[-1]) from None
+                    raise DocError("refused: a redirect to a URL the rules refuse (%s)%s"
+                                   % (str(err).split(": ", 1)[-1], _moved_to(where, str(err)))) from None
                 url = "https://%s%s%s" % (host, path, "?" + query if query else "")
                 continue
             if status != 200:
-                raise DocError("failed: the host answered %d" % status if isinstance(status, int)
+                raise DocError("failed: the host answered %d%s" % (status, NO_READER_NOTE if status in NO_READER
+                                                                   else "") if isinstance(status, int)
                                else "failed: the host gave no status")
             ctype = (headers.get("content-type") or "").split(";")[0].strip().lower()
             kind = TEXT_TYPES.get(ctype) or ("pdf" if ctype in PDF_TYPES else "octet" if ctype in OCTET_TYPES else None)
@@ -788,6 +829,9 @@ def fetch(url: str, *, getter=https_get, hosts: list[str] | None = None, cap: in
                 return {"url": url, "host": host, "path": path, "kind": kind, "status": status, "size": len(body),
                         "text": page, "pages": None}
             text = html_text(page) if kind == "html" else _plain(page)
+            if kind == "html" and not links and len(body) > SCRIPT_BODY and len(text.strip()) < SCRIPT_MIN \
+                    and re.search(rb"(?i)<script\b", body):
+                raise DocError(NO_TEXT % (len(text.strip()), len(body)))
             root = None
             if links and kind == "html":
                 lines, root = page_links(page, url, hosts)
@@ -807,6 +851,23 @@ def fetch(url: str, *, getter=https_get, hosts: list[str] | None = None, cap: in
             except Exception:
                 pass
     raise _at(DocError("refused: more than %d redirects" % MAX_REDIRECTS), host, path)
+
+
+NO_READER_NOTE = " (the host refuses this reader: a sign-in or a bot check)"
+NO_TEXT = "refused: the page has no text without scripts (%d characters of text in %d bytes of HTML)"
+MOVED = "; the redirect goes to the host "
+
+
+def _moved_to(where: str, why: str) -> str:
+    """"; the redirect goes to the host HOST" for a redirect refused for its host, so the owner item names the
+    host that is missing; empty for every other refusal and for a target that is no plain host name."""
+    if OFF_LIST not in why:
+        return ""
+    try:
+        target = (urlsplit(where).hostname or "").lower()
+    except ValueError:
+        return ""
+    return MOVED + target if _HOST_RE.fullmatch(target) and len(target) <= 253 else ""
 
 
 _TOC_ATTR_RE = re.compile(r'\bToc="([^"]+)"')
@@ -909,10 +970,10 @@ def serve(req: dict, project, limiter: Limiter, ledger_dir, *, getter=https_get,
             page = one(url, links=bool(req.get("links")))
     except DocError as err:
         return {"ok": False, "error": str(err)}, None
-    why = private_reason(page["text"])
+    text = _plain(page["text"])                 # the list of a find carries titles of the index as they are
+    why = private_reason(text)
     if why is not None:
         return {"ok": False, "error": "refused: documentation text with a control character (%s)" % why}, None
-    text = page["text"]
     data = text.encode("utf-8")
     name = None
     try:
@@ -935,21 +996,53 @@ def serve(req: dict, project, limiter: Limiter, ledger_dir, *, getter=https_get,
 STEERING = "Steering: allow documentation host %s (vendor, why)"
 """The owner item a session leaves in OPEN.md under the owner heading for a host the list lacks, never a question."""
 OFF_LIST = "not on rules/allow-domains.txt"
+CHROME = "read the page with Claude in Chrome and quote it with its URL and the date"
+CAUSES = (
+    # (what the refusal holds, the cause and the way on), the first that matches
+    ("redirect to a URL the rules refuse", "cause: the page moved to an address the reader may not follow; " + CHROME),
+    (OFF_LIST, "cause: the host is not an allowed documentation host; until it is, " + CHROME),
+    ("no query string", "cause: a fetch never sends a query; try the address without it, and when the page only "
+                        "exists with the query, " + CHROME),
+    ("no fragment", "cause: a fetch never sends a fragment; fetch the address without the part after #"),
+    ("https only", "cause: the reader takes https addresses only"),
+    ("refuses this reader", "cause: a sign-in or a bot check of the host, no rule of the Workbench; " + CHROME),
+    ("no text without scripts", "cause: the page draws its text with scripts, which the reader never runs; "
+                                + CHROME),
+    ("answered 404", "cause: no page at this address; check it, or list the links of a page above it with --links"),
+    ("answered 410", "cause: no page at this address; check it, or list the links of a page above it with --links"),
+    ("the host answered", "cause: an error of the host; try again later, or " + CHROME),
+    ("no answer from the host", "cause: the host did not answer (name, TLS or a timeout); try again later, or "
+                                + CHROME),
+    ("not a text type", "cause: the address is a file that is no text; when it is a page for a browser, " + CHROME),
+    ("larger than", "cause: the size limit of the reader; " + CHROME),
+    ("encoded body", "cause: the host sends a packed body the reader does not take; " + CHROME),
+    ("control character", "cause: a character the cleaning did not remove; " + CHROME + ", and tell development "
+                          "with awb dev ask"),
+    ("PDF", "cause: the PDF itself; ask the owner for the file through the inbox"),
+    ("more than", "cause: the rate or redirect limit; wait, or " + CHROME),
+)
+"""The cause of each refusal a session meets and the way on, added by the client. Chrome is the fallback for a
+page the reader cannot read; the work rules say how to browse."""
+_MOVED_RE = re.compile(re.escape(MOVED) + r"([a-z0-9.-]{1,253})$")
 
 
 def _refusal(line: str, url: str) -> str:
-    """The one line of a refusal; for a host off the list it names the owner item to leave in OPEN.md."""
+    """The one line of a refusal: the rule, then its cause and the way on (CAUSES); for a host off the list, of
+    the address or of a redirect, it ends with the owner item to leave in OPEN.md, naming the host that lacks."""
     line = (_public(line, "refused: the key service said no")
             if isinstance(line, str) and not any(c in line for c in "\n\r\t")
             else "refused: the key service said no")
+    cause = next((text for mark, text in CAUSES if mark in line), None)
+    said = "%s; %s" % (line, cause) if cause else line
     if OFF_LIST not in line:
-        return line
+        return said
+    moved = _MOVED_RE.search(line)
     try:
-        host = (urlsplit(url).hostname or "").lower()
+        host = moved.group(1) if moved else (urlsplit(url).hostname or "").lower()
     except ValueError:
         host = ""
     host = _public(host, "HOST") if _HOST_RE.fullmatch(host) else "HOST"
-    return "%s; leave one owner item in OPEN.md under the owner heading: %s" % (line, STEERING % host)
+    return "%s; leave one owner item in OPEN.md under the owner heading: %s" % (said, STEERING % host)
 
 
 def header(url: str, fetched: str, kind: str | None = None, pages=None) -> str:
@@ -1019,7 +1112,7 @@ def _fetch_cmd(args) -> int:
     try:
         # the service follows a redirect whose target may carry a query (B-082), so the source it names may too
         # (ask 2026-11-27-tcp-j5sy-2: learn.microsoft.com answers with ?view=...)
-        _check_url(source, None, allow_query=True)
+        _check_url(source, with_twins(current_hosts()), allow_query=True)   # a redirect may end on the www twin
         if not isinstance(fetched, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC|\?", fetched):
             raise DocError("invalid date")
         if answer.get("kind") == "pdf" and (type(answer.get("pages")) is not int or

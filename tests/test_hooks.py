@@ -560,18 +560,31 @@ def test_stop_outside_a_project_passes(home, tmp_path, monkeypatch, capsys):
 # --------------------------------------------------------------------------- session-start
 
 
-def test_session_start_prints_scope_state_and_open(project, monkeypatch, capsys):
+def test_session_start_prints_scope_state_and_open_inline_or_in_the_note_file(project, monkeypatch, capsys):
+    """Replaces test_session_start_prints_scope_state_and_open (tcp-bytg asks 2026-11-30-11 and -16): the client
+    shows about 2 KB of a hook note, so a start over that keeps SCOPE.md and the order to read the files inline
+    and the whole start, as it was, in .claude/hook-notes/session-start.md; a short project is whole inline."""
     missing_module(monkeypatch, "kb")
     missing_module(monkeypatch, "career")
-    code, out, err = run_hook("session-start", {"hook_event_name": "SessionStart", "source": "startup",
-                                                "cwd": str(project)}, monkeypatch, capsys)
-    assert code == 0 and err == ""
+    payload = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(project)}
+    code, out, err = run_hook("session-start", payload, monkeypatch, capsys)
+    assert code == 0 and err == "" and len(out.encode()) <= hooks.INLINE_LIMIT
     text = context_of(out, "SessionStart")["hookSpecificOutput"]["additionalContext"]
-    assert "- goal: %s" % GOAL in text
-    assert "- code: %s" % CODE in text
-    assert "state line 60" in text and "state line 61" not in text
-    assert "size the backup, waits on the network team" in text
-    assert "career log" not in text and "knowledge base" not in text
+    assert "- goal: %s" % GOAL in text and "- code: %s" % CODE in text and hooks.START_READ in text
+    note = project / ".claude" / "hook-notes" / "session-start.md"
+    assert text.splitlines()[-1] == hooks.NOTE_CUT % (len(note.read_bytes()), ".claude/hook-notes/session-start.md")
+    whole = note.read_text(encoding="utf-8")
+    assert "- goal: %s" % GOAL in whole and "- code: %s" % CODE in whole
+    assert "state line 60" in whole and "state line 61" not in whole
+    assert "size the backup, waits on the network team" in whole
+    assert "career log" not in whole + text and "knowledge base" not in whole + text
+    (project / "STATE.md").write_text("# State of %s\n\nstate line 2\nstate line 3\n" % CODE, encoding="utf-8")
+    note.unlink()
+    code, out, err = run_hook("session-start", payload, monkeypatch, capsys)
+    text = context_of(out, "SessionStart")["hookSpecificOutput"]["additionalContext"]
+    assert code == 0 and err == "" and len(out.encode()) <= hooks.INLINE_LIMIT and not note.exists()
+    assert "- goal: %s" % GOAL in text and "state line 3" in text and "cut here" not in text
+    assert "size the backup, waits on the network team" in text and hooks.START_READ not in text
 
 
 def test_session_start_counts_expired_knowledge_entries(project, home, monkeypatch, capsys):

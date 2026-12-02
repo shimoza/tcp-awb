@@ -1,6 +1,6 @@
 """FX of 2026-10-27: the final check, a pass on a strong model that a project session runs on his phrase only.
 
-workflows/final-check.js runs one agent pinned to Fable 5.1 at effort max that writes the answer again from the
+workflows/final-check.js runs one agent on the alias fable (Fable 5.2 now) at effort max that writes the answer again from the
 request into deliverables/<stem>.final.md and the table into reviews/<name>/final-check.md; the script records the
 run in reviews/<name>/final-check.json, which `awb review show` lists and the send gate never asks for. The tool
 guard passes the workflow by its scriptPath like review.js and request-check.js (PD3). The project template carries
@@ -101,8 +101,13 @@ def test_the_final_check_passes_node_check_and_its_meta_is_a_pure_literal(tmp_pa
 
 
 @needs_node
-def test_final_check_keeps_model_and_records_with_owner_text_rules(project, tmp_path):
-    """Replaces test_the_final_check_runs_one_agent_pinned_to_fable_at_effort_max_and_records_the_run (owner rule 2026-11-17): keep owner choices and remaining checks."""
+def test_final_check_runs_the_alias_fable_and_records_the_model_it_resolves_to(project, tmp_path):
+    """Replaces test_final_check_keeps_model_and_records_with_owner_text_rules, which pinned the label "Fable 5.1"
+    (tcp-xjg4 ask 2026-11-30-5, the owner's word: Fable 5.2 exists, do not run 5.1). The alias fable stays; the
+    record, the log and the phase name the model it resolves to now, the one the project template names."""
+    src = FINAL.read_text(encoding="utf-8")
+    assert "const MODEL_LABEL = '%s'" % projects.FX_MODEL_LABEL in src and projects.FX_MODEL_LABEL == "Fable 5.2"
+    assert "one agent on %s at effort max" % projects.FX_MODEL_LABEL in meta_block() and "Fable 5.1'" not in src
     out = run_final(tmp_path, {"project": str(project), "deliverable": str(project / "deliverables" / NAME),
                                "date": "2026-10-27"})
     assert out.returncode == 0, out.stderr
@@ -120,7 +125,7 @@ def test_final_check_keeps_model_and_records_with_owner_text_rules(project, tmp_
     assert str(project / final) in prompt and str(project / "reviews" / NAME / "final-check.md") in prompt
     assert [f["path"] for f in data["files"]] == [str(project / "reviews" / NAME / "final-check.json")]
     record = json.loads(data["files"][0]["content"])
-    assert record["kind"] == "final-check" and record["model"] == "Fable 5.1" and record["effort"] == "max"
+    assert record["kind"] == "final-check" and record["model"] == "Fable 5.2" and record["effort"] == "max"
     assert record["deliverable"] == "deliverables/" + NAME and record["final"] == final
     assert record["date"] == "2026-10-27" and record["dropped"] == RESULT["dropped_by_contract"]
     assert data["result"]["final"] == final and data["result"]["written"] is True
