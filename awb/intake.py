@@ -60,7 +60,8 @@ __path__ = [os.path.join(os.path.dirname(__file__), "intake")]
 """The parts of the intake live in awb/intake/: with this path this module is their package (F1 step 8) and stays
 the one door every caller imports."""
 
-from awb.intake import copycheck, wipe  # noqa: E402
+from awb.intake import wipe  # noqa: E402
+from awb.intake import copycheck  # noqa: E402
 from awb.intake.engine import FILE_ID_RE, IntakeError, _Engine, _body_hits  # noqa: E402
 from awb.intake.keep import load_keep  # noqa: E402
 from awb.matcher import Span  # noqa: E402

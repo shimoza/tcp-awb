@@ -48,6 +48,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from awb import codes
 from awb import config
 
 STATE = Path("/var/lib/awb-host-watch/state.json")
@@ -70,7 +71,7 @@ AREA_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}(?:/[A-Za-z0-9._-]{1,80})?$")
 ACCESS_PRIVATE = ("handles.json",)
 ACCESS_PROJECT_DIRS = ("input", "deliverables")
 ACCESS_ENTRIES = 400000
-PROJECT_RE = re.compile(r"^tcp-[a-z0-9]{4}$")
+PROJECT_RE = re.compile("^%s$" % codes.TCP_PROJECT_WIDE)
 ACCOUNT_RE = re.compile(r"^(?:useradd|groupadd|usermod|gpasswd) [a-z][a-z0-9-]{0,31}$")
 TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 SKIP_UNITS = re.compile(r"^awb-task-")

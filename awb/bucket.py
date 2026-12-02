@@ -55,6 +55,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
+from awb import codes
 from awb import config, obs
 from awb.bucket_layout import IN, KEEP, KEEP_TEXT, MONTH, OUT, OWNER_BUCKET, REGION, TEXT_SUFFIXES, folder_of, is_keep
 
@@ -499,7 +500,7 @@ ORIGIN = "inbox-origin.tsv"
 """<vault>/inbox-origin.tsv: the name of a file in the vault inbox and the project whose in/ it came from, so the
 import of another project never takes it from the vault inbox."""
 _FID_RE = re.compile(r"F-[A-Z2-7]{4}")
-_CODE_RE = re.compile(r"tcp-[a-z0-9]{4}")
+_CODE_RE = re.compile(codes.TCP_PROJECT_WIDE)
 
 
 def _rows(p: config.Paths, name: str, width: int) -> list[list[str]]:

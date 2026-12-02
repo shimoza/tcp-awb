@@ -7228,7 +7228,7 @@
    "id": "B-027-13",
    "phase": "B-027",
    "name": "deploy: the modules of the intake package restart what awb/intake.py restarts, awb/wipe.py is in no closure",
-   "run": ".venv/bin/pytest tests/test_deploy.py::test_the_intake_package_restarts_what_the_intake_restarted",
+   "run": ".venv/bin/pytest tests/test_deploy.py::test_the_intake_package_with_the_copy_check_restarts_what_the_intake_restarted",
    "status": "passing"
   },
   {

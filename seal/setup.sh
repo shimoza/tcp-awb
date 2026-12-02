@@ -809,6 +809,8 @@ other_conf() {
         key="${BASH_REMATCH[1]}"
         # a key with no value says nothing: the list above leaves such a key of its own out as well
         [[ "$line" =~ =[[:space:]]*$ ]] && continue
+        # a retired switch goes: winlab_checks (the owner's word of 2026-11-25, no switch for the content check)
+        case "$key" in winlab_checks) continue ;; esac
         grep -Eq "^$key[[:space:]]*=" <<<"$1" || printf '%s\n' "$line"
     done <"$from"
 }

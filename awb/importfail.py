@@ -27,6 +27,7 @@ import os
 import re
 from pathlib import Path
 
+from awb import codes
 from awb import config
 
 LOG_NAME = "intake-log.md"
@@ -40,9 +41,9 @@ HEADER = ("# Intake log %s\n\n"
           "| stamp | project | file id | kind | state | copy | original |\n"
           "| --- | --- | --- | --- | --- | --- | --- |\n")
 STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{6}")
-_ROW_RE = re.compile(r"^\| (\d{4}-\d{2}-\d{2}-\d{6}) \| (tcp-[a-z0-9]{4}|-) \| (F-[A-Z2-7]{4}) \| "
-                     r"([A-Za-z0-9][A-Za-z0-9 ._+/-]{0,39}) \| ([a-z][a-z -]{0,23}) \| (yes|no|withheld|replaced) \| "
-                     r"(vault|inbox) \|$")
+_ROW_RE = re.compile((r"^\| (\d{4}-\d{2}-\d{2}-\d{6}) \| (%s|-) \| (F-[A-Z2-7]{4}) \| "
+                      r"([A-Za-z0-9][A-Za-z0-9 ._+/-]{0,39}) \| ([a-z][a-z -]{0,23}) \| (yes|no|withheld|replaced) \| "
+                      r"(vault|inbox) \|$") % codes.TCP_PROJECT_WIDE)
 _SAFE_KIND = re.compile(r"[^A-Za-z0-9 ._+/-]")
 
 
@@ -78,7 +79,7 @@ def append(p: config.Paths, cust: str, stamp: str, project: str | None, rows) ->
     report; raises OSError."""
     path = log_path(p, cust)
     config.make_dir(path.parent, 0o750, shared=True)
-    code = project if re.fullmatch(r"tcp-[a-z0-9]{4}", project or "") else "-"
+    code = project if re.fullmatch(codes.TCP_PROJECT_WIDE, project or "") else "-"
     lines = "".join("| %s | %s | %s | %s | %s | %s | %s |\n" % (stamp, code, *row) for row in rows)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o640)
     with os.fdopen(fd, "a", encoding="utf-8") as fh:
@@ -163,7 +164,7 @@ def all_open(p: config.Paths, now: dt.datetime | None = None) -> list[dict]:
         return []
     out = []
     for name in names:
-        if re.fullmatch(r"CUST-[A-Z0-9]{4}|tcp-[a-z0-9]{4}", name):
+        if re.fullmatch(codes.CUST + "|" + codes.TCP_PROJECT_WIDE, name):
             out += open_failures(p, name, now=now)
     return sorted(out, key=lambda r: (r["stamp"], r["file"]))
 

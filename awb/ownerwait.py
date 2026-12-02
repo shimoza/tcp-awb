@@ -962,12 +962,15 @@ BILLED_PULL_HOURS = 3     # a pull that fails for less (one timeout of the dashb
 def billed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[Item]:
     """A tenant whose billed pull fails (awb/tcp/billed.py note_pull, the owner's hourly cron job): a refused
     dashboard token at once, any other failure after BILLED_PULL_HOURS. The token is his to renew."""
-    from awb.tcp import tenants
+    # read here, not through awb.tcp.tenants: the core never imports the platform package (the folder and the
+    # alias shape of awb/tcp/tenants.py, TENANTS_DIR and _ALIAS_RE)
+    from awb import codes
 
     now = now or datetime.datetime.now(datetime.timezone.utc)
     out = []
+    alias = re.compile("^" + codes.NOT_A_PROJECT + r"[a-z][a-z0-9-]{1,30}\Z")
     try:
-        folders = sorted(f for f in tenants.root(p).iterdir() if tenants._ALIAS_RE.fullmatch(f.name))
+        folders = sorted(f for f in (p.shared / "tenants").iterdir() if alias.fullmatch(f.name))
     except (OSError, AttributeError, TypeError):
         return []
     for f in folders:

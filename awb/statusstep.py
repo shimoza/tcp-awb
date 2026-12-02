@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 
+from awb import codes
+
 DEVELOPMENT, DESK, PROJECT, OWNER = "development", "desk", "project session", "your terminal"
 WHO = (DEVELOPMENT, DESK, PROJECT, OWNER)
 REFRESH_UNIT = "awb-refresh-weekly.service"
@@ -27,7 +29,7 @@ _HOST_DEPLOY = re.compile(r"\bthe next deploy repairs: ")
 _HOST_ACCESS = re.compile(r"\bone side wrote and the other cannot read: ")
 _RED_CHECK = re.compile(r"\bcheck (C-[0-9]{3,4}) red\b")
 _IMPORTS = re.compile(r"^imports: [0-9]+ file\(s\) failed, originals in the vault: ")
-_IMPORT = re.compile(r"\b(tcp-[a-z0-9]{4}) ([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6})\b")
+_IMPORT = re.compile(r"\b(%s) ([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6})\b" % codes.TCP_PROJECT_WIDE)
 
 
 def of(line: str) -> list[tuple[str, str]]:
