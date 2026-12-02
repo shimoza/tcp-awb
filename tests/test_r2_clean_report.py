@@ -105,11 +105,11 @@ def test_r2_the_fingerprint_is_both_sheets_names_and_projects_whatever_the_suffi
 # --------------------------------------------------------------------------- awb clean report
 
 
-def test_r2_report_downloads_checks_and_prints_the_line(lap, bkt):
+def test_r2_report_downloads_checks_and_prints_the_line_in_german_time(lap, bkt):
     folder = lap / "win" / "awb-report"
     rows, lines = _fetch(bkt, folder)
     assert rows == 2
-    assert lines[0].startswith("projects.csv: 2 rows, 1 text withheld, written 2026-10-29 07:50 UTC (2 h old)")
+    assert lines[0].startswith("projects.csv: 2 rows, 1 text withheld, written 2026-10-29 08:50 MEZ (2 h old)")
     assert "report.xlsx" in lines[0] and len(lines) == 1
     assert (folder / "projects.csv").read_bytes() == bkt.objects["reports/projects.csv"]
     assert sorted(p.name for p in folder.iterdir()) == ["projects.csv"], "no part file, no sidecar, no previous yet"
