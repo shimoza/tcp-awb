@@ -17,7 +17,7 @@ import pytest
 from awb import devnote, hooks, toolguard
 from tests.test_hooks import CODE, context_of, missing_module, project, run_hook  # noqa: F401
 
-SID = str(uuid.UUID(int=0x3f0c9d52))
+SID = str(uuid.UUID(int=0x3f0c9d52 << 96))
 STATUS = "Status: the cutover plan waits on the network team, " + "the import of the second image runs " * 6
 NEXT = "Next: the boot test of the appliance in the lab tenant"
 ACCESS = ["%s test-1%04d/admin/password unknown store-age" % (CODE, n) for n in range(34)]

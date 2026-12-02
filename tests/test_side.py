@@ -124,7 +124,7 @@ def test_take_refuses_a_running_side_and_stop_ends_it_as_stopped_by_this_session
     """Replaces test_take_refuses_a_running_side_and_stop_ends_it, which read a stopped side session as failed
     (tcp-bytg 2026-11-30-13): after awb side stop the state is stopped and the reason names the session that ran
     the stop; open then prints the owner's way to talk to it (tcp-bytg 2026-11-30-10)."""
-    monkeypatch.setenv(side.SESSION_ENV, str(uuid.UUID(int=0x3f0c9d52)))
+    monkeypatch.setenv(side.SESSION_ENV, str(uuid.UUID(int=0x3f0c9d52 << 96)))
     slow = tmp_path / "slow-client"
     slow.write_text("#!%s\nimport time, sys\nsys.stdin.read()\ntime.sleep(60)\n" % sys.executable)
     slow.chmod(0o755)

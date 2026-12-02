@@ -37,7 +37,7 @@ def test_a_stopped_session_reads_stopped_and_names_who_stopped_it(proj, monkeypa
     one should read stopped", and -12: the stop came from another session). The state is stopped, never failed; a
     stop of awb side stop names its time and whether this session or another one ran it; a TERM or KILL exit with
     no stop record is a signal from outside."""
-    mine, other = str(uuid.UUID(int=0x3f0c9d52)), str(uuid.UUID(int=0x9b1d2e3f))
+    mine, other = str(uuid.UUID(int=0x3f0c9d52 << 96)), str(uuid.UUID(int=0x9b1d2e3f << 96))
     p = _record(proj)
     p["exit"].write_text("143\n")
     lines = side.status_lines(proj)

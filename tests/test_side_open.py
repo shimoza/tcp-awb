@@ -12,7 +12,7 @@ import pytest
 from awb import side
 from tests.test_side import _record, proj  # noqa: F401 - the fixture
 
-SID = str(uuid.UUID(int=0x5d2c8a10))
+SID = str(uuid.UUID(int=0x5d2c8a10 << 96))
 
 
 @pytest.fixture(autouse=True)
@@ -53,7 +53,7 @@ def test_open_finds_the_newest_transcript_of_a_stopped_session(proj, monkeypatch
     p["out"].write_text("")
     folder = home_dir / ".claude" / "projects" / "".join(c if c.isalnum() else "-" for c in str(p["wt"]))
     folder.mkdir(parents=True)
-    older = "11111111-2222-4333-8444-555555555555"
+    older = str(uuid.UUID(int=0x11111111 << 96))
     for n, name in enumerate((older, SID)):
         f = folder / (name + ".jsonl")
         f.write_text("{}\n")

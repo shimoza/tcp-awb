@@ -216,6 +216,7 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/paste.py": "awb paste, run in a working session with a terminal output on standard input",
     "awb/importcmd.py": "awb import, run by the owner in his own terminal",
     "awb/importauto.py": "awb import --auto, run by the owner's timer awb-import-auto (a oneshot, new code each run)",
+    "awb/importdupes.py": "the content hashes of awb import (repeated files), run with awb import and its timer",
     "awb/cleanfetch.py": "awb clean fetch, run on the owner's laptop",
     "awb/cleanserve.py": "awb clean serve, the local page of the owner's laptop",
     "awb/cleanreport.py": "awb clean report, run on the owner's laptop",
