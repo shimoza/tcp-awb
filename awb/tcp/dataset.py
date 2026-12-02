@@ -1797,14 +1797,22 @@ def weekly(p: config.Paths, *, today: datetime.date | None = None, state: Path |
         reason = "%s: %s" % (step, err)
     except OSError as err:
         reason = "%s: %s (operating system error)" % (step, type(err).__name__)
+    except Exception as err:        # hollow-class 2026-12-02: any other crash wrote no state, so nobody saw it
+        reason = "%s: %s (internal error)" % (step, type(err).__name__)
     else:
         result = {"state": "published", "dataset": built.folder.name, "added": mark.get("added", 0),
                   "amended": mark.get("amended", 0), "retired": mark.get("retired", 0)}
-        ownerwait.write_dataset_state(result, state)
         print("awb dataset weekly: " + ownerwait.dataset_line(result))
+        if ownerwait.write_dataset_state(result, state) is None \
+                and (state or ownerwait.dataset_state_path()).parent.is_dir():     # a hand run has no folder
+            print("awb dataset weekly: published, but the state file could not be written: owner status does not "
+                  "show this run", file=sys.stderr)
+            return 1
         return 0
-    ownerwait.write_dataset_state({"state": "failed", "reason": reason}, state)
     print("awb dataset weekly: failed, %s" % reason, file=sys.stderr)
+    if ownerwait.write_dataset_state({"state": "failed", "reason": reason}, state) is None:
+        print("awb dataset weekly: the state file could not be written: owner status does not show this failure",
+              file=sys.stderr)
     return 1
 
 

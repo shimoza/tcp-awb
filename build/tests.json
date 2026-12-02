@@ -33823,6 +33823,125 @@
    "name": "the work settings carry the hooks and deny the chrome tools that run code (successor, 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code",
    "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-1",
+   "phase": "check",
+   "name": "a crash of the weekly build of any kind shows in owner status (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_a_crash_of_the_weekly_build_of_any_kind_shows_in_owner_status",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-2",
+   "phase": "check",
+   "name": "a weekly publish whose state cannot be written does not end clean (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_a_weekly_publish_whose_state_cannot_be_written_does_not_end_clean",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-3",
+   "phase": "check",
+   "name": "the guard selftest passes on the real guards (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_the_guard_selftest_passes_on_the_real_guards",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-4",
+   "phase": "check",
+   "name": "the guard selftest fails when the browser guard passes everything (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_the_guard_selftest_fails_when_the_browser_guard_passes_everything",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-5",
+   "phase": "check",
+   "name": "a text for a page over the limit is refused unread even when clean (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_a_text_for_a_page_over_the_limit_is_refused_unread_even_when_clean",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-6",
+   "phase": "check",
+   "name": "a browser record that is a link selects nothing (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_a_browser_record_that_is_a_link_selects_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-7",
+   "phase": "check",
+   "name": "a bare key pair counts only within two lines (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_a_bare_key_pair_counts_only_within_two_lines",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-8",
+   "phase": "check",
+   "name": "a binary lab log is opaque not checked for secrets only (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_a_binary_lab_log_is_opaque_not_checked_for_secrets_only",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-9",
+   "phase": "check",
+   "name": "the kind ask ends with the project (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_the_kind_ask_ends_with_the_project",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-10",
+   "phase": "check",
+   "name": "a grant the key service cannot read reaches nothing (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_a_grant_the_key_service_cannot_read_reaches_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-11",
+   "phase": "check",
+   "name": "the screen finds a private key behind a base64 block (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_the_screen_finds_a_private_key_behind_a_base64_block",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-12",
+   "phase": "check",
+   "name": "the screen finds a private key that shows only in the normalised text (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_checks.py::test_the_screen_finds_a_private_key_that_shows_only_in_the_normalised_text",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-13",
+   "phase": "check",
+   "name": "a folder under the projects root named like a project is another project without a scope (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_guard.py::test_a_folder_under_the_projects_root_named_like_a_project_is_another_project_without_a_scope",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-14",
+   "phase": "check",
+   "name": "a project outside the projects root and the home is found by its scope (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_guard.py::test_a_project_outside_the_projects_root_and_the_home_is_found_by_its_scope",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-15",
+   "phase": "check",
+   "name": "a workflow by name is refused even beside an installed script path (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_guard.py::test_a_workflow_by_name_is_refused_even_beside_an_installed_script_path",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-16",
+   "phase": "check",
+   "name": "the tool results of a transcript one level deeper are not the own (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_guard.py::test_the_tool_results_of_a_transcript_one_level_deeper_are_not_the_own",
+   "status": "passing"
+  },
+  {
+   "id": "HOLLOW-1202-17",
+   "phase": "check",
+   "name": "the build guard refuses workflow from inside its own clone (hollow-class 2026-12-02)",
+   "run": ".venv/bin/pytest tests/test_hollow_guard.py::test_the_build_guard_refuses_workflow_from_inside_its_own_clone",
+   "status": "passing"
   }
  ],
  "total_tests": 4832,
