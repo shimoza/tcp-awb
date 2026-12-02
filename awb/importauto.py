@@ -15,7 +15,9 @@ form yet is left for `awb import CODE` in his own terminal (it asks the forms).
 One line per run goes to standard output (the journal of the unit) and to `<vault>/import-auto.log`: projects, files,
 drops, skips and errors as counts and codes, never a file name. A file whose extraction failed is counted apart
 ("N failed, originals in the vault (tcp-xxxx)"), never as imported: its original is in the vault, its row in the
-intake log of the outbox and `awb import CODE --redo STAMP` runs it again (awb/importfail.py).
+intake log of the outbox and `awb import CODE --redo STAMP` runs it again (awb/importfail.py). A file whose content
+the project has already (awb/importdupes.py) is dropped from in/ without an import and counted apart: already in the
+project, twice in one upload, or of a failed file that runs again from the vault.
 """
 from __future__ import annotations
 
@@ -115,6 +117,7 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
         _log(p, "%s import --auto: nothing done (%s)" % (stamp, err))
         return importcmd.EXIT_ERROR
     looked = taken = trusted = dropped = left = skipped = errors = nocopy = redone = bad_again = changed = 0
+    dup = {"known": 0, "again": 0, "batch": 0}
     into: list[str] = []
     broke: list[str] = []
     failed: list[str] = []
@@ -143,6 +146,7 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
             if not files and not again:
                 continue
             bad = 0
+            dups: dict = {}
             origins = {f: (k, e) for f, k, e in zip(files, keys, etags) if e}
             groups = ([f for f in files if clean.is_clean_name(f.name)], True), \
                      ([f for f in files if not clean.is_clean_name(f.name)], False)
@@ -153,7 +157,15 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 try:
                     with contextlib.redirect_stdout(quiet_out), contextlib.redirect_stderr(quiet_err):
                         importcmd.run(p, pr.code, group, tty=False, trusted=trust, auto=True, origins=origins)
-                    bad += len(importcmd.LAST_FAILED)
+                    rerun = {fid for _, kind, fid in importcmd.DUPLICATES if kind == "again"}
+                    bad += len([fid for fid in importcmd.LAST_FAILED if fid not in rerun])
+                    bad_again += len([fid for fid in importcmd.LAST_FAILED if fid in rerun])
+                    redone += len([fid for fid in rerun if fid not in importcmd.LAST_FAILED])
+                    if rerun & set(importcmd.LAST_FAILED) and pr.code not in broke:
+                        broke.append(pr.code)
+                    if rerun - set(importcmd.LAST_FAILED) and pr.code not in into:
+                        into.append(pr.code)
+                    dups.update((f, kind) for f, kind, _ in importcmd.DUPLICATES)
                 except (importcmd.ImportRefused, intake.IntakeError, register.RegisterError, projects.ProjectError,
                         vault.VaultError, OSError) as err:
                     errors += 1
@@ -182,7 +194,9 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 if f is not None and f.exists():
                     left += 1
                     continue
-                if f is not None:
+                if f in dups:
+                    dup[dups[f]] += 1
+                elif f is not None:
                     done += 1
                     if clean.is_clean_name(f.name):
                         trusted += 1
@@ -210,5 +224,8 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
             + (", %d put again after a failed import and run again from the vault" % (redone + bad_again)
                if redone + bad_again else "")
             + (", %d changed in in/ since the fetch and kept for the next run" % changed if changed else "")
+            + (", %d duplicate(s) by content not imported again (%d already in the project, %d twice in one "
+               "upload, %d of a failed file run again from the vault)"
+               % (sum(dup.values()), dup["known"], dup["batch"], dup["again"]) if sum(dup.values()) else "")
             + ("; errors: " + ", ".join(failed) if failed else ""))
     return importcmd.EXIT_ERROR if errors else importcmd.EXIT_OK

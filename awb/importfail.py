@@ -37,7 +37,8 @@ READ_MAX = 4 * 1024 * 1024
 FAIL_STATES = ("failed", "unreadable")
 HEADER = ("# Intake log %s\n\n"
           "One row per file of every import, the newest last. A file with no copy has its original in the vault: "
-          "`awb import CODE --redo STAMP` runs it again once the cause is fixed.\n\n"
+          "`awb import CODE --redo STAMP` runs it again once the cause is fixed. A row with the state duplicate is "
+          "a file put again with the content of that file id: it was not imported twice.\n\n"
           "| stamp | project | file id | kind | state | copy | original |\n"
           "| --- | --- | --- | --- | --- | --- | --- |\n")
 STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{6}")
