@@ -77,7 +77,7 @@ customer data out of the model as far as it can:
   (`calibration/redteam/`).
 - Inside your own assistant session (desk or development, UX10) two forms run: `awb import CODE --trusted DIR|FILE...`
   (a folder gives every regular file of it and its subfolders) and `awb import CODE` of the bucket folder `in/`, never
-  the vault inbox. `--customer`, `--review`, `--redo`, `--paste`, a FILE without `--trusted` and a customer whose
+  the vault inbox. `--customer`, `--review`, `--redo` with a FILE or `--trusted`, `--paste`, a FILE without `--trusted` and a customer whose
   forms are still to be typed stay in your own terminal; the work user is refused every import.
 - `awb import CODE --paste [--kind mail|transcript|table]` is the same door for text you copy from a mail client, a meeting tool
   or a spreadsheet (work profile: a pasted mail with a signature, a pasted transcript or an Excel extract was the usual

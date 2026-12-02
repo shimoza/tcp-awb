@@ -1,6 +1,7 @@
 # Phase 5: review
 
-Orchestrator: review `deliverables/migration-plan.md` like every text that leaves the project.
+Orchestrator: review `deliverables/migration-plan.md` like every text that leaves the project. A review runs only on
+his word ("ревью" or "review"): ask for it in one line and stop here until he gives it; the gate stays closed.
 
 1. `awb review init deliverables/migration-plan.md --request REQUEST.md --tier 3 --budget WORDS`.
 2. `awb review claims deliverables/migration-plan.md`, then fill the evidence: `calc:K-N` for every total,

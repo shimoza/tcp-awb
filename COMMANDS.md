@@ -51,13 +51,13 @@ session of the project.
 `awb bucket pull CODE` (new files of `in/` into the vault inbox, then the intake) is a part of `awb import`.
 `awb intake` (the wipe alone, over the vault inbox or the FILE arguments) is a part of `awb import`. Nobody runs either by hand.
 
-## Owner side (your own shell, never through a session)
+## Owner side (your own shell; each row names what your assistant session may run, the work user runs none)
 
 | command | what it does |
 |---|---|
-| `awb start project\|query --goal "..." [--customer new] [--tag TAG]... [--from DIR [--trusted]]` | a piece of work in one command: register, spawn, grant, import, then the line `open: awb projects open tcp-xxxx`. `--customer new` issues the project code and the customer code from the same four characters (`tcp-xxxx` and `CUST-XXXX`; a pair of which either code is taken is drawn again); `--customer CUST-XXXX` is refused with one line, every project gets its own code, ten projects for one customer are ten codes that are never linked; a customer without a registered form is asked for its written forms on the terminal, one per line, an empty line ends, as `awb import` asks; an empty first line issues the codes without any form (a fully anonymous project). The spawn runs as the work user through `sudo -n` as `awb projects open` does (on a host without a work user in this process); then your grant `awb projects kind CODE KIND`; then `awb import CODE` for the new files of the project's `in/` folder of the owner bucket (the vault inbox is never taken here, it may hold another customer's files). `--from DIR` replaces that last step: `awb import CODE` runs inside the start on every regular file of DIR and its subfolders (a link or a special file is skipped and counted; an empty or missing folder is refused before anything is made), with `--trusted` when you give it (an export that carries no name), and the run ends with the one line `app: SSH host ALIAS, folder WORKHOME/tcp-xxxx` (ALIAS is the line `work_ssh_host` of `paths.conf`, else its `work_host`, else the host's old alias; the folder is the project's folder of the register) after the open line. Without `--from` nothing changes. A step that fails stops the run and says which steps are done. Your own terminal only |
+| `awb start project\|query --goal "..." [--customer new] [--tag TAG]... [--from DIR [--trusted]]` | a piece of work in one command: register, spawn, grant, import, then the line `open: awb projects open tcp-xxxx`. `--customer new` issues the project code and the customer code from the same four characters (`tcp-xxxx` and `CUST-XXXX`; a pair of which either code is taken is drawn again); `--customer CUST-XXXX` is refused with one line, every project gets its own code, ten projects for one customer are ten codes that are never linked; a customer without a registered form is asked for its written forms on the terminal, one per line, an empty line ends, as `awb import` asks; an empty first line issues the codes without any form (a fully anonymous project). The spawn runs as the work user through `sudo -n` as `awb projects open` does (on a host without a work user in this process); then your grant `awb projects kind CODE KIND`; then `awb import CODE` for the new files of the project's `in/` folder of the owner bucket (the vault inbox is never taken here, it may hold another customer's files). `--from DIR` replaces that last step: `awb import CODE` runs inside the start on every regular file of DIR and its subfolders (a link or a special file is skipped and counted; an empty or missing folder is refused before anything is made), with `--trusted` when you give it (an export that carries no name), and the run ends with the one line `app: SSH host ALIAS, folder WORKHOME/tcp-xxxx` (ALIAS is the line `work_ssh_host` of `paths.conf`, else its `work_host`, else the host's old alias; the folder is the project's folder of the register) after the open line. Without `--from` nothing changes. A step that fails stops the run and says which steps are done. Your own terminal; your own assistant session (desk or development) may run it too, without `--customer` and `--review-tier` and with `--from` only beside `--trusted`; the work user is refused |
 | `awb init` | create `~/tcp-shared`, `~/tcp-vault` and an empty register (done once) |
-| `awb import tcp-xxxx [FILE...]` | the one door for customer material: takes the FILE arguments, else every new file of the project's `in/` folder in the bucket, else everything in `~/tcp-vault/inbox`, and runs the intake for the project's customer in wipe mode. The copies go to `~/tcp-shared/outbox/CUST-XXXX/` (for a project without a customer to `~/tcp-shared/outbox/tcp-xxxx/`, with no customer code) and carry the customer as its code and every other name the rules recognise as a token (`[person 1]`, `[company 1]`, `[place 1]`, `[name 1]`, numbered within the import); nothing stops, no editor opens. The entry keeps registered names and real secrets only (DMZ 1, the owner's word of 2026-11-25): IP addresses (v4 and v6), host names, web addresses (the platform's endpoints included), hashes, UUIDs and tenant, domain or project numbers stay as written, no finding and no token; a mail address, bank data and a phone number are still wiped; a number in the shape of a national phone number right after the label of another kind of number (`Artikelnummer 4711 0815 12`, `Order number: 0171 5550123`, `Rechnung Nr. 0221 334455`) or in a table column under such a header stays as written unless a phone word (Tel, Mobil, Fax, Hotline, Rückruf, erreichbar and the like) stands near it and a number with a plus sign, 00 or a bracket at its start is always a phone number; a German compound noun of known parts (`Lieferantenportal` under `Name:`, a lone heading `Mengenübersicht`, `Lagerleitstand, Schichtführung` around a comma) is no name where a rule reads a name from its place alone, while a word after a title, a salutation or before a legal form stays one; a technical word (`VMs`, `IPs`, `ECSs`, `pre-shared-key`, a word of `rules/allowed-terms.txt`) is never taken for a person or a place; a script line that only reads or sets a variable (`pm.environment.set("token", pm.response.json().access_token)`, `{{token}}`, `$env:TOKEN`) is no secret while a literal password or key is `[secret]`. The same holds for `awb start --from`, `awb inbox take`, the bucket folder `in/` and the console. It prints the files taken, the copies written, the values wiped per class, the candidates kept as written per reason (`kept as written: german-noun 2, number-label 1`: a German compound noun, a technical word, a plain word, a phrase of the keep list, a number after the label of another kind of number), the pictures held and the files withheld, never a name, and the sessions of the project read "new input" at their next prompt. The report `intake-report.md` next to the copies says under Decisions why each code and token stands there (the rule or the pattern that replaced the value, the count and the file ids, never the value) and under Kept as written how many candidates a check kept, per reason and rule. Your own terminal only |
+| `awb import tcp-xxxx [FILE...]` | the one door for customer material: takes the FILE arguments, else every new file of the project's `in/` folder in the bucket, else everything in `~/tcp-vault/inbox`, and runs the intake for the project's customer in wipe mode. The copies go to `~/tcp-shared/outbox/CUST-XXXX/` (for a project without a customer to `~/tcp-shared/outbox/tcp-xxxx/`, with no customer code) and carry the customer as its code and every other name the rules recognise as a token (`[person 1]`, `[company 1]`, `[place 1]`, `[name 1]`, numbered within the import); nothing stops, no editor opens. The entry keeps registered names and real secrets only (DMZ 1, the owner's word of 2026-11-25): IP addresses (v4 and v6), host names, web addresses (the platform's endpoints included), hashes, UUIDs and tenant, domain or project numbers stay as written, no finding and no token; a mail address, bank data and a phone number are still wiped; a number in the shape of a national phone number right after the label of another kind of number (`Artikelnummer 4711 0815 12`, `Order number: 0171 5550123`, `Rechnung Nr. 0221 334455`) or in a table column under such a header stays as written unless a phone word (Tel, Mobil, Fax, Hotline, Rückruf, erreichbar and the like) stands near it and a number with a plus sign, 00 or a bracket at its start is always a phone number; a German compound noun of known parts (`Lieferantenportal` under `Name:`, a lone heading `Mengenübersicht`, `Lagerleitstand, Schichtführung` around a comma) is no name where a rule reads a name from its place alone, while a word after a title, a salutation or before a legal form stays one; a technical word (`VMs`, `IPs`, `ECSs`, `pre-shared-key`, a word of `rules/allowed-terms.txt`) is never taken for a person or a place; a script line that only reads or sets a variable (`pm.environment.set("token", pm.response.json().access_token)`, `{{token}}`, `$env:TOKEN`) is no secret while a literal password or key is `[secret]`. The same holds for `awb start --from`, `awb inbox take`, the bucket folder `in/` and the console. It prints the files taken, the copies written, the values wiped per class, the candidates kept as written per reason (`kept as written: german-noun 2, number-label 1`: a German compound noun, a technical word, a plain word, a phrase of the keep list, a number after the label of another kind of number), the pictures held and the files withheld, never a name, and the sessions of the project read "new input" at their next prompt. The report `intake-report.md` next to the copies says under Decisions why each code and token stands there (the rule or the pattern that replaced the value, the count and the file ids, never the value) and under Kept as written how many candidates a check kept, per reason and rule. Your own terminal; in your own assistant session only `awb import CODE` of the bucket folder `in/` and `--trusted DIR|FILE...` (the `--redo` row says the rest); the work user is refused always |
 | `awb import tcp-xxxx --customer CUST-XXXX` or `--customer new` | only when a project without a customer is to get one (without it such a project imports with no customer code): `new` issues `CUST-` and the project's four characters (refused when that code is taken: the project keeps its code, so there is no second one to draw). A customer without a registered form is asked for its written forms on the terminal, one per line, an empty line ends; for a project without a customer an empty first line issues the code without a form |
 | `awb import tcp-xxxx --redo` | the repair of a wiped term: after `awb register keep "the term"`, the originals of the customer's last import run again from the vault and the copies replace the earlier ones under the same file ids; the session reads "replaced" A redo behind a running import waits: it prints one line `tcp-xxxx: waits for the import of tcp-yyyy` and goes on when that import ends (at most 30 minutes, then the refusal as before); `awb owner last tcp-xxxx` shows its counts afterwards. The redo first prints the import it takes and its file count, and says when an earlier import had more files. The earlier `intake-report.md` is kept as `intake-report-before-STAMP.md` in the outbox (and in `input/` only where that folder's report is the running user's, else one line says it stays in the outbox), never overwritten, and the redo ends with the `awb compare` table of the old against the new report; the owner page shows the token totals before and after on the import. Your own terminal or the desk on your word: an assistant session of the owner user may run a plain `--redo [STAMP|N]` and `--redo-list` (no name is typed, the originals stay in the vault); with a file, `--customer` or `--review` it stays refused there, and the work user is refused always |
 | `awb import --auto` | the owner's job of the timer `awb-import-auto` (every 2 minutes): the new files of `in/` of every active project whose import is not running; a clean copy of `awb clean` (`*.clean.md`, `*.clean.log` ...) with `--trusted`, any other file in wipe mode; the original into the vault and out of `in/` (the key service's `bucket_drop_in`, a file of `in/` of an active project only, and only while it still has the bytes the vault holds: a file put under the same name meanwhile stays for the next run; the same file put again after its import failed runs again from the vault under its file id), the "new input" notice (the session of the project reads `new input: N files (FILE IDS)` at its next prompt, once), one line per run in the journal and in `~/tcp-vault/import-auto.log` with codes and counts. A file whose extraction failed is counted apart in that line ("N failed, originals in the vault (tcp-xxxx)"), never as imported: its original is in the vault, its row stays in `intake-log.md` of the outbox, `awb owner status`, the board line "imports:", the tile "Failed imports" of the owner console and the next prompt of the project's sessions name it with its file id, and `awb import tcp-xxxx --redo STAMP` runs it again once the cause is fixed. A project whose customer has no form yet stays for `awb import CODE` in your own terminal. Every import holds the lock of its project, so a second one at the same time is refused with one line |
@@ -633,11 +633,11 @@ access, writes a project token or attempts a login.
 | `awb tenant regions ALIAS --region R [--region R]...` | change the regions of a read-only tenant (task T2): its way in, its domain and its pass entries stay, no login is asked; writes the `readonly` line of keys.conf (`ALIAS:login:DOMAIN-ID:eu-de+eu-nl`; an old line of one region still works) and runs `awb keys unlock`; owner side |
 | `awb tenant projects ALIAS [--project CODE]` | the region projects and sub-projects (eu-de_<suffix>) of a read-only tenant's domain in its regions, with name, region and id, through the key service (op `projects`, GET /v3/auth/projects, the grant check of a call). `awb cloud call --tenant ALIAS --scope NAME\|ID GET ...` reads one of them: the key service refuses a project of another domain or of a region the tenant does not read, takes a token for that project (one per project, in memory) and calls the endpoints of its region; a read key sends it as X-Project-Id. Sessions run these |
 | `awb tenant grant ALIAS CODE`, `awb tenant revoke ALIAS CODE`, `awb tenant remove ALIAS` | grant lets the sessions of one project (granted the kind project, its key token as always) read a read-only tenant with `awb cloud call --tenant ALIAS GET ...`; no other project and not the console reach it (`<vault>/readonly-grants.json`, mode 600). revoke takes the grant back. remove forgets a read-only tenant: its keys.conf line, its write mode and its grants, then `awb keys unlock`; the pass entries stay for you to `pass rm`; owner side |
-| `awb tenant bucket-grant TENANT BUCKET CODE --owner-word TEXT [--day YYYY-MM-DD]`, `awb tenant bucket-revoke TENANT BUCKET`, `awb tenant bucket-grants` | bucket-grant gives one existing bucket of a test tenant, made under another name than `<code>-...`, to one project alone, with your words and the day (`<vault>/bucket-grants.json`, mode 600; the old tenant name test-NNNNN is taken): its sessions read it with `awb cloud call GET obs /BUCKET` and move files with `awb lab obs`, every other project is refused. No OBS write of a call and no lease policy change. bucket-revoke takes it back, bucket-grants lists them; owner side, the desk runs it on your word |
+| `awb tenant bucket-grant TENANT BUCKET CODE --owner-word TEXT [--day YYYY-MM-DD]`, `awb tenant bucket-revoke TENANT BUCKET`, `awb tenant bucket-grants` | bucket-grant gives one existing bucket of a test tenant, made under another name than `<code>-...`, to one project alone, with your words and the day (`<vault>/bucket-grants.json`, mode 600; the old tenant name test-NNNNN is taken): its sessions read it with `awb cloud call GET obs /BUCKET` and move files with `awb lab obs`, every other project is refused. No OBS write of a call and no lease policy change. bucket-revoke takes it back, bucket-grants lists them; owner side, your own terminal: refused for the work user and in an assistant session |
 | `awb tenant sqlserver ALIAS [--region R] [--yes]` | owner side, in your own terminal: the IAM user `awb-sqlserver` (programmatic access only, no console login, in no group, no IAM policy), one key of it written to `awb/tenant/ALIAS/sqlserver/ak|sk` of the password store through standard input, and the bucket `awb-sqlserver-lab` (private, tags `awb-project=shared` and `awb-expiry=2099-12-31`, objects expire after 14 days, a bucket policy that lets `awb-sqlserver` put, get, list and delete its objects and nothing else), then `awb keys unlock` so the key service holds the role `sqlserver`. From the admin login of the tenant in the password store; OBS with a temporary key of it. Without `--yes` a dry run: it reads what is there and says what it would make, changing nothing. Only what is missing is made; a second run says nothing to do; nothing is deleted, a user of that name in a group stops it. It prints names and states, never a key. The recipe `sql-backup-obs` then fills only this key into its server, never the lab key, and writes under `awb-sqlserver-lab/<project code>/`; a session reads only its own prefix of the bucket; the tenant view of the console shows the bucket and the role. Refused for the work user |
 | `awb tenant mode ALIAS write\|readonly [--note TEXT]` | the switch of one customer tenant (a read-only tenant of add-readonly) between read-only and write (task TW). Read-only is the default of every tenant. After the customer's written OK you put its write credential into pass beside the read one (`awb/tenant/ALIAS/write/ak` and `write/sk`, or `write/login/domain`, `user`, `password`) and run `mode ALIAS write --note TEXT`; with nothing under `write/` write mode uses the tenant's registered key or login (`awb/tenant/ALIAS/ak` and `sk`, or `login/domain`, `user` and `password`, as the readonly line names it), so a tenant registered with the key of the customer's admin needs no second credential. It checks the entries by name only (a partial write credential, or both a write key and a write login, is refused with one line that names what is missing), prints which credential write mode uses by its entry names, never a value, writes the day and the note into the `tenant_write` line of keys.conf and runs `awb keys unlock`. In write mode the key service signs every method for the projects granted the tenant, with the write credential: `awb cloud call` (a write needs an active project, any bucket of the customer for OBS, IAM only in a lab run) and a lab run with `awb lab run start --tenant ALIAS` and `awb lab obs`, with the same run log and no key in it; the session holds no key and gets no lease. The end of such a run deletes only what the run made (no record for a PUT or PATCH outside OBS, a server's delete keeps its elastic IP and data disks). `mode ALIAS readonly` takes effect at once in the running key service: it forgets the write credential, the next write is refused and an open lab obs job of the tenant is aborted with the reason in its state. A tenant in write mode shows in `awb owner status` with its day and note until you switch it back; there is no expiry. Refused for the work user and in an assistant session; your own terminal |
 | `awb winlab add NAME --port PORT --fingerprint SHA256:... --no-customer-data [--account awblab]` | register one of your Windows lab machines (task WL, part 1): a name (`lab-1`, small letters, digits and `-`), its loopback port (1024 to 65535, one machine per port), the pinned fingerprint of its host key (`SHA256:` and 43 base64 characters, as `ssh-keygen -l` prints it) and your statement that it holds no customer data (`--no-customer-data`, required: without it the machine is refused). `--account` names the laptop's account when `bootstrap --account` made another one than `awblab`; the lab broker logs on to it. The registry is `winlab.json` beside keys.conf (mode 600) with the day of the registration. Refused for the work user and in an assistant session. A lab machine that may hold customer data is not taken: it would need the lab work inside a guest VM without a network (variant C3 of the F5 design), which is not built; your own terminal |
-| `awb winlab open NAME --minutes N --project tcp-xxxx`, `awb winlab extend NAME --minutes N`, `awb winlab close NAME`, `awb winlab remove NAME` | Times: `awb owner status` shows every time in German time with its zone (`19:01 MEZ`, `MESZ` in summer) and `--until HH:MM` of open reads German time (Europe/Berlin) and answers with the end and its zone (`: ends 18:00 MEZ`); the host clock is UTC. `extend` gives the open window of NAME the end N minutes from now (1 to 1440, as open; never an earlier end, the project stays) and is refused when no window is open. open lets one project use the machine for N minutes (1 to 1440): the window ends by itself at its end, nothing has to run for that. A machine has at most one open window; open is refused while one is open, close ends it at once, remove forgets the machine and its window and prints `remove.ps1` for the laptop (`--script-only` prints it and keeps the machine registered). The later parts ask `winlab.allowed(NAME, CODE)`, which returns the machine or refuses with one line: an unregistered machine, no window, an expired window or another project. WinLab runs no name check and no secret check on commands, puts and gets (your word of 2026-11-25: it is used only from your lab laptop and only with images downloaded from the internet); there is no switch and no `--public-image`. Every open window shows in `awb owner status` with its project and end. Refused for the work user and in an assistant session. Before a window opens and after it is closed the host reads, through the lab broker, the egress rule that takes the internet from the lab account on the laptop (F5 variant C1, `setup.ps1`) and prints one line: `lab-1 egress rule: on`, `MISSING` (setup.ps1 with the rule never ran there: a warning, the window opens) or `CHANGED since setup` (the rule is off, wrong or was touched after setup: the window is not opened until setup.ps1 ran on the laptop again). The same state shows in `awb owner status` and on the owner page under "Lab sends"; each read is a line in the broker's file of what went out, next to the hash of every command a session sent; your own terminal |
+| `awb winlab open NAME --minutes N --project tcp-xxxx`, `awb winlab extend NAME --minutes N`, `awb winlab close NAME`, `awb winlab remove NAME` | Times: `awb owner status` shows every time in German time with its zone (`19:01 MEZ`, `MESZ` in summer) and `--until HH:MM` of open reads German time (Europe/Berlin) and answers with the end and its zone (`: ends 18:00 MEZ`); the host clock is UTC. `extend` gives the open window of NAME the end N minutes from now (1 to 1440, as open; never an earlier end, the project stays) and is refused when no window is open. open lets one project use the machine for N minutes (1 to 1440): the window ends by itself at its end, nothing has to run for that. A machine has at most one open window; open is refused while one is open, close ends it at once, remove forgets the machine and its window and prints `remove.ps1` for the laptop (`--script-only` prints it and keeps the machine registered). The later parts ask `winlab.allowed(NAME, CODE)`, which returns the machine or refuses with one line: an unregistered machine, no window, an expired window or another project. WinLab runs no name check and no secret check on commands, puts and gets (your word of 2026-11-25: it is used only from your lab laptop and only with images downloaded from the internet); there is no switch and no `--public-image`. Every open window shows in `awb owner status` with its project and end. Before a window opens and after it is closed the host reads, through the lab broker, the egress rule that takes the internet from the lab account on the laptop (F5 variant C1, `setup.ps1`) and prints one line: `lab-1 egress rule: on`, `MISSING` (setup.ps1 with the rule never ran there: a warning, the window opens) or `CHANGED since setup` (the rule is off, wrong or was touched after setup: the window is not opened until setup.ps1 ran on the laptop again). The same state shows in `awb owner status` and on the owner page under "Lab sends"; each read is a line in the broker's file of what went out, next to the hash of every command a session sent. open, extend and close: your own terminal or the desk on your word, never the work user; remove: your own terminal only |
 | `awb winlab bootstrap NAME --host-key PUB --tunnel USER@HOST [--port PORT] [--account awblab] [--server-key PUB] [--ssh-port 22]` | prints `setup.ps1` for the laptop (task WL, part 2), which you run once there as administrator (`powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1`): the OpenSSH server on 127.0.0.1 only, a local account (default `awblab`, Administrators and Hyper-V Administrators, a random password nobody keeps, key logon only) that the key of `--host-key` logs on to, the laptop's own tunnel key and the visible scheduled task `awb-winlab-tunnel` that holds `ssh -N -R 127.0.0.1:PORT:127.0.0.1:22 USER@HOST` from boot on and starts it again when it ends (the server key of `--server-key`, default `/etc/ssh/ssh_host_ed25519_key.pub`, pinned). Every step checks its result and stops with one line naming the step. At the end it prints the fingerprint for `awb winlab add` and the tunnel public key. The port is the registered one; a machine not registered yet needs `--port`. Writes nothing. Refused for the work user and in an assistant session. The script also takes the internet from the lab account alone: one outbound block rule of Windows Defender Firewall on the SID of that account (`awb-winlab-egress`, every profile, every remote address, no allow exception), the success audit of firewall rule changes and a proof task that runs as the account and must not reach the internet while your own window does. Your own account, the tunnel, Windows Update and the lab VMs keep their network. The rule is a latch (the lab account is an administrator), so the host reads it at every open and close; your own terminal |
 | `awb winlab list` | the lab machines with port, fingerprint, day of registration, their window (none, open for tcp-xxxx, ended for tcp-xxxx) and its end with the minutes left; for anyone |
 | `awb winlab run NAME [--vm VM] [--timeout 300] -- POWERSHELL` | runs a PowerShell command on a lab machine whose open window the project holds (task WL, part 3) and prints its output; exit 0, 3 when the command exited non-zero on the machine, 1 refused, 4 machine offline. A refusal sends nothing. The command goes out only after three guards: it is not empty, it has no `{{secret:NAME}}` reference (nothing is filled in for a lab machine) and nothing in it names the machine's own state (`awb-winlab`, the ssh folder of ProgramData). Then the exit check (F5): a lab machine has the public internet, so the text of a `run` or a `start` and the VM name are checked like a public exit (a registered name, a secret, a private key, a token; an id is free) and refused with one line that names the class, never the text (your word of 2026-11-28, "журнал и проверка"). The lab broker runs the same check on every call it gets and writes the length and the SHA-256 of each text that went to its journal and to its file of what went out; a refused text is recorded with its length alone. `--vm VM` runs it in that VM with PowerShell Direct: the laptop reads the guest credential from `%ProgramData%\awb-winlab\vm\<VM>.txt` (first line the user, second the password, readable by Administrators and SYSTEM only), so the password never passes through the session. A command with no Format or Out command gets `| Out-String -Width 200` after it (several statements go in a script block first). Output over 2000 lines is printed as the first 1000 and the last 1000 lines with one line that says how many were cut; the log keeps all of it. A VM whose credential file is missing gives one plain line. The CLIXML progress records of powershell.exe are stripped; the output lands as it is: the key service secrets are shortened and no registered name withholds it. The command, its start and end time, its exit code and its output go into `notes/winlab/<date>-<machine>.log` of the project, a refusal with its reason only. The machine is reached through the lab broker (`awb winlab serve`, part 4), which holds the key; without its socket the command refuses with "no transport" and sends nothing. The lab account has no internet on the machine: a file from the internet comes by `awb lab obs fetch` plus `awb winlab put`, a file behind a login is your own download; project session |
@@ -1139,6 +1139,14 @@ check files for names and structured data
 - `--register REGISTER`: register file (default: the vault register)
 - `--no-register`: run without a register: structured data only, names are not checked
 
+### `awb check learn`
+
+the learning of the name check, run each night by awb-check-learn.timer; the owner's
+
+### `awb check allow`
+
+awb check allow WORD puts a word on the allow list of the name check, awb check allow --list shows the list; the owner's, in his own shell
+
 ### `awb gate [PATHS...] [--staged] [--pushed] [--remote REMOTE] [--message MESSAGE] [--strip-attribution] [--inside] [--exit] [--selftest] [--register REGISTER] [--no-register] [--repo REPO] [--install] [--kb] [--force]`
 
 the commit gate
@@ -1322,6 +1330,8 @@ check entry files with the checks of add (the commit hook runs --staged)
 - `--repo REPO`: the repository for --staged (default: the current one)
 
 ### `awb kb recheck-run [--tier TIER] [--id KB-XXXX] [--project PROJECT] [--tenant TENANT] [--dry-run] [--try] [--out OUT] [--block FILE]`
+
+Check expired entries again by their check block and write the result back.
 - `--tier TIER`
 - `--id KB-XXXX`
 - `--project PROJECT`
@@ -1332,6 +1342,8 @@ check entry files with the checks of add (the commit hook runs --staged)
 - `--block FILE`: --try: try this check block (a file, - for standard input) instead of the entry's own
 
 ### `awb kb recheck-watch [--project PROJECT] [--tenant ALIAS]`
+
+Delete the expired resources of the service project and mail the owner.
 - `--project PROJECT`
 - `--tenant ALIAS`
 
@@ -1409,6 +1421,27 @@ reports from the ledger by customer, technology, kind or project
 - `--to D`: last date (ISO)
 - `--format FMT`
 
+### `awb report --period [--from D] [--to D] [--format FMT] [--reveal] [--out PATH] [--replace]`
+
+The period report: every project with activity in the period in three blocks (active customer work, finished customer work, technical questions). Codes only unless --reveal.
+- `--period`
+- `--from D`: first date (ISO); default the first activity
+- `--to D`: last date (ISO); default today
+- `--format FMT`
+- `--reveal`: put the registered names back: the owner only, in his own terminal, never inside an assistant session; to the terminal or to --out
+- `--out PATH`: where the named report goes, mode 600: a file of your own outside every git working copy (not under ~/tcp-awb), outside the shared side, the knowledge base and the projects, for example ~/reports/period-2026-H1.md; without --out it prints to your terminal only, never to a pipe
+- `--replace`: overwrite an existing --out file
+
+### `awb report --codes [--out FILE] [--put] [--if-changed] [--to-shared] [--from-shared]`
+
+The codes file of the report workbook: one row per project, six columns, codes only (projects.csv and projects.meta.json), and beside it the KPI file of every project since 2026-09-01 (projects-kpi.csv and projects-kpi.meta.json).
+- `--codes`
+- `--out FILE`: where projects.csv goes, the sidecar beside it; default the state folder of the timer, /var/lib/awb-report-codes/projects.csv
+- `--put`: put the file and the sidecar under reports/ of the owner bucket (the owner only)
+- `--if-changed`: write and put nothing when the rows are the same as in the file and its last put succeeded
+- `--to-shared`: the work side of a sealed host: read the project folders and hand the file to the owner in report-codes/ of the shared side (written every time; no --out, --put or --if-changed)
+- `--from-shared`: the owner side of a sealed host: take the rows from the file of the work side, check them again, then write and put as without it
+
 ### `awb career add --title TITLE --role ROLE --stack STACK --outcome OUTCOME --cv-line CV_LINE [--tag TAG] [--date D]`
 
 add one entry
@@ -1452,6 +1485,15 @@ the German, English or Russian version of an accepted draft, facts kept
 the facts of a text before and after the voice pass must be the same
 - `BEFORE`
 - `AFTER`
+
+### `awb write translate FILE --to TO [--mode MODE] [--scope SCOPE] [--verify]`
+
+Make the German, English or Russian version of an accepted draft in one step and prove that every fact is kept.
+- `FILE`
+- `--to TO`
+- `--mode MODE`
+- `--scope SCOPE`
+- `--verify`: no model: prove the translation the session wrote next to the file
 
 ### `awb voice learn DRAFT SENT [--project PROJECT]`
 
@@ -1518,6 +1560,17 @@ compute with exact decimals and record it in the project: every total an offer s
 - `--label LABEL`
 - `--project PROJECT`
 - `--dry`: compute without recording
+
+### `awb calc list [--project PROJECT]`
+
+every recorded calculation
+- `--project PROJECT`
+
+### `awb calc show ID [--project PROJECT]`
+
+one recorded calculation
+- `ID`
+- `--project PROJECT`
 
 ### `awb hook NAME`
 
@@ -1641,6 +1694,92 @@ clean project material on the laptop, offline: docs or logs; register, init, she
 - `--out DIR`: the folder of the clean copies (default: clean/ of the work folder; with --project ./clean/)
 - `--put`: put the clean copies into <YYYY-MM>/tcp-xxxx/in/ of the bucket awb with the key of AWB_OBS_AK and AWB_OBS_SK
 - `--llm URL`: a second pass of a docs run by a local model that proposes the names the rules missed (default URL http://localhost:4891/v1/chat/completions of GPT4All, else AWB_CLEAN_LLM_URL; the model AWB_CLEAN_LLM_MODEL); loopback only, no proxy
+
+### `awb clean register CUST-XXXX|tcp-xxxx`
+
+Type the written forms of a customer once, on this laptop only.
+- `CUST-XXXX|tcp-xxxx`
+
+### `awb clean init`
+
+The folders of the laptop.
+
+### `awb clean shell`
+
+The PATH line of ~/.local/bin and the source line of ~/.config/winrelay.sh: a marked block in ~/.bashrc and, when ~/.oh-my-zsh exists, the file awb.zsh of its custom folder; ~/.zshrc is never touched. Also the start of awb clean update --boot at the first shell after a boot (a second block, awb-update.zsh), in the background with a timeout of 60 s.
+
+### `awb clean apt-hook [--check]`
+
+The one sudo command that makes sudo apt update also run awb clean update as your user (/etc/apt/apt.conf.d/99awb-clean); it never fails apt. This command itself writes nothing.
+- `--check`: say whether the hook is installed as printed
+
+### `awb clean doctor`
+
+The proxy settings and whether the object storage and github.com can be reached through them, with the fix when not, and how many commits this install is behind the public main.
+
+### `awb clean fetch [tcp-xxxx] [--to DIR] [--save] [--again NAME]`
+
+The finished files of out/ of a project from the bucket into a folder of this laptop, with the key of AWB_OBS_AK and AWB_OBS_SK; in/ is never touched.
+- `[tcp-xxxx]`: the project (default: the work folder of the current directory, else awb clean use)
+- `--to DIR`: the folder (default: the one saved with --save)
+- `--save`: keep --to as the default folder
+- `--again NAME`: fetch the file NAME of out/ again although it was fetched; a local file of that name stays and the new one gets a (2) name (repeatable)
+
+### `awb clean report [--dir DIR] [--save]`
+
+The codes file of the report workbook (reports/projects.csv of the bucket) and the KPI file (reports/projects-kpi.csv) into the report folder, with the key of AWB_OBS_AK and AWB_OBS_SK; the sha256 of each sidecar is checked, the file before is kept as projects.previous.csv and projects-kpi.previous.csv. It never uploads.
+- `--dir DIR`: the report folder (default: the one saved with --save), for example "C:\Users\<you>\awb-report"
+- `--save`: keep --dir as the report folder
+
+### `awb clean inventory ROOT... [--project tcp-xxxx] [--label LABEL] [--put] [--include-onedrive]`
+
+The files under the folders you name, without their content: the full list with the real paths stays in the vault folder of this laptop, the coded copy (paths coded or [withheld], suffix, size, mtime, sha256, md5) is for the move plan.
+- `ROOT...`: the folders to list, Windows paths accepted
+- `--project tcp-xxxx`: the project of every file listed (default none: the plan assigns by hash)
+- `--label LABEL`: one word for the file name of the coded copy, checked like a path
+- `--put`: send the coded copy to reports/inventory/ of the bucket awb with the key of AWB_OBS_AK and AWB_OBS_SK
+- `--include-onedrive`: take a root under OneDrive (hashing downloads its cloud-only files)
+
+### `awb clean use [tcp-xxxx] [--month YYYY-MM]`
+
+Name the project once: it becomes the current project of this laptop and its work folder ~/work/tcp-xxxx is made (with a layout root clean/ of <root>/YYYY-MM/tcp-xxxx/ next to private/ and out/); without a code it prints the current one.
+- `[tcp-xxxx]`
+- `--month YYYY-MM`: the month of a project that has no folder under the layout root yet (default: that of its bucket folder, else this month)
+
+### `awb clean layout [ROOT] [--save]`
+
+Set the layout root once: every project then lives in <root>/YYYY-MM/tcp-xxxx/ with private/, clean/, out/ and _archive/; without ROOT it prints the one set.
+- `[ROOT]`: the folder, for example "D:\Work"
+- `--save`: replace a layout root set before
+
+### `awb clean put [--project tcp-xxxx]`
+
+Send the clean copies of the last run of the project (the ones its report lists) into <YYYY-MM>/tcp-xxxx/in/ of the bucket, without cleaning again; the key of AWB_OBS_AK and AWB_OBS_SK.
+- `--project tcp-xxxx`: the project (default: the work folder of the current directory, else awb clean use)
+
+### `awb clean teach ACTION [WORD] [--kind KIND]`
+
+Local corrections of this laptop in ~/awb-laptop/vault/teach.tsv (600), read by every later run: keep WORD (a word the wipe replaced that must stay), wipe WORD [--kind] (a name that got through), list (counts per kind). Nothing of it is ever sent.
+- `ACTION`: (one of keep, wipe, list)
+- `[WORD]`: the word or the phrase as it stood
+- `--kind KIND`: the kind of a wipe word (default person)
+
+### `awb clean measure [--llm URL] [--only MODULE]`
+
+The wipe pack (invented cases only) through awb clean with the rules alone and, with --llm, with the pass of the local model: leaks and losses per case module for both.
+- `--llm URL`: also with the local model (default http://localhost:4891/v1/chat/completions, else AWB_CLEAN_LLM_URL); loopback only
+- `--only MODULE`: these case modules only (transcripts, meetings ...)
+
+### `awb clean serve [--port PORT]`
+
+The same flow as a local page on 127.0.0.1: open the URL it prints (with its token) in the Windows browser; Ctrl-C ends it.
+- `--port PORT`: the port (default 8765)
+
+### `awb clean update [--boot] [--quiet]`
+
+The lists of public terms (and the clone) from the public repository, ff-only: local changes are never touched.
+- `--boot`: the start after a boot: once per boot (boot id against ~/awb-laptop/boot-update.id), the result printed once by the next command
+- `--quiet`: the apt hook: no output, exit 0, the result printed once by the next command and in ~/awb-laptop/update.log
 
 ### `awb import [CODE] [FILE...] [--customer CUST-XXXX|new] [--review] [--trusted] [--auto] [--redo STAMP|N] [--redo-list] [--paste] [--kind KIND]`
 
@@ -1885,6 +2024,16 @@ the refresh: mirrors, prices, expired knowledge, projects, defaults, dataset; ap
 - `--max-state-age MAX_STATE_AGE`
 - `--budget BUDGET`
 
+### `awb refresh apply RESULTS [--plants PLANTS]`
+
+Record the results of a re-check.
+- `RESULTS`
+- `--plants PLANTS`: planted false facts and their batches (JSON)
+
+### `awb refresh weekly`
+
+the weekly refresh of the mirrors, run by its timer; the owner's, takes no arguments
+
 ### `awb dataset build [--out OUT] [--date DATE] [--force] [--no-live] [--price-sample PRICE_SAMPLE]`
 
 the folder tcp-facts-<date>/ and its zip
@@ -2128,45 +2277,127 @@ raise, check, write the evidence and always tear down; awb lab run start|keep|en
 - `--param K=V`
 
 ### `awb lab run start --tenant TENANT [--note NOTE] [--project PROJECT]`
+
+open a lab run of this folder's project on a lab tenant, only on his word
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--note NOTE`: a short note of what the run tests
 - `--project PROJECT`: default: the code of this folder's project
 
 ### `awb lab run keep ITEM --reason REASON [--tenant TENANT] [--project PROJECT]`
+
+keep one recorded create of the open run past its end (a change to a stand the project holds); its row goes into RESOURCES.md as live
 - `ITEM`: the number of the recorded create (awb lab run status) or its id
 - `--reason REASON`: why it stays, one line
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
 
 ### `awb lab run end [--keep NAME[,NAME...]] [--tenant TENANT] [--project PROJECT]`
+
+delete what the run made, newest first, report created, removed and failed, close the run
 - `--keep NAME[,NAME...]`: OBS bucket names of the run that stay (the kept list of the project); any other kind is refused before a delete
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
 
 ### `awb lab run status [--project PROJECT]`
+
+the open runs of this project and their leftovers
 - `--project PROJECT`: default: the code of this folder's project
 
 ### `awb lab kept drop NAME [--project PROJECT]`
+
+delete a bucket kept past the end of a lab run (awb lab run end --keep NAME): every object in it first, also those the run did not record, then the bucket, then a read that must answer 404; the row leaves the kept list, which holds awb close. Exit 0 gone, 2 refused, 4 still there (the same command tries again)
 - `NAME`: the name of the kept bucket (awb lab run status lists them)
 - `--project PROJECT`: default: the code of this folder's project
 
 ### `awb lab obs put FILE obs://BUCKET/KEY [--kit] [--tenant TENANT]`
+
+put a file of the session into a bucket of this project, a job of the key service
 - `FILE`
 - `obs://BUCKET/KEY`
 - `--kit`: the kit bucket of a customer tenant (awb tenant kit, the owner's): objects under kit/ or reports/, no lab run needed, nothing deletes them
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (default: the one open run)
 
 ### `awb lab obs get obs://BUCKET/KEY FILE [--kit] [--tenant TENANT]`
+
+get an object into the project folder or the session scratch folder, a job of the key service
 - `obs://BUCKET/KEY`
 - `FILE`
 - `--kit`: the kit bucket of a customer tenant (awb tenant kit, the owner's): objects under kit/ or reports/, no lab run needed, nothing deletes them
 - `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (default: the one open run)
 
 ### `awb lab obs status [JOB]`
+
+bytes done, total, rate and state of this project's lab obs jobs
 - `[JOB]`
 
 ### `awb lab obs abort JOB`
+
+stop a job; a put also aborts its multipart upload
 - `JOB`
+
+### `awb lab obs link BUCKET KEY [--minutes MINUTES] [--owner-word TEXT] [--tenant TENANT]`
+
+a time-limited GET link to one object of a bucket the open lab run made, signed by the key service (never a public ACL); printed once, never logged
+- `BUCKET`
+- `KEY`
+- `--minutes MINUTES`: how long the link works: 1 to 720 (default 60)
+- `--owner-word TEXT`: the owner's words that allow a link to a binary or large object the service cannot read (an installer); quote him exactly
+- `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (default: the one open run)
+
+### `awb lab obs fetch URL FILE [--sha256 SHA256] [--sha1 SHA1] [--tenant TENANT]`
+
+download a vendor's appliance image (a host of awb lab obs hosts) into the project folder or the session scratch folder, a job of the key service
+- `URL`
+- `FILE`
+- `--sha256 SHA256`: the SHA-256 the vendor publishes
+- `--sha1 SHA1`: the SHA-1 the vendor publishes
+- `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (default: the one open run)
+
+### `awb lab obs hosts`
+
+the vendor download hosts of a fetch and the portal hosts it refuses
+
+### `awb lab migrate-veeam plan --vm VM --backup BUCKET/PREFIX --password SECRET --flavor FLAVOR [--boot BOOT]`
+
+the steps of one VM with its parameters; no call is made
+- `--vm VM`
+- `--backup BUCKET/PREFIX`
+- `--password SECRET`
+- `--flavor FLAVOR`
+- `--boot BOOT`
+
+### `awb lab migrate-veeam check [--tenant TENANT] [--project PROJECT] [--vpc VPC] [--subnet SUBNET]`
+
+step 1: the isolated network of the tenant, reads only
+- `--tenant TENANT`: default: the tenant: line of this folder's SCOPE.md
+- `--project PROJECT`: default: the code of this folder's project
+- `--vpc VPC`
+- `--subnet SUBNET`
+
+### `awb lab migrate-veeam run --vm VM --backup BUCKET/PREFIX --password SECRET --flavor FLAVOR [--boot BOOT] --kit BUCKET --helper-script FILE --helper-image ID [--target-image ID] [--analysis-only] [--helper-flavor HELPER_FLAVOR] [--az AZ] [--tenant TENANT] [--project PROJECT] [--vpc VPC] [--subnet SUBNET] [--phase1-minutes PHASE1_MINUTES] [--phase2-minutes PHASE2_MINUTES] [--no-boot-trim] [--egress-owner-word TEXT] [--egress-minutes EGRESS_MINUTES]`
+
+steps 1 to 14 of one VM in one lab run on a customer tenant in write mode
+- `--vm VM`
+- `--backup BUCKET/PREFIX`
+- `--password SECRET`
+- `--flavor FLAVOR`
+- `--boot BOOT`
+- `--kit BUCKET`: the kit bucket of the tenant (its token or name)
+- `--helper-script FILE`: the helper script (docs/tenants.md)
+- `--helper-image ID`: a public Ubuntu image
+- `--target-image ID`: a public Windows image of the boot mode
+- `--analysis-only`: stop after the analysis report of phase 1
+- `--helper-flavor HELPER_FLAVOR`
+- `--az AZ`
+- `--tenant TENANT`: default: the tenant: line of this folder's SCOPE.md
+- `--project PROJECT`: default: the code of this folder's project
+- `--vpc VPC`
+- `--subnet SUBNET`
+- `--phase1-minutes PHASE1_MINUTES`
+- `--phase2-minutes PHASE2_MINUTES`
+- `--no-boot-trim`: send the helper script alone, without BOOT_TRIM
+- `--egress-owner-word TEXT`: the owner's words that open TCP 80, 443 and UDP 123 to 0.0.0.0/0 for the helper's boot commands in this run only (a package the image lacks); quote him exactly
+- `--egress-minutes EGRESS_MINUTES`: the egress window, 1 to 60 minutes
 
 ### `awb cost billed [--tenant TENANT] [--month MONTH] [--project PROJECT] [--resource RESOURCE] [--date DATE] [--from START] [--to END] [--json] [--hourly]`
 
@@ -2700,7 +2931,7 @@ register a lab machine (owner side, his own terminal)
 
 ### `awb winlab open NAME [--minutes MINUTES] [--until HH:MM] --project PROJECT`
 
-a window in which one project may use the machine; it ends by itself; for the project that holds the open window it extends that window (owner side, his own terminal)
+a window in which one project may use the machine; it ends by itself; for the project that holds the open window it extends that window (owner side: his terminal or the desk on his word, never the work user)
 - `NAME`
 - `--minutes MINUTES`: 1 to 1440 from now
 - `--until HH:MM`: the end in German time (Europe/Berlin), today or tomorrow when it has passed (at most 1440 minutes from now); the answer names the end with its zone
@@ -2708,13 +2939,13 @@ a window in which one project may use the machine; it ends by itself; for the pr
 
 ### `awb winlab extend NAME --minutes MINUTES`
 
-give the open window of a machine the end N minutes from now, never an earlier one (owner side, his own terminal)
+give the open window of a machine the end N minutes from now, never an earlier one (owner side: his terminal or the desk on his word)
 - `NAME`
 - `--minutes MINUTES`: 1 to 1440 from now, as open
 
 ### `awb winlab close NAME`
 
-end the window of a machine now (owner side, his own terminal)
+end the window of a machine now (owner side: his terminal or the desk on his word)
 - `NAME`
 
 ### `awb winlab remove NAME [--script-only]`

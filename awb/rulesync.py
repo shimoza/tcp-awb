@@ -40,8 +40,8 @@ from pathlib import Path
 from awb import config, devnote, safefile
 from awb.projects import (FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, KB_FIRST, LAB_LOGS,
                           LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LEVEL_2, LEVEL_2_RUN,
-                          OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, PROJECT_LINE, PUT_KEY_RULE, REVIEW_L1, SCRUB_REPORT_RULE,
-                          START_RULE)
+                          OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, PROJECT_LINE, PUT_KEY_RULE, REVIEW_L1, REVIEW_L1_OLD,
+                          SCRUB_REPORT_RULE, START_RULE)
 
 CLAUDE_FIXES = (
     # T6 (2026-10-27): the FX line named /opt/tcp-awb/workflows, a path no release creates
@@ -89,6 +89,9 @@ CLAUDE_FIXES = (
 CLAUDE_FIXES += tuple((old + " " + SCRUB_REPORT_RULE, new + " " + SCRUB_REPORT_RULE) for old, new in CLAUDE_FIXES
                       if old.startswith("- Files from him come through the bucket inboxes"))
 """The inbox fixes hold for a line that already ends with the scrub report rule (his rule of 2026-11-27)."""
+CLAUDE_FIXES += ((devnote.FILE_RULE_OLD, devnote.FILE_RULE), (REVIEW_L1_OLD, REVIEW_L1))
+"""Docs class (2026-12-02): the file line named out/ of the owner bucket for a put file and level 1 named the
+workflows by a relative path the tool guard refuses."""
 CLAUDE_ADD = (
     ("- Proof goes to evidence/, results to deliverables/, review records to reviews/.",
      "- Files for him leave with `awb xchg put FILE` (the lab bucket, from-session/<date>/).",

@@ -42,6 +42,22 @@ this list is complete and cannot fall behind the code.
 """
 
 
+# The commands whose main picks a second parser from its first argument before any parse (awb clean update, awb
+# report --period, awb lab obs link): without them here the reference left them out (C-35 of 2026-11-28).
+CLEAN_SUBCOMMANDS = ("register", "init", "shell", "apt-hook", "doctor", "fetch", "report", "inventory", "use",
+                     "layout", "put", "teach", "measure", "serve", "update")
+
+
+# The words of a command that reads its own arguments past its first word: no parser to take the text from, and the
+# command is never run to find one (a word after allow is the word it releases).
+OWN_ARGS_TEXT = {
+    "check learn": "the learning of the name check, run each night by awb-check-learn.timer; the owner's",
+    "check allow": "awb check allow WORD puts a word on the allow list of the name check, awb check allow --list "
+                   "shows the list; the owner's, in his own shell",
+    "refresh weekly": "the weekly refresh of the mirrors, run by its timer; the owner's, takes no arguments",
+}
+
+
 class _Got(Exception):
     def __init__(self, parser):
         self.parser = parser
@@ -79,12 +95,28 @@ def _parsers() -> list[tuple[str, str, argparse.ArgumentParser]]:
     for name in cli.DELEGATED:
         extras = {"kb": [[], ["recheck-run"], ["recheck-watch"], ["pattern"]],
                   "lab": [[], ["run", "start"], ["run", "keep"], ["run", "end"], ["run", "status"], ["kept", "drop"],
-                          ["obs", "put"], ["obs", "get"], ["obs", "status"], ["obs", "abort"]]}
+                          ["obs", "put"], ["obs", "get"], ["obs", "status"], ["obs", "abort"], ["obs", "link"],
+                          ["obs", "fetch"], ["obs", "hosts"], ["migrate-veeam"]],
+                  "calc": [[], ["list"]],
+                  "clean": [[]] + [[c] for c in CLEAN_SUBCOMMANDS],
+                  "report": [[], ["--period"], ["--codes"]],
+                  "write": [[], ["translate"]],
+                  "refresh": [[], ["apply"], ["weekly"]],
+                  "check": [[], ["learn"], ["allow"]]}
+        # never run with --help: `awb check allow --help` would put the word --help on the allow list
+        never_run = {("check", "learn"), ("check", "allow"), ("refresh", "weekly")}
         for extra in extras.get(name, [[]]):
-            parser = _harvest(name, extra)
+            parser = None if (name, *extra) in never_run else _harvest(name, extra)
             if parser is None:  # a command that reads its own arguments: the line of the root help only
-                parser = argparse.ArgumentParser(prog="awb " + name, description=cli.DELEGATED[name][1], add_help=False)
-            found.append((" ".join([name] + extra), cli.DELEGATED[name][1] if not extra else "", parser))
+                parser = argparse.ArgumentParser(prog=" ".join(["awb", name] + extra),
+                                                 description=cli.DELEGATED[name][1] if not extra else
+                                                 OWN_ARGS_TEXT.get(" ".join([name] + extra), ""),
+                                                 add_help=False)
+            text = cli.DELEGATED[name][1] if not extra else _clean(parser.description)
+            path = " ".join([name] + extra)
+            if extra and parser.prog.startswith("awb %s" % name):  # awb report --period has the prog awb report
+                path = parser.prog[len("awb "):]
+            found.append((path, text, parser))
     return found
 
 

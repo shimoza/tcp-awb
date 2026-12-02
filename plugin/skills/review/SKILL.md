@@ -16,7 +16,8 @@ waits for it and never asks for a record.
    (a total, a sum, a saving, 20 x 8) needs its calculation: run `awb calc` and give `calc:K-N` as evidence.
 3. Run the level-0 checks: `awb review l0 deliverables/FILE` (style, names, budget, claims with evidence) and
    `awb write check deliverables/FILE`.
-4. For tier 3, read the text through each lens (the source platform, the target platform, the partner who sells
-   and supports it and a fidelity pass for invented facts, contradictions and a misread question). Apply the
+4. For tier 3, run the lenses (the source platform, the target platform, the partner who sells and supports it and
+   a fidelity pass for invented facts, contradictions and a misread question): Workflow with scriptPath
+   `/opt/tcp-awb/src/workflows/review.js`, then `/opt/tcp-awb/src/workflows/request-check.js`. Apply the
    findings by rewriting the answer from the original question, never by patching it.
 5. Record the result: `awb review pass deliverables/FILE`. `awb review status` shows every deliverable's state.

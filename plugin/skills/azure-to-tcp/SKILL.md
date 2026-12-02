@@ -12,8 +12,8 @@ worker.
 
 ## Before the first phase
 
-1. Work inside a Workbench project (`awb spawn`). The customer's inventory reaches `input/` only through
-   `awb intake`, as a sanitised copy with codes instead of names.
+1. Work inside this Workbench project. The customer's inventory reaches `input/` only through his `awb import CODE`
+   and `awb inbox take --outbox`, as a sanitised copy with codes instead of names.
 2. `awb migrate init --from azure`.
 
 ## The loop
