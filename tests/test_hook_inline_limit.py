@@ -8,6 +8,7 @@ note. `hooks._emit` now prints at most INLINE_LIMIT bytes: the essential lines f
 """
 from __future__ import annotations
 
+import uuid
 import json
 import subprocess
 
@@ -16,7 +17,7 @@ import pytest
 from awb import devnote, hooks, toolguard
 from tests.test_hooks import CODE, context_of, missing_module, project, run_hook  # noqa: F401
 
-SID = "3f0c9d52-6a1b-4c7e-9d2a-5b8e7f4a1c63"
+SID = str(uuid.UUID(int=0x3f0c9d52))
 STATUS = "Status: the cutover plan waits on the network team, " + "the import of the second image runs " * 6
 NEXT = "Next: the boot test of the appliance in the lab tenant"
 ACCESS = ["%s test-1%04d/admin/password unknown store-age" % (CODE, n) for n in range(34)]

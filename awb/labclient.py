@@ -67,6 +67,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from awb import refusal_lines as _refusal_lines
 from awb import safefile, tenantname
 
 EXIT_OK, EXIT_REFUSED, EXIT_LEFT = 0, 2, 4
@@ -177,16 +178,7 @@ def _service_error(answer: dict) -> str:
     return GENERIC_LINE
 
 
-BARE_REASONS = {
-    "rate": "refused: too many calls of this project (or user) reached the key service within a minute (its rate "
-            "limit): wait a minute and send the call again, spaced out",
-    "refused": "refused: this call is the owner's or the console's, not a session's: ask the owner to run it",
-    "locked": "refused: the key service is locked: the owner runs awb keys unlock",
-    "busy": "refused: the key service is busy with a reload: send the call again in a few seconds",
-    "failed": "refused: the key service could not finish the step: send it again, then tell development (awb dev ask)",
-    "unknown operation": "refused: the key service knows no such operation: the client is older or newer than the "
-                         "service, tell development (awb dev ask)",
-}
+BARE_REASONS = _refusal_lines.BARE_REASONS
 """The one-word answers of the call socket of the key service with the line a session reads in their place: why and
 what to do. The service answers the word alone (its clients compare it); this client and `awb cloud call` print the
 line."""

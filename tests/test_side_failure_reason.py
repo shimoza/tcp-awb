@@ -1,3 +1,4 @@
+import uuid
 """Ask 2026-11-25-tcp-s2z5-1: a failed side session shows why in awb side status: the client writes its error into
 the JSON answer, not to standard error."""
 import json
@@ -36,7 +37,7 @@ def test_a_stopped_session_reads_stopped_and_names_who_stopped_it(proj, monkeypa
     one should read stopped", and -12: the stop came from another session). The state is stopped, never failed; a
     stop of awb side stop names its time and whether this session or another one ran it; a TERM or KILL exit with
     no stop record is a signal from outside."""
-    mine, other = "3f0c9d52-6a1b-4c7e-9d2a-5b8e7f4a1c63", "9b1d2e3f-0a4c-4d5e-8f60-718293a4b5c6"
+    mine, other = str(uuid.UUID(int=0x3f0c9d52)), str(uuid.UUID(int=0x9b1d2e3f))
     p = _record(proj)
     p["exit"].write_text("143\n")
     lines = side.status_lines(proj)

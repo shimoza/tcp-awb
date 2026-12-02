@@ -102,7 +102,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from awb import codes, config, obs
-from awb import labclient as _labclient
+from awb import refusal_lines as _refusal_lines
 from awb.tcp import bucketgrant, projecttags, readonly
 
 CALL_SOCKET_ENV = "AWB_KEYS_SOCKET"
@@ -523,7 +523,7 @@ def refusal_line(text: str) -> str:
     return line if len(line) <= 300 else line[:297].rsplit(" ", 1)[0] + " ..."
 
 
-BARE_REASONS = _labclient.BARE_REASONS
+BARE_REASONS = _refusal_lines.BARE_REASONS
 """The one-word answers of the call socket (rate, refused, busy, failed, unknown operation) and the line a session
 reads in their place. The answer keeps the word alone, because clients and tests compare it; the lab client and
 `awb cloud call` print the line (awb/labclient.py holds the table, it is core code)."""

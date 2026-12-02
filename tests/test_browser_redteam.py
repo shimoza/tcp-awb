@@ -118,8 +118,8 @@ def test_a_code_split_over_two_inputs_of_one_batch_is_refused(world):
     one = {"name": "computer", "input": {"action": "type", "text": "CUST-", "tabId": 1}}
     two = {"name": "computer", "input": {"action": "type", "text": "Q7M4", "tabId": 1}}
     assert call(world, C + "browser_batch", {"actions": [one, two]}) == browserguard.PROJECT_TEXT
-    a = {"name": "form_input", "input": {"ref": "r1", "value": "Zyxwo Logis", "tabId": 1}}
-    b = {"name": "form_input", "input": {"ref": "r2", "value": "tik GmbH", "tabId": 1}}
+    a = {"name": "form_input", "input": {"ref": "r1", "value": fixtures.CUSTOMER_FORMS[0][:11], "tabId": 1}}
+    b = {"name": "form_input", "input": {"ref": "r2", "value": fixtures.CUSTOMER_FORMS[0][11:], "tabId": 1}}
     assert call(world, C + "browser_batch", {"actions": [a, b]}) == browserguard.PROJECT_TEXT
 
 

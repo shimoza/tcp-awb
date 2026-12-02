@@ -1,3 +1,4 @@
+import uuid
 """`awb side open NAME` (tcp-bytg 2026-11-30-10): the owner wants to talk to a side session himself.
 
 A headless side session takes no message. When it has ended (done, stopped or failed) its worktree, its branch and
@@ -11,7 +12,7 @@ import pytest
 from awb import side
 from tests.test_side import _record, proj  # noqa: F401 - the fixture
 
-SID = "5d2c8a10-7e3f-4b6a-9c1d-0e2f4a6b8c7d"
+SID = str(uuid.UUID(int=0x5d2c8a10))
 
 
 @pytest.fixture(autouse=True)
