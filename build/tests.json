@@ -10784,7 +10784,7 @@
    "id": "pd23-14",
    "phase": "pd23",
    "name": "spawn writes client settings with the hooks (tool guard takes the Workflow tool, PreCompact runs compact) and the installed workflows folder in additionalDirectories (B-118; the Q-0006 test replaced)",
-   "run": ".venv/bin/pytest tests/test_projects.py::test_spawn_writes_client_settings_with_the_hooks_and_the_installed_workflows_folder",
+   "run": ".venv/bin/pytest tests/test_projects.py::test_spawn_writes_client_settings_whose_guard_also_takes_every_connector_tool",
    "status": "passing"
   },
   {

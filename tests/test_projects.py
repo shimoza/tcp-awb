@@ -596,12 +596,12 @@ def _settings(pr) -> dict:
     return json.loads((Path(pr.path) / ".claude" / "settings.json").read_text(encoding="utf-8"))
 
 
-def test_spawn_writes_client_settings_with_the_hooks_and_the_installed_workflows_folder(home, register_path):
-    """Replaces test_spawn_writes_client_settings_whose_tool_guard_takes_the_workflow_tool_and_compact (B-118, ask
-    2026-11-27-tcp-bj3o-3): the settings of a new project carry permissions.additionalDirectories with the installed
-    workflows folder as well, since the Workflow tool takes a scriptPath only in a folder the session can read. Kept
-    from the replaced test: PreCompact runs `compact` (Q-0006) and the place guard (pre-tool) takes every file tool,
-    both shell tools and the Workflow tool."""
+def test_spawn_writes_client_settings_whose_guard_also_takes_every_connector_tool(home, register_path):
+    """Replaces test_spawn_writes_client_settings_with_the_hooks_and_the_installed_workflows_folder (Claude in
+    Chrome for project sessions, 2026-12-02): the place guard (pre-tool) takes every connector tool (mcp__.*) too, so
+    it refuses every connector but Claude in Chrome. Kept from the replaced test: the installed workflows folder in
+    permissions.additionalDirectories (B-118), PreCompact runs `compact` (Q-0006) and the place guard takes every
+    file tool, both shell tools and the Workflow tool."""
     pr = _spawn(home, register_path)
     settings = _settings(pr)
     assert set(settings) == {"hooks", "permissions"}
@@ -613,7 +613,7 @@ def test_spawn_writes_client_settings_with_the_hooks_and_the_installed_workflows
     assert got == {
         "UserPromptSubmit": [(None, "command", "prompt")],
         "PreToolUse": [(write, "command", "pre-write"),
-                       ("Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash|Monitor|Workflow", "command",
+                       ("Read|Edit|MultiEdit|NotebookEdit|Write|Glob|Grep|Bash|Monitor|Workflow|mcp__.*", "command",
                         "pre-tool")],
         "PostToolUse": [(write, "command", "post-write")],
         "Stop": [(None, "command", "stop")],
