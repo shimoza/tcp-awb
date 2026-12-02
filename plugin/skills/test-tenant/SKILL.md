@@ -40,6 +40,15 @@ only on his word ('прогони', 'run'):
 - Exit 4 means a resource is left live: tell the owner in one line, its row in RESOURCES.md says what to delete.
 - A step marked "to confirm live" was not proven by a live call before: say in the evidence which ones held.
 
+## A lab run that backs an answer
+
+The owner's rule of 2026-12-02: the resources of a lab run that backs a customer answer stay until he has checked
+the answer (mail or deliverable) and says so. No teardown right after the test. Link the open run to the answer with
+`awb lab run answer deliverables/FILE`; a file under `deliverables/` or `reviews/` that cites the run id links it too.
+`awb lab run end` refuses while the answer is not checked; after his check end it with
+`awb lab run end --owner-word "his words"`. The key service's cost guard still ends a run that holds the tenant key,
+and after 15 days the hold lapses and the run is ended as any other.
+
 ## Tags
 
 Every resource you create for a project carries two tags: `awb-project` with the project code (tcp-xxxx) and

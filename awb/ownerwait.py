@@ -745,11 +745,15 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
         kinds = ", ".join(sorted({str(c.get("label") or "resource") for c in left})) or "nothing"
         if run["why"] == "open":
             text = "lab run on %s open %d h, %d left: %s" % (run["tenant"], run.get("hours", 2), len(left), kinds)
+            if run.get("held"):
+                # the owner's rule of 2026-12-02: it waits for his check of the answer, not for the session
+                text = "lab run on %s kept for an answer %d h, %d left: check the answer, then tell the session " \
+                       "to end it" % (run["tenant"], run.get("hours", 2), len(left))
         else:
             failed = sum(1 for c in left if c.get("state") in ("failed", "unrecorded"))
             text = "lab run on %s ended with %d failed delete%s: %s" % (run["tenant"], failed,
                                                                        "" if failed == 1 else "s", kinds)
-        used = (run["why"] == "open" and run.get("last_ts") is not None
+        used = (run["why"] == "open" and not run.get("held") and run.get("last_ts") is not None
                 and clock - float(run["last_ts"]) < RUN_USED_HOURS * 3600)
         out.append(Item(str(run.get("project") or "?"), _short(text), WHERE_SESSION,
                         "awb lab run end --tenant %s" % run["tenant"], source=text, quiet=used))

@@ -236,7 +236,8 @@ def validate_extras(status: dict) -> None:
     if not isinstance(runs, list) or len(runs) > LIST_MAX:
         bad("lab_runs")
     for row in runs:
-        if (not isinstance(row, dict) or set(row) != LAB_RUN_KEYS or not is_str(PROJECT_CODE_RE, row["project"])
+        if (not isinstance(row, dict) or set(row) - {"for_answer"} != LAB_RUN_KEYS
+                or row.get("for_answer", True) is not True or not is_str(PROJECT_CODE_RE, row["project"])
                 or not is_str(LAB_RUN_RE, row["id"]) or not is_str(TENANT_RE, row["tenant"])
                 or not is_str(TIME_RE, row["started"])
                 or not (row["last_call"] is None or is_str(TIME_RE, row["last_call"]))

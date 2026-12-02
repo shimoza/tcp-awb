@@ -231,7 +231,8 @@ function showGrants(s){
     runs.forEach(function(r){
       var tr=document.createElement("tr");cell(tr,r.project,"mono");cell(tr,r.id,"mono");cell(tr,r.tenant,"mono");
       cell(tr,when(r.started)+" ("+age(r.started)+")");cell(tr,r.last_call?when(r.last_call)+" ("+age(r.last_call)+")":"-");
-      cell(tr,r.calls);cell(tr,r.live_creates,r.live_creates?"warn":"");cell(tr,r.kept);body.appendChild(tr);
+      cell(tr,r.calls);cell(tr,r.live_creates,r.live_creates?"warn":"");
+      cell(tr,r.for_answer===true?r.kept+", run kept for an answer: its end waits until you checked the answer":r.kept,r.for_answer===true?"warn":"");body.appendChild(tr);
     });
   }catch(e){empty(el("grants"),6,"Grants unavailable.");empty(el("labruns"),8,"Not available.");}
 }

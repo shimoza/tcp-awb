@@ -21,6 +21,14 @@ OLD_AFTER = 2 * 3600
 KEPT_DAYS = 7
 """Days a kept create of a run (task LK) shows in `awb owner status` after it was kept."""
 RUN_RE = re.compile(r"^run-\d{8}-\d{6}-[a-z0-9]{4}$")
+ANSWER_HOLD_DAYS = 15
+"""The owner's rule of 2026-12-02 (ask 2026-12-02-tcp-j5sy-2): an open run that backs a customer answer keeps its
+resources until he checked the answer and says so. The hold ends after these days (the 15-day stop limit of RDS):
+the run is then reported and ended as any other."""
+ANSWER_FOLDERS = ("deliverables", "reviews")
+ANSWER_FILES_MAX = 400
+ANSWER_FILE_BYTES = 2 * 1024 * 1024
+ANSWER_MAX = 10
 
 
 def runs_dir(p) -> Path:
@@ -68,6 +76,42 @@ def open_run(p, project: str, tenant: str) -> dict | None:
 
 def leftovers(run: dict) -> list[dict]:
     return [c for c in run.get("created", []) if c.get("state") in ("live", "failed", "left", "unrecorded")]
+
+
+def answer_files(folder, run_id: str) -> list[str]:
+    """The files under deliverables/ and reviews/ of the project folder that cite the run id (a claim's evidence
+    notes/lab-runs/<run>.log, a line of a deliverable): the link of a run to the answer it backs. Relative paths,
+    at most ANSWER_MAX; links, large and unreadable files are skipped; [] when the folder cannot be read."""
+    if not isinstance(run_id, str) or not RUN_RE.match(run_id):
+        return []
+    needle = run_id.encode()
+    out: list[str] = []
+    seen = 0
+    root = Path(folder)
+    for top in ANSWER_FOLDERS:
+        for base, dirs, files in os.walk(root / top):
+            dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+            for name in sorted(files):
+                seen += 1
+                if seen > ANSWER_FILES_MAX or len(out) >= ANSWER_MAX:
+                    return out
+                path = Path(base) / name
+                try:
+                    if path.is_symlink() or path.stat().st_size > ANSWER_FILE_BYTES:
+                        continue
+                    if needle in path.read_bytes():
+                        out.append(path.relative_to(root).as_posix())
+                except (OSError, ValueError):
+                    continue
+    return out
+
+
+def held_for_answer(run: dict, now: float | None = None) -> bool:
+    """True while an open run backs an answer the owner has not checked: it names an answer (`awb lab run answer`
+    or a cited file), carries no owner's word of the check and is younger than ANSWER_HOLD_DAYS days."""
+    now = time.time() if now is None else now
+    return (run.get("state") == "open" and bool(run.get("answers")) and not run.get("answer_checked")
+            and now - float(run.get("started_ts") or now) < ANSWER_HOLD_DAYS * 86400)
 
 
 def kept_dir(p) -> Path:
@@ -128,7 +172,7 @@ def attention(p, now: float | None = None) -> list[dict]:
             except OSError:
                 last = None
             out.append(dict(run, why="open", hours=int((now - float(run["started_ts"])) // 3600), left=left,
-                            last_ts=last))
+                            last_ts=last, held=held_for_answer(run, now)))
         elif run.get("state") == "ended" and any(c.get("state") in ("failed", "unrecorded") for c in left):
             out.append(dict(run, why="failed", left=left))
     return out

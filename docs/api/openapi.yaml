@@ -5923,6 +5923,9 @@ components:
         kept:
           type: integer
           description: The kept buckets of the project.
+        for_answer:
+          type: boolean
+          description: "Present and true only while the run backs a customer answer the owner has not checked: awb lab run end waits for his word (--owner-word)."
       required:
         - id
         - tenant
@@ -8200,6 +8203,9 @@ components:
         kept:
           type: integer
           description: The kept buckets of the project.
+        for_answer:
+          type: boolean
+          description: "Present and true only while the run backs a customer answer the owner has not checked: awb lab run end waits for his word (--owner-word)."
       required:
         - project
         - id

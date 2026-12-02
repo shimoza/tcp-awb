@@ -729,7 +729,10 @@ def _schemas() -> dict:
             "calls": integer("The calls of the run so far."),
             "live_creates": integer("What an end of the run would still delete."),
             "kept": integer("The kept buckets of the project."),
-        }, description="The open lab run of a project: codes, counts and times only."),
+            "for_answer": boolean("Present and true only while the run backs a customer answer the owner has not "
+                                  "checked: awb lab run end waits for his word (--owner-word)."),
+        }, required=["id", "tenant", "started", "last_call", "calls", "live_creates", "kept"],
+           description="The open lab run of a project: codes, counts and times only."),
         "ProjectHolds": obj({
             "bucket_grants": array(obj({"tenant": string(), "bucket": string()}),
                                    "The bucket grants of the owner the project holds, at most 20. awb close "
@@ -1272,7 +1275,10 @@ def _schemas() -> dict:
             "calls": integer("The calls of the run so far."),
             "live_creates": integer("What an end of the run would still delete."),
             "kept": integer("The kept buckets of the project."),
-        }, description="An open lab run (console gap 9): codes, counts and times only."),
+            "for_answer": boolean("Present and true only while the run backs a customer answer the owner has not "
+                                  "checked: awb lab run end waits for his word (--owner-word)."),
+        }, required=["project", "id", "tenant", "started", "last_call", "calls", "live_creates", "kept"],
+           description="An open lab run (console gap 9): codes, counts and times only."),
         "OwnerCareerFeed": obj({
             "date": string("The day of the newest cv-evidence-DATE.md of <shared>/career-feed/; null when there is "
                            "none.", nullable=True),

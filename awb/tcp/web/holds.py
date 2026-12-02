@@ -49,7 +49,8 @@ def hold_ok(h) -> bool:
                     and _full(_BUCKET_RE, g["bucket"]) for g in h["bucket_grants"])
             and isinstance(h["kept_buckets"], list) and len(h["kept_buckets"]) <= NAMES_MAX
             and all(_full(_BUCKET_RE, n) for n in h["kept_buckets"])
-            and (run is None or (isinstance(run, dict) and set(run) == RUN_KEYS
+            and (run is None or (isinstance(run, dict) and set(run) - {"for_answer"} == RUN_KEYS
+                                 and run.get("for_answer", True) is True
                                  and _full(_RUN_RE, run["id"]) and _full(_TENANT_RE, run["tenant"])
                                  and _full(_TIME_RE, run["started"])
                                  and (run["last_call"] is None or _full(_TIME_RE, run["last_call"]))

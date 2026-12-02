@@ -2065,6 +2065,54 @@ def _drop(svc, req: dict, uid: int, caller) -> dict:
     return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))
 
 
+HOLD_LINE = ("refused: run %s backs an answer the owner has not checked yet (%s), so its resources stay: when he has "
+             "checked it and says so, end it with awb lab run end --owner-word \"his words\"")
+ANSWER_PATH_RE = re.compile(r"^(?:deliverables|reviews)/[A-Za-z0-9_.@+/ -]{1,200}$")
+ANSWER_LINE = "refused: the answer is a file of the project under deliverables/ or reviews/, as a relative path"
+
+
+def answer_path(value) -> str:
+    """A relative path under deliverables/ or reviews/, no '..' part (awb lab run answer PATH)."""
+    if not isinstance(value, str):
+        raise _refused(ANSWER_LINE)
+    value = value.strip().removeprefix("./")
+    if not ANSWER_PATH_RE.match(value) or ".." in value.split("/") or "//" in value:
+        raise _refused(ANSWER_LINE)
+    return value
+
+
+def _answer_hold(svc, p, run: dict, req: dict, uid: int) -> None:
+    """The owner's rule of 2026-12-02: the end of an open run that backs an answer he has not checked is refused
+    unless the request carries his word (owner_word). The answers are the ones `awb lab run answer` named and the
+    files under deliverables/ and reviews/ of the project that cite the run id; they are recorded in the run, so
+    the console shows the hold. The owner himself, the keyed run budget (end_stale_keyed) and a run older than
+    labruns.ANSWER_HOLD_DAYS days are not held. Called under svc.lab.lock."""
+    if run.get("state") != "open":
+        return
+    row = svc._project_row(run["project"])
+    folder = getattr(row, "path", None)
+    cited = labruns.answer_files(folder, run["id"]) if isinstance(folder, str) and folder else []
+    answers = list(dict.fromkeys(list(run.get("answers") or []) + cited))[:labruns.ANSWER_MAX]
+    if answers != list(run.get("answers") or []):
+        run["answers"] = answers
+        save(p, run)
+    word = req.get("owner_word")
+    if word is not None:
+        from awb import ownerword
+
+        try:
+            words = ownerword.clean(word)
+        except ownerword.WordError as err:
+            raise _refused("refused: --owner-word: %s" % err) from None
+        if answers:
+            run["answer_checked"] = {"word": words, "at": _now()}
+            save(p, run)
+        return
+    if uid == os.getuid() or not labruns.held_for_answer(run):
+        return
+    raise _refused(HOLD_LINE % (run["id"], ", ".join(answers[:3]) + (" and more" if len(answers) > 3 else "")))
+
+
 def _kept_rows(rows: list[dict]) -> list[dict]:
     return [{k: r.get(k) for k in ("project", "tenant", "region", "kind", "name", "run", "date")} for r in rows]
 
@@ -2072,8 +2120,8 @@ def _kept_rows(rows: list[dict]) -> list[dict]:
 def serve_run(svc, req: dict, uid: int, caller) -> dict:
     """The op lab_run: start, end or status of the runs of a project."""
     action = req.get("action")
-    if action not in ("start", "end", "status", "keep", "drop"):
-        raise _refused("a lab run action is start, keep, end, status or drop")
+    if action not in ("start", "end", "status", "keep", "drop", "answer"):
+        raise _refused("a lab run action is start, keep, answer, end, status or drop")
     p = svc.paths_fn()
     end_stale_keyed(svc)
     close_expired_egress(svc)
@@ -2113,6 +2161,14 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             save(p, run)
             svc._log(uid, alias, "admin", "START", "lab-run", "-", "ok", project)
             return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "started": run["started"]}
+        if action == "answer":
+            if run is None:
+                raise _refused(NO_RUN_LINE % (project, alias, alias))
+            path = answer_path(req.get("answer"))
+            run["answers"] = list(dict.fromkeys(list(run.get("answers") or []) + [path]))[:labruns.ANSWER_MAX]
+            save(p, run)
+            svc._log(uid, alias, "admin", "ANSWER", "lab-run", "-", "ok", project)
+            return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "answers": run["answers"]}
         if action == "keep":
             if run is None:
                 raise _refused(NO_RUN_LINE % (project, alias, alias))
@@ -2137,6 +2193,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                         and (named in (None, r["id"]))), None)
             if run is None:
                 raise _refused("refused: no open lab run of %s on %s and none with leftovers" % (project, alias))
+        _answer_hold(svc, p, run, req, uid)
     kept_now: list[dict] = []
     created_before = None
     names = _keep_names(req)

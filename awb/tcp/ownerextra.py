@@ -218,7 +218,9 @@ def kept(p) -> list[dict]:
 def lab_runs(p, kept_rows: list[dict] | None = None) -> list[dict]:
     """The open lab runs (awb lab run): project, id, tenant, started, last_call (the last change of the run
     record: every call rewrites it), calls, live_creates (what an end would still delete) and kept, the kept
-    buckets of the project. Codes and counts only; the oldest first."""
+    buckets of the project, and for_answer: true only on a run that backs an answer the owner has not checked
+    (labruns.held_for_answer: an answer the run names or a file of the project that cites it; the end waits for his
+    word). Codes and counts only; the oldest first."""
     from awb import labruns
 
     kept_rows = kept(p) if kept_rows is None else kept_rows
@@ -233,11 +235,32 @@ def lab_runs(p, kept_rows: list[dict] | None = None) -> list[dict]:
         except OSError:
             last = None
         calls = run.get("calls")
-        out.append({"project": run["project"], "id": run["id"], "tenant": run["tenant"], "started": run["started"],
-                    "last_call": last, "calls": calls if type(calls) is int and 0 <= calls <= 10 ** 7 else 0,
-                    "live_creates": min(len(labruns.leftovers(run)), 10 ** 5),
-                    "kept": sum(1 for k in kept_rows if k["project"] == run["project"])})
+        row = {"project": run["project"], "id": run["id"], "tenant": run["tenant"], "started": run["started"],
+               "last_call": last, "calls": calls if type(calls) is int and 0 <= calls <= 10 ** 7 else 0,
+               "live_creates": min(len(labruns.leftovers(run)), 10 ** 5),
+               "kept": sum(1 for k in kept_rows if k["project"] == run["project"])}
+        if _held_for_answer(p, run):
+            row["for_answer"] = True
+        out.append(row)
     return sorted(out, key=lambda r: (r["started"], r["id"]))[:ROWS_MAX]
+
+
+def _held_for_answer(p, run: dict) -> bool:
+    """labruns.held_for_answer, with the files of the project that cite the run (read when the folder can be read
+    from here; the key service records them in the run at its first end anyway)."""
+    from awb import labruns, projects
+
+    if labruns.held_for_answer(run):
+        return True
+    if run.get("answer_checked"):
+        return False
+    try:
+        row = next((r for r in projects.load(p) if r.code == run["project"]), None)
+        folder = getattr(row, "path", None)
+        cited = labruns.answer_files(folder, run["id"]) if isinstance(folder, str) and folder else []
+    except Exception:
+        return False
+    return bool(cited) and labruns.held_for_answer(dict(run, answers=cited))
 
 
 def holds(grant_data: dict, kept_rows: list[dict], runs: list[dict], now: dt.datetime | None = None) -> dict:
@@ -257,7 +280,7 @@ def holds(grant_data: dict, kept_rows: list[dict], runs: list[dict], now: dt.dat
     for r in runs:
         if of(r["project"])["lab_run"] is None:
             of(r["project"])["lab_run"] = {k: r[k] for k in ("id", "tenant", "started", "last_call", "calls",
-                                                             "live_creates", "kept")}
+                                                             "live_creates", "kept", "for_answer") if k in r}
     return {"version": 1, "written": _z(now or _utc_now()), "grants_readable": bool(grant_data.get("readable")),
             "projects": projects}
 

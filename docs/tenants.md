@@ -159,6 +159,15 @@ the run is refused before anything is deleted. A kept bucket leaves the run's re
 project (tenant, region, kind, name, run, date); it keeps the run's tags. `awb lab run status` and `awb owner status`
 show the list, and `awb lab kept drop NAME` deletes a kept bucket later with the same delete and proof as a run end.
 
+A run that backs a customer answer stays until the owner has checked the answer (mail or deliverable) and says so
+(his rule of 2026-12-02). `awb lab run answer deliverables/FILE` links the open run to the answer; a file under
+`deliverables/` or `reviews/` of the project that cites the run id links it too (the key service reads both at the
+end and keeps them in the run record). While such an answer is not checked a session's `awb lab run end` is refused
+with one line: end it after his check with `awb lab run end --owner-word "his words"`, which go into the run record
+and the run log. The keyed run budget of the key service still ends a run that holds the tenant key, the owner's own
+end is not held and after 15 days (`labruns.ANSWER_HOLD_DAYS`, the stop limit of RDS) the hold lapses. `awb owner
+status` and the console mark the run as kept for an answer (`for_answer` of the lab run).
+
 A large file (an IMS image of 10 to 128 GB and more) does not fit a lab call, which takes 256 KB of JSON or text, and
 the egress filter keeps the session away from OBS. Inside the open run the key service moves it itself, as a
 background job:
