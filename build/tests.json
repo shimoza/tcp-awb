@@ -12534,7 +12534,7 @@
    "id": "r2-2",
    "phase": "r2-clean-report",
    "name": "R2: report downloads checks and prints the line",
-   "run": ".venv/bin/pytest tests/test_r2_clean_report.py::test_r2_report_downloads_checks_and_prints_the_line",
+   "run": ".venv/bin/pytest tests/test_r2_clean_report.py::test_r2_report_downloads_checks_and_prints_the_line_in_german_time",
    "status": "passing"
   },
   {
@@ -27605,7 +27605,7 @@
    "id": "Q8-1",
    "phase": "T",
    "name": "Q-0008 wait returns at the first ended id with one line and its result path",
-   "run": ".venv/bin/pytest tests/test_build_stop_wait.py::test_wait_returns_at_the_first_ended_id_with_one_line_and_its_result_path",
+   "run": ".venv/bin/pytest tests/test_build_stop_wait.py::test_wait_returns_at_the_first_ended_id_with_one_line_and_its_result_path_in_german_time",
    "status": "passing"
   },
   {

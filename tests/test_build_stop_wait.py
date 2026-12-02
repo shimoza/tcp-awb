@@ -213,14 +213,14 @@ def wait(runs, ids, clock, every=False, timeout=None):
     return build.cmd_wait(ids, every, timeout, runs, sleep=clock.sleep, clock=clock.now)
 
 
-def test_wait_returns_at_the_first_ended_id_with_one_line_and_its_result_path(runs, capsys):
+def test_wait_returns_at_the_first_ended_id_with_one_line_and_its_result_path_in_german_time(runs, capsys):
     c = a_check(runs, "running")
     t = build.new_run("B-012", runs, "running")
     clock = Clock({2: lambda: (build.write_state(c.folder, "passed", datetime(2026, 11, 19, 14, 5)),
                                (c.folder / "result.md").write_text("state: passed\n"))})
     assert wait(runs, ["C-001", "B-012"], clock) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out == ["C-001  passed  2026-11-19 14:05  %s" % (c.folder / "result.md")]
+    assert out == ["C-001  passed  2026-11-19 15:05 MEZ  %s" % (c.folder / "result.md")]
     assert clock.sleeps == [build.WAIT_POLL, build.WAIT_POLL]
     assert build.latest(t.id, runs).state == "running"
 
