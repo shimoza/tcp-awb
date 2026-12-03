@@ -183,6 +183,10 @@ LOG_PRIVATE_IP = "10.20.30.40"
 LEDGER_LINK_HOST = "qvelmarbau.de"
 LEDGER_LINK = "https://" + LEDGER_LINK_HOST + "/docs/run?x=1"
 
+# ask 2026-12-03-tcp-xjg4-1: invented bare hosts of a customer in prose, dot org and dot io, on no allow list
+BARE_CUSTOMER_ORG = "qvelmarbau.org"
+BARE_CUSTOMER_IO = "qvelmar-portal.io"
+
 # ask 2026-11-27-tcp-7c7b-3: a first name of rules/first-names.txt inside a host name (the ninth meeting person's, and
 # the second one's, which is also a word of the corpus) and an invented account of a code host
 HOST_FIRST = MEETING_FIRSTS[8]

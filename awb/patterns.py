@@ -646,6 +646,21 @@ def _host_number_ip(value: str) -> bool:
 _IBAN_SHAPE = re.compile(r"\b[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,3})?\b")
 """The strict shape of an IBAN, for the rule that digits inside it are never a phone number: the loose pattern
 above would swallow any spaced number between two letters."""
+_BSI_TR_NUMBER = re.compile(r"0\d{4}(?:-\d{1,2})?")
+_BSI_TR_BEFORE = re.compile(r"(?<![A-Za-z0-9])TR[ \u00a0-]?$")
+"""A technical guideline of the BSI: TR, five digits that start with 0, and the part after a dash (TR-02102-1,
+TR-03116-4, TR 03125). Its number has the shape of a national phone number with a five digit area part."""
+
+
+def _bsi_guideline(text: str, start: int, end: int) -> bool:
+    """True for a phone-shaped span that is exactly the number of a BSI guideline id: the upper case TR right in
+    front of it and nothing more than the five digits and the part number. A longer number after TR (more digit
+    groups, a subscriber number) stays a phone number, and so does every number without the TR in front."""
+    if not _BSI_TR_NUMBER.fullmatch(text[start:end]) or (end < len(text) and text[end].isdigit()):
+        return False
+    return bool(_BSI_TR_BEFORE.search(text[max(0, start - 4):start]))
+
+
 _ID_SHAPE = re.compile(
     r"(?<![0-9A-Za-z])(?=[0-9-]{0,64}[a-fA-F])(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
     r"|[0-9a-fA-F]{64}|[0-9a-fA-F]{40}|[0-9a-fA-F]{32}|[0-9a-fA-F]{16})(?![0-9A-Za-z])")
@@ -1044,6 +1059,8 @@ def _find(text: str) -> list[Span]:
     # a number that the label of another kind of number announces (Artikelnummer, Order number, a table column
     # under one) with no phone word near it is that number, not a number to call
     found = [t for t in found if not (t[2] == "PHONE" and _labelled_number(text, t[0], t[1]))]
+    # the number of a technical guideline of the BSI (TR-02102-1, TR 03116-4) is that id, not a number to call
+    found = [t for t in found if not (t[2] == "PHONE" and _bsi_guideline(text, t[0], t[1]))]
     # a dotted number announced as a section of a document is a section, not an address: service
     # descriptions and contracts are full of "section 3.1.4.2" and every one of them parses as an IP
     found = [t for t in found if not (t[2] == "IP" and _SECTION_REF.search(text[max(0, t[0] - 28):t[0]])

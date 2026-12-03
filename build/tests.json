@@ -35328,6 +35328,34 @@
    "name": "the prompt hook gives the order as context (request items, owner's word 2026-12-02)",
    "run": ".venv/bin/pytest tests/test_ledger_requests.py::test_the_prompt_hook_gives_the_order_as_context",
    "status": "passing"
+  },
+  {
+   "id": "XJG4-1",
+   "phase": "XJG4",
+   "name": "check: a BSI technical guideline id (TR-02102-1, TR 03125) is no phone number",
+   "run": ".venv/bin/pytest tests/test_check_bsi_and_doc_hosts.py::test_bsi_guideline_id_is_no_phone",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-2",
+   "phase": "XJG4",
+   "name": "check: a German phone number, a five digit area part and a number after TR with a subscriber part stay phone",
+   "run": ".venv/bin/pytest tests/test_check_bsi_and_doc_hosts.py::test_real_phone_number_still_found",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-3",
+   "phase": "XJG4",
+   "name": "check: a documentation host of rules/allow-domains.txt written bare in prose is no url",
+   "run": ".venv/bin/pytest tests/test_check_bsi_and_doc_hosts.py::test_bare_allowed_documentation_host_is_no_url",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-4",
+   "phase": "XJG4",
+   "name": "check: a bare customer host on no allow list (dot org, dot io, a suffix lookalike) stays url",
+   "run": ".venv/bin/pytest tests/test_check_bsi_and_doc_hosts.py::test_bare_customer_host_still_url",
+   "status": "passing"
   }
  ],
  "total_tests": 5047,
