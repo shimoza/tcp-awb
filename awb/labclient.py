@@ -1027,7 +1027,7 @@ def obs_main(argv: list[str]) -> int:
         return EXIT_REFUSED
 
 
-# --------------------------------------------------------------------------- awb lab run start|keep|end|status
+# --------------------------------------------------------------------------- awb lab run start|keep|answer|end|status
 
 
 def _parser(action: str) -> argparse.ArgumentParser:
@@ -1051,6 +1051,8 @@ def _parser(action: str) -> argparse.ArgumentParser:
     if action == "answer":
         ap.add_argument("answer", metavar="PATH", help="the answer under deliverables/ or reviews/, relative to the "
                                                        "project folder")
+        ap.add_argument("--run", default=None, metavar="RUN_ID",
+                        help="the open run to link (default: the open run of the tenant)")
     if action == "keep":
         ap.add_argument("item", help="the number of the recorded create (awb lab run status) or its id")
         ap.add_argument("--reason", required=True, help="why it stays, one line")
@@ -1092,7 +1094,7 @@ def run_main(argv: list[str]) -> int:
         if action == "keep":
             return _keep(root, project, args.tenant, args.item, args.reason)
         if action == "answer":
-            return _answer(root, project, args.tenant, args.answer)
+            return _answer(root, project, args.tenant, args.answer, args.run)
         keep = [n for n in args.keep.split(",") if n.strip()] if args.keep is not None else []
         if args.keep is not None and not keep:
             # C-06: an empty value (an unset variable, a lone comma) would keep nothing and delete the bucket
@@ -1159,10 +1161,10 @@ def _keep(root: Path | None, project: str, tenant: str | None, item: str, reason
 
 
 @_boundary
-def _answer(root: Path | None, project: str, tenant: str | None, path: str) -> int:
+def _answer(root: Path | None, project: str, tenant: str | None, path: str, run: str | None = None) -> int:
     if root is None:
         raise LabClientError("answer runs from the project folder")
-    tenant, run = _pick(root, tenant, None)
+    tenant, run = _pick(root, tenant, run)
     answer = _request({"op": "lab_run", "action": "answer", "project": project, "tenant": tenant, "run": run,
                        "answer": path}, root)
     if not answer.get("ok"):

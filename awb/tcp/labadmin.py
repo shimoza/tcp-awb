@@ -2164,6 +2164,9 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
         if action == "answer":
             if run is None:
                 raise _refused(NO_RUN_LINE % (project, alias, alias))
+            if req.get("run") is not None and req.get("run") != run["id"]:
+                raise _refused("refused: %s is not the open lab run of %s on %s (that is %s)"
+                               % (str(req.get("run"))[:64], project, alias, run["id"]))
             path = answer_path(req.get("answer"))
             run["answers"] = list(dict.fromkeys(list(run.get("answers") or []) + [path]))[:labruns.ANSWER_MAX]
             save(p, run)
