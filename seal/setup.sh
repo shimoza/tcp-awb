@@ -106,6 +106,7 @@ SSHD_KEYS_FILE=AuthorizedKeysFile
 WINLAB_USER=awb-winlab                   # the account the lab laptops open their tunnel to (task WL)
 WINLAB_DIR=/etc/awb/winlab               # the broker's key, the tunnel keys of the laptops and the nft table
 WINLAB_DROPIN=/etc/ssh/sshd_config.d/awb-winlab.conf
+SSHD_PQ_NAME=10-awb-pq.conf             # beside SSHD_DROPIN: the hybrid key exchange first (PQ audit 2026-12-03); 10- sorts first
 WINLAB_PORTS="2200-2299"                 # always dropped for the service users; the registered ports come on top
 WINLAB_DENY_USERS="awb awb-build awb-ask"   # who never reaches a tunnel port
 CRON_DENY=/etc/cron.deny
@@ -1075,6 +1076,8 @@ step_kb_hooks() {
 
 step_ssh() {
     local keys="$owner_home/.ssh/authorized_keys" target="$SSH_KEYS_DIR/$WORK_USER"
+    local pq_dropin pq_kex="sntrup761x25519-sha512@openssh.com,curve25519-sha256@libssh.org,diffie-hellman-group-exchange-sha256"
+    pq_dropin="$(dirname "$SSHD_DROPIN")/${SSHD_PQ_NAME:-10-awb-pq.conf}"
     info "the owner's ssh keys open the work user too, from a root owned file (F2 G3): sshd reads the work user's"
     info "keys from $target alone, so a session of the work user cannot add a key of its own. The owner's ssh"
     info "stays as it is"
@@ -1087,14 +1090,19 @@ $SSHD_MATCH $WORK_USER
     $SSHD_KEYS_FILE $SSH_KEYS_DIR/%u
 Match all
 EOF
+    info "the key exchange offers the post-quantum hybrid first (PQ audit 2026-12-03): $pq_dropin"
+    write_file "$pq_dropin" 644 root:root <<EOF
+# written by seal/setup.sh: the hybrid key exchange first, the classic ones as the fallback (PQ audit 2026-12-03)
+KexAlgorithms $pq_kex
+EOF
     if [ "$real" -eq 1 ] && ! grep -Eqs '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' \
         /etc/ssh/sshd_config; then
         info "warning: /etc/ssh/sshd_config includes no sshd_config.d/*.conf, seal/verify.sh will report it"
     fi
     show sshd -t
     if [ "$dry_run" -eq 0 ] && ! sshd -t; then
-        run rm -f -- "$SSHD_DROPIN"
-        die "sshd -t refused the configuration with the drop-in: the drop-in was removed, sshd was not reloaded"
+        run rm -f -- "$SSHD_DROPIN" "$pq_dropin"
+        die "sshd -t refused the configuration with the drop-ins: the drop-ins were removed, sshd was not reloaded"
     fi
     try_run systemctl try-reload-or-restart ssh.service
     info "the old copy in the work home goes: sshd no longer reads it"

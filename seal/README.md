@@ -172,7 +172,7 @@ that `awb egress status`, `awb seal check` and `awb deploy status` read; never t
    enables `awb-egress.timer`.
 8. Copies the owner's `~/.ssh/authorized_keys` to `/etc/ssh/authorized_keys/awb` (root, 644) and writes the sshd
    drop-in `/etc/ssh/sshd_config.d/awb-work-user.conf`, which points the work user alone at that file
-   (`AuthorizedKeysFile /etc/ssh/authorized_keys/%u` in a match block for the user `awb`). `sshd -t` checks the
+   (`AuthorizedKeysFile /etc/ssh/authorized_keys/%u` in a match block for the user `awb`). A second drop-in `10-awb-pq.conf` offers the hybrid key exchange `sntrup761x25519-sha512@openssh.com` first (PQ audit 2026-12-03). `sshd -t` checks the
    configuration before the reload; when it refuses, the drop-in is removed again and the setup stops. The old copy
    `<work-home>/.ssh/authorized_keys` goes. The owner's own ssh stays as it is. A hijacked session of the work user
    can no longer add a key of its own (F2 G3).
