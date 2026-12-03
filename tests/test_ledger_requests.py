@@ -144,7 +144,7 @@ def test_the_time_is_given_once_in_range_and_in_order(home, host_folder, capsys,
 
 
 def test_an_ordinary_entry_keeps_its_ten_fields_and_old_week_files_stay_valid(home):
-    e = ledger.add("proof", "first lab built", project=HOST, p=home)
+    e = ledger.add("proof", "first lab built", project=HOST, day="2026-12-02", p=home)
     assert list(e.as_dict()) == list(ledger.FIELDS)
     request("task about a partner question", "2026-12-02", "10:00", "10:20", p=home)
     loaded = ledger.load(home)
