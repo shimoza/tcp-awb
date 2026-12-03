@@ -19,6 +19,8 @@ on 2026-12-02.
   without `serverIds`) is recorded with its job. The end reads `GET /v1/{project_id}/jobs/{job_id}` and deletes what
   the job names. On a customer tenant and for a create sent with `keep=`, the end deletes nothing of a job: the
   leftover is listed as "not recorded".
+- A server create (`POST /v1/{project_id}/cloudservers` or `/v1.1/...`) is recorded by each id of `serverIds` (the async answer with `job_id`) or by `server.id` (the server object), each with its own batch delete `POST /v1/{project_id}/cloudservers/delete` naming that id alone. A batch delete of the session takes a server off the record only when its body names the server; the same path with other ids leaves it live (ask 2026-12-02-tcp-j5sy-4).
+- A delete of the session that answers a job (the batch delete of servers) proves nothing by itself. The key service reads each create it took off right after it: gone, it is removed; still there, it is "unproven" in `awb lab run status`, and the end reads it again, deletes it when it is still there and names it as failed if it survives.
 - A Kubernetes object sent through the CCE endpoint with the header `X-Cluster-ID` is recorded by its name and deleted
   with the same header. The delete of its cluster by the session takes it off the record.
 - A route added with `PUT /v1/{project_id}/routetables/{id}` to a table that is there is recorded as `vpc routes`; the

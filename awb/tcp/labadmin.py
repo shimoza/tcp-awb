@@ -369,6 +369,7 @@ def fetch_token(login: dict, region: str, scope: str, endpoint: str | None = Non
 runs_dir, save, load_runs, open_run = labruns.runs_dir, labruns.save, labruns.load_runs, labruns.open_run
 load_kept, save_kept = labruns.load_kept, labruns.save_kept
 leftovers, new_id, attention = labruns.leftovers, labruns.new_id, labruns.attention
+unproven = labruns.unproven
 
 
 # --------------------------------------------------------------------------- what a call creates
@@ -462,6 +463,11 @@ def _header(headers, name: str) -> str | None:
 def _job(data) -> str | None:
     job = data.get("job_id") if isinstance(data, dict) else None
     return job if isinstance(job, str) and _JOB_RE.match(job) else None
+
+
+def _async(data) -> bool:
+    """True when an answer names a job (`job_id`, any form): what it asked for runs in the background."""
+    return isinstance(data, dict) and data.get("job_id") not in (None, "")
 
 
 def _below_a_resource(segs: list[str]) -> bool:
@@ -559,11 +565,18 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if service == "ecs" and len(segs) == 3 and segs[0] in ("v1", "v1.1") and last == "cloudservers":
         ids = data.get("serverIds")
         if not isinstance(ids, list):
-            ids = [s.get("id") for s in data.get("servers") or [] if isinstance(s, dict)]
+            ids = [s.get("id") for s in data.get("servers") or [] if isinstance(s, dict)] \
+                if isinstance(data.get("servers"), list) else []
+        if not ids and isinstance(data.get("server"), dict):
+            ids = [data["server"].get("id")]            # a sync answer: the server object itself
         ids = [i for i in ids if isinstance(i, str) and re.match(r"^[A-Za-z0-9-]{1,64}$", i)]
         if not ids and _job(data):
             # a create that answers its job alone: the end reads the job for the server (was silent before)
             return [_job_entry("ecs", base, _job(data), region, customer)]
+        if not ids:
+            # a 2xx create that names neither a server nor a job (an order alone): the end lists it, never silent
+            return [{"label": "ecs cloudservers", "name": base[:128], "state": "unrecorded",
+                     "delete": {"method": "POST", "service": "ecs", "path": base, "region": region}}]
         return [item("ecs cloudservers", i, {"method": "POST", "service": "ecs",
                                              "path": "/v1/%s/cloudservers/delete" % segs[1],
                                              "body": {"servers": [{"id": i}], "delete_publicip": not customer,
@@ -693,6 +706,20 @@ def matches_delete(entry: dict, method: str, service: str, path: str, query: dic
             return False
     elif _header(headers, CLUSTER_HEADER) is not None:
         return False
+    servers = (d.get("body") or {}).get("servers") if isinstance(d.get("body"), dict) else None
+    if isinstance(servers, list):
+        # a batch delete (POST /v1/PID/cloudservers/delete) has one path for every server: only the ids of its body
+        # say which ones it deletes (ask 2026-12-02-tcp-j5sy-4: the delete of two listed servers set a third server
+        # the run made to removed, and the end left it running)
+        want = {s.get("id") for s in servers if isinstance(s, dict)}
+        segs = _segs(path)
+        if method == "DELETE" and len(segs) >= 2 and segs[-2] in ("servers", "cloudservers"):
+            # the delete of one server by its id (nova DELETE /v2.1/PID/servers/ID or /v1/PID/cloudservers/ID)
+            return want == {segs[-1]}
+        if method != "POST" or path != d.get("path") or not isinstance(body, dict):
+            return False
+        got = {s.get("id") for s in body.get("servers") or [] if isinstance(s, dict)}
+        return bool(want) and want <= got
     if method == "DELETE" and service != "obs" and (same_resource(d.get("path"), path) or under(d.get("path"), path)):
         return True
     if d.get("method") != method:
@@ -700,13 +727,7 @@ def matches_delete(entry: dict, method: str, service: str, path: str, query: dic
     if d.get("check") == "alarms":
         ids = body.get("alarm_ids") if isinstance(body, dict) else None
         return path == d.get("path") and isinstance(ids, list) and set(d["body"]["alarm_ids"]) <= set(ids)
-    if d.get("path") == path and (d.get("query") or {}) == (query or {}):
-        return True
-    if method == "POST" and path == d.get("path") and isinstance(body, dict):
-        want = {s.get("id") for s in (d.get("body") or {}).get("servers", [])}
-        got = {s.get("id") for s in body.get("servers") or [] if isinstance(s, dict)}
-        return bool(want) and want <= got
-    return False
+    return d.get("path") == path and (d.get("query") or {}) == (query or {})
 
 
 # --------------------------------------------------------------------------- shortening the answer
@@ -1242,10 +1263,13 @@ def mark_listed_removed(p, run: dict, gone: list[dict]) -> None:
             save(p, other)
 
 
-def _removed_elsewhere(p, run: dict, method: str, service: str, path: str, query: dict, body) -> None:
+def _removed_elsewhere(p, run: dict, method: str, service: str, path: str, query: dict, body,
+                       proven: bool = True) -> list[tuple]:
     """A delete of this run that answered 2xx or 404 also ends a leftover of an earlier run of the project on the
     tenant (tcp-bytg ask 5): it is set to removed with the run that removed it, so `awb lab run status` stops listing
-    it as live."""
+    it as live. A delete that is not `proven` (it answered a job) marks the leftover "unproven": the (run, n,
+    delete) of each such one comes back for `_prove_now`."""
+    doubted = []
     for other in load_runs(p):
         if other.get("id") == run.get("id") or other.get("project") != run.get("project") or \
                 other.get("tenant") != run.get("tenant"):
@@ -1254,9 +1278,13 @@ def _removed_elsewhere(p, run: dict, method: str, service: str, path: str, query
         for c in other.get("created", []):
             if c.get("state") in ("live", "failed") and matches_delete(c, method, service, path, query, body):
                 c.update(state="removed", removed_in=run.get("id"))
+                if not proven:
+                    c["unproven"] = True
+                    doubted.append((other["id"], c.get("n"), dict(c.get("delete") or {})))
                 hit = True
         if hit:
             save(p, other)
+    return doubted
 
 
 def keep_reason(value) -> str:
@@ -1753,12 +1781,18 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
             elif reason and entry.get("job"):
                 entry["keep_reason"] = reason       # a job answer sent with keep: the end deletes nothing of it
             run.setdefault("created", []).append(entry)
+        doubted: list[tuple] = []
         if method in ("DELETE", "POST") and (200 <= status < 300 or status == 404):
             matched = False
             for c in run.get("created", []):
                 if c.get("state") in ("live", "failed") and matches_delete(c, method, service, expanded, query, body,
                                                                            extra):
                     c["state"] = "removed"
+                    if status != 404 and _async(data):
+                        # a delete of the session that answered a job (the ECS batch delete) runs in the background
+                        # and proves nothing yet: read now, else the status lists it and the end reads it again
+                        c["unproven"] = True
+                        doubted.append((run["id"], c.get("n"), dict(c.get("delete") or {})))
                     matched = True
             if method == "DELETE" and 200 <= status < 300 and not matched:
                 # C-04: a create answered without a known id key is recorded by its base path only; a delete the
@@ -1770,12 +1804,14 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                              and _segs(expanded)[:-1] == _segs((c.get("delete") or {}).get("path"))), None)
                 if gone is not None:
                     gone["state"] = "removed"
-            _removed_elsewhere(p, run, method, service, expanded, query, body)
+            doubted += _removed_elsewhere(p, run, method, service, expanded, query, body,
+                                          status == 404 or not _async(data))
         removed_listed = listed if listed and (200 <= status < 300 or status == 404) else []
         if removed_listed:
             mark_listed_removed(p, run, removed_listed)
         run["calls"] = int(run.get("calls") or 0) + 1
         save(p, run)
+    _prove_now(svc, p, alias, login, run["id"], doubted)
     svc._log(uid, alias, "admin", method, service, region,
              "%s %s" % (status, keys.USER_DATA_LOG) if with_key else
              "%s egress with the owner's word" % status if egress_word else status, project)
@@ -1901,6 +1937,46 @@ def _resolve_jobs(svc, run: dict, alias: str, login: dict) -> None:
     run.setdefault("created", []).extend(made)
 
 
+def _prove_now(svc, p, alias: str, login: dict, run_id: str, doubt: list[tuple]) -> None:
+    """Right after a delete of the session that answered a job: one read of each create it set to removed, (run, n,
+    delete) each. Gone, the removal is proven; still there (an ECS server deletes in the background), it stays
+    "unproven", `awb lab run status` lists it and the end of its run reads it again. The reads run outside the lock
+    of the runs."""
+    proven: dict[str, set] = {}
+    for rid, n, d in doubt:
+        if not d.get("service") or not d.get("path"):
+            continue
+        signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
+        if _gone(svc, signer, run_id, d):
+            proven.setdefault(rid, set()).add(n)
+    if not proven:
+        return
+    with svc.lab.lock:
+        for run in load_runs(p):
+            if run.get("id") not in proven:
+                continue
+            for c in run.get("created", []):
+                if c.get("n") in proven[run["id"]] and c.get("state") == "removed":
+                    c.pop("unproven", None)
+            save(p, run)
+
+
+def _prove_removed(svc, run: dict, alias: str, login: dict) -> None:
+    """A create the session deleted itself during the run (its delete answered 2xx) is read again: gone, it stays
+    removed; still there or not readable, it is live again and the end deletes it and proves it gone (ask
+    2026-12-02-tcp-j5sy-4: a server set to removed by a delete that did not name it ran on after the end)."""
+    for c in run.get("created", []):
+        if c.get("state") != "removed" or not c.pop("unproven", None):
+            continue
+        d = c.get("delete") or {}
+        if not d.get("service") or not d.get("path"):
+            continue
+        signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
+        if not _gone(svc, signer, run["id"], d):
+            c["state"] = "live"
+            c.pop("removed_in", None)
+
+
 def _server_deleted(raw: bytes) -> bool:
     """True when the answer is one ECS server in status DELETED."""
     try:
@@ -1929,6 +2005,7 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
     deadline = time.monotonic() + END_BUDGET
     calls = []
     labobs.end_jobs(svc, run)
+    _prove_removed(svc, run, alias, login)
     for n in range(END_PASSES):
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)
@@ -2136,7 +2213,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
         for run in load_runs(p):
             if project is not None and run.get("project") != project:
                 continue
-            left = leftovers(run)
+            left = leftovers(run) + unproven(run)
             if run.get("state") == "open" or left:
                 rows.append({"run": run["id"], "project": run["project"], "tenant": run["tenant"],
                              "state": run["state"], "started": run.get("started"), "calls": run.get("calls", 0),
@@ -2191,8 +2268,8 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
         if run is None:
             named = req.get("run")
             run = next((r for r in load_runs(p) if r.get("project") == project and r.get("tenant") == alias
-                        and r.get("state") == "ended" and any(c.get("state") in ("failed", "unrecorded", "left")
-                                                                for c in leftovers(r))
+                        and r.get("state") == "ended" and (any(c.get("state") in ("failed", "unrecorded", "left")
+                                                                 for c in leftovers(r)) or unproven(r))
                         and (named in (None, r["id"]))), None)
             if run is None:
                 raise _refused("refused: no open lab run of %s on %s and none with leftovers" % (project, alias))
