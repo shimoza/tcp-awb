@@ -750,7 +750,7 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
                 text = "lab run on %s kept for an answer %d h, %d left: check the answer, then tell the session " \
                        "to end it" % (run["tenant"], run.get("hours", 2), len(left))
         else:
-            failed = sum(1 for c in left if c.get("state") in ("failed", "unrecorded"))
+            failed = sum(1 for c in left if c.get("state") in ("failed", "unrecorded", "unproven"))
             text = "lab run on %s ended with %d failed delete%s: %s" % (run["tenant"], failed,
                                                                        "" if failed == 1 else "s", kinds)
         used = (run["why"] == "open" and not run.get("held") and run.get("last_ts") is not None

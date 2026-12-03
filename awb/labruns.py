@@ -78,6 +78,14 @@ def leftovers(run: dict) -> list[dict]:
     return [c for c in run.get("created", []) if c.get("state") in ("live", "failed", "left", "unrecorded")]
 
 
+def unproven(run: dict) -> list[dict]:
+    """The creates a delete of the session set to removed whose read after it was not done yet (their delete answered
+    2xx, which proves nothing): copies in the state "unproven". The end of the run reads them again; until then the
+    status and the owner status list them (ask 2026-12-02-tcp-j5sy-4)."""
+    return [dict(c, state="unproven") for c in run.get("created", []) if c.get("state") == "removed"
+            and c.get("unproven")]
+
+
 def answer_files(folder, run_id: str) -> list[str]:
     """The files under deliverables/ and reviews/ of the project folder that cite the run id (a claim's evidence
     notes/lab-runs/<run>.log, a line of a deliverable): the link of a run to the answer it backs. Relative paths,
@@ -165,7 +173,7 @@ def attention(p, now: float | None = None) -> list[dict]:
     now = time.time() if now is None else now
     out = []
     for run in load_runs(p):
-        left = leftovers(run)
+        left = leftovers(run) + unproven(run)
         if run.get("state") == "open" and now - float(run.get("started_ts") or now) > OLD_AFTER:
             try:                        # every call of the run rewrites its record: the last change is the last call
                 last = os.stat(runs_dir(p) / ("%s.json" % run["id"])).st_mtime
@@ -173,7 +181,8 @@ def attention(p, now: float | None = None) -> list[dict]:
                 last = None
             out.append(dict(run, why="open", hours=int((now - float(run["started_ts"])) // 3600), left=left,
                             last_ts=last, held=held_for_answer(run, now)))
-        elif run.get("state") == "ended" and any(c.get("state") in ("failed", "unrecorded") for c in left):
+        elif run.get("state") == "ended" and any(c.get("state") in ("failed", "unrecorded", "unproven")
+                                                     for c in left):
             out.append(dict(run, why="failed", left=left))
     return out
 
