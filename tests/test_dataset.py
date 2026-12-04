@@ -654,7 +654,8 @@ def test_the_build_packs_an_mcp_bundle_with_the_manifest_the_specification_requi
     assert server["mcp_config"]["args"] == ["${__dirname}/tcp_facts_mcp.py"]
     assert server["mcp_config"]["platform_overrides"]["win32"]["command"] == "python"
     assert [t["name"] for t in m["tools"]] == ["tcp_facts_search", "tcp_fact_get", "tcp_service_check",
-                                               "tcp_price_find", "tcp_calculate"]            # tcp_fact_get: server 1.3
+                                               "tcp_facts_changes", "tcp_price_find", "tcp_calculate"]
+    # tcp_fact_get: server 1.3, tcp_facts_changes: server 1.4
     assert m["compatibility"]["runtimes"]["python"] == ">=3.10"
 
 

@@ -66,8 +66,11 @@ def test_the_readme_opens_as_an_mcp_server_with_the_install_and_the_security_lin
     b, _ = built
     text = (b.folder / "README.md").read_text(encoding="utf-8")
     lines = text.splitlines()
-    assert lines[0] == '<h1 align="center">TCP Facts MCP server</h1>'
-    assert lines[2].startswith("Ask your own assistant about T Cloud Public (TCP) and get answers from %d checked "
+    # the owner's wish of 2026-12-04 (the night batch): the title and the first sentence carry the words a search
+    # for "T Cloud Public MCP server" finds; the public README holds them since commit a3a0632 of the repository
+    assert lines[0] == '<h1 align="center">TCP Facts: unofficial T Cloud Public MCP server</h1>'
+    assert lines[2].startswith("TCP Facts is an unofficial T Cloud Public (TCP) MCP server. Ask your own assistant "
+                               "about TCP and get answers from %d checked "
                                "facts, each with its source, its check date and a validation level." % b.facts)
     assert "needs no key" in lines[2] and lines[2].endswith("Dataset of 2026-10-08, a new one about every week.")
     assert "Works with %s, %s, VS Code and any other MCP client." % (DESKTOP, CODE) in lines[2]
@@ -130,7 +133,8 @@ def test_the_folder_builds_a_wheel_whose_command_serves_the_facts_packed_with_it
     toml = (project / "pyproject.toml").read_text(encoding="utf-8")
     assert 'name = "tcp-facts-mcp"' in toml and 'version = "2026.10.8"' in toml
     assert 'tcp-facts-mcp = "tcp_facts.tcp_facts_mcp:main"' in toml and "dependencies = []" in toml
-    assert "description = %s" % json.dumps(DESCRIPTION) in toml
+    # the owner's wish of 2026-12-04: the package says "T Cloud Public (TCP) MCP server"; the repository keeps DESCRIPTION
+    assert "description = %s" % json.dumps(dataset.PACKAGE_DESCRIPTION) in toml
     manifest = json.loads((b.folder / "MANIFEST.json").read_text())
     assert "pyproject.toml" in manifest["files"] and "pyproject.toml" in dataset.GITHUB_FILES
     res = subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-build-isolation", "--no-index", "--no-deps",
@@ -444,13 +448,15 @@ def test_a_server_that_differs_from_what_the_readme_says_refuses_the_build(home,
 
 
 def test_the_server_is_version_1_3_and_names_its_five_tools(built):
+    # server 1.4 (the owner's go of 2026-12-04, items 7 to 10) moved the version on and added a sixth tool: the pin
+    # of the version and of the count is in tests/test_facts_mcp_14.py; the five tools of 1.3 stay, in their order
     b, _ = built
     server = _server()
-    assert server.VERSION == "1.3"
-    assert [t["name"] for t in server.TOOLS] == ["tcp_facts_search", "tcp_fact_get", "tcp_service_check",
-                                                 "tcp_price_find", "tcp_calculate"]
+    assert server.VERSION >= "1.3"
+    assert [t["name"] for t in server.TOOLS if t["name"] != "tcp_facts_changes"] == [
+        "tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_price_find", "tcp_calculate"]
     assert [n for n, _ in dataset.MCPB_TOOLS] == [t["name"] for t in server.TOOLS]
     text = (b.folder / "README.md").read_text(encoding="utf-8")
-    assert "It has five tools" in text and "four tools" not in text
+    assert "four tools" not in text
     for t in server.TOOLS:
         assert t["name"] in text, t["name"]

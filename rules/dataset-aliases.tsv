@@ -1,0 +1,153 @@
+# Other names of TCP services for the dataset TCP Facts (server 1.4, item 10 of the design note of 2026-12-04):
+# names of AWS and Azure services, German terms and common terms, each with the TCP service of the same purpose.
+# Public knowledge only: the public product names of the providers and plain dictionary words. An alias is a
+# pointer for the search (S3 finds OBS), never a statement that two services behave the same; a mapping with a fit
+# grade is another file.
+#
+# alias <TAB> origin (AWS, Azure, German or common) <TAB> a name of the TCP service as rules/services.tsv knows it
+# [<TAB> the word the search adds, when it is not that name (a tag of the facts)].
+# One line per alias and service; an alias of two services has two lines. The build leaves out a line whose
+# service is not orderable and one whose alias is itself a name of a TCP service (the TCP name wins).
+# AWS
+EC2	AWS	ECS
+Elastic Compute Cloud	AWS	ECS
+EC2 Auto Scaling	AWS	AS
+Auto Scaling Group	AWS	AS
+AMI	AWS	IMS
+Amazon Machine Image	AWS	IMS
+Lambda	AWS	FunctionGraph
+S3	AWS	OBS
+Simple Storage Service	AWS	OBS
+EBS	AWS	EVS
+Elastic Block Store	AWS	EVS
+EFS	AWS	SFS
+Elastic File System	AWS	SFS
+AWS Backup	AWS	CBR
+Elastic Disaster Recovery	AWS	SDRS
+Aurora	AWS	TaurusDB
+ElastiCache	AWS	DCS
+DocumentDB	AWS	DDS
+OpenSearch Service	AWS	CSS
+Database Migration Service	AWS	DRS
+Redshift	AWS	DWS
+EMR	AWS	MRS
+Athena	AWS	DLI
+SageMaker	AWS	ModelArts
+Textract	AWS	OCR
+Elastic Load Balancing	AWS	ELB
+Application Load Balancer	AWS	ELB
+Network Load Balancer	AWS	ELB
+ALB	AWS	ELB
+NLB	AWS	ELB
+Route 53	AWS	DNS
+PrivateLink	AWS	VPCEP
+Transit Gateway	AWS	ER
+Site-to-Site VPN	AWS	VPN
+MSK	AWS	DMS
+Managed Streaming for Apache Kafka	AWS	DMS
+SNS	AWS	SMN
+Simple Notification Service	AWS	SMN
+CloudWatch	AWS	CES
+CloudWatch Logs	AWS	LTS
+CloudTrail	AWS	CTS
+AWS Config	AWS	Config
+CloudFormation	AWS	RFS
+X-Ray	AWS	APM
+EKS	AWS	CCE
+Elastic Kubernetes Service	AWS	CCE
+ECR	AWS	SWR
+Elastic Container Registry	AWS	SWR
+Fargate	AWS	CCI
+App Mesh	AWS	ASM
+Shield	AWS	Anti-DDoS	anti-ddos
+Secrets Manager	AWS	CSMS
+Network Firewall	AWS	CFW
+# Azure
+Virtual Machines	Azure	ECS
+Azure VM	Azure	ECS
+Virtual Machine Scale Sets	Azure	AS
+VMSS	Azure	AS
+Azure Functions	Azure	FunctionGraph
+Blob Storage	Azure	OBS
+Azure Blob	Azure	OBS
+Managed Disks	Azure	EVS
+Azure Files	Azure	SFS
+Azure Backup	Azure	CBR
+Site Recovery	Azure	SDRS
+Azure SQL Database	Azure	RDS
+Azure Database for MySQL	Azure	RDS
+Azure Database for PostgreSQL	Azure	RDS
+Azure Cache for Redis	Azure	DCS
+Synapse Analytics	Azure	DWS
+HDInsight	Azure	MRS
+Azure Machine Learning	Azure	ModelArts
+Virtual Network	Azure	VPC
+VNet	Azure	VPC
+Public IP	Azure	EIP
+Azure Load Balancer	Azure	ELB
+Application Gateway	Azure	ELB
+Azure DNS	Azure	DNS
+ExpressRoute	Azure	DC
+Private Link	Azure	VPCEP
+Private Endpoint	Azure	VPCEP
+VPN Gateway	Azure	VPN
+Event Hubs	Azure	DMS
+Azure Monitor	Azure	CES
+Log Analytics	Azure	LTS
+Activity Log	Azure	CTS
+Entra ID	Azure	IAM
+Azure Active Directory	Azure	IAM
+Azure AD	Azure	IAM
+Azure Resource Manager	Azure	RFS
+ARM templates	Azure	RFS
+AKS	Azure	CCE
+Azure Kubernetes Service	Azure	CCE
+Azure Container Registry	Azure	SWR
+ACR	Azure	SWR
+Container Instances	Azure	CCI
+DDoS Protection	Azure	Anti-DDoS	anti-ddos
+Key Vault	Azure	KMS
+Key Vault	Azure	CSMS
+Azure Firewall	Azure	CFW
+Defender for Servers	Azure	HSS
+Application Insights	Azure	APM
+API Management	Azure	APIG
+# German
+virtuelle Maschine	German	ECS
+virtuelle Maschinen	German	ECS
+virtueller Server	German	ECS
+virtuelle Server	German	ECS
+Objektspeicher	German	OBS
+Blockspeicher	German	EVS
+Datenträger	German	EVS
+Dateispeicher	German	SFS
+Dateifreigabe	German	SFS
+Datensicherung	German	CBR
+Sicherung	German	CBR
+Notfallwiederherstellung	German	SDRS
+Lastverteiler	German	ELB
+Lastenausgleich	German	ELB
+Namensauflösung	German	DNS
+öffentliche IP	German	EIP
+öffentliche IP-Adresse	German	EIP
+Standleitung	German	DC
+automatische Skalierung	German	AS
+Abbild	German	IMS
+Datenbank	German	RDS
+Schlüsselverwaltung	German	KMS
+Benutzerverwaltung	German	IAM
+Rechteverwaltung	German	IAM
+Überwachung	German	CES
+Protokollierung	German	LTS
+Nachrichtenwarteschlange	German	DMS
+DDoS-Schutz	German	Anti-DDoS	anti-ddos
+Firewall	common	CFW
+# common terms
+Kubernetes	common	CCE
+K8s	common	CCE
+VM	common	ECS
+Object Storage	common	OBS
+Block Storage	common	EVS
+File Storage	common	SFS
+Container Registry	common	SWR
+Serverless	common	FunctionGraph

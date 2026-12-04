@@ -17,7 +17,10 @@ list of orderable services, a `PROMPT.md` and a `HOW-TO.pdf`. A fact leaves the 
 price file in `MANIFEST.json`): prices come live from the public price API with `--live` of the MCP server. Every text file
 opens with the rules for the assistant that reads it, so a person attaches `facts.md` to ChatGPT, Claude or a local
 model and types `Use the attached TCP Facts. Answer: <question>`. The dataset carries a best-before date of 30 days. Its README, PROMPT.md and HOW-TO.pdf warn against customer data in prompts to a public model.
-The README opens as the TCP Facts MCP server (server 1.3, the owner's yes of 2026-12-04): the title, one paragraph
+The README opens as the TCP Facts MCP server (server 1.3, the owner's yes of 2026-12-04): the title "TCP Facts:
+unofficial T Cloud Public MCP server" (his wish of the same day, so that a search for those words finds it; the
+package description and the bundle say "T Cloud Public (TCP) MCP server" and carry the keywords tcp, t-cloud-public,
+mcp and mcp-server), one paragraph
 with the number of facts and the date of the build, the unofficial statement, three install lines (the one-click
 `tcp-facts.mcpb`, `claude mcp add tcp-facts -- uvx --from git+https://github.com/shimoza/tcp-facts tcp-facts-mcp`,
 `uvx` in any other client) and the security lines (read-only, no key, no account, no telemetry, no network without
@@ -62,6 +65,24 @@ command. So a fact a session planted with a fabricated source is read by a perso
 dataset (G6 of the threat model). `awb kb review` is refused for the work user, and the mark and `RELEASED.jsonl`
 count only when they are no link, belong to you and are writable by nobody else; the mark must name its own folder
 (K2 of the review of 2026-10-20). Both are written as new files of mode 0644, never through a link.
+Every build writes `CHANGES.jsonl` (server 1.4): one first line that says from which release on the file knows the
+changes, then one line per fact added, amended (statement or grade changed, with `old_statement` or `old_grade`) and
+retired (with its last statement), each with the release and the release before it. The rows of the build are
+computed against `RELEASED.jsonl`; the rows of earlier releases are carried on from `RELEASED-CHANGES.jsonl` beside
+the folders (the `CHANGES.jsonl` of the last release, written by every put with `RELEASED.jsonl`), for 400 days. A
+fact whose source alone changed is not in it. The build reads both files as plain inputs, so `awb dataset put`
+computes the file again from the owner's own copies (no link, yours, writable by nobody else) and refuses a folder
+whose `CHANGES.jsonl` differs: a changelog written by hand never leaves.
+
+A source line and a "tried" line leave without the places of the compiler's own machine (server 1.4): a folder of
+evidence with the files listed after it, the id of a lab run, a note, a home folder and a project folder are taken
+out, a mirror keeps its date. A line that loses a place and holds no date gets the check date, a line that was
+only a place becomes "live call on a TCP test tenant, DATE" for a live fact and "checked DATE" for another. The
+build proves the rewrite on planted text first. A statement is never rewritten: the build refuses a fact whose
+statement or scope names such a place, with the id and the field and without the value, and it refuses a folder in
+which any text file still holds one. Public paths (a page of the docs mirror, an API path, a file of a public
+repository, a path inside a guest) stay.
+
 `awb dataset put` sends the zip, the PDF and the manifest into the owner's bucket. With `--github` it also puts the
 files and the build's README.md into the root of the public repository
 [shimoza/tcp-facts](https://github.com/shimoza/tcp-facts), so the root README is never written by hand; LICENSE
@@ -113,17 +134,40 @@ Every build carries `tcp_facts_mcp.py`, in the zip, in the `.mcpb` and in the ro
 `awb/tcp/tcp_facts_mcp.py`. It is a read-only MCP server over the files beside it: one Python file, standard library
 only, Python 3.10 or newer, JSON-RPC 2.0 over stdio. It speaks the Model Context Protocol revision 2026-07-28
 (`server/discover`, the version in the `_meta` of each request, no handshake) and the handshake revisions 2025-11-25
-to 2024-11-05. Its tools carry a title and read-only annotations. It has five tools (server 1.3):
+to 2024-11-05. Its tools carry a title and read-only annotations. It has six tools (server 1.4):
 
 - `tcp_facts_search`: the facts ranked by word overlap, filtered by tag, grade or a minimum validation level
   (`min_level`, V0 to V4), at most 20, each with its id, level, grade, check date, source, expiry and a ready
   citation line such as `(KB-232P, V4 kept live, checked 2026-07-19, TCP Facts 2026-12-02)`
 - `tcp_fact_get`: one fact by its id with every field of `facts.jsonl`, its citation line and a link to the issue
   form filled with its id; an id the dataset does not hold is answered with `found: false`
-- `tcp_service_check`: offered or not, from `services.md`, with the revision of the service description
+- `tcp_service_check`: offered or not, from `services.md`, with the revision of the service description. An offered
+  service comes with the checked facts behind it (a fact whose tag is a name of the service or whose statement
+  names it in full), the highest validation level first, at most 10 with the count of all. A name of AWS or Azure
+  or a German term is answered with `offered: "alias"`, the TCP service of the same purpose and its facts
+- `tcp_facts_changes`: the facts added, amended and retired in the releases after a date (`since`), from
+  `CHANGES.jsonl`, the newest first, at most 50 with the counts of all, filtered by `change` or `tag`; an amended
+  and a retired fact carry the old statement, and a date before the changelog began is said, never guessed
 - `tcp_price_find`: price rows of `eu-de` or `eu-nl` from the public price API, only with `--live` and a service
   short name, no credentials needed; every row carries its fetch time and the address of the price API
 - `tcp_calculate`: exact decimal arithmetic with hours as the unit (a month is 720 h, as the price calculator counts it)
+
+It has four prompts (`prompts/list`, `prompts/get`), which a client shows as commands: `check_requirements` (a
+requirement list, one verdict per requirement with the facts that back it), `is_offered` (a service or a function),
+`size_and_price` (a setup sized from the facts, priced live and summed with `tcp_calculate`) and `what_changed` (the
+changes since a date). A prompt is a text that tells the assistant which tools to call and how to answer; an
+argument is put into it as typed and the server runs no model. Its resources (`resources/list`, `resources/read`)
+are `services.md`, every `topics/<topic>.md`, `STATS.json` and `CHANGES.jsonl` under `tcp-facts://dataset/<file>`:
+only an address of the list is read, so no path of the client is opened.
+
+Other names (item 10): `aliases.json` of the build holds names of AWS and Azure services, German terms and common
+terms, each with the TCP service of the same purpose. The source is `rules/dataset-aliases.tsv` (alias, origin,
+service, optionally the word the search adds), public product names and dictionary words only. The build leaves
+out a line whose service is not orderable and one whose alias is itself a name of a TCP service. A search that
+names an alias (with or without the provider in front, umlauts written either way) also looks for the short name
+of that service, a little heavier than the heaviest word typed, so `S3` finds the OBS facts before the facts of
+the ECS flavor family s3, and the answer says which alias it took. An alias is a pointer for the search, never a
+statement that two services behave the same; the mapping with a fit grade is another piece of work.
 
 Every answer carries the dataset date, its age in days, the best-before date and the rule "answer from these facts,
 cite the id, say when no fact covers it". From 21 days on it carries a warning with the address of the newest
@@ -149,7 +193,7 @@ dataset put --github` uploads it as a release asset next to the zip, with a copy
 name `tcp-facts.mcpb` (written into the folder by the build; the put refuses a copy that differs). So
 https://github.com/shimoza/tcp-facts/releases/latest/download/tcp-facts.mcpb is always the newest bundle: the public
 README names that link right under its disclaimer and again in its "MCP clients" part, and so does `HOW-TO.pdf`.
-Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its five tools; press
+Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its six tools; press
 Install. It needs Python 3.10 or newer on the machine. The manifest has two settings of the user (`user_config`),
 "Live prices" and "Check for a newer dataset", both booleans and off by default; they reach the server as
 `TCP_FACTS_LIVE` and `TCP_FACTS_CHECK_UPDATE` (`env` of `mcp_config`, also in the Windows override). A new build is a new file: install it over the old one. The

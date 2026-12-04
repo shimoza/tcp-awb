@@ -31,6 +31,10 @@ people who read PDF), facts.md (every fact on one line, grouped by topic, small 
 latest service description lists and what it does not offer), tcp-facts.mcpb (the same bytes as the
 tcp-facts-<date>.mcpb beside the folder, the release asset with a stable name), tcp_facts_mcp.py (a read-only MCP server over these files, copied from the template beside this module, under the Apache License 2.0 with its header),
 LICENSE-CODE (the text of that licence, copied from the LICENSE of this repository; the facts stay CC BY 4.0) and
+CHANGES.jsonl (server 1.4: the facts added, amended and retired, release by release, against RELEASED.jsonl beside
+the folders, the older rows carried on from RELEASED-CHANGES.jsonl; `changes_check` computes it again from the
+owner's copies before a put), aliases.json (server 1.4: names of AWS and Azure services and German terms with the
+TCP service of the same purpose, from rules/dataset-aliases.tsv),
 MANIFEST.json (counts, dates, the sha256 of every file) and STATS.json (B-114: the numbers of the first screen of the
 README, each with `counted_by`, the command that counts it again; `stats` computes them once and the README reads
 them from there). The public repository gets README.md, facts.md, facts.jsonl,
@@ -79,7 +83,10 @@ two plain lines and counts its facts. There is no level of an outside confirmati
 
 The alias of a test tenant in a source line or a statement is replaced by "a TCP test tenant", the names of
 the Workbench's own commands and parts (awb ..., the key service, the lab bucket) by plain words; the build proves
-both rewrites on planted text first and refuses to write a folder in which one is left. No project,
+both rewrites on planted text first and refuses to write a folder in which one is left. A source line and a
+"tried" line also leave without the places of the compiler's own machine (`public_source`, server 1.4: a folder of
+evidence, the id of a run, a note, a home or project folder); a statement is never rewritten, so a fact whose
+statement names such a place refuses the build with its id, and so does any text file that still holds one. No project,
 no customer code, no snapshot of a tenant and no review is part of the dataset.
 """
 from __future__ import annotations
@@ -119,7 +126,12 @@ OLD_AFTER_DAYS = 90
 LICENCE = "CC BY 4.0"
 MCPB_LICENCE = "CC-BY-4.0"                           # the SPDX id the manifest asks for
 GITHUB_REPO = "shimoza/tcp-facts"
-PRODUCT = "TCP Facts MCP server"                     # the name of the first screen; the dataset stays NAME
+PRODUCT = "TCP Facts MCP server"                     # the name of the product; the dataset stays NAME
+# the title of the README and the words a search for "T Cloud Public MCP server" finds (the owner's wish of 2026-12-04)
+README_TITLE = "TCP Facts: unofficial T Cloud Public MCP server"
+PACKAGE_DESCRIPTION = ("TCP Facts: unofficial T Cloud Public (TCP) MCP server with checked facts for Claude and any "
+                       "MCP client. CC BY 4.0.")
+PACKAGE_KEYWORDS = ("tcp", "t-cloud-public", "mcp", "mcp-server", "facts")
 REPO_DESCRIPTION = ("MCP server with checked facts about T Cloud Public (TCP) for Claude and any MCP client. "
                     "Unofficial. CC BY 4.0.")       # the description of the public repository and of the package
 PACKAGE = "tcp-facts-mcp"                            # the package and its command, for uvx and pipx
@@ -182,10 +194,46 @@ _REVISION_RE = re.compile(r"\b(?:revision|revised|Rev\.?)\s+(?:(\d{2})\.(\d{2})\
 _SD_SOURCE_RE = re.compile(r"\bservice description\b", re.I)
 
 
+# Server 1.4: a source line or a "tried" line that names a place of the compiler's own machine (a folder of
+# evidence, a run, a note, a mirror, a home folder, a project folder) leaves without it. The check after the build
+# has its own pattern, as the tenant scan has.
+_EXT = r"(?:txt|out|json|md|py|sh|log|gz|csv|tsv|ya?ml|xml|html|pdf|png)"
+_FILE_LIST = r"(?:(?:\s*,\s*|\s+and\s+)[\w*-][\w.*-]*\.%s\b)*" % _EXT        # the file names listed after a folder
+_LEAD = (r"(?:[,;]?\s*(?:\b(?:full\s+)?(?:logs?|output|proof|details?)\s+(?:is\s+|are\s+)?in\s+"
+         r"|\b(?:see|in|under|at)\s+)?)")
+_INTERNAL_RULES = (
+    (re.compile(r"/srv/tcp-mirrors/[\w.-]+/(\d{4}-\d{2}-\d{2})\b/?"), r"of \1"),
+    (re.compile(_LEAD + r"(?<![\w.-])(?:/(?:home|root|Users|srv)/|~/)[^\s,;)]*" + _FILE_LIST), ""),
+    (re.compile(r"\s*\brun-\d{8}-\d{6}-[a-z0-9]+\b(?:\s*(?:,|and)\s*run-\d{8}-\d{6}-[a-z0-9]+\b)*"), ""),   # the id of a lab run
+    (re.compile(r"[,;]?\s*\brun\s+(?=[a-z0-9]{0,3}\d)[a-z0-9]{4}\b"), ""),                 # run r6tj
+    (re.compile(_LEAD + r"(?<![\w/.-])(?:(?:evidence|runs|notes|presentations|outbox|inbox|tcp-[a-z0-9]{4})/"
+                r"|input/F-)[^\s,;)]*" + _FILE_LIST + r"(?:\s+logs?\b)?"), ""),
+)
+_INTERNAL_LEFT_RE = re.compile(
+    r"(?<![\w/.-])(?:evidence|presentations|outbox|inbox|notes/pastes)/[\w.*-]|(?<![\w/.-])notes/(?:docs|lab)-\w"
+    r"|(?<![\w/.-])runs/(?:run-|[\w.-]+/)|(?<![\w/.-])input/F-[A-Z0-9]{4}|\brun-\d{8}-\d{6}-[a-z0-9]+"
+    r"|(?<![\w.-])(?:/(?:home|root|Users)/|~/)[\w.-]|/srv/(?:tcp|awb)[\w-]*|(?<![\w/.-])tcp-[a-z0-9]{4}/")
+_PLANT_INTERNAL = ("live call on a TCP test tenant, run r6tj, evidence/recheck-1204/console.txt, state.json and "
+                   "summary.md (two rounds), full log in notes/pastes/log.txt; lab run run-20261125-072838-meh3 on "
+                   "a tenant; "
+                   "mirror /srv/tcp-mirrors/service-description/2026-10-09, lines 1-2; /home/someone/tcp-ab12/runs/x")
+LIVE_SOURCE = "live call on a TCP test tenant, %s"      # a live source of which only the place was written down
+PLAIN_SOURCE = "checked %s"
+PUBLIC_FIELDS = ("statement", "source", "tried", "scope")          # of a fact; the check reads every text file too
+ALIASES_SOURCE = offered.CATALOG.with_name("dataset-aliases.tsv")   # other names of the services, public knowledge
+ALIASES_FILE = "aliases.json"
+ALIAS_ORIGINS = ("AWS", "Azure", "German", "common")
+CHANGES_FILE = "CHANGES.jsonl"
+CHANGE_FIELDS = ("statement", "grade")                # an amended fact of the changelog: one of these changed
+CHANGES_KEEP_DAYS = 400                               # the changelog holds the releases of this many days
+RELEASED_CHANGES = kbreview.RELEASED_CHANGES
+
+
 MCPB_SPEC = "0.3"                                    # manifest_version of the MCP Bundle specification
 MCPB_TOOLS = (("tcp_facts_search", "The checked facts ranked by word overlap, filtered by tag or grade"),
               ("tcp_fact_get", "One fact by its id with its source and its citation line"),
-              ("tcp_service_check", "Offered or not, from the service description"),
+              ("tcp_service_check", "Offered or not, from the service description, with the facts behind the service"),
+              ("tcp_facts_changes", "The facts added, amended and retired since a date"),
               ("tcp_price_find", "Live price rows of eu-de or eu-nl from the public price API (only with --live)"),
               ("tcp_calculate", "Exact decimal arithmetic with hours as the unit"))
 MCPB_ICON = "icon.png"                               # the icon field of the manifest names it
@@ -230,6 +278,44 @@ def source_note(text: str) -> str:
     return _OLD_SETUP_RE.sub(OLD_SETUP_PLAIN, tenant_free(text))
 
 
+def _tidy(text: str) -> str:
+    """What a removal leaves behind put right: empty brackets, doubled commas, a comma before a bracket closes."""
+    text = re.sub(r"\(\s*[,;:]?\s*\)", "", text)
+    text = re.sub(r"\(\s*[,;]\s*", "(", text)
+    text = re.sub(r"\s+([,;.)])", r"\1", text)
+    text = re.sub(r"([,;])(?:\s*[,;])+", r"\1", text)
+    text = re.sub(r"[,;]\s*\)", ")", text)
+    text = re.sub(r"\s{2,}", " ", text).strip(" ,;:")
+    return re.sub(r"^(?:and|or)\s+|[,;]?\s+(?:and|or|see|in|under|at)$", "", text).strip(" ,;:")
+
+
+def internal_free(text: str) -> str:
+    """`text` without the places of the compiler's own machine: a folder of evidence with the files listed after it,
+    the id of a run, a note, a home folder, a project folder. A mirror keeps its date."""
+    clean = text
+    for rx, plain in _INTERNAL_RULES:
+        clean = rx.sub(plain, clean)
+    return text if clean == text else _tidy(clean)             # a line that names no such place stays as it is
+
+
+def public_source(text: str, grade: str, checked: str) -> str:
+    """A source line in its public form (server 1.4): what was done and when, never where the compiler keeps the
+    proof. A line that loses a place and holds no date gets the check date; a line that was only a place becomes
+    "live call on a TCP test tenant, DATE" for a live fact and "checked DATE" for another."""
+    clean = internal_free(text)
+    if clean == text:
+        return text
+    if sum(1 for c in clean if c.isalpha()) < 8:
+        return (LIVE_SOURCE if grade == "live" else PLAIN_SOURCE) % checked
+    if grade == "live" and checked and not re.search(r"\d{4}-\d{2}-\d{2}", clean):
+        clean += ", " + checked
+    return clean
+
+
+def internal_left(text: str) -> bool:
+    return bool(_INTERNAL_LEFT_RE.search(text))
+
+
 def of_revision(r: dict, revision: str) -> bool:
     """True for a contract fact of the current revision `revision` (ISO) of the service description: its source names
     the service description and cites that revision, or cites none and was checked on or after it (B-110). Such a
@@ -248,6 +334,12 @@ def _prove_rewrite() -> None:
     got = tenant_free(_PLANT_TOOL)
     if _TOOL_LEFT_RE.search(got) or "a scripted call" not in got or "a signed call" not in got:
         raise DatasetError("the tooling rewrite failed its own test; nothing was built")
+    got = public_source(_PLANT_INTERNAL, "live", "2026-01-02")
+    if not internal_left(_PLANT_INTERNAL) or internal_left(got) or "mirror of 2026-10-09, lines 1-2" not in got \
+            or "(two rounds)" not in got or public_source("evidence/x/y.out", "live", "2026-01-02") != \
+            LIVE_SOURCE % "2026-01-02" or public_source("docs mirror, user guide", "docs", "2026-01-02") != \
+            "docs mirror, user guide":
+        raise DatasetError("the rewrite of internal paths failed its own test; nothing was built")
 
 
 # --------------------------------------------------------------------------- the texts
@@ -295,15 +387,27 @@ UVX_ARGS = '["--from", "%s", "%s"]' % (GIT_URL, PACKAGE)
 MCP_CLIENTS = [
     ("h2", MCP_HEADING),
     ("p", "%s is a read-only MCP server over the files beside it: one Python file, standard library only, Python "
-          "3.10 or newer, JSON-RPC 2.0 over stdio. It has five tools: tcp_facts_search (facts by words, tag or "
+          "3.10 or newer, JSON-RPC 2.0 over stdio. It has six tools: tcp_facts_search (facts by words, tag or "
           "grade, each with a ready citation line), tcp_fact_get (one fact by its id with its source), "
-          "tcp_service_check (offered or not, from services.md), tcp_price_find (live price rows of eu-de or "
-          "eu-nl, only with --live) and tcp_calculate (exact arithmetic in hours, a month is 720 h). It reads no "
+          "tcp_service_check (offered or not, from services.md, with the checked facts behind the service), "
+          "tcp_facts_changes (the facts added, amended and retired since a date, from %s), tcp_price_find (live "
+          "price rows of eu-de or eu-nl, only with --live) and tcp_calculate (exact arithmetic in hours, a month "
+          "is 720 h). It reads no "
           "file outside its folder, opens no connection without --live or --check-update and writes nothing."
-          % MCP_FILE),
+          % (MCP_FILE, CHANGES_FILE)),
+    ("p", "Four prompts, which a client shows as commands: check_requirements (a requirement list, one verdict "
+          "per line with the facts that back it), is_offered (a service or a function), size_and_price (a setup "
+          "sized from the facts and priced live) and what_changed (the changes since a date, such as the date of "
+          "an offer). A prompt is a text for your assistant; the server runs no model."),
+    ("p", "Resources, to attach a whole file instead of single hits: services.md, every topics/<topic>.md, %s "
+          "and %s." % ("STATS.json", CHANGES_FILE)),
+    ("p", "Other names: a search or a service check that names a service of AWS or Azure or a German term finds "
+          "the TCP service of the same purpose (S3, Blob Storage and Objektspeicher find OBS) and says that it "
+          "took the name as an alias. The list is %s. An alias helps the search: it does not say that the two "
+          "services behave the same." % ALIASES_FILE),
     ("p", "Claude Desktop, one click: download %s (a release asset of the newest release, the same bytes as its "
           "release asset tcp-facts-<date>.mcpb) and open it (double click, or drag it into Settings, Extensions). Claude Desktop "
-          "shows the extension and its five tools; press Install. The file carries the server and the data of that "
+          "shows the extension and its six tools; press Install. The file carries the server and the data of that "
           "build. It needs Python 3.10 or newer on the machine. The settings of the extension have two switches, "
           "\"Live prices\" and \"Check for a newer dataset\". Both are off until you turn them on."
           % MCPB_LATEST_URL),
@@ -378,8 +482,9 @@ def readme_header(day: str, best_before: str, n_facts: int, signed: bool = False
                      badge("Best before: %s" % best_before, "Best_before", best_before, "before"),
                      badge("License: CC BY 4.0", "License", "CC BY 4.0", "licence"),
                      badge("MCP server", "MCP", "server", "mcp", anchor)])
-    return [("p", '<h1 align="center">%s</h1>' % PRODUCT),
-            ("p", "Ask your own assistant about T Cloud Public (TCP) and get answers from %d checked facts, each "
+    return [("p", '<h1 align="center">%s</h1>' % README_TITLE),
+            ("p", "TCP Facts is an unofficial T Cloud Public (TCP) MCP server. Ask your own assistant about TCP and "
+                  "get answers from %d checked facts, each "
                   "with its source, its check date and a validation level. It runs on your machine, reads only its "
                   "own files, needs no key and opens no network connection unless you switch on live prices or the "
                   "update check. Works with Claude Desktop, Claude Code, VS Code and any other MCP client. Dataset "
@@ -727,12 +832,15 @@ def _how_to_blocks(day: str, best_before: str, n_facts: int, grades: dict, n_ser
               "and the evidence of negatives, for RAG and tools. topics/<topic>.md: one file per topic. "
               "services.md: the %d services orderable per the service description of %s. %s: a read-only MCP server over these files for Claude, VS Code or any MCP client; its first "
               "lines say how to add it. %s: the %s licence of that server. %s: lets uvx and pipx install the server "
-              "with facts.jsonl and services.md from the repository as the command %s. Release assets, in the zip "
+              "with its data from the repository as the command %s. %s: the facts added, amended "
+              "and retired, release by release, an amended and a retired fact with the old statement. "
+              "%s: names of AWS and Azure services and German terms with the TCP service of the same "
+              "purpose, for the search. Release assets, in the zip "
               "and on every "
               "release: MANIFEST.json (counts, dates and the sha256 of every file), HOW-TO.pdf (this how-to) and %s "
               "(the one-click file for Claude Desktop)."
               % (n_services, revision, MCP_FILE, CODE_LICENCE_FILE, CODE_LICENCE, PYPROJECT_FILE, PACKAGE,
-                 kbreview.STABLE_MCPB)),
+                 CHANGES_FILE, ALIASES_FILE, kbreview.STABLE_MCPB)),
         *check,
         ("h2", "Dates and licence"),
         ("p", "Built %s. Best before %s, %d days on: after that date take a fresh copy. %sPrices are not part of the "
@@ -916,6 +1024,150 @@ def price_check(kept: dict[str, list], *, sample: int, seed: str, fetch=None) ->
                                % (region, detail))
         lines.append("live price check %s: %d rows of %d services match the API" % (region, len(picks), len(by_service)))
     return lines
+
+
+# --------------------------------------------------------------------------- other names and the changelog
+
+
+def alias_rows(catalog: offered.Catalog, day: str) -> tuple[list[dict], int]:
+    """(rows, lines left out) of rules/dataset-aliases.tsv for aliases.json: every alias with its origin, the TCP
+    service as the answer names it, the name the server looks it up by and the word the search adds. A line is left
+    out when its service is not orderable on `day` and when the alias is itself a name of a TCP service or of one
+    the service description does not offer: the TCP name wins."""
+    orderable = [s for s in catalog.services if not s.ends or s.ends > day]
+    taken = {offered.key(f) for s in catalog.services for f in s.forms()} \
+        | {offered.key(n) for row in catalog.not_offered for n in row}
+    rows, skipped, seen = [], 0, set()
+    for line in _read_input(ALIASES_SOURCE).decode("utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = [x.strip() for x in line.split("\t")]
+        if len(parts) not in (3, 4) or not all(parts) or parts[1] not in ALIAS_ORIGINS:
+            raise DatasetError("the list of other service names is malformed")
+        alias, origin, name = parts[:3]
+        k = offered.key(name)
+        found = [s for s in orderable if k in {offered.key(f) for f in s.forms()}]
+        if not found or offered.key(alias) in taken or (alias.lower(), name.lower()) in seen:
+            skipped += 1
+            continue
+        seen.add((alias.lower(), name.lower()))
+        service = "%s (%s)" % (found[0].name, name) if len(found) == 1 and offered.key(found[0].name) != k else name
+        search = parts[3] if len(parts) == 4 else name if " " not in name else ""
+        rows.append({"alias": alias, "origin": origin, "service": service, "lookup": name, "search": search})
+    return rows, skipped
+
+
+def aliases_text(day: str, rows: list[dict]) -> str:
+    return json.dumps({"dataset": NAME, "date": day,
+                       "note": "Other names of TCP services: names of AWS and Azure services, German terms and common "
+                               "terms, each with the TCP service of the same purpose. A pointer for the search, not "
+                               "a statement that two services behave the same. The names of other providers belong "
+                               "to them.",
+                       "aliases": rows}, ensure_ascii=False, indent=1) + "\n"
+
+
+def _change_row(day: str, since: str, kind: str, r: dict, before: dict | None = None) -> dict:
+    row = {"release": day, "since": since, "change": kind, "id": r["id"]}
+    if kind != "retired":
+        row.update(statement=r["statement"], grade=r.get("grade", ""), level=r.get("level", ""),
+                   checked=r.get("checked", ""))
+    if before is not None:
+        row["fields"] = [f for f in CHANGE_FIELDS if r.get(f) != before.get(f)] if kind == "amended" else []
+        if kind == "retired" or "statement" in row["fields"]:
+            row["old_statement"] = internal_free(tenant_free(str(before.get("statement") or "")))
+        if kind == "retired" or "grade" in row["fields"]:
+            row["old_grade"] = str(before.get("grade") or "")
+        if kind == "retired":
+            del row["fields"]
+    row["tags"] = list((before if kind == "retired" else r).get("tags") or [])
+    return row
+
+
+def changes_text(day: str, since: str, previous: list[dict], history: str, records: list[dict]) -> str:
+    """CHANGES.jsonl of a build (server 1.4): one first line that says what the file is and from which release on
+    it knows the changes, then one line per fact added, amended (statement or grade changed, with the old one) and
+    retired (with its last statement) of every release of the last CHANGES_KEEP_DAYS days. `previous` are the facts
+    of the last release `since` ("" before the first), `history` the CHANGES.jsonl of that release ("" without).
+    The rows of this release are computed here, the older ones are carried over."""
+    old_head, old_rows = {}, []
+    for line in history.splitlines():
+        if line.strip():
+            row = json.loads(line)
+            if isinstance(row, dict) and row.get("change") in ("added", "amended", "retired") and row.get("id"):
+                old_rows.append(row)
+            elif isinstance(row, dict) and "dataset" in row:
+                old_head = row
+    cutoff = (datetime.date.fromisoformat(day) - datetime.timedelta(days=CHANGES_KEEP_DAYS)).isoformat()
+    kept = [r for r in old_rows if cutoff <= str(r.get("release", "")) <= day]
+    dropped = [str(r.get("release", "")) for r in old_rows if str(r.get("release", "")) < cutoff]
+    old_releases = [d for d in old_head.get("releases", []) if isinstance(d, str) and cutoff <= d <= day]
+    # a changelog that began with a first release (since "") knows the changes after that release; the same day
+    # built again stays as it was
+    begins = max(dropped) if dropped else str(old_head.get("since") or "") or (
+        (old_releases[0] if old_releases[0] < day else "") if old_releases else since)
+    rows = []
+    if since and since <= day:
+        added, amended, retired = changes(previous, records, CHANGE_FIELDS)
+        before = {r["id"]: r for r in previous if r.get("id")}
+        rows = [_change_row(day, since, "added", r) for r in added] \
+            + [_change_row(day, since, "amended", now, old) for old, now in amended] \
+            + [_change_row(day, since, "retired", before[i], before[i]) for i in retired]
+    rows = kept + [r for r in rows if r not in kept]
+    head = {"dataset": NAME, "date": day, "since": begins, "releases": sorted(set(old_releases) | {day}),
+            "count": len(rows),
+            "changes": "The facts added, amended (statement or grade changed) and retired, release by release, each "
+                       "against the release before it (since). An amended fact holds old_statement or old_grade, a "
+                       "retired fact its last statement as old_statement. The file knows the changes of the "
+                       "releases after the date in since."}
+    return "".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in [head] + rows)
+
+
+def _read_beside(fd: int, name: str) -> str:
+    """A bounded regular file of the pinned folder `fd`, never through a link; "" when it is not there."""
+    try:
+        file = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+    except FileNotFoundError:
+        return ""
+    except OSError:
+        raise DatasetError("a dataset input cannot be read safely") from None
+    with os.fdopen(file, "rb") as stream:
+        return _read_stream(stream).decode("utf-8")
+
+
+def _released_inputs(fd: int) -> tuple[str, list[dict], str]:
+    """(date, facts, CHANGES.jsonl) of the last release as the files beside the folders say (`fd` is that folder,
+    pinned), read as plain inputs: the build may run as the work user. `changes_check` reads them again as the
+    owner before anything is put."""
+    text = _read_beside(fd, kbreview.RELEASED)
+    history = _read_beside(fd, RELEASED_CHANGES)
+    if not text.strip():
+        return "", [], history
+    head = json.loads(text.splitlines()[0])
+    since = str(head.get("date") or "") if isinstance(head, dict) else ""
+    if not kb._valid_date(since):
+        raise DatasetError("the record of the last release is malformed")
+    return since, read_facts(text), history
+
+
+def changes_check(folder: Path) -> None:
+    """Before a put: CHANGES.jsonl of the folder is what the last release and its changelog give, both read as the
+    owner's files (`released`, K2). A changelog a session wrote by hand or built against other files is refused. A
+    folder without the file has nothing to check here: `github_put` refuses it as an incomplete build."""
+    day = folder.name[len(SLUG) + 1:]
+    since, previous = released(folder.parent)
+    path = folder.parent / RELEASED_CHANGES
+    history = ""
+    if path.is_file() or path.is_symlink():
+        if not kbreview.owned_alone(path):
+            raise DatasetError("%s beside the folders is not yours alone; check it, then remove it or make it yours"
+                               % RELEASED_CHANGES)
+        history = path.read_text(encoding="utf-8")
+    if not (folder / CHANGES_FILE).is_file():        # a folder of a build before 1.4: the public put names what it lacks
+        return
+    have = (folder / CHANGES_FILE).read_text(encoding="utf-8")
+    if have != changes_text(day, since, previous, history, read_facts(folder / "facts.jsonl")):
+        raise DatasetError("%s of %s is not what the last release and the facts give; run awb dataset build --force "
+                           "and awb kb review" % (CHANGES_FILE, day))
 
 
 # --------------------------------------------------------------------------- the build
@@ -1107,9 +1359,10 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
                     raise DatasetError("a dataset destination is not a plain file or folder")
                 if i == 0 and not force:
                     raise DatasetError("the folder of %s exists; give --force to build it again" % day)
+            previous = _released_inputs(fd)
             with tempfile.TemporaryDirectory(prefix=".dataset-", dir=pinned) as temp:
                 stage = Path(temp)
-                built = _build(p, out=stage, today=today, live=live, sample=sample)
+                built = _build(p, out=stage, today=today, live=live, sample=sample, previous=previous)
                 moved, saved = [], []
                 try:
                     for item in names:
@@ -1134,7 +1387,7 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
 
 
 def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
-           live: bool = True, sample: int = 3) -> Built:
+           live: bool = True, sample: int = 3, previous: tuple[str, list[dict], str] = ("", [], "")) -> Built:
     """Prepare all release artifacts inside the private staging directory."""
     today = today or datetime.date.today()
     day = today.isoformat()
@@ -1177,8 +1430,13 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
         raise DatasetError("no fact left after the third-party filter: nothing to build")
     for r in records:
         r["statement"] = tenant_free(r["statement"])
-        r["source"] = source_note(r["source"])
-        r["tried"] = [tenant_free(t) for t in r.get("tried", [])]
+        r["source"] = public_source(source_note(r["source"]), r["grade"], r["checked"])
+        r["tried"] = [t for t in (internal_free(tenant_free(t)) for t in r.get("tried", [])) if t]
+        for f in PUBLIC_FIELDS:                          # a statement is never rewritten: the entry is to be fixed
+            value = r.get(f) or ""
+            if internal_left(" ".join(value) if isinstance(value, list) else str(value)):
+                raise DatasetError("the %s of %s names an internal path (a folder of evidence, a run, a home or "
+                                   "project folder); fix the entry, nothing was built" % (f, r["id"]))
     records.sort(key=lambda r: ((r["tags"] or ["zzz"])[0], r["id"]))
     grades: dict[str, int] = {}
     bytag: dict[str, list[dict]] = {}
@@ -1210,7 +1468,7 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
     (root / "topics").mkdir(parents=True)
     try:
         return _write(root, p, day, best_before, fetched, records, flagged, left, grades, bytag, tags, catalog, revision,
-                      snapshots, counts, live, sample)
+                      snapshots, counts, live, sample, previous)
     except Exception:
         shutil.rmtree(root, ignore_errors=True)      # a refused build leaves no half-written folder behind
         raise
@@ -1218,7 +1476,7 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
 
 def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str, records: list[dict], flagged,
            left: dict, grades: dict, bytag: dict, tags: list[str], catalog, revision: str, snapshots: dict,
-           counts: dict, live: bool, sample: int) -> Built:
+           counts: dict, live: bool, sample: int, previous: tuple[str, list[dict], str] = ("", [], "")) -> Built:
     kept_rows: dict[str, list] = {}
     built_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     head = header(day, best_before, fetched)
@@ -1241,6 +1499,11 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                                             "the question." % OLD_AFTER_DAYS}) + "\n")
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+
+    since, released_facts, history = previous
+    (root / CHANGES_FILE).write_text(changes_text(day, since, released_facts, history, records), encoding="utf-8")
+    other_names, names_left = alias_rows(catalog, day)
+    (root / ALIASES_FILE).write_text(aliases_text(day, other_names), encoding="utf-8")
 
     orderable = [s for s in catalog.services if not s.ends or s.ends > day]
     svc = [service_line(s) for s in orderable]
@@ -1291,8 +1554,12 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
         raise DatasetError("the licence text of the code is not the Apache License 2.0; the folder was removed")
     (root / CODE_LICENCE_FILE).write_bytes(licence)
     for path in sorted(root.rglob("*")):
-        if path.is_file() and path.suffix in (".md", ".jsonl", ".csv", ".py", ".toml", ".yml"):
+        if path.is_file() and path.suffix in (".md", ".jsonl", ".json", ".csv", ".py", ".toml", ".yml"):
             text = path.read_text(encoding="utf-8")
+            if internal_left(text):
+                raise DatasetError("an internal path was left in %s; the folder was removed" % path.name)
+            if path.suffix == ".json":
+                continue
             if _LEFT_RE.search(text):
                 raise DatasetError("a tenant alias was left in %s; the folder was removed" % path.name)
             if _TOOL_LEFT_RE.search(text.replace(WORKBENCH_LINE, "") if path.name == "README.md" else text):
@@ -1332,10 +1599,19 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                    "coverage: %d of %d services have a plain fact, %d requirement area facts"
                    % (len(plain_service_facts(records, orderable)), len(orderable), len(area_facts(records))),
                    *check_lines,
+                   "changelog: %s against %s, %d other names of services (%d lines left out)"
+                   % (_changes_said(root / CHANGES_FILE, day), "the release of %s" % since if since else
+                      "no release yet", len(other_names), names_left),
                    "zip %s, %d bytes, built %s, best before %s" % (zpath.name, zpath.stat().st_size, built_at,
                                                                    best_before),
                    "extension %s.mcpb, one click in Claude Desktop" % root.name]
     return built
+
+
+def _changes_said(path: Path, day: str) -> str:
+    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()[1:]]
+    return ", ".join("%d %s" % (sum(1 for r in rows if r["release"] == day and r["change"] == k), k)
+                     for k in ("added", "amended", "retired"))
 
 
 def day_version(day: str) -> str:
@@ -1359,10 +1635,10 @@ def pyproject_text(day: str) -> str:
         "[project]",
         'name = "%s"' % PACKAGE,
         'version = "%s"' % day_version(day),
-        "description = %s" % json.dumps(REPO_DESCRIPTION),
+        "description = %s" % json.dumps(PACKAGE_DESCRIPTION),
         'requires-python = ">=3.10"',
         "dependencies = []",
-        'keywords = ["mcp", "t-cloud-public", "facts"]',
+        "keywords = %s" % json.dumps(list(PACKAGE_KEYWORDS)),
         "",
         "[project.urls]",
         'Homepage = "https://github.com/%s"' % GITHUB_REPO,
@@ -1379,7 +1655,8 @@ def pyproject_text(day: str) -> str:
         '%s = "."' % PACKAGE_MODULE,
         "",
         "[tool.setuptools.package-data]",
-        '%s = ["facts.jsonl", "services.md"]' % PACKAGE_MODULE,
+        '%s = ["facts.jsonl", "services.md", "topics/*.md", "%s", "%s", "%s"]'
+        % (PACKAGE_MODULE, STATS_FILE, CHANGES_FILE, ALIASES_FILE),
         ""])
 
 
@@ -1442,10 +1719,11 @@ def mcpb_manifest(day: str, best_before: str, facts: int) -> dict:
     env = {ENV_LIVE: "${user_config.live_prices}", ENV_CHECK_UPDATE: "${user_config.check_update}"}
     entry = {"command": "python3", "args": ["${__dirname}/" + MCP_FILE], "env": env}
     return {"manifest_version": MCPB_SPEC, "name": SLUG, "display_name": NAME, "version": version,
-            "description": "%d checked facts about T Cloud Public as a read-only MCP server. Best before %s."
+            "description": "Unofficial T Cloud Public (TCP) MCP server: %d checked facts, read-only. Best before %s."
                            % (facts, best_before),
-            "long_description": "Five read-only tools over the dataset %s of %s: facts, one fact by its id, offered "
-                                "or not, live prices and exact arithmetic. Unofficial. No network unless you "
+            "long_description": "Six read-only tools over the dataset %s of %s: facts, one fact by its id, offered "
+                                "or not, what changed since a date, live prices and exact arithmetic. Four "
+                                "prompts and the files of the dataset as resources. Unofficial. No network unless you "
                                 "switch on live prices or the update check in the settings, nothing written."
                                 % (NAME, day),
             "author": {"name": NAME}, "repository": {"type": "git", "url": "https://github.com/%s.git" % GITHUB_REPO},
@@ -1464,7 +1742,7 @@ def mcpb_manifest(day: str, best_before: str, facts: int) -> dict:
                                  "description": "Once per start ask GitHub for the date of the newest release and "
                                                 "say so when this one is older. Never downloads."}},
             "tools": [{"name": n, "description": d} for n, d in MCPB_TOOLS],
-            "keywords": ["t-cloud-public", "facts"],
+            "keywords": list(PACKAGE_KEYWORDS),
             "compatibility": {"platforms": ["darwin", "win32", "linux"], "runtimes": {"python": ">=3.10"}}}
 
 
@@ -1520,7 +1798,7 @@ def put(c: obs.Client, folder: Path, *, replace: bool = False) -> list[str]:
 
 # into the root, README.md over the one there; LICENSE is the repository's own, the put never touches it
 GITHUB_FILES = ("README.md", "facts.md", "facts.jsonl", "services.md", STATS_FILE, "topics", MCP_FILE,
-                CODE_LICENCE_FILE, PYPROJECT_FILE)
+                CODE_LICENCE_FILE, PYPROJECT_FILE, CHANGES_FILE, ALIASES_FILE)
 GITHUB_DEEP = (ISSUE_FORM,)                 # below the root, copied file by file: the rest of .github is the repository's own
 STALE_PRICES = "prices"                     # a folder of an older release; the put removes it from the repository
 GITHUB_ASSETS = ("HOW-TO.pdf", "MANIFEST.json")                                    # with the zip, on the release
@@ -1945,6 +2223,7 @@ def put_folder(p: config.Paths, folder: Path, *, github: bool = False, github_on
     the public repository (with `github` or `github_only`), then RELEASED.jsonl. The keys and pages it wrote."""
     client = None if github_only else bucket.client()
     mark = require_review(folder)               # G6: nothing leaves that the owner has not read
+    changes_check(folder)                       # the changelog is the one of the facts the owner read
     keys = [] if github_only else put(client, folder, replace=replace)
     if github or github_only:
         keys += github_put(p, folder, replace=replace, pinned=mark["assets"])
