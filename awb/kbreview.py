@@ -70,6 +70,7 @@ def read_facts(path_or_text) -> list[dict]:
 
 
 RELEASED = "RELEASED.jsonl"          # beside the folders: the facts.jsonl of the last release, its first line the date
+RELEASED_CHANGES = "RELEASED-CHANGES.jsonl"    # beside the folders: the CHANGES.jsonl of the last release
 REVIEW_SUFFIX = ".review.json"       # beside a folder: the mark of its review
 REVIEW_FIELDS = ("statement", "source", "grade")
 REVIEW_HINT = "run awb kb review first"
@@ -140,9 +141,12 @@ def _write_text(path: Path, text: str) -> None:
 
 
 def record_release(folder: Path) -> Path:
-    """RELEASED.jsonl beside the folders: a copy of the facts.jsonl just released."""
+    """RELEASED.jsonl beside the folders: a copy of the facts.jsonl just released. With it RELEASED-CHANGES.jsonl, the
+    CHANGES.jsonl just released: the next build carries its rows on and the next put checks them against it."""
     path = released_path(folder.parent)
     _write_text(path, (folder / "facts.jsonl").read_text(encoding="utf-8"))
+    if (folder / "CHANGES.jsonl").is_file():
+        _write_text(folder.parent / RELEASED_CHANGES, (folder / "CHANGES.jsonl").read_text(encoding="utf-8"))
     return path
 
 

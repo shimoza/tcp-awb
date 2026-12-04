@@ -185,7 +185,9 @@ def test_the_built_readme_opens_with_the_centred_header_the_disclaimer_and_the_b
     text = (built_.folder / "README.md").read_text()
     lines = text.splitlines()
     # server 1.3 (the owner's yes of 2026-12-04): the title names the MCP server and a plain paragraph follows it
-    assert lines[0] == '<h1 align="center">TCP Facts MCP server</h1>' and lines[2].startswith("Ask your own assistant")
+    # the owner's wish of 2026-12-04: the title and the first sentence name the T Cloud Public MCP server
+    assert lines[0] == '<h1 align="center">TCP Facts: unofficial T Cloud Public MCP server</h1>' \
+        and lines[2].startswith("TCP Facts is an unofficial T Cloud Public (TCP) MCP server. Ask your own assistant")
     assert lines[4] == dataset.DISCLAIMER and text.index(dataset.DISCLAIMER) < text.index("img.shields.io")
     assert dataset.DISCLAIMER.startswith("> **Unofficial and independent.** Not a product of, and not endorsed by, "
                                          "T-Systems or Deutsche Telekom; it speaks for nobody but its author.")

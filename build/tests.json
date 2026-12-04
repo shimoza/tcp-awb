@@ -35561,6 +35561,230 @@
    "status": "passing"
   },
   {
+   "id": "FM14-1",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the server is version 1 4 with six tools and the build names them",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_server_is_version_1_4_with_six_tools_and_the_build_names_them",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-2",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the handshake names prompts and resources and the instructions say unofficial",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_handshake_names_prompts_and_resources_and_the_instructions_say_unofficial",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-3",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the four prompts are listed with their arguments",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_four_prompts_are_listed_with_their_arguments",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-4",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a prompt comes with its arguments filled in and names the tools",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_prompt_comes_with_its_arguments_filled_in_and_names_the_tools",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-5",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the resources are the services every topic the statistics and the changelog",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_resources_are_the_services_every_topic_the_statistics_and_the_changelog",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-6",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: only a listed resource is read",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_only_a_listed_resource_is_read",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-7",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a folder without the new files lists what it has",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_folder_without_the_new_files_lists_what_it_has",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-8",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the first build has a changelog that begins with it",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_first_build_has_a_changelog_that_begins_with_it",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-9",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the changelog holds added amended and retired facts with the old statement",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_changelog_holds_added_amended_and_retired_facts_with_the_old_statement",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-10",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the next release carries the earlier changes on",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_next_release_carries_the_earlier_changes_on",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-11",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: changes older than the window leave the changelog and the head says from when",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_changes_older_than_the_window_leave_the_changelog_and_the_head_says_from_when",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-12",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: tcp facts changes answers since a date",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_tcp_facts_changes_answers_since_a_date",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-13",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: more changes than the tool shows are counted and said",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_more_changes_than_the_tool_shows_are_counted_and_said",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-14",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a put refuses a changelog that is not the one of the release",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_put_refuses_a_changelog_that_is_not_the_one_of_the_release",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-15",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the build writes the other names of orderable services",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_build_writes_the_other_names_of_orderable_services",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-16",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: an alias of a service that is not orderable or of a tcp name is left out",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_an_alias_of_a_service_that_is_not_orderable_or_of_a_tcp_name_is_left_out",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-17",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a search for s3 finds the obs facts before the flavor family",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_search_for_s3_finds_the_obs_facts_before_the_flavor_family",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-18",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the rank puts the service of an alias first and stays as it was without one",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_rank_puts_the_service_of_an_alias_first_and_stays_as_it_was_without_one",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-19",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: service check answers an alias with the tcp service and its facts",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_service_check_answers_an_alias_with_the_tcp_service_and_its_facts",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-20",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: service check answers an offered service with the facts behind it",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_service_check_answers_an_offered_service_with_the_facts_behind_it",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-21",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: no more than ten facts behind a service are returned",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_no_more_than_ten_facts_behind_a_service_are_returned",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-22",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a source leaves without the places of the compilers machine",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_source_leaves_without_the_places_of_the_compilers_machine",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-23",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a public path in a source stays as it is",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_public_path_in_a_source_stays_as_it_is",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-24",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the build cleans the sources and no file holds an internal path",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_build_cleans_the_sources_and_no_file_holds_an_internal_path",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-25",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a tried line is cleaned too",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_tried_line_is_cleaned_too",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-26",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: an internal path in a field that is not rewritten refuses the build",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_an_internal_path_in_a_field_that_is_not_rewritten_refuses_the_build",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-27",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: an internal path in any text of the folder refuses the build",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_an_internal_path_in_any_text_of_the_folder_refuses_the_build",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-28",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a cleaning that no longer cleans refuses every build",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_cleaning_that_no_longer_cleans_refuses_every_build",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-29",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the old statement of the changelog is cleaned as well",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_old_statement_of_the_changelog_is_cleaned_as_well",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-30",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the installed package serves prompts resources aliases and changes",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_installed_package_serves_prompts_resources_aliases_and_changes",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-31",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: the readme the bundle and the package say t cloud public mcp server",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_the_readme_the_bundle_and_the_package_say_t_cloud_public_mcp_server",
+   "status": "passing"
+  },
+  {
+   "id": "FM14-32",
+   "phase": "facts-mcp-14",
+   "name": "facts mcp 1.4: a release built again on its own day keeps its changelog",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_14.py::test_a_release_built_again_on_its_own_day_keeps_its_changelog",
+   "status": "passing"
+  },
+  {
    "id": "XJG4-LM-001",
    "phase": "T",
    "name": "lab log mask: the login with line of a console is masked raw and as json",
@@ -35722,6 +35946,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5103,
+ "total_tests": 5135,
  "checked": "2026-11-22"
 }

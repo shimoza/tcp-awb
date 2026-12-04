@@ -17,7 +17,8 @@ from awb.tcp import dataset
 from tests.test_dataset import RAW, S_ECS, S_IAM, S_OBS, TODAY, new, snapshot
 
 SERVER = dataset.MCP_TEMPLATE
-TOOLS = {"tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_price_find", "tcp_calculate"}   # tcp_fact_get: server 1.3
+TOOLS = {"tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_facts_changes", "tcp_price_find",
+         "tcp_calculate"}                   # tcp_fact_get: server 1.3, tcp_facts_changes: server 1.4
 
 
 @pytest.fixture
