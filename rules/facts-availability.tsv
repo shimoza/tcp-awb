@@ -1,0 +1,41 @@
+# Regional availability rows kept by hand for the tables of TCP Facts (awb/tcp/factsflavors.py).
+# A row says that a service is offered (yes) or not offered (no) in one region and names the facts that say so.
+# The build checks every row: the service must be one of the service description, each fact must be in the
+# dataset, name the service and name the region (for a no, a fact that says "only" for the other region counts
+# too). A row whose facts fail is not written. A row that the price list of the region contradicts leaves no row
+# for that region at all and the build reports it.
+# Add a row only after reading the fact. Columns, tab separated: service, region, offered, fact ids, note.
+Enterprise Switch	eu-de	yes	KB-TEXG	
+Enterprise Switch	eu-nl	no	KB-TEXG	offered in eu-de only
+Database Security Service	eu-de	yes	KB-22YR KB-JM53	
+Database Security Service	eu-nl	no	KB-22YR KB-JM53	the service description shows n.a. for EU-NL
+Data Warehouse Service	eu-nl	no	KB-XFT6	the price columns of EU-NL read n.a.
+TaurusDB	eu-nl	no	KB-7Y6M	the API answered 404 on the eu-nl endpoint
+FunctionGraph	eu-de	yes	KB-BGBR	
+FunctionGraph	eu-nl	no	KB-BGBR	the API answered 404 on the eu-nl endpoint
+Cloud Search Service	eu-nl	yes	KB-WQVX KB-VUL6	the endpoint list of the documentation still names eu-de only
+MapReduce Service	eu-nl	yes	KB-WQVX	the endpoint list of the documentation still names eu-de only
+Storage Disaster Recovery Service	eu-de	yes	KB-WVBD	
+Storage Disaster Recovery Service	eu-nl	no	KB-WVBD	the API answered 404 on the eu-nl host
+Cloud Firewall	eu-de	yes	KB-4MR7 KB-22YR	
+Cloud Firewall	eu-nl	yes	KB-4MR7 KB-22YR	
+Application Operations Management	eu-de	yes	KB-I4EH	
+Application Operations Management	eu-nl	yes	KB-I4EH	
+Document Database Service	eu-de	yes	KB-C2YH	
+Document Database Service	eu-nl	yes	KB-C2YH	
+Distributed Message Service	eu-de	yes	KB-PBIU	
+Distributed Message Service	eu-nl	yes	KB-PBIU	
+Elastic Load Balancer	eu-nl	yes	KB-ZABN KB-H34Q	dedicated load balancers only, no shared ones
+NAT Gateway	eu-nl	yes	KB-ZABN	public NAT gateways; private NAT gateways are not available there (KB-5RPQ)
+Direct Connect	eu-de	yes	KB-VQHQ	
+Direct Connect	eu-nl	yes	KB-VQHQ	
+Web Application Firewall (Cloud Mode)	eu-de	yes	KB-KFC4	
+Web Application Firewall (Cloud Mode)	eu-nl	yes	KB-KFC4	
+Web Application Firewall (Dedicated)	eu-de	yes	KB-22YR KB-4MR7	
+Web Application Firewall (Dedicated)	eu-nl	yes	KB-22YR KB-4MR7	
+Host Security Service	eu-nl	yes	KB-22YR	the v5 API was not published in eu-nl on 2026-09-25 (KB-OVOE)
+Cloud Backup and Recovery	eu-de	yes	KB-HBVN	
+Relational Database Service	eu-de	yes	KB-ESYW	
+Relational Database Service	eu-nl	yes	KB-ESYW	
+Dedicated host	eu-nl	yes	KB-WQWT	
+Ubiquitous Cloud Native Service	eu-nl	no	KB-QIV4	the rate table marks eu-nl as not applicable
