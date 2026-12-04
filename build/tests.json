@@ -35958,8 +35958,302 @@
    "name": "awb mcp: the name the register holds is taken as it is shown",
    "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_name_the_register_holds_is_taken_as_it_is_shown",
    "status": "passing"
+  },
+  {
+   "id": "FT-001",
+   "phase": "facts-tables",
+   "name": "facts tables: a priced flavor becomes a row with its size and its source",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_priced_flavor_becomes_a_row_with_its_size_and_its_source",
+   "status": "passing"
+  },
+  {
+   "id": "FT-002",
+   "phase": "facts-tables",
+   "name": "facts tables: price records that disagree on the size leave no row",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_price_records_that_disagree_on_the_size_leave_no_row",
+   "status": "passing"
+  },
+  {
+   "id": "FT-003",
+   "phase": "facts-tables",
+   "name": "facts tables: a price record of another service or without a size is no flavor",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_price_record_of_another_service_or_without_a_size_is_no_flavor",
+   "status": "passing"
+  },
+  {
+   "id": "FT-004",
+   "phase": "facts-tables",
+   "name": "facts tables: the gpu text is kept for the gpu service only",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_gpu_text_is_kept_for_the_gpu_service_only",
+   "status": "passing"
+  },
+  {
+   "id": "FT-005",
+   "phase": "facts-tables",
+   "name": "facts tables: a flavor is one row per region",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_flavor_is_one_row_per_region",
+   "status": "passing"
+  },
+  {
+   "id": "FT-006",
+   "phase": "facts-tables",
+   "name": "facts tables: facts that name a flavor are attached by region",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_facts_that_name_a_flavor_are_attached_by_region",
+   "status": "passing"
+  },
+  {
+   "id": "FT-007",
+   "phase": "facts-tables",
+   "name": "facts tables: a flavor only named in facts needs a positive fact of one region",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_flavor_only_named_in_facts_needs_a_positive_fact_of_one_region",
+   "status": "passing"
+  },
+  {
+   "id": "FT-008",
+   "phase": "facts-tables",
+   "name": "facts tables: a fact row whose facts all wait for a recheck says so",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_fact_row_whose_facts_all_wait_for_a_recheck_says_so",
+   "status": "passing"
+  },
+  {
+   "id": "FT-009",
+   "phase": "facts-tables",
+   "name": "facts tables: a version number is no flavor",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_version_number_is_no_flavor",
+   "status": "passing"
+  },
+  {
+   "id": "FT-010",
+   "phase": "facts-tables",
+   "name": "facts tables: zone states come only from a captured flavor list",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_zone_states_come_only_from_a_captured_flavor_list",
+   "status": "passing"
+  },
+  {
+   "id": "FT-011",
+   "phase": "facts-tables",
+   "name": "facts tables: a capture that disagrees with the price list leaves no row",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_capture_that_disagrees_with_the_price_list_leaves_no_row",
+   "status": "passing"
+  },
+  {
+   "id": "FT-012",
+   "phase": "facts-tables",
+   "name": "facts tables: a capture of another region or a broken one is refused",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_capture_of_another_region_or_a_broken_one_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "FT-013",
+   "phase": "facts-tables",
+   "name": "facts tables: the newest capture of a region is taken",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_newest_capture_of_a_region_is_taken",
+   "status": "passing"
+  },
+  {
+   "id": "FT-014",
+   "phase": "facts-tables",
+   "name": "facts tables: the service description gives the row of the platform and no region",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_service_description_gives_the_row_of_the_platform_and_no_region",
+   "status": "passing"
+  },
+  {
+   "id": "FT-015",
+   "phase": "facts-tables",
+   "name": "facts tables: a withdrawn service and a service no section lists are a no",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_withdrawn_service_and_a_service_no_section_lists_are_a_no",
+   "status": "passing"
+  },
+  {
+   "id": "FT-016",
+   "phase": "facts-tables",
+   "name": "facts tables: price records prove a region only when they point at one service",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_price_records_prove_a_region_only_when_they_point_at_one_service",
+   "status": "passing"
+  },
+  {
+   "id": "FT-017",
+   "phase": "facts-tables",
+   "name": "facts tables: the ecs families under other price names count only with their fact",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_ecs_families_under_other_price_names_count_only_with_their_fact",
+   "status": "passing"
+  },
+  {
+   "id": "FT-018",
+   "phase": "facts-tables",
+   "name": "facts tables: a hand kept row needs a fact that names the service and covers the region",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_hand_kept_row_needs_a_fact_that_names_the_service_and_covers_the_region",
+   "status": "passing"
+  },
+  {
+   "id": "FT-019",
+   "phase": "facts-tables",
+   "name": "facts tables: a fact that names only the other region backs a no but never a yes",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_fact_that_names_only_the_other_region_backs_a_no_but_never_a_yes",
+   "status": "passing"
+  },
+  {
+   "id": "FT-020",
+   "phase": "facts-tables",
+   "name": "facts tables: a hand kept row against the price list leaves no row and a note",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_hand_kept_row_against_the_price_list_leaves_no_row_and_a_note",
+   "status": "passing"
+  },
+  {
+   "id": "FT-021",
+   "phase": "facts-tables",
+   "name": "facts tables: hand kept rows that disagree leave no row",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_hand_kept_rows_that_disagree_leave_no_row",
+   "status": "passing"
+  },
+  {
+   "id": "FT-022",
+   "phase": "facts-tables",
+   "name": "facts tables: a hand kept row that agrees with the price list adds its facts",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_hand_kept_row_that_agrees_with_the_price_list_adds_its_facts",
+   "status": "passing"
+  },
+  {
+   "id": "FT-023",
+   "phase": "facts-tables",
+   "name": "facts tables: a row whose facts all wait for a recheck says so",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_row_whose_facts_all_wait_for_a_recheck_says_so",
+   "status": "passing"
+  },
+  {
+   "id": "FT-024",
+   "phase": "facts-tables",
+   "name": "facts tables: a broken line of the hand kept file is an error",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_broken_line_of_the_hand_kept_file_is_an_error",
+   "status": "passing"
+  },
+  {
+   "id": "FT-025",
+   "phase": "facts-tables",
+   "name": "facts tables: every row of a build has a source and only facts of the dataset",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_every_row_of_a_build_has_a_source_and_only_facts_of_the_dataset",
+   "status": "passing"
+  },
+  {
+   "id": "FT-026",
+   "phase": "facts-tables",
+   "name": "facts tables: the build proves itself before it writes",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_build_proves_itself_before_it_writes",
+   "status": "passing"
+  },
+  {
+   "id": "FT-027",
+   "phase": "facts-tables",
+   "name": "facts tables: flavor find filters and sorts",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_flavor_find_filters_and_sorts",
+   "status": "passing"
+  },
+  {
+   "id": "FT-028",
+   "phase": "facts-tables",
+   "name": "facts tables: flavor find refuses an unknown filter and a bad number",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_flavor_find_refuses_an_unknown_filter_and_a_bad_number",
+   "status": "passing"
+  },
+  {
+   "id": "FT-029",
+   "phase": "facts-tables",
+   "name": "facts tables: flavor find with a zone reads the captured states",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_flavor_find_with_a_zone_reads_the_captured_states",
+   "status": "passing"
+  },
+  {
+   "id": "FT-030",
+   "phase": "facts-tables",
+   "name": "facts tables: flavor compare names what differs and guesses nothing",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_flavor_compare_names_what_differs_and_guesses_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "FT-031",
+   "phase": "facts-tables",
+   "name": "facts tables: availability answers only from a row",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_availability_answers_only_from_a_row",
+   "status": "passing"
+  },
+  {
+   "id": "FT-032",
+   "phase": "facts-tables",
+   "name": "facts tables: a name that fits two services gets no verdict",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_name_that_fits_two_services_gets_no_verdict",
+   "status": "passing"
+  },
+  {
+   "id": "FT-033",
+   "phase": "facts-tables",
+   "name": "facts tables: same holds only with a current live or contract fact that names the service",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_same_holds_only_with_a_current_live_or_contract_fact_that_names_the_service",
+   "status": "passing"
+  },
+  {
+   "id": "FT-034",
+   "phase": "facts-tables",
+   "name": "facts tables: close needs a current fact and a lowered row keeps its gap",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_close_needs_a_current_fact_and_a_lowered_row_keeps_its_gap",
+   "status": "passing"
+  },
+  {
+   "id": "FT-035",
+   "phase": "facts-tables",
+   "name": "facts tables: a row without a fact of the dataset or of a service not offered is left out",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_row_without_a_fact_of_the_dataset_or_of_a_service_not_offered_is_left_out",
+   "status": "passing"
+  },
+  {
+   "id": "FT-036",
+   "phase": "facts-tables",
+   "name": "facts tables: a row cites the availability rows and the flavor families that exist",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_a_row_cites_the_availability_rows_and_the_flavor_families_that_exist",
+   "status": "passing"
+  },
+  {
+   "id": "FT-037",
+   "phase": "facts-tables",
+   "name": "facts tables: the mapping proves itself before it builds",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_mapping_proves_itself_before_it_builds",
+   "status": "passing"
+  },
+  {
+   "id": "FT-038",
+   "phase": "facts-tables",
+   "name": "facts tables: the seed file is read strictly",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_seed_file_is_read_strictly",
+   "status": "passing"
+  },
+  {
+   "id": "FT-039",
+   "phase": "facts-tables",
+   "name": "facts tables: service map finds a row by any of its names and never guesses",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_service_map_finds_a_row_by_any_of_its_names_and_never_guesses",
+   "status": "passing"
+  },
+  {
+   "id": "FT-040",
+   "phase": "facts-tables",
+   "name": "facts tables: the query blocks run alone with the standard library",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_query_blocks_run_alone_with_the_standard_library",
+   "status": "passing"
+  },
+  {
+   "id": "FT-041",
+   "phase": "facts-tables",
+   "name": "facts tables: the hand kept availability rows read and name services of the catalogue",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_hand_kept_availability_rows_read_and_name_services_of_the_catalogue",
+   "status": "passing"
+  },
+  {
+   "id": "FT-042",
+   "phase": "facts-tables",
+   "name": "facts tables: the mapping seed reads and keeps its rules",
+   "run": ".venv/bin/pytest tests/test_facts_tables.py::test_the_mapping_seed_reads_and_keeps_its_rules",
+   "status": "passing"
   }
  ],
- "total_tests": 5137,
+ "total_tests": 5179,
  "checked": "2026-11-22"
 }

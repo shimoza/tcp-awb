@@ -256,6 +256,10 @@ COMMAND_ONLY: dict[str, str] = {
                          "same oneshots"),
     "awb/tcp/dataset.py": "awb dataset build|put|weekly, run by the owner, the refresh or his timer awb-dataset-weekly",
     "awb/tcp/tcp_facts_mcp.py": "the MCP server of the dataset, copied into every build and run by its recipient",
+    "awb/tcp/factsflavors.py": ("the flavor and availability tables of the dataset, built inside awb dataset build "
+                                "(the same owner runs and timer) once the steering session wires them in"),
+    "awb/tcp/factsmapping.py": ("the AWS and Azure service mapping of the dataset, built inside awb dataset build "
+                                "(the same owner runs and timer) once the steering session wires it in"),
     "awb/tcp/web/contract.py": "awb api write|check, writes and checks docs/api/openapi.yaml",
     "awb/tcp/ui.py": "awb ui submit|status|watch, run by the owner; a watch runs as his own background process",
     "awb/tcp/pricebook.py": "awb pricebook build|diff, run in a working session or by the owner",

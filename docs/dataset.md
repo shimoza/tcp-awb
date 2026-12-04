@@ -203,3 +203,20 @@ and the same word anywhere else still withholds the entry. The intake and the ex
 
 A dataset ages. Facts about availability expire after 30 days, API facts after 180. Use the `checked` and `expires`
 fields. Take a fresh export rather than an old one.
+
+## Tables beside the facts (data layer)
+
+Statements cannot be compared, a table can. Two modules build three tables from the same inputs as the dataset
+build (the public facts, the price snapshots and the service description check). They are not yet called by
+`awb dataset build` and not yet served by the MCP server.
+
+- `awb/tcp/factsflavors.py` makes `flavors.jsonl` (flavor, family, vCPU, RAM, GPU, region, zone states, check date,
+  source, fact ids) and `availability.jsonl` (service, region, offered yes or no, check date, source, fact ids). A
+  row without a live source or a fact is not written. A price list row shows that a flavor is priced, not that it
+  can be ordered. Zone states come only from a captured flavor list. A region row says yes only with price records
+  of that region or a hand-kept row of `rules/facts-availability.tsv` whose facts name the service and the region.
+- `awb/tcp/factsmapping.py` makes `mapping.jsonl` from `rules/facts-mapping.tsv`: one row per AWS or Azure service
+  with the TCP service or none, a fit (same, close, partly, none), a note, the gap and the fact ids. The build
+  lowers a fit whose proof is missing to partly and drops a row whose facts left the dataset.
+- The functions `flavor_find`, `flavor_compare`, `availability` and `service_map` answer from the rows only: no
+  row is "unknown", never a guess.
