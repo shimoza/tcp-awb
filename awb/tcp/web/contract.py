@@ -1229,6 +1229,7 @@ def _schemas() -> dict:
             "migration": ref("OwnerMigration"),
             "host": ref("OwnerHost"),
             "requests": ref("OwnerRequests"),
+            "docs_reports": ref("OwnerDocsReports"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
         "OwnerRequests": obj({
             "readable": boolean("false when the owner's timer could not read the ledger."),
@@ -1245,6 +1246,25 @@ def _schemas() -> dict:
                           "Newest first, at most 200."),
         }, description="The request items of the ledger (awb ledger request): side tasks done inside a project "
                        "session, each its own item; empty for a status file without them."),
+        "OwnerDocsReports": obj({
+            "readable": boolean("false when the owner's timer could not read the drafts."),
+            "folder": string("The folder on the owner's side the draft files lie in; null for a status file without "
+                             "the field.", nullable=True),
+            "rows": array(obj({
+                "id": string("The id of the draft (DR-NNNN)."),
+                "state": string("draft until the owner said yes (awb docs report approve), then approved; an approved "
+                                "text that was edited later is a draft again.", enum=["draft", "approved"]),
+                "repo": string("The repository of opentelekomcloud-docs the issue belongs to."),
+                "kb": string("The knowledge base fact that records the live proof."),
+                "checked": string("The day of that live check.", format="date"),
+                "title": string("The title of the issue."),
+                "url": string("The address of the documentation page, empty when the text names none."),
+                "drafted": string("The day the draft was written.", format="date"),
+                "file": string("The name of the draft file in the folder."),
+            }), "Newest first, at most 200; a dropped draft is not listed."),
+        }, description="The drafts of Bug Report issues for the official documentation (awb docs report): each from "
+                       "a fact proven live, read by the owner before anything is posted. Nothing is posted from the "
+                       "console; empty for a status file without them."),
         "OwnerHost": obj({
             "state": string("off (a host without the check), missing (the check never wrote), stale (the last check "
                             "is older than 45 minutes), ok or bad.", enum=["off", "missing", "stale", "ok", "bad"]),
@@ -2305,7 +2325,12 @@ def _owner_paths() -> dict:
                 "requests": {"readable": True, "since": "2026-11-03", "rows": [
                     {"date": "2026-12-02", "start": "2026-12-02T18:10+01:00", "end": "2026-12-02T18:45+01:00",
                      "inside": "tcp-q7m4", "kind": "inquiry", "tags": ["rds-mssql"], "minutes": 35,
-                     "done": "Fixed the sizing table of a partner document"}]}},
+                     "done": "Fixed the sizing table of a partner document"}]},
+                "docs_reports": {"readable": True, "folder": "/owner/presentations/docs-reports", "rows": [
+                    {"id": "DR-0001", "state": "draft", "repo": "opentelekomcloud-docs/elastic-volume-service",
+                     "kb": "KB-Q7M4", "checked": "2026-12-01", "title": "[BUG]: The response field is named "
+                     "differently than the API reference says", "drafted": "2026-12-04", "file": "DR-0001.md",
+                     "url": "https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis/example.html"}]}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -2315,7 +2340,9 @@ def _owner_paths() -> dict:
             "of the events file, a lock of the vault or the key service and a lapsed login of the build user "
             "among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the "
             "commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the "
-            "request items of the ledger of the last 30 days (awb ledger request), the texts as written.")},
+            "request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: "
+            "the drafts of Bug Report issues for the documentation (awb docs report); the owner says yes per draft "
+            "in a session or a terminal, nothing is posted from here.")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [
                 {"id": "ui-20261008-001", "state": "completed", "finished": "2026-10-08T11:20:04+00:00",

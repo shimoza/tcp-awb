@@ -4140,7 +4140,7 @@ paths:
       tags:
         - owner
       summary: The vault, the key service, the release and the page, with the csrf of the owner session.
-      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written."
+      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of Bug Report issues for the documentation (awb docs report); the owner says yes per draft in a session or a terminal, nothing is posted from here."
       responses:
         "200":
           description: From the status file of the owner's timer.
@@ -4359,6 +4359,19 @@ paths:
                             - rds-mssql
                           minutes: 35
                           done: Fixed the sizing table of a partner document
+                    docs_reports:
+                      readable: true
+                      folder: /owner/presentations/docs-reports
+                      rows:
+                        - id: DR-0001
+                          state: draft
+                          repo: opentelekomcloud-docs/elastic-volume-service
+                          kb: KB-Q7M4
+                          checked: "2026-12-01"
+                          title: "[BUG]: The response field is named differently than the API reference says"
+                          drafted: "2026-12-04"
+                          file: DR-0001.md
+                          url: "https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis/example.html"
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -8047,6 +8060,8 @@ components:
           "$ref": "#/components/schemas/OwnerHost"
         requests:
           "$ref": "#/components/schemas/OwnerRequests"
+        docs_reports:
+          "$ref": "#/components/schemas/OwnerDocsReports"
       required:
         - vault
         - keys
@@ -8112,6 +8127,70 @@ components:
       required:
         - readable
         - since
+        - rows
+    OwnerDocsReports:
+      type: object
+      description: "The drafts of Bug Report issues for the official documentation (awb docs report): each from a fact proven live, read by the owner before anything is posted. Nothing is posted from the console; empty for a status file without them."
+      properties:
+        readable:
+          type: boolean
+          description: false when the owner's timer could not read the drafts.
+        folder:
+          type:
+            - string
+            - "null"
+          description: "The folder on the owner's side the draft files lie in; null for a status file without the field."
+        rows:
+          type: array
+          description: "Newest first, at most 200; a dropped draft is not listed."
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: The id of the draft (DR-NNNN).
+              state:
+                type: string
+                description: "draft until the owner said yes (awb docs report approve), then approved; an approved text that was edited later is a draft again."
+                enum:
+                  - draft
+                  - approved
+              repo:
+                type: string
+                description: The repository of opentelekomcloud-docs the issue belongs to.
+              kb:
+                type: string
+                description: The knowledge base fact that records the live proof.
+              checked:
+                type: string
+                description: The day of that live check.
+                format: date
+              title:
+                type: string
+                description: The title of the issue.
+              url:
+                type: string
+                description: The address of the documentation page, empty when the text names none.
+              drafted:
+                type: string
+                description: The day the draft was written.
+                format: date
+              file:
+                type: string
+                description: The name of the draft file in the folder.
+            required:
+              - id
+              - state
+              - repo
+              - kb
+              - checked
+              - title
+              - url
+              - drafted
+              - file
+      required:
+        - readable
+        - folder
         - rows
     OwnerHost:
       type: object
