@@ -25,6 +25,7 @@ import stat
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -45,6 +46,75 @@ RELOAD_CLIENT_TIMEOUT = 75.0
 def _peer_uid(conn: socket.socket) -> int:
     raw = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
     return struct.unpack("3i", raw)[1]
+
+
+LINGER_SECONDS = 1.0
+LINGER_BYTES = 1 << 20
+"""How long and how much `end_conn` waits for a peer after the last answer."""
+
+
+def drain(conn: socket.socket, seconds: float = LINGER_SECONDS, cap: int = LINGER_BYTES) -> None:
+    """End our side of the stream and throw away what the peer still sends until it closes, for at most `seconds`
+    and `cap` bytes. Nothing read here is parsed or kept; the caller closes."""
+    try:
+        conn.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+    deadline = time.monotonic() + seconds
+    try:
+        while cap > 0:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            conn.settimeout(left)
+            chunk = conn.recv(min(cap, 1 << 16))
+            if not chunk:
+                break
+            cap -= len(chunk)
+    except OSError:
+        pass
+
+
+def end_conn(conn: socket.socket, seconds: float = LINGER_SECONDS, cap: int = LINGER_BYTES) -> None:
+    """Close a connection whose request was not read to its end (a refused peer, a request over the size, a client
+    over its budget) so that the peer sees a clean end. A plain close while the peer still writes breaks its send
+    (EPIPE) or resets the connection, and the answer already sent is lost with it: the fault behind the broken pipe
+    failures of the peer tests under load. So `drain` first, then close."""
+    drain(conn, seconds, cap)
+    try:
+        conn.close()
+    except OSError:
+        pass
+
+
+_LATER = threading.BoundedSemaphore(32)
+"""The connections `end_later` may hold at once."""
+
+
+def end_later(conn: socket.socket) -> None:
+    """`end_conn` in a thread of its own, for an accept loop that must not wait for a refused peer. At most 32
+    connections wait at once; one more is closed at once, as before. The thread owns `conn`."""
+    if not _LATER.acquire(blocking=False):
+        try:
+            conn.close()
+        except OSError:
+            pass
+        return
+
+    def run() -> None:
+        try:
+            end_conn(conn)
+        finally:
+            _LATER.release()
+
+    try:
+        threading.Thread(target=run, daemon=True, name="awb-end-later").start()
+    except RuntimeError:
+        _LATER.release()
+        try:
+            conn.close()
+        except OSError:
+            pass
 
 
 def _answers(path: Path) -> bool:

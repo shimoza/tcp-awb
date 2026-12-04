@@ -204,6 +204,28 @@ def _mapped(mig):
     migrate.write_mapping(mig, rows, "eu-de", "price API, fetched 2026-09-30 06:00 UTC")
 
 
+def test_the_same_inventory_read_again_later_keeps_the_file_and_the_done_phase(mig, monkeypatch):
+    """The inventory file carries the time it was read. Read again a second later it got a new time, so its hash
+    changed and the done discover phase turned stale: the phase test failed whenever the second ticked between its
+    two reads (5 build runs of 2026-11-20 to 2026-11-27). The same table keeps the file; a changed table is new."""
+    clock = iter(["2026-01-01T00:00:0%dZ" % i for i in range(10)])
+    monkeypatch.setattr(migrate, "_now", lambda: next(clock))
+    first = migrate.inventory(mig, mig / "input" / "inventory.csv")
+    path = mig / "migration" / "inventory.json"
+    before = path.read_bytes()
+    (mig / "migration" / "discover.md").write_text("R-3, R-4, R-5, R-6 and R-7 need a word.\n", encoding="utf-8")
+    assert migrate.done(mig, "discover") == []
+    again = migrate.inventory(mig, mig / "input" / "inventory.csv")
+    assert again == first and path.read_bytes() == before
+    assert migrate.load_state(mig)["phases"][0]["state"] == "done"
+    table = mig / "input" / "inventory.csv"
+    lines = table.read_text(encoding="utf-8").splitlines()
+    table.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")       # one machine less
+    changed = migrate.inventory(mig, table)
+    assert changed["read"] != first["read"] and len(changed["rows"]) == len(first["rows"]) - 1
+    assert migrate.load_state(mig)["phases"][0]["state"] == "stale"
+
+
 def test_the_estimate_prices_by_os_and_records_its_total(mig):
     _mapped(mig)
     res = migrate.estimate(mig, lambda region: FakeFetch(RECORDS), "PAYG")

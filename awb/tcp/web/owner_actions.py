@@ -152,6 +152,13 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
     protocol_version = "HTTP/1.0"
 
+    def finish(self) -> None:
+        # an answer sent before the body of the request was read: the peer finishes its write before the close
+        try:
+            super().finish()
+        finally:
+            gateway.linger(self.connection)
+
     def reply(self, status: int, data: dict, word: str) -> None:
         raw = json.dumps(data, ensure_ascii=True).encode()
         self.send_response(status)
@@ -272,6 +279,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
             uid = -1
         if uid != self.peer:
             self.log("-", "-", "peer", "")
+            gateway.refuse(request)
             return False
         return True
 

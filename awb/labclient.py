@@ -491,11 +491,31 @@ def _token(root: Path | None) -> str | None:
         return None
 
 
+class NotSent(LabClientError):
+    """The request did not reach the key service (no socket, a refused user, a connection ended before the service
+    read it): nothing was started by it."""
+
+
+BUSY_WAITS = (0.2, 0.5, 1.0)
+"""Seconds before each new try of a request the key service answered with `busy`: it had every connection in use
+and read nothing of the request, so sending it again is safe."""
+
+
 @_boundary
 def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> dict:
     """One request on the call socket of the key service, one JSON line each way; `fds` go with the line as
-    SCM_RIGHTS (a lab obs put or get). This module speaks the socket itself: it is core code and imports nothing of
-    the platform package."""
+    SCM_RIGHTS (a lab obs put or get). A `busy` answer is tried again after each wait of BUSY_WAITS, then given
+    back as it is. This module speaks the socket itself: it is core code and imports nothing of the platform
+    package."""
+    for wait in BUSY_WAITS:
+        answer = _request_once(obj, root, fds)
+        if answer.get("ok") or answer.get("busy") is not True:
+            return answer
+        time.sleep(wait)
+    return _request_once(obj, root, fds)
+
+
+def _request_once(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> dict:
     token = _token(root)
     if token is not None:
         obj = dict(obj, token=token)
@@ -505,11 +525,15 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
         s.settimeout(TIMEOUT)
         s.connect(os.environ.get(SOCKET_ENV) or DEFAULT_SOCKET)
         line = json.dumps(obj, allow_nan=False).encode("utf-8") + b"\n"
-        if fds:
-            sent = socket.send_fds(s, [line], list(fds))
-            s.sendall(line[sent:])
-        else:
-            s.sendall(line)
+        broken = None
+        try:
+            if fds:
+                sent = socket.send_fds(s, [line], list(fds))
+                s.sendall(line[sent:])
+            else:
+                s.sendall(line)
+        except (BrokenPipeError, ConnectionResetError) as err:
+            broken = err    # the service ended the connection before it read the request: its answer may wait
         buf = bytearray()
         while b"\n" not in buf:
             remaining = deadline - time.monotonic()
@@ -517,7 +541,12 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
                 raise LabClientError("the key service answer timed out after %d seconds: the call may still have reached the "
                                      "cloud, read its state before sending it again" % TIMEOUT)
             s.settimeout(remaining)
-            chunk = s.recv(1 << 16)
+            try:
+                chunk = s.recv(1 << 16)
+            except ConnectionResetError:
+                if broken is None:
+                    raise
+                chunk = b""
             if not chunk:
                 break
             buf += chunk
@@ -525,6 +554,9 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
                 raise LabClientError("the answer of the key service is too large (over %d MiB): narrow the call with a "
                                      "limit or a filter in its query" % (MAX_ANSWER >> 20))
         if b"\n" not in buf:
+            if broken is not None:
+                raise NotSent("no answer from the key service (%s): send the call again in a few seconds; if it "
+                              "stays, the owner checks awb keys status" % type(broken).__name__)
             raise ValueError
         answer = json.loads(bytes(buf).partition(b"\n")[0], object_pairs_hook=_json_object,
                             parse_constant=_invalid_constant, parse_float=_json_float)
@@ -532,10 +564,10 @@ def _request(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()) -> 
             raise ValueError
         return answer
     except (FileNotFoundError, ConnectionRefusedError):
-        raise LabClientError("the key service is not running: the owner starts it and runs awb keys unlock") from None
+        raise NotSent("the key service is not running: the owner starts it and runs awb keys unlock") from None
     except PermissionError:
-        raise LabClientError("the key service refused this user: a lab call runs as the work user inside a project "
-                             "folder") from None
+        raise NotSent("the key service refused this user: a lab call runs as the work user inside a project "
+                      "folder") from None
     except (ValueError, TypeError, RecursionError):
         raise LabClientError("the key service gave no readable answer (it may have restarted during the call): read "
                              "the state of what the call touched, then send it again") from None
@@ -753,6 +785,7 @@ def _transfer(action: str, path: str, url: str, tenant: str | None, run: str | N
                     made = True
                 except FileExistsError:
                     fd = _file(parent, where.name, os.O_RDWR)
+            keep = True
             try:
                 original = os.fstat(fd)
                 with _directory(root / LOG_FOLDER, create=True) as logs:
@@ -762,17 +795,25 @@ def _transfer(action: str, path: str, url: str, tenant: str | None, run: str | N
                                "project": _code(root), "bucket": bucket, "key": key, "region": region}
                         if action == "fetch":
                             req = dict(req, url=url, hash=vendor_hash)
-                        answer = _request(req, root, (fd, log_fd))
+                        try:
+                            answer = _request(req, root, (fd, log_fd))
+                        except NotSent:
+                            keep = False    # the service never read the request: no job writes into the file
+                            raise
                     finally:
                         os.close(log_fd)
-                if not answer.get("ok") and made:
+                keep = bool(answer.get("ok"))
+            finally:
+                # the empty file this call made goes after a refusal and after a request that never reached the
+                # service (that one left it behind before 2026-12-04); after a timeout or an unreadable answer it
+                # stays, a job may write into it
+                if made and not keep:
                     try:
                         current = os.stat(where.name, dir_fd=parent, follow_symlinks=False)
                         if (current.st_dev, current.st_ino) == (original.st_dev, original.st_ino):
                             os.unlink(where.name, dir_fd=parent)
-                    except FileNotFoundError:
+                    except OSError:
                         pass
-            finally:
                 os.close(fd)
     except PermissionError:
         raise LabClientError("refused: this user cannot %s the session file" %

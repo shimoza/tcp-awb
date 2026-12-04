@@ -464,6 +464,24 @@ def test_the_admin_socket_refuses_another_user(vp, daemon, monkeypatch):
     assert vault.ping(vp.check_socket) == "plain"
 
 
+def test_a_refused_admin_peer_that_writes_late_still_reads_the_refusal(vp, daemon, monkeypatch):
+    """The broken pipe of the build runs made certain: the client connects, waits until the daemon has refused and
+    only then writes. The daemon lets it finish and the refusal arrives."""
+    monkeypatch.setattr(vault, "_peer_uid", lambda conn: os.getuid() + 1)
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(10)
+    s.connect(str(vp.admin_sock))
+    try:
+        time.sleep(0.3)
+        s.sendall(b'{"op": "status"}\n')
+        buf = b""
+        while chunk := s.recv(65536):
+            buf += chunk
+    finally:
+        s.close()
+    assert json.loads(buf) == {"ok": False, "error": "refused"}
+
+
 # --------------------------------------------------------------------------- admin: register, seal_file, open_file
 
 

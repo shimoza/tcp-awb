@@ -67,7 +67,7 @@ from pathlib import Path
 
 from awb import check, codes, config, fplearn, parts, register, safefile
 from awb.handover import (HANDOVER_DEADLINE, RELOAD_CLIENT_TIMEOUT, _adopt, _bind, _inherited, _Pair, _peer_uid,
-                          hand_over, no_dump, release_path, sd_notify)
+                          end_conn, hand_over, no_dump, release_path, sd_notify)
 from awb.matcher import Matcher
 from awb.vault_client import (MAX_REQUEST, SINCE_FORMAT, VaultError, VaultUnavailable, admin_call, locked_line,
                               since_or_none)
@@ -690,9 +690,13 @@ class Daemon:
         return len(same) < MAX_CONNECTIONS and same.count(uid) < MAX_CONNECTIONS_PER_UID
 
     def _serve_conn(self, conn: socket.socket, admin: bool) -> None:
+        # True when the connection ends on an answer to a request that was not read to its end: `end_conn` then
+        # lets the peer finish its write and read the answer
+        unread = False
         try:
             uid = _peer_uid(conn)
             if admin and uid != os.getuid():
+                unread = True
                 conn.sendall(json.dumps(_error("refused")).encode() + b"\n")
                 return
             buf = bytearray()
@@ -706,6 +710,7 @@ class Daemon:
                     if not buf and self.stopping.is_set():
                         return     # between requests only: a request in flight is answered (the hand-over exit)
                     if len(buf) > MAX_REQUEST:
+                        unread = True
                         conn.sendall(json.dumps(_error("too large")).encode() + b"\n")
                         return
                     left = deadline - time.monotonic()
@@ -721,6 +726,7 @@ class Daemon:
                 line = bytes(buf[:nl])
                 del buf[:nl + 1]
                 if len(line) > MAX_REQUEST:
+                    unread = True
                     conn.sendall(json.dumps(_error("too large")).encode() + b"\n")
                     return
                 answer = self._answer(line, admin, uid)
@@ -729,11 +735,14 @@ class Daemon:
                 if not buf:
                     self._mark(conn, False)
                 if answer.get("error") == "rate":
+                    unread = True
                     return   # a client over its budget gets its answer and loses the connection
                 deadline = min(time.monotonic() + READ_TIMEOUT, end_of_life)
         except OSError:
             pass
         finally:
+            if unread and not self.stopping.is_set():
+                end_conn(conn)
             try:
                 conn.close()
             except OSError:

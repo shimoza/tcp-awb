@@ -22,7 +22,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from awb import codes, config, tenantname
+from awb import codes, config, handover, tenantname
 from awb.tcp import keys, tenants, sweep
 
 SOURCES = (
@@ -308,6 +308,15 @@ def make_server(port=8183, inventory=None):
     return server
 
 
+def _refuse(request):
+    """A refused peer finishes its write and sees a clean end (awb.handover.end_later, a thread of its own so that
+    the accept loop goes on). The server closes its own copy of the socket as before."""
+    try:
+        handover.end_later(request.dup())
+    except OSError:
+        pass
+
+
 class OwnerServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     """The owner view on a listening Unix socket: a connection whose peer uid (SO_PEERCRED) is not `peer`, the
     gateway's, is closed before a byte is read."""
@@ -325,6 +334,7 @@ class OwnerServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
             uid = -1
         if uid != self.peer:
             print('- - peer', flush=True)
+            _refuse(request)
             return False
         return True
 

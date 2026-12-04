@@ -1294,8 +1294,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--allow-protected", action="store_true",
                    help="let the branch change %s (else red: protected path); read the diff of those paths first"
                         % ", ".join(PROTECTED))
-    s = sub.add_parser("quick", help="a short test run before the full one: the import rules, the gate selftest and "
-                                     "the test files of the modules changed since REF (default main)")
+    s = sub.add_parser("quick", help="a short test run before the full one: the import rules, the test list, the "
+                                     "repository rules, the gate selftest and the test files of the modules "
+                                     "changed since REF (default main)")
     s.add_argument("ref", nargs="?", default="main")
     sub.add_parser("serve", help="the runner of the build queue, the ExecStart of awb-buildd.service")
     sub.add_parser("selftest", help="the runner's planted cases, each must be refused or classified")
