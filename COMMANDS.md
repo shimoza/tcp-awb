@@ -2340,6 +2340,15 @@ delete what the run made, newest first, report created, removed and failed, clos
 the open runs of this project and their leftovers
 - `--project PROJECT`: default: the code of this folder's project
 
+### `awb lab run clear ITEM ID [--run RUN_ID] [--tenant TENANT] [--project PROJECT]`
+
+name a "not recorded" create of a run by the id its answer gave; a read must prove it gone (404), then the run stops listing it. Nothing is deleted
+- `ITEM`: the number of the "not recorded" create (#N in awb lab run status)
+- `ID`: the platform id the create made, as the answer in the run log shows it
+- `--run RUN_ID`: the run that lists it (default: the open run of the tenant)
+- `--tenant TENANT`: test-10001, test-10002, test-10003 or a granted customer tenant in write mode (end: default the one open run)
+- `--project PROJECT`: default: the code of this folder's project
+
 ### `awb lab kept drop NAME [--project PROJECT]`
 
 delete a bucket kept past the end of a lab run (awb lab run end --keep NAME): every object in it first, also those the run did not record, then the bucket, then a read that must answer 404; the row leaves the kept list, which holds awb close. Exit 0 gone, 2 refused, 4 still there (the same command tries again)

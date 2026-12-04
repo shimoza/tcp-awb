@@ -94,9 +94,9 @@ def _parsers() -> list[tuple[str, str, argparse.ArgumentParser]]:
                     found.append((name, helps.get(name, ""), sub))
     for name in cli.DELEGATED:
         extras = {"kb": [[], ["recheck-run"], ["recheck-watch"], ["pattern"]],
-                  "lab": [[], ["run", "start"], ["run", "keep"], ["run", "end"], ["run", "status"], ["kept", "drop"],
-                          ["obs", "put"], ["obs", "get"], ["obs", "status"], ["obs", "abort"], ["obs", "link"],
-                          ["obs", "fetch"], ["obs", "hosts"], ["migrate-veeam"]],
+                  "lab": [[], ["run", "start"], ["run", "keep"], ["run", "end"], ["run", "status"], ["run", "clear"],
+                          ["kept", "drop"], ["obs", "put"], ["obs", "get"], ["obs", "status"], ["obs", "abort"],
+                          ["obs", "link"], ["obs", "fetch"], ["obs", "hosts"], ["migrate-veeam"]],
                   "calc": [[], ["list"]],
                   "clean": [[]] + [[c] for c in CLEAN_SUBCOMMANDS],
                   "report": [[], ["--period"], ["--codes"]],

@@ -109,8 +109,8 @@ def test_a_word_of_a_list_stays_in_lower_case(label, text, word):
 
 
 LEVELS = [
-    "Das Dokument ist VS-NfD eingestuft.",
-    "Die Einstufung ist VS-Vertraulich oder Streng Geheim.",
+    "Eingestuft ist das dokument als VS-NfD.",
+    "Eingestuft als VS-Vertraulich oder Streng Geheim.",
     "Nur für den Dienstgebrauch, NfD.",
     "das ist vs nfd und streng geheim",
     "die unterlagen sind tlp:amber und vs-nfd",
