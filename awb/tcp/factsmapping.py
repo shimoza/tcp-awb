@@ -42,7 +42,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from awb import offered, patterns
+from awb import codes, offered, patterns
 from awb.tcp import factsflavors
 
 MAPPING_FILE = "mapping.jsonl"
@@ -53,7 +53,7 @@ PROOF_GRADES = ("live", "contract")          # the grades that can prove "same"
 COLUMNS = ("cloud", "service", "names", "tcp", "fit", "note", "gap", "facts", "families")
 LOWERED_SAME = "no fact of the grade live or contract inside its check period proves the same behaviour"
 LOWERED_CLOSE = "no fact inside its check period backs the fit"
-_ID_RE = re.compile(r"KB-[A-Z0-9]{4}")
+_ID_RE = re.compile(codes.KB_WIDE)
 _FAMILY_RE = re.compile(r"[a-z]{1,3}[0-9][a-z0-9]{0,3}")
 
 

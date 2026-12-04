@@ -44,7 +44,7 @@ BUCKET_TOKEN = "<bucket:%s:%s>" % (CUSTOMER_CODE, BUCKET_HANDLE_NAME)
 CONTROL_UNREGISTERED = "Musterhausen"
 
 # words that look like names but must stay (stop list controls)
-KEEP_WORDS = ["Netzwerkbrücke", "Load Balancer", "Terraform", "PostgreSQL", "Streng Geheim"]
+KEEP_WORDS = ["Netzwerkbrücke", "Load Balancer", "Terraform", "PostgreSQL", "Streng Geheim", "Blob Storage", "Key Vault", "Schlüsselverwaltung", "Rotation"]
 
 ALL_REGISTERED = CUSTOMER_FORMS + PERSON_FORMS + ORG_FORMS + LAWFIRM_FORMS + PLACE_FORMS
 

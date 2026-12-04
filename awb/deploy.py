@@ -232,6 +232,7 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/wipe.py": "the old import path of awb/intake/wipe/ (F1 step 8), which no module of a unit imports",
     "awb/tcp/labwrites.py": "awb keys lab-writes --from-recipes, started by the owner's command as a child process",
     "awb/tcp/inbox.py": "awb inbox take, run in a working session",
+    "awb/tcp/awb_mcp.py": "awb mcp serve, started by an MCP client of a working session on stdio and ended with it",
     "awb/exitpack.py": "awb exit pack, run by the owner in his own terminal or by his weekly user timer",
     "awb/tcp/codex.py": "awb codex usage|run|status, run by the steering session; the codex CLI is a child process",
     "awb/tcp/fetch.py": "awb fetch, run by the owner in his own terminal",

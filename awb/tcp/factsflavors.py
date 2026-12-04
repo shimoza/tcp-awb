@@ -48,7 +48,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from awb import offered, patterns
+from awb import codes, offered, patterns
 
 REGIONS = ("eu-de", "eu-nl")            # the regions of the service description, as awb/tcp/dataset.py has them
 ANY_REGION = "*"                        # the platform as a whole: offered, the region not proven
@@ -74,7 +74,7 @@ _RAM_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(GiB|GB|MiB|MB)?\s*$", re.I)
 _SPEC_IN_TEXT = r"\s*\(\s*([0-9]{1,4}) vCPUs?, ([0-9]{1,5}(?:\.[0-9]+)?) (?:GiB|GB)\b"
 _ZONE_RE = re.compile(r"([a-z]{2}-[a-z]{2,10}-[0-9]{2})\(([a-z]+)\)")
 _DAY_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-_ID_RE = re.compile(r"KB-[A-Z0-9]{4}")
+_ID_RE = re.compile(codes.KB_WIDE)
 
 
 class TablesError(Exception):

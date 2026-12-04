@@ -437,7 +437,7 @@ def test_the_build_writes_the_other_names_of_orderable_services(built):
 def test_an_alias_of_a_service_that_is_not_orderable_or_of_a_tcp_name_is_left_out(home, tmp_path, monkeypatch):
     _seed(home)
     source = tmp_path / "aliases.tsv"
-    source.write_text("# test\nS3\tAWS\tOBS\nGlacier\tAWS\tA Service Nobody Offers\nECS\tAWS\tCCE\n"
+    source.write_text("# test\nS3\tAWS\tOBS\nGlacier\tAWS\ta service nobody offers\nECS\tAWS\tCCE\n"
                       "Elastic Load Balancing\tAWS\tELB\nS3\tAWS\tOBS\nSchlüsselverwaltung\tGerman\tKMS\ttresor\n",
                       encoding="utf-8")
     monkeypatch.setattr(dataset, "ALIASES_SOURCE", source)

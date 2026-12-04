@@ -206,13 +206,13 @@ _INTERNAL_RULES = (
     (re.compile(_LEAD + r"(?<![\w.-])(?:/(?:home|root|Users|srv)/|~/)[^\s,;)]*" + _FILE_LIST), ""),
     (re.compile(r"\s*\brun-\d{8}-\d{6}-[a-z0-9]+\b(?:\s*(?:,|and)\s*run-\d{8}-\d{6}-[a-z0-9]+\b)*"), ""),   # the id of a lab run
     (re.compile(r"[,;]?\s*\brun\s+(?=[a-z0-9]{0,3}\d)[a-z0-9]{4}\b"), ""),                 # run r6tj
-    (re.compile(_LEAD + r"(?<![\w/.-])(?:(?:evidence|runs|notes|presentations|outbox|inbox|tcp-[a-z0-9]{4})/"
+    (re.compile(_LEAD + r"(?<![\w/.-])(?:(?:evidence|runs|notes|presentations|outbox|inbox|" + codes.TCP_PROJECT_WIDE + r")/"
                 r"|input/F-)[^\s,;)]*" + _FILE_LIST + r"(?:\s+logs?\b)?"), ""),
 )
 _INTERNAL_LEFT_RE = re.compile(
     r"(?<![\w/.-])(?:evidence|presentations|outbox|inbox|notes/pastes)/[\w.*-]|(?<![\w/.-])notes/(?:docs|lab)-\w"
     r"|(?<![\w/.-])runs/(?:run-|[\w.-]+/)|(?<![\w/.-])input/F-[A-Z0-9]{4}|\brun-\d{8}-\d{6}-[a-z0-9]+"
-    r"|(?<![\w.-])(?:/(?:home|root|Users)/|~/)[\w.-]|/srv/(?:tcp|awb)[\w-]*|(?<![\w/.-])tcp-[a-z0-9]{4}/")
+    r"|(?<![\w.-])(?:/(?:home|root|Users)/|~/)[\w.-]|/srv/(?:tcp|awb)[\w-]*|(?<![\w/.-])" + codes.TCP_PROJECT_WIDE + "/")
 _PLANT_INTERNAL = ("live call on a TCP test tenant, run r6tj, evidence/recheck-1204/console.txt, state.json and "
                    "summary.md (two rounds), full log in notes/pastes/log.txt; lab run run-20261125-072838-meh3 on "
                    "a tenant; "
