@@ -17,17 +17,26 @@ list of orderable services, a `PROMPT.md` and a `HOW-TO.pdf`. A fact leaves the 
 price file in `MANIFEST.json`): prices come live from the public price API with `--live` of the MCP server. Every text file
 opens with the rules for the assistant that reads it, so a person attaches `facts.md` to ChatGPT, Claude or a local
 model and types `Use the attached TCP Facts. Answer: <question>`. The dataset carries a best-before date of 30 days. Its README, PROMPT.md and HOW-TO.pdf warn against customer data in prompts to a public model.
-The README opens with a first screen for a reader of the public repository: one sentence what it is and for whom,
-the three ways to use it (attach `facts.md`, the one-click `tcp-facts.mcpb`, `claude mcp add`), "What this proves"
+The README opens as the TCP Facts MCP server (server 1.3, the owner's yes of 2026-12-04): the title, one paragraph
+with the number of facts and the date of the build, the unofficial statement, three install lines (the one-click
+`tcp-facts.mcpb`, `claude mcp add tcp-facts -- uvx --from git+https://github.com/shimoza/tcp-facts tcp-facts-mcp`,
+`uvx` in any other client) and the security lines (read-only, no key, no account, no telemetry, no network without
+`--live` or `--check-update`, one file of standard library only, where the sha256 of a download is). Then "What this proves"
 (the facts, the facts tested live, the services and the weekly releases, counted from the date tags of the local
 clone, each with the jq or gh command that checks it), one example fact, one freshness line (the facts with a recheck
 due and the jq command that lists them, the facts with a weekly automated check, level V4, and the check periods of
-the rest), the release date and the licence line. It holds no table of fact ids, names only files of the repository
+the rest), the release date and the licence line. After them comes "No MCP client?" with the way to attach
+`facts.md`. It holds no table of fact ids, names only files of the repository
 and calls `MANIFEST.json`, `HOW-TO.pdf` and the `.mcpb` release assets. `STATS.json` (B-114), written beside
 `facts.jsonl` and published with it, holds those numbers (release date, facts, facts tested live, services covered and
 orderable, facts with a weekly automated check, facts whose recheck is due, the licence of data and code), each with
 `counted_by`, the command that counts it again; the README reads its numbers from the same values. The facts are CC BY 4.0; `tcp_facts_mcp.py`
 carries an Apache-2.0 header and every build carries `LICENSE-CODE`, the Apache License 2.0 of this repository.
+Every build also carries `pyproject.toml` (the package `tcp-facts-mcp` with the command of the same name, version
+the date as `2026.12.2`, no dependency, the folder itself as the package `tcp_facts` so the installed file finds
+`facts.jsonl` and `services.md` beside it) and `.github/ISSUE_TEMPLATE/wrong-fact.yml`, the issue form "Report a
+wrong fact" that asks for the fact id. Both go into the public repository with the put, which also sets the
+description of the repository (`gh repo edit --description`, a failure is reported and does not stop the release).
 Its README, PROMPT.md and HOW-TO.pdf also carry "What the facts cover", counted from the facts at each build: how
 many orderable services per section of the service description have a plain fact that says what the service is and
 does (a statement that opens with the service's name), the requirement areas (facts that open with "T Cloud Public
@@ -104,18 +113,35 @@ Every build carries `tcp_facts_mcp.py`, in the zip, in the `.mcpb` and in the ro
 `awb/tcp/tcp_facts_mcp.py`. It is a read-only MCP server over the files beside it: one Python file, standard library
 only, Python 3.10 or newer, JSON-RPC 2.0 over stdio. It speaks the Model Context Protocol revision 2026-07-28
 (`server/discover`, the version in the `_meta` of each request, no handshake) and the handshake revisions 2025-11-25
-to 2024-11-05. Its tools carry a title and read-only annotations. It has four tools:
+to 2024-11-05. Its tools carry a title and read-only annotations. It has five tools (server 1.3):
 
 - `tcp_facts_search`: the facts ranked by word overlap, filtered by tag, grade or a minimum validation level
-  (`min_level`, V0 to V4), at most 20, each with its id, level, grade, check date, source and expiry
+  (`min_level`, V0 to V4), at most 20, each with its id, level, grade, check date, source, expiry and a ready
+  citation line such as `(KB-232P, V4 kept live, checked 2026-07-19, TCP Facts 2026-12-02)`
+- `tcp_fact_get`: one fact by its id with every field of `facts.jsonl`, its citation line and a link to the issue
+  form filled with its id; an id the dataset does not hold is answered with `found: false`
 - `tcp_service_check`: offered or not, from `services.md`, with the revision of the service description
-- `tcp_price_find`: price rows of `eu-de` or `eu-nl` from the snapshot with its date; with `--live` and a service
-  short name also from the public price API, no credentials needed
+- `tcp_price_find`: price rows of `eu-de` or `eu-nl` from the public price API, only with `--live` and a service
+  short name, no credentials needed; every row carries its fetch time and the address of the price API
 - `tcp_calculate`: exact decimal arithmetic with hours as the unit (a month is 720 h, as the price calculator counts it)
 
-Every answer carries the dataset date, the best-before date and the rule "answer from these facts, cite the id, say
-when no fact covers it". The server reads no file outside its dataset folder (`--data`, default the folder the file
-lies in), opens no connection without `--live`, writes nothing and reads no input line longer than 8 MiB (it answers a parse error and goes on). With `--live` it reads at most 32 MiB of the price API answer and uses the snapshot when the answer is longer.
+Every answer carries the dataset date, its age in days, the best-before date and the rule "answer from these facts,
+cite the id, say when no fact covers it". From 21 days on it carries a warning with the address of the newest
+release, after the best-before date the warning to take a fresh copy first. An answer that cites a fact carries the
+link to the issue form. The server reads no file outside its dataset folder (`--data`, default the folder the file
+lies in), opens no connection without `--live` or `--check-update`, writes nothing and reads no input line longer than 8 MiB (it answers a parse error and goes on). With `--live` it reads at most 32 MiB of the price API answer.
+With `--check-update` it asks GitHub once per start, at the first answer, for the newest release
+(`api.github.com/repos/shimoza/tcp-facts/releases/latest`, 5 seconds, at most 1 MiB), reads the tag when it is a date
+and says in every answer whether a newer dataset exists; it never downloads one. `--update-api` names another
+address. The environment variables `TCP_FACTS_LIVE` and `TCP_FACTS_CHECK_UPDATE` (true, 1, yes or on) switch the two
+on as the flags do. Both calls use the proxy of `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`. The build refuses a
+server whose switches, warning age or issue form address differ from what the README and the bundle name.
+
+**One line, with uv or pipx.** `uvx --from git+https://github.com/shimoza/tcp-facts tcp-facts-mcp` and `pipx run
+--spec git+https://github.com/shimoza/tcp-facts tcp-facts-mcp` install the server with its data from the public
+repository by the `pyproject.toml` of the build; `@<date>` after the address pins a release. Both were run on
+2026-12-04 from a git repository made of a built folder (uv 0.13.12, pipx 1.19.2 and pip into a clean venv). The
+address on GitHub works from the first release that carries `pyproject.toml`.
 
 **Claude Desktop, one click.** Every build also writes `tcp-facts-<date>.mcpb` beside the zip: an MCP Bundle (a zip
 with a `manifest.json`, an `icon.png`, the server file and the data files of that build, written for manifest version 0.3; the licence there is the SPDX id `CC-BY-4.0`). `awb
@@ -123,8 +149,10 @@ dataset put --github` uploads it as a release asset next to the zip, with a copy
 name `tcp-facts.mcpb` (written into the folder by the build; the put refuses a copy that differs). So
 https://github.com/shimoza/tcp-facts/releases/latest/download/tcp-facts.mcpb is always the newest bundle: the public
 README names that link right under its disclaimer and again in its "MCP clients" part, and so does `HOW-TO.pdf`.
-Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its four tools; press
-Install. It needs Python 3.10 or newer on the machine. A new build is a new file: install it over the old one. The
+Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its five tools; press
+Install. It needs Python 3.10 or newer on the machine. The manifest has two settings of the user (`user_config`),
+"Live prices" and "Check for a newer dataset", both booleans and off by default; they reach the server as
+`TCP_FACTS_LIVE` and `TCP_FACTS_CHECK_UPDATE` (`env` of `mcp_config`, also in the Windows override). A new build is a new file: install it over the old one. The
 bundle can be checked with `npx @anthropic-ai/mcpb validate manifest.json` inside the unpacked file.
 
 **By hand, in any client.** Unpack the zip, then add the server to the client. Replace `/path/to/tcp-facts` with the
@@ -148,7 +176,7 @@ VS Code (and GitHub Copilot in it), in `.vscode/mcp.json`:
 {"servers": {"tcp-facts": {"type": "stdio", "command": "python3", "args": ["/path/to/tcp-facts/tcp_facts_mcp.py"]}}}
 ```
 
-Add `"--live"` to the arguments for live prices. Claude Desktop opens its file under Settings, Developer, Edit Config
+Add `"--live"` to the arguments for live prices and `"--check-update"` for the update check. Claude Desktop opens its file under Settings, Developer, Edit Config
 and loads a change only after a full quit and start. Give the path in full. On Windows the command is `python` or `py`.
 In the JSON every backslash of a path is written twice.
 

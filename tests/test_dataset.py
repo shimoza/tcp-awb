@@ -154,7 +154,8 @@ def test_the_warning_for_public_models_is_in_the_readme_the_prompt_the_pdf_and_t
         assert "## " + heading in text and line in text, name
     assert heading in pdf and line in pdf
     readme = (built.folder / "README.md").read_text()
-    assert readme.index("## Use") < readme.index("## " + heading) < readme.index("## Files")
+    # server 1.3: the first screen has no heading "Use" any more, its first heading is "What this proves"
+    assert readme.index("## What this proves") < readme.index("## " + heading) < readme.index("## Files")
     rule = "Technical questions only; no customer data in your prompts (see README)"
     for path in [built.folder / "facts.md", *(built.folder / "topics").glob("*.md")]:
         assert rule in path.read_text().split("-->")[0], path.name
@@ -201,7 +202,7 @@ def test_the_readme_the_prompt_and_the_pdf_name_the_sources_and_the_apache_attri
     attribution = ("The documentation facts draw on the repositories of github.com/opentelekomcloud-docs, licensed "
                    "under the %s (www.apache.org/licenses/LICENSE-2.0)." % dataset.DOCS_LICENCE)
     readme, prompt = (built.folder / "README.md").read_text(), (built.folder / "PROMPT.md").read_text()
-    # B-110: the README opens with its first screen ("## Use" first), the sources follow it before the coverage
+    # B-110: the README opens with its first screen, the sources follow it before the coverage
     for name, text, after in (("README.md", readme, "## What the facts cover"), ("PROMPT.md", prompt, "## Three steps")):
         assert sources in text and attribution in text, name
         assert text.index("come from the vendor documentation") < text.index(sources) < text.index(after), name
@@ -519,7 +520,8 @@ def test_the_how_to_says_what_the_facts_cover_counted_from_the_facts(home, facts
                          check=True).stdout
     cover = _section(readme, "## What the facts cover")
     assert cover == _section(prompt, "## What the facts cover")                           # one text, not two
-    assert readme.index("## Use") < readme.index(cover) < readme.index("## Before you use it with a public model")
+    # server 1.3: the first screen has no heading "Use" any more, its first heading is "What this proves"
+    assert readme.index("## What this proves") < readme.index(cover) < readme.index("## Before you use it with a public model")
     n = len(services)
     label = dataset.offered.revision_label(dataset.offered.load())     # the revision rules/services.tsv names
     assert "2 of the %d services orderable per the service description of %s" % (n, label) in cover
@@ -651,7 +653,8 @@ def test_the_build_packs_an_mcp_bundle_with_the_manifest_the_specification_requi
     assert server["mcp_config"]["command"] == "python3"
     assert server["mcp_config"]["args"] == ["${__dirname}/tcp_facts_mcp.py"]
     assert server["mcp_config"]["platform_overrides"]["win32"]["command"] == "python"
-    assert [t["name"] for t in m["tools"]] == ["tcp_facts_search", "tcp_service_check", "tcp_price_find", "tcp_calculate"]
+    assert [t["name"] for t in m["tools"]] == ["tcp_facts_search", "tcp_fact_get", "tcp_service_check",
+                                               "tcp_price_find", "tcp_calculate"]            # tcp_fact_get: server 1.3
     assert m["compatibility"]["runtimes"]["python"] == ">=3.10"
 
 

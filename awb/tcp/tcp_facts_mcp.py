@@ -12,20 +12,30 @@
 # the specific language governing permissions and limitations under the License.
 #
 # The facts this server reads (facts.jsonl, services.md) are licensed under CC BY 4.0, see LICENSE.
-"""TCP Facts MCP server: the dataset TCP Facts as four read-only tools for any MCP client.
+"""TCP Facts MCP server: the dataset TCP Facts as five read-only tools for any MCP client.
 
 The file lies in the dataset folder (next to facts.jsonl and services.md) and runs locally:
 
-    python3 tcp_facts_mcp.py [--data DIR] [--live] [--price-api URL]
+    python3 tcp_facts_mcp.py [--data DIR] [--live] [--check-update] [--price-api URL] [--update-api URL]
 
---data      the dataset folder (default: the folder this file lies in)
---live      tcp_price_find asks the public price API (no credentials); without it prices are not served and there
-            is no network at all
---price-api another address of the price API (a mirror or a test)
+--data          the dataset folder (default: the folder this file lies in)
+--live          tcp_price_find asks the public price API (no credentials); without it prices are not served
+--check-update  once per start, at the first answer, ask GitHub for the date of the newest release and say so when
+                this dataset is older; it never downloads anything
+--price-api     another address of the price API (a mirror or a test)
+--update-api    another address of the release question (a mirror or a test)
 
-Tools: tcp_facts_search (the checked facts), tcp_service_check (offered or not, by the service description),
-tcp_price_find (live prices from the public price API, only with --live; the dataset holds no price list) and
-tcp_calculate (exact arithmetic with hours). Every answer carries the dataset date, the best-before date and the rule for the assistant.
+Without --live and --check-update the server opens no network connection at all. The environment variables
+TCP_FACTS_LIVE and TCP_FACTS_CHECK_UPDATE (true, 1, yes or on) switch the two on as the flags do: the settings of
+the one-click bundle for Claude Desktop use them. Both calls go through a proxy named in the usual environment
+variables (HTTPS_PROXY, HTTP_PROXY, NO_PROXY).
+
+Tools: tcp_facts_search (the checked facts), tcp_fact_get (one fact by its id, with everything the dataset holds on
+it), tcp_service_check (offered or not, by the service description), tcp_price_find (live prices from the public
+price API, only with --live; the dataset holds no price list) and tcp_calculate (exact arithmetic with hours). Every
+answer carries the dataset date, its age in days, the best-before date and the rule for the assistant; from 21 days
+on it carries a warning. Every fact comes with a ready citation line, such as (KB-232P, V4 kept live, checked
+2026-07-19, TCP Facts 2026-12-02). Every answer that cites a fact carries the link to report a wrong one.
 Every fact of a search carries its validation level (V4 kept live, V3 live, V2 contract, V1 docs, V0 recheck due, as
 the build wrote it into facts.jsonl) and a search can ask for a minimum level (min_level); a fact of an older dataset
 without a level is left out of such a search.
@@ -58,13 +68,14 @@ import ast
 import datetime
 import json
 import math
+import os
 import re
 import unicodedata
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, DecimalException, localcontext
 from pathlib import Path
 
 SERVER = "tcp-facts"
-VERSION = "1.2"                     # 1.2: the validation level of every fact and min_level
+VERSION = "1.3"                     # 1.3: tcp_fact_get, the citation line, the age, --check-update, price rows with their time
 MODERN = "2026-07-28"               # no initialize: every request carries its version in _meta, server/discover
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")     # the initialize handshake
 PROTOCOLS = (MODERN,) + LEGACY
@@ -78,6 +89,15 @@ MAX_HITS = 20
 MAX_FILE = 64 * 1024 * 1024
 PRICE_API = "https://calculator.otc-service.com/en/open-telekom-price-api/"
 PRICE_TIMEOUT = 30.0
+REPO = "https://github.com/shimoza/tcp-facts"
+NEWEST = REPO + "/releases/latest"
+REPORT = REPO + "/issues/new?template=wrong-fact.yml"      # the issue form "Report a wrong fact" of the repository
+RELEASES_API = "https://api.github.com/repos/shimoza/tcp-facts/releases/latest"
+UPDATE_TIMEOUT = 5.0
+MAX_UPDATE_ANSWER = 1024 * 1024        # --check-update reads no more of the answer than this
+STALE_DAYS = 21                        # from this age on every answer carries a warning
+ENV_LIVE, ENV_CHECK_UPDATE = "TCP_FACTS_LIVE", "TCP_FACTS_CHECK_UPDATE"
+_DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 MAX_PRICE_ANSWER = 32 * 1024 * 1024    # --live reads no more of the price API than this
 MAX_LINE = 8 * 1024 * 1024             # a longer line from the client is a parse error
 
@@ -109,10 +129,14 @@ class ToolError(Exception):
 
 
 class Dataset:
-    def __init__(self, root: Path, live: bool = False, price_api: str = PRICE_API):
+    def __init__(self, root: Path, live: bool = False, price_api: str = PRICE_API, check_update: bool = False,
+                 update_api: str = RELEASES_API):
         self.root = Path(root).resolve()
         self.live = live
         self.price_api = price_api
+        self.check_update = check_update
+        self.update_api = update_api
+        self._update: dict | None = None
         self._facts: list[dict] | None = None
         self._meta: dict | None = None
         self._head: dict = {}
@@ -152,16 +176,56 @@ class Dataset:
                           "best_before": m.get("best_before") or self._head.get("best_before", "")}
         return self._meta
 
+    def update(self) -> dict:
+        """With --check-update: whether a newer release exists, asked once per start at the first answer and kept,
+        also when the question got no answer. Without it nothing is asked and nothing is said."""
+        if not self.check_update:
+            return {}
+        if self._update is None:
+            self._update = {"update": _newer_release(self.update_api, self.meta().get("date", ""))}
+        return self._update
+
     def frame(self, payload: dict) -> dict:
-        """The answer of a tool with the dates of the dataset and the rule in front."""
+        """The answer of a tool with the dates of the dataset, its age and the rule in front."""
         m = self.meta()
         out = {"dataset": "TCP Facts", "date": m.get("date", ""), "best_before": m.get("best_before", ""),
                "rule": RULE}
-        if m.get("best_before") and datetime.date.today().isoformat() > m["best_before"]:
+        today = datetime.date.today()
+        age = max(0, today.toordinal() - _ordinal(m.get("date"))) if _ordinal(m.get("date")) else None
+        if age is not None:
+            out["age_days"] = age
+            out["age"] = "the dataset is %d day%s old" % (age, "" if age == 1 else "s")
+        if m.get("best_before") and today.isoformat() > m["best_before"]:
             out["warning"] = ("today is after the best-before date %s: tell the user to download a fresh copy of the "
-                              "dataset first" % m["best_before"])
+                              "dataset first, at %s" % (m["best_before"], NEWEST))
+        elif age is not None and age >= STALE_DAYS:
+            out["warning"] = ("the dataset is %d days old and a new one comes about every week: tell the user that a "
+                              "fresher copy is at %s" % (age, NEWEST))
+        out.update(self.update())
         out.update(payload)
         return out
+
+
+def _newer_release(api: str, have: str) -> str:
+    """One GET of the newest release of the public repository, only with --check-update. It reads the tag (a date)
+    and nothing else. It never downloads the release."""
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(api, headers={"Accept": "application/vnd.github+json",
+                                               "User-Agent": "%s-mcp/%s" % (SERVER, VERSION)})
+    try:
+        with urllib.request.urlopen(req, timeout=UPDATE_TIMEOUT) as r:
+            data = r.read(MAX_UPDATE_ANSWER + 1)
+        tag = json.loads(data.decode("utf-8")).get("tag_name") if len(data) <= MAX_UPDATE_ANSWER else None
+    except (urllib.error.URLError, OSError, ValueError, AttributeError):
+        tag = None
+    if not isinstance(tag, str) or not _DAY_RE.fullmatch(tag):
+        return "the update check got no usable answer; it is asked again at the next start"
+    if tag > have:
+        return ("a newer dataset of %s exists, this one is of %s: tell the user to get it at %s (the server never "
+                "downloads by itself)" % (tag, have, NEWEST))
+    return "no newer release: this dataset of %s is the newest" % have
 
 
 # --------------------------------------------------------------------------- the search (as the knowledge base ranks)
@@ -259,6 +323,44 @@ def level_rank(level) -> int:
     return int(level[1]) if isinstance(level, str) and level in LEVELS else -1
 
 
+def citation(f: dict, dataset_day: str) -> str:
+    """The line an answer puts after a fact: "(KB-232P, V4 kept live, checked 2026-07-19, TCP Facts 2026-12-02)". The
+    level carries the grade in its name; a V0 fact and a fact without a level name the grade."""
+    lv = f.get("level", "")
+    said = "%s %s" % (lv, LEVELS[lv]) + (", " + str(f.get("grade", "")) if lv == "V0" else "") if lv in LEVELS \
+        else str(f.get("grade", ""))
+    return "(%s, %s, checked %s, TCP Facts %s)" % (f["id"], said, f.get("checked", ""), dataset_day)
+
+
+CITE = ("put the citation of a fact after it as it stands and name its source when the reader asks where it "
+        "comes from")
+REPORT_NOTE = "a fact that looks wrong can be reported with its id at %s" % REPORT
+
+
+def _hit(ds: Dataset, f: dict, today: str) -> dict:
+    return {"id": f["id"], "statement": f["statement"], "level": f.get("level", ""),
+            "level_name": LEVELS.get(f.get("level", ""), ""), "grade": f.get("grade", ""),
+            "checked": f.get("checked", ""), "source": f.get("source", ""), "expires": f.get("expires", ""),
+            "expired": bool(f.get("expires") and f["expires"] < today),
+            "citation": citation(f, ds.meta().get("date", ""))}
+
+
+def fact_get(ds: Dataset, fact_id: str) -> dict:
+    """One fact by its id with every field facts.jsonl holds on it, its citation line and the report link."""
+    wanted = fact_id.strip().strip("()").upper()
+    f = next((f for f in ds.facts() if str(f["id"]).upper() == wanted), None)
+    if f is None:
+        return {"id": fact_id, "found": False,
+                "note": "no fact with this id in the dataset of %s: it may be retired, of another release or "
+                        "mistyped. Do not state it; search again with tcp_facts_search" % ds.meta().get("date", "")}
+    import urllib.parse
+    out = {"found": True, **f, **_hit(ds, f, datetime.date.today().isoformat())}
+    out["cite"] = CITE
+    out["report_wrong_fact"] = REPORT + "&" + urllib.parse.urlencode(
+        {"title": "Wrong fact %s" % f["id"], "fact_id": f["id"]})
+    return out
+
+
 def facts_search(ds: Dataset, query: str, tag: str | None = None, grade: str | None = None,
                  min_level: str | None = None) -> dict:
     facts = ds.facts()
@@ -269,11 +371,7 @@ def facts_search(ds: Dataset, query: str, tag: str | None = None, grade: str | N
     if min_level:
         facts = [f for f in facts if level_rank(f.get("level")) >= level_rank(min_level)]
     today = datetime.date.today().isoformat()
-    hits = [{"id": f["id"], "statement": f["statement"], "level": f.get("level", ""),
-             "level_name": LEVELS.get(f.get("level", ""), ""), "grade": f.get("grade", ""),
-             "checked": f.get("checked", ""), "source": f.get("source", ""), "expires": f.get("expires", ""),
-             "expired": bool(f.get("expires") and f["expires"] < today), "score": round(s, 3)}
-            for s, f in rank(query, facts)[:MAX_HITS]]
+    hits = [dict(_hit(ds, f, today), score=round(s, 3)) for s, f in rank(query, facts)[:MAX_HITS]]
     out: dict = {"query": query, "count": len(hits), "facts": hits,
                  "levels": "V4 kept live (tested live, rechecked every week by itself), V3 live (tested live), V2 "
                            "contract (service description), V1 docs (vendor documentation), V0 recheck due (past its "
@@ -286,6 +384,9 @@ def facts_search(ds: Dataset, query: str, tag: str | None = None, grade: str | N
         out["min_level"] = min_level
     if not hits:
         out["note"] = "no checked fact covers this; say so and name what would need to be checked"
+    else:
+        out["cite"] = CITE
+        out["report_wrong_fact"] = REPORT_NOTE
     return out
 
 
@@ -381,7 +482,8 @@ def _match(row: dict, terms: list[str], fields: tuple) -> bool:
 
 
 LIVE_ONLY = ("prices are live only: this dataset holds no price list. Start the server with --live (add \"--live\" "
-             "to its arguments and restart the client) to ask the public price API, which needs no credentials")
+             "to its arguments and restart the client; in Claude Desktop switch on \"Live prices\" in the settings of "
+             "the extension) to ask the public price API, which needs no credentials")
 
 
 def price_find(ds: Dataset, query: str, region: str = "eu-de", service: str | None = None) -> dict:
@@ -438,12 +540,13 @@ def _live(ds: Dataset, service: str, region: str, terms: list[str]) -> dict | No
             continue
         row = {c: str(x.get(k, "") if x.get(k) is not None else "").replace(" EUR", "") for c, k in _LIVE_FIELDS}
         if _match(row, terms, ("id", "service", "product", "flavor", "os")):
-            rows.append(row)
+            rows.append(dict(row, fetched=fetched, price_api=ds.price_api))
     rows.sort(key=lambda r: (r["flavor"].lower() not in terms, r["id"]))
     source = "live public price API, fetched %s" % fetched
     if isinstance(resp.get("cachedAt"), str):
         source += ", served from the API's cache of %s" % resp["cachedAt"]
-    return {"source": source, "service": service, "note": "prices per unit in EUR, net", "count": len(rows),
+    return {"source": source, "fetched": fetched, "price_api": ds.price_api, "service": service,
+            "note": "prices per unit in EUR, net; give a price with its fetch time", "count": len(rows),
             "rows": rows[:MAX_HITS]}
 
 
@@ -631,7 +734,8 @@ TOOLS = [
                     "Returns up to 20 facts with id, statement, validation level (V4 kept live, V3 live, V2 "
                     "contract, V1 docs, V0 recheck due), grade (live = tested on a tenant, contract = service "
                     "description, docs = vendor documentation), check date, source and expiry, best first. Answer "
-                    "from these facts, cite the id and name the level when it is V0.",
+                    "from these facts, put the citation line of each fact you use after it and name the level when "
+                    "it is V0.",
      "inputSchema": {"type": "object", "properties": {
          "query": {"type": "string", "maxLength": 500, "description": "a few key words, such as 'cce node flavors' "
                    "or 'rds backup retention'"},
@@ -640,6 +744,16 @@ TOOLS = [
          "min_level": {"type": "string", "enum": list(LEVELS), "description": "only facts of this validation level "
                        "or higher, such as V2 for the service description and live tests"}},
          "required": ["query"], "additionalProperties": False}},
+    {"name": "tcp_fact_get", "title": "Get one TCP fact",
+     "annotations": dict(READ_ONLY, title="Get one TCP fact"),
+     "description": "One checked fact by its id (such as KB-232P) with everything the dataset holds on it: statement, "
+                    "validation level, grade, check date, expiry, source, tags, what was tried for a negative, its "
+                    "ready citation line and the link to report it as wrong. Use it to check a citation or to read "
+                    "the source of a fact a search returned.",
+     "inputSchema": {"type": "object", "properties": {
+         "id": {"type": "string", "maxLength": 40, "pattern": "^\\(?[A-Za-z0-9][A-Za-z0-9-]{1,37}\\)?$",
+                "description": "the id of the fact, such as KB-232P"}},
+         "required": ["id"], "additionalProperties": False}},
     {"name": "tcp_service_check", "title": "Check a TCP service",
      "annotations": dict(READ_ONLY, title="Check a TCP service"),
      "description": "Is a service offered on TCP? Answers from the list of the service description (with its "
@@ -654,7 +768,8 @@ TOOLS = [
                     "the tool answers that prices are live only and how to turn --live on; with --live it needs a "
                     "service short name. Every word of the query "
                     "must appear in the row (id, service, product, flavor or OS). Up to 20 rows, prices per unit in "
-                    "EUR net: payg, reserved_* per month, reserved_upfront_*.",
+                    "EUR net: payg, reserved_* per month, reserved_upfront_*. Every row carries its fetch time and "
+                    "the address of the price API: give a price with that time.",
      "inputSchema": {"type": "object", "properties": {
          "query": {"type": "string", "maxLength": 200, "description": "a flavor or product words, such as "
                    "'s3.large.2 linux'"},
@@ -731,6 +846,8 @@ def call_tool(ds: Dataset, name, args, arg_errors_are_results: bool = False) -> 
     try:
         if name == "tcp_facts_search":
             payload = facts_search(ds, args["query"], args.get("tag"), args.get("grade"), args.get("min_level"))
+        elif name == "tcp_fact_get":
+            payload = fact_get(ds, args["id"])
         elif name == "tcp_service_check":
             payload = service_check(ds, args["name"])
         elif name == "tcp_price_find":
@@ -896,19 +1013,30 @@ def serve(ds: Dataset, stdin=None, stdout=None) -> None:
                 return
 
 
+def _on(name: str) -> bool:
+    """A switch of the environment: true, 1, yes or on. Anything else, also a placeholder a client left unfilled, is
+    off."""
+    return os.environ.get(name, "").strip().lower() in ("true", "1", "yes", "on")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="tcp_facts_mcp.py", description="The dataset TCP Facts as a read-only MCP "
                                  "server over stdio.")
     ap.add_argument("--data", type=Path, default=Path(__file__).resolve().parent,
                     help="the dataset folder (default: the folder of this file)")
-    ap.add_argument("--live", action="store_true", help="tcp_price_find asks the public price API (prices are live only)")
+    ap.add_argument("--live", action="store_true", help="tcp_price_find asks the public price API (prices are live "
+                    "only); also with %s=true in the environment" % ENV_LIVE)
+    ap.add_argument("--check-update", action="store_true", help="ask GitHub once per start whether a newer release "
+                    "exists (never downloads); also with %s=true in the environment" % ENV_CHECK_UPDATE)
     ap.add_argument("--price-api", default=PRICE_API, help="another address of the price API")
+    ap.add_argument("--update-api", default=RELEASES_API, help="another address of the release question")
     args = ap.parse_args(argv)
     if not (args.data / "facts.jsonl").is_file():
         print("tcp_facts_mcp: no facts.jsonl in %s; give --data with the dataset folder" % args.data, file=sys.stderr)
         return 2
     try:
-        serve(Dataset(args.data, live=args.live, price_api=args.price_api))
+        serve(Dataset(args.data, live=args.live or _on(ENV_LIVE), price_api=args.price_api,
+                      check_update=args.check_update or _on(ENV_CHECK_UPDATE), update_api=args.update_api))
     except KeyboardInterrupt:
         pass
     try:

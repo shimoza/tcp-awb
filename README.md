@@ -76,8 +76,9 @@ flowchart LR
 - **Build queue.** The Workbench builds itself: a task runs as a separate build user in a sandbox, the whole test
   suite runs on its commit and only a green commit reaches `main`.
 - **Public dataset.** The checked facts leave every week as the open dataset
-  [TCP Facts](https://github.com/shimoza/tcp-facts) (CC BY 4.0): a Markdown file for any assistant, JSON lines and
-  an MCP server.
+  [TCP Facts](https://github.com/shimoza/tcp-facts) (CC BY 4.0). It is first of all the TCP Facts MCP server (one
+  click in Claude Desktop, one line with `uvx` in Claude Code and any other MCP client, read-only, no key) and also
+  a Markdown file for any assistant and JSON lines.
 
 On the full setup two system users on one host hold the two sides apart. The person who runs the host (the owner in
 the docs) keeps the register, the tenant keys and the originals; a separate work user runs every session. The

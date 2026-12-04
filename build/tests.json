@@ -2649,7 +2649,7 @@
   {
    "id": "MCP-1",
    "phase": "MCP",
-   "name": "mcp: initialize, a notification, ping and tools/list answer as the protocol says; four tools with JSON schemas",
+   "name": "mcp: initialize, a notification, ping and tools/list answer as the protocol says; five tools with JSON schemas",
    "run": ".venv/bin/pytest tests/test_mcp.py::test_initialize_and_tools_list_answer_as_the_protocol_says",
    "status": "passing"
   },
@@ -35426,8 +35426,141 @@
    "name": "the clear command line reaches the key service (ask 2026-12-04-tcp-s2z5-2)",
    "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_the_clear_command_line_reaches_the_key_service",
    "status": "passing"
+  },
+  {
+   "id": "FM13-1",
+   "phase": "facts-mcp-13",
+   "name": "dataset readme: the first screen is the TCP Facts MCP server, one paragraph with the numbers of the build, the unofficial statement, three install lines and the security lines before the numbers; attach facts.md stands under No MCP client?",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_readme_opens_as_an_mcp_server_with_the_install_and_the_security_lines",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-2",
+   "phase": "facts-mcp-13",
+   "name": "dataset readme: the unofficial statement is unchanged and the description of the repository is the text of the design note",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_unofficial_statement_is_the_one_of_the_earlier_releases",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-3",
+   "phase": "facts-mcp-13",
+   "name": "dataset readme: the security lines name the sha256 a release really carries, with and without signing",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_sums_line_names_only_what_a_release_carries",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-4",
+   "phase": "facts-mcp-13",
+   "name": "dataset put: pyproject.toml and the issue form land in the repository and the description is set after the release",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_put_lands_the_package_file_and_the_issue_form_and_sets_the_description",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-5",
+   "phase": "facts-mcp-13",
+   "name": "dataset package: the built folder makes the wheel tcp-facts-mcp whose command serves facts.jsonl packed beside the server and writes nothing",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_folder_builds_a_wheel_whose_command_serves_the_facts_packed_with_it",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-6",
+   "phase": "facts-mcp-13",
+   "name": "dataset package: the single file still runs from the folder",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_single_file_still_runs_from_the_folder_without_the_package",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-7",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: every hit carries a citation line with id, level, grade where the level does not say it, check date and dataset date, equal to the line of facts.md",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_every_hit_has_a_citation_line_with_id_level_check_date_and_dataset_date",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-8",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: tcp_fact_get returns one fact by its id with every field and says found false for an id the dataset lacks; a path as id is refused",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_fact_get_returns_one_fact_by_its_id_and_says_when_there_is_none",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-9",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: every answer carries the age of the dataset; no warning before 21 days, the age warning from 21 and the best-before warning after 30",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_every_answer_says_how_old_the_dataset_is_and_warns_from_21_days",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-10",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: no call without --check-update, also with an unfilled placeholder in the environment; with it one call per start at the first answer and a newer release is named",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_update_check_is_asked_only_on_request_and_once_per_start",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-11",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: the update check takes a tag only when it is a date; any other answer is no usable answer and none of its text reaches the client",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_update_check_reads_a_date_and_nothing_else",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-12",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: an update check that reaches nobody still serves the facts",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_an_update_check_that_reaches_nobody_still_answers",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-13",
+   "phase": "facts-mcp-13",
+   "name": "mcpb: two boolean settings off by default (live prices, update check) reach the server as environment variables, also on Windows",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_bundle_has_two_switches_that_reach_the_server_as_environment_variables",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-14",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: TCP_FACTS_LIVE switches live prices on, every price row carries its fetch time and the price API address; an unfilled placeholder is off",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_live_switch_of_the_environment_serves_prices_with_their_time_and_address",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-15",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: a price call goes through the proxy of the environment and the README says so",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_a_price_call_goes_through_the_proxy_of_the_environment",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-16",
+   "phase": "facts-mcp-13",
+   "name": "dataset: the build carries the issue form Report a wrong fact with a required fact id, in the manifest and the zip; the README links it",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_build_carries_the_issue_form_that_asks_for_the_fact_id",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-17",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: an answer that cites a fact links the report form, tcp_fact_get with the id filled in; an answer without a fact has no link",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_every_answer_that_cites_a_fact_links_the_report_form",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-18",
+   "phase": "facts-mcp-13",
+   "name": "dataset: a server whose warning age, environment switches or issue form address differ from the build's refuses the build",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_a_server_that_differs_from_what_the_readme_says_refuses_the_build",
+   "status": "passing"
+  },
+  {
+   "id": "FM13-19",
+   "phase": "facts-mcp-13",
+   "name": "mcp 1.3: version 1.3, five tools in the server, the bundle and the README",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_server_is_version_1_3_and_names_its_five_tools",
+   "status": "passing"
   }
  ],
- "total_tests": 5061,
+ "total_tests": 5080,
  "checked": "2026-11-22"
 }
