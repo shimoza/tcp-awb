@@ -197,3 +197,17 @@ CODE_HOST_ACCOUNT = "qorvandt"
 LOGIN_FIRST_LAST = ".".join((MEETING_FIRSTS[8].lower(), MEETING_LASTS[0].lower()))
 LOGIN_SHORT = MEETING_FIRSTS[8][0].lower() + MEETING_LASTS[0].lower()
 LOGIN_DOMAIN = "QVELNET"
+
+# ask 2026-12-04-tcp-qg4v-1: names as a speech recognition writes them, all in lower case. A full name of a listed
+# first name and an invented surname, the same with a first name that is also a word, a listed first name and an
+# unlisted one as the owner of a machine, an invented telecom operator with its company word, an invented employer
+# after the word firma and a company named with a plain English word before its legal form
+LOWER_PERSON = " ".join((MEETING_FIRSTS[5], MEETING_LASTS[6])).lower()
+LOWER_WORD_FIRST_PERSON = WORD_FIRST_PERSON.lower()
+LOWER_MACHINE_FIRST = MEETING_FIRSTS[8].lower()
+LOWER_MACHINE_UNLISTED = UNLISTED_FIRSTS[0].lower()
+LOWER_TELECOM_BRAND = "drovnik"
+LOWER_TELECOM = " ".join((LOWER_TELECOM_BRAND, "telecom"))
+LOWER_EMPLOYER = MEETING_BRANDS[2].lower()
+LOWER_WORD_BRAND = "lantern"
+LOWER_WORD_COMPANY = " ".join((LOWER_WORD_BRAND, "gmbh"))

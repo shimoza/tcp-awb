@@ -49,7 +49,9 @@ flowchart LR
   encrypted vault that a session cannot read; a session only gets a yes or no from it. Word lists keep ordinary
   words from being taken for names: the lists in `rules/` and, on a host that builds it, a local German list from
   the hunspell dictionary (`sudo awb rules build-de-words`), which is GPL and so never enters this repository.
-  The wipe learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
+  A speech recognition writes names in lower case, and the wipe reads them there too: a first name or a common
+  surname that is no word, a full name, a name after a title, a name glued to a machine word and a company before
+  a company word or a legal form. The wipe learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
   calibration pack shows it opens no leak, a word that could be a name waits for a review, and the learned words
   stay in the vault, never in this repository. The owner reviews the waiting words on the owner console: he marks
   the real names, one button learns the rest through the pack in one run.

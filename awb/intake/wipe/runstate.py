@@ -83,6 +83,8 @@ RULE_LABELS = {
     "_login_candidates": "login or handle",
     "_host_name_candidates": "first name in a host name or account of a code host",
     "_login_shape_candidates": "login of a person",
+    "_lower_company_word_candidates": "company in lower case",
+    "_lower_name_candidates": "name in lower case",
 }
 """The rule of each span in words, for the reports: the private one lists every wiped value with it, the public one
 counts per class how often each rule fired."""
@@ -274,7 +276,7 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                 found.append((prio, x, y, cls))
     kept: list[tuple[int, int, str, int]] = []
     for prio, a, b, cls in sorted(found):
-        if not _plausible(text, a, b, cls):
+        if not _plausible(text, a, b, cls, PROPOSED_RULES[prio].__name__):
             continue
         if a < b and all(b <= ka or a >= kb for ka, kb, _, _ in kept):
             kept.append((a, b, cls, prio))

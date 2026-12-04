@@ -692,3 +692,40 @@ Vitess
 Webpack
 Znuny
 Kernel Samepage Merging
+
+# German, EU and NATO classification levels and the words of classified handling (ask 2026-12-04-tcp-qg4v-1)
+VS-NfD
+VS NfD
+NfD
+VS-Nur für den Dienstgebrauch
+Nur für den Dienstgebrauch
+Dienstgebrauch
+VS-Vertraulich
+VS Vertraulich
+VS-Geheim
+VS Geheim
+Streng Geheim
+Geheim
+Verschlusssache
+Verschlusssachen
+Verschlusssachenanweisung
+VSA
+Geheimschutz
+Geheimschutzhandbuch
+Geheimschutzbetreuung
+Sabotageschutz
+Sicherheitsüberprüfung
+TLP
+TLP:CLEAR
+TLP:GREEN
+TLP:AMBER
+TLP:AMBER+STRICT
+TLP:RED
+RESTREINT UE
+EU RESTRICTED
+CONFIDENTIEL UE
+EU CONFIDENTIAL
+SECRET UE
+NATO RESTRICTED
+NATO CONFIDENTIAL
+NATO SECRET
