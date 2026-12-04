@@ -539,6 +539,10 @@ only. The work user of the seal gets its own key with T-100.
 | `awb mirror sd` | the service description into `~/tcp-mirrors/service-description/<revision>/`, PDF and text; a new revision gets its own folder |
 | `awb mirror rn` | the release notes of T Cloud Public (the third public source, next to the docs and the service description) into `~/tcp-mirrors/release-notes/`: a file `notes/<date>-<slug>.json` per note (date, title, text, link, services) and `INDEX.json`; owner side, one request per list page with a pause between pages (`--pause SECONDS`, default 2), no note page, no `/neos/`, no image; a known note is never written again and a run stops at the first page without a new note once every page has been read (`--pages N` reads at most N pages) |
 | `awb mirror status` | what the mirrors hold |
+| `awb docs report find [--all]` | owner side: the facts of the knowledge base a documentation report may start from: proven live (a live call, a lab run or the price API), inside their check period, and the statement itself records what the documentation says instead; a fact that only calls something undocumented is no candidate; it counts what it left out and why |
+| `awb docs report draft KB-XXXX --spec FILE` | a draft of a Bug Report issue for the repository of `opentelekomcloud-docs` the page belongs to, from a candidate fact and a JSON specification (page of the docs mirror, quote, title, impact, detail, preconditions, reproduce, result, expected; `"empty": true` for a page with nothing below its title). Refused unless the quote stands on the page of the mirror (at most 14 days old) and on GitHub now (one plain GET, `--offline` skips it and the draft says so), the repository carries the Bug Report form and no text carries a name, a code, a tenant, an id, an address, an internal path or a secret. It prints where the draft lies |
+| `awb docs report list` / `show DR-NNNN` | the drafts with the folder they lie in (`presentations/docs-reports/` on the owner's side, outside git); one draft with its evidence header and the issue text |
+| `awb docs report approve DR-NNNN` / `drop DR-NNNN --why TEXT` | the owner's yes for one draft after he read it (the screen runs again over the text as he left it; an edit after the yes needs a new yes) or the end of a draft. Nothing is posted: posting an approved draft is a separate step of the owner |
 | `awb mirror console find WORDS` / `show SVC/NN-slug` | the entries of the private console reference, ranked by word overlap (`--service SVC`, `--limit N`, `--walk DATE`); the owner reads `~/tcp-mirrors/console/<date>/`, the work user the published copy in `/srv/tcp-mirrors/console/<date>/` |
 | `awb mirror console publish [--to DIR] [--walk DATE]` | owner side: copy the newest pass (INDEX.tsv, jpg, png and txt files only) to `<mirrors>/console/<date>/` for the work user: folders 0750, files 0640, group of the work user, no write for the work user; the copy is built beside the target and renamed into place, so a second run replaces the pass |
 | `awb howto draft "TOPIC" [--service SVC] [--step WORDS]... [--internal]` | a Markdown draft of a console how-to in `deliverables/howto-<topic>.md`: a title, "before you start", numbered steps in the order of service, menu path and step number, each with the menu path and the labels as the screen spells them, text only (no image link, no source); the sources and the date of the pass go into the internal note `reviews/howto-<topic>/sources.md`; with `--internal` the image version, each step with its source and its image from `deliverables/images/` (only the cited images are copied); with `--step` each step is searched on its own; a step the reference lacks reads "not confirmed yet: check on screen"; an existing draft is not overwritten without `--force`; both sides |
@@ -2175,6 +2179,39 @@ delete what this project put into <code>/from-session/
 - `--older-than OLDER_THAN`: only date folders before this date (YYYY-MM-DD)
 - `--dry-run`: list what would be deleted
 - `--go`: delete and record the rows in RESOURCES.md
+
+### `awb docs report find [--all]`
+
+the live facts of the knowledge base that record an error of the documentation
+- `--all`: the facts that already have a draft too
+
+### `awb docs report draft KB-XXXX --spec FILE|- [--offline]`
+
+a draft from a fact and a specification (JSON); refused unless proven
+- `KB-XXXX`
+- `--spec FILE|-`: JSON with page, quote, empty, title, impact, detail, preconditions, reproduce, result, expected
+- `--offline`: do not read the page on GitHub; the draft says so
+
+### `awb docs report list [--all]`
+
+the drafts and the folder they lie in
+- `--all`: the dropped ones too
+
+### `awb docs report show DR-NNNN`
+
+one draft: its file, its evidence and the text of the issue
+- `DR-NNNN`
+
+### `awb docs report approve DR-NNNN`
+
+the owner's yes for one draft; nothing is posted
+- `DR-NNNN`
+
+### `awb docs report drop DR-NNNN --why TEXT`
+
+a draft that will not be posted
+- `DR-NNNN`
+- `--why TEXT`
 
 ### `awb doc fetch URL [--out FILE] [--links]`
 

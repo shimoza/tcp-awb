@@ -255,6 +255,16 @@ def requests(p: config.Paths) -> dict:
         return {"readable": False, "since": "1970-01-01", "rows": []}
 
 
+def docs_reports() -> dict:
+    """The drafts of Bug Report issues for the documentation (awb/tcp/docsreport.py view); never stops the status."""
+    from awb.tcp import docsreport
+
+    try:
+        return docsreport.view()
+    except Exception:
+        return {"readable": False, "folder": str(docsreport.store()), "rows": []}
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -411,7 +421,8 @@ def collect(p: config.Paths | None = None) -> dict:
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
             "import_failed": import_failed(p), **_extras(p, REUSE, lists_built),
-            "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p)}
+            "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
+            "docs_reports": docs_reports()}
 
 
 def host() -> dict:

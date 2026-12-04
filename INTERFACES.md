@@ -1537,3 +1537,31 @@ and fifteen `AWB_*` variables. Most variables exist so that a test points a comm
 | `AWB_WEB_SIGNIN_LOG` | `tcp.web.publish` (`awb web status`) | the sign-in log of the gateway | `/var/lib/awb-web/signin.log` |
 | `AWB_WEB_STATUS_SOCKET` | `tcp.web.publish` (`awb web status`) | the status socket of the gateway | `/run/awb-web-status.sock` |
 | `AWB_WEB_USERS` | `tcp.web.users` | the users file of the console | `/etc/awb-web/users.json` |
+
+## Documentation reports (`awb docs report`, 2026-12-04, Q-0033)
+
+`awb/tcp/docsreport.py`, owner side. A draft of a Bug Report issue for a repository of `opentelekomcloud-docs` comes
+from one active fact of the knowledge base (scope tcp, grade live, inside its check period, a source that names a
+live call, a lab run or the price API, a statement that records what the documentation says instead) and one page
+of the docs mirror. Nothing is posted and the module holds no way to write to GitHub: its one request is a plain GET
+of the page source.
+
+- The store: `AWB_DOCS_REPORTS` or `presentations/docs-reports/` of the owner's checkout, outside git; one file
+  `DR-NNNN.md` per draft, written under a lock.
+- The file: header lines `key: value` in this order (id, state, repo, form, kb, grade, checked, evidence, page,
+  mirror_commit, page_read, drafted, approved, text_sha256, dropped, why), a line `---`, then the issue as it would
+  be posted: `title: ...` and one `### Label` block per field of the form of the repository
+  (`.github/ISSUE_TEMPLATE/`, the form named Bug Report). States: draft, approved, dropped. `approve` writes the day
+  and the SHA-256 of the text below the line; an approved file whose text no longer has that hash counts as a draft.
+- The specification of `draft` (JSON): page (`<repository>/<document>/source/<path>.rst`), quote or `"empty": true`,
+  title, impact, detail, preconditions (optional), reproduce, result, expected.
+- The document URL: `https://docs.otc.t-systems.com` + `otcdocs_doc_link` of the document's `conf.py` + the path of
+  the page with `.html`. The documentation website is never fetched.
+- The screen of every text of the issue: the name check of the register, register and project codes, knowledge base,
+  file and draft ids, tenant aliases, 32-digit ids and UUIDs, IPv4 and mail addresses, host paths and the folders
+  evidence, presentations, deliverables and notices, lab run ids, the gate classes homepath, secret, token,
+  private-key and blocklist, the em-dash. A finding refuses the draft or the approval with `field: kind`.
+- The owner status field `docs_reports` (optional, `awb/status_shape.py` docs_reports_ok): `{readable, folder,
+  rows}` with rows of id, state (draft or approved), repo, kb, checked, title, url, drafted and file; `GET
+  /api/owner/state` answers it (schema OwnerDocsReports) and the owner console and the Knowledge page of the portal
+  list it.

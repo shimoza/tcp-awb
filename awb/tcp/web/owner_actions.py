@@ -22,7 +22,10 @@ nothing else, holds no key, reaches no vault and runs no command.
                               gaps 6 and 9); the files whose import failed and that no redo brought yet
                               (import_failed: project, stamp, file, state; awb/importfail.py); the request
                               items of the ledger of the last 30 days (requests: readable, since, rows of date,
-                              start, end, inside, kind, tags, minutes, done; awb ledger request)
+                              start, end, inside, kind, tags, minutes, done; awb ledger request);
+                              the drafts of Bug Report issues for the documentation (docs_reports: readable,
+                              folder, rows of id, state, repo, kb, checked, title, url, drafted, file; awb docs
+                              report)
     GET /api/owner/ui-runs    the newest runs of the UI queue, the one Publish would take marked
     GET /api/ui-runs          the same runs for the UI runs page (T7 part 2): id, state, created, finished,
                               validation and the summary the owner's timer let pass the name check, else withheld
@@ -110,6 +113,8 @@ def stale(written: str | None, now: float) -> bool:
 
 REQUESTS_NONE = {"readable": True, "since": None, "rows": []}
 """`requests` of a status file without it: no request items known."""
+DOCS_REPORTS_NONE = {"readable": True, "folder": None, "rows": []}
+"""`docs_reports` of a status file without it: no draft known."""
 HOST_OFF = {"state": "off", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
 """`host` of a status file without it: no regular check of the host is known."""
 
@@ -135,7 +140,8 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                                                            "rules": []}),
                      "migration": status.get("migration", {"readable": True, "kit": [], "targets": []}),
                      "host": status.get("host", HOST_OFF),
-                     "requests": status.get("requests", REQUESTS_NONE), **meta}
+                     "requests": status.get("requests", REQUESTS_NONE),
+                     "docs_reports": status.get("docs_reports", DOCS_REPORTS_NONE), **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/ui-runs":

@@ -108,11 +108,16 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed",
-                   "requests")
+                   "requests", "docs_reports")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed", "requests")
+                "import_failed", "requests", "docs_reports")
+DOCS_REPORT_KEYS = {"id", "state", "repo", "kb", "checked", "title", "url", "drafted", "file"}
+DOCS_REPORT_ID_RE = re.compile(r"^DR-[0-9]{4}$")                                                   # awb.tcp.docsreport.ID_RE
+DOCS_REPORT_REPO_RE = re.compile(r"^opentelekomcloud-docs/[a-z0-9][a-z0-9._-]{0,99}$")
+DOCS_REPORT_URL_RE = re.compile(r"^(?:https://docs\.otc\.t-systems\.com/[A-Za-z0-9._/-]{1,400}\.html)?$")
+DOCS_REPORT_STATES = ("draft", "approved")
 REQUEST_KEYS = {"date", "start", "end", "inside", "kind", "tags", "minutes", "done"}
 REQUEST_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}$")           # awb.ledger.stamp
 REQUEST_TEXT_MAX = 2000                                                                            # awb.ledger.MAX_TEXT
@@ -151,6 +156,32 @@ def requests_ok(view) -> bool:
                 or type(row["minutes"]) is not int or not 1 <= row["minutes"] <= REQUEST_MINUTES_MAX
                 or not (isinstance(row["done"], str) and 0 < len(row["done"]) <= REQUEST_TEXT_MAX
                         and row["done"].isprintable())):
+            return False
+    return True
+
+
+def docs_reports_ok(view) -> bool:
+    """The optional status field `docs_reports` (awb/tcp/docsreport.py view): the drafts of Bug Report issues for
+    the documentation that are not dropped, each with its id, state, repository, fact, check date, title, page
+    address, day and file name, and the folder of the owner they lie in."""
+    def text(v, cap):
+        return isinstance(v, str) and len(v) <= cap and v.isprintable()
+
+    if (not isinstance(view, dict) or set(view) != {"readable", "folder", "rows"}
+            or not isinstance(view["readable"], bool) or not text(view["folder"], 300) or not view["folder"]
+            or not isinstance(view["rows"], list) or len(view["rows"]) > LIST_MAX):
+        return False
+    for row in view["rows"]:
+        if (not isinstance(row, dict) or set(row) != DOCS_REPORT_KEYS
+                or not (isinstance(row["id"], str) and DOCS_REPORT_ID_RE.match(row["id"]))
+                or row["state"] not in DOCS_REPORT_STATES
+                or not (isinstance(row["repo"], str) and DOCS_REPORT_REPO_RE.match(row["repo"]))
+                or not (isinstance(row["kb"], str) and re.match(r"^%s$" % codes.KB, row["kb"]))
+                or not (isinstance(row["checked"], str) and DAY_RE.match(row["checked"]))
+                or not (isinstance(row["drafted"], str) and DAY_RE.match(row["drafted"]))
+                or not text(row["title"], 200)
+                or not (isinstance(row["url"], str) and DOCS_REPORT_URL_RE.match(row["url"]))
+                or row["file"] != row["id"] + ".md"):
             return False
     return True
 
@@ -280,6 +311,8 @@ def validate_extras(status: dict) -> None:
         bad("host")
     if "requests" in status and not requests_ok(status["requests"]):
         bad("requests")
+    if "docs_reports" in status and not docs_reports_ok(status["docs_reports"]):
+        bad("docs_reports")
     imports = status.get("imports", {})
     if (not isinstance(imports, dict) or len(imports) > LIST_MAX
             or not all(isinstance(k, str) and CUSTOMER_RE.match(k) and imports_ok(v) and v

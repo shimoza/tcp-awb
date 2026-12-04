@@ -168,6 +168,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 | `awb side start NAME --brief FILE` | side work (a report, research) in a headless session of its own; `awb side open NAME` prints how the owner talks to an ended one himself | [architect guide](docs/architect-guide.md) |
 | `awb dataset build` | the dataset TCP Facts from the knowledge base | [dataset](docs/dataset.md) |
 | `awb ledger request --done "..." --start-words "..."` | "Запиши в отчет" in a project session: the side task just finished becomes its own request item with start and end in German time, never counted as that project's work (`awb report --period` lists it in the block Requests, the weekly career feed takes it, the console shows it under Requests) | [architect guide](docs/architect-guide.md) |
+| `awb docs report find`, `draft KB-XXXX --spec FILE`, `list`, `approve DR-NNNN` | a proven error of the official TCP documentation as the draft of a Bug Report issue: only from a fact proven live whose quote still stands on the page, screened for names, codes, tenants and ids; the owner reads every draft and says yes per item, the console lists them and nothing is posted from here |
 | `awb career feed` | the weekly evidence file for a CV: one record per piece of work, each number with the command that counts it, codes and names never in it | [commands](COMMANDS.md) |
 | `awb gate --selftest` | the commit gate checks itself | [customer data](docs/dmz.md) |
 

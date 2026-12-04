@@ -35720,8 +35720,225 @@
    "name": "lab winpass: the client sends the key and prints only the entry",
    "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_the_client_sends_the_key_and_prints_only_the_entry",
    "status": "passing"
+  },
+  {
+   "id": "Q33-DR-001",
+   "phase": "docs-report",
+   "name": "a candidate is a live fact in date that records the documentation error (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_candidate_is_a_live_fact_in_date_that_records_the_documentation_error",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-002",
+   "phase": "docs-report",
+   "name": "the kind of evidence is read from the source (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_kind_of_evidence_is_read_from_the_source",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-003",
+   "phase": "docs-report",
+   "name": "find prints the candidates and what it left out (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_find_prints_the_candidates_and_what_it_left_out",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-004",
+   "phase": "docs-report",
+   "name": "a draft fills the form of the repository in its order (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_draft_fills_the_form_of_the_repository_in_its_order",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-005",
+   "phase": "docs-report",
+   "name": "the quote must stand on the page of the mirror (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_quote_must_stand_on_the_page_of_the_mirror",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-006",
+   "phase": "docs-report",
+   "name": "a page fixed on github since the mirror is refused (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_page_fixed_on_github_since_the_mirror_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-007",
+   "phase": "docs-report",
+   "name": "a page that cannot be read on github stops the draft unless offline (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_page_that_cannot_be_read_on_github_stops_the_draft_unless_offline",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-008",
+   "phase": "docs-report",
+   "name": "an old mirror is refused (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_an_old_mirror_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-009",
+   "phase": "docs-report",
+   "name": "only a page of the mirror is taken (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_only_a_page_of_the_mirror_is_taken",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-010",
+   "phase": "docs-report",
+   "name": "a fact that is no candidate gets no draft (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_fact_that_is_no_candidate_gets_no_draft",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-011",
+   "phase": "docs-report",
+   "name": "a repository without the bug report form is refused (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_repository_without_the_bug_report_form_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-012",
+   "phase": "docs-report",
+   "name": "the form is read as the repository carries it (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_form_is_read_as_the_repository_carries_it",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-013",
+   "phase": "docs-report",
+   "name": "every required text of the specification is needed (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_every_required_text_of_the_specification_is_needed",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-014",
+   "phase": "docs-report",
+   "name": "the specification takes known keys only (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_specification_takes_known_keys_only",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-015",
+   "phase": "docs-report",
+   "name": "the screen refuses what must not leave and never shows the value (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_screen_refuses_what_must_not_leave_and_never_shows_the_value",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-016",
+   "phase": "docs-report",
+   "name": "the screen names the field (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_screen_names_the_field",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-017",
+   "phase": "docs-report",
+   "name": "the screen fails closed without a register (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_screen_fails_closed_without_a_register",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-018",
+   "phase": "docs-report",
+   "name": "an empty page is a candidate page only while it is empty (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_an_empty_page_is_a_candidate_page_only_while_it_is_empty",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-019",
+   "phase": "docs-report",
+   "name": "one fact and page get one open draft (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_one_fact_and_page_get_one_open_draft",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-020",
+   "phase": "docs-report",
+   "name": "approve records the yes and an edit after it needs a new yes (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_approve_records_the_yes_and_an_edit_after_it_needs_a_new_yes",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-021",
+   "phase": "docs-report",
+   "name": "approve screens the text as the owner left it (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_approve_screens_the_text_as_the_owner_left_it",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-022",
+   "phase": "docs-report",
+   "name": "a dropped draft is not approved and not listed (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_dropped_draft_is_not_approved_and_not_listed",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-023",
+   "phase": "docs-report",
+   "name": "the command says where the draft lies and posts nothing (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_command_says_where_the_draft_lies_and_posts_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-024",
+   "phase": "docs-report",
+   "name": "a refusal of the command names fields and exits 1 (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_refusal_of_the_command_names_fields_and_exits_1",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-025",
+   "phase": "docs-report",
+   "name": "the work user never runs it (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_work_user_never_runs_it",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-026",
+   "phase": "docs-report",
+   "name": "the module reads github and has no way to write there (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_module_reads_github_and_has_no_way_to_write_there",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-027",
+   "phase": "docs-report",
+   "name": "the command is registered (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_command_is_registered",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-028",
+   "phase": "docs-report",
+   "name": "the owner status carries the drafts and its shape is checked (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_owner_status_carries_the_drafts_and_its_shape_is_checked",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-029",
+   "phase": "docs-report",
+   "name": "a store that cannot be read says so (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_a_store_that_cannot_be_read_says_so",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-030",
+   "phase": "docs-report",
+   "name": "owner state answers the drafts and a default for an old status (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_owner_state_answers_the_drafts_and_a_default_for_an_old_status",
+   "status": "passing"
+  },
+  {
+   "id": "Q33-DR-031",
+   "phase": "docs-report",
+   "name": "the pages and the contract show the drafts (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_pages_and_the_contract_show_the_drafts",
+   "status": "passing"
   }
  ],
- "total_tests": 5103,
+ "total_tests": 5134,
  "checked": "2026-11-22"
 }
