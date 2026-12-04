@@ -2,7 +2,8 @@
 .gitignore keeps out of git (git keeps a summary instead).
 
 A lab run log (`notes/lab-runs/<run>.log`, awb/labclient.py) and a Windows lab log (`notes/winlab/...`,
-awb/winlabsession.py) are written through `append`. While a log stays under LIMIT it is appended in place and
+awb/winlabsession.py) are written through `append`, and every text passes `mask` (home paths and secrets) on its way
+in. While a log stays under LIMIT it is appended in place and
 committed as before (the gate gives a lab run log the secret check only, gate.OWN_OUTPUT). The first append that
 takes it over LIMIT moves the file into `<folder>/full/` (a rename: a descriptor still open on it, such as the one
 the key service holds for an OBS job, keeps writing into the same file), adds `<folder>/full/` to the project's
@@ -155,6 +156,20 @@ def mask_home(text: str) -> str:
     return gate.mask_homepaths(text)
 
 
+def mask(text: str) -> str:
+    """`text` as every lab log takes it: home paths as ~ (mask_home) and every secret masked (labsecrets.shorten:
+    passwords and logins of answers, console output, user data and errors, private keys, AK and SK). The one sink of
+    every writer of a lab log (`append`, the Windows lab log outside a project, the OBS job lines of the key
+    service), so no kind of text can skip it (tcp-xjg4 ask 2026-12-04-10: a console password went into a run log)."""
+    from awb import labsecrets
+
+    text = mask_home(text)
+    try:
+        return labsecrets.shorten(text)[0]
+    except Exception:           # a text the masking cannot read is not written in clear
+        return "[withheld: %d characters the secret masking could not read]\n" % len(text)
+
+
 def summary_name(name: str) -> str:
     return (name[:-4] if name.endswith(".log") else name) + SUMMARY_SUFFIX
 
@@ -229,12 +244,12 @@ def append(root: Path, path: Path, text: str) -> Path:
     itself or its full log once it moved there. Raises OSError (LabLogError for a link or a special file).
 
     The home folder part of every path in `text` is written as ~ (mask_home, Q-0010), so neither the committed log
-    nor its summary carries one."""
+    nor its summary carries one, and every secret is masked (`mask`, labsecrets.shorten) whoever the writer is."""
     root = Path(os.path.abspath(root))
     path = Path(os.path.abspath(path))
     folder = path.parent.relative_to(root).as_posix()
     name = path.name
-    text = mask_home(text)
+    text = mask(text)
     data = text.encode("utf-8")
     with _directory(path.parent, create=True) as parent:
         for _ in range(3):

@@ -2448,6 +2448,12 @@ steps 1 to 14 of one VM in one lab run on a customer tenant in write mode
 - `--helper-disk-type HELPER_DISK_TYPE`: the type of that volume; GPSSD or SSD move a large backup faster than SAS
 - `--target-disk-type TARGET_DISK_TYPE`: the type of the system and data volumes of the target (they are kept)
 
+### `awb lab logs mask [CODE...] [--apply]`
+
+the lab run logs of the projects (notes/lab-runs, full/ too) that still hold a secret: the dry run prints file:line kind, never a value, and the count per project; --apply masks each finding in place through the masking of every lab log writer, keeps the file, its mode and owner, writes no backup and writes the summary of a full log again. Exit 0 nothing left, 1 findings left, 2 refused
+- `[CODE...]`: default: every tcp-* folder of the projects root
+- `--apply`: mask in place (default: a dry run that writes nothing)
+
 ### `awb cost billed [--tenant TENANT] [--month MONTH] [--project PROJECT] [--resource RESOURCE] [--date DATE] [--from START] [--to END] [--json] [--hourly]`
 
 daily totals or hourly resource windows from Financial Dashboard caches

@@ -432,7 +432,7 @@ def _append(path: Path, lines: list[str]) -> None:
         with winlab._parent(path, create=True) as folder:
             fd = winlab._regular(folder, path.name, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
             with os.fdopen(fd, "a", encoding="utf-8") as fh:
-                fh.write(lablog.mask_home("\n".join(lines).rstrip("\n") + "\n\n"))
+                fh.write(lablog.mask("\n".join(lines).rstrip("\n") + "\n\n"))
         return
     try:
         lablog.append(root, path, "\n".join(lines).rstrip("\n") + "\n\n")

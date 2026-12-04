@@ -4,11 +4,13 @@ A project keeps full live examples of API calls and responses from the lab tenan
 bodies and every id (domains, projects, users, groups, resources, request ids, the header and the claims of a
 JWT). Only these are touched:
 
-    password, login        replaced with [secret] and [login]
+    password, login        replaced with [secret] and [login]; a password key of any JSON (`password`, `passwd`,
+                           `admin_pass`, `adminPass`), its quoted value whole, also as a JSON text inside JSON
     console password       a password an image prints on its serial console: the `user:password` lines after the
                            cloud-init line "Set the following 'random' passwords", the `user:password` pairs of a
                            chpasswd line and the lines of its list, `password for user: x`, also inside the JSON of
-                           an os-getConsoleOutput answer where a line break is the two characters \\n (tcp-6edq)
+                           an os-getConsoleOutput answer where a line break is the two characters \\n (tcp-6edq),
+                           and `Initial login with USER:x`, `login as USER/x` (tcp-xjg4)
     temporary credential   an IAM token, a JWT, a security token, a signature, a bearer value and the access and
                            secret key of a temporary credential (a text that carries a security token) are
                            shortened to their first 8 characters, "..." and the length: `MIIEhgYJ...(4321 chars)`
@@ -32,8 +34,9 @@ KEEP = 8
 GATE_CLASSES = ("secret", "private-key", "token")
 
 _VALUE = r"""(?P<q>["']?)(?P<value>[^\s"'`,;<>(){}\[\]]+)"""
-_SEP = r"""["']?\s*[:=]\s*"""
-_LONG = r"""(?P<q>["']?)(?P<value>[A-Za-z0-9+/=_.~-]{16,})"""
+_SEP = r"""(?:\\?["'])?\s*[:=]\s*"""
+"""Between a field name and its value: a quote, also the escaped one of a JSON text inside JSON (`\\"password\\":`)."""
+_LONG = r"""(?P<q>(?:\\?["'])?)(?P<value>[A-Za-z0-9+/=_.~-]{16,})"""
 """A key-shaped value: a token, a key or a signature is at least 16 characters long."""
 _TEMP_KEY_RE = re.compile(
     r"(?i)(?<![\w-])(?P<key>[\"']?(?:x-subject-token|x-auth-token|x-security-token|security[_-]?token|"
@@ -49,9 +52,21 @@ _SIGNED_ACCESS_RE = re.compile(r"(?P<key>\bAccess=)(?P<q>)(?P<value>[A-Za-z0-9]{
 _AFTER_BREAK = r"(?:(?<![\w-])|(?<=\\[nrt]))"
 """The start of a field: no word character before it, or a line break or a tab written as JSON escapes (the
 console text under output of os-getConsoleOutput, `...\\npassword: x`)."""
+_QVALUE = r"""(?:(?P<q>\\?["'])(?P<value>(?:(?!(?P=q))(?:\\.|[^\\\n]))+)(?=(?P=q))|(?P<value2>[^\s"'`,;<>(){}\[\]]+))"""
+"""A field value: a quoted one up to its closing quote, also an escaped quote of a JSON text inside JSON (a password
+with a space, a bracket or a comma is masked whole), else an unquoted run as in _VALUE."""
 _PASSWORD_RE = re.compile(
-    r"(?i)" + _AFTER_BREAK + r"(?P<key>[\"']?(?:[\w.-]*[_.-])?(?:pass(?:word|wd|wort|phrase)?|pwd|kennwort)" + _SEP + r")"
-    + _VALUE)
+    r"(?i)" + _AFTER_BREAK + r"(?P<key>[\"']?(?:[\w.-]*[_.-]|(?-i:[A-Za-z0-9]*[a-z0-9](?=P(?:ass|wd|ASS|WD))))?"
+    r"(?:pass(?:word|wd|wort|phrase)?|pwd|kennwort)" + _SEP + r")" + _QVALUE)
+"""A password field: `password`, `passwd`, `admin_pass`, `root.pwd`, also a camelCase one (`adminPass`,
+`rootPassword`, the ECS and BMS create bodies); `bypass` and `compass` stay."""
+_LOGIN_WITH_RE = re.compile(
+    r"(?i)" + _AFTER_BREAK + r"(?P<key>log[ \t-]?in[ \t]+(?:with|as|using)[ \t]+(?:(?:the[ \t]+)?user[ \t]+)?"
+    r"[\w.@-]{1,64}[:/])"
+    r"""(?P<q>["']?)(?P<value>[^\s"'`,;<>(){}\[\]\\]+)""")
+"""A console line that hands out a login and its password, as in `Initial login with` a user, a colon and the
+password (the public Ubuntu images of TCP, KB-3QNO, tcp-xjg4 ask 2026-12-04-10), `login as` a user, a slash and the
+password, also inside the JSON of an os-getConsoleOutput answer."""
 PS_PASSWORD_RE = re.compile(
     r"""(?i)(?<![\w-])(?P<key>(?:-[A-Za-z]*(?:password|passwort|pwd)|convertto-securestring(?:[ \t]+-string)?)"""
     r"""[ \t]+)(?P<q>["'])?(?P<value>(?(q)[^"'\n]+|[^\s"'`,;<>(){}\[\]]+))""")
@@ -167,6 +182,30 @@ def code_value(sep: str, quoted: bool, value: str, after: str, variables: bool =
     return bool(_DOTTED_RE.fullmatch(value) or (variables and _VARIABLE_RE.fullmatch(value)))
 
 
+class _Field:
+    """A match of a field regex seen the same way for both value shapes of _QVALUE: `value` is the quoted or the
+    unquoted value and `q` its quote or the empty text."""
+
+    def __init__(self, m: re.Match):
+        self.m, self.string = m, m.string
+        self._name = "value2" if "value2" in m.re.groupindex and m.group("value2") is not None else "value"
+
+    def group(self, name: str = None):
+        if name is None or name == 0:
+            return self.m.group(0)
+        if name == "value":
+            return self.m.group(self._name)
+        if name == "q":
+            return self.m.group("q") or ""
+        return self.m.group(name)
+
+    def start(self, name=0):
+        return self.m.start(self._name if name == "value" else name)
+
+    def end(self, name=0):
+        return self.m.end(self._name if name == "value" else name)
+
+
 def _code_value(m: re.Match) -> bool:
     return code_value(m.group("key"), bool(m.group("q")), m.group("value"), m.string[m.end():m.end() + 1])
 
@@ -238,17 +277,19 @@ def _shorten(text: str, counts: Counter) -> tuple[str, Counter]:
 
     def field(kind: str):
         def sub(m):
+            m = _Field(m)
             value = m.group("value")
             if _kept(value) or (kind in ("secret", "login") and _code_value(m)) or heading_word(m):
                 return m.group(0)
             counts[kind] += 1
             new = short(value) if kind == "shortened" else (LOGIN if kind == "login" else SECRET)
-            return m.group("key") + m.group("q") + new
+            return m.group("key") + m.group("q") + new + m.string[m.end("value"):m.end()]
         return sub
 
     text = _console_passwords(text, counts)
     text = _PASSWORD_RE.sub(field("secret"), text)
     text = _PASSWORD_FOR_RE.sub(field("secret"), text)
+    text = _LOGIN_WITH_RE.sub(field("secret"), text)
     text = ps_password_sub(text, counts)
     text = _LOGIN_RE.sub(field("login"), text)
     text = _AUTH_USER_RE.sub(field("login"), text)

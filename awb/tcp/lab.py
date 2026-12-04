@@ -2078,6 +2078,11 @@ def main(argv: list[str] | None = None) -> int:
         from awb.tcp import migrateveeam
 
         return migrateveeam.main(argv[1:])
+    if argv[:2] == ["logs", "mask"]:
+        # the run logs that still hold a secret, a dry run or --apply in place (tcp-xjg4 ask 2026-12-04-10)
+        from awb import lablogscan
+
+        return lablogscan.main(argv[2:])
     if argv[:1] == ["obs"]:
         # LO: a large object to or from OBS in a lab run, moved by the key service as a job (awb/tcp/labobs.py)
         from awb import labclient

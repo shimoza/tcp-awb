@@ -35559,8 +35559,78 @@
    "name": "mcp 1.3: version 1.3, five tools in the server, the bundle and the README",
    "run": ".venv/bin/pytest tests/test_facts_mcp_13.py::test_the_server_is_version_1_3_and_names_its_five_tools",
    "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-001",
+   "phase": "T",
+   "name": "lab log mask: the login with line of a console is masked raw and as json",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_the_login_with_line_of_a_console_is_masked_raw_and_as_json",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-002",
+   "phase": "T",
+   "name": "lab log mask: every password key of a json body is masked whole and bypass stays",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_every_password_key_of_a_json_body_is_masked_whole_and_bypass_stays",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-003",
+   "phase": "T",
+   "name": "lab log mask: chpasswd private keys and key pairs are masked in any text",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_chpasswd_private_keys_and_key_pairs_are_masked_in_any_text",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-004",
+   "phase": "T",
+   "name": "lab log mask: lablog append masks whatever writer sends",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_lablog_append_masks_whatever_writer_sends",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-005",
+   "phase": "T",
+   "name": "lab log mask: the lab client writes no console login into the run log",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_the_lab_client_writes_no_console_login_into_the_run_log",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-006",
+   "phase": "T",
+   "name": "lab log mask: the obs job line of the key service is masked",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_the_obs_job_line_of_the_key_service_is_masked",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-007",
+   "phase": "T",
+   "name": "lab log mask: the windows lab log outside a project is masked",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_the_windows_lab_log_outside_a_project_is_masked",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-008",
+   "phase": "T",
+   "name": "lab log mask: the scanner names file line and kind never a value and changes nothing",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_the_scanner_names_file_line_and_kind_never_a_value_and_changes_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-009",
+   "phase": "T",
+   "name": "lab log mask: apply masks in place keeps the file and writes no copy",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_apply_masks_in_place_keeps_the_file_and_writes_no_copy",
+   "status": "passing"
+  },
+  {
+   "id": "XJG4-LM-010",
+   "phase": "T",
+   "name": "lab log mask: awb lab logs mask is the same command and refuses a wrong code",
+   "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_awb_lab_logs_mask_is_the_same_command_and_refuses_a_wrong_code",
+   "status": "passing"
   }
  ],
- "total_tests": 5080,
+ "total_tests": 5090,
  "checked": "2026-11-22"
 }

@@ -1240,9 +1240,10 @@ def _log_line(live: Live, job: dict) -> None:
         lines += ["sha1: %s" % (job.get("sha1") or "-"), "vendor hash: %s" % (job.get("vendor_hash") or "-")]
     lines += ["duration: %s s" % job.get("seconds", "-"),
               "state: %s%s" % (job["state"], ": %s" % job["error"] if job.get("error") else "")]
-    from awb import handles
+    from awb import handles, lablog
 
-    text = handles.mask(_public_text("\n".join(lines) + "\n"))      # a registered bucket as its token
+    # a registered bucket as its token; the secrets masked as in every other line of a lab log (lablog.mask)
+    text = lablog.mask(handles.mask(_public_text("\n".join(lines) + "\n")))
     data = (text + "\n").encode("utf-8")
     try:
         with _LOG_LOCK:

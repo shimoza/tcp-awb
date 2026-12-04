@@ -136,8 +136,12 @@ resource by another API version (`/v1.1/images/ID` or `/v1/cloudimages/ID` for `
 of an earlier run of the project on the tenant. The call log is
 `notes/lab-runs/<run>.log` of the project; a boot script (user_data) is written there only as a placeholder with its
 length, a password the image prints on its serial console (the `user:password` lines after cloud-init's "Set the
-following 'random' passwords", a chpasswd line and its list, `password for USER: x`) as [secret] in the answer of the
-service and in the log; the commit gate checks no content of a project (DMZ 3). A log that grows over 2 MiB (a run log or a Windows
+following 'random' passwords", a chpasswd line and its list, `password for USER: x`, `Initial login with USER:x`)
+as [secret] in the answer of the service and in the log. Every text a lab log takes (answers, console output, user
+data, errors, the OBS job lines of the key service, a Windows lab log) passes the same masking on its way in
+(`awb/lablog.py` mask): password keys of any JSON (`adminPass`, `admin_pass`, `passwd`), private keys and access key
+pairs too. `python3 -m awb.lablogscan` lists the lines of older logs that still hold one, as `file:line kind` and
+never the value; the commit gate checks no content of a project (DMZ 3). A log that grows over 2 MiB (a run log or a Windows
 lab log under `notes/winlab/`) moves to `full/` beside it (the writer adds it to the project's `.gitignore`) and
 git keeps `<run>.summary.md`: start, end, calls, errors, created resources, the path of the full log and its
 SHA-256 (`awb/lablog.py`, written again at the end of the run). After the move the full log is the run log: every
