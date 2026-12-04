@@ -14,7 +14,9 @@ on 2026-12-02.
   `topic_urn` and `subscription_urn` for SMN and `instance_id` for DCS, at the top level or under the one key of the
   answer. A list under one key (`{"instances": [{"id": ...}]}`) gives one record per row for the dedicated WAF and
   DCS only: a list answer of any other POST may be a query and a record would have the end delete what the run never
-  made. CCE answers the Kubernetes shape and the id is `metadata.uid`.
+  made. The dedicated WAF answers on the endpoints `waf` and `premium-waf`; the rule holds for both and the end deletes
+  through the endpoint the create used (ask 2026-12-04-tcp-s2z5-2). CCE answers the Kubernetes shape and the id is
+  `metadata.uid`.
 - A create that answers a job and no id (EVS `cloudvolumes`, an image made by `cloudimages/action`, a server create
   without `serverIds`) is recorded with its job. The end reads `GET /v1/{project_id}/jobs/{job_id}` and deletes what
   the job names. On a customer tenant and for a create sent with `keep=`, the end deletes nothing of a job: the
@@ -28,7 +30,9 @@ on 2026-12-02.
 - A create whose id the code cannot find (a 201 without a known id key, a job or an order of a collection no rule
   reads, a job that names nothing) is recorded as "not recorded": `awb lab run status` and the end list it as a
   leftover with its create path. It is never silent. The session deletes it itself; a 2xx delete below its path
-  clears the record.
+  clears the record. When it was deleted in another run, `awb lab run clear N ID --run RUN` names it by the id it made
+  (the run log shows the answer): a read of that resource must answer 404, then the record is removed. Nothing is
+  deleted by a clear and a resource that is still there is refused.
 
 ## The end
 
@@ -62,6 +66,7 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | ELB member | `POST elb /v3/{project_id}/elb/pools/{id}/members` | `member.id` | yes | `DELETE /v3/{project_id}/elb/pools/{id}/members/{id}`; before its pool |
 | WAF domain | `POST waf /v1/{project_id}/waf/instance` | `id` | yes | `DELETE /v1/{project_id}/waf/instance/{id}`; newest first |
 | WAF dedicated instance | `POST waf /v1/{project_id}/premium-waf/instance` | `instances[].id` | yes | `DELETE /v1/{project_id}/premium-waf/instance/{id}`; after its domains |
+| WAF dedicated instance (premium-waf endpoint) | `POST premium-waf /v1/{project_id}/premium-waf/instance` | `instances[].id` | yes | `DELETE /v1/{project_id}/premium-waf/instance/{id}`; after its domains |
 | WAF dedicated domain | `POST waf /v1/{project_id}/premium-waf/host` | `id` | yes | `DELETE /v1/{project_id}/premium-waf/host/{id}`; before its instance |
 | CCE cluster | `POST cce /api/v3/projects/{project_id}/clusters` | `metadata.uid` | yes | `DELETE /api/v3/projects/{project_id}/clusters/{id}`; after its nodes and objects; delete_evs, delete_eni, delete_net, delete_obs, delete_sfs, delete_efs = true |
 | CCE node | `POST cce /api/v3/projects/{project_id}/clusters/{id}/nodes` | `metadata.uid` | yes | `DELETE /api/v3/projects/{project_id}/clusters/{id}/nodes/{id}`; before its cluster |

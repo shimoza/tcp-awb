@@ -35356,8 +35356,78 @@
    "name": "check: a bare customer host on no allow list (dot org, dot io, a suffix lookalike) stays url",
    "run": ".venv/bin/pytest tests/test_check_bsi_and_doc_hosts.py::test_bare_customer_host_still_url",
    "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-01",
+   "phase": "ask",
+   "name": "the dedicated waf engine is recorded on both endpoints (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_the_dedicated_waf_engine_is_recorded_on_both_endpoints",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-02",
+   "phase": "ask",
+   "name": "every row of the list is a record of its own (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_every_row_of_the_list_is_a_record_of_its_own",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-03",
+   "phase": "ask",
+   "name": "the family counts for the list rule only where the family has it (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_the_family_counts_for_the_list_rule_only_where_the_family_has_it",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-04",
+   "phase": "ask",
+   "name": "the run end deletes the engines made through premium waf (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_the_run_end_deletes_the_engines_made_through_premium_waf",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-05",
+   "phase": "ask",
+   "name": "clear takes a gone not recorded create off the run (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_clear_takes_a_gone_not_recorded_create_off_the_run",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-06",
+   "phase": "ask",
+   "name": "clear refuses what is still there and deletes nothing (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_clear_refuses_what_is_still_there_and_deletes_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-07",
+   "phase": "ask",
+   "name": "clear refuses a wrong number or id before any read (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_clear_refuses_a_wrong_number_or_id_before_any_read",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-08",
+   "phase": "ask",
+   "name": "clear takes only a run of the project on the tenant (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_clear_takes_only_a_run_of_the_project_on_the_tenant",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-09",
+   "phase": "ask",
+   "name": "the docs name the premium waf endpoint and clear (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_the_docs_name_the_premium_waf_endpoint_and_clear",
+   "status": "passing"
+  },
+  {
+   "id": "S2Z5-WAF-10",
+   "phase": "ask",
+   "name": "the clear command line reaches the key service (ask 2026-12-04-tcp-s2z5-2)",
+   "run": ".venv/bin/pytest tests/test_lab_list_creates.py::test_s2z5_the_clear_command_line_reaches_the_key_service",
+   "status": "passing"
   }
  ],
- "total_tests": 5051,
+ "total_tests": 5061,
  "checked": "2026-11-22"
 }

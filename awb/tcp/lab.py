@@ -2062,7 +2062,7 @@ def main(argv: list[str] | None = None) -> int:
     from awb.cli import SafeParser
 
     argv = sys.argv[1:] if argv is None else list(argv)
-    if argv[:1] == ["run"] and argv[1:2] in (["start"], ["keep"], ["answer"], ["end"], ["status"]):
+    if argv[:1] == ["run"] and argv[1:2] in (["start"], ["keep"], ["answer"], ["end"], ["status"], ["clear"]):
         # LR: a lab run of a session's own scripts with the admin login of a lab tenant (no recipe has these names;
         # answer was missing here and fell to the recipe parser, tcp-j5sy ask 2026-12-02-3)
         from awb import labclient
@@ -2093,9 +2093,10 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--project", default="tcp-xxxx")
     d.add_argument("--tenant", default="ALIAS")
     rn = sub.add_parser("run", help="raise, check, write the evidence and always tear down; awb lab run "
-                                    "start|keep|answer|end|status is a lab run of the session's own scripts (answer PATH "
-                                    "keeps the run until the owner checked that answer, end --keep "
-                                    "NAME leaves a bucket, awb lab kept drop NAME deletes it later) and awb lab obs "
+                                    "start|keep|answer|end|status|clear is a lab run of the session's own scripts (answer "
+                                    "PATH keeps the run until the owner checked that answer, end --keep "
+                                    "NAME leaves a bucket, awb lab kept drop NAME deletes it later, clear N ID takes "
+                                    "a \"not recorded\" create off once a read of ID answers 404) and awb lab obs "
                                     "put|get|status|abort moves a large object to or from OBS in it, "
                                     "awb lab obs link signs a time-limited GET link to one object")
     rn.add_argument("recipe")

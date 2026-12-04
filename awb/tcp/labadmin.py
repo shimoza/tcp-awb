@@ -390,9 +390,17 @@ SERVICE_ID_KEYS = {"ces": ("alarm_id",), "smn": ("topic_urn", "subscription_urn"
 (docs/lab-creates.md lists every create). A key counts for its service alone, so no answer of another service that
 happens to name an instance is taken for a create."""
 LIST_CREATES = {("waf", "instance"), ("dcs", "instances")}
-"""(service, last path segment) of the creates that answer a list of what they made ({"instances": [{"id": ...}]}:
-the dedicated WAF and DCS v2). A list answer of any other POST is no record: it may be a query sent as a POST, and a
-record would have the end delete what the run never made."""
+"""(service family, last path segment) of the creates that answer a list of what they made ({"instances": [{"id":
+...}]}: the dedicated WAF and DCS v2). A list answer of any other POST is no record: it may be a query sent as a
+POST, and a record would have the end delete what the run never made."""
+SERVICE_FAMILY = {"premium-waf": "waf"}
+"""Endpoints that serve the API of another service name: the dedicated WAF answers on premium-waf as well as on waf
+(ask 2026-12-04-tcp-s2z5-2: two engines made through premium-waf were "not recorded" and stayed after the end). The
+rules of the family hold for both; the record keeps the endpoint the create used, so the end deletes through it."""
+
+
+def family(service: str) -> str:
+    return SERVICE_FAMILY.get(service, service)
 JOB_SERVICES = {"ecs": ("ecs cloudservers", "server_id"), "evs": ("evs cloudvolumes", "volume_id"),
                 "ims": ("ims images", "image_id")}
 """The services whose create may answer a job and no id: the label of what the job makes and the key of its id in
@@ -412,8 +420,8 @@ _PLAIN_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 
 
 def _id_value(obj: dict, service: str | None = None):
-    return next((obj[k] for k in ID_KEYS + SERVICE_ID_KEYS.get(service, ()) if isinstance(obj.get(k), (str, int))),
-                None)
+    return next((obj[k] for k in ID_KEYS + SERVICE_ID_KEYS.get(family(service or ""), ())
+                 if isinstance(obj.get(k), (str, int))), None)
 
 
 def _plain(value) -> str | None:
@@ -638,7 +646,7 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if rid or name:
         return [item(_label(service, segs, False), name or rid,
                      {"method": "DELETE", "service": service, "path": "%s/%s" % (base, rid or name)})]
-    many = _new_ids(data, service) if (service, last) in LIST_CREATES else []
+    many = _new_ids(data, service) if (family(service), last) in LIST_CREATES else []
     if many:
         # one answer lists what it made ({"instances": [{"id": ...}]}: the dedicated WAF, DCS)
         return [item(_label(service, segs, False), n or i,
@@ -2142,6 +2150,71 @@ def _drop(svc, req: dict, uid: int, caller) -> dict:
     return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))
 
 
+CLEAR_ITEM_LINE = ("refused: run %s has no \"not recorded\" create #%s: awb lab run status lists them with their "
+                   "numbers")
+CLEAR_ID_LINE = "refused: give the platform id the create answered (letters, digits, - _ . :), as the run log shows it"
+CLEAR_RUN_LINE = "refused: %s is no lab run of %s on %s: awb lab run status lists the runs with leftovers"
+CLEAR_THERE_LINE = ("refused: %s %s is still there (a read of %s did not answer 404): delete it in a lab run first, "
+                    "then clear #%s")
+
+
+def _clear_delete(c: dict, rid: str) -> dict:
+    """The delete of the resource `rid` that the "not recorded" create `c` made: by the job service when it has a
+    job, else DELETE of its create path plus the id (the dedicated WAF, a create of a list or a 201)."""
+    d = c.get("delete") or {}
+    job = c.get("job") if isinstance(c.get("job"), dict) else None
+    if job and job.get("service") in JOB_SERVICES:
+        segs = _segs(job.get("path"))
+        pid = segs[1] if len(segs) > 1 and _PROJECT_ID_RE.match(segs[1]) else ""
+        return dict(job_deletes(job["service"], pid, rid, bool(job.get("customer"))), region=d.get("region"))
+    return {"method": "DELETE", "service": d.get("service"), "path": "%s/%s" % (str(d.get("path") or "").rstrip("/"),
+                                                                                rid), "region": d.get("region")}
+
+
+def _clear(svc, req: dict, uid: int, caller) -> dict:
+    """awb lab run clear N ID: a "not recorded" create of a run (its id was in no answer field the code read) is
+    named by the id it made. A read of that resource must answer 404 (gone, deleted by the session or in a later
+    run): then the record is removed with the id, so `awb lab run status` and `awb owner status` stop listing it.
+    Nothing is deleted here; a resource that is still there is refused (ask 2026-12-04-tcp-s2z5-2)."""
+    project = _project(svc, req, uid, caller)
+    alias = req.get("tenant")
+    _tenant_, login = _tenant(svc, alias, project)
+    p = svc.paths_fn()
+    item, rid = str(req.get("item") or ""), req.get("id")
+    if not isinstance(rid, str) or not _PLAIN_ID_RE.match(rid) or rid in (".", ".."):
+        raise _refused(CLEAR_ID_LINE)
+    named = req.get("run")
+    with svc.lab.lock:
+        run = next((r for r in load_runs(p) if r.get("project") == project and r.get("tenant") == alias
+                    and (r["id"] == named if named is not None else r.get("state") == "open")), None)
+        if run is None:
+            shown = named if isinstance(named, str) and RUN_RE.match(named) else "that run"
+            raise _refused(CLEAR_RUN_LINE % (shown, project, alias))
+        entry = next((c for c in run.get("created", []) if c.get("state") == "unrecorded" and str(c.get("n")) == item),
+                     None)
+        if entry is None:
+            raise _refused(CLEAR_ITEM_LINE % (run["id"], item if re.match(r"^[0-9]{1,6}$", item) else "of that number"))
+        d = _clear_delete(entry, rid)
+    signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
+    if not _gone(svc, signer, run["id"], d):
+        svc._log(uid, alias, "admin", "CLEAR", "lab-run", "-", "refused", project)
+        raise _refused(CLEAR_THERE_LINE % (entry["label"], rid, _read_path(d), item))
+    with svc.lab.lock:
+        run = next((r for r in load_runs(p) if r.get("id") == run["id"]), run)
+        entry = next((c for c in run.get("created", []) if c.get("state") == "unrecorded" and str(c.get("n")) == item),
+                     None)
+        if entry is None:
+            raise _refused(CLEAR_ITEM_LINE % (run["id"], item))
+        entry.update(state="removed", name=rid, delete=d, cleared={"id": rid, "at": _now()})
+        save(p, run)
+    svc._log(uid, alias, "admin", "CLEAR", "lab-run", "-", "ok", project)
+    answer = {"ok": True, "run": run["id"], "tenant": alias, "project": project,
+              "cleared": [{"n": entry.get("n"), "label": entry["label"], "id": rid}],
+              "left": len(leftovers(run) + unproven(run))}
+    shown, hidden = masks(login)
+    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))
+
+
 HOLD_LINE = ("refused: run %s backs an answer the owner has not checked yet (%s), so its resources stay: when he has "
              "checked it and says so, end it with awb lab run end --owner-word \"his words\"")
 ANSWER_PATH_RE = re.compile(r"^(?:deliverables|reviews)/[A-Za-z0-9_.@+/ -]{1,200}$")
@@ -2197,13 +2270,15 @@ def _kept_rows(rows: list[dict]) -> list[dict]:
 def serve_run(svc, req: dict, uid: int, caller) -> dict:
     """The op lab_run: start, end or status of the runs of a project."""
     action = req.get("action")
-    if action not in ("start", "end", "status", "keep", "drop", "answer"):
-        raise _refused("a lab run action is start, keep, answer, end, status or drop")
+    if action not in ("start", "end", "status", "keep", "drop", "answer", "clear"):
+        raise _refused("a lab run action is start, keep, answer, end, status, clear or drop")
     p = svc.paths_fn()
     end_stale_keyed(svc)
     close_expired_egress(svc)
     if action == "drop":
         return _drop(svc, req, uid, caller)
+    if action == "clear":
+        return _clear(svc, req, uid, caller)
     if action == "status":
         if uid == os.getuid() and not req.get("project"):
             project = None

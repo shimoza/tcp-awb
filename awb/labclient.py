@@ -1027,7 +1027,7 @@ def obs_main(argv: list[str]) -> int:
         return EXIT_REFUSED
 
 
-# --------------------------------------------------------------------------- awb lab run start|keep|answer|end|status
+# --------------------------------------------------------------------------- awb lab run start|keep|answer|end|status|clear
 
 
 def _parser(action: str) -> argparse.ArgumentParser:
@@ -1038,7 +1038,9 @@ def _parser(action: str) -> argparse.ArgumentParser:
                      "its row goes into RESOURCES.md as live",
              "end": "delete what the run made, newest first, report created, removed and failed, close the run",
              "status": "the open runs of this project and their leftovers",
-             "answer": "the open run backs this answer: its end waits until the owner has checked the answer"}
+             "answer": "the open run backs this answer: its end waits until the owner has checked the answer",
+             "clear": "name a \"not recorded\" create of a run by the id its answer gave; a read must prove it gone "
+                      "(404), then the run stops listing it. Nothing is deleted"}
     ap = SafeParser(prog="awb lab run %s" % action, description=helps[action])
     if action == "end":
         ap.add_argument("--keep", default=None, metavar="NAME[,NAME...]",
@@ -1053,10 +1055,15 @@ def _parser(action: str) -> argparse.ArgumentParser:
                                                        "project folder")
         ap.add_argument("--run", default=None, metavar="RUN_ID",
                         help="the open run to link (default: the open run of the tenant)")
+    if action == "clear":
+        ap.add_argument("item", help="the number of the \"not recorded\" create (#N in awb lab run status)")
+        ap.add_argument("id", help="the platform id the create made, as the answer in the run log shows it")
+        ap.add_argument("--run", default=None, metavar="RUN_ID",
+                        help="the run that lists it (default: the open run of the tenant)")
     if action == "keep":
         ap.add_argument("item", help="the number of the recorded create (awb lab run status) or its id")
         ap.add_argument("--reason", required=True, help="why it stays, one line")
-    if action in ("start", "end", "keep", "answer"):
+    if action in ("start", "end", "keep", "answer", "clear"):
         ap.add_argument("--tenant", required=action == "start", default=None,
                         help="test-10491, test-10497, test-10503 or a granted customer tenant in write mode (end: "
                              "default the one open run)")
@@ -1068,8 +1075,8 @@ def _parser(action: str) -> argparse.ArgumentParser:
 
 def run_main(argv: list[str]) -> int:
     action = argv[0] if argv else ""
-    if action not in ("start", "keep", "answer", "end", "status"):
-        _print("awb lab run: start, keep, answer, end or status", file=sys.stderr)
+    if action not in ("start", "keep", "answer", "end", "status", "clear"):
+        _print("awb lab run: start, keep, answer, end, status or clear", file=sys.stderr)
         return EXIT_REFUSED
     ap = _parser(action)
     try:
@@ -1095,6 +1102,8 @@ def run_main(argv: list[str]) -> int:
             return _keep(root, project, args.tenant, args.item, args.reason)
         if action == "answer":
             return _answer(root, project, args.tenant, args.answer, args.run)
+        if action == "clear":
+            return _clear(root, project, args.tenant, args.item, args.id, args.run)
         keep = [n for n in args.keep.split(",") if n.strip()] if args.keep is not None else []
         if args.keep is not None and not keep:
             # C-06: an empty value (an unset variable, a lone comma) would keep nothing and delete the bucket
@@ -1171,6 +1180,29 @@ def _answer(root: Path | None, project: str, tenant: str | None, path: str, run:
         raise LabClientError(_service_error(answer))
     log(root, run, ["## %s answer %s: the run stays until the owner has checked it" % (_stamp(), path)])
     _print("run %s backs %s: its end waits until the owner has checked the answer and says so" % (run, path))
+    return EXIT_OK
+
+
+@_boundary
+def _clear(root: Path | None, project: str, tenant: str | None, item: str, rid: str, run: str | None = None) -> int:
+    if run is not None:
+        _identifier(run, "run")
+    if tenant is None:
+        if root is None:
+            raise LabClientError("name the tenant: --tenant T")
+        tenant, run = _pick(root, None, run)
+    _identifier(tenant, "tenant")
+    answer = _request({"op": "lab_run", "action": "clear", "project": project, "tenant": tenant, "run": run,
+                       "item": item, "id": rid}, root)
+    if not answer.get("ok"):
+        raise LabClientError(_service_error(answer))
+    run = _identifier(answer["run"], "run")
+    for c in answer.get("cleared") or []:
+        if root is not None:
+            log(root, run, ["## %s clear #%s %s %s: a read answered 404, the record is removed" % (
+                _stamp(), c.get("n"), c.get("label"), c.get("id"))])
+        _print("cleared #%s %s %s of run %s: gone (404), no longer listed; %s left in the run" % (
+            c.get("n"), c.get("label"), c.get("id"), run, answer.get("left", 0)))
     return EXIT_OK
 
 

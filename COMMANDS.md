@@ -2306,7 +2306,7 @@ the calls a run would make; no call is made
 
 ### `awb lab run RECIPE [--project PROJECT] [--tenant TENANT] [--param K=V]`
 
-raise, check, write the evidence and always tear down; awb lab run start|keep|answer|end|status is a lab run of the session's own scripts (answer PATH keeps the run until the owner checked that answer, end --keep NAME leaves a bucket, awb lab kept drop NAME deletes it later) and awb lab obs put|get|status|abort moves a large object to or from OBS in it, awb lab obs link signs a time-limited GET link to one object
+raise, check, write the evidence and always tear down; awb lab run start|keep|answer|end|status|clear is a lab run of the session's own scripts (answer PATH keeps the run until the owner checked that answer, end --keep NAME leaves a bucket, awb lab kept drop NAME deletes it later, clear N ID takes a "not recorded" create off once a read of ID answers 404) and awb lab obs put|get|status|abort moves a large object to or from OBS in it, awb lab obs link signs a time-limited GET link to one object
 - `RECIPE`
 - `--project PROJECT`: default: the code of this folder's project
 - `--tenant TENANT`: default: the tenant: line of this folder's SCOPE.md
