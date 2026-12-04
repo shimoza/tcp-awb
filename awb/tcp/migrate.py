@@ -410,6 +410,15 @@ def inventory(project: Path, source_file: Path, table: int | None = None) -> dic
         raise MigrateError("the table has no machines")
     doc = {"source": "azure", "file": Path(source_file).name, "table": index, "read": _now(),
            "columns": sorted(cols), "rows": out}
+    # the same table read again keeps the file as it is: a new time alone would change the hash of the file and
+    # turn a done discover phase stale (seen as a test that failed when the second ticked between two reads)
+    try:
+        old = json.loads((_folder(project) / INVENTORY).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = None
+    if isinstance(old, dict) and {k: v for k, v in old.items() if k != "read"} == \
+            {k: v for k, v in doc.items() if k != "read"}:
+        return old
     _write(_folder(project) / INVENTORY, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     return doc
 

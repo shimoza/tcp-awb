@@ -35839,8 +35839,15 @@
    "name": "late writer: lo a get whose request never reached the service leaves no empty file",
    "run": ".venv/bin/pytest tests/test_lo_lab_obs.py::test_lo_a_get_whose_request_never_reached_the_service_leaves_no_empty_file",
    "status": "passing"
+  },
+  {
+   "id": "MIG-RACE-001",
+   "phase": "T",
+   "name": "migrate: the same inventory read again later keeps the file and the done phase",
+   "run": ".venv/bin/pytest tests/test_migrate.py::test_the_same_inventory_read_again_later_keeps_the_file_and_the_done_phase",
+   "status": "passing"
   }
  ],
- "total_tests": 5120,
+ "total_tests": 5121,
  "checked": "2026-11-22"
 }
