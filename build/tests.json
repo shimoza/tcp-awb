@@ -35629,6 +35629,97 @@
    "name": "lab log mask: awb lab logs mask is the same command and refuses a wrong code",
    "run": ".venv/bin/pytest tests/test_xjg4_lablog_mask.py::test_awb_lab_logs_mask_is_the_same_command_and_refuses_a_wrong_code",
    "status": "passing"
+  },
+  {
+   "id": "QG4V-TN-001",
+   "phase": "T",
+   "name": "tenant twin in lab code: same takes either name both ways and nothing else",
+   "run": ".venv/bin/pytest tests/test_tenant_twin_lab_match.py::test_same_takes_either_name_both_ways_and_nothing_else",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-TN-002",
+   "phase": "T",
+   "name": "tenant twin in lab code: mentioned is a whole word of either name",
+   "run": ".venv/bin/pytest tests/test_tenant_twin_lab_match.py::test_mentioned_is_a_whole_word_of_either_name",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-TN-003",
+   "phase": "T",
+   "name": "tenant twin in lab code: tenant listed finds a row under the other name",
+   "run": ".venv/bin/pytest tests/test_tenant_twin_lab_match.py::test_tenant_listed_finds_a_row_under_the_other_name",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-TN-004",
+   "phase": "T",
+   "name": "tenant twin in lab code: the open run is found under the other name",
+   "run": ".venv/bin/pytest tests/test_tenant_twin_lab_match.py::test_the_open_run_is_found_under_the_other_name",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-TN-005",
+   "phase": "T",
+   "name": "tenant twin in lab code: keep takes a resources row written under the new name",
+   "run": ".venv/bin/pytest tests/test_tenant_twin_lab_match.py::test_keep_takes_a_resources_row_written_under_the_new_name",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-001",
+   "phase": "T",
+   "name": "lab winpass: the password goes to the store and only the entry comes back",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_the_password_goes_to_the_store_and_only_the_entry_comes_back",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-002",
+   "phase": "T",
+   "name": "lab winpass: a server of no run of the project is refused",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_a_server_of_no_run_of_the_project_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-003",
+   "phase": "T",
+   "name": "lab winpass: a wrong key stores nothing and says so in one line",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_a_wrong_key_stores_nothing_and_says_so_in_one_line",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-004",
+   "phase": "T",
+   "name": "lab winpass: no encrypted password yet and a bad key text are refused",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_no_encrypted_password_yet_and_a_bad_key_text_are_refused",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-005",
+   "phase": "T",
+   "name": "lab winpass: a failing store names no value",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_a_failing_store_names_no_value",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-006",
+   "phase": "T",
+   "name": "lab winpass: a keyed server is refused before its password is read",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_a_keyed_server_is_refused_before_its_password_is_read",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-007",
+   "phase": "T",
+   "name": "lab winpass: decrypt takes the key on stdin and never an argument",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_decrypt_takes_the_key_on_stdin_and_never_an_argument",
+   "status": "passing"
+  },
+  {
+   "id": "QG4V-WP-008",
+   "phase": "T",
+   "name": "lab winpass: the client sends the key and prints only the entry",
+   "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_the_client_sends_the_key_and_prints_only_the_entry",
+   "status": "passing"
   }
  ],
  "total_tests": 5090,

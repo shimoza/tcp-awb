@@ -8,6 +8,8 @@
     awb lab run answer PATH [--tenant T]          the open run backs this answer (deliverables/ or reviews/)
     awb lab run end --owner-word TEXT             end a run that backs an answer, after he checked the answer
     awb lab kept drop NAME                        delete a kept bucket later, with the delete and proof of an end
+    awb lab winpass SERVER --key FILE [--tenant T]  the Administrator password of a Windows server of a run into
+                                                  the owner's password store (never printed; the entry is the answer)
 
 A run that backs a customer answer stays (the owner's rule of 2026-12-02): `awb lab run answer PATH` links it to
 the answer, and a file under deliverables/ or reviews/ that cites the run id links it too. Its end is refused until
@@ -1345,3 +1347,76 @@ def kept_main(argv: list[str]) -> int:
             _print("  failed   %s %s: %s" % (c.get("label"), c.get("name") or "", _display_error(c.get("error"))))
     _print("kept bucket %s is still there: awb lab kept drop %s tries again" % (args.name, args.name))
     return EXIT_LEFT
+
+
+WINPASS_KEY_MAX = 16 * 1024
+
+
+def _key_text(path: str) -> str:
+    """The PEM private key of `path`: a regular file of at most WINPASS_KEY_MAX bytes, read without following a
+    link. The text goes to the key service only; no line of this client names it."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError as err:
+        raise LabClientError("the key file cannot be opened (%s)" % type(err).__name__) from None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > WINPASS_KEY_MAX:
+            raise LabClientError("the key file is no regular file of at most %d KiB" % (WINPASS_KEY_MAX >> 10))
+        data = os.read(fd, WINPASS_KEY_MAX + 1)
+    finally:
+        os.close(fd)
+    try:
+        return data.decode("ascii")
+    except UnicodeDecodeError:
+        raise LabClientError("the key file is no PEM text") from None
+
+
+def winpass(server: str, key_file, *, tenant: str | None = None, start: Path | None = None) -> dict:
+    """The Administrator password of a Windows server a lab run of this project made with key_name, into the
+    owner's password store (ask 2026-12-04-tcp-qg4v-2): the key service reads the encrypted value from ECS,
+    decrypts it with the private key and answers only the entry (awb/tcp/labwinpass.py). Returns the answer."""
+    root = _root(start)
+    project = _code(root)
+    if tenant is None:
+        runs = _open_runs(root)
+        names = {tenantname.stored(t) for t in runs}
+        tenant = next(iter(runs)) if len(names) == 1 else _scope_tenant(root)
+        if not tenant:
+            raise LabClientError("name the tenant: --tenant T (the tenant of the run that made the server)")
+    tenant = _tenant_name(_identifier(tenant, "tenant"))
+    answer = _request({"op": "lab_winpass", "project": project, "tenant": tenant, "server": str(server),
+                       "key": _key_text(str(key_file))}, root)
+    if not answer.get("ok"):
+        raise LabClientError(_service_error(answer))
+    return answer
+
+
+def winpass_main(argv: list[str]) -> int:
+    """awb lab winpass SERVER --key FILE [--tenant T]."""
+    from awb.cli import SafeParser
+
+    ap = SafeParser(prog="awb lab winpass",
+                    description="store the Administrator password of a Windows server that a lab run of this "
+                                "project made with key_name in the owner's password store: the key service reads "
+                                "the encrypted password from ECS, opens it with the private key of the key pair and "
+                                "writes it to awb/lab/<project>/<server-id>/administrator. The value is never "
+                                "printed; the answer is the entry, which the owner reads with pass show. Exit 0 "
+                                "stored, 2 refused")
+    ap.add_argument("server", help="the id of the server (awb lab run status lists the creates)")
+    ap.add_argument("--key", required=True, help="the PEM private key file of the key pair (in the session scratch "
+                                                 "folder); it goes to the key service only")
+    ap.add_argument("--tenant", default=None, help="the tenant of the run that made the server (default: the one "
+                                                   "open run, else the tenant line of SCOPE.md)")
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else EXIT_REFUSED
+    try:
+        answer = winpass(args.server, args.key, tenant=args.tenant)
+    except LabClientError as err:
+        _print("awb lab winpass: %s" % err, file=sys.stderr)
+        return EXIT_REFUSED
+    _print("the Administrator password of %s is in the owner's password store: %s (he reads it with pass show %s)"
+           % (answer.get("server"), answer.get("entry"), answer.get("entry")))
+    return EXIT_OK

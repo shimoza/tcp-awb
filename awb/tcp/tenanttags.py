@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime
 from typing import Callable
 
-from awb import config
+from awb import config, tenantname
 from awb.tcp import projecttags, tenants
 
 ECS_QUOTAS = (("servers", "maxTotalInstances", "totalInstancesUsed"),
@@ -79,7 +79,7 @@ def lines(p: config.Paths, alias: str, today: datetime.date, read: Reader = _key
         if rows:
             out += ["  " + x for x in tenants.table(rows, ["project"] + kinds + ["total"])]
     month = today.strftime("%Y-%m")
-    notes = [n for n in projecttags.untagged(p.shared, month) if n["tenant"] == alias]
+    notes = [n for n in projecttags.untagged(p.shared, month) if tenantname.same(n["tenant"], alias)]
     if notes:
         count: dict[tuple[str, str], int] = {}
         for n in notes:

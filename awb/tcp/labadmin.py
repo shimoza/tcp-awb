@@ -72,7 +72,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from awb import codes, labruns, labsecrets
+from awb import codes, labruns, labsecrets, tenantname
 from awb.tcp import projecttags
 
 SETTING = "lab_admin"
@@ -849,7 +849,7 @@ def _tenant(svc, alias, project=None) -> tuple[dict, dict]:
     with svc.lock:
         if not svc.tenants:
             raise _refused("the key service is locked: the owner runs awb keys unlock")
-        listed = alias in of_settings(svc.settings)
+        listed = any(tenantname.same(a, alias) for a in of_settings(svc.settings))
         tenant = svc.tenants.get(alias) or {}
     if not listed:
         raise _refused(SETTING_LINE % (alias, " ".join(ALLOWED)))
@@ -1215,8 +1215,9 @@ def anchor(rows: list[dict], path: str, body) -> str | None:
 
 
 def tenant_listed(rows: list[dict], alias: str) -> bool:
-    """True when a live row of RESOURCES.md names the tenant (its note says `on test-10491`)."""
-    return any(alias.lower() in " ".join(str(v) for v in r.values()) for r in rows)
+    """True when a live row of RESOURCES.md names the tenant by either name (its note says `on test-10491` or
+    `on tcp-10491`, tenantname.mentioned)."""
+    return any(tenantname.mentioned(" ".join(str(v) for v in r.values()), alias) for r in rows)
 
 
 def listed_targets(rows: list[dict], method: str, path: str, body) -> list[dict]:
@@ -1260,7 +1261,7 @@ def mark_listed_removed(p, run: dict, gone: list[dict]) -> None:
             run.setdefault("listed_removed", []).append(dict(g, state="removed", at=_now()))
     for other in load_runs(p):
         if other.get("id") == run.get("id") or other.get("project") != run.get("project") or \
-                other.get("tenant") != run.get("tenant"):
+                not tenantname.same(other.get("tenant"), run.get("tenant")):
             continue
         hit = False
         for c in other.get("created", []):
@@ -1280,7 +1281,7 @@ def _removed_elsewhere(p, run: dict, method: str, service: str, path: str, query
     doubted = []
     for other in load_runs(p):
         if other.get("id") == run.get("id") or other.get("project") != run.get("project") or \
-                other.get("tenant") != run.get("tenant"):
+                not tenantname.same(other.get("tenant"), run.get("tenant")):
             continue
         hit = False
         for c in other.get("created", []):
@@ -1446,7 +1447,8 @@ def obs_bucket_refusal(svc, p, alias, project: str, bucket: str, run: dict | Non
     made = any(c.get("label") == "obs bucket" and c.get("state") in ("live", "kept", "failed", "left")
                and (c.get("delete") or {}).get("service") == "obs" and (c.get("delete") or {}).get("path") == path
                for c in (run or {}).get("created", []))
-    if made or any(r.get("name") == bucket and r.get("tenant") == alias for r in load_kept(p, project)):
+    if made or any(r.get("name") == bucket and tenantname.same(r.get("tenant"), alias)
+                   for r in load_kept(p, project)):
         return None
     return "new"
 
@@ -2185,7 +2187,8 @@ def _clear(svc, req: dict, uid: int, caller) -> dict:
         raise _refused(CLEAR_ID_LINE)
     named = req.get("run")
     with svc.lab.lock:
-        run = next((r for r in load_runs(p) if r.get("project") == project and r.get("tenant") == alias
+        run = next((r for r in load_runs(p) if r.get("project") == project
+                    and tenantname.same(r.get("tenant"), alias)
                     and (r["id"] == named if named is not None else r.get("state") == "open")), None)
         if run is None:
             shown = named if isinstance(named, str) and RUN_RE.match(named) else "that run"
@@ -2342,7 +2345,8 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "kept": [kept]}
         if run is None:
             named = req.get("run")
-            run = next((r for r in load_runs(p) if r.get("project") == project and r.get("tenant") == alias
+            run = next((r for r in load_runs(p) if r.get("project") == project
+                        and tenantname.same(r.get("tenant"), alias)
                         and r.get("state") == "ended" and (any(c.get("state") in ("failed", "unrecorded", "left")
                                                                  for c in leftovers(r)) or unproven(r))
                         and (named in (None, r["id"]))), None)

@@ -17,6 +17,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from awb import tenantname
+
 OLD_AFTER = 2 * 3600
 KEPT_DAYS = 7
 """Days a kept create of a run (task LK) shows in `awb owner status` after it was kept."""
@@ -70,7 +72,7 @@ def load_runs(p) -> list[dict]:
 
 
 def open_run(p, project: str, tenant: str) -> dict | None:
-    return next((r for r in load_runs(p) if r.get("project") == project and r.get("tenant") == tenant
+    return next((r for r in load_runs(p) if r.get("project") == project and tenantname.same(r.get("tenant"), tenant)
                  and r.get("state") == "open"), None)
 
 

@@ -165,6 +165,12 @@ the run is refused before anything is deleted. A kept bucket leaves the run's re
 project (tenant, region, kind, name, run, date); it keeps the run's tags. `awb lab run status` and `awb owner status`
 show the list, and `awb lab kept drop NAME` deletes a kept bucket later with the same delete and proof as a run end.
 
+A Windows server made with `key_name` in a run has an Administrator password only the key pair opens. `awb lab winpass
+SERVER --key FILE` hands the private key to the key service, which reads the encrypted password from ECS, opens it with
+`openssl` and writes it to the owner's password store under `awb/lab/<project>/<server-id>/administrator`; the session
+sees the entry, never the value, and the owner reads it with `pass show`. Only a server a run of the project made is
+taken, and a server with the tenant key in its user data is refused.
+
 A run that backs a customer answer stays until the owner has checked the answer (mail or deliverable) and says so
 (his rule of 2026-12-02). `awb lab run answer deliverables/FILE` links the open run to the answer; a file under
 `deliverables/` or `reviews/` of the project that cites the run id links it too (the key service reads both at the

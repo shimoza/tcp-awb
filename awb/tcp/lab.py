@@ -2073,6 +2073,12 @@ def main(argv: list[str] | None = None) -> int:
         from awb import labclient
 
         return labclient.kept_main(argv[1:])
+    if argv[:1] == ["winpass"]:
+        # the Administrator password of a Windows server of a run into the owner's password store, never printed
+        # (ask 2026-12-04-tcp-qg4v-2, awb/tcp/labwinpass.py)
+        from awb import labclient
+
+        return labclient.winpass_main(argv[1:])
     if argv[:1] == ["migrate-veeam"]:
         # a Veeam backup to a customer tenant in write mode (tcp-bytg 2026-11-30-9, awb/tcp/migrateveeam.py)
         from awb.tcp import migrateveeam

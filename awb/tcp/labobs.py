@@ -102,7 +102,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 from xml.sax.saxutils import escape
 
-from awb import labruns
+from awb import labruns, tenantname
 
 SETTING = "lab_obs_max_gb"
 DEFAULT_MAX_GB = 200
@@ -1871,7 +1871,8 @@ def end_tenant_jobs(svc, alias: str, why: str) -> list[str]:
     """Stop every job on the tenant `alias` and mark it aborted with `why` (TW: the owner switched the customer
     tenant back to read-only). The multipart upload of a put stays for the run end in write mode. Returns the ids."""
     p = svc.paths_fn()
-    mine = {j["id"] for j in load_jobs(p) if j.get("tenant") == alias and j.get("state") in ACTIVE + RESUMABLE}
+    mine = {j["id"] for j in load_jobs(p)
+            if tenantname.same(j.get("tenant"), alias) and j.get("state") in ACTIVE + RESUMABLE}
     svc.obs_jobs.stop_all(why, "aborted", only=mine)
     with svc.obs_jobs.lock:
         for j in load_jobs(p):

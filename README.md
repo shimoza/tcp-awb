@@ -162,6 +162,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 | `awb pricebook build estimate.txt --lang de` | a price workbook (.xlsx) from a specification, priced live; `awb pricebook diff OLD NEW` compares versions | [architect guide](docs/architect-guide.md) |
 | `awb lab run ecs-boot-ssh --project CODE --tenant NAME` | a live check on a test tenant: raise, check, evidence, always torn down | [tenants](docs/tenants.md) |
 | `awb lab migrate-veeam plan\|check\|run` | one VM from a Veeam backup into a customer tenant: the steps, the read-only check of the isolated network, the whole run that keeps the target | [tenants](docs/tenants.md), [first run](docs/migrate-veeam-first-run.md) |
+| `awb lab winpass SERVER --key FILE` | the Administrator password of a Windows server of a lab run into the owner's password store, never printed; the answer is the entry | [tenants](docs/tenants.md) |
 | `awb tenant kit ALIAS BUCKET` | owner side: the kit bucket of a customer tenant, reached with `awb lab obs put\|get --kit` without a run | [tenants](docs/tenants.md) |
 | `awb review init`, `claims`, `l0`, `pass` | the review of a deliverable before it leaves | [architect guide](docs/architect-guide.md) |
 | `awb side start NAME --brief FILE` | side work (a report, research) in a headless session of its own; `awb side open NAME` prints how the owner talks to an ended one himself | [architect guide](docs/architect-guide.md) |

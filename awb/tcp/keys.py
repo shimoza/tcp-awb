@@ -527,7 +527,7 @@ BARE_REASONS = _refusal_lines.BARE_REASONS
 """The one-word answers of the call socket (rate, refused, busy, failed, unknown operation) and the line a session
 reads in their place. The answer keeps the word alone, because clients and tests compare it; the lab client and
 `awb cloud call` print the line (awb/labclient.py holds the table, it is core code)."""
-LAB_OPS = ("lab_call", "lab_run", "lab_obs")
+LAB_OPS = ("lab_call", "lab_run", "lab_obs", "lab_winpass")
 _HTTP_ERROR_RE = re.compile(r"HTTP [1-5][0-9]{2}(?=[;:,) ]|\Z)")
 
 
@@ -1520,6 +1520,15 @@ class Service:
             except KeysError as err:
                 return {"ok": False, "error": str(err)}
             except labadmin.LabAdminError as err:
+                return {"ok": False, "error": str(err)}
+        if op == "lab_winpass":
+            # the Administrator password of a Windows server of the project's run into the owner's password store,
+            # never into an answer (ask 2026-12-04-tcp-qg4v-2, awb/tcp/labwinpass.py)
+            from awb.tcp import labadmin, labwinpass
+
+            try:
+                return labwinpass.serve(self, req, uid, caller)
+            except (Refused, KeysError, labadmin.LabAdminError) as err:
                 return {"ok": False, "error": str(err)}
         if op == "lab_obs":
             # LO: a large object to or from OBS in an open lab run, a job of this service (awb/tcp/labobs.py)

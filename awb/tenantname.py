@@ -78,3 +78,26 @@ def stored(alias):
     (C-05); every other alias stays as it is. Never for a name a user types: that goes through `canonical`."""
     m = _OLD_RE.match(alias) if isinstance(alias, str) else None
     return "tcp-" + m.group(1) if m else alias
+
+
+def names(alias) -> set[str]:
+    """Both names of a tenant alias (tcp-10491 and test-10491), the alias alone for any other shape, {} for no
+    string."""
+    if not isinstance(alias, str) or not alias:
+        return set()
+    other = twin(alias)
+    return {alias, other} if other else {alias}
+
+
+def same(a, b) -> bool:
+    """True when two aliases name one tenant: equal, or one is the old name of the other (tcp-10491, test-10491)."""
+    return isinstance(a, str) and bool(a) and a in names(b)
+
+
+def mentioned(text, alias) -> bool:
+    """True when `text` names the tenant `alias` by either name as a whole word (tcp-10491 in `on tcp-10491`, never
+    inside tcp-104910); case does not matter."""
+    if not isinstance(text, str):
+        return False
+    low = text.lower()
+    return any(re.search(r"(?<![a-z0-9-])%s(?![a-z0-9-])" % re.escape(n.lower()), low) for n in names(alias))

@@ -96,7 +96,7 @@ def _parsers() -> list[tuple[str, str, argparse.ArgumentParser]]:
         extras = {"kb": [[], ["recheck-run"], ["recheck-watch"], ["pattern"]],
                   "lab": [[], ["run", "start"], ["run", "keep"], ["run", "end"], ["run", "status"], ["run", "clear"],
                           ["kept", "drop"], ["obs", "put"], ["obs", "get"], ["obs", "status"], ["obs", "abort"],
-                          ["obs", "link"], ["obs", "fetch"], ["obs", "hosts"], ["migrate-veeam"],
+                          ["obs", "link"], ["obs", "fetch"], ["obs", "hosts"], ["winpass"], ["migrate-veeam"],
                           ["logs", "mask"]],
                   "calc": [[], ["list"]],
                   "clean": [[]] + [[c] for c in CLEAN_SUBCOMMANDS],
