@@ -64,7 +64,7 @@ STRONG_RULES = frozenset((
     "lone first name", "login or handle", "first name in a host name or account of a code host", "login of a person",
     "names over two lines", "spaced letters", "Firma word or Russian legal form", "legal form",
     "legal form after lower-case words", "company label", "lone line before a company or role line",
-    "syslog line", "inventory or users list",
+    "syslog line", "inventory or users list", "name in lower case", "company in lower case",
 ))
 """Rules (in words, awb.wipe.RULE_LABELS) that read a name from a title, a salutation, a sign-off, a header, a legal
 form or a login: a value they found is never learned by itself, it waits for the review."""

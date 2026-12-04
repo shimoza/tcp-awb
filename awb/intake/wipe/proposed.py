@@ -9,15 +9,19 @@ import re
 from collections import Counter
 
 from awb import codes, patterns
-from awb.intake.wipe.basic import (_ABBREVIATIONS, _COMPANY_RE, _FORM_ALT, _FUNCTION_WORDS, _MAIL_RE, _PERSON_LOCAL_RE,
+from awb import words as _word_lists
+from awb.dewords import SURNAMES as _SURNAMES
+from awb.intake.wipe.basic import (_ABBREVIATIONS, _ADJECTIVE_ENDINGS, _COMPANY_RE, _FORM_ALT, _FUNCTION_WORDS,
+                                   _LOWER_SKIP, _MAIL_RE, _PERSON_LOCAL_RE,
                                    _SPACED_RE, _STOP_SINGLES, _TOKEN_RE, _WORD_RE, _company_candidates,
                                    _initial_candidates, _inverted_candidates, _label_candidates, _particle_candidates,
                                    _run_candidates, _spaced_candidates, _title_candidates)
-from awb.intake.wipe.lexicon import _ORG_WORDS
+from awb.intake.wipe.lexicon import _GERMAN_ADJ, _GERMAN_KNOWN, _ORG_WORDS, _VENDOR_WORDS
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_FUNCTION,
                                      _LEGAL_WORDS, _MONTHS_DAYS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _ROLE_WORDS,
                                      _SECTION_WORDS, _SOURCE_PLATFORM_WORDS, _STANDARD_WORDS, _TITLE_WORDS, _UNIT_WORDS,
-                                     _common_word, _compound_known, _dictionary_word, _generic_word, _known_word, _lettered_list, _letters,
+                                     _common_word, _compound_known, _dictionary_word, _generic_word, _known_word,
+                                     _lettered_list, _letters, _plain_value,
                                      _org_word, _person_known, _role_shape, _speech_shaped)
 from awb.matcher import GLUE_AFFIXES, Span
 
@@ -953,6 +957,8 @@ def _lower_company_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
             continue
         if all(_known_word(w[2]) for w in words):
             continue
+        if _plain_value(text[words[0][0]:words[-1][1]]):
+            continue   # lantern gmbh: a plain word before the form, the company rule of lower case takes it whole
         out.append((words[0][0], words[-1][1], "unknown"))
     return out
 
@@ -1496,6 +1502,260 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
     return out
 
 
+# --------------------------------------------------------------------------- names in lower case (ask 2026-12-04-tcp-qg4v-1)
+
+_LOWER_COMMON = frozenset(_word_lists.load_plain(_word_lists.COMMON_FILE))
+_LOWER_TECH = frozenset(t.casefold() for t in _word_lists.load_plain(_word_lists.TECH_FILE, fold=False))
+"""The plain English words and the technical terms with the first names in them (rules/common-words.txt,
+rules/tech-terms.txt): a lower-case word on them is a word, even when a person carries it as a name (hugo, nova)."""
+_LOWER_NAME_WORDS = frozenset("""wolf rob till iris kai mason carol dirk ruth charlie victor oscar mike malte matt nick
+horst jasmin marina nadir will may can art bill mark max frank grace rosa ernst august jan june april""".split())
+"""First names of rules/first-names.txt that a lower-case text writes as an ordinary word (the wolf, till, malte, matt,
+nick a name, iris the dataset) or as a letter of the spelling alphabet (charlie, victor, oscar, mike): never a name
+alone in lower case; a surname right after one still makes the pair a name (frank mölkert)."""
+_LOWER_SURNAME_WORDS = frozenset("""bauer koch fischer richter keller kaiser könig jäger vogel engel horn busch winter
+sommer stein hahn hirsch herzog graf wolf fuchs bach sauer schuster schreiber metzger maurer gärtner fleischer kellner
+brenner krämer kramer becker weber schneider braun klein lang lange jung kurz stark roth schwarz weiß weiss groß gross
+fink frank franke ernst peters thomas martin otto paul simon ludwig walter werner arnold lorenz friedrich heinrich
+dietrich albrecht kraus krause vetter marx kunz busse pohl haas hess hesse sander wendt kolb hauser""".split())
+"""Common German surnames of awb.dewords.SURNAMES that are also a German noun, adjective or first name (der koch, im
+winter, klein): in lower case only after a first name or a title."""
+_LOWER_TITLES = frozenset(("herr", "herrn", "frau", "mr", "mrs", "ms", "dr", "prof", "kollege", "kollegin"))
+_DEVICE_WORDS = frozenset(("pc", "laptop", "notebook", "nb", "desktop", "macbook", "mac", "rechner", "workstation",
+                           "ws", "client", "handy", "phone", "iphone", "tablet", "dev", "vm", "srv", "server", "box",
+                           "lab", "test", "build", "jump", "wsl", "win", "linux", "home"))
+"""The other part of a personal machine name (svenjapc, srv-svenja, zdravimir-laptop)."""
+_PERSONAL_DEVICES = frozenset(("pc", "laptop", "notebook", "nb", "desktop", "macbook", "rechner", "workstation",
+                               "handy", "phone", "iphone", "tablet"))
+"""The device words next to which a word no list knows is the owner of the machine (zdravimir-laptop)."""
+_LOWER_TOKEN_RE = re.compile(r"(?<![\w@/\\.%$&=#:-])(?P<v>[a-zäöüß][a-zäöüß'’]*(?:-[a-zäöüß0-9]+)*[a-z0-9äöüß]*)"
+                             r"(?![\w@/\\(=-]|\.[\w])")
+_GLUED_RE = re.compile(r"(?<![\w@/\\.-])(?P<v>[a-z][a-z0-9]{4,}(?:-[a-z0-9]+)*)(?![\w@/\\(=-]|\.[\w])")
+_LOWER_COMPANY_WORDS = frozenset(("consulting", "consultants", "systems", "systeme", "solutions", "software",
+                                  "logistik", "logistics", "technologies", "technology", "group", "gruppe", "holding",
+                                  "partners", "bank", "versicherung", "industries", "engineering", "networks",
+                                  "telecom", "telekom", "telco", "mobile", "mobil", "mobilfunk", "wireless",
+                                  "communications", "kommunikation", "media", "medien", "energie", "energy",
+                                  "spedition", "immobilien", "verlag", "werke", "labs", "agentur", "agency",
+                                  "systemhaus", "stadtwerke", "netz", "netze", "informatik", "beratung"))
+"""Words that end a company name (oxtrel telecom, plozmar consulting): after a word no list knows, a company even in
+lower case."""
+_LOWER_FIRMA_RE = re.compile(r"(?<![\w-])(?:firma|fa\.|company|unternehmen|arbeitgeber)[ \t]+(?P<v>[a-zäöüß][\w'’-]{2,})"
+                             r"(?![\w-])")
+_LOWER_FORM_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][\w'’-]{2,})[ \t]+(?:gmbh|ltd|inc|llc|ohg|gbr|plc|mbh)\.?(?![\w-])")
+
+
+def _lower_word(word: str) -> bool:
+    """A lower-case word that is a word of some list (known, plain English, German, technical, vendor, standard):
+    never a name alone in lower case. A first name of the list counts as a word only when it is one of
+    `_LOWER_NAME_WORDS` or on a word list besides the first names."""
+    low = word.casefold().strip(".,;:!?()[]\"'’")
+    if not low or low in _LOWER_NAME_WORDS:
+        return True
+    if low in _LOWER_COMMON or low in _LOWER_TECH or low in _VENDOR_WORDS or low in _SOURCE_PLATFORM_WORDS \
+            or low in _STANDARD_WORDS or low in _GERMAN_KNOWN or low in _CORPUS:
+        return True
+    if low in _FIRST_NAMES:
+        return False
+    return _known_word(low) or _dictionary_word(low) or low in _PRONOUNS or low in _GENERIC_COMPANY_WORDS
+
+
+def _lower_first(word: str) -> bool:
+    """A first name of the list that is no word in lower case (markus, svenja): a person alone."""
+    low = word.casefold()
+    return low in _FIRST_NAMES and low.isalpha() and len(low) >= 3 and not _lower_word(low)
+
+
+def _lower_surname(word: str) -> bool:
+    """A common German surname that is no word (müller, schmidt, zimmermann): a person alone."""
+    low = word.casefold()
+    return low in _SURNAMES and low not in _LOWER_SURNAME_WORDS and not _lower_word(low)
+
+
+_SPOKEN_VERBS = frozenset("""macht machte kommt kam geht ging gibt gab sieht sah nimmt nahm baut baute braucht brauchte
+schaut schaute findet fand arbeitet läuft lief bringt brachte zeigt zeigte steht stand heißt hieß bleibt blieb sitzt saß
+ruft rief schickt schickte meldet meldete kennt kannte hilft half spricht sprach erzählt erzählte fragt fragte
+antwortet antwortete erklärt erklärte plant plante testet testete prüft prüfte checkt checkte schreibt schrieb liest
+las denkt dachte glaubt glaubte hört hörte holt holte legt legte setzt setzte stellt stellte sucht suchte versucht
+versuchte übernimmt übernahm kümmert kümmerte klärt klärte bestellt bestellte entscheidet entschied sagt sagte meint
+meinte weiß wusste muss musste darf durfte mag mochte möchte hätte wäre würde könnte sollte wollte tut tat redet
+redete telefoniert telefonierte schaltet schaltete""".split())
+"""Finite German verbs a transcript puts right after a first name (svenja macht, markus kam): no surname."""
+_VERB_SHAPE_RE = re.compile(r"ge[a-zäöüß]{2,}(?:t|en)|[a-zäöüß]{3,}ier(?:t|te|ten|en)")
+
+
+def _verb_shaped(word: str) -> bool:
+    """A German verb form by its shape or the list: a participle (gesagt, gegangen), a verb in -ieren (installiert)
+    or a finite verb of `_SPOKEN_VERBS`."""
+    low = word.casefold()
+    return low in _SPOKEN_VERBS or bool(_VERB_SHAPE_RE.fullmatch(low))
+
+
+def _lower_unknown(word: str) -> bool:
+    """A lower-case word of three letters or more that no list knows (vrelkam, zrbl): a surname after a first name."""
+    low = word.casefold()
+    return (low.isalpha() and _letters(low) >= 3 and not _lower_word(low) and not _verb_shaped(low)
+            and low not in _SYSTEM_USERS
+            and low not in _FUNCTION_WORDS and low not in _GERMAN_FUNCTION and low not in _STOP_SINGLES)
+
+
+def _lower_tokens(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The lower-case words of a text that stand as words (not a piece of a path, an address, a file name or code),
+    with what lies between two of them: only a blank joins a pair."""
+    return [(m.start("v"), m.end("v"), m.group("v")) for m in _LOWER_TOKEN_RE.finditer(text)
+            if not blocked.hit(m.start("v"), m.end("v"))]
+
+
+def _lower_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A person a speech recognition writes in lower case (ask 2026-12-04-tcp-qg4v-1): a first name of the list that
+    is no word (markus, svenja, also with a genitive s: svenjas laptop), a common surname that is no word (müller,
+    schmidt), a first name with the surname after it (markus vrelkam, frank mölkert: a word no list knows or a common
+    surname), a word after a title in lower case (herr zrbl, frau müller) and a word no list knows before a verb only
+    a person does (zrbl sagt). A word of a list stays: the wolf, till, iris, charlie of the spelling alphabet, der
+    koch, im winter."""
+    out: list[tuple[int, int, str]] = []
+    toks = _lower_tokens(text, blocked)
+    i = 0
+    while i < len(toks):
+        a, b, w = toks[i]
+        low = w.casefold()
+        if "-" in low or not low.isalpha():
+            i += 1
+            continue
+
+        def joined(j: int) -> bool:
+            return j < len(toks) and re.fullmatch(r"[ \t]+", text[toks[j - 1][1]:toks[j][0]]) is not None
+
+        if low in _LOWER_TITLES and joined(i + 1):
+            _, nb, nw = toks[i + 1]
+            nl = nw.casefold()
+            if nl.isalpha() and (nl in _FIRST_NAMES or nl in _SURNAMES or _lower_unknown(nl)) \
+                    and nl not in _FUNCTION_WORDS and nl not in _GERMAN_FUNCTION:
+                start, end, nxt = toks[i + 1][0], nb, i + 2
+                if nl in _FIRST_NAMES and joined(i + 2) and (_lower_unknown(toks[i + 2][2])
+                                                             or toks[i + 2][2].casefold() in _SURNAMES):
+                    end, nxt = toks[i + 2][1], i + 3   # frau anna zrbl
+                out.append((start, end, "person"))
+                i = nxt
+                continue
+        first = low in _FIRST_NAMES and len(low) >= 3 and low not in _FUNCTION_WORDS and low not in _GERMAN_FUNCTION \
+            and low not in _STOP_SINGLES
+        if first:
+            j = i + 1
+            while joined(j) and toks[j][2].casefold() in _FIRST_NAMES and _lower_first(toks[j][2]):
+                j += 1   # anna maria vrelkam
+            tail = None
+            if joined(j):
+                nl = toks[j][2].casefold()
+                surname = nl in _SURNAMES and (nl not in _LOWER_SURNAME_WORDS or _lower_first(low) or j > i + 1)
+                if nl.isalpha() and (_lower_unknown(nl) or surname) and nl not in _FIRST_NAMES:
+                    tail = j   # matt schwarz, will braun: a word before a word is no name
+            if tail is not None:
+                out.append((a, toks[tail][1], "person"))
+                i = tail + 1
+                continue
+            if _lower_first(low) or j > i + 1:
+                out.append((a, toks[j - 1][1], "person"))
+                i = j
+                continue
+        if low.endswith("s") and _lower_first(low[:-1]) and not _lower_word(low):
+            out.append((a, b - 1, "person"))   # svenjas laptop: the name without its genitive s
+        elif low.endswith(("'s", "’s")) and _lower_first(low[:-2]):
+            out.append((a, b - 2, "person"))
+        elif _lower_surname(low):
+            out.append((a, b, "person"))
+        i += 1
+    for m in _LOWER_SPOKEN_RE.finditer(text):
+        w = m.group("v")
+        if not blocked.hit(m.start("v"), m.end("v")) and _lower_unknown(w) and len(w) >= 4:
+            out.append((m.start("v"), m.end("v"), "person"))
+    for m in _GLUED_RE.finditer(text):
+        if blocked.hit(m.start("v"), m.end("v")):
+            continue
+        out.extend(_glued_name_pieces(m.group("v"), m.start("v")))
+    return out
+
+
+_LOWER_SPOKEN_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][^\W\d_]{3,})[ \t]+(?:%s)(?![\w-])" % _PERSON_VERBS)
+
+
+def _glued_name_pieces(token: str, pos: int) -> list[tuple[int, int, str]]:
+    """A first name glued to a machine word or a number (svenjapc, pcsvenja, svenja01, laptopsvenja) and a word no
+    list knows next to a personal device word in a host name (zdravimir-laptop): the name piece as a person. The
+    token itself is never a word of a list."""
+    out: list[tuple[int, int, str]] = []
+    if _lower_word(token):
+        return out
+    ppos = pos
+    for part in token.split("-"):
+        pl = part.casefold()
+        if not _lower_word(pl):
+            for x in range(len(pl)):
+                for y in range(len(pl), x + 2, -1):
+                    name, pre, post = pl[x:y], pl[:x], pl[y:]
+                    if not (pre or post) or name not in _FIRST_NAMES or name in _SYSTEM_USERS:
+                        continue
+                    if pre and pre not in _DEVICE_WORDS or post and not (post in _DEVICE_WORDS or (
+                            post.isdigit() and len(post) <= 3)):
+                        continue
+                    if _lower_word(name) and not (pre or post in _DEVICE_WORDS):
+                        continue   # max01 is a value, maxpc a machine
+                    out.append((ppos + x, ppos + y, "person"))
+                    break
+                else:
+                    continue
+                break
+        ppos += len(part) + 1
+    parts = token.split("-")
+    if len(parts) == 2 and any(p in _PERSONAL_DEVICES for p in parts):
+        other = parts[1] if parts[0] in _PERSONAL_DEVICES else parts[0]
+        start = pos if other is parts[0] else pos + len(parts[0]) + 1
+        if other.isalpha() and len(other) >= 4 and _lower_unknown(other) and other not in _FIRST_NAMES:
+            out.append((start, start + len(other), "person"))
+    return out
+
+
+_LOWER_BRAND_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][\w'’]{2,})[ \t]+(?P<w>[a-zäöü]+)"
+                             r"(?:[ \t]+(?P<f>gmbh|ag|kg|se|ltd|inc|llc|ohg|gbr|plc|mbh)\.?)?(?![\w-])")
+
+
+def _german_adjective(low: str) -> bool:
+    """A German adjective with its ending (kleine, eigenen, großer): its stem is an adjective or a German word."""
+    for ending in sorted(_ADJECTIVE_ENDINGS, key=len, reverse=True):
+        stem = low[:-len(ending)]
+        if low.endswith(ending) and len(stem) >= 3 and (stem in _GERMAN_ADJ or stem in _GERMAN_KNOWN
+                                                        or low in _GERMAN_KNOWN):
+            return True
+    return False
+
+
+def _lower_company_word_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A company a speech recognition writes in lower case (ask 2026-12-04-tcp-qg4v-1): a word no list knows before
+    a company word (oxtrel telecom, plozmar consulting), a word after firma or company (firma oxtrel) and a word right
+    before a legal form even when a list knows it (a brand named like a font or a product: arial gmbh). A function
+    word, a pronoun, an adjective and a generic company word before the form stay (eine gmbh, die neue gmbh)."""
+    out: list[tuple[int, int, str]] = []
+    for m in _LOWER_BRAND_RE.finditer(text):
+        if m.group("w") not in _LOWER_COMPANY_WORDS or blocked.hit(m.start("v"), m.end("w")):
+            continue
+        brand = m.group("v")
+        if _lower_unknown(brand) and brand.casefold() not in _FIRST_NAMES:
+            out.append((m.start("v"), m.end("f") if m.group("f") else m.end("w"), "company"))
+    for m in _LOWER_FIRMA_RE.finditer(text):
+        w = m.group("v")
+        if not blocked.hit(m.start("v"), m.end("v")) and _lower_unknown(w):
+            out.append((m.start("v"), m.end("v"), "company"))
+    for m in _LOWER_FORM_RE.finditer(text):
+        w = m.group("v")
+        low = w.casefold()
+        if (blocked.hit(m.start(), m.end()) or low in _FUNCTION_WORDS or low in _GERMAN_FUNCTION or low in _PRONOUNS
+                or low in _STOP_SINGLES or low in _LOWER_SKIP or low in _GENERIC_COMPANY_WORDS or low in _LEGAL_WORDS
+                or low in _FIRST_NAMES or low in _GERMAN_ADJ or _german_adjective(low) or _letters(low) < 3):
+            continue
+        out.append((m.start("v"), m.end(), "company"))
+    return out
+
+
 _HOST_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
 _HOSTISH_RE = re.compile(r"(?:(?<=://)|(?<=@)|(?<![\w.@/:-]))(?P<host>" + _HOST_LABEL + r"(?:\." + _HOST_LABEL
                          + r")*)(?![\w-])(?:(?P<sep>[/:])~?(?P<owner>[A-Za-z0-9][\w.-]*))?")
@@ -1716,6 +1976,7 @@ PROPOSED_RULES = (
     _firma_candidates,
     _wrap(_company_candidates, "company"),
     _lower_company_candidates,
+    _lower_company_word_candidates,
     _wrap(_label_candidates, "company"),
     _label_value_candidates,
     _table_candidates,
@@ -1751,19 +2012,24 @@ PROPOSED_RULES = (
     _login_candidates,
     _login_shape_candidates,
     _host_name_candidates,
+    _lower_name_candidates,
 )
 
 
 
 
-def _plausible(text: str, a: int, b: int, cls: str) -> bool:
+_LOWER_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates"))
+"""The rules of names in lower case: their company needs no capital."""
+
+
+def _plausible(text: str, a: int, b: int, cls: str, rule: str = "") -> bool:
     """Proposed: a candidate carries a letter; a company label value carries a capitalised word; a "Last, First"
     pair is no person when both halves are known words or one is an acronym."""
     value = text[a:b]
     if not any(c.isalpha() for c in value):
         return False
     words = [w for _, _, w in _value_words(text, a, b)]
-    if cls == "company" and not any(w[:1].isupper() for w in words):
+    if cls == "company" and not any(w[:1].isupper() for w in words) and rule not in _LOWER_RULES:
         return False
     if cls == "person" and "," in value and len(words) == 2:
         if _person_known(words[0]) or _generic_word(words[0]) or words[0].casefold() in _GREETING_WORDS \
@@ -1771,7 +2037,7 @@ def _plausible(text: str, a: int, b: int, cls: str) -> bool:
             return False
         if any(w.isupper() and len(w) <= 5 for w in words) and not any(w.casefold() in _FIRST_NAMES for w in words):
             return False
-    if cls == "company" and len(words) >= 2 and sum(
+    if cls == "company" and len(words) >= 2 and rule not in _LOWER_RULES and sum(
             1 for w in words if not w[:1].isupper() and w.casefold() not in _COMPANY_JOINERS) >= 1:
         return False   # "Wir wollen eine Landing Zone bis": a sentence after a label is no company
     if cls == "company" and words and words[-1].casefold().strip(".") in _AMBIGUOUS_LEGAL \
