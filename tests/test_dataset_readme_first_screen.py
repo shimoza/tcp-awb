@@ -54,9 +54,14 @@ def test_the_first_40_lines_hold_the_three_ways_what_this_proves_the_licence_and
     text = _readme(built)
     head = "\n".join(text.splitlines()[:40])
     assert dataset.public_statements_missing(text) == []
-    ways = [head.index(x) for x in ("1. Attach facts.md", "2. One click", "3. %s" % " ".join(("Claude", "Code")))]
-    assert ways == sorted(ways) and dataset.ONE_LINER in head and dataset.MCPB_LATEST_URL in head
+    # server 1.3 (the owner's yes of 2026-12-04): the three ways are the install lines of the MCP server; "attach
+    # facts.md" moved below the numbers, under its own heading
+    ways = [head.index(x) for x in ("- %s, one click" % " ".join(("Claude", "Desktop")),
+                                    "- %s:" % " ".join(("Claude", "Code")), "- Any other MCP client")]
+    assert ways == sorted(ways) and dataset.MCPB_LATEST_URL in head
     assert dataset.CLAUDE_CODE_ADD in head
+    assert "Attach facts.md" not in head[:head.index("## " + dataset.PROVES_HEADING)]
+    assert text.index("## " + dataset.NO_CLIENT_HEADING) < text.index("Attach facts.md") and dataset.ONE_LINER in text
     assert "## " + dataset.PROVES_HEADING in head and ways[-1] < head.index("## " + dataset.PROVES_HEADING)
     proves = head[head.index("## " + dataset.PROVES_HEADING):]
     for command in (dataset.JQ_FACTS, dataset.JQ_LIVE, dataset.JQ_SERVICES, dataset.GH_RELEASES):

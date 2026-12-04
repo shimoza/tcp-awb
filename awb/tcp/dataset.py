@@ -119,6 +119,19 @@ OLD_AFTER_DAYS = 90
 LICENCE = "CC BY 4.0"
 MCPB_LICENCE = "CC-BY-4.0"                           # the SPDX id the manifest asks for
 GITHUB_REPO = "shimoza/tcp-facts"
+PRODUCT = "TCP Facts MCP server"                     # the name of the first screen; the dataset stays NAME
+REPO_DESCRIPTION = ("MCP server with checked facts about T Cloud Public (TCP) for Claude and any MCP client. "
+                    "Unofficial. CC BY 4.0.")       # the description of the public repository and of the package
+PACKAGE = "tcp-facts-mcp"                            # the package and its command, for uvx and pipx
+PACKAGE_MODULE = "tcp_facts"
+PYPROJECT_FILE = "pyproject.toml"
+GIT_URL = "git+https://github.com/%s" % GITHUB_REPO
+UVX = "uvx --from %s %s" % (GIT_URL, PACKAGE)
+PIPX = "pipx run --spec %s %s" % (GIT_URL, PACKAGE)
+ISSUE_FORM = ".github/ISSUE_TEMPLATE/wrong-fact.yml"
+REPORT_URL = "https://github.com/%s/issues/new?template=wrong-fact.yml" % GITHUB_REPO
+STALE_DAYS = 21                                      # the server warns from this age on (STALE_DAYS of MCP_FILE)
+ENV_LIVE, ENV_CHECK_UPDATE = "TCP_FACTS_LIVE", "TCP_FACTS_CHECK_UPDATE"     # the switches of the bundle settings
 WORKBENCH_URL = "https://github.com/shimoza/tcp-awb"
 # The owner's wish of 2026-11-20: the README names the harness that builds the dataset, in this one line only.
 # The facts themselves still name no part of the tooling (_TOOL_LEFT_RE).
@@ -171,11 +184,13 @@ _SD_SOURCE_RE = re.compile(r"\bservice description\b", re.I)
 
 MCPB_SPEC = "0.3"                                    # manifest_version of the MCP Bundle specification
 MCPB_TOOLS = (("tcp_facts_search", "The checked facts ranked by word overlap, filtered by tag or grade"),
+              ("tcp_fact_get", "One fact by its id with its source and its citation line"),
               ("tcp_service_check", "Offered or not, from the service description"),
               ("tcp_price_find", "Live price rows of eu-de or eu-nl from the public price API (only with --live)"),
               ("tcp_calculate", "Exact decimal arithmetic with hours as the unit"))
 MCPB_ICON = "icon.png"                               # the icon field of the manifest names it
-MCPB_SKIP = ("MANIFEST.json", "HOW-TO.pdf", kbreview.STABLE_MCPB)   # MANIFEST.json would clash with manifest.json on a case-blind disk
+MCPB_SKIP = ("MANIFEST.json", "HOW-TO.pdf", kbreview.STABLE_MCPB,   # MANIFEST.json would clash with manifest.json on a case-blind disk
+             "pyproject.toml", "wrong-fact.yml")                   # of the repository, no use inside the bundle
 
 
 class DatasetError(Exception):
@@ -276,28 +291,51 @@ WARNING = [
 MCP_HEADING = "MCP clients"
 MCPB_LATEST_URL = "https://github.com/%s/releases/latest/download/%s" % (GITHUB_REPO, kbreview.STABLE_MCPB)
 MCP_PATH = "/path/to/tcp-facts/" + MCP_FILE
+UVX_ARGS = '["--from", "%s", "%s"]' % (GIT_URL, PACKAGE)
 MCP_CLIENTS = [
     ("h2", MCP_HEADING),
     ("p", "%s is a read-only MCP server over the files beside it: one Python file, standard library only, Python "
-          "3.10 or newer, JSON-RPC 2.0 over stdio. It has four tools: tcp_facts_search (facts by words, tag or "
-          "grade), tcp_service_check (offered or not, from services.md), tcp_price_find (live price rows of eu-de or "
+          "3.10 or newer, JSON-RPC 2.0 over stdio. It has five tools: tcp_facts_search (facts by words, tag or "
+          "grade, each with a ready citation line), tcp_fact_get (one fact by its id with its source), "
+          "tcp_service_check (offered or not, from services.md), tcp_price_find (live price rows of eu-de or "
           "eu-nl, only with --live) and tcp_calculate (exact arithmetic in hours, a month is 720 h). It reads no "
-          "file outside its folder, opens no connection without --live and writes nothing." % MCP_FILE),
+          "file outside its folder, opens no connection without --live or --check-update and writes nothing."
+          % MCP_FILE),
     ("p", "Claude Desktop, one click: download %s (a release asset of the newest release, the same bytes as its "
           "release asset tcp-facts-<date>.mcpb) and open it (double click, or drag it into Settings, Extensions). Claude Desktop "
-          "shows the extension and its four tools; press Install. The file carries the server and the data of that "
-          "build. It needs Python 3.10 or newer on the machine." % MCPB_LATEST_URL),
-    ("p", "Any other client: unpack the zip of the latest release or clone github.com/%s, then add the server by "
-          "hand. Replace /path/to/tcp-facts with that folder, the one that holds facts.jsonl and %s."
-          % (GITHUB_REPO, MCP_FILE)),
+          "shows the extension and its five tools; press Install. The file carries the server and the data of that "
+          "build. It needs Python 3.10 or newer on the machine. The settings of the extension have two switches, "
+          "\"Live prices\" and \"Check for a newer dataset\". Both are off until you turn them on."
+          % MCPB_LATEST_URL),
+    ("p", "With uv on the machine no download by hand is needed: uvx takes the server and its data from this "
+          "repository. Claude Code:"),
+    ("code:bash", "claude mcp add tcp-facts -- %s" % UVX),
     ("p", "Claude Desktop by hand, in claude_desktop_config.json:"),
-    ("code:json", '{"mcpServers": {"tcp-facts": {"command": "python3", "args": ["%s"]}}}' % MCP_PATH),
-    ("p", "Claude Code:"),
-    ("code:bash", "claude mcp add tcp-facts -- python3 %s" % MCP_PATH),
+    ("code:json", '{"mcpServers": {"tcp-facts": {"command": "uvx", "args": %s}}}' % UVX_ARGS),
     ("p", "VS Code (and GitHub Copilot in it), in .vscode/mcp.json:"),
+    ("code:json", '{"servers": {"tcp-facts": {"type": "stdio", "command": "uvx", "args": %s}}}' % UVX_ARGS),
+    ("p", "With pipx the command is `%s`. uvx and pipx fetch the repository from GitHub themselves when they "
+          "start the server (uvx took the newest release at each start when this was tried with uv 0.13); the "
+          "server they start opens no connection. To stay on one release, put its date after the address, such as "
+          "%s@<date>." % (PIPX, GIT_URL)),
+    ("p", "No uv or no internet from the tool: unpack the zip of the latest release or clone github.com/%s and "
+          "name the file. Replace /path/to/tcp-facts with that folder, the one that holds facts.jsonl and %s. The "
+          "command is then python3 with one argument, here for Claude Code, for claude_desktop_config.json and "
+          "for .vscode/mcp.json:" % (GITHUB_REPO, MCP_FILE)),
+    ("code:bash", "claude mcp add tcp-facts -- python3 %s" % MCP_PATH),
+    ("code:json", '{"mcpServers": {"tcp-facts": {"command": "python3", "args": ["%s"]}}}' % MCP_PATH),
     ("code:json", '{"servers": {"tcp-facts": {"type": "stdio", "command": "python3", "args": ["%s"]}}}' % MCP_PATH),
     ("p", "Add \"--live\" to the arguments for prices: they come live from the public price API (no credentials) and are "
-          "not part of the dataset; without it tcp_price_find says so. Claude "
+          "not part of the dataset; without it tcp_price_find says so. Every price row carries its fetch time and "
+          "the address of the price API. Add \"--check-update\" and the server asks GitHub once per start for the "
+          "date of the newest release and says so when this dataset is older; it never downloads anything. Both "
+          "calls use the proxy of the usual environment variables (HTTPS_PROXY, NO_PROXY). Without the two "
+          "switches the server opens no connection at all."),
+    ("p", "Every answer carries the date of the dataset and its age in days. From %d days on it carries a warning. "
+          "Every fact comes with a citation line such as (KB-XXXX, V3 live, checked <date>, %s <date>). A fact "
+          "that looks wrong: open [Report a wrong fact](%s) and name its id. One person reads the reports and no "
+          "response time is promised." % (STALE_DAYS, NAME, REPORT_URL)),
+    ("p", "Claude "
           "Desktop opens its file under Settings, Developer, Edit Config and loads a change only after a full quit "
           "and start. Give the path in full, never relative to a folder. On Windows the command is python or py. In the JSON "
           "every backslash of a path is written twice. The rules of \"%s\" apply here too: the client "
@@ -314,24 +352,53 @@ WHAT_FOR_WHOM = ("Checked facts about T Cloud Public (TCP) for the architects an
 BADGE_COLOURS = {"unofficial": "c64a3d", "facts": "2f6fd1", "before": "e0b43a", "licence": "3f9d5a", "mcp": "8a63b8"}
 
 
-def readme_header(day: str, best_before: str, n_facts: int) -> list[tuple[str, str]]:
-    """The top of the README: a centred title and subtitle, the disclaimer, the one-click line with the stable link of
-    the bundle and a row of badges (shields.io, no logo)."""
+CHECK_HEADING = "Check a download"
+
+
+def sums_line(signed: bool) -> str:
+    """Where a reader finds the sha256 of a download: what the release really carries, with and without signing."""
+    if signed:
+        return ("The sha256 of each release asset is in %s, signed (\"%s\" below); the sha256 of each file of the "
+                "zip is in MANIFEST.json, a release asset." % (SUMS_FILE, CHECK_HEADING))
+    return ("The sha256 of the zip, HOW-TO.pdf and MANIFEST.json, three release assets, is in the notes of each "
+            "release; the sha256 of each file of the zip is in MANIFEST.json.")
+
+
+def readme_header(day: str, best_before: str, n_facts: int, signed: bool = False) -> list[tuple[str, str]]:
+    """The top of the README (server 1.3, the owner's yes of 2026-12-04): the title, one paragraph with the numbers
+    of this build, the disclaimer, three install lines, the security lines and a row of badges (shields.io, no
+    logo)."""
     def badge(alt: str, label: str, value: str, key: str, href: str = "") -> str:
         img = '<img alt="%s" src="https://img.shields.io/badge/%s-%s-%s">' % (
             alt, label, value.replace("-", "--").replace(" ", "_"), BADGE_COLOURS[key])
         return '  <a href="%s">%s</a>' % (href, img) if href else "  " + img
+    anchor = "#" + MCP_HEADING.lower().replace(" ", "-")
     row = "\n".join([badge("Unofficial", "Status", "Unofficial", "unofficial"),
                      badge("Facts: %d" % n_facts, "Facts", str(n_facts), "facts"),
                      badge("Best before: %s" % best_before, "Best_before", best_before, "before"),
                      badge("License: CC BY 4.0", "License", "CC BY 4.0", "licence"),
-                     badge("MCP server", "MCP", "server", "mcp", "#" + MCP_HEADING.lower().replace(" ", "-"))])
-    return [("p", '<h1 align="center">%s</h1>' % NAME),
-            ("p", '<p align="center"><b>%s, dataset of %s</b><br>%s</p>' % (WHAT_FOR_WHOM, day, WORKBENCH_LINE)),
+                     badge("MCP server", "MCP", "server", "mcp", anchor)])
+    return [("p", '<h1 align="center">%s</h1>' % PRODUCT),
+            ("p", "Ask your own assistant about T Cloud Public (TCP) and get answers from %d checked facts, each "
+                  "with its source, its check date and a validation level. It runs on your machine, reads only its "
+                  "own files, needs no key and opens no network connection unless you switch on live prices or the "
+                  "update check. Works with Claude Desktop, Claude Code, VS Code and any other MCP client. Dataset "
+                  "of %s, a new one about every week." % (n_facts, day)),
             ("p", DISCLAIMER),
-            ("p", '<p align="center">Claude Desktop, one click: <a href="%s">%s</a> (needs Python 3.10 or newer)</p>'
-                  % (MCPB_LATEST_URL, kbreview.STABLE_MCPB)),
-            ("p", '<p align="center">\n%s\n</p>' % row)]
+            ("p", "- Claude Desktop, one click: download the release asset [%s](%s) and open it (needs Python 3.10 "
+                  "or newer).\n"
+                  "- Claude Code: `%s`\n"
+                  "- Any other MCP client: the command `uvx` with the same arguments in its MCP configuration, "
+                  "[the JSON is below](%s). No uv or no internet from the tool: the zip of the release and "
+                  "`python3 %s`."
+                  % (kbreview.STABLE_MCPB, MCPB_LATEST_URL, CLAUDE_CODE_ADD, anchor, MCP_FILE)),
+            ("p", "For the security check of a work machine:\n"
+                  "- Read-only. The server reads the files of its own folder and writes no file.\n"
+                  "- No key, no account, no telemetry.\n"
+                  "- No network connection without `--live` (prices from the public price API) or `--check-update` "
+                  "(one question to GitHub per start, no download).\n"
+                  "- One readable Python file, standard library only. %s" % sums_line(signed)),
+            ("p", '<p align="center">\n%s\n</p>\n<p align="center">%s</p>' % (row, WORKBENCH_LINE))]
 
 
 LICENCE_LINE = "The full licence text is in LICENSE at github.com/%s." % GITHUB_REPO
@@ -371,7 +438,6 @@ def level_blocks(records: list[dict]) -> list[tuple[str, str]]:
             ("table", "\n".join(rows))]
 
 
-USE_HEADING = "Use"
 PROVES_HEADING = "What this proves"
 JQ_FACTS = "jq -s 'map(select(.id)) | length' facts.jsonl"
 JQ_LIVE = "jq -s 'map(select(.grade == \"live\")) | length' facts.jsonl"
@@ -386,7 +452,8 @@ COUNTED_LICENCE_DATA = "head -n 1 LICENSE: the licence of the facts"
 COUNTED_LICENCE_CODE = "grep SPDX-License-Identifier tcp_facts_mcp.py: the licence of the code"
 STATS_FILE = "STATS.json"
 GH_RELEASES = "gh release list --repo %s --limit 1000 --json tagName --jq length" % GITHUB_REPO
-CLAUDE_CODE_ADD = 'claude mcp add tcp-facts -- python3 "$PWD/%s"' % MCP_FILE
+CLAUDE_CODE_ADD = "claude mcp add tcp-facts -- %s" % UVX
+NO_CLIENT_HEADING = "No MCP client?"
 
 
 def weekly_count(records: list[dict]) -> int:
@@ -438,10 +505,10 @@ def stats_text(st: dict) -> str:
 
 def first_screen(day: str, records: list[dict], st: dict, revision: str,
                  releases: list[str] | None) -> list[tuple[str, str]]:
-    """The README below its header (B-110): the three ways to use it, "What this proves" with the command that checks
-    each number, one example fact, the freshness line, the release date and the licence line. The numbers are the
-    values of `st` (`stats`), the ones STATS.json holds. `releases` are the release dates up to this one, None when
-    the build has no clone to count them in."""
+    """The README below its header (B-110, server 1.3): "What this proves" with the command that checks each number,
+    one example fact, the freshness line, the release date and the licence line, then "No MCP client?" with the way
+    to attach facts.md. The numbers are the values of `st` (`stats`), the ones STATS.json holds. `releases` are the
+    release dates up to this one, None when the build has no clone to count them in."""
     due = st["facts_recheck_due"]["value"]
     if releases:
         released = "- **%d weekly releases** since %s, this one of %s: `%s`" % (len(releases), releases[0], day,
@@ -450,12 +517,6 @@ def first_screen(day: str, records: list[dict], st: dict, revision: str,
         released = "- **weekly releases**, every Monday: `%s`" % GH_RELEASES
     ex = example_fact(records)
     return [
-        ("h2", USE_HEADING),
-        ("p", "1. Attach facts.md to any assistant (ChatGPT, Claude, Gemini, Copilot or a local model) and type "
-              "`%s`.\n"
-              "2. One click in Claude Desktop: download [%s](%s), a release asset, and open it.\n"
-              "3. Claude Code, in a clone of this repository: `%s`."
-              % (ONE_LINER, kbreview.STABLE_MCPB, MCPB_LATEST_URL, CLAUDE_CODE_ADD)),
         ("h2", PROVES_HEADING),
         ("p", "- **%d facts**, each with its source and check date: `%s`\n"
               "- **%d facts tested live** on a TCP tenant, the others from the service description or the vendor "
@@ -471,6 +532,10 @@ def first_screen(day: str, records: list[dict], st: dict, revision: str,
               % (due, st["facts"]["value"], JQ_DUE, cadence(records))),
         ("p", "Released %s. %s Every number above is in %s with the command that counts it."
               % (st["released"]["value"], CODE_LICENCE_LINE, STATS_FILE)),
+        ("h2", NO_CLIENT_HEADING),
+        ("p", "Attach facts.md to any assistant (ChatGPT, Claude, Gemini, Copilot or a local model) and type `%s`. "
+              "The file carries its own rules in its first lines. For one topic only, take its file from topics/."
+              % ONE_LINER),
     ]
 
 
@@ -661,10 +726,13 @@ def _how_to_blocks(day: str, best_before: str, n_facts: int, grades: dict, n_ser
         ("p", "facts.md: all facts, grouped by topic. facts.jsonl: the same facts with source, tags, class, expiry "
               "and the evidence of negatives, for RAG and tools. topics/<topic>.md: one file per topic. "
               "services.md: the %d services orderable per the service description of %s. %s: a read-only MCP server over these files for Claude, VS Code or any MCP client; its first "
-              "lines say how to add it. %s: the %s licence of that server. Release assets, in the zip and on every "
+              "lines say how to add it. %s: the %s licence of that server. %s: lets uvx and pipx install the server "
+              "with facts.jsonl and services.md from the repository as the command %s. Release assets, in the zip "
+              "and on every "
               "release: MANIFEST.json (counts, dates and the sha256 of every file), HOW-TO.pdf (this how-to) and %s "
               "(the one-click file for Claude Desktop)."
-              % (n_services, revision, MCP_FILE, CODE_LICENCE_FILE, CODE_LICENCE, kbreview.STABLE_MCPB)),
+              % (n_services, revision, MCP_FILE, CODE_LICENCE_FILE, CODE_LICENCE, PYPROJECT_FILE, PACKAGE,
+                 kbreview.STABLE_MCPB)),
         *check,
         ("h2", "Dates and licence"),
         ("p", "Built %s. Best before %s, %d days on: after that date take a fresh copy. %sPrices are not part of the "
@@ -1206,7 +1274,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
     st = stats(day, records, grades, len(svc), len(plain_service_facts(records, orderable)), revision)
     (root / STATS_FILE).write_text(stats_text(st), encoding="utf-8")
     (root / "README.md").write_text(blocks_to_markdown(
-        readme_header(day, best_before, len(records))
+        readme_header(day, best_before, len(records), signed=sign_settings() is not None)
         + first_screen(day, records, st, revision, release_dates(p, day))
         + [("p", "Build of %s. A later build of the same day replaces this one under the same name; the manifest "
                  "carries the build time." % built_at)]
@@ -1214,12 +1282,16 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
         encoding="utf-8")
 
     (root / MCP_FILE).write_bytes(_read_input(MCP_TEMPLATE))
+    _prove_server_settings(root / MCP_FILE)
+    (root / PYPROJECT_FILE).write_text(pyproject_text(day), encoding="utf-8")
+    (root / ISSUE_FORM).parent.mkdir(parents=True)
+    (root / ISSUE_FORM).write_text(issue_form_text(), encoding="utf-8")
     licence = _read_input(CODE_LICENCE_TEXT)
     if not licence.lstrip().startswith(b"Apache License") or b"Version 2.0" not in licence[:200]:
         raise DatasetError("the licence text of the code is not the Apache License 2.0; the folder was removed")
     (root / CODE_LICENCE_FILE).write_bytes(licence)
     for path in sorted(root.rglob("*")):
-        if path.is_file() and path.suffix in (".md", ".jsonl", ".csv", ".py"):
+        if path.is_file() and path.suffix in (".md", ".jsonl", ".csv", ".py", ".toml", ".yml"):
             text = path.read_text(encoding="utf-8")
             if _LEFT_RE.search(text):
                 raise DatasetError("a tenant alias was left in %s; the folder was removed" % path.name)
@@ -1266,24 +1338,131 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
     return built
 
 
+def day_version(day: str) -> str:
+    """2026-10-08 as 2026.10.8: semver and the Python version scheme allow no leading zero."""
+    return ".".join(str(int(x)) for x in day.split("-"))
+
+
+def pyproject_text(day: str) -> str:
+    """pyproject.toml of the dataset folder (server 1.3): `uvx --from git+https://github.com/<repo> tcp-facts-mcp`
+    and pipx install the server from the repository. The folder itself is the package, so the installed file finds
+    facts.jsonl and services.md beside it as the file in a clone does. No dependency; the single file stays
+    runnable as it is."""
+    return "\n".join([
+        "# %s: lets uvx and pipx install %s with its data from this repository." % (PRODUCT, MCP_FILE),
+        "#   %s" % UVX,
+        "# The file runs without it too: python3 %s" % MCP_FILE,
+        "[build-system]",
+        'requires = ["setuptools>=61"]',
+        'build-backend = "setuptools.build_meta"',
+        "",
+        "[project]",
+        'name = "%s"' % PACKAGE,
+        'version = "%s"' % day_version(day),
+        "description = %s" % json.dumps(REPO_DESCRIPTION),
+        'requires-python = ">=3.10"',
+        "dependencies = []",
+        'keywords = ["mcp", "t-cloud-public", "facts"]',
+        "",
+        "[project.urls]",
+        'Homepage = "https://github.com/%s"' % GITHUB_REPO,
+        'Issues = "https://github.com/%s/issues"' % GITHUB_REPO,
+        "",
+        "[project.scripts]",
+        '%s = "%s.%s:main"' % (PACKAGE, PACKAGE_MODULE, MCP_FILE[:-3]),
+        "",
+        "[tool.setuptools]",
+        'packages = ["%s"]' % PACKAGE_MODULE,
+        "include-package-data = false",
+        "",
+        "[tool.setuptools.package-dir]",
+        '%s = "."' % PACKAGE_MODULE,
+        "",
+        "[tool.setuptools.package-data]",
+        '%s = ["facts.jsonl", "services.md"]' % PACKAGE_MODULE,
+        ""])
+
+
+def issue_form_text() -> str:
+    """The issue form "Report a wrong fact" of the public repository (server 1.3): it asks for the fact id. Every
+    answer of the server that cites a fact links it."""
+    return "\n".join([
+        "name: Report a wrong fact",
+        "description: A fact of %s is wrong, out of date or unclear." % NAME,
+        'title: "Wrong fact "',
+        "body:",
+        "  - type: markdown",
+        "    attributes:",
+        "      value: |",
+        "        %s is unofficial. One person reads these reports and no response time is promised." % NAME,
+        "        This page is public: no customer data, no names, no documents and no prices from an offer.",
+        "  - type: input",
+        "    id: fact_id",
+        "    attributes:",
+        "      label: Fact id",
+        "      description: The id in the citation, such as KB-232P.",
+        "      placeholder: KB-232P",
+        "    validations:",
+        "      required: true",
+        "  - type: input",
+        "    id: dataset_date",
+        "    attributes:",
+        "      label: Dataset date",
+        '      description: The date at the end of the citation, such as "%s 2026-12-02".' % NAME,
+        "  - type: textarea",
+        "    id: what_is_wrong",
+        "    attributes:",
+        "      label: What is wrong",
+        "      description: What the fact says and what you saw instead.",
+        "    validations:",
+        "      required: true",
+        "  - type: input",
+        "    id: public_source",
+        "    attributes:",
+        "      label: Public source",
+        "      description: A public page or a public document that shows it. Nothing internal.",
+        ""])
+
+
+def _prove_server_settings(server: Path) -> None:
+    """What the README, the bundle and the issue form say about the server holds in the file the build carries: the
+    two switches of the environment, the age of the warning and the address of the issue form."""
+    text = server.read_text(encoding="utf-8")
+    for needed in ('"%s", "%s"' % (ENV_LIVE, ENV_CHECK_UPDATE), "STALE_DAYS = %d " % STALE_DAYS,
+                   '"/issues/new?template=%s"' % ISSUE_FORM.rsplit("/", 1)[1], '"https://github.com/%s"' % GITHUB_REPO):
+        if needed not in text:
+            raise DatasetError("%s does not carry a setting the build names; the folder was removed" % MCP_FILE)
+
+
 def mcpb_manifest(day: str, best_before: str, facts: int) -> dict:
     """manifest.json of the MCP Bundle: the server file at the root and the data files beside it, so the server
-    finds its dataset folder where it lies."""
-    version = ".".join(str(int(x)) for x in day.split("-"))          # semver allows no leading zero
-    entry = {"command": "python3", "args": ["${__dirname}/" + MCP_FILE]}
+    finds its dataset folder where it lies. The two settings of the user (live prices, the update check) reach the
+    server as environment variables, off by default."""
+    version = day_version(day)
+    env = {ENV_LIVE: "${user_config.live_prices}", ENV_CHECK_UPDATE: "${user_config.check_update}"}
+    entry = {"command": "python3", "args": ["${__dirname}/" + MCP_FILE], "env": env}
     return {"manifest_version": MCPB_SPEC, "name": SLUG, "display_name": NAME, "version": version,
             "description": "%d checked facts about T Cloud Public as a read-only MCP server. Best before %s."
                            % (facts, best_before),
-            "long_description": "Four read-only tools over the dataset %s of %s: facts, offered or not, live prices "
-                                "(only with --live) and exact arithmetic. No network without --live, nothing "
-                                "written."
+            "long_description": "Five read-only tools over the dataset %s of %s: facts, one fact by its id, offered "
+                                "or not, live prices and exact arithmetic. Unofficial. No network unless you "
+                                "switch on live prices or the update check in the settings, nothing written."
                                 % (NAME, day),
             "author": {"name": NAME}, "repository": {"type": "git", "url": "https://github.com/%s.git" % GITHUB_REPO},
             "homepage": "https://github.com/%s" % GITHUB_REPO, "license": MCPB_LICENCE,
             "icon": MCPB_ICON,
             "server": {"type": "python", "entry_point": MCP_FILE,
                        "mcp_config": {**entry, "platform_overrides": {"win32": {"command": "python",
-                                                                                 "args": entry["args"]}}}},
+                                                                                 "args": entry["args"],
+                                                                                 "env": env}}}},
+            "user_config": {
+                "live_prices": {"type": "boolean", "title": "Live prices", "default": False, "required": False,
+                                "description": "Ask the public price API for prices (no key needed). Off: prices "
+                                               "are not served and no connection is opened for them."},
+                "check_update": {"type": "boolean", "title": "Check for a newer dataset", "default": False,
+                                 "required": False,
+                                 "description": "Once per start ask GitHub for the date of the newest release and "
+                                                "say so when this one is older. Never downloads."}},
             "tools": [{"name": n, "description": d} for n, d in MCPB_TOOLS],
             "keywords": ["t-cloud-public", "facts"],
             "compatibility": {"platforms": ["darwin", "win32", "linux"], "runtimes": {"python": ">=3.10"}}}
@@ -1341,7 +1520,8 @@ def put(c: obs.Client, folder: Path, *, replace: bool = False) -> list[str]:
 
 # into the root, README.md over the one there; LICENSE is the repository's own, the put never touches it
 GITHUB_FILES = ("README.md", "facts.md", "facts.jsonl", "services.md", STATS_FILE, "topics", MCP_FILE,
-                CODE_LICENCE_FILE)
+                CODE_LICENCE_FILE, PYPROJECT_FILE)
+GITHUB_DEEP = (ISSUE_FORM,)                 # below the root, copied file by file: the rest of .github is the repository's own
 STALE_PRICES = "prices"                     # a folder of an older release; the put removes it from the repository
 GITHUB_ASSETS = ("HOW-TO.pdf", "MANIFEST.json")                                    # with the zip, on the release
 PERSON_ENV = "AWB_DATASET_AUTHOR"           # the old settings: gone, but a value still set is searched for
@@ -1379,7 +1559,7 @@ def check_text(sign: dict[str, str]) -> str:
 def check_blocks(sign: dict[str, str] | None) -> list[tuple[str, str]]:
     if not sign:
         return []
-    return [("h2", "Check a download"),
+    return [("h2", CHECK_HEADING),
             ("p", "The release holds %s with the sha256 of every asset and %s.sig, its signature. Download both "
                   "next to the assets and run:" % (SUMS_FILE, SUMS_FILE)),
             ("code", check_text(sign))]
@@ -1668,6 +1848,8 @@ def github_put(p: config.Paths, folder: Path, *, replace: bool = False, clone: P
     missing = public_statements_missing((folder / "README.md").read_text(encoding="utf-8"))
     if missing:
         raise DatasetError("the README of %s lacks the statement %s; nothing was published" % (day, " and ".join(missing)))
+    if not all((folder / n).is_file() for n in GITHUB_DEEP):
+        raise DatasetError("the folder of %s has no %s; run awb dataset build --force" % (day, " or ".join(GITHUB_DEEP)))
     clone = clone or clone_dir(p)
     if not (clone / ".git").is_dir():
         clone.parent.mkdir(parents=True, exist_ok=True)
@@ -1699,6 +1881,12 @@ def github_put(p: config.Paths, folder: Path, *, replace: bool = False, clone: P
             copy_plain_tree(folder / name, dst)
         else:
             shutil.copy2(folder / name, dst)
+    for name in GITHUB_DEEP:
+        dst = clone / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.is_symlink() or dst.is_file():
+            dst.unlink()                                       # never written through a link of the repository
+        shutil.copy2(folder / name, dst)
     public = sorted(x for x in clone.rglob("*") if x.is_file() and ".git" not in x.relative_to(clone).parts)
     public += [folder / n for n in ("PROMPT.md", "MANIFEST.json")]    # inside the zip and the release
     problems = scan_people(public, person_values(), p.register)
@@ -1706,7 +1894,7 @@ def github_put(p: config.Paths, folder: Path, *, replace: bool = False, clone: P
         _run(_git(clone, "checkout", "--", "."), cwd=clone, check=False)
         _run(_git(clone, "clean", "-fdq"), cwd=clone, check=False)
         raise DatasetError("refused, nothing was published: " + "; ".join(problems))
-    _run(_git(clone, "add", "-A", "--", *GITHUB_FILES), cwd=clone)
+    _run(_git(clone, "add", "-A", "--", *GITHUB_FILES, *GITHUB_DEEP), cwd=clone)
     if _run(_git(clone, "diff", "--cached", "--quiet"), cwd=clone, check=False).returncode:
         _run(_git(clone, "commit", "-q", "-m", "%s %s%s" % (
             NAME, day, "; removed prices/ (the dataset holds no price list)" if stale else "")), cwd=clone)
@@ -1743,7 +1931,10 @@ def github_put(p: config.Paths, folder: Path, *, replace: bool = False, clone: P
           *map(str, signed), "--repo",
           GITHUB_REPO, "--verify-tag", "--title", "%s %s" % (NAME, day), "--notes", release_notes(manifest, sums, new, sign)],
          cwd=clone)
+    described = _run(["gh", "repo", "edit", GITHUB_REPO, "--description", REPO_DESCRIPTION], cwd=clone, check=False)
     return ["github.com/%s commit and tag %s" % (GITHUB_REPO, day),
+            "description of github.com/%s %s" % (GITHUB_REPO, "set" if described.returncode == 0 else
+                                                 "not set (gh repo edit failed); the release is out"),
             "%s, the same bytes as %s, for %s" % (stable.name, mpath.name, MCPB_LATEST_URL),
             "github.com/%s/releases/tag/%s with %s" % (GITHUB_REPO, day, ", ".join([zpath.name, *GITHUB_ASSETS, mpath.name, *(x.name for x in signed)]))]
 
