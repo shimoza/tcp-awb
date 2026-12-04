@@ -32,7 +32,7 @@ awb build stop               # the runner ends after the current task
 awb build stop C-321         # a queued check never starts; a running one ends, its suite unit stopped
 awb build wait C-321 B-012   # blocks until the first ends (--all: each), one line each; exit 0 when each passed
 awb build nudge              # a mail with your next commands for a task asked, red or held for 15 minutes
-awb build quick              # before the full run: import rules, gate selftest, the test files of the changed modules
+awb build quick              # before the full run: import rules, test list, repository rules, gate selftest, the test files of the changed modules
 awb build check pr-12        # a branch from outside: the gate and the suite as awb-build, nothing merged
 awb build check pr-12 --allow-protected   # the same, a change of seal/, plugin/hooks/, rules/ ... let through
 awb pr take 12               # gh says it is yours; fetch, rebase onto main, the check, merge --no-ff, push, close

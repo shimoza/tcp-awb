@@ -51,6 +51,66 @@ class UnixConnection(http.client.HTTPConnection):
         self.sock.connect(self.socket_path)
 
 
+LINGER_SECONDS = 1.0
+LINGER_BYTES = 1 << 20
+LINGER_THREADS = threading.BoundedSemaphore(32)
+"""The refused connections that may wait for their peer at once; one more is closed at once, as before."""
+
+
+def linger(sock, seconds=LINGER_SECONDS, cap=LINGER_BYTES):
+    """End our side of a connection and throw away what the peer still sends until it closes, for at most `seconds`
+    and `cap` bytes; the caller closes. A plain close while the peer still writes its request (a refusal sent before
+    the body was read, a peer of another uid) breaks the peer's send (EPIPE) or resets the connection, and the
+    answer is lost with it. Nothing read here is parsed or kept. The twin of awb.handover.end_conn: this file
+    imports nothing of the application."""
+    try:
+        sock.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+    deadline = time.monotonic() + seconds
+    try:
+        while cap > 0:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            sock.settimeout(left)
+            chunk = sock.recv(min(cap, 65536))
+            if not chunk:
+                break
+            cap -= len(chunk)
+    except OSError:
+        pass
+
+
+def refuse(request):
+    """A connection refused before a byte of it is read (verify_request, in the accept loop): the wait of `linger`
+    runs in a thread of its own on a copy of the socket, so the loop accepts the next connection at once. The
+    server closes its own copy as before; the connection ends when the thread is done."""
+    if not LINGER_THREADS.acquire(blocking=False):
+        return
+    try:
+        copy = request.dup()
+    except OSError:
+        LINGER_THREADS.release()
+        return
+
+    def run():
+        try:
+            linger(copy)
+        finally:
+            try:
+                copy.close()
+            except OSError:
+                pass
+            LINGER_THREADS.release()
+
+    try:
+        threading.Thread(target=run, daemon=True, name='awb-linger').start()
+    except RuntimeError:
+        copy.close()
+        LINGER_THREADS.release()
+
+
 LOGIN_RE = re.compile(r'[a-z][a-z0-9._-]{1,31}')
 NOT_A_LOGIN = '(not a login name)'
 SERIES = 5                  # failures of one login within SERIES_WINDOW start a wait
@@ -972,6 +1032,14 @@ class Gateway(BaseHTTPRequestHandler):
         # one deadline for the request line, the headers and the body together, not a wait per read (K17)
         self.rfile = DeadlineReader(self.connection, UNAUTHENTICATED_TIMEOUT)
 
+    def finish(self):
+        # every answer ends the connection, some before the body of the request was read (405, 403, 413, 415):
+        # the peer finishes its write and reads the answer before the close
+        try:
+            super().finish()
+        finally:
+            linger(self.connection)
+
     def reply(self, status, body=b'', headers=None):
         self.close_connection = True
         self.send_response(status)
@@ -1511,7 +1579,7 @@ def owner_page(path=None):
 
 class TCPServer(ThreadingHTTPServer):
     """A TCP listener on 127.0.0.1. With `peer` set, a connection whose local process is not of that uid is closed
-    before a byte is read, as on the front socket (finding 12 of the review of 2026-10-10); without it every local
+    before a byte of it is used (what it sends is thrown away, `refuse`), as on the front socket (finding 12 of the review of 2026-10-10); without it every local
     client is served, and none of them chooses its address key."""
     peer = None
 
@@ -1519,6 +1587,7 @@ class TCPServer(ThreadingHTTPServer):
         if self.peer is None or loopback_peer_uid(request) == self.peer:
             return True
         print('-', '-', 'main', '-', 'peer', flush=True)
+        refuse(request)
         return False
 
 
@@ -1584,7 +1653,7 @@ def unix_listener(path, mode=0o660):
 
 class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     """An HTTP server on a listening Unix socket. With `peer` set, a connection from any other uid is closed before
-    a byte is read (D-FRONT: only cloudflared's own user reaches the gateway)."""
+    a byte of it is used: what it sends is thrown away (`refuse`) (D-FRONT: only cloudflared's own user reaches the gateway)."""
     daemon_threads = True
     allow_reuse_address = False
 
@@ -1602,6 +1671,7 @@ class UnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         except OSError:
             pass
         print('-', '-', 'main', '-', 'peer', flush=True)
+        refuse(request)
         return False
 
 

@@ -144,6 +144,8 @@ CALL_TIMEOUT = 180.0
 MAX_CONNECTIONS = 16
 """Connections open at once on each socket: the call socket has its own count, so sessions that hold it full never
 lock the owner out of the admin socket (lock, status, unlock)."""
+BUSY = "refused: the key service is busy (every connection is in use): send the call again in a few seconds"
+"""The answer to a connection over MAX_CONNECTIONS, with `busy: true`; the request was not read."""
 MAX_FDS = 2
 """Descriptors a request may pass (lab_obs: the file and the run log); those of any other op are closed unread."""
 RATE_LIMIT = 240
@@ -932,7 +934,7 @@ class Service:
                 continue
             with self.lock:
                 if self._open_by[admin] >= MAX_CONNECTIONS:
-                    conn.close()
+                    self._busy(conn)
                     continue
                 self._open += 1
                 self._open_by[admin] += 1
@@ -942,6 +944,20 @@ class Service:
                 self._done(conn, admin)
                 continue
             threading.Thread(target=self._serve, args=(conn, admin, uid), daemon=True).start()
+
+    @staticmethod
+    def _busy(conn: socket.socket) -> None:
+        """Every connection of this socket is in use: the peer gets one line that says so and a clean end
+        (handover.end_later), where a plain close broke its send and left it with `no answer (BrokenPipeError)`.
+        Nothing of its request is read, so the client may send the same call again."""
+        from awb import handover
+
+        try:
+            conn.settimeout(0.2)
+            conn.sendall(json.dumps({"ok": False, "busy": True, "error": BUSY}).encode("utf-8") + b"\n")
+        except OSError:
+            pass
+        handover.end_later(conn)
 
     def _done(self, conn: socket.socket, admin: bool | None = None) -> None:
         try:
@@ -2832,7 +2848,10 @@ def request(sock: Path, obj: dict, timeout: float = CALL_TIMEOUT + 10, *, upload
         s.connect(str(sock))
         if upload is not None:
             obj = dict(obj, length=Path(upload).stat().st_size)
-        s.sendall(json.dumps(obj).encode("utf-8") + b"\n")
+        try:
+            s.sendall(json.dumps(obj).encode("utf-8") + b"\n")
+        except (BrokenPipeError, ConnectionResetError):
+            upload = None   # the service answered before it read the request (busy): its answer is waiting
         if upload is not None:
             try:
                 with open(upload, "rb") as fh:

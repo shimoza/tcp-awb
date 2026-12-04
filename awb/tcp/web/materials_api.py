@@ -26,7 +26,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
-from awb import bucket_layout, codes, config, projects, register, intake, check, extract
+from awb import bucket_layout, codes, config, handover, projects, register, intake, check, extract
 from awb.tcp import keys
 from awb.tcp.web import wipe_review
 
@@ -491,6 +491,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             up=getattr(self,'uploaded',None)
             if up is not None:Path(up).unlink(missing_ok=True)
+            # a refusal sent before the body was read: the peer finishes its write before the close
+            handover.drain(self.connection)
     def log_message(self,*a):pass
 class Server(ThreadingMixIn,HTTPServer):
     address_family=socket.AF_UNIX;daemon_threads=True

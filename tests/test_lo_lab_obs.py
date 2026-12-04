@@ -1347,3 +1347,94 @@ def test_lo_review_write_permission_is_rechecked_after_head(local_obs, monkeypat
     monkeypatch.setattr(labobs, "_start", lambda *args: pytest.fail("a read-only tenant started a download"))
     answer = lab_obs(w, "get", run, w.folder / "download")
     assert not answer["ok"] and not labobs.load_jobs(w.svc.paths_fn())
+
+
+# --------------------------------------------------------------------------- a full call socket (build run C-465)
+
+
+def _hold(w, n):
+    """n connections that stay open on the call socket, once the service counts them."""
+    import socket
+
+    held = []
+    for _ in range(n):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(str(w.svc.call_path))
+        held.append(s)
+    end = time.monotonic() + 5
+    while w.svc._open_by[False] < n and time.monotonic() < end:
+        time.sleep(0.01)
+    assert w.svc._open_by[False] == n
+    return held
+
+
+def test_lo_a_full_call_socket_answers_busy_to_a_late_writer_and_the_client_tries_again(world, monkeypatch, capsys):
+    """The service closed a connection over its count without a word: the client's send broke (`no answer from the
+    key service (BrokenPipeError)`, build run C-465). It answers one line with busy now and lets the peer finish
+    its write; the lab client sends the call again after a short wait and gets through once a place is free."""
+    import socket
+
+    w = world
+    monkeypatch.chdir(w.folder)
+    assert labclient.run_main(["start", "--tenant", LAB]) == 0
+    monkeypatch.setattr(keys, "MAX_CONNECTIONS", 2)
+    held = _hold(w, 2)
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(5)
+        s.connect(str(w.svc.call_path))
+        time.sleep(0.3)                 # the service has answered and ended its side long before this write
+        s.sendall(b'{"op": "lab_run", "action": "list"}\n')
+        buf = b""
+        while chunk := s.recv(65536):
+            buf += chunk
+        s.close()
+        assert json.loads(buf) == {"ok": False, "busy": True, "error": keys.BUSY}
+        # the places stay taken: the client tries again, then says so in one line and leaves no empty file
+        monkeypatch.setattr(labclient, "BUSY_WAITS", (0.01, 0.01))
+        capsys.readouterr()
+        assert labclient.obs_main(["get", "obs://%s/%s" % (BUCKET, KEY), str(w.folder / "busy.vhdx")]) == 2
+        assert "the key service is busy" in capsys.readouterr().err
+        assert not (w.folder / "busy.vhdx").exists()
+        # a place comes free during the waits: the same call gets its real answer
+        monkeypatch.setattr(labclient, "BUSY_WAITS", (0.2, 0.5, 1.0))
+        threading.Timer(0.1, lambda: [h.close() for h in held]).start()
+        status, _h, _b = labclient.call("PUT", "obs", "/" + BUCKET)
+        assert status == 200
+    finally:
+        for h in held:
+            h.close()
+
+
+def test_lo_a_get_whose_request_never_reached_the_service_leaves_no_empty_file(world, monkeypatch, capsys):
+    """Build run C-465: the connection ended before the service read the request, the get said `no answer` and
+    the empty file it had made stayed in the project folder. Planted: a listener that closes at once."""
+    import socket
+
+    w = world
+    monkeypatch.chdir(w.folder)
+    assert labclient.run_main(["start", "--tenant", LAB]) == 0
+    capsys.readouterr()
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(str(w.d / "gone.sock"))
+    srv.listen(1)
+    srv.settimeout(5)
+
+    def close_at_once():
+        conn, _ = srv.accept()
+        conn.close()
+
+    t = threading.Thread(target=close_at_once, daemon=True)
+    t.start()
+    real = socket.send_fds
+
+    def late(sock, buffers, fds):
+        t.join(5)                       # connected: the peer is gone before the first byte is written
+        return real(sock, buffers, fds)
+
+    monkeypatch.setattr(socket, "send_fds", late)
+    monkeypatch.setenv(labclient.SOCKET_ENV, str(w.d / "gone.sock"))
+    assert labclient.obs_main(["get", "obs://%s/%s" % (BUCKET, KEY), str(w.folder / "gone.vhdx")]) == 2
+    assert "no answer from the key service" in capsys.readouterr().err
+    assert not (w.folder / "gone.vhdx").exists()
+    srv.close()

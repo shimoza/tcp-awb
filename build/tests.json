@@ -35720,8 +35720,127 @@
    "name": "lab winpass: the client sends the key and prints only the entry",
    "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_the_client_sends_the_key_and_prints_only_the_entry",
    "status": "passing"
+  },
+  {
+   "id": "LW-001",
+   "phase": "T",
+   "name": "late writer: end conn lets a late writer finish and read the answer and a plain close does not",
+   "run": ".venv/bin/pytest tests/test_late_writer.py::test_end_conn_lets_a_late_writer_finish_and_read_the_answer_and_a_plain_close_does_not",
+   "status": "passing"
+  },
+  {
+   "id": "LW-002",
+   "phase": "T",
+   "name": "late writer: end conn gives up on a peer that never closes and on one that sends without end",
+   "run": ".venv/bin/pytest tests/test_late_writer.py::test_end_conn_gives_up_on_a_peer_that_never_closes_and_on_one_that_sends_without_end",
+   "status": "passing"
+  },
+  {
+   "id": "LW-003",
+   "phase": "T",
+   "name": "late writer: the gateway twin does the same",
+   "run": ".venv/bin/pytest tests/test_late_writer.py::test_the_gateway_twin_does_the_same",
+   "status": "passing"
+  },
+  {
+   "id": "LW-004",
+   "phase": "T",
+   "name": "late writer: the front socket ends a late writer of another uid cleanly and the accept loop does not wait",
+   "run": ".venv/bin/pytest tests/test_late_writer.py::test_the_front_socket_ends_a_late_writer_of_another_uid_cleanly_and_the_accept_loop_does_not_wait",
+   "status": "passing"
+  },
+  {
+   "id": "LW-005",
+   "phase": "T",
+   "name": "late writer: a gateway answer sent before the body reaches a client that sends the body late",
+   "run": ".venv/bin/pytest tests/test_late_writer.py::test_a_gateway_answer_sent_before_the_body_reaches_a_client_that_sends_the_body_late",
+   "status": "passing"
+  },
+  {
+   "id": "LW-006",
+   "phase": "T",
+   "name": "late writer: the owner sockets end a late writer of another uid cleanly",
+   "run": ".venv/bin/pytest tests/test_late_writer.py::test_the_owner_sockets_end_a_late_writer_of_another_uid_cleanly",
+   "status": "passing"
+  },
+  {
+   "id": "QR-001",
+   "phase": "T",
+   "name": "build quick rules: the test list names a count that is not the length and the number to set",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_the_test_list_names_a_count_that_is_not_the_length_and_the_number_to_set",
+   "status": "passing"
+  },
+  {
+   "id": "QR-002",
+   "phase": "T",
+   "name": "build quick rules: the test list names an id that is there twice and a file that is no json",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_the_test_list_names_an_id_that_is_there_twice_and_a_file_that_is_no_json",
+   "status": "passing"
+  },
+  {
+   "id": "QR-003",
+   "phase": "T",
+   "name": "build quick rules: a new row that runs a missing test is named and a row of the base is not judged",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_a_new_row_that_runs_a_missing_test_is_named_and_a_row_of_the_base_is_not_judged",
+   "status": "passing"
+  },
+  {
+   "id": "QR-004",
+   "phase": "T",
+   "name": "build quick rules: a removed and a renamed test are lost and a new test or file is not",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_a_removed_and_a_renamed_test_are_lost_and_a_new_test_or_file_is_not",
+   "status": "passing"
+  },
+  {
+   "id": "QR-005",
+   "phase": "T",
+   "name": "build quick rules: every repository rule names a test that exists",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_every_repository_rule_names_a_test_that_exists",
+   "status": "passing"
+  },
+  {
+   "id": "QR-006",
+   "phase": "T",
+   "name": "build quick rules: quick in a whole working copy runs the test list and the rules and is red at each planted fault",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_quick_in_a_whole_working_copy_runs_the_test_list_and_the_rules_and_is_red_at_each_planted_fault",
+   "status": "passing"
+  },
+  {
+   "id": "QR-007",
+   "phase": "T",
+   "name": "build quick rules: quick names a lost test in a note and stays green",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_quick_names_a_lost_test_in_a_note_and_stays_green",
+   "status": "passing"
+  },
+  {
+   "id": "QR-008",
+   "phase": "T",
+   "name": "build quick rules: a partial tree runs neither the test list nor the rules",
+   "run": ".venv/bin/pytest tests/test_build_quick_rules.py::test_a_partial_tree_runs_neither_the_test_list_nor_the_rules",
+   "status": "passing"
+  },
+  {
+   "id": "LW-V-001",
+   "phase": "T",
+   "name": "late writer: a refused admin peer that writes late still reads the refusal",
+   "run": ".venv/bin/pytest tests/test_vault.py::test_a_refused_admin_peer_that_writes_late_still_reads_the_refusal",
+   "status": "passing"
+  },
+  {
+   "id": "LW-K-001",
+   "phase": "T",
+   "name": "late writer: lo a full call socket answers busy to a late writer and the client tries again",
+   "run": ".venv/bin/pytest tests/test_lo_lab_obs.py::test_lo_a_full_call_socket_answers_busy_to_a_late_writer_and_the_client_tries_again",
+   "status": "passing"
+  },
+  {
+   "id": "LW-K-002",
+   "phase": "T",
+   "name": "late writer: lo a get whose request never reached the service leaves no empty file",
+   "run": ".venv/bin/pytest tests/test_lo_lab_obs.py::test_lo_a_get_whose_request_never_reached_the_service_leaves_no_empty_file",
+   "status": "passing"
   }
  ],
- "total_tests": 5103,
+ "total_tests": 5120,
  "checked": "2026-11-22"
 }
