@@ -214,6 +214,67 @@ it finds one; an object over 8 MiB (an image) is not read, and what the run's ow
 printed once and the logs keep only the bucket, the key's hash and the minutes. The module doc is in
 `awb/tcp/labobs.py`.
 
+## The internal MCP server (awb mcp serve)
+
+`awb mcp serve` is a second MCP server next to the public TCP Facts server, and the two stay apart. TCP Facts is
+offline, keyless and read-only and knows nothing of a tenant. `awb-mcp` is internal and never public: it answers what
+only this host knows, so that Claude Desktop on a laptop, Claude Code and the desk can ask without a shell. The code is
+`awb/tcp/awb_mcp.py`.
+
+| tool | what it answers | the command it stands for |
+|---|---|---|
+| `awb_tenants` | every test tenant: last snapshot, counts by kind, resources without a project, the billed month so far, the state of the hourly pull | `awb tenant list` |
+| `awb_tenant_now` | what runs now, oldest first: age, the tags `awb-project` and `awb-expiry`, the flags no project, expired and idle | `awb tenant now` |
+| `awb_tenant_history` | what appeared, changed and went, per tenant or per project | `awb tenant history`, `awb tenant project` |
+| `awb_tenant_tags` | resources per project tag and the creates of the month without the tag | `awb tenant tags` (without its live quotas) |
+| `awb_project_resources` | one project on every tenant: what runs, its events, its estimate, its billed month | `awb tenant project` |
+| `awb_cost_billed` | billed cost of a month per tenant, project or resource, by day, product or resource | `awb cost billed` |
+| `awb_cost_hours` | the hourly rows of one day for a project or one resource, with a time window | `awb cost billed --hourly` |
+| `awb_cost_estimate` | the monthly estimate from the price list, as last written | `awb tenant cost` |
+| `awb_cost_compare` | billed cost of a project against the price list, product by product | new |
+| `awb_projects` | the project register: code, kind, customer code, state, goal | `awb projects list` |
+| `awb_board` | status, next step, waits and open items of every active project | `awb board show` |
+
+What it reads and what it never does. It reads the files the Workbench already keeps on the shared side: the
+snapshots and events of `awb tenant snapshot`, `cost.json` of `awb tenant cost`, the caches of the owner's hourly
+pull of the Financial Dashboard, the list of untagged creates, the project register and the STATE.md, OPEN.md and
+RESOURCES.md of each project. It opens no network connection, asks no key service, reads no password store and no
+vault, holds no key and writes no file. A number is as old as its file, and every answer says the date of the
+snapshot or the age of the cache. A month or a day without a cache is said so and never shown as 0.
+
+What an answer carries: tenant aliases, handles (`ecs-3`), project codes, customer codes, product codes, dates and
+amounts in EUR net. A billed resource is named by its handle; one the snapshots do not know gets a short label
+(`unmapped-1a2b3c4d`) with its products, and a part of a known one its suffix (`ecs-3.cbr`). The id of a resource,
+of a tenant, of a region project and of the contract never leaves: a last pass masks whatever still reads like one
+as `[id]`.
+
+`awb_cost_compare` puts each billed product of a project's resources next to the PAYG list rate the estimate used
+for the same resource and the same record code: `at_list` is that rate times the billed quantity and `difference`
+is billed minus `at_list`. What is billed and has no record in the estimate (a NAT gateway, a load balancer, a
+backup, traffic) is listed as not compared and summed apart as `billed_not_compared`.
+
+Who runs it. On the sealed host the owner user and the work user, nobody else; the build user, the ask user and root
+are refused with one line. The owner sees every project. The work user started inside a project folder is the
+session of that project: the server answers for that project alone, a question about another project is an error
+answer and the tenant tools show only what carries its tag (no tenant total, no list of resources without a
+project). The work user outside a project folder, the desk, sees every project. `--project CODE` narrows the server
+for anyone and never widens a project session. This is a rule of the server and no wall: the files stay readable by
+the group of the work user as before, and the server gives nobody a right he did not have.
+
+```bash
+claude mcp add awb -- awb mcp serve                      # Claude Code on the host, as the owner or in a project
+awb mcp tools                                            # the names of the tools
+```
+
+Claude Desktop on a laptop reaches it over the SSH alias of the host, in `claude_desktop_config.json`:
+
+```json
+{"mcpServers": {"awb": {"command": "ssh", "args": ["-T", "awb-host", "awb", "mcp", "serve"]}}}
+```
+
+The owner's name of the host goes in place of `awb-host`. Nothing listens on a port: the server lives as long as the
+SSH session of the client and speaks over its standard input and output.
+
 ## Public documentation through the key service
 
 A session cannot reach a documentation host: the egress filter of the work user lets it reach the model API, the

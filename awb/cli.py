@@ -12,7 +12,7 @@ awb bucket, awb files, awb clean, awb import, awb words, awb rules, awb wipe-lea
 awb dataset, awb english, awb ask, awb inbox, awb xchg, awb howto, awb start, awb fetch, awb paste, awb material, awb keys,
 awb migrate, awb lab, awb tenant, awb api, awb service, awb board, awb web, awb owner, awb ui, awb build, awb pr,
 awb deploy, awb doc, awb pdf, awb docx, awb winlab, awb platform-status, awb codex, awb exit, awb queue,
-awb open, awb side, awb lessons, awb dev, awb desk, awb version, awb handover, awb cost, awb solutions, awb ux, awb state, awb host.
+awb open, awb side, awb lessons, awb dev, awb desk, awb version, awb handover, awb cost, awb mcp, awb solutions, awb ux, awb state, awb host.
 
 Exit codes: 0 ok, 1 findings or a file withheld, 2 usage or error.
 
@@ -1070,6 +1070,8 @@ DELEGATED = {
     "migrate": ("tcp.migrate", "a migration to TCP in phases: inventory, mapping, estimate, plan, review"),
     "lab": ("tcp.lab", "lab recipes: a live check on a test tenant in one command (list, dry-run, run)"),
     "cost": ("tcp.billed", "billed tenant and project costs from the shared cache"),
+    "mcp": ("tcp.awb_mcp", "the internal read-only MCP server: test tenants, billed cost and projects for an "
+                           "assistant (serve, tools); never public"),
     "tenant": ("tcp.tenants", "test tenants: setup, password, add, snapshot, list, now, history, at, project"),
     "api": ("tcp.web.contract", "the contract of the web API: write docs/api/openapi.yaml, check it"),
     "service": ("tcp.services", "offered services: the latest service description and nothing else (check, list, update)"),

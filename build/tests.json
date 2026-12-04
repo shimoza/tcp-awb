@@ -35720,8 +35720,246 @@
    "name": "lab winpass: the client sends the key and prints only the entry",
    "run": ".venv/bin/pytest tests/test_lab_winpass.py::test_the_client_sends_the_key_and_prints_only_the_entry",
    "status": "passing"
+  },
+  {
+   "id": "AWBMCP-001",
+   "phase": "T",
+   "name": "awb mcp: eleven tools all declared read only with closed schemas",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_eleven_tools_all_declared_read_only_with_closed_schemas",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-002",
+   "phase": "T",
+   "name": "awb mcp: the overview counts the snapshot and names the billed month",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_overview_counts_the_snapshot_and_names_the_billed_month",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-003",
+   "phase": "T",
+   "name": "awb mcp: now lists oldest first with age tags and flags",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_now_lists_oldest_first_with_age_tags_and_flags",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-004",
+   "phase": "T",
+   "name": "awb mcp: now filters by project kind flag and no project",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_now_filters_by_project_kind_flag_and_no_project",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-005",
+   "phase": "T",
+   "name": "awb mcp: history of a project and of a tenant newest first",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_history_of_a_project_and_of_a_tenant_newest_first",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-006",
+   "phase": "T",
+   "name": "awb mcp: tags count per project and name the untagged creates",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_tags_count_per_project_and_name_the_untagged_creates",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-007",
+   "phase": "T",
+   "name": "awb mcp: one project on every tenant",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_one_project_on_every_tenant",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-008",
+   "phase": "T",
+   "name": "awb mcp: billed cost of a month by day and by product",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_billed_cost_of_a_month_by_day_and_by_product",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-009",
+   "phase": "T",
+   "name": "awb mcp: billed cost of a project and of one resource with its disks",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_billed_cost_of_a_project_and_of_one_resource_with_its_disks",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-010",
+   "phase": "T",
+   "name": "awb mcp: billed resources are named by handle or a neutral label",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_billed_resources_are_named_by_handle_or_a_neutral_label",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-011",
+   "phase": "T",
+   "name": "awb mcp: a month without a cache says so and is never zero",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_a_month_without_a_cache_says_so_and_is_never_zero",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-012",
+   "phase": "T",
+   "name": "awb mcp: billed hours of a day inside a window",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_billed_hours_of_a_day_inside_a_window",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-013",
+   "phase": "T",
+   "name": "awb mcp: the estimate as a whole and item by item",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_estimate_as_a_whole_and_item_by_item",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-014",
+   "phase": "T",
+   "name": "awb mcp: billed against the price list for a project",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_billed_against_the_price_list_for_a_project",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-015",
+   "phase": "T",
+   "name": "awb mcp: a billed product without a list rate is named and not compared",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_a_billed_product_without_a_list_rate_is_named_and_not_compared",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-016",
+   "phase": "T",
+   "name": "awb mcp: the project register with codes only",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_project_register_with_codes_only",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-017",
+   "phase": "T",
+   "name": "awb mcp: the board of every project and of one",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_board_of_every_project_and_of_one",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-018",
+   "phase": "T",
+   "name": "awb mcp: no id no contract and no key reference leaves in any answer",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_no_id_no_contract_and_no_key_reference_leaves_in_any_answer",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-019",
+   "phase": "T",
+   "name": "awb mcp: every tool answers without a write and without a connection",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_every_tool_answers_without_a_write_and_without_a_connection",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-020",
+   "phase": "T",
+   "name": "awb mcp: the server holds no code that writes or calls",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_server_holds_no_code_that_writes_or_calls",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-021",
+   "phase": "T",
+   "name": "awb mcp: a broken argument is an error answer and names no value",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_a_broken_argument_is_an_error_answer_and_names_no_value",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-022",
+   "phase": "T",
+   "name": "awb mcp: a long answer is cut and says how much it left out",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_a_long_answer_is_cut_and_says_how_much_it_left_out",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-023",
+   "phase": "T",
+   "name": "awb mcp: on a sealed host the owner and the desk see every project",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_on_a_sealed_host_the_owner_and_the_desk_see_every_project",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-024",
+   "phase": "T",
+   "name": "awb mcp: the session of a project gets its own project alone",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_session_of_a_project_gets_its_own_project_alone",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-025",
+   "phase": "T",
+   "name": "awb mcp: anyone else is refused on a sealed host",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_anyone_else_is_refused_on_a_sealed_host",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-026",
+   "phase": "T",
+   "name": "awb mcp: on a plain host the user is the owner",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_on_a_plain_host_the_user_is_the_owner",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-027",
+   "phase": "T",
+   "name": "awb mcp: a project session is refused every other project",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_a_project_session_is_refused_every_other_project",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-028",
+   "phase": "T",
+   "name": "awb mcp: a project session sees only what carries its code",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_a_project_session_sees_only_what_carries_its_code",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-029",
+   "phase": "T",
+   "name": "awb mcp: awb mcp is a command and tools prints the names",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_awb_mcp_is_a_command_and_tools_prints_the_names",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-030",
+   "phase": "T",
+   "name": "awb mcp: serve is refused for a stranger with one line and no path",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_serve_is_refused_for_a_stranger_with_one_line_and_no_path",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-031",
+   "phase": "T",
+   "name": "awb mcp: the server speaks mcp over stdio as a process",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_server_speaks_mcp_over_stdio_as_a_process",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-032",
+   "phase": "T",
+   "name": "awb mcp: the modern revision and the errors of the wire",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_modern_revision_and_the_errors_of_the_wire",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-033",
+   "phase": "T",
+   "name": "awb mcp: the readme the docs and the console name the server",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_readme_the_docs_and_the_console_name_the_server",
+   "status": "passing"
+  },
+  {
+   "id": "AWBMCP-034",
+   "phase": "T",
+   "name": "awb mcp: the name the register holds is taken as it is shown",
+   "run": ".venv/bin/pytest tests/test_awb_mcp.py::test_the_name_the_register_holds_is_taken_as_it_is_shown",
+   "status": "passing"
   }
  ],
- "total_tests": 5103,
+ "total_tests": 5137,
  "checked": "2026-11-22"
 }

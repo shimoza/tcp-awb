@@ -2475,6 +2475,15 @@ daily totals or hourly resource windows from Financial Dashboard caches
 - `--json`
 - `--hourly`: hourly rows for resources of --project
 
+### `awb mcp serve [--project PROJECT]`
+
+the server over stdio (claude mcp add awb -- awb mcp serve)
+- `--project PROJECT`: answer for this project alone; a project session is narrowed by itself
+
+### `awb mcp tools`
+
+the names of the tools, one per line
+
 ### `awb tenant password ALIAS`
 
 store and load a changed admin password; optional one login (owner side)
