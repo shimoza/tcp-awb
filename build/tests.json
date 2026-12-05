@@ -37059,62 +37059,6 @@
    "status": "passing"
   },
   {
-   "id": "STD-001",
-   "phase": "T",
-   "name": "standards data: add refuses standards data and names the site never the text",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_add_refuses_standards_data_and_names_the_site_never_the_text",
-   "status": "passing"
-  },
-  {
-   "id": "STD-002",
-   "phase": "T",
-   "name": "standards data: a tcp fact that names a standard or a certificate is added",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_a_tcp_fact_that_names_a_standard_or_a_certificate_is_added",
-   "status": "passing"
-  },
-  {
-   "id": "STD-003",
-   "phase": "T",
-   "name": "standards data: amend recheck renew and merge refuse to turn a fact into standards data",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_amend_recheck_renew_and_merge_refuse_to_turn_a_fact_into_standards_data",
-   "status": "passing"
-  },
-  {
-   "id": "STD-004",
-   "phase": "T",
-   "name": "standards data: verify finds a standards entry and passes a retired one",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_verify_finds_a_standards_entry_and_passes_a_retired_one",
-   "status": "passing"
-  },
-  {
-   "id": "STD-005",
-   "phase": "T",
-   "name": "standards data: the export leaves out a standards entry and counts it",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_export_leaves_out_a_standards_entry_and_counts_it",
-   "status": "passing"
-  },
-  {
-   "id": "STD-006",
-   "phase": "T",
-   "name": "standards data: the dataset build leaves it out and names its id",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_dataset_build_leaves_it_out_and_names_its_id",
-   "status": "passing"
-  },
-  {
-   "id": "STD-007",
-   "phase": "T",
-   "name": "standards data: the build proves the check first and fails closed without the rules",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_build_proves_the_check_first_and_fails_closed_without_the_rules",
-   "status": "passing"
-  },
-  {
-   "id": "STD-008",
-   "phase": "T",
-   "name": "standards data: the rules file holds the bodies and no site of the platform as a body",
-   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_rules_file_holds_the_bodies_and_no_site_of_the_platform_as_a_body",
-   "status": "passing"
-  },
-  {
    "id": "translate-client-1",
    "phase": "translate-client",
    "name": "translate through the client: the suite names no client so no test starts a model call",
@@ -37218,8 +37162,78 @@
    "name": "translate through the client: the prompt of a translate call gets no note and keeps the key check",
    "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_prompt_of_a_translate_call_gets_no_note_and_keeps_the_key_check",
    "status": "passing"
+  },
+  {
+   "id": "STD-001",
+   "phase": "T",
+   "name": "no BSI in the facts: add refuses a statement that names the bsi in any form",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_add_refuses_a_statement_that_names_the_bsi_in_any_form",
+   "status": "passing"
+  },
+  {
+   "id": "STD-002",
+   "phase": "T",
+   "name": "no BSI in the facts: add refuses a bsi source and names the site never the text",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_add_refuses_a_bsi_source_and_names_the_site_never_the_text",
+   "status": "passing"
+  },
+  {
+   "id": "STD-003",
+   "phase": "T",
+   "name": "no BSI in the facts: add refuses a tried text that names the bsi",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_add_refuses_a_tried_text_that_names_the_bsi",
+   "status": "passing"
+  },
+  {
+   "id": "STD-004",
+   "phase": "T",
+   "name": "no BSI in the facts: tcp advice and the other standards bodies are added",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_tcp_advice_and_the_other_standards_bodies_are_added",
+   "status": "passing"
+  },
+  {
+   "id": "STD-005",
+   "phase": "T",
+   "name": "no BSI in the facts: amend recheck renew and merge refuse to bring the bsi into a fact",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_amend_recheck_renew_and_merge_refuse_to_bring_the_bsi_into_a_fact",
+   "status": "passing"
+  },
+  {
+   "id": "STD-006",
+   "phase": "T",
+   "name": "no BSI in the facts: verify finds an entry that names the bsi and passes a retired one",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_verify_finds_an_entry_that_names_the_bsi_and_passes_a_retired_one",
+   "status": "passing"
+  },
+  {
+   "id": "STD-007",
+   "phase": "T",
+   "name": "no BSI in the facts: the export leaves out an entry that names the bsi and counts it",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_the_export_leaves_out_an_entry_that_names_the_bsi_and_counts_it",
+   "status": "passing"
+  },
+  {
+   "id": "STD-008",
+   "phase": "T",
+   "name": "no BSI in the facts: the dataset build leaves it out and names its id",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_the_dataset_build_leaves_it_out_and_names_its_id",
+   "status": "passing"
+  },
+  {
+   "id": "STD-009",
+   "phase": "T",
+   "name": "no BSI in the facts: the build proves the check first and fails closed without the rules",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_the_build_proves_the_check_first_and_fails_closed_without_the_rules",
+   "status": "passing"
+  },
+  {
+   "id": "STD-010",
+   "phase": "T",
+   "name": "no BSI in the facts: the rules file holds the bsi only",
+   "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_the_rules_file_holds_the_bsi_only",
+   "status": "passing"
   }
  ],
- "total_tests": 5317,
+ "total_tests": 5319,
  "checked": "2026-11-22"
 }

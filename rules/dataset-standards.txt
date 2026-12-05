@@ -1,47 +1,32 @@
-# Standards data stays out of the facts (the owner's word of 2026-12-04: no BSI recommendation and no standards
-# data in the facts). The facts say what T Cloud Public (TCP) does; what a standards body recommends or what a
-# standard defines is read at its source by the project that needs it and kept in the notes of that project.
-# `awb kb add`, amend, recheck, renew and merge refuse such a fact, `awb kb export` and the dataset build leave
-# out one that is in already. A fact that TCP holds a certificate (BSI C5, ISO 27001) is a TCP fact and stays.
+# The BSI stays out of the facts (the owner's word of 2026-12-05, which narrows his word of 2026-12-04): a fact may
+# well say what T Cloud Public (TCP) can do and what to set in TCP on such a topic (a TLS policy, a cipher list, a
+# hardening step), also as advice, but a fact never names the recommendations of the BSI and never quotes them in
+# any way. So a fact of the scope tcp is refused when its statement, one of its tried texts or the words of its
+# source name the BSI in any form, or when its source is a BSI page. `awb kb add`, amend, recheck, renew, merge
+# and verify refuse it, `awb kb export` and the dataset build leave out one that is in already and the build names
+# its id. Say the TCP setting itself, without the name: the project keeps the BSI text in its own notes.
 #
-# Three kinds of lines, the word first, then one blank:
-#   host NAME   a site of a standards body. A fact of the grade docs, said or assumed whose source names such a
-#               site (or a host below it) and no site of the platform is standards data.
-#   own NAME    a site of the platform or of its documentation, matched anywhere in the source: a source that
-#               names one too is a TCP fact.
-#   text REGEX  a recommendation of a standards body in a statement, any case. Keep it narrow: the name of a
-#               standard alone is no reason (a TCP fact may name the RFC it implements).
+# Other standards bodies are allowed: an RFC, an IETF or NIST page as a source and what they recommend in a
+# statement pass, unless the fact names the BSI too.
+#
+# No pattern can find a BSI recommendation that is retold without any of these names: `awb kb review` shows every
+# new and amended fact before a release, that reading is the check for it.
+#
+# Two kinds of lines, the word first, then one blank:
+#   host NAME   a site of the BSI: a source that names it or a host below it is a BSI page, whatever else it names.
+#   text REGEX  a form of the name, any case unless the line says otherwise, looked for in the statement, in the
+#               tried texts and in the words of the source outside its web addresses (the address of a page of
+#               the platform may carry the letters).
 host bsi.bund.de
-host rfc-editor.org
-host ietf.org
-host iana.org
-host nist.gov
-host iso.org
-host iec.ch
-host itu.int
-host etsi.org
-host enisa.europa.eu
-host cyber.gouv.fr
-host ncsc.gov.uk
-host cisa.gov
-host cisecurity.org
-host pcisecuritystandards.org
-host cabforum.org
-host w3.org
-host din.de
-host owasp.org
-own t-cloud-public.com
-own open-telekom-cloud.com
-own otc.t-systems.com
-own otc-service.com
-own t-systems.com
-own telekom.de
-own opentelekomcloud.com
-own github.com/opentelekomcloud
-# a technical guideline of the BSI by its number (TR-02102, TR-03116)
-text \bTR-0\d{4}\b
-# a special publication of NIST by its number (NIST SP 800-52)
-text \bNIST\s+SP\s+\d
-# "the BSI recommends", "recommended by NIST", "recommendation of the BSI"
-text \b(?:BSI|NIST|ENISA|ANSSI|NCSC|CISA)\b(?:\W+\w+){0,6}?\W+recommend\w*
-text \brecommend\w*(?:\W+\w+){0,6}?\W+(?:BSI|NIST|ENISA|ANSSI|NCSC|CISA)\b
+# the abbreviation, with blanks or full stops between the letters too (B S I, B.S.I.), also in BSI-konform
+text (?<![A-Za-z0-9])B[\s.]*S[\s.]*I(?![A-Za-z0-9])
+# the full name in German and in English
+text Bundesamt\w*\s+f(?:ü|ue|u)r\s+Sicherheit\s+in\s+der\s+Informationstechnik
+text Federal\s+Office\s+for\s+Information\s+Security
+# a technical guideline of the BSI by its number (TR-02102, TR 03116, TR03109)
+text (?<![A-Za-z0-9])TR[-\s]?0\d{4}(?![0-9])
+# IT-Grundschutz
+text Grundschutz
+# C5, the catalogue of the BSI, in capitals; c5 as a flavor family (c5.large, C5 instances) is no finding
+text (?-i:(?<![A-Za-z0-9.])C5(?![A-Za-z0-9.])(?!\s*(?i:instances?|instance\s+(?:family|type)|family|flavou?rs?|VMs?|nodes?)\b))
+text Cloud\s+Computing\s+Compliance\s+(?:Criteria|Controls)\s+Catalogue

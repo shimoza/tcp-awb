@@ -77,10 +77,12 @@ in the freshness line of the README; a contract fact of the current revision of 
 (`of_revision`) is not due for its date while that revision is current, a requested recheck still makes it due.
 Source notes say "earlier private knowledge base" where the knowledge base says "old setup". A retired fact (a superseded one is retired for its successor), one a
 recheck refuted (refuted.tsv of the recheck, not older than its check date) and one that names a service the service
-description no longer offers stay out. Standards data stays out too (the owner's word of 2026-12-04: no BSI
-recommendation and no standards data in the facts): the export leaves out a fact that `kb.standards_problems` finds
-(rules/dataset-standards.txt), the build proves that check on planted facts first and its "left out" line names the
-ids, so the entries get retired in the knowledge base.
+description no longer offers stay out. The BSI stays out too (the owner's word of 2026-12-05: a fact may say what TCP
+can do and what to set in TCP, it never names or quotes a recommendation of the BSI): the export leaves out a fact
+that `kb.bsi_problems` finds (rules/dataset-standards.txt: the name of the BSI in any form in the statement, a tried
+text or the words of the source, or a BSI page as the source), the build proves that check on planted facts first
+and its "left out" line names the ids, so the entries get amended or retired in the knowledge base. Other standards
+bodies are allowed: a fact from an RFC or a NIST page leaves as any other.
 
 Every fact carries its validation level V0 to V4 (`kb.level`, the one function that computes it, from the grade, the
 tier of the entry's check block and the recheck due): "level" in facts.jsonl, "(KB-XXXX, V3 live, checked D)" in
@@ -355,21 +357,24 @@ def _prove_rewrite() -> None:
         raise DatasetError("the rewrite of internal paths failed its own test; nothing was built")
 
 
-def _prove_standards() -> None:
-    """The standards check on planted facts before a build trusts it (the owner's word of 2026-12-04): a page of a
-    standards body and a recommendation are found, a TCP fact that names a standard or a certificate is not."""
+def _prove_bsi() -> None:
+    """The BSI check on planted facts before a build trusts it (the owner's word of 2026-12-05): the name in a
+    statement, in a tried text and in the words of a source and a BSI page as the source are found; advice on a TCP
+    setting, a fact from an RFC page and a recommendation of another body are not."""
+    plain = "A dedicated ELB listener takes a custom TLS policy."
     try:
-        found = (kb.standards_problems("A standard defines three hybrid key exchange groups.",
-                                       "https://www.rfc-editor.org/rfc/rfc0000.txt, fetched 2026-01-02", "docs")
-                 and kb.standards_problems("The BSI recommends two hybrid groups for TLS 1.3.", "a note", "docs"))
-        clean = (kb.standards_problems("TCP DNS refuses AXFR, so RFC 8901 multi-signer is not possible.",
-                                       "live call on a TCP test tenant, 2026-01-02", "live")
-                 or kb.standards_problems("BSI C5:2020 Type 2 attestation is held for the platform.",
-                                          "https://www.t-cloud-public.com/en/certifications", "docs"))
+        found = (kb.bsi_problems("The policy follows the BSI guideline TR-02102-2.", "a note")
+                 and kb.bsi_problems(plain, "https://www.bsi.bund.de/EN/page.html, fetched 2026-01-02")
+                 and kb.bsi_problems(plain, "the list of the Bundesamt für Sicherheit in der Informationstechnik")
+                 and kb.bsi_problems(plain, "a note", ["read against IT-Grundschutz"]))
+        clean = (kb.bsi_problems("Set the policy tls-1-2-strict on the listener to drop CBC suites.", "a note")
+                 or kb.bsi_problems("A standard defines three hybrid key exchange groups, NIST recommends two.",
+                                    "https://www.rfc-editor.org/rfc/rfc0000.txt, fetched 2026-01-02")
+                 or kb.bsi_problems(plain, "https://www.t-cloud-public.com/en/blog/certified-according-to-bsi-c5"))
     except kb.KBError as err:
         raise DatasetError("%s; nothing was built" % err) from None
     if not found or clean:
-        raise DatasetError("the standards check failed its own test; nothing was built")
+        raise DatasetError("the BSI check failed its own test; nothing was built")
 
 
 # --------------------------------------------------------------------------- the texts
@@ -1296,6 +1301,12 @@ def _read_stream(stream) -> bytes:
     return data
 
 
+class Left(dict):
+    """The counts of what the export left out and why. `bsi` holds the ids of the facts left out because they name
+    the BSI, which the line "left out" of a build names."""
+    bsi: tuple = ()
+
+
 def _knowledge(p: config.Paths, today: datetime.date):
     # Export and validation levels must see the same bytes, even during a KB update.
     with tempfile.TemporaryDirectory(prefix="dataset-input-") as temp:
@@ -1313,15 +1324,17 @@ def _knowledge(p: config.Paths, today: datetime.date):
         except FileNotFoundError:
             # Only an absent KB is empty, not an entry removed while it was being read.
             if not (kb.root(p) / kb.ENTRIES).exists():
-                return [], {}, {}, []
+                return [], {}, {}
             raise DatasetError("the knowledge input is missing") from None
         records, left = kb.export(Path(temp), today=today, include_expired=True)
         entries = kb.load(Path(temp))
-        # the ids of the standards data the export left out, for the line of the build (the owner's word of
-        # 2026-12-04); the same function over the same bytes
-        standards = sorted(e.id for e in entries if not e.is_retired and e.scope == "tcp"
-                           and e.grade in kb.EXPORT_GRADES and kb.standards_problems(e.statement, e.source, e.grade))
-        return records, left, {e.id: e.block for e in entries}, standards
+        # the ids of the facts the export left out because they name the BSI, for the line of the build (the
+        # owner's word of 2026-12-05); the same function over the same bytes. They ride on the counts, so the three
+        # values a caller unpacks stay three.
+        left = Left(left)
+        left.bsi = tuple(sorted(e.id for e in entries if not e.is_retired and e.scope == "tcp"
+                                and e.grade in kb.EXPORT_GRADES and kb.bsi_problems(e.statement, e.source, e.tried)))
+        return records, left, {e.id: e.block for e in entries}
 
 
 def _recheck_dates(path: Path, columns: int) -> dict:
@@ -1449,8 +1462,9 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
     if type(sample) is not int or sample < 1:
         raise DatasetError("the live price sample must be a positive integer")
     catalog = _catalog()
-    records, left, blocks, standards = _knowledge(p, today)
-    _prove_standards()
+    records, left, blocks = _knowledge(p, today)
+    bsi = getattr(left, "bsi", ())
+    _prove_bsi()
     refutes = _recheck_dates(p.shared.joinpath(*recheck.REFUTED_TSV), 2)
     asked = _recheck_dates(p.shared.joinpath(*recheck.REQUESTED_TSV), 3)
     left["contradicted by a recheck"] = 0
@@ -1520,7 +1534,7 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
     (root / "topics").mkdir(parents=True)
     try:
         return _write(root, p, day, best_before, fetched, records, flagged, left, grades, bytag, tags, catalog, revision,
-                      snapshots, counts, live, sample, previous, standards)
+                      snapshots, counts, live, sample, previous, bsi)
     except Exception:
         shutil.rmtree(root, ignore_errors=True)      # a refused build leaves no half-written folder behind
         raise
@@ -1529,7 +1543,7 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
 def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str, records: list[dict], flagged,
            left: dict, grades: dict, bytag: dict, tags: list[str], catalog, revision: str, snapshots: dict,
            counts: dict, live: bool, sample: int, previous: tuple[str, list[dict], str] = ("", [], ""),
-           standards: list[str] | tuple = ()) -> Built:
+           bsi: list[str] | tuple = ()) -> Built:
     kept_rows: dict[str, list] = {}
     built_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     head = header(day, best_before, fetched)
@@ -1650,7 +1664,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                    "left out: " + ", ".join("%s %d" % kv for kv in left.items() if kv[1])
                    + ("; facts naming a service not offered: %s" % ", ".join("%s (%s)" % (i, ", ".join(n)) for i, n in flagged)
                       if flagged else "")
-                   + ("; standards data, to retire with awb kb retire: %s" % ", ".join(standards) if standards else ""),
+                   + ("; facts that name the BSI, to amend or retire: %s" % ", ".join(bsi) if bsi else ""),
                    "coverage: %d of %d services have a plain fact, %d requirement area facts"
                    % (len(plain_service_facts(records, orderable)), len(orderable), len(area_facts(records))),
                    *check_lines,

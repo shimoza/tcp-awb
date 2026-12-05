@@ -72,12 +72,14 @@ full name or short name of a service of rules/services.tsv, written as the servi
 phrase, same case) and longer than the hit. A service named like a customer is a fact; the same word outside such a
 name still hits.
 
-Standards data is no fact (the owner's word of 2026-12-04: no BSI recommendation and no standards data in the
-facts): `standards_problems` reads rules/dataset-standards.txt and finds a statement that gives a recommendation or
-a guideline of a standards body and a fact of the grade docs, said or assumed whose source is a page of a standards
-body and of no site of the platform. `add`, `amend`, `recheck`, `renew`, `merge` and `verify` refuse such a fact of
-the scope tcp with the site or the count, `export` leaves out one that is in already and counts it as "standards
-data", the dataset build names its id. A fact that names a standard TCP implements or a certificate TCP holds stays.
+The BSI stays out of the facts (the owner's word of 2026-12-05, which narrows his word of 2026-12-04): a fact may
+say what TCP can do and what to set in TCP on such a topic, also as advice, but it never names or quotes a
+recommendation of the BSI. `bsi_problems` reads rules/dataset-standards.txt and finds a statement, a tried text or
+the words of a source that name the BSI in any form (the abbreviation, the full name, a TR number, IT-Grundschutz,
+the C5 catalogue) and a source that is a BSI page. `add`, `amend`, `recheck`, `renew`, `merge` and `verify` refuse
+such a fact of the scope tcp with the field, the site or the count, `export` leaves out one that is in already and
+counts it as "names the BSI", the dataset build names its id. Other standards bodies are allowed: an RFC or a NIST
+page as a source and what they recommend pass.
 
     awb kb add --scope S --tag T... --grade G --class C --source TEXT [--tried TEXT]... [--checked D]
                [--force-new] STATEMENT|-
@@ -407,17 +409,18 @@ def known_tags(path: Path | None = None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(t for t in out if t and not t.startswith("#")))
 
 
-STANDARDS_FILE = patterns.RULES_DIR / "dataset-standards.txt"
-STANDARDS_GRADES = ("docs", "said", "assumed")      # a live call and the service description are TCP's own answer
-STANDARDS_WORD = "the owner's word of 2026-12-04: the facts carry no standards data and no recommendation of a " \
-                 "standards body; keep it in the notes of the project"
+BSI_FILE = patterns.RULES_DIR / "dataset-standards.txt"
+BSI_WORD = "the owner's word of 2026-12-05: a fact may say what TCP can do and what to set in TCP, it never names " \
+           "or quotes a recommendation of the BSI; say the TCP setting without the name and keep the BSI text in " \
+           "the notes of the project"
 _SOURCE_HOST_RE = re.compile(r"(?<![a-z0-9.-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![a-z0-9-])", re.I)
+_SOURCE_ADDRESS_RE = re.compile(r"https?://[^\s,;)]+|(?<![a-z0-9.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}"
+                                r"(?:/[^\s,;)]*)?", re.I)
 
 
 @functools.lru_cache(maxsize=4)
-def _standards_rules(path: str, stamp: tuple[int, int]):
+def _bsi_rules(path: str, stamp: tuple[int, int]):
     hosts: list[str] = []
-    own: list[str] = []
     texts: list[re.Pattern] = []
     for n, line in enumerate(_read_text(Path(path)).splitlines(), start=1):
         line = line.strip()
@@ -428,48 +431,55 @@ def _standards_rules(path: str, stamp: tuple[int, int]):
         try:
             if kind == "host" and value:
                 hosts.append(value.lower())
-            elif kind == "own" and value:
-                own.append(value.lower())
             elif kind == "text" and value:
                 texts.append(re.compile(value, re.I))
             else:
                 raise ValueError
         except (ValueError, re.error):
-            raise KBError("line %d of rules/%s is not a host, own or text line" % (n, Path(path).name)) from None
+            raise KBError("line %d of rules/%s is not a host or text line" % (n, Path(path).name)) from None
     if not hosts or not texts:
         raise KBError("rules/%s names no host or no text" % Path(path).name)
-    return tuple(hosts), tuple(own), tuple(texts)
+    return tuple(hosts), tuple(texts)
 
 
-def standards_rules(path: Path | None = None):
-    """(hosts of standards bodies, sites of the platform, patterns of a recommendation) of
-    rules/dataset-standards.txt. Fails closed when the file cannot be read or a line is not understood."""
-    f = Path(path) if path is not None else STANDARDS_FILE
+def bsi_rules(path: Path | None = None):
+    """(sites of the BSI, forms of its name) of rules/dataset-standards.txt. Fails closed when the file cannot be
+    read or a line is not understood."""
+    f = Path(path) if path is not None else BSI_FILE
     try:
         st = f.stat()
-        return _standards_rules(str(f), (st.st_mtime_ns, st.st_size))
+        return _bsi_rules(str(f), (st.st_mtime_ns, st.st_size))
     except (OSError, UnicodeDecodeError):
-        raise KBError("rules/%s cannot be read, standards data cannot be told from a fact" % f.name) from None
+        raise KBError("rules/%s cannot be read, a fact that names the BSI cannot be told from another"
+                      % f.name) from None
 
 
-def standards_problems(statement: str, source: str, grade: str, path: Path | None = None) -> list[str]:
-    """Why a fact is standards data (the owner's word of 2026-12-04), as messages that name the site or the count
-    and never the text: its statement gives a recommendation of a standards body, or its source is a page of one
-    and of no site of the platform while the grade is not TCP's own answer (live, contract). A fact that names a
-    standard TCP implements or a certificate TCP holds is a TCP fact and no finding."""
-    hosts, own, texts = standards_rules(path)
+def bsi_problems(statement: str, source: str, tried: Sequence[str] = (), path: Path | None = None) -> list[str]:
+    """Why a fact may not stand (the owner's word of 2026-12-05), as messages that name the field, the site and the
+    count and never the text: its statement, a tried text or the words of its source name the BSI in any form (the
+    abbreviation, the full name, a TR number, IT-Grundschutz, the C5 catalogue), or its source is a BSI page. The
+    web addresses of a source are read for the site only, so the address of a page of the platform may carry the
+    letters. What TCP can do and what to set in TCP is a fact, also as advice; an RFC or a NIST page as a source and
+    what another standards body recommends are no finding."""
+    hosts, texts = bsi_rules(path)
     out: list[str] = []
-    n = sum(1 for rx in texts if rx.search(statement or ""))
-    if n:
-        out.append("the statement gives a recommendation or a guideline of a standards body (%s); %s"
-                   % (_n(n, "pattern"), STANDARDS_WORD))
+
+    def named(text: str) -> int:
+        return sum(len(rx.findall(text or "")) for rx in texts)
+
+    for label, text in [("the statement", statement), *[("tried %d" % i, t) for i, t in enumerate(tried, start=1)]]:
+        n = named(text)
+        if n:
+            out.append("%s names the BSI (%s); %s" % (label, _n(n, "place"), BSI_WORD))
     low = (source or "").lower()
-    if grade in STANDARDS_GRADES and not any(o in low for o in own):
-        named = sorted({h for found in _SOURCE_HOST_RE.findall(low) for h in hosts
-                        if found == h or found.endswith("." + h)})
-        if named:
-            out.append("the source is a page of a standards body (%s) and of no site of the platform; %s"
-                       % (", ".join(named), STANDARDS_WORD))
+    sites = sorted({h for found in _SOURCE_HOST_RE.findall(low) for h in hosts
+                    if found == h or found.endswith("." + h)})
+    if sites:
+        out.append("the source is a BSI page (%s); %s" % (", ".join(sites), BSI_WORD))
+    else:
+        n = named(_SOURCE_ADDRESS_RE.sub(" ", source or ""))
+        if n:
+            out.append("the source names the BSI (%s); %s" % (_n(n, "place"), BSI_WORD))
     return out
 
 
@@ -1254,7 +1264,7 @@ def add(statement: str, *, scope: str, tags: Sequence[str], grade: str, cls: str
         reasons += text_problems("tried %d" % i, t, reg)
     reasons += _negative_problems(statement, tried, "--tried")
     if scope == "tcp":
-        reasons += standards_problems(statement, source, grade)
+        reasons += bsi_problems(statement, source, tried)
 
     folder = root(where)
 
@@ -1352,7 +1362,7 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
         else:
             reasons += _negative_problems(statement, new_tried, "--tried")
         if old.scope == "tcp":
-            reasons += standards_problems(statement, old.source, old.grade)
+            reasons += bsi_problems(statement, old.source, old.tried if new_tried is None else new_tried)
         reasons += _duplicate_problems(near, force_new)
         if reasons:
             raise Refused(reasons, near)
@@ -1396,7 +1406,7 @@ def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), c
         reasons += problems
         reasons += _negative_problems(old.statement, tried, "--tried of the new check")
         if old.scope == "tcp":
-            reasons += standards_problems(old.statement, source, grade)
+            reasons += bsi_problems(old.statement, source, tried if tried else old.tried)
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, grade=grade, source=source,
@@ -1582,9 +1592,9 @@ def merge(keep_id: str, drop_id: str, *, why: str | None = None, source: str | N
                 reasons.append("the two sources joined are longer than %d characters; give --source with one line "
                                "that names both" % MAX_LINE)
         reasons += text_problems("the source", joined, reg, language=False)
-        if keep.scope == "tcp":
-            reasons += standards_problems(keep.statement, joined, keep.grade)
         tried = _joined(keep.tried, drop.tried)
+        if keep.scope == "tcp":
+            reasons += bsi_problems(keep.statement, joined, tried)
         for i, t in enumerate(tried[len(keep.tried):], start=1):
             reasons += text_problems("tried %d of %s" % (i, drop.id), t, reg)
         tags = _joined(keep.tags, drop.tags)
@@ -1643,7 +1653,7 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
         reasons += problems
         reasons += _negative_problems(old.statement, old.tried, "tried texts of the entry")
         if old.scope == "tcp":
-            reasons += standards_problems(old.statement, source, old.grade)
+            reasons += bsi_problems(old.statement, source, old.tried)
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, source=source, checked=when,
@@ -1751,7 +1761,7 @@ def verify_text(text: str, name: str, register_path: Path) -> list[str]:
         out += text_problems("tried %d" % i, tried, register_path)
     out += _negative_problems(e.statement, e.tried, "tried texts")
     if e.scope == "tcp" and not e.is_retired:
-        out += standards_problems(e.statement, e.source, e.grade)
+        out += bsi_problems(e.statement, e.source, e.tried)
     if e.why:
         out += text_problems("the reason why", e.why, register_path)
     if e.check:
@@ -2092,13 +2102,13 @@ def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXP
            tags: Sequence[str] = (), include_expired: bool = False, today: date | None = None,
            register_path: Path | None = None) -> tuple[list[dict], dict[str, int]]:
     """The entries fit to leave as a dataset, as records, and the counts of what was left out and why. Retired
-    entries never leave; expired ones only when asked; standards data never leaves (`standards_problems`, the
-    owner's word of 2026-12-04); every entry passes the exit check first (`exit_screen`)."""
+    entries never leave; expired ones only when asked; a fact that names the BSI never leaves (`bsi_problems`, the
+    owner's word of 2026-12-05); every entry passes the exit check first (`exit_screen`)."""
     today = today or date.today()
     bad = [g for g in grades if g not in GRADES]
     if bad:
         raise KBError("a grade is one of %s" % ", ".join(GRADES))
-    left: dict[str, int] = {"retired": 0, "other scope": 0, "grade": 0, "tag": 0, "expired": 0, "standards data": 0,
+    left: dict[str, int] = {"retired": 0, "other scope": 0, "grade": 0, "tag": 0, "expired": 0, "names the BSI": 0,
                             "withheld": 0}
     keep: list[Entry] = []
     for e in load(where):
@@ -2112,8 +2122,8 @@ def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXP
             left["tag"] += 1
         elif e.is_expired(today) and not include_expired:
             left["expired"] += 1
-        elif e.scope == "tcp" and standards_problems(e.statement, e.source, e.grade):
-            left["standards data"] += 1
+        elif e.scope == "tcp" and bsi_problems(e.statement, e.source, e.tried):
+            left["names the BSI"] += 1
         else:
             keep.append(e)
     shown, withheld = exit_screen(keep, register_path)
