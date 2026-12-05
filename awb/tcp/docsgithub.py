@@ -9,7 +9,7 @@ anything changes and offers the filled form and Record instead.
 
 The review section of the owner console is answered by the materials service, which has no network. What needs
 GitHub runs here, in a helper of its own that the owner user alone can reach: one JSON line in, one JSON line out,
-on a Unix socket whose peer must be the helper's own uid.
+on a Unix socket whose peer must be the helper's own uid, and for a post the console service itself (its cgroup).
 
     {"verb": "status"}                    whether the helper posts and as which account
     {"verb": "check", "id": "DR-NNNN"}    the page read again at its HEAD (is the quote still there) and the issues
@@ -66,9 +66,7 @@ POST_ENV = "AWB_DOCS_POST"
 ACCOUNT_ENV = "AWB_DOCS_ACCOUNT"
 ACCOUNT = "shimoza"
 API = "https://api.github.com"
-AGENT = "docs-check"
-"""The User-Agent of the reads without a login: GitHub asks for one; it names no tool, so no trace of it reaches
-GitHub (the owner's word of 2026-12-05)."""
+AGENT = docsreport.AGENT
 SECONDS = 20
 POST_SECONDS = 60
 LINE_MAX = 4096
@@ -292,11 +290,31 @@ def answer(request, *, folder: Path | None = None, state: Path | None = None) ->
     return {"ok": False, "error": "unknown verb"}
 
 
-def serve_one(conn: socket.socket, **kw) -> None:
-    """Answer one connection: its peer is this uid, its request is one JSON line."""
+POSTER_CGROUP = "/system.slice/awb-materials.service"
+"""The one caller that may ask for a post: the console service (seal/web/awb-materials.service). The helper runs as
+the owner user like that service, so every process of the owner passes the uid check: a Claude session of the owner
+could write `publish started` itself and ask for the post without his click (P1-3 of the review of 2026-12-05). The
+cgroup of a system unit is set by systemd as root; no process of the owner can move itself into it."""
+NOT_POSTER = {"ok": False, "sure": True, "error": "only the console service may ask for a post"}
+
+
+def from_poster(pid: int, proc: Path = Path("/proc")) -> bool:
+    """True when the process `pid` runs in the cgroup of the console service and nowhere else (cgroup v2)."""
+    try:
+        lines = (proc / str(int(pid)) / "cgroup").read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return False
+    paths = [line.split(":", 2)[2] for line in lines if line.count(":") >= 2]
+    return bool(paths) and all(p == POSTER_CGROUP for p in paths)
+
+
+def serve_one(conn: socket.socket, *, poster=None, **kw) -> None:
+    """Answer one connection: its peer is this uid, its request is one JSON line. A `post` is answered only for a
+    peer in the cgroup of the console service (`poster(pid)`, from_poster by default); status, check and find for
+    any process of this uid."""
     try:
         conn.settimeout(POST_SECONDS + SECONDS)
-        uid = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
+        pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
         if uid != os.getuid():
             return
         raw = b""
@@ -309,7 +327,12 @@ def serve_one(conn: socket.socket, **kw) -> None:
             request = json.loads(raw.split(b"\n", 1)[0]) if len(raw) <= LINE_MAX + 1 else None
         except ValueError:
             request = None
-        conn.sendall(json.dumps(answer(request, **kw)).encode("utf-8") + b"\n")
+        if (isinstance(request, dict) and request.get("verb") == "post" and posts()
+                and not (poster or from_poster)(pid)):
+            out = NOT_POSTER
+        else:
+            out = answer(request, **kw)
+        conn.sendall(json.dumps(out).encode("utf-8") + b"\n")
     except OSError:
         pass
     finally:

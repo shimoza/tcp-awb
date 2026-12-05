@@ -10901,7 +10901,7 @@ components:
             - prepare
         base:
           type: object
-          description: "The version and the hash the owner saw. Required for edit; when the draft changed since, the action is refused with 409."
+          description: "The version and the hash the owner saw. Required for edit and approve (400 without it); when the draft changed since, the action is refused with 409."
           properties:
             version:
               type: integer

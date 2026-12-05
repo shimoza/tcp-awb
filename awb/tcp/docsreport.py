@@ -82,6 +82,10 @@ from awb import codes, config, gate, kb, normalize
 from awb.tcp import docsclass
 
 ORG = "opentelekomcloud-docs"
+AGENT = "docs-check"
+"""The User-Agent of every read of GitHub without a login (the page here, the look of awb/tcp/docsgithub.py): GitHub
+asks for one; it names no tool, so no trace of the tooling reaches GitHub (the owner's word of 2026-12-05, P2-1 of the
+review of that day)."""
 SITE = "https://docs.otc.t-systems.com"
 RAW = "https://raw.githubusercontent.com/%s/%s/%s/%s"
 BLOB = "https://github.com/%s/%s/blob/%s/%s"
@@ -298,7 +302,7 @@ def body_text(rst: str) -> str:
 
 def fetch_page(url: str) -> str:
     """One plain GET of a public source file; ReportError when it cannot be read."""
-    req = urllib.request.Request(url, headers={"User-Agent": "awb-docs-report (Architect Workbench)"})
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT})
     try:
         with urllib.request.urlopen(req, timeout=FETCH_SECONDS) as resp:
             raw = resp.read(FETCH_MAX + 1)
@@ -412,7 +416,14 @@ _TRACES = (
     ("hidden character", re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]"), "all"),
     ("footer", re.compile(r"^[ ]{0,3}(?:(?:-[ ]*){3,}|(?:\*[ ]*){3,}|(?:_[ ]*){3,}|--)[ ]*$", re.M), "prose"),
 )
-TRACE_KINDS = tuple(dict.fromkeys(k for k, _, _ in _TRACES))
+_MENTION = re.compile(r"(?<![\w.@/])@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:/[A-Za-z0-9_.-]+)?")
+_ISSUE_LINK = re.compile(r"(?<![\w&/#])(?:[A-Za-z0-9-]+/[A-Za-z0-9._-]+)?#[0-9]+\b|\bGH-[0-9]+\b")
+_LINK = re.compile(r"(?:https?:)?//[^\s)\]>\"'`]+", re.I)
+_OWN_HOSTS = ("https://docs.otc.t-systems.com/", "https://github.com/%s/" % ORG)
+TRACE_KINDS = tuple(dict.fromkeys([k for k, _, _ in _TRACES] + ["mention", "issue link", "foreign link"]))
+"""Beside the traces of the tooling, what would act under the owner's account (P3-5 of the review of 2026-12-05): a
+mention pings people, an issue reference links other issues, a link or a picture of another host loads or leads
+outside the documentation."""
 
 
 def traces(title: str, body: str) -> list[str]:
@@ -429,8 +440,32 @@ def traces(title: str, body: str) -> list[str]:
         for kind, pattern, where in _TRACES:
             if kind not in kinds and pattern.search(text if where == "all" else prose):
                 kinds.append(kind)
+        outside = _CODE.sub(" ", text)
+        if _MENTION.search(outside):
+            kinds.append("mention")
+        if _ISSUE_LINK.search(outside):
+            kinds.append("issue link")
+        if any(not m.group(0).startswith(_OWN_HOSTS) for m in _LINK.finditer(outside)):
+            kinds.append("foreign link")
         out += ["%s: %s" % (field, k) for k in kinds]
     return out
+
+
+_OWNER_WORD = re.compile(r"owner'?s\s+word\s*:", re.I)
+
+
+def side_screen(texts: dict[str, str], register_path: Path | None = None) -> list[str]:
+    """The screen of the texts that go with a draft but are not the issue: the search terms (they leave the host in
+    the query of every look at GitHub, P2-2 of the review of 2026-12-05), the line on the category and a comment.
+    The text screen, the traces of the tooling and the form of an owner decision (`owner's word: ...`), which a
+    session would read as his word. `field: kind` lines, never a value."""
+    texts = {k: v for k, v in texts.items() if v}
+    out = screen(texts, register_path) if texts else []
+    for field, text in texts.items():
+        out += ["%s: %s" % (field, f.split(": ", 1)[1]) for f in traces(text, "")]
+        if _OWNER_WORD.search(text):
+            out.append("%s: owner's word" % field)
+    return list(dict.fromkeys(out))
 
 
 def final_screen(issue: str, register_path: Path | None = None) -> list[str]:
@@ -726,6 +761,7 @@ def compose(kb_id: str, spec_text: str, *, category: str = "", offline: bool = F
     texts = {"title": title, **{f["id"]: values[f["id"]] for f in form["fields"] if f["id"] in values}}
     found = screen({k: v.replace(page["url"], "") for k, v in texts.items() if k not in ("url", "doc_type")},
                    register_path)
+    found += side_screen({"dup_terms": spec["dup_terms"], "category_why": spec["category_why"]}, register_path)
     if found:
         raise Refused(found)
     issue = "title: %s\n\n" % title + "".join(
