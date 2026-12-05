@@ -74,8 +74,8 @@ name still hits.
 
 The BSI stays out of the facts (the owner's word of 2026-12-05, which narrows his word of 2026-12-04): a fact may
 say what TCP can do and what to set in TCP on such a topic, also as advice, but it never names or quotes a
-recommendation of the BSI. `bsi_problems` reads rules/dataset-standards.txt and finds a statement, a tried text or
-the words of a source that name the BSI in any form (the abbreviation, the full name, a TR number, IT-Grundschutz,
+recommendation of the BSI. `bsi_problems` reads rules/dataset-standards.txt and finds a statement, a tried text, a
+tag or a source (its words and the slugs of its web addresses) that name the BSI in any form (the abbreviation, the full name, a TR number, IT-Grundschutz,
 the C5 catalogue) and a source that is a BSI page. `add`, `amend`, `recheck`, `renew`, `merge` and `verify` refuse
 such a fact of the scope tcp with the field, the site or the count, `export` leaves out one that is in already and
 counts it as "names the BSI", the dataset build names its id. Other standards bodies are allowed: an RFC or a NIST
@@ -454,20 +454,32 @@ def bsi_rules(path: Path | None = None):
                       % f.name) from None
 
 
-def bsi_problems(statement: str, source: str, tried: Sequence[str] = (), path: Path | None = None) -> list[str]:
+_SLUG_SEPARATORS_RE = re.compile(r"%[0-9a-f]{2}|[-_/.:?=&#+~]", re.I)
+
+
+def _unslugged(source: str) -> str:
+    """The source with each web address written out as words: its separators (- _ / . and the rest, and the
+    percent codes) become blanks, so a slug like bsi-c5-2020 or it-grundschutz reads as the words it carries."""
+    return _SOURCE_ADDRESS_RE.sub(lambda m: " %s " % _SLUG_SEPARATORS_RE.sub(" ", m.group(0)), source or "")
+
+
+def bsi_problems(statement: str, source: str, tried: Sequence[str] = (), path: Path | None = None, *,
+                 tags: Sequence[str] = ()) -> list[str]:
     """Why a fact may not stand (the owner's word of 2026-12-05), as messages that name the field, the site and the
-    count and never the text: its statement, a tried text or the words of its source name the BSI in any form (the
-    abbreviation, the full name, a TR number, IT-Grundschutz, the C5 catalogue), or its source is a BSI page. The
-    web addresses of a source are read for the site only, so the address of a page of the platform may carry the
-    letters. What TCP can do and what to set in TCP is a fact, also as advice; an RFC or a NIST page as a source and
-    what another standards body recommends are no finding."""
+    count and never the text: its statement, a tried text, a tag or its source name the BSI in any form (the
+    abbreviation, the full name, a TR number, IT-Grundschutz, the C5 catalogue), or its source is a BSI page. Every
+    field leaves in the dataset, so the source is read with its web addresses too: a slug of a page of the platform
+    (bsi-c5-2020, it-grundschutz) names the BSI as much as its words do (the follow-up of 2026-12-05 after the dry
+    build of 2026-12-07). What TCP can do and what to set in TCP is a fact, also as advice; an RFC or a NIST page as a
+    source and what another standards body recommends are no finding."""
     hosts, texts = bsi_rules(path)
     out: list[str] = []
 
     def named(text: str) -> int:
         return sum(len(rx.findall(text or "")) for rx in texts)
 
-    for label, text in [("the statement", statement), *[("tried %d" % i, t) for i, t in enumerate(tried, start=1)]]:
+    for label, text in [("the statement", statement), *[("tried %d" % i, t) for i, t in enumerate(tried, start=1)],
+                        *[("tag %d" % i, t) for i, t in enumerate(tags, start=1)]]:
         n = named(text)
         if n:
             out.append("%s names the BSI (%s); %s" % (label, _n(n, "place"), BSI_WORD))
@@ -477,7 +489,7 @@ def bsi_problems(statement: str, source: str, tried: Sequence[str] = (), path: P
     if sites:
         out.append("the source is a BSI page (%s); %s" % (", ".join(sites), BSI_WORD))
     else:
-        n = named(_SOURCE_ADDRESS_RE.sub(" ", source or ""))
+        n = named(_unslugged(source))
         if n:
             out.append("the source names the BSI (%s); %s" % (_n(n, "place"), BSI_WORD))
     return out
@@ -1264,7 +1276,7 @@ def add(statement: str, *, scope: str, tags: Sequence[str], grade: str, cls: str
         reasons += text_problems("tried %d" % i, t, reg)
     reasons += _negative_problems(statement, tried, "--tried")
     if scope == "tcp":
-        reasons += bsi_problems(statement, source, tried)
+        reasons += bsi_problems(statement, source, tried, tags=tags)
 
     folder = root(where)
 
@@ -1369,7 +1381,7 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
             reasons += _negative_problems(statement, new_tried, "--tried")
         if old.scope == "tcp":
             reasons += bsi_problems(statement, old.source if source is None else source,
-                                    old.tried if new_tried is None else new_tried)
+                                    old.tried if new_tried is None else new_tried, tags=old.tags)
         reasons += _duplicate_problems(near, force_new)
         if reasons:
             raise Refused(reasons, near)
@@ -1414,7 +1426,7 @@ def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), c
         reasons += problems
         reasons += _negative_problems(old.statement, tried, "--tried of the new check")
         if old.scope == "tcp":
-            reasons += bsi_problems(old.statement, source, tried if tried else old.tried)
+            reasons += bsi_problems(old.statement, source, tried if tried else old.tried, tags=old.tags)
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, grade=grade, source=source,
@@ -1602,7 +1614,7 @@ def merge(keep_id: str, drop_id: str, *, why: str | None = None, source: str | N
         reasons += text_problems("the source", joined, reg, language=False)
         tried = _joined(keep.tried, drop.tried)
         if keep.scope == "tcp":
-            reasons += bsi_problems(keep.statement, joined, tried)
+            reasons += bsi_problems(keep.statement, joined, tried, tags=keep.tags)
         for i, t in enumerate(tried[len(keep.tried):], start=1):
             reasons += text_problems("tried %d of %s" % (i, drop.id), t, reg)
         tags = _joined(keep.tags, drop.tags)
@@ -1661,7 +1673,7 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
         reasons += problems
         reasons += _negative_problems(old.statement, old.tried, "tried texts of the entry")
         if old.scope == "tcp":
-            reasons += bsi_problems(old.statement, source, old.tried)
+            reasons += bsi_problems(old.statement, source, old.tried, tags=old.tags)
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, source=source, checked=when,
@@ -1769,7 +1781,7 @@ def verify_text(text: str, name: str, register_path: Path) -> list[str]:
         out += text_problems("tried %d" % i, tried, register_path)
     out += _negative_problems(e.statement, e.tried, "tried texts")
     if e.scope == "tcp" and not e.is_retired:
-        out += bsi_problems(e.statement, e.source, e.tried)
+        out += bsi_problems(e.statement, e.source, e.tried, tags=e.tags)
     if e.why:
         out += text_problems("the reason why", e.why, register_path)
     if e.check:
@@ -2130,7 +2142,7 @@ def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXP
             left["tag"] += 1
         elif e.is_expired(today) and not include_expired:
             left["expired"] += 1
-        elif e.scope == "tcp" and bsi_problems(e.statement, e.source, e.tried):
+        elif e.scope == "tcp" and bsi_problems(e.statement, e.source, e.tried, tags=e.tags):
             left["names the BSI"] += 1
         else:
             keep.append(e)

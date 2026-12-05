@@ -80,7 +80,7 @@ recheck refuted (refuted.tsv of the recheck, not older than its check date) and 
 description no longer offers stay out. The BSI stays out too (the owner's word of 2026-12-05: a fact may say what TCP
 can do and what to set in TCP, it never names or quotes a recommendation of the BSI): the export leaves out a fact
 that `kb.bsi_problems` finds (rules/dataset-standards.txt: the name of the BSI in any form in the statement, a tried
-text or the words of the source, or a BSI page as the source), the build proves that check on planted facts first
+text, a tag or the source with the slugs of its web addresses, or a BSI page as the source), the build proves that check on planted facts first
 and its "left out" line names the ids, so the entries get amended or retired in the knowledge base. Other standards
 bodies are allowed: a fact from an RFC or a NIST page leaves as any other.
 
@@ -366,11 +366,13 @@ def _prove_bsi() -> None:
         found = (kb.bsi_problems("The policy follows the BSI guideline TR-02102-2.", "a note")
                  and kb.bsi_problems(plain, "https://www.bsi.bund.de/EN/page.html, fetched 2026-01-02")
                  and kb.bsi_problems(plain, "the list of the Bundesamt für Sicherheit in der Informationstechnik")
-                 and kb.bsi_problems(plain, "a note", ["read against IT-Grundschutz"]))
+                 and kb.bsi_problems(plain, "a note", ["read against IT-Grundschutz"])
+                 and kb.bsi_problems(plain, "https://www.t-cloud-public.com/en/blog/certified-according-to-bsi-c5")
+                 and kb.bsi_problems(plain, "https://www.t-cloud-public.com/en/blog/applied-for-it-grundschutz"))
         clean = (kb.bsi_problems("Set the policy tls-1-2-strict on the listener to drop CBC suites.", "a note")
                  or kb.bsi_problems("A standard defines three hybrid key exchange groups, NIST recommends two.",
                                     "https://www.rfc-editor.org/rfc/rfc0000.txt, fetched 2026-01-02")
-                 or kb.bsi_problems(plain, "https://www.t-cloud-public.com/en/blog/certified-according-to-bsi-c5"))
+                 or kb.bsi_problems(plain, "https://www.t-cloud-public.com/de/produkte-services/core-services/zertifikate"))
     except kb.KBError as err:
         raise DatasetError("%s; nothing was built" % err) from None
     if not found or clean:
@@ -1333,7 +1335,8 @@ def _knowledge(p: config.Paths, today: datetime.date):
         # values a caller unpacks stay three.
         left = Left(left)
         left.bsi = tuple(sorted(e.id for e in entries if not e.is_retired and e.scope == "tcp"
-                                and e.grade in kb.EXPORT_GRADES and kb.bsi_problems(e.statement, e.source, e.tried)))
+                                and e.grade in kb.EXPORT_GRADES
+                                and kb.bsi_problems(e.statement, e.source, e.tried, tags=e.tags)))
         return records, left, {e.id: e.block for e in entries}
 
 

@@ -103,10 +103,10 @@ def test_add_refuses_a_tried_text_that_names_the_bsi(home):
      "live test on a test tenant", "live"),
     ("TCP is listed as certified for ISO/IEC 27001 and 27017", "https://www.t-cloud-public.com/en/certifications",
      "docs"),
-    # the letters inside another word, inside the address of a page of the platform and c5 as a flavor family
+    # the letters inside another word, a clean address of a page of the platform and c5 as a flavor family
     ("The website of a tenant runs on an ECS behind a dedicated ELB", DOCS, "docs"),
     ("TCP is listed with a SOC 2 Type 2 report",
-     "https://www.t-cloud-public.com/en/blog/certified-according-to-bsi-c5-2020-and-soc-2", "docs"),
+     "https://www.t-cloud-public.com/de/produkte-services/core-services/zertifikate", "docs"),
     ("The flavor c5.large.2 and the other C5 flavors are listed for eu-nl", DOCS, "docs"),
     ("The obsutil command cp lists a part size, I/O errors end the copy", DOCS, "docs"),
 ])
@@ -227,3 +227,31 @@ def test_amend_with_a_new_source_takes_the_bsi_out_of_a_fact_in_one_step(home, c
     got = kb.get(e.id)
     assert (got.statement, got.source, got.grade, got.checked) == (clean, RFC_PAGE, e.grade, e.checked)
     assert kb.bsi_problems(got.statement, got.source, got.tried) == []
+
+
+@pytest.mark.parametrize("source", [
+    "https://www.t-cloud-public.com/en/blog/benefits/t-cloud-public-certified-according-to-bsi-c5-2020-and-soc-1",
+    "https://www.t-cloud-public.com/en/blog/cloud-computing/t-cloud-public-applied-for-it-grundschutz",
+    "vendor post www.t-cloud-public.com/en/blog/x_BSI_c5, read 2026-11-28",
+    "https://example.org/a/Bundesamt-fuer-Sicherheit-in-der-Informationstechnik/b",
+    "https://example.org/list?q=cloud%20computing%20compliance%20criteria%20catalogue",
+])
+def test_a_slug_in_the_address_of_the_source_names_the_bsi_too(home, source):
+    """The dry build of 2026-12-07 carried bsi-c5 and it-grundschutz in the slugs of two sources of the platform's
+    blog: every field leaves in the dataset, so the address is read as words as well. Fails on the old code, which
+    read the addresses for the site only."""
+    with pytest.raises(kb.Refused) as ref:
+        new("A Type 2 cloud security attestation is held for the platform", source=source)
+    assert "the source names the BSI (" in " ".join(ref.value.reasons)
+    e = planted("A Type 2 cloud security attestation is held for the platform")
+    e = replace(e, source=source)
+    e.path.write_text(kb.render(e), encoding="utf-8")
+    records, left = kb.export(today=TODAY)
+    assert e.id not in {r["id"] for r in records} and left["names the BSI"] == 1
+
+
+def test_a_tag_that_names_the_bsi_keeps_the_fact_out(home):
+    e = planted("A Type 2 cloud security attestation is held for the platform", tags=("security", "grundschutz"))
+    assert "tag 2 names the BSI" in " ".join(kb.bsi_problems(e.statement, e.source, e.tried, tags=e.tags))
+    records, left = kb.export(today=TODAY)
+    assert e.id not in {r["id"] for r in records} and left["names the BSI"] == 1

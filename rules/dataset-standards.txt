@@ -15,8 +15,8 @@
 # Two kinds of lines, the word first, then one blank:
 #   host NAME   a site of the BSI: a source that names it or a host below it is a BSI page, whatever else it names.
 #   text REGEX  a form of the name, any case unless the line says otherwise, looked for in the statement, in the
-#               tried texts and in the words of the source outside its web addresses (the address of a page of
-#               the platform may carry the letters).
+#               tried texts, the tags and the whole source: its web addresses are read as words too, their - _ / .
+#               as blanks, so a slug of a page of the platform (bsi-c5-2020, it-grundschutz) is a finding as well.
 host bsi.bund.de
 # the abbreviation, with blanks or full stops between the letters too (B S I, B.S.I.), also in BSI-konform
 text (?<![A-Za-z0-9])B[\s.]*S[\s.]*I(?![A-Za-z0-9])
