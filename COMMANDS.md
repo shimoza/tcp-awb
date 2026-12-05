@@ -1253,13 +1253,14 @@ check a fact and add it
 - `--checked CHECKED`: ISO date of the check (default: today)
 - `--force-new`: add even when a similar entry exists
 
-### `awb kb amend ID STATEMENT... [--checked CHECKED] [--tried TRIED] [--force-new]`
+### `awb kb amend ID STATEMENT... [--checked CHECKED] [--tried TRIED] [--source SOURCE] [--force-new]`
 
 correct the statement of an entry, keeping its id
 - `ID`
 - `STATEMENT...`: the new statement, or - to read it from standard input
 - `--checked CHECKED`: ISO date of a new check (default: the date of the entry)
 - `--tried TRIED`: what proves the corrected statement, for a negative (twice); replaces the old tried texts
+- `--source SOURCE`: a new source, one line, replacing the old one in the same step (the grade stays)
 - `--force-new`: amend even when a similar entry exists
 
 ### `awb kb how ID BLOCK`
