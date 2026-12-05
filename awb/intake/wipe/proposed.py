@@ -21,8 +21,9 @@ from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC
                                      _LEGAL_WORDS, _MONTHS_DAYS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _ROLE_WORDS,
                                      _SECTION_WORDS, _SOURCE_PLATFORM_WORDS, _STANDARD_WORDS, _TITLE_WORDS, _UNIT_WORDS,
                                      _common_word, _compound_known, _dictionary_word, _generic_word, _known_word,
-                                     _lettered_list, _letters, _plain_value,
-                                     _org_word, _person_known, _role_shape, _speech_shaped)
+                                     _lettered_list, _letters, _noun_compound, _plain_value,
+                                     _german_text, _org_word, _person_known, _role_shape, _speech_shaped,
+                                     _technical_word)
 from awb.matcher import GLUE_AFFIXES, Span
 
 
@@ -577,15 +578,36 @@ _SYSTEM_USERS = frozenset(("root", "admin", "administrator", "ubuntu", "ec2-user
                            "oncall", "pager", "alerts", "alert", "noreply", "info", "contact", "office", "noc", "soc"))
 
 
+_SERVICE_PARTS = frozenset((
+    "sql", "db", "disk", "reader", "writer", "backup", "restore", "app", "web", "api", "svc", "service", "user",
+    "admin", "build", "deploy", "sync", "mail", "ftp", "sftp", "ssh", "vpn", "proxy", "cache", "queue", "worker",
+    "runner", "agent", "bot", "scan", "scanner", "file", "files", "share", "print", "printer", "report", "batch",
+    "job", "cron", "task", "log", "logs", "monitor", "data", "net", "sys", "ops", "srv", "server", "host", "client",
+    "test", "prod", "dev", "stage", "cloud", "storage", "import", "export", "loader", "importer", "exporter",
+    "collector", "scheduler", "manager", "node", "cluster", "kube", "docker", "git", "ci"))
+"""Machine words a service or its account is named by, two of them glued (diskreader, sqlbackup, dbadmin)."""
+
+
+def _service_name(v: str) -> bool:
+    """A lower-case value of letters that is two machine words glued (diskreader, sqlbackup, appuser, dbadmin): the
+    name of a service, a script or its account, no login of a person (the sweep of 2026-12-05: a docstring with
+    {"name": "diskreader"} turned the module into a person in every file of the import)."""
+    if not v.isalpha():
+        return False
+    return any((v[:i] in _SERVICE_PARTS or v[:i] in _SYSTEM_USERS) and (v[i:] in _SERVICE_PARTS or v[i:] in _SYSTEM_USERS)
+               for i in range(2, len(v) - 1))
+
+
 def _login_value(item: str) -> tuple[int, int] | None:
     """A lower-case login of letters, digits, dots and underscores (tpomblet, t.pomblet, pomblet_t) that is no
-    system user and no known word: (start, end) inside `item`."""
+    system user, no known word and no two machine words glued: (start, end) inside `item`."""
     m = _LOGIN_RE.match(item)
     if not m:
         return None
     v = m.group("v")
     parts = [x for x in re.split(r"[._]", v) if x]
-    if v in _SYSTEM_USERS or all(x in _SYSTEM_USERS or (x.isalpha() and _known_word(x)) or x.isdigit() for x in parts):
+    if v in _SYSTEM_USERS or all(x in _SYSTEM_USERS or (x.isalpha() and _known_word(x)) or x.isdigit()
+                                 or _service_name(x) for x in parts):
         return None
     if not any(sum(c.isalpha() for c in x) >= 4 for x in parts):
         return None
@@ -685,8 +707,12 @@ def _label_value_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         # the value ends at the next label on the same line ("Name: X Firma: Y")
         nxt = _LABEL_VALUE_RE.search(value, 1)
         b = m.start("v") + (nxt.start() if nxt else len(value))
+        # a login label is a field only where a field stands: "the form of a service name: lower case, plural"
+        # is a sentence, and its lower-case words are no logins (the sweep of 2026-12-05, a docstring)
+        field = re.search(r"[^\W\d_][ \t]+$", text[text.rfind("\n", 0, m.start()) + 1:m.start()]) is None
+        login = label in _LOGIN_LABELS and field
         out.extend(_classed_items(text, m.start("v"), b, cls, blocked, weak=label in _WEAK_PERSON_LABELS,
-                                  quoted=bool(m.group("q")) and label in _LOGIN_LABELS, login_ok=label in _LOGIN_LABELS))
+                                  quoted=bool(m.group("q")) and login, login_ok=login))
     return out
 
 
@@ -1254,6 +1280,12 @@ def _login_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     for m in _HANDLE_RE.finditer(text):
         if blocked.hit(m.start("v"), m.end("v")) or _login_value(m.group("v")) is None:
             continue
+        # @first.last of a chat: the surname after the dot goes with a first name of the list (the sweep of
+        # 2026-12-05; @pytest.mark and @app.route open with no first name and stay decorators)
+        tail = re.match(r"\.[a-z][a-z-]{2,}(?![\w.(-])", text[m.end("v"):]) if not m.group("slash") else None
+        if tail and m.group("v") in _FIRST_NAMES and not blocked.hit(m.end("v"), m.end("v") + tail.end()):
+            out.append((m.start("v"), m.end("v") + tail.end(), "person"))
+            continue
         line_start = text.rfind("\n", 0, m.start()) + 1
         after = text[m.end():m.end() + 1]
         if text[line_start:m.start()].strip() == "" and (after in ("(", ".", "", "\n") or m.group("v") in _DECORATORS):
@@ -1422,7 +1454,8 @@ def _spoken_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
 
 _HEAD_LINE_RE = re.compile(r"(?m)^[ \t]{0,3}(?:#{1,6}[ \t]+(?P<h>[^\n]+?)[ \t#]*$|\*\*(?P<b>[^*\n]{2,80})\*\*[ \t]*$"
                          r"|(?P<s>[^\n|]{2,80})\n[ \t]*(?:={3,}|-{3,})[ \t]*$)"
-                           r"|(?:(?<=\n\n)|\A)[ \t]*(?P<l>[^\n|.:;,!?]{2,50})[ \t]*(?=\n[ \t]*\n)")
+                           r"|(?:(?<=\n\n)|\A)[ \t]*(?P<l>[^\n|.:;,!?]{2,50})[ \t]*(?=\n[ \t]*\n)"
+                           r"|(?:(?<=\n\n)|\A)[ \t]*(?P<k>[^\n|.:;,!?]{2,50}):?[ \t]*(?=\n[ \t]*(?:[-*•–]|\d{1,2}[.)])[ \t])")
 _HEADING_WORD_RE = re.compile(r"(?<![\w./@\\-])[A-ZÄÖÜ][^\W\d_]{3,}(?![\w./@\\]|-\d)")
 _HEADING_MIN_WORDS = 30
 _COMPANY_TAILS = _GENERIC_COMPANY_WORDS | frozenset(("systemhaus", "gruppe", "group", "holding", "werke", "stadtwerke"))
@@ -1440,9 +1473,10 @@ def _heading_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     out = []
     lows = None
     for h in _HEAD_LINE_RE.finditer(text):
-        group = next(g for g in "hbsl" if h.group(g) is not None)
-        if group == "l" and len(h.group("l").split()) > 4:
-            continue   # a lone line of up to four words between blank lines: a heading of a text without marks
+        group = next(g for g in "hbslk" if h.group(g) is not None)
+        if group in "lk" and len(h.group(group).split()) > 4:
+            continue   # a lone line of up to four words between blank lines or right above a list (the name over a
+            # block of action items, ask 2026-11-30-tcp-bytg-15): a heading of a text without marks
         base = h.start(group)
         line = h.group(group)
         for m in _HEADING_WORD_RE.finditer(line):
@@ -1450,7 +1484,7 @@ def _heading_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
             a, b = base + m.start(), base + m.end()
             if (blocked.hit(a, b) or not _name_shaped(w) or _known_word(w) or _dictionary_word(w) or _generic_word(w)
                     or codes.is_code(w) or codes.is_project_code(w) or _compound_known(w.casefold())
-                    or w.casefold() in _FIRST_NAMES or (w.isupper() and len(w) <= 4)):
+                    or _noun_compound(w) or w.casefold() in _FIRST_NAMES or (w.isupper() and len(w) <= 4)):
                 continue
             if lows is None:
                 lows = set(x.casefold() for x in re.findall(r"(?<![\w.@/-])[a-zäöüß]{3,}(?![\w.@/-])", text))
@@ -1715,8 +1749,10 @@ def _glued_name_pieces(token: str, pos: int) -> list[tuple[int, int, str]]:
     return out
 
 
-_LOWER_BRAND_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][\w'’]{2,})[ \t]+(?P<w>[a-zäöü]+)"
-                             r"(?:[ \t]+(?P<f>gmbh|ag|kg|se|ltd|inc|llc|ohg|gbr|plc|mbh)\.?)?(?![\w-])")
+_LOWER_BRAND_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][\w'’]{2,})(?=[ \t]+(?P<w>[a-zäöü]+)"
+                             r"(?:[ \t]+(?P<f>gmbh|ag|kg|se|ltd|inc|llc|ohg|gbr|plc|mbh)\.?)?(?![\w-]))")
+# the company word stands in a lookahead: every word is tried as the brand, also the second word of a pair before it
+# ("das macht die x telecom": read in pairs, "die x" swallowed the brand; the sweep of 2026-12-05)
 
 
 def _german_adjective(low: str) -> bool:
@@ -1729,6 +1765,24 @@ def _german_adjective(low: str) -> bool:
     return False
 
 
+_COMMAND_REST_RE = re.compile(r"(?:^|[ \t])(?:--?[A-Za-z]|\[|<[A-Za-z]|\|[ \t]|[A-Z][A-Z0-9_]{2,}(?![a-z]))")
+
+
+def _command_line(text: str, a: int, b: int) -> bool:
+    """A lower-case word and the word after it that are a command with its subcommand (the usage lines of a
+    docstring or a manual: `tool solutions build NAME [--major]`), no company a speech recognition wrote in lower
+    case: the pair opens its line (after a prompt sign at most) and the line is indented or goes on with an option,
+    a bracket, a pipe or a placeholder in capitals. The sweep of 2026-12-05 found the name of a command line tool
+    learned as a company from its own usage text and replaced in 48 of 52 files of a code tree."""
+    start = text.rfind("\n", 0, a) + 1
+    head = text[start:a]
+    if head.strip(" \t$>#`*-") != "":
+        return False
+    end = text.find("\n", b)
+    rest = text[b:end if end != -1 else len(text)]
+    return head[:1] in (" ", "\t") and len(head) - len(head.lstrip(" \t")) >= 2 or bool(_COMMAND_REST_RE.search(rest))
+
+
 def _lower_company_word_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """A company a speech recognition writes in lower case (ask 2026-12-04-tcp-qg4v-1): a word no list knows before
     a company word (oxtrel telecom, plozmar consulting), a word after firma or company (firma oxtrel) and a word right
@@ -1738,6 +1792,8 @@ def _lower_company_word_candidates(text: str, blocked) -> list[tuple[int, int, s
     for m in _LOWER_BRAND_RE.finditer(text):
         if m.group("w") not in _LOWER_COMPANY_WORDS or blocked.hit(m.start("v"), m.end("w")):
             continue
+        if _command_line(text, m.start("v"), m.end("w")):
+            continue   # "tool solutions build NAME [--major]": a command and its subcommand, no company
         brand = m.group("v")
         if _lower_unknown(brand) and brand.casefold() not in _FIRST_NAMES:
             out.append((m.start("v"), m.end("f") if m.group("f") else m.end("w"), "company"))
@@ -1972,6 +2028,377 @@ def _particle_candidates_known(text: str, blocked) -> list[tuple[int, int, str]]
     return out
 
 
+# --------------------------------------------------------------------------- names a spoken sentence gives away by its words
+# (the sweep of 2026-12-05: asks 2026-11-30-tcp-xjg4-1, 2026-12-02-tcp-xjg4-1, 2026-11-30-tcp-bytg-15 and -17)
+
+_CAP = r"[A-ZÄÖÜ][^\W\d_]{2,}"
+_FOREIGN_PARTICLES = frozenset(("of", "del", "da", "de", "la", "le", "du", "della", "di", "dos", "el", "al", "bin", "ibn",
+                                "ben", "af", "av", "ter", "van"))
+
+
+def _text_lows(text: str) -> set[str]:
+    """The words a text writes in lower case: a word that is also written so is no name by its capital alone."""
+    return set(x.casefold() for x in re.findall(r"(?<![\w.@/-])[a-zäöüß]{3,}(?![\w.@/-])", text))
+
+
+def _unknown_name(word: str, lows, least: int = 4) -> bool:
+    """A capitalised word in the shape of a name that no list knows and the text never writes in lower case: what a
+    first name, a surname or a brand no list holds looks like. Alone it proves nothing; the rules below ask for
+    the words of the sentence around it."""
+    return (word[:1].isupper() and not word.isupper() and _name_shaped(word) and _letters(word) >= least
+            and not _CAMEL_RE.search(word) and not _known_word(word) and not _dictionary_word(word)
+            and not _generic_word(word) and not codes.is_code(word) and not codes.is_project_code(word)
+            and not _compound_known(word.casefold()) and not _technical_word(word) and word.casefold() not in lows)
+
+
+def _plain_before(word: str) -> bool:
+    """A capitalised word before a first name that is a word of the sentence and no part of the name: a noun, a
+    role or a word that only opens the sentence (Kollege Henrik, Vom Kollegen Henrik, Wie Katrin, Laut Lena). A
+    first name, a title (the title rule's business) and a vendor or product word (a product named like a person
+    follows it) are none."""
+    low = word.casefold().strip(".,;:!?()[]\"'")
+    if (not low or low in _FIRST_NAMES or low in _TITLE_WORDS or low in _VENDOR_WORDS or low in _SOURCE_PLATFORM_WORDS
+            or low in _LOWER_TECH or word.isupper()):
+        return False
+    return (low in _FUNCTION_WORDS or low in _GERMAN_FUNCTION or low in _STOP_SINGLES or low in _GENERIC_ADDRESSEES
+            or low in _ROLE_WORDS or _role_shape(low) or low in _GERMAN_KNOWN or low in _LOWER_COMMON
+            or low in _PERSON_NOUNS or _known_word(word))
+
+
+def _first_name_in_sentence_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A first name of the list where the lone first name rule passes it by (ask 2026-12-02-tcp-xjg4-1, a colleague
+    named in a sentence of a transcript): after a capitalised word of the sentence that is no name (der Kollege
+    Henrik, Vom Kollegen Henrik kam, Wie Katrin gestern gesagt hat, Laut Lena), before a German particle that opens
+    no surname (Jonas vom Netzwerkteam, gibt Ralf den Schlüssel) and with a genitive s (Henriks Skript). A first
+    name that is also a word (Max, Iris, Mark) is taken only after a noun of a person; a first name the text also
+    writes in lower case never."""
+    out = []
+    lows = None
+    for m in _LONE_WORD_RE.finditer(text):
+        w = m.group("v")
+        a, b = m.start("v"), m.end("v")
+        low = w.casefold()
+        if w.isupper() or blocked.hit(a, b):
+            continue
+        genitive = False
+        if low not in _FIRST_NAMES:
+            if not (low.endswith("s") and _lower_first(low[:-1]) and not _lower_word(low) and not _known_word(w)
+                    and not _dictionary_word(w)):
+                continue
+            genitive = True
+        elif low in _UNIT_WORDS or low in _ABBREVIATIONS:
+            continue
+        after = text[b:b + 1]
+        if after == "_" or (after == "." and (len(w) <= 3 or low in _MONTHS_DAYS or text[b + 1:b + 2].strip())):
+            continue
+        if re.search(r"[^\W_][-_/.]$", text[max(0, a - 2):a]) or re.match(r"[ \t]+\d", text[b:b + 4]):
+            continue   # a piece of a product name, an identifier or a path; Julia 1.9 is a language
+        prev = re.search(r"([^\W\d_][\w'’-]*)[ \t]+$", text[max(0, a - 40):a])
+        nxt = re.match(r"[ \t]+([^\W\d_][\w'’-]*)", text[b:b + 40])
+        prev_w = prev.group(1) if prev else ""
+        nxt_w = nxt.group(1) if nxt else ""
+        prev_cap = prev_w[:1].isupper() and prev_w.casefold() not in _SENTENCE_LEADS
+        if lows is None:
+            lows = _text_lows(text)
+        if low in lows:
+            continue
+        if genitive:
+            if not prev_cap or _plain_before(prev_w):
+                out.append((a, b - 1, "person"))   # the name without its genitive s
+            continue
+        person_noun = prev_w.casefold() in _PERSON_NOUNS
+        if not _lower_first(low) and not person_noun:
+            continue   # Max, Iris, Mark: a word, taken only after a noun of a person
+        if prev_cap and not _plain_before(prev_w):
+            continue   # a run of names or a product: the run rule's business
+        particle = nxt_w.casefold() in _PARTICLE_WORDS | {"of", "del", "da"}
+        if not prev_cap and not particle:
+            continue   # the lone first name rule has it
+        if nxt_w[:1].isupper() and not _plain_noun(nxt_w) and not (_known_word(nxt_w) or _dictionary_word(nxt_w)):
+            continue   # Kollege Henrik Qwendt: a surname follows, the run rule's business
+        if particle:
+            if nxt_w.casefold() in _FOREIGN_PARTICLES:
+                continue   # Bill of Materials, Maria del Mar: the particle rule decides
+            third = re.match(r"[ \t]+[^\W\d_][\w'’-]*[ \t]+([^\W\d_][\w'’-]*)", text[b:b + 80])
+            tw = third.group(1) if third else ""
+            if tw[:1].isupper() and not _known_word(tw) and not _dictionary_word(tw) and not _generic_word(tw):
+                continue   # Thomas von Qwertz: the particle rule decides
+        out.append((a, b, "person"))
+    return out
+
+
+_PERSON_NOUNS = frozenset("""kollege kollegen kollegin chef chefin chefs vorgänger vorgängerin nachfolger nachfolgerin
+praktikant praktikantin azubi werkstudent werkstudentin ansprechpartner ansprechpartnerin geschäftsführer
+geschäftsführerin mitarbeiter mitarbeiterin vorgesetzter vorgesetzte vertretung stellvertreter stellvertreterin
+colleague coworker co-worker boss teammate""".split())
+_PERSON_NOUN_ALT = "|".join(sorted((re.escape(w) for w in _PERSON_NOUNS), key=len, reverse=True))
+_ROLE_NAME_RE = re.compile(r"(?<![\w-])(?P<role>(?i:%s)|[A-ZÄÖÜ][a-zäöüß]{3,}(?:leiter|leiterin|manager|managerin))"
+                           r"(?:,?[ \t]+(?:der|die|den|dem))?[ \t]+(?P<v>%s)(?:[ \t]+(?P<l>%s))?(?![\w-])"
+                           % (_PERSON_NOUN_ALT, _CAP, _CAP))
+_FILL_DE = r"(?:(?:bei[ \t]+uns|dafür|dazu|da|dann|hier|dort|jetzt|aktuell|heute|morgen|gestern|gerade|noch|leider|" \
+           r"diese[ \t]+woche|nächste[ \t]+woche|mal|kurz|bitte|einfach|auch|schon|there|here|now|today|currently|" \
+           r"this[ \t]+week|next[ \t]+week)[ \t]+){0,3}"
+_PERSON_STATE = (r"zuständig|verantwortlich|im[ \t]+Urlaub|krank|nicht[ \t]+da|nicht[ \t]+mehr[ \t]+da|unterwegs|"
+                 r"on[ \t]+vacation|on[ \t]+holiday|on[ \t]+leave|out[ \t]+of[ \t]+office|sick|responsible")
+_TALKED = (r"gesprochen|telefoniert|geredet|abgestimmt|abgesprochen|geschrieben|gemailt|gechattet|vereinbart|"
+           r"ausgemacht")
+_SAID = (r"gesagt|gemeint|geschrieben|gefragt|geantwortet|geschickt|entschieden|bestätigt|erklärt|erzählt|"
+         r"versprochen|said|written|asked|confirmed|decided|promised")
+_INVITE = r"einladen|fragen|anrufen|anschreiben|ansprechen|informieren|dazuholen|mitnehmen|einbinden"
+_OWNED = (r"script|scripts|laptop|notebook|machine|pc|desk|team|mail|email|idea|call|turn|job|ticket|question|comment|"
+          r"proposal|notes|account|decision|vacation|holiday|birthday|boss|manager|colleague|review|slides|talk")
+_WHO_DOES = r"kennt|weiß|schickt|kümmert|sitzt|arbeitet|betreut|macht|meldet|ist|hat|war|kann|will|soll|muss"
+_PERSON_CONTEXT_RES = tuple(re.compile(p) for p in (
+    # Ansprechpartner ist bei uns X, zuständig ist X, the contact is X
+    r"(?<![\w-])(?i:ansprechpartner(?:in)?|zuständig|verantwortlich|contact(?:[ \t]+person)?|responsible)[ \t]+"
+    r"(?i:ist|sind|wäre|war|is|was)[ \t]+(?i:%s)(?:(?i:der|die)[ \t]+)?(?P<v>%s)(?![\w-])" % (_FILL_DE, _CAP),
+    # X ist dafür zuständig, X ist im Urlaub, X is on vacation
+    r"(?<![\w-])(?P<v>%s)[ \t]+(?:ist|war|is|was)[ \t]+(?i:%s)(?i:%s)(?![\w-])" % (_CAP, _FILL_DE, _PERSON_STATE),
+    # mit X gesprochen, mit dem X gestern telefoniert
+    r"(?<![\w-])(?i:mit)[ \t]+(?:(?:dem|der)[ \t]+)?(?P<v>%s)[ \t]+(?:[a-zäöüß]+[ \t]+){0,3}(?:%s)(?![\w-])"
+    % (_CAP, _TALKED),
+    # talked to X, spoke with X, checked with X, call X, told X
+    r"(?<![\w-])(?i:talk(?:ed|ing)?|spoke|spoken|speak|chatted|checked|check|met|sync(?:ed)?)[ \t]+(?:to|with)[ \t]+"
+    r"(?P<v>%s)(?![\w-])" % _CAP,
+    r"(?<![\w-])(?i:call|email(?:ed)?|ping(?:ed)?|tell|told)[ \t]+(?P<v>%s)(?=[ \t]*(?:[,.!?;]|$)|[ \t]+(?:about|and|"
+    r"to|if|when|whether|that|for|tomorrow|today|next|on|again|later)(?![\w-]))" % _CAP,
+    # den X mal einladen, die X dazu fragen
+    r"(?<![\w-])(?:den|die)[ \t]+(?P<v>%s)[ \t]+(?i:%s)(?:%s)(?![\w-])" % (_CAP, _FILL_DE, _INVITE),
+    # X, der schickt die Liste; mit X telefoniert, der kennt das
+    r"(?<![\w-])(?P<v>%s)(?:[ \t]+[a-zäöüß]+)?,[ \t]+(?:der|die)[ \t]+(?:%s)(?![\w-])" % (_CAP, _WHO_DOES),
+    # hat X dazu gesagt, was hat X gemeint
+    r"(?<![\w-])(?i:hat|hatte|has|had)[ \t]+(?:(?:der|die)[ \t]+)?(?P<v>%s)[ \t]+(?:[a-zäöüß]+[ \t]+){0,3}(?:%s)(?![\w-])"
+    % (_CAP, _SAID),
+    # X's script, X's laptop (an English possessive of a word no list knows before a thing a person has)
+    r"(?<![\w-])(?P<v>%s)['’]s[ \t]+(?i:%s)(?![\w-])" % (_CAP, _OWNED),
+))
+
+
+def _person_context_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A person whose first name no list holds, read from the words of the sentence (ask 2026-11-30-tcp-xjg4-1 and
+    what the sweep of 2026-12-02 left: an unlisted first name after a preposition): after a noun of a person (mein
+    Kollege X, unser Chef, der X, my colleague X, unser Teamleiter X), as the contact or the one in charge
+    (Ansprechpartner ist X, X ist dafür zuständig, X ist im Urlaub), in a sentence about talking to somebody (mit X
+    telefoniert, talked to X, den X mal einladen), before a relative clause about a person (X, der kennt das), as
+    the subject of a perfect of saying (hat X dazu gesagt) and with an English possessive before a thing a person
+    has (X's script). Only a capitalised word no list knows; a first name of the list is taken in the same places.
+    The learned forms carry the name to every other place of the import. A nickname that only answers a question
+    of who (Wer schaut auf den Job? X macht das.) is not read: the pass of the local model is measured on that
+    sentence (tests/test_lm_clean_llm.py, the cases en-nickname and de-spitzname of the meetings pack)."""
+    out = []
+    lows = None
+
+    def name(word: str) -> bool:
+        nonlocal lows
+        if lows is None:
+            lows = _text_lows(text)
+        if word.casefold() in _FIRST_NAMES:
+            return word[:1].isupper() and not word.isupper() and word.casefold() not in lows and _lower_first(word)
+        return _unknown_name(word, lows)
+
+    for m in _ROLE_NAME_RE.finditer(text):
+        v = m.group("v")
+        a, b = m.start("v"), m.end("v")
+        if blocked.hit(a, b) or not (name(v) or (v.casefold() in _FIRST_NAMES and v.casefold() not in _text_lows(text))):
+            continue
+        last = m.group("l")
+        if last and (_unknown_name(last, lows or _text_lows(text), least=3) or last.casefold() in _SURNAMES) \
+                and not blocked.hit(m.start("l"), m.end("l")):
+            b = m.end("l")   # mein Kollege X Y: the surname goes with the first name
+        out.append((a, b, "person"))
+    for rx in _PERSON_CONTEXT_RES:
+        for m in rx.finditer(text):
+            v = m.group("v")
+            a, b = m.start("v"), m.end("v")
+            if blocked.hit(a, b) or not name(v):
+                continue
+            out.append((a, b, "person"))
+    return out
+
+
+_SPELLED_MAIL_RE = re.compile(r"(?i)(?<![\w.@-])(?P<a>[^\W\d_]{2,})[ \t]+(?:dot|punkt)[ \t]+(?P<b>[^\W\d_]{2,})[ \t]+"
+                              r"(?:at|ät|et|klammeraffe)[ \t]+(?P<c>[^\W\d_][\w-]{1,})[ \t]+(?:dot|punkt)[ \t]+"
+                              r"(?P<t>[a-z]{2,10})(?![\w-])")
+
+
+def _spelled_mail_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A mail address said in words (first dot last at company dot de, vorname punkt nachname at firma punkt de):
+    the two words of the local part are a person and the word of the domain a company, unless it is a public mail
+    provider."""
+    out = []
+    for m in _SPELLED_MAIL_RE.finditer(text):
+        if blocked.hit(m.start("a"), m.end("b")):
+            continue
+        out.append((m.start("a"), m.end("b"), "person"))
+        c = m.group("c")
+        if c.casefold() not in _PUBLIC_PROVIDERS and not blocked.hit(m.start("c"), m.end("c")):
+            out.append((m.start("c"), m.end("c"), "company"))
+    return out
+
+
+_IT_COMPANY_RE = re.compile(r"(?<![\w-])(?P<v>%s(?:[ \t]%s)?)(?:[ \t]|-)(?:IT|I[ \t]T)(?![\w])" % (_CAP, _CAP))
+_LOWER_IT_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][^\W\d_]{3,})[ \t]+it(?![\w-])")
+_WORKS_AT_RE = re.compile(r"(?<![\w-])(?:(?i:arbeite|arbeitet|arbeiten|gearbeitet|leite|leitet)[^.!?,\n]{0,40}?[ \t]"
+                          r"bei[ \t]+(?:der[ \t]+|dem[ \t]+)?|(?i:work|works|worked|working)[ \t]+(?:at|for)[ \t]+|"
+                          r"(?i:lead|leads|run|runs|head)[ \t]+[^.!?,\n]{1,30}?[ \t]at[ \t]+)(?P<v>%s)(?![\w-])" % _CAP)
+
+
+_IT_GENERIC = frozenset((
+    "konzern schatten gruppen zentral zentrale fach kunden firmen haus standort büro werks verwaltungs schul klinik "
+    "krankenhaus bank banken behörden bundes landes stadt kommunal hochschul unternehmens abteilungs partner dienstleister "
+    "shadow corporate central group enterprise business global local legacy hybrid green office campus hospital "
+    "school retail").split())
+
+
+def _company_context_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A company no list and no legal form gives away, read from the words around it (asks 2026-11-30-tcp-bytg-15
+    and -17: the IT service company of a customer in a transcript, in every spelling the speech recognition gave
+    it): one or two capitalised words no list knows right before IT (X IT, X-IT, X Y IT; Konzern-IT and Gruppen-IT
+    are words and stay), in a German text also in lower case (die x it: no German word is "it"), and the word after
+    "arbeitet bei", "works at" or "lead ... at" (ich leite die IT bei X, I lead infrastructure at X; "wie ist das
+    bei X" asks about a product and stays)."""
+    out = []
+    lows = _text_lows(text)
+    for m in _IT_COMPANY_RE.finditer(text):
+        a, b = m.start("v"), m.end("v")
+        words = m.group("v").split()
+        if blocked.hit(a, b):
+            continue
+        unknown = [_unknown_name(w, lows, least=3) and w.casefold() not in _FIRST_NAMES
+                   and w.casefold() not in _IT_GENERIC for w in words]
+        if len(words) == 2 and unknown[0] and not unknown[1]:
+            if _letters(words[1]) > 3:
+                b = a + len(words[0])   # X Konzern IT: the name alone
+                words = words[:1]
+            # X Yz IT: a name the recognition split in two (its short second half reads as a word)
+        elif not unknown[-1]:
+            continue
+        elif len(words) == 2 and not unknown[0]:
+            a += len(words[0]) + 1
+            words = words[1:]
+        if sum(_letters(w) for w in words) < 4:
+            continue
+        out.append((a, b, "company"))
+    if _german_text(text):
+        for m in _LOWER_IT_RE.finditer(text):
+            v = m.group("v")
+            if not blocked.hit(m.start("v"), m.end("v")) and _lower_unknown(v) and v.casefold() not in _FIRST_NAMES \
+                    and v.casefold() not in _IT_GENERIC:
+                out.append((m.start("v"), m.end("v"), "company"))
+    for m in _WORKS_AT_RE.finditer(text):
+        v = m.group("v")
+        a, b = m.start("v"), m.end("v")
+        if not blocked.hit(a, b) and _unknown_name(v, lows) and v.casefold() not in _FIRST_NAMES:
+            out.append((a, b, "company"))
+    return out
+
+
+_SITE_WORDS = (r"Rechenzentrum|Rechenzentren|Standort|Standorte|Niederlassung|Werk|Büro|Filiale|Lager|Zentrale|Hauptsitz|"
+               r"Sitz|Außenstelle|Hotel|data[ \t]+cent(?:er|re)|datacenter|site|office|plant|branch|warehouse|"
+               r"headquarters|hotel")
+_SITE_IN_RE = re.compile(r"(?<![\w-])(?:%s)[ \t]+(?:in|bei|nahe|near|at)[ \t]+(?P<v>%s)(?![\w-])" % (_SITE_WORDS, _CAP))
+_HOTEL_AFTER_RE = re.compile(r"(?<![\w-])Hotel[ \t]+(?P<v>%s(?:[ \t]%s)?)(?![\w-])" % (_CAP, _CAP))
+_HOTEL_BEFORE_RE = re.compile(r"(?<![\w-])(?P<v>%s(?:[ \t]%s)?)[ \t]+(?:Hotel|Hotels|Inn|Gasthof|Gasthaus|Pension|"
+                              r"Hostel|Resort|Suites)(?![\w-])" % (_CAP, _CAP))
+
+
+def _site_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The place of a site and the name of a hotel (ask 2026-11-30-tcp-bytg-17, a hotel with its brand in a
+    transcript): a capitalised word no list knows after a site word and in, bei or near (das Rechenzentrum in X, the
+    data centre in X, im Hotel in X) and one or two such words right after Hotel or right before Hotel, Inn, Gasthof,
+    Pension, Hostel or Resort (Hotel X, im X Hotel, X Inn)."""
+    out = []
+    lows = _text_lows(text)
+    for rx in (_SITE_IN_RE, _HOTEL_AFTER_RE, _HOTEL_BEFORE_RE):
+        for m in rx.finditer(text):
+            a, b = m.start("v"), m.end("v")
+            words = m.group("v").split()
+            if rx is _HOTEL_AFTER_RE:
+                while len(words) > 1 and not _unknown_name(words[-1], lows):
+                    b -= len(words[-1]) + 1
+                    words.pop()
+            else:
+                while len(words) > 1 and not _unknown_name(words[0], lows):
+                    a += len(words[0]) + 1
+                    words.pop(0)
+            if blocked.hit(a, b) or not all(_unknown_name(w, lows) for w in words):
+                continue
+            out.append((a, b, "place"))
+    return out
+
+
+_INTERNAL_TLDS = frozenset(("local", "intern", "internal", "lan", "corp"))
+_INTERNAL_TLDS_WEAK = frozenset(("ad", "priv", "private", "home", "loc", "dom", "domain", "int"))
+"""Top-level labels that are also attribute names of code (df.loc, user.home, cfg.domain): read only in a host of
+three labels or more whose first label carries a digit or a hyphen (fs01.NAME.ad, srv-app.NAME.int)."""
+_ATTRIBUTE_OWNERS = frozenset(("self", "this", "cls", "threading", "thread", "args", "config", "conf", "cfg", "opts",
+                               "options", "settings", "ctx", "context", "env", "state", "data", "params", "var",
+                               "vars", "module", "each", "path", "obj", "item", "node", "tz", "time", "datetime",
+                               "date", "git", "net", "socket", "request", "response", "user", "app", "api", "db"))
+_INTERNAL_GENERIC = frozenset(("cluster", "svc", "pod", "example", "test", "lab", "labs", "dev", "prod", "stage",
+                               "staging", "demo", "local", "localdomain", "intern", "internal", "corp", "home", "lan",
+                               "office", "firma", "company", "domain", "windows", "contoso", "fabrikam", "adatum",
+                               "mshome", "workgroup", "invalid", "localhost", "kube", "consul", "docker", "node",
+                               "service", "default", "mgmt", "management", "infra", "cloud", "site", "net", "dmz"))
+_INTERNAL_HOST_RE = re.compile(r"(?i)(?<![\w.@-])(?P<host>" + _HOST_LABEL + r"(?:\." + _HOST_LABEL + r")+)(?![\w-])"
+                               r"(?!\.[\w])")
+
+
+_WINDOWS_DOMAIN_RE = re.compile(r"(?<![\w\\:.$-])(?P<d>[A-Z]{3,15})\\(?P<v>[A-Za-z][\w.$-]{2,})")
+_WINDOWS_GENERIC = frozenset(("hklm", "hkcu", "hkcr", "hku", "hkcc", "builtin", "workgroup", "azuread", "ntds",
+                              "sysvol", "netlogon", "system", "temp", "tmp", "users", "windows", "program", "data",
+                              "backup", "share", "public", "admin", "root", "home", "local", "localhost", "domain",
+                              "domäne", "corp", "intern", "appdata", "env", "cert", "wsman", "variable", "function"))
+
+
+def _internal_domain_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The domain of an internal host name (ask 2026-11-30-tcp-bytg-15: a server with an internal Active Directory
+    domain that reads like a short form of the customer): in srv01.NAME.local, fs01.ad.NAME.intern or NAME.local the
+    label an organisation chose for itself, right before an internal top-level label (local, intern, internal, lan,
+    corp; ad, priv, home, int only in a host whose first label carries a digit or a hyphen), a generic label skipped
+    (ad, corp, int); an attribute of code (threading.local(), self.internal) is no host. The host label, the top-level label and a
+    label that is a word, a technical term or generic (cluster.local, example.local, lab.local) stay. The same for
+    the domain of a Windows account (NAME\\svc_backup: capitals only, no computer name with a digit, no registry
+    hive, no folder word, no SQL Server instance, no built-in identity). Also inside a kept host name, a web address
+    or a backtick span, as the first name of a host is (`blocked.inner`)."""
+    inner = getattr(blocked, "inner", blocked)
+    out = []
+    for m in _INTERNAL_HOST_RE.finditer(text):
+        labels = m.group("host").split(".")
+        top = labels[-1].casefold()
+        machine = len(labels) >= 3 and re.search(r"[\d-]", labels[0]) is not None
+        if top not in _INTERNAL_TLDS and not (top in _INTERNAL_TLDS_WEAK and machine):
+            continue
+        if text[m.end():m.end() + 1] in ("(", "[", "=") or (not machine and any(
+                x.casefold() in _ATTRIBUTE_OWNERS or "_" in x for x in labels[:-1])):
+            continue   # threading.local(), self.internal, cfg.local = ...: an attribute of code, no host
+        i = len(labels) - 2
+        while i >= 0 and labels[i].casefold() in _INTERNAL_TLDS | _INTERNAL_TLDS_WEAK:
+            i -= 1   # fs01.NAME.ad.local, fs01.NAME.corp.local: the organisation stands before the generic part
+        if i < 0:
+            continue
+        label = labels[i]
+        low = label.casefold()
+        if (not label.isalpha() or _letters(label) < 3 or low in _INTERNAL_GENERIC or low in _HOST_ROLE_WORDS
+                or low in _SYSTEM_USERS or low in _PUBLIC_PROVIDERS or low in _FIRST_NAMES or low in GLUE_AFFIXES
+                or _known_word(label) or _dictionary_word(label) or low in _LOWER_TECH):
+            continue
+        a = m.start("host") + sum(len(x) + 1 for x in labels[:i])
+        if not inner.hit(a, a + len(label)):
+            out.append((a, a + len(label), "company"))
+    for m in _WINDOWS_DOMAIN_RE.finditer(text):
+        d = m.group("d")
+        low = d.casefold()
+        if re.match(r"x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}", m.group("v")):
+            continue   # b"QFI\xfb": an escape of a byte string, no account
+        if (inner.hit(m.start("d"), m.end("d")) or low in _WINDOWS_GENERIC or low in _INTERNAL_GENERIC
+                or low in _NOT_A_DOMAIN or low in _SYSTEM_USERS or _builtin_identity(text, m)
+                or _sql_instance(text, m, m.group("v")) or _known_word(d) or _dictionary_word(d) or low in _LOWER_TECH):
+            continue
+        out.append((m.start("d"), m.end("d"), "company"))
+    return out
+
+
 PROPOSED_RULES = (
     _firma_candidates,
     _wrap(_company_candidates, "company"),
@@ -2007,7 +2434,13 @@ PROPOSED_RULES = (
     _hyphen_break_candidates,
     _lone_line_candidates,
     _lone_first_name_candidates,
+    _first_name_in_sentence_candidates,
     _spoken_name_candidates,
+    _person_context_candidates,
+    _spelled_mail_candidates,
+    _company_context_candidates,
+    _site_name_candidates,
+    _internal_domain_candidates,
     _heading_name_candidates,
     _login_candidates,
     _login_shape_candidates,
@@ -2018,8 +2451,10 @@ PROPOSED_RULES = (
 
 
 
-_LOWER_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates"))
-"""The rules of names in lower case: their company needs no capital."""
+_LOWER_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_company_context_candidates",
+                          "_internal_domain_candidates", "_spelled_mail_candidates"))
+"""The rules of names in lower case (and of a company a host name or a spelled address writes in lower case): their
+company needs no capital."""
 
 
 def _plausible(text: str, a: int, b: int, cls: str, rule: str = "") -> bool:
@@ -2094,7 +2529,8 @@ def _trim_run(text: str, a: int, b: int) -> tuple:
         if low in _FIRST_NAMES and not w.isupper():
             return False
         if person:
-            return _person_known(w) or _generic_word(w) or low in _PRONOUNS
+            # schickt Felix Zugangsdaten: a German compound noun after a first name is a word of the sentence
+            return _person_known(w) or _generic_word(w) or low in _PRONOUNS or _noun_compound(w)
         return _known_word(w) or _generic_word(w) or low in _PRONOUNS
 
     while words and known(words[0][2]):

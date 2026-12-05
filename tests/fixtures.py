@@ -211,3 +211,18 @@ LOWER_TELECOM = " ".join((LOWER_TELECOM_BRAND, "telecom"))
 LOWER_EMPLOYER = MEETING_BRANDS[2].lower()
 LOWER_WORD_BRAND = "lantern"
 LOWER_WORD_COMPANY = " ".join((LOWER_WORD_BRAND, "gmbh"))
+
+# the sweep of 2026-12-05 (tests/test_wipe_sweep_1205.py; asks 2026-11-30-tcp-xjg4-1, 2026-12-02-tcp-xjg4-1,
+# 2026-11-30-tcp-bytg-15 and -17): the spellings a speech recognition gives the brand of an invented IT service
+# company (string operations on the brand), the label an invented organisation gave its internal domain with a host
+# and a Windows account of it, an invented command line tool and an invented product
+SERVICE_BRAND = MEETING_BRANDS[1]
+SERVICE_BRAND_HEARD = (SERVICE_BRAND[:3] + "t" + SERVICE_BRAND[3:], SERVICE_BRAND[:-2] + "er",
+                       SERVICE_BRAND.replace("z", "s"), SERVICE_BRAND[:4] + " " + SERVICE_BRAND[4:].capitalize())
+INTERNAL_DOMAIN_LABEL = "qvelb"
+INTERNAL_HOST = "srv-bkp01.%s.local" % INTERNAL_DOMAIN_LABEL
+INTERNAL_HOST_AD = "FS01.AD.%s.INTERN" % INTERNAL_DOMAIN_LABEL.upper()
+WINDOWS_DOMAIN = "QVELB"
+WINDOWS_ACCOUNT = WINDOWS_DOMAIN + "\\svc_backup"
+INVENTED_TOOL = "qvtool"
+INVENTED_PRODUCT = "Qlimbrax"

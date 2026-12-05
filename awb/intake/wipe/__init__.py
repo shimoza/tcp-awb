@@ -8,12 +8,18 @@ neither knows: strings shaped like the name of a person, a company or a place. I
                            column, a by-line, an initial, "Last, First", a login, a first name of the list, a first
                            name as a piece of a host name, a name in lower case (a first name or a common surname
                            that is no word, a first name with its surname, a word after a title, a name glued to
-                           a machine word: henrik qwendt, herr qwendt, svenjapc) ...
+                           a machine word: henrik qwendt, herr qwendt, svenjapc), a first name of the list
+                           next to a word of a spoken sentence, a word no list knows in a sentence about a
+                           person (mein Kollege X, mit X telefoniert, X's script), a mail address said in
+                           words, @first.last ...
     company   [company 1]  a legal form, a company label or column, "Firma X", a Russian legal form, the domain of a
                            mail address whose local part names a person, a company in lower case (a word no list
                            knows before a company word, after firma, any word but an article or an adjective before
-                           a legal form: drovnik telecom, lantern gmbh)
-    place     [place 1]    a street and number, a postcode and town, a place label or column
+                           a legal form: drovnik telecom, lantern gmbh), one or two words no list knows
+                           before IT, the word after arbeitet bei or works at, the domain label of an
+                           internal host name (srv01.X.local) and the domain of a Windows account
+    place     [place 1]    a street and number, a postcode and town, a place label or column, the place of a
+                           site (das Rechenzentrum in X), the name of a hotel
     unknown   [name 1]     a run of capitalised words that no list knows, an identifier, a lone word in a heading,
                            the account of a code-host address
 

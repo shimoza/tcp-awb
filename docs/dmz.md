@@ -54,10 +54,32 @@ customer data out of the model as far as it can:
   number, so `max-age` stays; a file name, the top-level label and the platform's own hosts are never read; a page of
   the code host (`features`, `explore`), a public organisation (`hashicorp`, `opentelekomcloud`) and a known word are
   no account.
+  In running speech (a meeting transcript, the notes of a call) a name often has no shape of its own, so the words
+  around it are read (the sweep of 2026-12-05, asks 2026-11-30-tcp-xjg4-1, 2026-11-30-tcp-bytg-15 and -17). A person:
+  a first name of `rules/first-names.txt` next to a word of the sentence that is no name (after the word that opens
+  the sentence, before a German particle, with a genitive s), a capitalised word no list knows after a noun of a
+  person (`mein Kollege X`), as the contact (`Ansprechpartner ist X`, `X ist im Urlaub`), in a sentence about talking
+  to somebody (`mit X telefoniert`, `talked to X`), before a relative clause about a person (`X, der kennt das`) and
+  with an English possessive before a thing a person has (`X's script`), a mail address said in words (`first dot
+  last at company dot de`, its domain word is a company) and a handle `@first.last` as one person. A company: one or
+  two words no list knows before `IT` (`X IT`, `X-IT`, a name the recognition split in two, in a German text also in
+  lower case; `Konzern-IT` and `Schatten-IT` are words and stay), the word after `arbeitet bei`, `works at` or `lead
+  ... at`, the domain label of an internal host name (`srv01.X.local`, also `.intern`, `.internal`, `.lan`, `.corp`;
+  the host itself stays) and the domain of a Windows account (`X\account`). A place: the word after a site word
+  and in, bei or near (`das Rechenzentrum in X`, `the data centre in X`) and the name next to `Hotel`. A short line
+  right above a list in notes is read like a heading, so a name over a block of action items goes also where the
+  notes carry no marks. A word of a list is never taken by these rules: a product in the same sentence stays.
   In a code file (`.py`, `.sh`, `.ps1`, `.tf`, `.yaml`, `.json`, `.sql`, `.bat`) names are guessed in its prose only:
   comments, docstrings and string literals that read like text. A key, an identifier, a column list, a SQL statement, a
   regular expression or a property name keeps its words; a registered form, a mail address and a name the import
   learned from prose, written capitalised as a word of its own, still go there. So the copy of a code file still runs.
+  A code file with no name and no secret in it comes through as written (the sweep of 2026-12-05, ask
+  2026-11-29-tcp-7c7b-2): the two lower-case speech rules are off in the prose of a code file, a command and its
+  subcommand in a usage text (`tool sub --flag`) are no company, a message about a secret (`"the token: %s"`,
+  `"no secret: pass rm the folder"`) holds none and its line is not removed, and a login label is a field only
+  at the start of its line (`the name: one of ...` in a sentence lists no logins), two machine words glued
+  (`sqlbackup`) are no login, a template reference (`{{secret:NAME}}`) holds no secret and two ids of one series
+  (`KB-ABCD, KB-EFGH`) or a font list are no "Last, First".
   A literal is a SQL statement only with a second keyword or a mark of a statement ("Update for Herr NAME" is a
   sentence), a quoted value inside a statement is prose, a placeholder (`${name}`, `%(name)s`) cuts a literal and the
   sentence around it is read, and the private report says `left in data: N guessed name(s)` for a code file in whose

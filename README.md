@@ -51,7 +51,9 @@ flowchart LR
   the hunspell dictionary (`sudo awb rules build-de-words`), which is GPL and so never enters this repository.
   A speech recognition writes names in lower case, and the wipe reads them there too: a first name or a common
   surname that is no word, a full name, a name after a title, a name glued to a machine word and a company before
-  a company word or a legal form. The wipe learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
+  a company word or a legal form. In running speech it also reads a name from the words around it: a first name
+  inside a sentence, a colleague or a contact no list knows, a company before IT, a hotel, a mail address said in
+  words. The wipe learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
   calibration pack shows it opens no leak, a word that could be a name waits for a review, and the learned words
   stay in the vault, never in this repository. The owner reviews the waiting words on the owner console: he marks
   the real names, one button learns the rest through the pack in one run.
