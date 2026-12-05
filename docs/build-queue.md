@@ -142,8 +142,10 @@ first failure, as `red: gate name` or `red: tests lost`) and the check lines, ex
 any code runs, with a line that names the paths: read their diff, then `awb build check REF --allow-protected` lets
 them through and the check line names them. A branch that replaced a test on purpose names it with
 `--tests-replaced TEST[,TEST...]`, an id of build/tests.json or a test node id as the `tests_replaced` field of a
-task takes them: the check writes them to `tests-replaced` in its run folder, check 10 lets their loss pass and its
-line names them. Any other lost test stays `red: tests lost`, and the check lines then name the lost nodes (at most
+task takes them: the check writes them to `tests-replaced` in its run folder, check 10 lets their loss pass and the
+check lines name each waived node (`- waived: NODE`, at most 20) and their count. The waiver is exact: an id
+waives only the test nodes its `run` names, and an id whose run names a whole file or a `-k` selection waives
+nothing (`- not waived: ID`); name its nodes instead. Any other lost test stays `red: tests lost`, and the check lines then name the lost nodes (at most
 20) and the option. Merging stays your step.
 A check records the branch name REF in `ref` beside `head`. A new `awb build check` of the same branch replaces a
 check of an older head that is still queued: that one ends `stopped: replaced by C-MMM` and never runs. `awb build

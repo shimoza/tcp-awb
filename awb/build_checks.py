@@ -580,6 +580,34 @@ def replaced_nodes(task: build.Task, tests_json) -> set[str]:
     return nodes
 
 
+def exact_replaced_nodes(task: build.Task, tests_json) -> tuple[set[str], list[str]]:
+    """The node ids `--tests-replaced` of a check of a branch waives, exactly: node ids as written plus the test node
+    ids (with `::`) the `run` field of a named entry of build/tests.json at the start commit names. An entry whose run
+    names a whole file or anything else than test nodes waives nothing; those ids come back as the second value (P2-5
+    of the review of 2026-12-05: an id waived a whole file)."""
+    nodes = {t for t in task.tests_replaced if "::" in t}
+    ids = {t for t in task.tests_replaced if "::" not in t}
+    wide: list[str] = []
+    found: set[str] = set()
+    entries = tests_json.get("tests") if isinstance(tests_json, dict) else None
+    for e in entries if isinstance(entries, list) else []:
+        if isinstance(e, dict) and e.get("id") in ids and isinstance(e.get("run"), str):
+            found.add(e["id"])
+            words = e["run"].split()
+            tests = [w for w in words if w.startswith("tests/")]
+            if tests and all("::" in w for w in tests) and not any(w in ("-k", "-m") for w in words):
+                nodes |= set(tests)
+            elif e["id"] not in wide:
+                wide.append(e["id"])
+    wide += sorted(ids - found)
+    return nodes, wide
+
+
+def _exactly_covered(node: str, nodes: set[str]) -> bool:
+    """The node is a waived node itself, one of its parameter cases or a test of a waived class."""
+    return any(node == n or node.startswith(n + "[") or node.startswith(n + "::") for n in nodes)
+
+
 def _tests_json_ok(host: Host, ctx: Ctx) -> bool:
     before = _json(show(host, ctx.start, "build/tests.json"))
     after = _json(show(host, ctx.tip, "build/tests.json"))
@@ -816,8 +844,17 @@ def check_hollow(host: Host, ctx: Ctx, after: dict[str, str]) -> None:
     before = baseline(host, ctx)
     if before is None:
         raise _fail(ctx, 10, "held: baseline")
-    nodes = replaced_nodes(ctx.task, _json(show(host, ctx.start, "build/tests.json")))
-    lost = [i for i, o in before.items() if o == "passed" and after.get(i) != "passed" and not _covered(i, nodes)]
+    branch = bool(build.CHECK_ID_RE.fullmatch(ctx.tid))
+    start_json = _json(show(host, ctx.start, "build/tests.json"))
+    gone = [i for i, o in before.items() if o == "passed" and after.get(i) != "passed"]
+    wide: list[str] = []
+    if branch:
+        nodes, wide = exact_replaced_nodes(ctx.task, start_json)
+        covered = _exactly_covered
+    else:
+        nodes, covered = replaced_nodes(ctx.task, start_json), _covered
+    lost = [i for i in gone if not covered(i, nodes)]
+    waived = sorted(i for i in gone if covered(i, nodes))
     diff = git(host, "diff", "-U0", "--no-color", "--no-ext-diff", ctx.start, ctx.tip, "--", "tests/").stdout
     for line in diff.decode("utf-8", "replace").split("\n"):
         if line.startswith("+") and not line.startswith("+++") and _MARKER_RE.search(line):
@@ -825,8 +862,15 @@ def check_hollow(host: Host, ctx: Ctx, after: dict[str, str]) -> None:
         if line.startswith("-") and not line.startswith("---") and _TEST_DEF_RE.match(line[1:]):
             ctx.removed_tests += 1
     ctx.lost = len(lost)
+    if branch:
+        for tid in wide:
+            ctx.lines.append("- not waived: %s names no test node in build/tests.json; name its nodes" % tid)
+        for node in waived[:LOST_SHOWN]:
+            ctx.lines.append("- waived: %s" % _node_shown(node))
+        if len(waived) > LOST_SHOWN:
+            ctx.lines.append("- waived: %d more" % (len(waived) - LOST_SHOWN))
     if lost:
-        if build.CHECK_ID_RE.fullmatch(ctx.tid):
+        if branch:
             for node in sorted(lost)[:LOST_SHOWN]:
                 ctx.lines.append("- lost: %s" % _node_shown(node))
             if len(lost) > LOST_SHOWN:
@@ -834,8 +878,9 @@ def check_hollow(host: Host, ctx: Ctx, after: dict[str, str]) -> None:
             ctx.lines.append("- a test replaced on purpose: awb build check REF --tests-replaced NODE[,NODE...]")
         raise _fail(ctx, 10, "red: tests lost")
     note = "%d skip or xfail marker(s) added, %d test line(s) removed" % (ctx.markers, ctx.removed_tests)
-    if build.CHECK_ID_RE.fullmatch(ctx.tid) and ctx.task.tests_replaced:
-        note += "; replaced by --tests-replaced: %s" % " ".join(ctx.task.tests_replaced)
+    if branch and ctx.task.tests_replaced:
+        note += "; %d lost node(s) waived; replaced by --tests-replaced: %s" % (len(waived),
+                                                                             " ".join(ctx.task.tests_replaced))
     _ok(ctx, 10, note)
 
 

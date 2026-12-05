@@ -2371,6 +2371,43 @@ def test_tests_replaced_never_covers_a_lost_test_it_does_not_name(world, capsys)
     assert "- a test replaced on purpose: awb build check REF --tests-replaced NODE[,NODE...]" in log
 
 
+def whole_file_entry(w) -> None:
+    """An entry S2 of build/tests.json in main whose run names the whole of tests/test_x.py."""
+    rows = [{"id": "S1", "name": "one", "run": "pytest tests/test_x.py::test_one", "status": "passing"},
+            {"id": "S2", "name": "the file", "run": "pytest tests/test_x.py", "status": "passing"}]
+    his_test(w, "build/tests.json", json.dumps({"tests": rows}, indent=1) + "\n")
+
+
+def test_an_id_whose_run_is_a_whole_file_waives_no_other_test_of_that_file(world, capsys):
+    """P2-5 of the review of 2026-12-05: the id of one entry waived every test of the file its run names."""
+    whole_file_entry(world)
+    outside_branch(world, files={"tests/test_x.py": "def test_one():\n    assert 1 + 1 == 2\n"})
+    world.host.working = world.seed
+    rc = buildrun.check_main("pr-1", world.host, tests_replaced=("S2",))
+    out = capsys.readouterr().out
+    run = build.latest(build.check_ids(world.runs)[-1], world.runs)
+    assert rc == 1 and run.state == "red: tests lost", out
+    log = checks_of(run).splitlines()
+    assert "- not waived: S2 names no test node in build/tests.json; name its nodes" in log
+    assert "- lost: tests/test_x.py::test_two" in log and "- lost: tests/test_x.py::test_three" in log
+
+
+def test_an_id_naming_one_node_waives_that_node_and_the_check_lines_list_what_was_waived(world, capsys):
+    whole_file_entry(world)
+    outside_branch(world, files={"tests/test_x.py": WITHOUT_THREE.replace("def test_one", "def test_uno")})
+    world.host.working = world.seed
+    rc = buildrun.check_main("pr-1", world.host, tests_replaced=("S1", "tests/test_x.py::test_three"))
+    out = capsys.readouterr().out
+    run = build.latest(build.check_ids(world.runs)[-1], world.runs)
+    assert rc == 0 and run.state == "passed", out
+    log = checks_of(run).splitlines()
+    assert [ln for ln in log if ln.startswith("- waived: ")] == ["- waived: tests/test_x.py::test_one",
+                                                                  "- waived: tests/test_x.py::test_three"]
+    assert "  - waived: tests/test_x.py::test_one" in out.splitlines()
+    assert any(ln.startswith("10 ok ") and "; 2 lost node(s) waived; replaced by --tests-replaced: S1 "
+               "tests/test_x.py::test_three" in ln for ln in log)
+
+
 def test_awb_build_check_passes_tests_replaced_split_at_commas_and_refuses_a_word_that_is_no_test(monkeypatch,
                                                                                                     capsys):
     seen = []
