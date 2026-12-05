@@ -86,7 +86,7 @@ def test_a_file_put_again_comes_again_next_to_the_first(lap, obs_fake, tmp_path)
 def test_an_empty_out_and_a_missing_folder(lap, obs_fake, tmp_path):
     for k in [k for k in obs_fake.objects if k.startswith(BASE + "out/") and not k.endswith("out/")]:
         del obs_fake.objects[k]
-    assert run(obs_fake, to=tmp_path / "d")[1] == ["%s: out/ holds no file yet" % CODE]
+    assert run(obs_fake, to=tmp_path / "d")[1] == ["%s: the project folder holds no result yet" % CODE]
     with pytest.raises(cleanfetch.FetchError, match="no folder in the bucket"):
         run(obs_fake, project="tcp-k4n7", to=tmp_path / "d")
     with pytest.raises(laptop.LaptopError):

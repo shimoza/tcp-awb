@@ -1,10 +1,11 @@
 """`awb clean fetch tcp-xxxx [--to DIR] [--save]` (task ux2-laptop-fetch, UX review of 2026-10-24, change 2): a
 finished deliverable reaches the owner's laptop.
 
-On the host `awb bucket put CODE FILE --reveal` puts the file with the real names back into `<YYYY-MM>/tcp-xxxx/out/`
-of the bucket. On the laptop this command lists that `out/` with his own key (AWB_OBS_AK and AWB_OBS_SK), downloads the
-files that are not fetched yet into a folder and prints one line per file. It never lists, reads or writes `in/`, and
-it goes through HTTPS_PROXY like `--put`.
+On the host `awb bucket put CODE FILE --reveal` puts the file with the real names back into `<YYYY-MM>/tcp-xxxx/`
+of the bucket (the results lie flat there, docs/bucket-layout.md; `out/` of the old layout is read until the move). On
+the laptop this command lists the top of that folder with his own key (AWB_OBS_AK and AWB_OBS_SK) by one level, so
+`in/` is never opened, downloads the results that are not fetched yet into a folder and prints one line per file. It
+never lists, reads or writes the inside of `in/`, and it goes through HTTPS_PROXY like `--put`.
 
 The folder is `--to DIR`; else, once a layout root is set with `awb clean layout` (task R6), `out/` of the project in
 the layout, `<root>/YYYY-MM/tcp-xxxx/out/` (the folder found there, else the month of the project's bucket folder);
@@ -12,9 +13,9 @@ else the one saved before with `--to DIR --save` (the file `fetch-dir` of the la
 folder under /mnt/c/Users/<him>/... What was fetched is remembered in `vault/fetched.tsv` of the
 laptop (key, etag, day, mode 600): a file counts as fetched while its etag is the same, a file put again with
 `--replace` has a new etag and comes again, next to the first under a name with (2). `--again NAME` (task FA,
-2026-10-30) fetches the file NAME of out/ again although it is recorded; a local file of that name stays: the new
+2026-10-30) fetches the result NAME again although it is recorded; a local file of that name stays: the new
 one gets the (2) name beside it. Nothing here prints a customer
-name: the lines carry file names and counts. A Markdown deliverable is in out/ as md and HTML (task DN): both come,
+name: the lines carry file names and counts. A Markdown deliverable is in the folder as md and HTML (task DN): both come,
 and the line of the HTML names its Windows path (D:\\Deliveries\\...) to open it, select all and paste into a mail. A
 Windows `--to` (D:\\Deliveries\\offers) is read as /mnt/d/Deliveries/offers (`clean.windows_path`). A `--to` in the
 report folder of `awb clean report` is refused (rules/report-workbook.txt).
@@ -79,8 +80,8 @@ def windows_of(path: Path) -> str:
 
 
 def fetch(project: str, to: Path | None, *, client=None, save: bool = False, again=(), say=print) -> int:
-    """The new files of out/ of `project` into the folder, also the files named in `again` (their name in out/) even
-    when they were fetched before. Returns the number of files that failed or that `again` names and out/ lacks."""
+    """The new results of `project` into the folder, also the files named in `again` (their name in the folder) even
+    when they were fetched before. Returns the number of files that failed or that `again` names and the folder lacks."""
     from awb import bucket, bucket_layout, clean, obs
 
     from awb import cleanreport
@@ -104,23 +105,24 @@ def fetch(project: str, to: Path | None, *, client=None, save: bool = False, aga
             folder = Path(os.path.abspath((found if found is not None else root / base.rstrip("/")) / "out"))
             if cleanreport.in_report_folder(folder):
                 raise FetchError("the layout root lies in the report folder: set another with awb clean layout")
-        prefix = base + bucket_layout.OUT                       # in/ is never asked for
-        objects = [(k, s, e) for k, s, e in c.list(prefix).objects
-                   if k.startswith(prefix) and not k.endswith("/") and k.rsplit("/", 1)[-1] != ".keep"]
+        # the top of the folder by one level (in/ is never opened) and out/ of the old layout
+        objects = [(k, s, e) for k, s, e in c.list(base, "/").objects + c.list(base + bucket_layout.OUT).objects
+                   if bucket_layout.is_result(base, k)]
+        objects = list({k: (k, s, e) for k, s, e in objects}.values())
         folder.mkdir(parents=True, exist_ok=True)
         if save:
             save_dir(folder)
         again = set(again)
-        labels = {k[len(prefix):] for k, _, _ in objects}
+        labels = {k.rsplit("/", 1)[-1] for k, _, _ in objects}
         missing = sorted(again - labels)
         for name in missing:
-            say("%s: not in out/, nothing fetched again" % name)
+            say("%s: not in the project folder, nothing fetched again" % name)
         if not objects:
-            say("%s: out/ holds no file yet" % project)
+            say("%s: the project folder holds no result yet" % project)
             return len(missing)
         known, failed = fetched(), len(missing)
         for key, size, etag in sorted(objects):
-            label = key[len(prefix):]
+            label = key.rsplit("/", 1)[-1]
             if (key, etag) in known and label not in again:
                 say("%s: already fetched" % label)
                 continue

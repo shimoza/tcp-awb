@@ -14,7 +14,7 @@ The owner drops files into an inbox in the OBS console and describes one in his 
 3. A file from or about a customer that reached you through the lab inbox: stop, tell him, keep it out of git
    and ask him to drop it into the owner inbox.
 4. Name a deliverable `<project code>-<kind word>-<language>.<ext>` from the start (`tcp-q7m4-mapping-de.md`); the
-   review commands propose one. Results go out with `awb xchg put FILE` into `<code>/from-session/<date>/<kind>/` of the lab bucket; say its `get it:` line. Codes only
+   review commands propose one. Results go out with `awb xchg put FILE` into `<YYYY-MM>/<code>/` of the lab bucket (name by meaning, `-de`/`-ru`); say its `get it:` line. Codes only
    for customers; logs of our own lab runs keep their ids. An image only with `--image --reason "what it shows, checked for names"`, a
    console image never. A put never waits for a review and replaces only secrets.
 5. `awb xchg list` shows what you put; `awb inbox list` shows the lab inbox.

@@ -32,11 +32,11 @@ def project(home, register_path, monkeypatch):
     return projects.spawn(home, "engagement", GOAL, fx.CUSTOMER_CODE, register_path)
 
 
-def test_a_new_folder_gets_a_keep_file_in_in_and_out(home, fake, project):
+def test_a_new_folder_gets_a_keep_file_in_in(home, fake, project):
     folder, created = bucket.ensure_folder(fake.client(), project)
     assert created
-    for sub in ("in/", "out/"):
-        assert fake.objects[folder + sub + ".keep"] == bucket_layout.KEEP_TEXT
+    assert fake.objects[folder + "in/.keep"] == bucket_layout.KEEP_TEXT
+    assert folder + "out/.keep" not in fake.objects, "the layout of 2026-12-05 has no out/"
     assert b"ignored by awb" in bucket_layout.KEEP_TEXT
 
 
@@ -46,7 +46,7 @@ def test_sync_adds_keep_to_an_old_folder_once_and_never_twice(home, fake, projec
         fake.objects[key] = b""                                  # a folder made before BK
     c = fake.client()
     bucket.sync(home, c)
-    assert {folder + "in/.keep", folder + "out/.keep"} <= set(fake.objects)
+    assert folder + "in/.keep" in fake.objects
     fake.objects[folder + "in/.keep"] = b"edited by hand"
     puts = []
     real = c.put_bytes
@@ -92,12 +92,12 @@ def test_the_key_service_takes_the_keep_files_and_nothing_wider(svc, own, home, 
 def test_sync_through_the_key_service_writes_the_keep_files(svc, own, home, project):  # noqa: F811
     folder, _ = bucket.ensure_folder(bucket.client(), project)
     assert own.objects[folder + "in/.keep"] == bucket_layout.KEEP_TEXT
-    assert own.objects[folder + "out/.keep"] == bucket_layout.KEEP_TEXT
+    assert folder + "out/.keep" not in own.objects
 
 
 def test_a_new_folder_is_month_and_code_with_in_and_out_and_keep(home, fake, project):
     """Replaces test_a_new_folder_is_month_and_code_with_in_and_out of tests/test_bucket_layout.py (B-026-1)."""
     folder, created = bucket.ensure_folder(fake.client(), project)
     assert created and folder == bucket_layout.folder_of(project.created[:7], project.code)
-    assert set(fake.objects) == {folder, folder + "in/", folder + "out/", folder + "in/.keep", folder + "out/.keep"}
+    assert set(fake.objects) == {folder, folder + "in/", folder + "in/.keep"}    # no out/ since 2026-12-05
     assert (bucket.IN, bucket.OUT) == (bucket_layout.IN, bucket_layout.OUT) == ("in/", "out/")

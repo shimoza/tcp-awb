@@ -109,7 +109,7 @@ def test_a_clean_file_moves_from_the_lab_inbox_into_the_project(svc, buckets, la
     assert code == 0, err
     assert (Path(lab_project.path) / "input" / "vendor-notes.md").read_bytes() == b"The appliance needs two NICs and UEFI.\n"
     assert "inbox/vendor-notes.md" not in lab.objects
-    assert lab.objects["%s/in/vendor-notes.md" % lab_project.code] == b"The appliance needs two NICs and UEFI.\n"
+    assert lab.objects["%s/%s/in/vendor-notes.md" % (lab_project.created[:7], lab_project.code)] == b"The appliance needs two NICs and UEFI.\n"
 
 
 def test_an_opaque_file_of_the_lab_inbox_goes_to_input_opaque_out_of_git(svc, buckets, lab_project, capsys,
@@ -391,7 +391,8 @@ def test_a_terraform_file_without_addresses_or_names_is_put_under_its_id(svc, bu
                  '  az     = data.opentelekomcloud_compute_availability_zone_v2.az.name\n}\n', encoding="utf-8")
     code, _, err = run(["xchg", "put", str(f)], capsys)
     assert code == 0, err
-    assert [k for k in lab.objects if "/from-session/" in k and k.endswith(".tf") and "main" not in k]
+    folder = "%s/%s/" % (lab_project.created[:7], lab_project.code)      # the layout of 2026-12-05
+    assert [k for k in lab.objects if k.startswith(folder) and k.endswith(".tf") and "main" not in k]
 
 
 # --------------------------------------------------------------------------- clean
@@ -663,7 +664,7 @@ def test_a_file_in_a_subfolder_of_the_lab_inbox_is_taken(svc, buckets, lab_proje
     code, out, err = run(["inbox", "take", "readme"], capsys)
     assert code == 0, err
     assert (Path(lab_project.path) / "input" / "readme.md").exists()
-    assert lab.objects["%s/in/readme.md" % lab_project.code] == b"Boot the image with UEFI.\n"
+    assert lab.objects["%s/%s/in/readme.md" % (lab_project.created[:7], lab_project.code)] == b"Boot the image with UEFI.\n"
     assert "inbox/meraki/readme.md" not in lab.objects
 
 

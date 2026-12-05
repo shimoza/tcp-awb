@@ -89,7 +89,8 @@ CLAUDE_FIXES = (
 CLAUDE_FIXES += tuple((old + " " + SCRUB_REPORT_RULE, new + " " + SCRUB_REPORT_RULE) for old, new in CLAUDE_FIXES
                       if old.startswith("- Files from him come through the bucket inboxes"))
 """The inbox fixes hold for a line that already ends with the scrub report rule (his rule of 2026-11-27)."""
-CLAUDE_FIXES += ((devnote.FILE_RULE_OLD, devnote.FILE_RULE), (REVIEW_L1_OLD, REVIEW_L1))
+CLAUDE_FIXES += ((devnote.FILE_RULE_OLD, devnote.FILE_RULE), (REVIEW_L1_OLD, REVIEW_L1),
+                 (devnote.FILE_RULE_OUT, devnote.FILE_RULE))
 """Docs class (2026-12-02): the file line named out/ of the owner bucket for a put file and level 1 named the
 workflows by a relative path the tool guard refuses."""
 CLAUDE_FIXES += tuple((old, LEVEL_2) for old in LEVEL_2_OLD)
@@ -98,7 +99,7 @@ CLAUDE_FIXES += (("- " + OWN_OUTPUT_RULE_OLD, "- " + OWN_OUTPUT_RULE),)
 """tcp-xjg4 ask 2026-11-30-6: the paste rule says where its command runs."""
 CLAUDE_ADD = (
     ("- Proof goes to evidence/, results to deliverables/, review records to reviews/.",
-     "- Files for him leave with `awb xchg put FILE` (the lab bucket, from-session/<date>/).",
+     "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM>/<project code>/).",
      "awb xchg put"),
     ("- RESOURCES.md lists what the project uses, with platform ids and codes.",
      "- " + OWN_OUTPUT_RULE,
@@ -157,12 +158,28 @@ NOTICE = ("The Workbench rules or the CLAUDE.md of this project changed since th
 # --------------------------------------------------------------------------- the files of a project
 
 
+LINE_SUBS = (
+    ("- Files for him leave with `awb xchg put FILE`",
+     re.compile(r"\(the lab bucket, from-session/<date>/\)\. Name every deliverable `(tcp-[a-z0-9]+)-<kind word>-"
+                r"<language>\.<ext>` from the start \(`tcp-[a-z0-9]+-mapping-de\.md`\),"),
+     r"(the lab bucket, folder <YYYY-MM>/\1/). Name every deliverable by meaning in lowercase words joined by "
+     r"hyphens, -de or -ru for German or Russian, from the start (`mapping-de.md`, not `\1-mapping-de.md`),"),
+    ("- Files for him leave with `awb xchg put FILE`", re.compile(r"\(the lab bucket, from-session/<date>/\)"),
+     "(the lab bucket, folder <YYYY-MM>/<project code>/)"),
+)
+"""(line start, pattern, replacement): the one layout of 2026-12-05 (docs/bucket-layout.md). The put line named
+from-session/<date>/ and a deliverable name that began with the project code; it names the project's month folder
+and the name by meaning now. Run on every file after the cuts; a line of another start is never touched."""
+
+
 def _fix_lines(text: str, fixes, adds=(), cuts=(), drops=(), appends=()) -> str:
     lines = text.split("\n")
     for old, new in fixes:
         lines = [new if line.rstrip() == old else line for line in lines]
     for start, old, new in cuts:
         lines = [line.replace(old, new) if line.startswith(start) else line for line in lines]
+    for start, pattern, new in LINE_SUBS:
+        lines = [pattern.sub(new, line) if line.startswith(start) else line for line in lines]
     lines = [line for line in lines if line.rstrip() not in drops]
     for anchor, new, marker in adds:
         if any(marker in line for line in lines):

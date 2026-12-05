@@ -152,7 +152,7 @@ install. `awb clean register CUST-XXXX` asks the written forms of the customer o
   awb clean shell        # then open a new terminal
   awb clean apt-hook     # prints one sudo command: run it, then awb clean apt-hook --check
   ```
-- `awb clean fetch tcp-xxxx [--to DIR] [--save] [--again NAME]` brings a finished deliverable to the laptop. On the host `awb bucket put CODE FILE --reveal` puts the file with the real names into `out/` (a Markdown file as `.md` and `.html`, the HTML to paste into a mail) and ends with `get it: Total Commander, bucket awb, folder <YYYY-MM>/tcp-xxxx/out/, or on the laptop: awb clean fetch tcp-xxxx`. On the laptop the command lists only `out/` of the project's bucket folder with your key, downloads the files not fetched yet into DIR (`--save` keeps DIR as the default, for example a folder under `/mnt/c/Users/<you>/`) and prints one line per file, for an HTML file also its Windows path to open. `--to C:\Users\<you>\Downloads` is read as `/mnt/c/Users/<you>/Downloads`. What was fetched is remembered by etag in `~/awb-laptop/vault/fetched.tsv` and not fetched again; `--again NAME` (the file name in `out/`, repeatable) fetches it again and keeps a local file of that name, the new one gets ` (2)`. `in/` is never touched.
+- `awb clean fetch tcp-xxxx [--to DIR] [--save] [--again NAME]` brings a finished deliverable to the laptop. On the host `awb bucket put CODE FILE --reveal` puts the file with the real names into the project folder (a Markdown file as `.md` and `.html`, the HTML to paste into a mail) and ends with `get it: Total Commander, bucket awb, folder <YYYY-MM>/tcp-xxxx/, or on the laptop: awb clean fetch tcp-xxxx`. On the laptop the command lists only the results of the project's bucket folder (its top, and `out/` of an older folder) with your key, downloads the files not fetched yet into DIR (`--save` keeps DIR as the default, for example a folder under `/mnt/c/Users/<you>/`) and prints one line per file, for an HTML file also its Windows path to open. `--to C:\Users\<you>\Downloads` is read as `/mnt/c/Users/<you>/Downloads`. What was fetched is remembered by etag in `~/awb-laptop/vault/fetched.tsv` and not fetched again; `--again NAME` (the file name in the folder, repeatable) fetches it again and keeps a local file of that name, the new one gets ` (2)`. `in/` is never touched.
 - `awb clean report [--dir DIR] [--save]` brings the codes file of the report workbook to the laptop (section "Report workbook" below).
 - `awb clean inventory ROOT... [--project tcp-xxxx] [--label LABEL] [--put]` lists the files under the folders you name without their content, for the move plan: the full list with the real paths stays in `~/awb-laptop/vault/inventory/` (600), the coded copy (paths coded through the same name machinery, `[withheld]` where one still carries a name, sizes and hashes) is what `--put` sends to `reports/inventory/` of the bucket. The report folder and the report workbook are skipped, a root under OneDrive needs `--include-onedrive`.
 - Behind a corporate proxy `--put`, `awb clean fetch`, `awb clean report`, `awb clean inventory --put` and `awb clean update` use `HTTPS_PROXY` and `https_proxy` (git reads them too).
@@ -255,17 +255,17 @@ happen where they arise, without a plan (D-B1). Both copy, compare size and md5 
 source only after that; a move that fails leaves the source where it was.
 
 - `awb fetch tcp-xxxx`, after the download: every put whose INDEX.md row says fetched 30 days or more before today
-  moves to `tcp-xxxx/_archive/<YYYY-MM of the put>/from-session/<date>/<kind>/<key>` of the lab bucket, the HTML
+  moves to `_archive/<name>` of its project folder of the lab bucket (an old-layout put to `tcp-xxxx/_archive/<YYYY-MM of the put>/from-session/...`), the HTML
   page of a Markdown put with it, and its row leaves INDEX.md. The key service does it (the op `obs` ARCHIVE, your
   processes only). One line says `archived N put(s) fetched 30 days or more ago` and counts a failed move, which never
   stops the fetch. `--no-archive` skips it.
-- `awb bucket put tcp-xxxx FILE`: when `out/` holds an older version of the same group (project, normalised stem,
+- `awb bucket put tcp-xxxx FILE`: when the project folder holds an older version of the same group (project, normalised stem,
   suffix, as the plan groups: `offer v1.md` for `offer v2.md`, its HTML page with it), the older one moves to
   `<YYYY-MM>/tcp-xxxx/_archive/<stamp>/<name>` first (the key service, op `bucket_archive`), then the new one is
-  put. A file with the size and md5 of one of its group in `out/` is not put again; one line says so. `--replace`
+  put. A file with the size and md5 of one of its group in the folder is not put again; one line says so. `--replace`
   still means the same name only: that file is overwritten, not archived.
 
-Nothing is deleted on the work side, and the key service never deletes a file of `out/` or `from-session/` without its
+Nothing is deleted on the work side, and the key service never deletes a result or a put without its
 compared copy in `_archive/`.
 
 ### As a plugin for Claude Code

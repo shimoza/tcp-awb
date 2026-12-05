@@ -253,7 +253,7 @@ ADMIN_OPS = ("bucket_archive", "bucket_drop_in", "bucket_get", "bucket_list", "b
              "notify", "ping", "reload", "status", "tenant_readonly", "load_alias", "test_login")
 EXCHANGE_METHODS = ("GET", "HEAD", "PUT", "DELETE", "LIST", "COPY", "MONTHS", "OBS", "OWNER_HAS", "TAKE_OWNER", "INBOX_FIND",
                     "WEB_READ", "TAKE_LAB", "OWNER_FOLDER", "WEB_PUT_IN", "BUCKET_GET", "BUCKET_LIST", "BUCKET_PUT",
-                    "BUCKET_DROP_IN", "LAB_LIST", "FETCHED", "ARCHIVE")
+                    "BUCKET_DROP_IN", "LAB_LIST", "FETCHED", "ARCHIVE", "PUTS")
 NOTIFY_MAX = 4000      # characters of an owner mail through the admin socket (awb ui watch --mail)
 CONSOLE_USER = "awb-console"
 """The system user of the console's tenant inventory (F2, his decision of 2026-10-04): it alone reads a test tenant

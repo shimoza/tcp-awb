@@ -114,13 +114,20 @@ def write(project, name: str, text: str = ENGLISH) -> Path:
     return f
 
 
+def folder(code: str) -> str:
+    """The project's folder of the layout of 2026-12-05: the month it was created (today, by spawn)."""
+    return "%s/%s/" % (datetime.date.today().strftime("%Y-%m"), code)
+
+
 def puts(lab, code: str) -> list[str]:
-    """The put objects under from-session/, INDEX.md counted apart."""
-    return sorted(k for k in lab.objects if k.startswith("%s/from-session/" % code) and k != index(code))
+    """The put objects at the top of the project's folder and under the old from-session/, INDEX.md apart."""
+    f = folder(code)
+    return sorted(k for k in lab.objects if (k.startswith(f) and "/" not in k[len(f):] or
+                                             k.startswith("%s/from-session/" % code)) and k != index(code))
 
 
 def index(code: str) -> str:
-    return "%s/from-session/INDEX.md" % code
+    return folder(code) + "INDEX.md"
 
 
 def rows(lab, code: str) -> list[list[str]]:
@@ -143,18 +150,18 @@ def test_bk1_a_put_without_kind_and_lang_gets_doc_the_guessed_language_and_the_m
     c = lab_project.code
     put([str(write(lab_project, "result.csv", "flavor,count\ns3.large.2,4\n"))], capsys)
     put([str(write(lab_project, "notes.txt", GERMAN))], capsys)
-    assert puts(lab, c) == ["%s/from-session/%s/doc/%s-doc-de-1432.txt" % (c, DAY, c),
-                            "%s/from-session/%s/doc/%s-doc-en-1432.csv" % (c, DAY, c)]
+    # the layout of 2026-12-05: the kind word, -de for German, no date and no minute in a first issue
+    assert puts(lab, c) == [folder(c) + "doc-de.txt", folder(c) + "doc.csv"]
 
 
 def test_bk1_kind_and_lang_name_the_folder_and_the_key_on_a_german_clock(svc, lab, lab_project, capsys, clock):
     c = lab_project.code
     clock["t"] = NOW.replace(hour=9, minute=5)
     out, _ = put([str(write(lab_project, "sizes.csv", "a,b\n")), "--kind", "Sizing", "--lang", "de"], capsys)
-    key = "%s/from-session/%s/sizing/%s-sizing-de-0905.csv" % (c, DAY, c)
+    key = folder(c) + "sizing-de.csv"
     assert puts(lab, c) == [key] and ("as %s (" % key) in out
     put([str(write(lab_project, "dump.backup1", "x\n")), "--kind", "dump"], capsys)
-    assert "%s/from-session/%s/dump/%s-dump-en-0905" % (c, DAY, c) in lab.objects, "no extension that is not plain"
+    assert folder(c) + "dump" in lab.objects, "no extension that is not plain"
     for bad in (["--kind", "x"], ["--kind", "two words"], ["--lang", "deu"]):
         code, _, err = run(["xchg", "put", str(write(lab_project, "x.csv", "a\n"))] + bad, capsys)
         assert code == 1 and ("--kind" in err or "--lang" in err)
@@ -162,34 +169,35 @@ def test_bk1_kind_and_lang_name_the_folder_and_the_key_on_a_german_clock(svc, la
 
 def test_bk1_a_second_put_in_the_same_minute_gets_2_and_never_overwrites_on_a_german_clock(svc, lab, lab_project, capsys, clock):
     c = lab_project.code
-    base = "%s/from-session/%s/doc/%s-doc-en-1432" % (c, DAY, c)
+    # a document issued again carries the German stamp; a second one in the same minute -2 after it
+    base, again = folder(c) + "doc", folder(c) + "doc-%s-1432" % DAY
     for n in range(3):
         put([str(write(lab_project, "r%d.csv" % n, "row,%d\n" % n))], capsys)
-    assert [lab.objects[k] for k in (base + ".csv", base + "-2.csv", base + "-3.csv")] == \
+    assert [lab.objects[k] for k in (base + ".csv", again + ".csv", again + "-2.csv")] == \
         [b"row,0\n", b"row,1\n", b"row,2\n"]
     put([str(write(lab_project, "page.md", "# Page\n\nThe first text.\n"))], capsys)
     put([str(write(lab_project, "page.md", "# Page\n\nThe second text.\n"))], capsys)
-    assert b"first" in lab.objects[base + ".md"] and b"second" in lab.objects[base + "-2.md"]
-    assert b"first" in lab.objects[base + ".html"] and b"second" in lab.objects[base + "-2.html"]
+    assert b"first" in lab.objects[base + ".md"] and b"second" in lab.objects[again + ".md"]
+    assert b"first" in lab.objects[base + ".html"] and b"second" in lab.objects[again + ".html"]
     put([str(write(lab_project, "page.html", "<p>third</p>\n"))], capsys)
-    assert lab.objects[base + "-3.html"] == b"<p>third</p>\n", "a page beside a put is never overwritten"
+    assert lab.objects[again + "-2.html"] == b"<p>third</p>\n", "a page beside a put is never overwritten"
     clock["t"] = NOW.replace(minute=40)
-    base = base[:-4] + "1440"
+    later = folder(c) + "doc-%s-1440" % DAY
     put([str(write(lab_project, "plain.html", "<p>plain</p>\n"))], capsys)
     put([str(write(lab_project, "after.md", "# After\n\nThe md after the page.\n"))], capsys)
-    assert lab.objects[base + ".html"] == b"<p>plain</p>\n", "the page of an md never overwrites an html put"
-    assert b"after the page" in lab.objects[base + "-2.md"] and b"after the page" in lab.objects[base + "-2.html"]
+    assert lab.objects[later + ".html"] == b"<p>plain</p>\n", "the page of an md never overwrites an html put"
+    assert b"after the page" in lab.objects[later + "-2.md"] and b"after the page" in lab.objects[later + "-2.html"]
 
 
 def test_bk1_as_with_a_clean_name_gives_its_stem(svc, lab, lab_project, capsys):
     c = lab_project.code
     f = write(lab_project, "r.md")
     out, _ = put([str(f), "--as", "sizing notes (v2).md", "--kind", "sizing"], capsys)
-    key = "%s/from-session/%s/sizing/%s-sizing-sizing-notes-v2.md" % (c, DAY, c)
+    key = folder(c) + "sizing-notes-v2.md"
     assert key in lab.objects and key[:-3] + ".html" in lab.objects and "not used" not in out
     put([str(f), "--as", "a" * 30 + "_" + "b" * 30 + ".md"], capsys)
     stem = ("a" * 30 + "-" + "b" * 9)
-    assert "%s/from-session/%s/doc/%s-doc-%s.md" % (c, DAY, c, stem) in lab.objects, "at most 40 characters"
+    assert folder(c) + stem + ".md" in lab.objects, "at most 40 characters"
 
 
 def test_bk1_as_with_a_registered_name_gives_the_neutral_key_and_a_line_without_the_name(svc, lab, lab_project,
@@ -199,16 +207,16 @@ def test_bk1_as_with_a_registered_name_gives_the_neutral_key_and_a_line_without_
                     "offer"], capsys)
     # B-089: no name check of an object name: the stem of the --as name stands in the key and no note is given
     stem = keys_exchange.name_stem("offer %s.md" % fx.CUSTOMER_FORMS[0])
-    key = "%s/from-session/%s/offer/%s-offer-%s.md" % (c, DAY, c, stem)
+    key = folder(c) + stem + ".md"
     assert puts(lab, c) == [key[:-3] + ".html", key]
     assert xchg.AS_NOT_USED not in out
     out, _ = put([str(write(lab_project, "r.md")), "--as", "notes %s.md" % fx.PERSON_FORMS[1]], capsys)
     stem = keys_exchange.name_stem("notes %s.md" % fx.PERSON_FORMS[1])
-    assert "%s/from-session/%s/doc/%s-doc-%s.md" % (c, DAY, c, stem) in lab.objects and xchg.AS_NOT_USED not in out
+    assert folder(c) + stem + ".md" in lab.objects and xchg.AS_NOT_USED not in out
     clock["t"] = NOW.replace(minute=33)
     out, _ = put([str(write(lab_project, "r.csv", "a\n")), "--as", "%s notes.csv" % fx.ORG_FORMS[1]], capsys)
     stem = keys_exchange.name_stem("%s notes.csv" % fx.ORG_FORMS[1])
-    assert "%s/from-session/%s/doc/%s-doc-%s.csv" % (c, DAY, c, stem) in lab.objects and xchg.AS_NOT_USED not in out
+    assert folder(c) + stem + ".csv" in lab.objects and xchg.AS_NOT_USED not in out
 
 
 def test_bk1_a_kind_word_that_is_a_registered_name_falls_back_to_doc_on_a_german_clock(svc, lab, lab_project, capsys):
@@ -216,7 +224,7 @@ def test_bk1_a_kind_word_that_is_a_registered_name_falls_back_to_doc_on_a_german
     word = fx.CUSTOMER_FORMS[1].lower()
     out, _ = put([str(write(lab_project, "r.csv", "a\n")), "--kind", word], capsys)
     # B-089: no name check of a key: the kind word stands in the key
-    assert puts(lab, c) == ["%s/from-session/%s/%s/%s-%s-en-1432.csv" % (c, DAY, word, c, word)]
+    assert puts(lab, c) == [folder(c) + word + ".csv"]
     assert xchg.KIND_NOT_USED not in out
 
 
@@ -230,7 +238,10 @@ def test_bk1_a_session_never_chooses_a_readable_key_on_a_german_clock(svc, lab, 
     a = keys.request(svc.call_path, {"op": "obs", "method": "PUT", "project": c, "kind": "two words"}, upload=up)
     assert not a["ok"] and not lab.objects
     a = keys.request(svc.call_path, {"op": "obs", "method": "PUT", "project": c, "name": "x.csv"}, upload=up)
-    assert a["ok"] and a["key"] == "%s/from-session/%s/doc/%s-doc-en-1432.csv" % (c, DAY, c)
+    assert a["ok"] and a["key"] == folder(c) + "doc.csv"
+    for key in (folder(c) + "doc-2.csv", "2026-01/%s/doc.csv" % c):         # a key of the new layout either
+        a = keys.request(svc.call_path, {"op": "obs", "method": "PUT", "project": c, "key": key}, upload=up)
+        assert not a["ok"] and key not in lab.objects
 
 
 # --------------------------------------------------------------------------- put_key_ok
@@ -281,14 +292,14 @@ def test_bk1_index_after_two_puts_and_one_fetch_on_a_german_clock(svc, lab, cust
     c = cust_project.code
     named = write(cust_project, "offer %s.md" % fx.CUSTOMER_FORMS[0], "# Offer\n\nThe offer for %s.\n" % fx.CUSTOMER_CODE)
     put([str(named), "--kind", "offer"], capsys)
-    first = "%s/from-session/%s/offer/%s-offer-en-1432.md" % (c, DAY, c)
+    first = folder(c) + "offer.md"
     into = tmp_path / "fetched"
     code, out, err = run(["fetch", c, "--into", str(into)], capsys)
     assert code == 0 and "2 new file(s)" in out, err                  # the md and its page
-    assert (into / ("%s-offer-en-1432.md" % c)).is_file(), "fetch writes the file under its readable stem"
+    assert (into / "offer.md").is_file(), "fetch writes the file under its readable stem"
     clock["t"] = NOW.replace(hour=15, minute=7)
     put([str(write(cust_project, "sizes.csv", "a,b\n")), "--kind", "sizing", "--lang", "de"], capsys)
-    second = "%s/from-session/%s/sizing/%s-sizing-de-1507.csv" % (c, DAY, c)
+    second = folder(c) + "sizing-de.csv"
     assert rows(lab, c) == [[DAY, "15:07", second, "sizing", "de", "4", "none", "no"],
                             [DAY, "14:32", first, "offer", "en", str(len(lab.objects[first])), "none", DAY]]
     text = lab.objects[index(c)].decode("utf-8")
@@ -317,7 +328,8 @@ def test_bk1_clean_drops_the_deleted_rows_and_the_last_one_takes_index_md(svc, l
     put([str(write(lab_project, "old.csv", "a\n"))], capsys)
     clock["t"] = NOW
     put([str(write(lab_project, "new.csv", "b\n"))], capsys)
-    old, new = puts(lab, c)
+    new, old = puts(lab, c)                     # doc-<stamp>.csv sorts before doc.csv
+    assert old == folder(c) + "doc.csv" and new == folder(c) + "doc-%s-1432.csv" % DAY
     assert [r[2] for r in rows(lab, c)] == [new, old]
     code, out, err = run(["xchg", "clean", c, "--dry-run"], capsys)
     assert code == 0 and out.count("would delete") == 2 and "INDEX.md" not in out, err
@@ -326,7 +338,7 @@ def test_bk1_clean_drops_the_deleted_rows_and_the_last_one_takes_index_md(svc, l
     assert [r[2] for r in rows(lab, c)] == [new]
     code, out, err = run(["xchg", "clean", c, "--go"], capsys)
     assert code == 0 and "1 object(s) deleted" in out, err
-    assert not [k for k in lab.objects if k.startswith(c + "/")], "INDEX.md goes with its last row"
+    assert not [k for k in lab.objects if k.startswith((c + "/", folder(c)))], "INDEX.md goes with its last row"
     a = keys.request(svc.call_path, {"op": "obs", "method": "DELETE", "key": index(c), "project": c})
     assert not a["ok"]
 
@@ -339,8 +351,8 @@ def test_bk1_fetch_list_and_clean_still_work_on_an_old_put_key_on_a_german_clock
     put([str(write(cust_project, "r.csv", "a\n")), "--kind", "sizing"], capsys)
     code, out, _ = run(["xchg", "list"], capsys)
     lines = out.splitlines()
-    assert lines[0].split() == ["sizing", "%s/sizing/%s-sizing-en-1432.csv" % (DAY, c), "2", "bytes"]
-    assert lines[1].split()[:2] == ["-", "2026-10-14/put-0123456789ab.md"] and len(lines) == 2
+    assert lines[0].split() == ["sizing", folder(c) + "sizing.csv", "2", "bytes"]
+    assert lines[1].split()[:2] == ["-", old] and len(lines) == 2
     into = tmp_path / "fetched"
     code, out, err = run(["fetch", c, "--into", str(into)], capsys)
     assert code == 0 and "2 new file(s)" in out and "not marked" not in out, err
@@ -361,7 +373,7 @@ def test_bk1_a_put_lands_under_its_readable_key_and_tells_the_owner_by_the_check
     session's own output still shows its file name."""
     c = lab_project.code
     out, _ = put([str(write(lab_project, "result.md"))], capsys)
-    key = "%s/from-session/%s/doc/%s-doc-en-1432.md" % (c, DAY, c)
+    key = folder(c) + "doc.md"
     assert key in lab.objects and "result.md" in out
     ident = key.rsplit("/", 1)[-1]
     subject, message = svc.notes[-1]
@@ -382,7 +394,7 @@ def test_bk1_a_put_of_a_markdown_file_writes_the_html_beside_it_and_names_both_o
     assert len(sent) == 2 and all(xchg.put_key_ok(k, c) for k in sent) and len(lab.objects) == 3
     page, md = sent
     assert page.endswith(".html") and md.endswith(".md") and page[:-5] == md[:-3]
-    assert md == "%s/from-session/%s/offer/%s-offer-en-1432.md" % (c, DAY, c)
+    assert md == folder(c) + "offer.md"
     assert lab.objects[md] == f.read_bytes()
     html = lab.objects[page].decode("utf-8")
     assert "<th>Flavor</th>" in html and "<li>first point" in html and "<title>Offer for the lab</title>" in html

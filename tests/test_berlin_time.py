@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from awb import build, handover, importcmd, importfail, projects, rulesync, when
+from awb import bucket_layout, build, handover, importcmd, importfail, projects, rulesync, when
 from awb.tcp import board, keys_exchange
 
 UTC = dt.timezone.utc
@@ -62,9 +62,12 @@ def test_a_put_name_carries_the_german_minute_and_date(monkeypatch):
     monkeypatch.setattr(keys_exchange, "_now", lambda: dt.datetime(2026, 12, 2, 23, 19, tzinfo=UTC))
     req = {"project": "tcp-q7m4", "kind": "offer", "lang": "en", "name": "x.md"}
     base, ext, kind, lang, notes = keys_exchange.put_key_parts(None, req, Body())
-    assert base == "tcp-q7m4/from-session/2026-12-03/offer/tcp-q7m4-offer-en-0019" and ext == ".md"
+    # the layout of 2026-12-05: the month folder and, for a second issue, the stamp are German time
+    assert base == "2026-12/tcp-q7m4/offer" and ext == ".md"
+    assert bucket_layout.stamp(keys_exchange._now()) == "2026-12-03-0019"
     monkeypatch.setattr(keys_exchange, "_now", lambda: dt.datetime(2026, 7, 2, 14, 19, tzinfo=UTC))
-    assert keys_exchange.put_key_parts(None, req, Body())[0].endswith("/2026-07-02/offer/tcp-q7m4-offer-en-1619")
+    assert keys_exchange.put_key_parts(None, req, Body())[0] == "2026-07/tcp-q7m4/offer"
+    assert bucket_layout.stamp(keys_exchange._now()) == "2026-07-02-1619"
 
 
 def test_the_board_names_mez_and_mesz_never_cet():

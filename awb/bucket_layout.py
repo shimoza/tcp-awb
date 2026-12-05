@@ -1,8 +1,12 @@
 """The layout and the limits of the owner bucket, in one place for every side (F1 step 9): `awb bucket`, the key
 service (`awb/tcp/keys_exchange.py`), the exchange (`awb/tcp/xchg.py`) and the materials service of the console.
 
-One working folder per project, `<YYYY-MM>/<project-code>/` with `in/` for the owner's originals and `out/` for
-results. The gateway imports no module of awb and keeps its own copy of `MAX_UPLOAD`; tests/test_bucket_layout.py
+One layout for both buckets (the owner's yes of 2026-12-05, docs/bucket-layout.md): one working folder per
+project, `<YYYY-MM>/<project-code>/`, the month the project was created. Results lie flat in it; `in/` is the one
+subfolder, for the owner's originals before the intake; `_archive/` keeps older versions. Files that belong to no
+project lie under `shared/` (`shared/inbox/`, `shared/images/`). The older forms (`out/` of the owner bucket,
+`<code>/from-session/<date>/<kind>/` and `inbox/` of the lab bucket) are still read while `awb bucket relayout`
+moves them. The gateway imports no module of awb and keeps its own copy of `MAX_UPLOAD`; tests/test_bucket_layout.py
 holds the two equal. Standard library only, no setting and no call: `awb/bucket.py` reads the settings and talks to
 the bucket.
 """
@@ -10,6 +14,17 @@ from __future__ import annotations
 
 IN = "in/"
 OUT = "out/"
+"""The results folder of the old layout: written no more, still read until the move (`awb bucket relayout`)."""
+SHARED = "shared/"
+SHARED_INBOX = SHARED + "inbox/"
+SHARED_IMAGES = SHARED + "images/"
+OLD_INBOX = "inbox/"
+"""The inbox of the old layout, still read until the move."""
+INBOXES = (SHARED_INBOX, OLD_INBOX)
+"""Every inbox prefix a reader looks at, the new one first."""
+ARCHIVE = "_archive"
+LAB_INDEX = "INDEX.md"
+"""The list of what a project put, beside its files in the lab bucket (written by the key service)."""
 KEEP = ".keep"
 KEEP_TEXT = b"keeps this folder visible in S3 clients; ignored by awb\n"
 """The small file in in/ and out/ of every project folder: some S3 clients cannot open an empty folder. Every
@@ -75,3 +90,92 @@ def is_keep(key: str) -> bool:
 def folder_of(month: str, code: str) -> str:
     """The folder of a project under a month (<YYYY-MM> without its slash): <YYYY-MM>/<code>/."""
     return "%s/%s/" % (month, code)
+
+
+# --------------------------------------------------------------------------- names (docs/bucket-layout.md)
+
+NAME_RE = r"[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]{1,5})?"
+"""A file name of the layout: lowercase words by meaning joined by hyphens, a plain extension."""
+NAME_MAX = 80
+LANG_SUFFIXES = ("de", "ru")
+"""The language suffixes a name carries; English carries none."""
+
+
+def plain_words(text: str, limit: int = 60) -> str:
+    """`text` as lowercase words joined by hyphens: every character outside a-z and 0-9 parts words (ä, ö, ü and ß
+    are spelled out), at most `limit` characters cut at a word. Empty when no word is left."""
+    import unicodedata
+
+    text = (text or "").lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    words = [w for w in "".join(c if c.isalnum() else " " for c in text).split() if w]
+    out = ""
+    for w in words:
+        nxt = w if not out else out + "-" + w
+        if len(nxt) > limit:
+            break
+        out = nxt
+    return out
+
+
+def with_lang(words: str, lang: str | None) -> str:
+    """`words` with -de or -ru at the end for a German or Russian document; English and an unknown language add
+    nothing, nor does a name that already ends with the suffix."""
+    if lang in LANG_SUFFIXES and not words.endswith("-" + lang):
+        return "%s-%s" % (words, lang) if words else lang
+    return words
+
+
+def stamp(t=None) -> str:
+    """`2026-12-05-1815`: the German minute (Europe/Berlin) a name carries when its document is issued again. A
+    naive `t` is UTC; without `t`, now. (The same zone as awb/when.py; this module imports no module of awb.)"""
+    import datetime as dt
+
+    try:
+        from zoneinfo import ZoneInfo
+
+        zone = ZoneInfo("Europe/Berlin")
+    except Exception:
+        zone = dt.timezone.utc
+    t = t or dt.datetime.now(dt.timezone.utc)
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=dt.timezone.utc)
+    return t.astimezone(zone).strftime("%Y-%m-%d-%H%M")
+
+
+def layout_name(name: str, lang: str | None = None) -> str:
+    """A file name in the layout: its stem as plain words (`plain_words`), the language suffix, its extension in
+    lower case when it is a plain one. `file` when no word is left."""
+    import os
+
+    stem, ext = os.path.splitext(name or "")
+    ext = ext.lower() if 2 <= len(ext) <= 6 and ext[1:].isalnum() and ext[1:].isascii() else ""
+    words = with_lang(plain_words(stem) or "file", lang)
+    return words + ext
+
+
+def stamped(name: str, t=None) -> str:
+    """`name` with the German stamp before its extension: the name of a document issued more than once."""
+    import os
+
+    stem, ext = os.path.splitext(name)
+    return "%s-%s%s" % (stem, stamp(t), ext)
+
+
+def is_result(folder: str, key: str) -> bool:
+    """A result of a project folder: a file at its top, or one of out/ of the old layout. Never in/, _archive/, a
+    .keep, the lab INDEX.md or a folder mark."""
+    if not key.startswith(folder) or key.endswith("/"):
+        return False
+    rest = key[len(folder):]
+    if rest.startswith(OUT):
+        rest = rest[len(OUT):]
+    return bool(rest) and "/" not in rest and rest not in (KEEP, LAB_INDEX)
+
+
+def inbox_rel(key: str) -> str | None:
+    """The path of `key` under an inbox (shared/inbox/ or the old inbox/), None outside both."""
+    for prefix in INBOXES:
+        if key.startswith(prefix):
+            return key[len(prefix):]
+    return None

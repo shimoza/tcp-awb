@@ -76,7 +76,7 @@ def svc(home, buckets, tmp_path, monkeypatch):
 
 def folder_keys(own, code):
     base = "%s/%s/" % (MONTH, code)
-    return [k for k in (base, base + "in/", base + "out/") if k in own.objects]
+    return [k for k in (base, base + "in/", base + "in/.keep") if k in own.objects]      # no out/ since 2026-12-05
 
 
 # --------------------------------------------------------------------------- item 1: the folder at spawn
@@ -86,9 +86,9 @@ def test_spawn_makes_the_bucket_folder_through_the_key_service(svc, buckets, hom
     _, own = buckets
     pr = projects.spawn(home, "query", GOAL, None, register_path)
     assert len(folder_keys(own, pr.code)) == 3
-    assert pr.folder_note == "bucket folder %s/%s/ with in/ and out/" % (MONTH, pr.code)
+    assert pr.folder_note == "bucket folder %s/%s/ with in/" % (MONTH, pr.code)
     # a second ask finds it and changes nothing
-    assert projects.bucket_folder(pr.code).endswith("(there already) with in/ and out/")
+    assert projects.bucket_folder(pr.code).endswith("(there already) with in/")
 
 
 def test_spawn_refuses_nothing_when_the_bucket_is_unreachable(home, register_path, capsys):

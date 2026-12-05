@@ -74,12 +74,12 @@ def month(project) -> str:
 def test_folder_put_list_and_pull_run_through_the_key_service(svc, own, home, project, tmp_path, capsys):
     base = "%s/%s/" % (month(project), project.code)
     assert cli.main(["bucket", "folder", project.code]) == 0
-    assert {base, base + "in/", base + "out/"} <= set(own.objects)
+    assert {base, base + "in/"} <= set(own.objects)
     f = tmp_path / "offer.md"
     f.write_text("offer for %s\n" % fx.CUSTOMER_CODE, encoding="utf-8")
     capsys.readouterr()
     assert cli.main(["bucket", "put", project.code, str(f)]) == 0
-    assert own.objects[base + "out/offer.md"] == f.read_bytes()
+    assert own.objects[base + "offer.md"] == f.read_bytes()     # flat in the folder since 2026-12-05
     assert cli.main(["bucket", "put", project.code, str(f)]) == 2
     assert "--replace" in capsys.readouterr().err
     assert cli.main(["bucket", "put", project.code, str(f), "--replace"]) == 0
@@ -117,7 +117,7 @@ def test_the_key_service_keeps_the_layout_and_the_limit(svc, own, home, project)
     f.write_bytes(b"x")
     big = home.vault / "big.bin"
     big.write_bytes(b"x" * (1024 * 1024 + 1))
-    for key in (base + "in/a.txt", base + "x.txt", base + "out/sub/a.txt", other + "out/a.txt", "../out/a.txt",
+    for key in (base + "in/a.txt", base + "misc/x.txt", base + "out/sub/a.txt", other + "out/a.txt", "../out/a.txt",
                 "awb/other.txt", base + "out/../in/a.txt"):
         assert keys.request(svc.admin_path, {"op": "bucket_put", "key": key}, upload=f)["ok"] is False, key
     big_answer = keys.request(svc.admin_path, {"op": "bucket_put", "key": base + "out/big.bin"}, upload=big)

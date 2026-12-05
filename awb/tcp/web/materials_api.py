@@ -185,12 +185,13 @@ class Sources:
 
     def prefixes(self, project, source):
         if source == 'brief':
-            return ['inbox/']
+            return list(bucket_layout.INBOXES)
         # Existing AWB project folders, including folders kept under an earlier month.
         months = {project.created[:7]} | {m.rstrip('/') for m in self.client(source).months()}
         if len(months) > 120:
             raise Problem(413, 'The customer bucket layout exceeds the supported limit.')
-        return ['inbox/'] + [bucket_layout.folder_of(m, project.code) + bucket_layout.IN for m in sorted(months)]
+        return list(bucket_layout.INBOXES) + [bucket_layout.folder_of(m, project.code) + bucket_layout.IN
+                                              for m in sorted(months)]
 
 
 class Store:
@@ -271,7 +272,7 @@ CREATE INDEX IF NOT EXISTS import_project ON imports(project,created);
                     old=db.execute("SELECT etag,state FROM imports WHERE project=? AND object_id=? AND state IN ('ready','duplicate','queued','processing','publishing') ORDER BY rowid DESC LIMIT 1",(code,oid)).fetchone()
                     status=('imported' if old['state'] in ('ready','duplicate') else 'processing') if old and old['etag']==r['etag'] else 'updated' if old else 'new'
                     supported=Path(name).suffix.lower() in SUPPORTED and 0<r['size']<=MAX_FILE
-                    result.append({'id':oid,'name':name,'etag':r['etag'],'size':r['size'],'modified':r['modified'],'status':status,'supported':supported,'location':'Unassigned inbox' if r['key'].startswith('inbox/') else 'Project folder'})
+                    result.append({'id':oid,'name':name,'etag':r['etag'],'size':r['size'],'modified':r['modified'],'status':status,'supported':supported,'location':'Unassigned inbox' if bucket_layout.inbox_rel(r['key']) is not None else 'Project folder'})
             return {'source':source,'files':result,'limit_mb':MAX_FILE//1024//1024}
         finally:self.list_lock.release()
     def upload(self,code,extension,path):

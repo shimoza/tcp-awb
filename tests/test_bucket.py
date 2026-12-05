@@ -32,7 +32,8 @@ def test_a_missing_folder_is_created_under_the_month_of_the_project(home, fake, 
     c = fake.client()
     folder, created = bucket.ensure_folder(c, project)
     assert created and folder == "%s/%s/" % (project.created[:7], project.code)
-    assert {folder, folder + "in/", folder + "out/"} <= set(fake.objects)
+    assert {folder, folder + "in/"} <= set(fake.objects)
+    assert folder + "out/" not in fake.objects, "the layout of 2026-12-05 has no out/"
     again, created = bucket.ensure_folder(c, project)
     assert again == folder and not created
 
@@ -41,7 +42,7 @@ def test_a_folder_he_made_under_another_month_is_used_where_it_is(home, fake, pr
     fake.objects["2026-01/%s/in/brief.pptx" % project.code] = b"x"
     folder, created = bucket.ensure_folder(fake.client(), project)
     assert folder == "2026-01/%s/" % project.code and not created
-    assert "2026-01/%s/out/" % project.code in fake.objects
+    assert "2026-01/%s/in/.keep" % project.code in fake.objects
 
 
 def test_two_months_for_one_project_are_refused(home, fake, project):
@@ -63,7 +64,7 @@ def test_pull_takes_new_files_into_the_intake_once(home, fake, project):
     folder, _ = bucket.ensure_folder(fake.client(), project)
     fake.objects[folder + "in/notes %s.txt" % fx.CUSTOMER_FORMS[1]] = (
         "umsetzung mit terraform fuer %s.\n" % fx.CUSTOMER_FORMS[0]).encode("utf-8")
-    fake.objects[folder + "stray.txt"] = b"left alone"
+    fake.objects[folder + "misc/stray.txt"] = b"left alone"     # outside in/, the results and _archive/
     r = bucket.pull(home, fake.client(), project.code)
     assert (r["new"], r["known"], r["outside"]) == (1, 0, 1)
     res = r["intake"]
@@ -93,11 +94,11 @@ def test_pull_needs_a_folder_and_takes_a_project_without_a_customer_under_its_co
         bucket.pull(home, fake.client(), "tcp-zzzz")
 
 
-def test_put_writes_to_out_and_keeps_an_existing_file(home, fake, project, tmp_path):
+def test_put_writes_to_the_folder_and_keeps_an_existing_file(home, fake, project, tmp_path):
     f = tmp_path / "offer.md"
     f.write_text("offer for %s\n" % fx.CUSTOMER_CODE, encoding="utf-8")
     key, stats = bucket.put(home, fake.client(), project.code, f)
-    assert key.endswith("%s/out/offer.md" % project.code) and stats is None
+    assert key == "%s/%s/offer.md" % (project.created[:7], project.code) and stats is None
     assert fake.objects[key] == f.read_bytes()
     with pytest.raises(bucket.BucketError, match="--replace"):
         bucket.put(home, fake.client(), project.code, f)
@@ -620,7 +621,7 @@ def test_bh_concurrent_put_without_replace_does_not_overwrite(home, bh, tmp_path
     with ThreadPoolExecutor(2) as pool:
         futures = [pool.submit(run) for _ in range(2)]
         assert sorted(f.result(timeout=10) for f in futures) == ["put", "refused"]
-    assert client.calls.count(("put", folder + "out/offer.txt")) == 1
+    assert client.calls.count(("put", folder + "offer.txt")) == 1
 
 
 def test_bh_move_compares_etags_and_rechecks_source_before_delete(home, bh, monkeypatch):

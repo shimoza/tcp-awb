@@ -56,7 +56,7 @@ def test_gt_a_put_of_an_unreviewed_or_stale_deliverable_succeeds_with_review_non
     draft = folder / "deliverables" / "draft.md"
     draft.write_text(TEXT, encoding="utf-8")
     key, said = put(home, fake, folder.name, draft)
-    assert key.endswith("/out/draft.md") and fake.objects[key] == draft.read_bytes()
+    assert key.endswith("/%s/draft.md" % folder.name) and fake.objects[key] == draft.read_bytes()   # flat
     assert said == ["review: none"]
     done = reviewed(folder, tmp_path, 1, name="done.md")
     assert put(home, fake, folder.name, done)[1] == ["review: passed %s" % TODAY]
