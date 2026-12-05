@@ -1498,12 +1498,17 @@ class Service:
         if op == "ping":
             return {"ok": True, "state": "unlocked" if self.tenants else "locked"}
         if op == "tenants":
+            from awb.tcp import labadmin
+
             regions = self._registered()
             with self.lock:
                 for a, e in readonly.of_settings(self.settings).items():
                     regions.setdefault(a, e["regions"])
+            # a session sees no tenant that is out of the project grants (labadmin.NO_GRANT)
+            hide = self._session_uid(uid)
             return {"ok": True, "tenants": {a: dict(s, regions=list(regions.get(a, ())))
-                                            for a, s in self._summary().items()}}
+                                            for a, s in self._summary().items()
+                                            if not (hide and labadmin.no_grant(a))}}
         if op == "call":
             try:
                 return self._call(req, uid, caller)
@@ -1684,6 +1689,18 @@ class Service:
         except Exception:
             return False
 
+    def _session_uid(self, uid: int) -> bool:
+        """True for a caller that is neither the owner nor the console: a session of the work user."""
+        return uid != os.getuid() and uid != self._console_uid()
+
+    def _no_grant(self, alias, uid: int) -> None:
+        """A tenant out of the project grants (labadmin.NO_GRANT, the owner's word of 2026-11-30) answers no
+        session, whatever its project and its grant; the owner and the console's inventory keep it."""
+        from awb.tcp import labadmin
+
+        if self._session_uid(uid) and labadmin.no_grant(alias):
+            raise Refused(labadmin.NO_GRANT_LINE % alias)
+
     def _customer_differs(self, row) -> bool:
         """True when the row of a granted project names another customer than the owner's grant recorded."""
         from awb import grants, projects
@@ -1822,6 +1839,7 @@ class Service:
         role = req.get("role") or "read"
         method = str(req.get("method") or "GET").upper()
         service, path = req.get("service"), req.get("path")
+        self._no_grant(alias, uid)
         with self.lock:
             if not self.tenants:
                 raise Refused("the key service is locked: the owner runs awb keys unlock")
@@ -2300,6 +2318,7 @@ class Service:
         if not (isinstance(minutes, int) and not isinstance(minutes, bool) and
                 LEASE_MINUTES[0] <= minutes <= LEASE_MINUTES[1]):
             raise Refused("a lease lasts 15 to 60 minutes")
+        self._no_grant(alias, uid)
         with self.lock:
             if not self.tenants:
                 raise Refused("the key service is locked: the owner runs awb keys unlock")
@@ -3107,12 +3126,19 @@ def _print_freshness(tenants: dict) -> None:
             print("%s  %s: %s" % (alias, handle, state))
 
 
+def _no_grant_alias(alias) -> bool:
+    from awb.tcp import labadmin
+
+    return labadmin.no_grant(alias)
+
+
 def _print_summary(tenants: dict) -> None:
     for alias, t in sorted(tenants.items()):
         regions = ", ".join(t.get("regions", [])) if t.get("regions") is not None else ""
         kind = "  kind: readonly (%s)" % t.get("auth") if t.get("kind") == "readonly" else ""
         kind += "  mode: write (%s)" % (t.get("write") or "no write credential") if t.get("mode") == "write" else ""
         kind += "  admin login: lab runs" if t.get("admin") else ""
+        kind += "  out of the project grants" if _no_grant_alias(alias) else ""
         print("%-12s keys: %-10s secrets: %s%s%s" % (alias, ", ".join(t["roles"]) or "-",
                                                      ", ".join(t["secrets"]) or "-",
                                                      "  regions: %s" % regions if regions else "", kind))

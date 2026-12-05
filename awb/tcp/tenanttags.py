@@ -169,6 +169,11 @@ def preflight_access(p, row, grant, *, request=None, store=None):
     if tenant_grants is not None:
         aliases |= {a for a, codes in tenant_grants.items() if isinstance(a, str)
                     and keys._ALIAS_RE.fullmatch(a) and isinstance(codes, list) and row.code in codes}
+    # a tenant out of the project grants (labadmin.NO_GRANT, ask 2026-11-30-tcp-s2z5-1) is no tenant of a project:
+    # the owner's run of awb start read it with his own key and listed it next to the lab tenants
+    from awb.tcp import labadmin
+
+    aliases = {a for a in aliases if not labadmin.no_grant(a)}
     if not aliases and not out:
         out.append(Check("tenants", "unknown", "none-discovered"))
     token = projects.read_key_token(Path(row.path))

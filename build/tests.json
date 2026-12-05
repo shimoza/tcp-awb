@@ -36973,8 +36973,92 @@
    "name": "check fetch: a check whose command died in the fetch is taken by the runner and ends",
    "run": ".venv/bin/pytest tests/test_build_runner.py::test_a_check_whose_command_died_in_the_fetch_is_taken_by_the_runner_and_ends",
    "status": "passing"
+  },
+  {
+   "id": "NOGRANT-001",
+   "phase": "T",
+   "name": "no-grant tenant: the tenant is out by both of its names and the lab tenants are not",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_tenant_is_out_by_both_of_its_names_and_the_lab_tenants_are_not",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-002",
+   "phase": "T",
+   "name": "no-grant tenant: a session of a granted project gets no call and the refusal says why",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_a_session_of_a_granted_project_gets_no_call_and_the_refusal_says_why",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-003",
+   "phase": "T",
+   "name": "no-grant tenant: a session gets no lease for it",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_a_session_gets_no_lease_for_it",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-004",
+   "phase": "T",
+   "name": "no-grant tenant: the question session gets no call either",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_question_session_gets_no_call_either",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-005",
+   "phase": "T",
+   "name": "no-grant tenant: the tenant list of a session leaves it out and the owner and the console keep it",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_tenant_list_of_a_session_leaves_it_out_and_the_owner_and_the_console_keep_it",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-006",
+   "phase": "T",
+   "name": "no-grant tenant: the owner and the console inventory still read it",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_owner_and_the_console_inventory_still_read_it",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-007",
+   "phase": "T",
+   "name": "no-grant tenant: a lab tenant of the session is not touched by the rule",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_a_lab_tenant_of_the_session_is_not_touched_by_the_rule",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-008",
+   "phase": "T",
+   "name": "no-grant tenant: the status line of the owner marks it",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_status_line_of_the_owner_marks_it",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-009",
+   "phase": "T",
+   "name": "no-grant tenant: the console rows carry the flag and both pages show it",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_console_rows_carry_the_flag_and_both_pages_show_it",
+   "status": "passing"
+  },
+  {
+   "id": "SQLLOCK-001",
+   "phase": "T",
+   "name": "sql-backup-obs: apt get waits for the package lock and never for cloud init",
+   "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py::test_apt_get_waits_for_the_package_lock_and_never_for_cloud_init",
+   "status": "passing"
+  },
+  {
+   "id": "SQLLOCK-002",
+   "phase": "T",
+   "name": "sql-backup-obs: a failed package install puts its own output into the result",
+   "run": ".venv/bin/pytest tests/test_recipe_sql_backup.py::test_a_failed_package_install_puts_its_own_output_into_the_result",
+   "status": "passing"
+  },
+  {
+   "id": "NOGRANT-010",
+   "phase": "T",
+   "name": "no-grant tenant: the preflight of a project does not probe or list it",
+   "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_preflight_of_a_project_does_not_probe_or_list_it",
+   "status": "passing"
   }
  ],
- "total_tests": 5282,
+ "total_tests": 5294,
  "checked": "2026-11-22"
 }

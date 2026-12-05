@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from awb import codes, config, handover, tenantname
-from awb.tcp import keys, tenants, sweep
+from awb.tcp import keys, labadmin, tenants, sweep
 
 SOURCES = (
  ('ecs','ecs','/v1/{project_id}/cloudservers/detail','servers','offset',{}),
@@ -244,10 +244,12 @@ def domain_digits(name):
 def named(data):
     """Each tenant with `name`, the name the commands take (tcp-NNNNN for an alias the register still holds as
     test-NNNNN, B-097) and `old_alias`, that old alias or None. `alias` stays as the register holds it: the
-    cost and the snapshot folders are keyed by it."""
+    cost and the snapshot folders are keyed by it. `project_grants` is false for a tenant the owner took out of
+    the project grants (labadmin.NO_GRANT): no session reaches it."""
     out = dict(data)
     out['tenants'] = [{**t, 'name': tenantname.stored(t.get('alias')),
-                       'old_alias': t.get('alias') if tenantname.stored(t.get('alias')) != t.get('alias') else None}
+                       'old_alias': t.get('alias') if tenantname.stored(t.get('alias')) != t.get('alias') else None,
+                       'project_grants': not labadmin.no_grant(t.get('alias'))}
                       for t in data.get('tenants', [])]
     return out
 

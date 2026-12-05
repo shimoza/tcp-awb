@@ -517,7 +517,8 @@ COST = {
 INVENTORY = {
     "cost": COST,
     "tenants": [{
-        "alias": "test-1", "name": "test-1", "old_alias": None, "regions": ["eu-de"], "domain_digits": "00000001",
+        "alias": "test-1", "name": "test-1", "old_alias": None, "project_grants": True, "regions": ["eu-de"],
+        "domain_digits": "00000001",
         "domain_status": "available",
         "scope": "accessible", "scope_label": "All resources visible to the connected account",
         "ownership_verified": False, "collected_at": "2026-10-04T09:25:03+00:00",
@@ -1007,6 +1008,8 @@ def _schemas() -> dict:
                            "(its old name, taken until 2026-12-27), else the alias."),
             "old_alias": string("The alias when the register still holds the old name test-NNNNN; null "
                                 "otherwise.", nullable=True),
+            "project_grants": boolean("False for a tenant the owner took out of the project grants: the key "
+                                      "service answers no session for it, the owner and this inventory keep it."),
             "regions": array(string()),
             "domain_name": string("The IAM domain name of the account; null when it cannot be read. Only in "
                                   "GET /api/owner/tenants on the owner host (RT-17).", nullable=True),

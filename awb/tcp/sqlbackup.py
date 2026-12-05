@@ -303,12 +303,19 @@ def failed(step, code, out):
     DETAIL["step"], DETAIL["exit"], DETAIL["output"] = step, code, scrub(str(out or "")[-400:])
 
 
+APT = ["apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"]
+# At the first boot unattended-upgrades or apt-daily may hold the package lock: apt-get waits up to ten minutes for
+# it instead of failing at once (dev ask 2026-11-28-tcp-j5sy-3). Never `cloud-init status --wait` here: cloud-init
+# runs this script, so the wait would wait for itself and never end.
+
+
 def docker_up(pw):
     if not shutil.which("docker"):
-        code, out = run(["apt-get", "update"], 900)
+        quiet = {"DEBIAN_FRONTEND": "noninteractive"}
+        code, out = run(APT + ["update"], 1500, env=quiet)
         if code != 0:
             failed("apt-get update", code, out)
-        code, out = run(["apt-get", "install", "-y", "docker.io"], 1800)
+        code, out = run(APT + ["install", "-y", "docker.io"], 2400, env=quiet)
         if code != 0:
             failed("apt-get install docker.io", code, out)
     code, out = run(["systemctl", "start", "docker"], 300)

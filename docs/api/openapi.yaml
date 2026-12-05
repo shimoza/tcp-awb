@@ -2013,6 +2013,7 @@ paths:
                       - alias: test-1
                         name: test-1
                         old_alias: null
+                        project_grants: true
                         regions:
                           - eu-de
                         domain_digits: "00000001"
@@ -5667,6 +5668,7 @@ paths:
                       - alias: test-1
                         name: test-1
                         old_alias: null
+                        project_grants: true
                         regions:
                           - eu-de
                         domain_digits: "00000001"
@@ -7171,6 +7173,9 @@ components:
             - string
             - "null"
           description: "The alias when the register still holds the old name test-NNNNN; null otherwise."
+        project_grants:
+          type: boolean
+          description: "False for a tenant the owner took out of the project grants: the key service answers no session for it, the owner and this inventory keep it."
         regions:
           type: array
           items:

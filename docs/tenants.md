@@ -10,6 +10,12 @@ session sends: a call to OBS the OBS way, every other service the way of the API
 reads only. A write needs the lab key and the code of an active project. A write to the identity service is
 always refused. Every answer comes back with every key and secret taken out.
 
+A tenant the owner took out of the project grants (`NO_GRANT` of `awb/tcp/labadmin.py`, tcp-10498 by his word of
+2026-11-30) answers no session, whatever its project: a call and a lease are refused with `refused: tcp-10498 takes
+no part in the project grants ...` and the tenant list of a session (`awb keys status` as the work user) leaves it
+out. The preflight of a project (`awb start`, `awb projects preflight`) does not probe or list it. The owner's own calls and the console's inventory keep it; his `awb keys status` and both console pages mark
+it "out of the project grants" (`project_grants` false in `GET /api/tenants`).
+
 A session's call and lease are bound to its own project by a key token, never by the code the request names (K4 of
 the review of 2026-10-20). `awb spawn` writes the token into the project folder (`.git/awb-key-token`, mode 640, never
 tracked by git); the owner's grant (`awb projects kind CODE project`) records it in `<vault>/key-tokens.json` (mode 600). The

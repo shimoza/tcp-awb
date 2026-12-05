@@ -79,6 +79,13 @@ SETTING = "lab_admin"
 ALLOWED = ("test-10491", "test-10497", "test-10503")
 """The lab tenants, a closed list: test-10491 and test-10497 by his decision of 2026-10-28, test-10503 by his
 decision of 2026-11-20 (used the same way as test-10491). test-10498 and every other tenant stay out."""
+NO_GRANT = ("test-10498",)
+"""Tenants that take no part in the project grants (the owner's word of 2026-11-30, ask 2026-11-30-tcp-s2z5-1): the
+key store still holds their keys for the owner and the console's inventory, a session of a granted project or of
+the question session gets no call, no lease and no line of the tenant list for them. A closed list."""
+NO_GRANT_LINE = ("refused: %s takes no part in the project grants (the owner's word of 2026-11-30): the test tenants "
+                 "of a project are " + ", ".join("tcp-" + a.split("-", 1)[1] for a in ALLOWED[:-1])
+                 + " and tcp-" + ALLOWED[-1].split("-", 1)[1])
 ADMIN_PREFIX = "awb/admin"
 LOGIN_PARTS = ("domain", "user", "password")
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
@@ -184,6 +191,13 @@ def allowed(alias) -> bool:
     from awb.tcp import tenants
 
     return isinstance(alias, str) and (alias in ALLOWED or tenants.twin(alias) in ALLOWED)
+
+
+def no_grant(alias) -> bool:
+    """True for a tenant of NO_GRANT by either name (tcp-NNNNN or test-NNNNN)."""
+    from awb.tcp import tenants
+
+    return isinstance(alias, str) and (alias in NO_GRANT or tenants.twin(alias) in NO_GRANT)
 
 
 def parse(value: str) -> list[str] | None:

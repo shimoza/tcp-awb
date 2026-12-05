@@ -77,7 +77,8 @@ The console is the web side of the same work, behind a sign-in. Before the sign-
 (at most 4 per address) and has 5 seconds for its headers and its body; a signed-in request has 20 seconds for its
 body. It lists the projects with their status, files and
 deliverables, shows the board and what runs on the test tenants (a tenant the register still holds under its old
-alias shows as "tcp-NNNNN (was test-NNNNN)"; the answers carry `name` and `old_alias` beside `alias`) and creates a new query or project with its bucket
+alias shows as "tcp-NNNNN (was test-NNNNN)"; the answers carry `name` and `old_alias` beside `alias`, and `project_grants`, false for a tenant
+the owner took out of the project grants, which both pages show as "out of the project grants") and creates a new query or project with its bucket
 folder. On the owner host it puts files into a project's folder `in/`; the session takes them with "take the files
 from in". Both pages open with a health strip and a Now block (`GET /api/health`, from the console data service,
 kept 15 seconds): six tiles for the vault, the key service, the build runner with its running check or task, the

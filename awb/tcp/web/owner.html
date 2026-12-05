@@ -456,7 +456,7 @@ function loadTenants(){
   return api("/api/owner/tenants").then(function(d){
     var body=el("tenants");clear(body);
     if(!d.tenants.length){empty(body,5,"No tenants.");return;}
-    d.tenants.forEach(function(t){var tr=document.createElement("tr");cell(tr,t.old_alias?t.name+" (was "+t.old_alias+")":t.name||t.alias);cell(tr,t.domain_name);cell(tr,t.status);cell(tr,t.counts?t.counts.ecs:null);cell(tr,t.counts?t.counts.evs:null);body.appendChild(tr);});
+    d.tenants.forEach(function(t){var tr=document.createElement("tr");cell(tr,t.old_alias?t.name+" (was "+t.old_alias+")":t.name||t.alias);cell(tr,t.domain_name);cell(tr,t.project_grants===false?t.status+", out of the project grants":t.status);cell(tr,t.counts?t.counts.ecs:null);cell(tr,t.counts?t.counts.evs:null);body.appendChild(tr);});
   }).catch(function(){empty(el("tenants"),5,"Not available.");});
 }
 function publishRun(ev){

@@ -255,3 +255,46 @@ def test_the_image_id_is_taken_in_each_form_docker_reports_and_run_by_it(reporte
     ns["sqlcmd"] = lambda text, pw, timeout: (0, "")
     assert ns["docker_up"]("pw") == ""
     assert [a for a in calls if a[:2] == ["docker", "run"]][0][-1] == reported
+
+
+def test_apt_get_waits_for_the_package_lock_and_never_for_cloud_init():
+    """Dev ask 2026-11-28-tcp-j5sy-3: at the first boot another apt may hold the lock, so both apt-get calls wait
+    for it up to ten minutes inside their own time limit and never ask for input. The script never waits for
+    cloud-init: cloud-init runs it, the wait would never end."""
+    text = sqlbackup.from_params(PARAMS).replace("{{secret:obs-ak}}", AK).replace("{{secret:obs-sk}}", SK)
+    ns = _module(text)
+    calls = []
+
+    def run(argv, timeout=600, stdin=None, env=None):
+        calls.append((argv, timeout, env))
+        if argv[:3] == ["docker", "image", "inspect"]:
+            return 0, sqlbackup.IMAGE_ID + "\n"
+        return 0, ""
+
+    ns["run"], ns["shutil"].which, ns["sqlcmd"] = run, (lambda name: None), (lambda *a, **kw: (0, ""))
+    assert ns["docker_up"]("pw") == ""
+    apt = [(argv, timeout, env) for argv, timeout, env in calls if argv[0] == "apt-get"]
+    assert [argv[-1] for argv, _, _ in apt] == ["update", "docker.io"]
+    for argv, timeout, env in apt:
+        assert "DPkg::Lock::Timeout=600" in argv and argv[argv.index("DPkg::Lock::Timeout=600") - 1] == "-o"
+        assert timeout > 600 and env == {"DEBIAN_FRONTEND": "noninteractive"}
+    assert not [argv for argv, _, _ in calls if argv[0] == "cloud-init"]
+    assert '"cloud-init"' not in text and "['cloud-init'" not in text
+
+
+def test_a_failed_package_install_puts_its_own_output_into_the_result():
+    """Dev ask 2026-11-28-tcp-j5sy-3: the output of apt-get is not dropped, the result names the step, its exit code
+    and what it printed."""
+    text = sqlbackup.from_params(PARAMS).replace("{{secret:obs-ak}}", AK).replace("{{secret:obs-sk}}", SK)
+    ns = _module(text)
+    out = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 1234 (unattended-upgr)"
+
+    def run(argv, timeout=600, stdin=None, env=None):
+        return (100, out) if argv[0] == "apt-get" and argv[-1] == "docker.io" else (1, "") \
+            if argv[:2] == ["systemctl", "start"] else (0, "")
+
+    ns["run"], ns["shutil"].which = run, (lambda name: None)
+    assert "docker could not be installed" in ns["docker_up"]("pw")
+    detail = ns["DETAIL"]
+    assert detail["step"] == "apt-get install docker.io" and detail["exit"] == 100
+    assert "Could not get lock" in detail["output"]
