@@ -14087,14 +14087,14 @@
   {
    "id": "b037-wl-3",
    "phase": "b037-wl",
-   "name": "WL, F5: a command, a job, a VM name and the path of a put or a get with a registered invented name are refused by the exit check, nothing opened, the refusal logged with the class and without the name (replaces test_wl_a_command_with_a_registered_name_is_refused) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
+   "name": "WL, F5: a command, a job, a VM name and the path of a put or a get with a registered invented name are refused by the exit check, nothing opened, the refusal logged with the class and without the name (replaces test_wl_a_command_with_a_registered_name_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_command_a_vm_name_and_a_path_with_a_registered_name_are_refused",
    "status": "passing"
   },
   {
    "id": "b037-wl-4",
    "phase": "b037-wl",
-   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
+   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_run_text_with_a_secret_is_refused",
    "status": "passing"
   },
@@ -14178,7 +14178,7 @@
   {
    "id": "b037-wl-16",
    "phase": "b037-wl",
-   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
+   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check) (the owner's word of 2026-11-28, \"журнал и проверка\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_put_of_a_text_file_with_a_registered_name_is_refused_before_the_transport_opens",
    "status": "passing"
   },
@@ -31734,7 +31734,7 @@
   {
    "id": "F5-exit-get-1128",
    "phase": "F5",
-   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
+   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put) (the owner's word of 2026-11-28, \"журнал и проверка\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_get_of_a_file_with_a_registered_name_and_a_key_passes",
    "status": "passing"
   },
@@ -36938,8 +36938,15 @@
    "name": "facts mcp 1.5: the prompts send the assistant to the table tools",
    "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_the_prompts_send_the_assistant_to_the_table_tools",
    "status": "passing"
+  },
+  {
+   "id": "Q33-DR-032",
+   "phase": "docs-report",
+   "name": "the quote is a code block the style check leaves alone (awb docs report, Q-0033)",
+   "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_quote_is_a_code_block_the_style_check_leaves_alone",
+   "status": "passing"
   }
  ],
- "total_tests": 5277,
+ "total_tests": 5278,
  "checked": "2026-11-22"
 }
