@@ -238,8 +238,8 @@ def test_put_finds_the_folder_under_its_month_and_puts_only_clean_copies(lap, tm
         clean.put_files(PROJECT, [src], client=_bucket(own))
 
 
-def test_put_creates_the_folder_under_this_month_and_needs_his_key_from_the_environment(lap, tmp_path, own,
-                                                                                         monkeypatch):
+def test_put_creates_the_folder_with_in_alone_under_this_month_and_needs_his_key_from_the_environment(lap, tmp_path,
+                                                                                                    own, monkeypatch):
     import datetime
 
     _register()
@@ -251,7 +251,8 @@ def test_put_creates_the_folder_under_this_month_and_needs_his_key_from_the_envi
     keys = clean.put_files(PROJECT, [out], client=_bucket(own), today=datetime.date(2026, 10, 22),
                            say=lambda s: None)
     base = "2026-10/%s/" % PROJECT
-    assert {base, base + "in/", base + "out/"} <= set(own.objects) and keys == [base + "in/a.clean.log"]
+    assert {base, base + "in/"} <= set(own.objects) and keys == [base + "in/a.clean.log"]
+    assert base + "out/" not in own.objects          # the one layout of 2026-12-05: results lie flat, no out/
     monkeypatch.setenv("AWB_OBS_AK", AK)
     monkeypatch.setenv("AWB_OBS_SK", SK)
     c = clean._client()

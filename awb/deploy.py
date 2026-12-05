@@ -243,7 +243,6 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/tcp/billed.py": "awb tenant billed and awb cost billed, run by the owner side and in working sessions",
     "awb/tcp/lab.py": "awb lab list|dry-run|run, run in a working session",
     "awb/tcp/migrateveeam.py": "awb lab migrate-veeam plan|check, run in a working session (tcp-bytg 2026-11-30-9)",
-    "awb/labclient.py": "awb lab run start|keep|end|status|clear and the scripts of a project session (task LR)",
     "awb/winlabsession.py": "awb winlab run|start|status|log|stop|put|get, run in a project session (task WL part 3)",
     "awb/lablogscan.py": "python3 -m awb.lablogscan, a read-only scan of the lab run logs, run by the steering session",
     "awb/tcp/solutions.py": ("awb solutions build|status|screen|release|sweep, run in the solutions project or as "

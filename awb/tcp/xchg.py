@@ -7,8 +7,8 @@
                                                                       from <shared>/outbox/ into input/
     awb inbox list                                                    both inboxes: id, kind, size, time
     awb xchg put FILE [--kind WORD] [--lang XX] [--as NAME]       a result into <YYYY-MM>/<code>/
-                  [--image --reason TEXT]                         <code>-<kind>-<lang>-<HHMM>.<ext> (--as: the stem
-                                                                  of NAME instead of <lang>-<HHMM>)
+                  [--image --reason TEXT]                         <words>[-de|-ru].<ext> (the stem of --as, else the
+                                                                  kind word; a re-issue gets the German minute)
                   [--internal-image]                              owner only: an HTML or Markdown file with an image
     awb xchg list                                                 what this project put: kind and key
     awb xchg clean CODE [--older-than DATE] --dry-run|--go        delete what this project put, rows in RESOURCES.md

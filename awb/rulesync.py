@@ -37,7 +37,7 @@ from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
 
-from awb import config, devnote, safefile
+from awb import codes, config, devnote, safefile
 from awb.projects import (FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, KB_FIRST, LAB_LOGS,
                           LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LEVEL_2, LEVEL_2_OLD, LEVEL_2_RUN,
                           OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, OWN_OUTPUT_RULE_OLD, PROJECT_LINE, PUT_KEY_RULE,
@@ -160,8 +160,9 @@ NOTICE = ("The Workbench rules or the CLAUDE.md of this project changed since th
 
 LINE_SUBS = (
     ("- Files for him leave with `awb xchg put FILE`",
-     re.compile(r"\(the lab bucket, from-session/<date>/\)\. Name every deliverable `(tcp-[a-z0-9]+)-<kind word>-"
-                r"<language>\.<ext>` from the start \(`tcp-[a-z0-9]+-mapping-de\.md`\),"),
+     re.compile(r"\(the lab bucket, from-session/<date>/\)\. Name every deliverable `(%s)-<kind word>-"
+                r"<language>\.<ext>` from the start \(`%s-mapping-de\.md`\)," % (codes.TCP_PROJECT_WIDE,
+                                                                             codes.TCP_PROJECT_WIDE)),
      r"(the lab bucket, folder <YYYY-MM>/\1/). Name every deliverable by meaning in lowercase words joined by "
      r"hyphens, -de or -ru for German or Russian, from the start (`mapping-de.md`, not `\1-mapping-de.md`),"),
     ("- Files for him leave with `awb xchg put FILE`", re.compile(r"\(the lab bucket, from-session/<date>/\)"),

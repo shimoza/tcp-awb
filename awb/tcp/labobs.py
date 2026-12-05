@@ -1281,18 +1281,22 @@ def _work(svc, p, live: Live, job: dict) -> None:
         with svc.obs_jobs.lock:
             if live.stop.is_set() and state != "done":
                 state, error = live.end_state, live.why or error
-            job["state"], job["error"] = state, _public_text(error) if error else None
-            job["ended"] = _now()
-            job["seconds"] = int(time.time() - float(job.get("started_ts") or time.time()))
+            end = {"state": state, "error": _public_text(error) if error else None, "ended": _now(),
+                   "seconds": int(time.time() - float(job.get("started_ts") or time.time()))}
             elapsed = time.monotonic() - live.t0
             if elapsed > 0:
-                job["rate"] = int(max(0, int(job.get("done") or 0) - live.done0) / elapsed)
+                end["rate"] = int(max(0, int(job.get("done") or 0) - live.done0) / elapsed)
             if job.get("action") in ("get", "fetch"):
-                job["file"] = _identity(os.fstat(live.fd))
+                end["file"] = _identity(os.fstat(live.fd))
+            ended = dict(job, **end)
+        # the run log first, the end state after: a client that waits for the end of the job (obs_wait) then
+        # finds its line in the log (tcp-bytg, the suite under load read the log before the line was written)
+        _log_line(live, ended)
+        with svc.obs_jobs.lock:
+            job.update(end)
             save_job(p, job)
         svc._log(job.get("uid", "-"), job["tenant"], "admin", job["action"].upper(), "obs-job", job["region"],
                  state, job["project"])
-        _log_line(live, job)
     finally:
         with svc.obs_jobs.lock:
             svc.obs_jobs.live.pop(job["id"], None)

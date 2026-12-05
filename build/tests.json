@@ -9558,8 +9558,8 @@
   {
    "id": "xg-names-and-review-tier-12",
    "phase": "xg-names-and-review-tier",
-   "name": "xg1 the session template and the rules tell the session to name deliverables so",
-   "run": ".venv/bin/pytest tests/test_xg_names_and_tier.py::test_xg1_the_session_template_and_the_rules_tell_the_session_to_name_deliverables_so",
+   "name": "xg1 the template and the rules name deliverables by meaning in the month folder (layout of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_xg_names_and_tier.py::test_xg1_the_template_and_the_rules_name_deliverables_by_meaning_in_the_month_folder",
    "status": "passing"
   },
   {
@@ -10006,8 +10006,8 @@
   {
    "id": "lc-laptop-clean-10",
    "phase": "lc-laptop-clean",
-   "name": "put creates the folder under this month and needs his key from the environment",
-   "run": ".venv/bin/pytest tests/test_clean.py::test_put_creates_the_folder_under_this_month_and_needs_his_key_from_the_environment",
+   "name": "put creates the folder with in/ alone under this month and needs his key from the environment",
+   "run": ".venv/bin/pytest tests/test_clean.py::test_put_creates_the_folder_with_in_alone_under_this_month_and_needs_his_key_from_the_environment",
    "status": "passing"
   },
   {
@@ -13275,8 +13275,8 @@
   {
    "id": "zs-fa-7",
    "phase": "zs-fa-laptop",
-   "name": "FA: fetch again names a file out lacks",
-   "run": ".venv/bin/pytest tests/test_zs_fa_laptop.py::test_fetch_again_names_a_file_out_lacks",
+   "name": "FA: fetch again names a file the project folder lacks",
+   "run": ".venv/bin/pytest tests/test_zs_fa_laptop.py::test_fetch_again_names_a_file_the_project_folder_lacks",
    "status": "passing"
   },
   {

@@ -18,7 +18,7 @@ OTHER = "tcp-b3np"
 
 
 def test_a_name_is_lowercase_words_joined_by_hyphens_with_its_extension():
-    assert layout.layout_name("Migration Plan (final).MD") == "migration-plan-final.md"
+    assert layout.layout_name("Load Balancer (final).MD") == "load-balancer-final.md"
     assert layout.layout_name("Übergabe_Größe.docx", "de") == "uebergabe-groesse-de.docx"
     assert layout.layout_name("notes-ru.txt", "ru") == "notes-ru.txt"           # the suffix once
     assert layout.layout_name("readme.md", "en") == "readme.md"                 # English carries none
@@ -62,7 +62,7 @@ def test_the_lab_plan_flattens_puts_into_the_month_folder_and_stamps_a_second_is
            _row("%s/from-session/2026-12-04/plan/%s-plan-en-0930.md" % (CODE, CODE)),
            _row("%s/from-session/2026-12-04/guide/%s-guide-veeam-setup.md" % (CODE, CODE)),
            _row("%s/from-session/2026-10-01/put-0123456789ab.md" % CODE),
-           _row("%s/from-session/2026-10-02/Reply Draft.md" % CODE),
+           _row("%s/from-session/2026-10-02/Key Vault.md" % CODE),
            _row("%s/from-session/INDEX.md" % CODE),
            _row("%s/in/brief.md" % CODE),
            _row("inbox/vendor.iso"), _row("images/meraki/disk.qcow2"), _row("stray.txt")]
@@ -77,7 +77,7 @@ def test_the_lab_plan_flattens_puts_into_the_month_folder_and_stamps_a_second_is
     assert got["%s/from-session/2026-12-04/plan/%s-plan-en-0930.md" % (CODE, CODE)] == f + "plan.md"
     assert got["%s/from-session/2026-12-04/guide/%s-guide-veeam-setup.md" % (CODE, CODE)] == f + "veeam-setup.md"
     assert got["%s/from-session/2026-10-01/put-0123456789ab.md" % CODE] == f + "put-0123456789ab.md"
-    assert got["%s/from-session/2026-10-02/Reply Draft.md" % CODE] == f + "reply-draft.md"
+    assert got["%s/from-session/2026-10-02/Key Vault.md" % CODE] == f + "key-vault.md"
     assert got["%s/in/brief.md" % CODE] == f + "in/brief.md"
     assert got["inbox/vendor.iso"] == "shared/inbox/vendor.iso"
     assert got["images/meraki/disk.qcow2"] == "shared/images/meraki/disk.qcow2"

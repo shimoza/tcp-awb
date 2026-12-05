@@ -13,7 +13,7 @@ The owner drops files into an inbox in the OBS console and describes one in his 
 2. A project without a customer takes nothing from the owner inbox; `--customer CUST-XXXX` only has to agree with the customer of the project's grant.
 3. A file from or about a customer that reached you through the lab inbox: stop, tell him, keep it out of git
    and ask him to drop it into the owner inbox.
-4. Name a deliverable `<project code>-<kind word>-<language>.<ext>` from the start (`tcp-q7m4-mapping-de.md`); the
+4. Name a deliverable by meaning in lowercase words joined by hyphens, `-de` or `-ru` for German or Russian, from the start (`mapping-de.md`); the
    review commands propose one. Results go out with `awb xchg put FILE` into `<YYYY-MM>/<code>/` of the lab bucket (name by meaning, `-de`/`-ru`); say its `get it:` line. Codes only
    for customers; logs of our own lab runs keep their ids. An image only with `--image --reason "what it shows, checked for names"`, a
    console image never. A put never waits for a review and replaces only secrets.

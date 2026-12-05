@@ -45,10 +45,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from awb import bucket_layout, codes, obs, when
-from awb.tcp import keys
 
 LAB_ALIAS = "test-10503"
-KEY_REF = "pass:%s/%s/lab" % (keys.STORE_PREFIX, LAB_ALIAS)
+
+
+def key_ref() -> str:
+    """The lab key pair of the test tenant in the password store, the prefix of the key service (awb/tcp/keys.py),
+    loaded by name: the core imports no module of the platform package."""
+    from awb import filesplan
+
+    return "pass:%s/%s/lab" % (filesplan._platform("keys").STORE_PREFIX, LAB_ALIAS)
+
+
 LAB_BUCKET = "awb-lab-eu-de"
 OWNER_BUCKET = bucket_layout.OWNER_BUCKET
 UTC_UNTIL = _dt.date(2026, 12, 2)
@@ -375,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="where the mapping file goes (git-excluded)")
     ap.add_argument("--lines", type=int, default=0, help="print only the first N plan lines (0: all)")
     args = ap.parse_args(argv)
-    keys = obs.keys_from_reference(KEY_REF)
+    keys = obs.keys_from_reference(key_ref())
     clients = {LAB_BUCKET: obs.Client(LAB_BUCKET, keys), OWNER_BUCKET: obs.Client(OWNER_BUCKET, keys)}
     listings = {}
     for name, c in clients.items():

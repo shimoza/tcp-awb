@@ -133,10 +133,15 @@ def test_xg1_a_review_command_on_a_refused_name_proposes_the_name_too(home, regi
     assert code == 0 and "rename the file" not in out + err
 
 
-def test_xg1_the_session_template_and_the_rules_tell_the_session_to_name_deliverables_so(home, register_path):
+def test_xg1_the_template_and_the_rules_name_deliverables_by_meaning_in_the_month_folder(home, register_path):
+    """The one layout of 2026-12-05 (docs/bucket-layout.md): lowercase words by meaning, -de or -ru, in the project's
+    month folder of the lab bucket; the code is no part of the name."""
     pr = projects.spawn(home, "project", GOAL, None, register_path)
     text = (Path(pr.path) / "CLAUDE.md").read_text(encoding="utf-8")
-    assert "%s-<kind word>-<language>.<ext>" % pr.code in text
+    assert "folder <YYYY-MM>/%s/" % pr.code in text
+    assert "by meaning in lowercase words joined by hyphens, -de or -ru" in text
+    assert "%s-<kind word>-<language>.<ext>" % pr.code not in text
     assert len(text.splitlines()) <= projects.MAX_CLAUDE_LINES
     rules = projects.RULES_FILE.read_text(encoding="utf-8")
-    assert "<code>-<kind word>-<language>.<ext>" in rules
+    assert "<YYYY-MM>/<code>/" in rules and "<words>[-de|-ru].<ext>" in rules
+    assert "<code>-<kind word>-<language>.<ext>" not in rules

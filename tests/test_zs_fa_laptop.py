@@ -115,10 +115,10 @@ def test_fetch_again_gets_a_recorded_file_and_keeps_the_local_one(lap, obs_fake,
     assert "offer.md: fetched, 9 bytes as offer (3).md" in lines
 
 
-def test_fetch_again_names_a_file_out_lacks(lap, obs_fake, tmp_path, monkeypatch, capsys):
+def test_fetch_again_names_a_file_the_project_folder_lacks(lap, obs_fake, tmp_path, monkeypatch, capsys):
     run(obs_fake, to=tmp_path / "d")
     failed, lines = run(obs_fake, to=tmp_path / "d", again=["nothere.md"])
-    assert failed == 1 and "nothere.md: not in out/, nothing fetched again" in lines
+    assert failed == 1 and "nothere.md: not in the project folder, nothing fetched again" in lines
     monkeypatch.setattr(clean, "_client", lambda what="--put": obs_fake.client())
     assert clean.main(["fetch", CODE, "--to", str(tmp_path / "d"), "--again", "reply.md", "--again", "offer.md"]) == 0
     out = capsys.readouterr().out

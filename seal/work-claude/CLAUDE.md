@@ -41,7 +41,7 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
   line of context, one block, the user and the window named, never an `awb intake`, register or bucket block. At most one command block per reply; a
   held take: one line naming the user and the command.
 - Files: he describes a file, never names it. `awb inbox take HIS WORDS` takes the match of `in/` or the lab inbox ("from in": all of `in/`); none or
-  several: pick or ask, then `--id ID`. Results leave by `awb xchg put FILE` as `<code>-<kind word>-<language>.<ext>`; `--image` only, no console image.
+  several: pick or ask, then `--id ID`. Results leave by `awb xchg put FILE` into `<YYYY-MM>/<code>/` as `<words>[-de|-ru].<ext>`, lowercase words by meaning; `--image` only, no console image.
 - `awb cloud call METHOD SERVICE PATH --tenant ALIAS [--role lab]` reaches the test tenants (`awb cloud tenants`); a password only as `{{secret:NAME}}`.
   A lab run (test-10491, test-10497) starts only on his word ('прогони', 'проверь на тенанте', 'run'): awb lab run start, scripts call through awb.labclient,
   awb lab run end, then report created, removed and kept (a change a held stand keeps: labclient.call(..., keep="why"); a listed delete: delete_listed=True).
