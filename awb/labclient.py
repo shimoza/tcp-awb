@@ -720,13 +720,37 @@ def mark_deleted(root: Path, run: str, gone: list[dict]) -> list[str]:
 @_locked
 def keep_row(root: Path, run: str, tenant: str, k: dict) -> str:
     """Add one kept resource without losing another writer's row or forging Markdown cells."""
-    from awb import projects
-
     _identifier(run, "run")
     _identifier(tenant, "tenant")
+    return _add_row(root, k.get("id"), k.get("label"), k.get("region"), "live",
+                    KEEP_NOTE % (run, tenant, k.get("reason") or "-"), same_id=True)
+
+
+NOT_CREATED_NOTE = "%s on %s, %s: %s"
+"""The note of a RESOURCES.md row of a refused create: refused or HTTP status, tenant, time, the reason line."""
+
+
+@_boundary
+@_locked
+def not_created_row(root: Path, tenant: str, label: str, name: str, region: str | None, said: str,
+                    reason: str) -> str:
+    """Record a create that the key service or the platform refused (awb cloud call): a row in the state
+    "not created", so the project file says that nothing was made and nobody lists the resource as live by hand
+    (tcp-ozho 2026-11-28: a refused bucket create was believed made for a week). `name` goes into the id cell when
+    the create names its resource (a bucket). Returns the handle."""
+    _identifier(tenant, "tenant")
+    return _add_row(root, name or "-", label, region or "-", "not created",
+                    NOT_CREATED_NOTE % (said, tenant, _stamp(), reason))
+
+
+def _add_row(root: Path, rid, label, region, state: str, note: str, same_id: bool = False) -> str:
+    """Append one row to RESOURCES.md under a new handle of the kind of `label` (its last word). With `same_id` a
+    row that already holds the id is the answer and nothing is added."""
+    from awb import projects
+
     def cell(value):
         return " ".join(_safe_text(str(value or "-")).split()).replace("|", "/").replace("`", "")
-    rid, label, region, reason = (cell(k.get(key)) for key in ("id", "label", "region", "reason"))
+    rid, label, region, note = cell(rid), cell(label), cell(region), cell(note)
     with _directory(root) as fd:
         try:
             text = _read(fd, "RESOURCES.md")
@@ -736,7 +760,7 @@ def keep_row(root: Path, run: str, tenant: str, k: dict) -> str:
         for line in text.splitlines():
             cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")] if \
                 line.strip().startswith("|") else []
-            if len(cells) >= 8 and rid not in ("-", "[withheld]", "[secret]") and rid == cells[1]:
+            if same_id and len(cells) >= 8 and rid not in ("-", "[withheld]", "[secret]") and rid == cells[1]:
                 return cells[0]
             if cells:
                 handles.append(cells[0])
@@ -746,9 +770,8 @@ def keep_row(root: Path, run: str, tenant: str, k: dict) -> str:
         n = 1 + max([int(h.rsplit("-", 1)[1]) for h in handles if
                      re.fullmatch(re.escape(kind) + r"-[0-9]{1,9}", h)] + [0])
         handle = "%s-%d" % (kind, n)
-        note = cell(KEEP_NOTE % (run, tenant, reason))
-        row = "| %s | %s | %s | %s | - | - | live | %s |\n" % (handle, rid if rid != "-" else "unknown",
-                                                                   label, region, note)
+        row = "| %s | %s | %s | %s | - | - | %s | %s |\n" % (
+            handle, rid if rid != "-" or state != "live" else "unknown", label, region, state, note)
         _write(fd, "RESOURCES.md", text + ("\n" if text and not text.endswith("\n") else "") + row)
     return handle
 
@@ -1061,6 +1084,12 @@ def obs_main(argv: list[str]) -> int:
                 _print("    sha256 %s, %s s" % (j["sha256"], j.get("seconds")))
             if j["action"] == "fetch" and j.get("sha1"):
                 _print("    sha1 %s, vendor hash: %s" % (j["sha1"], j.get("vendor_hash") or "-"))
+        if args.job and any(j.get("state") == "failed" for j in rows):
+            # the status of one named job is the check a session runs before it goes on: a failed put or get
+            # wrote nothing and must not look done (exit 0)
+            _print("awb lab obs: the job failed, the object was not written: do not go on as if it were",
+                   file=sys.stderr)
+            return EXIT_REFUSED
         return EXIT_OK
     except LabClientError as err:
         _print("awb lab obs: %s" % err, file=sys.stderr)

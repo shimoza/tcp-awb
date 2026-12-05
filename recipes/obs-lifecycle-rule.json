@@ -78,7 +78,7 @@
           }
         }
       },
-      "confirm": "to confirm live and likely to fail: OBS takes PUT /BUCKET?lifecycle as XML with a Content-MD5 header (OTC OBS API reference, PUT Bucket lifecycle); the key service sends every body as JSON without that header; the step runs the shape of obs-policy-deny and says what OBS answers. A key service that sends an XML body is the owner's change"
+      "confirm": "to confirm live: OBS takes PUT /BUCKET?lifecycle as XML with a Content-MD5 header (OTC OBS API reference, PUT Bucket lifecycle); since 2026-12-05 the key service sends a body whose only key is LifecycleConfiguration as that XML with its Content-MD5 (awb/obs.py request_body); the step says what OBS answers"
     },
     {
       "id": "read",

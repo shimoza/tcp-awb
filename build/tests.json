@@ -37617,8 +37617,134 @@
    "name": "build check: an id of --tests-replaced naming one node waives that node and the check lines list each waived node and the count",
    "run": ".venv/bin/pytest tests/test_build_runner.py::test_an_id_naming_one_node_waives_that_node_and_the_check_lines_list_what_was_waived",
    "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-001",
+   "phase": "refused-writes",
+   "name": "set tags sends content md5 of its body (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_set_tags_sends_content_md5_of_its_body",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-002",
+   "phase": "refused-writes",
+   "name": "tagging without md5 is what the live store refuses (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_tagging_without_md5_is_what_the_live_store_refuses",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-003",
+   "phase": "refused-writes",
+   "name": "create bucket names region and private acl (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_create_bucket_names_region_and_private_acl",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-004",
+   "phase": "refused-writes",
+   "name": "a refused create or tagging raises never returns (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_a_refused_create_or_tagging_raises_never_returns",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-005",
+   "phase": "refused-writes",
+   "name": "tags refused before any call (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_tags_refused_before_any_call",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-006",
+   "phase": "refused-writes",
+   "name": "no tags reads as empty (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_no_tags_reads_as_empty",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-007",
+   "phase": "refused-writes",
+   "name": "a tagging call through the key service goes as xml with md5 (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_a_tagging_call_through_the_key_service_goes_as_xml_with_md5",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-008",
+   "phase": "refused-writes",
+   "name": "request body keeps a policy json and refuses a bad element (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_request_body_keeps_a_policy_json_and_refuses_a_bad_element",
+   "status": "passing"
+  },
+  {
+   "id": "OBS-TAG-009",
+   "phase": "refused-writes",
+   "name": "the lab run sends an obs body as xml with md5 (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_obs_bucket_tags.py::test_the_lab_run_sends_an_obs_body_as_xml_with_md5",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-001",
+   "phase": "refused-writes",
+   "name": "a refused bucket create exits 2 and is recorded not created (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_a_refused_bucket_create_exits_2_and_is_recorded_not_created",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-002",
+   "phase": "refused-writes",
+   "name": "a 4xx create exits 1 and is recorded with its code (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_a_4xx_create_exits_1_and_is_recorded_with_its_code",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-003",
+   "phase": "refused-writes",
+   "name": "a 2xx create and a refused read or tag add no row (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_a_2xx_create_and_a_refused_read_or_tag_add_no_row",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-004",
+   "phase": "refused-writes",
+   "name": "outside a project folder the line still says nothing was made (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_outside_a_project_folder_the_line_still_says_nothing_was_made",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-005",
+   "phase": "refused-writes",
+   "name": "create label names only creates (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_create_label_names_only_creates",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-006",
+   "phase": "refused-writes",
+   "name": "a refused keep create writes no live row (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_a_refused_keep_create_writes_no_live_row",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-007",
+   "phase": "refused-writes",
+   "name": "a kept 2xx create writes one live row (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_a_kept_2xx_create_writes_one_live_row",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-008",
+   "phase": "refused-writes",
+   "name": "a not created row never counts as live (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_a_not_created_row_never_counts_as_live",
+   "status": "passing"
+  },
+  {
+   "id": "RW-NOT-MADE-009",
+   "phase": "refused-writes",
+   "name": "the status of one failed obs job exits 2 (refused cloud writes, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_the_status_of_one_failed_obs_job_exits_2",
+   "status": "passing"
   }
  ],
- "total_tests": 5374,
+ "total_tests": 5392,
  "checked": "2026-11-22"
 }

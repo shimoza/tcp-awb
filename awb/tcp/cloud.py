@@ -40,6 +40,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from awb import config, jobs, obs, sign, tenantname
@@ -160,8 +161,20 @@ class Client:
             obs_client, key, sub, url = self.obs_call(path, query)
         else:
             url = self.url(service, path, query)
-        data = json.dumps(body).encode("utf-8") if body is not None else b""
-        hdrs = {"Content-Type": "application/json"} if body is not None or not to_obs else {}
+        if to_obs and body is not None:
+            # an OBS body goes as OBS reads it: a Tagging or LifecycleConfiguration object as XML with its
+            # Content-MD5 (without it OBS answers 400 InvalidRequest to a tagging PUT, tcp-ozho 2026-12-05); a
+            # policy stays JSON as before
+            try:
+                data, kind = obs.request_body(body)
+            except obs.OBSError as err:
+                raise CloudError(str(err)) from None
+            hdrs = {"Content-Type": kind}
+            if kind == "application/xml":
+                hdrs["Content-MD5"] = obs.content_md5(data)
+        else:
+            data = json.dumps(body).encode("utf-8") if body is not None else b""
+            hdrs = {"Content-Type": "application/json"} if body is not None or not to_obs else {}
         hdrs.update(headers or {})
         if service in DOMAIN_HEADER_SERVICES and not self.token and not any(
                 k.lower() == "x-domain-id" for k in hdrs):
@@ -584,10 +597,16 @@ def _through_service(args) -> int:
     if not answer.get("ok"):
         # a one-word answer of the key service (rate, refused) is printed as its reason line
         error = answer.get("error")
-        print("awb cloud: %s" % (_keys.BARE_REASONS.get(error, error) if isinstance(error, str) and error
-                                 else answer.get("refusal") or error), file=sys.stderr)
+        line = (_keys.BARE_REASONS.get(error, error) if isinstance(error, str) and error
+                else answer.get("refusal") or error)
+        print("awb cloud: %s" % line, file=sys.stderr)
+        _not_made(args, tenant, "refused", str(line))
         return 2
     status = int(answer.get("status") or 0)
+    if not 200 <= status < 300:
+        data = answer.get("data") if isinstance(answer.get("data"), dict) else {}
+        said = " ".join(str(data.get(k) or "") for k in ("code", "error_code", "message", "error_msg")).strip()
+        _not_made(args, tenant, "HTTP %d" % status, said or str(answer.get("text") or "")[:200])
     if getattr(args, "plain_json", False):
         # F6 (tcp-bytg 2026-11-30): one JSON document on stdout and no note on a 2xx answer, so `2>&1 | json` holds
         data = answer.get("data")
@@ -609,6 +628,48 @@ def _through_service(args) -> int:
         print("awb cloud: HTTP %d" % status, file=sys.stderr)
         return 1 if status else 2
     return 0
+
+
+NOT_MADE_LINE = ("awb cloud: nothing was made: this %s create was %s. Do not list it as live in RESOURCES.md and do not "
+                 "go on as if it existed; %s")
+
+
+def create_label(method: str, service: str, path: str, query) -> tuple[str, str] | None:
+    """(label, name) of a write that makes a resource: a bucket PUT of OBS (its name) or a POST create of another
+    service (projecttags.is_create, no name). None for any other write."""
+    from awb.tcp import projecttags
+
+    method = method.upper()
+    if service == "obs":
+        bucket, _, key = path.lstrip("/").partition("/")
+        if method == "PUT" and bucket and not key and not query:
+            return "obs bucket", bucket
+        return None
+    if projecttags.is_create(method, service, path):
+        segs = [s for s in path.strip("/").split("/") if s and "{" not in s]
+        return "%s %s" % (service, segs[-1] if segs else "resource"), ""
+    return None
+
+
+def _not_made(args, tenant: str, said: str, reason: str) -> None:
+    """A refused or failed create of awb cloud call: one line that nothing was made and, inside a project folder,
+    a RESOURCES.md row in the state "not created" (tcp-ozho 2026-11-28: the bucket create was refused and the
+    project went on for a week as if the bucket existed). Never changes the exit code."""
+    from awb import config, labclient
+
+    made = create_label(args.method, args.service, args.path, _pairs(args.query))
+    if made is None:
+        return
+    label, name = made
+    where = "no project folder here, nothing recorded"
+    try:
+        root = config.scope_root(Path(os.path.abspath(Path.cwd())))
+        if root is not None and (root / "SCOPE.md").is_file():
+            handle = labclient.not_created_row(root, tenant, label, name, args.region, said, reason)
+            where = "RESOURCES.md row %s records it as not created" % handle
+    except (labclient.LabClientError, OSError, ValueError) as err:
+        where = "the RESOURCES.md row could not be written (%s)" % err
+    print(NOT_MADE_LINE % (label, said if said == "refused" else "answered " + said, where), file=sys.stderr)
 
 
 if __name__ == "__main__":

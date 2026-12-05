@@ -1086,7 +1086,16 @@ def _send(svc, auth: _Auth, run: str, method: str, service: str, path: str, quer
         _, info = auth.token("domain")
         expanded = expanded.replace("{domain_id}", info.get("domain_id") or "")
     hdrs = dict(headers)
-    if isinstance(body, (dict, list)):
+    if service == "obs" and body is not None:
+        # as cloud.Client.request: an OBS configuration object as XML with its Content-MD5
+        try:
+            data, kind = obs.request_body(body)
+        except obs.OBSError as err:
+            raise LabAdminError("refused: %s" % err) from None
+        hdrs.setdefault("Content-Type", kind)
+        if kind == "application/xml":
+            hdrs["Content-MD5"] = obs.content_md5(data)
+    elif isinstance(body, (dict, list)):
         data = json.dumps(body).encode("utf-8")
         hdrs.setdefault("Content-Type", "application/json")
     elif isinstance(body, str):

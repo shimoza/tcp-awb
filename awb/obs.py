@@ -333,3 +333,125 @@ class Client:
 
     def delete(self, key: str) -> None:
         self._send("DELETE", key)
+
+    # -- the bucket itself
+
+    def _bucket_put(self, sub: str, body: bytes, headers: dict[str, str] | None = None) -> int:
+        """PUT on the bucket (with a sub-resource such as tagging) whose body carries Content-MD5: OBS answers 400
+        InvalidRequest to a tagging, policy or lifecycle PUT without it (tcp-ozho, 2026-12-05). A refusal raises
+        OBSError; the return is the 2xx status."""
+        if not self.bucket:
+            raise OBSError("a bucket call needs a bucket name")
+        hdrs = {"Content-Type": "application/xml", "Content-Length": str(len(body)), "Content-MD5": content_md5(body)}
+        hdrs.update(headers or {})
+        status, _h, _b = self._send("PUT", "", sub=sub, data=body, headers=hdrs)
+        return status
+
+    def create_bucket(self, region: str | None = None, acl: str = "private") -> int:
+        """Create this bucket in `region` (default: the client's region), private unless `acl` says otherwise.
+        Raises OBSError on any answer that is not 2xx (a 409 BucketAlreadyOwnedByYou included), so a refused
+        create never looks made."""
+        where = region or self.region
+        if not re.fullmatch(r"[a-z]{2}-[a-z0-9]{2,12}", where or ""):
+            raise OBSError("a region reads like eu-de")
+        body = ("<CreateBucketConfiguration><Location>%s</Location></CreateBucketConfiguration>" % where).encode()
+        return self._bucket_put("", body, {"x-obs-acl": acl})
+
+    def set_tags(self, tags: dict[str, str]) -> int:
+        """Replace the tags of this bucket (PUT ?tagging with Content-MD5). At most 10 tags, each key 1 to 36
+        characters, each value at most 43. Raises OBSError on a refusal."""
+        body = tagging_xml(tags)
+        return self._bucket_put("tagging", body)
+
+    def tags(self) -> dict[str, str]:
+        """The tags of this bucket, {} when it has none (404 NoSuchTagSet)."""
+        try:
+            _s, _h, body = self._send("GET", "", sub="tagging")
+        except OBSError as err:
+            if err.status == 404:
+                return {}
+            raise
+        return tags_of(body)
+
+
+MAX_TAGS = 10
+
+
+def content_md5(data: bytes) -> str:
+    """The Content-MD5 header of a body: base64 of its binary MD5."""
+    return base64.b64encode(hashlib.md5(data).digest()).decode("ascii")
+
+
+def tagging_xml(tags: dict[str, str]) -> bytes:
+    """The body of PUT ?tagging, keys sorted. Refuses what OBS refuses before a call is sent."""
+    if not isinstance(tags, dict) or not tags:
+        raise OBSError("tags are a non-empty dict of strings")
+    if len(tags) > MAX_TAGS:
+        raise OBSError("a bucket takes at most %d tags" % MAX_TAGS)
+    parts = []
+    for k, v in sorted(tags.items()):
+        if not (isinstance(k, str) and isinstance(v, str) and 1 <= len(k) <= 36 and len(v) <= 43):
+            raise OBSError("a tag key is 1 to 36 characters and its value at most 43")
+        parts.append("<Tag><Key>%s</Key><Value>%s</Value></Tag>" % (html.escape(k, quote=False),
+                                                                    html.escape(v, quote=False)))
+    return ("<Tagging><TagSet>%s</TagSet></Tagging>" % "".join(parts)).encode("utf-8")
+
+
+XML_ROOTS = frozenset(("Tagging", "LifecycleConfiguration", "CreateBucketConfiguration", "CORSConfiguration",
+                       "VersioningConfiguration", "WebsiteConfiguration", "BucketLoggingStatus",
+                       "NotificationConfiguration", "ServerSideEncryptionConfiguration", "AccessControlPolicy",
+                       "Quota", "StorageClass", "Delete"))
+"""The roots of the OBS bodies that go as XML. A JSON body of the key service with one of them as its only key is
+sent as that XML (a bucket policy stays JSON); a list value repeats its element."""
+_XML_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
+
+
+def _xml_of(name: str, value) -> str:
+    if not _XML_NAME_RE.match(name):
+        raise OBSError("an XML element name reads like TagSet")
+    if isinstance(value, list):
+        return "".join(_xml_of(name, v) for v in value)
+    if isinstance(value, dict):
+        inner = "".join(_xml_of(k, v) for k, v in value.items())
+    elif value is None:
+        inner = ""
+    elif isinstance(value, bool):
+        inner = "true" if value else "false"
+    elif isinstance(value, (str, int, float)):
+        inner = html.escape(str(value), quote=False)
+    else:
+        raise OBSError("an XML value is a text, a number, an object or a list")
+    return "<%s>%s</%s>" % (name, inner, name)
+
+
+def request_body(body) -> tuple[bytes, str] | None:
+    """The bytes and Content-Type of an OBS request body: an object whose only key is one of XML_ROOTS as XML,
+    any other object or list as JSON, a text as it is, bytes as they are. None for no body. The caller adds
+    Content-MD5 (content_md5) to an XML body: OBS refuses a tagging or lifecycle PUT without it."""
+    if body is None:
+        return None
+    if isinstance(body, (bytes, bytearray)):
+        return bytes(body), "application/octet-stream"
+    if isinstance(body, str):
+        return body.encode("utf-8"), "application/octet-stream"
+    if isinstance(body, dict) and len(body) == 1 and next(iter(body)) in XML_ROOTS:
+        root = next(iter(body))
+        return _xml_of(root, body[root]).encode("utf-8"), "application/xml"
+    import json
+
+    return json.dumps(body).encode("utf-8"), "application/json"
+
+
+def tags_of(body: bytes | str | None) -> dict[str, str]:
+    """The tags of a GET ?tagging answer."""
+    if not body or _doctype(body):
+        return {}
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError:
+        raise OBSError("the tags are not XML") from None
+    out = {}
+    for el in root.iter():
+        if xml_local(el.tag) == "Tag":
+            out[xml_text(xml_child(el, "Key"))] = xml_text(xml_child(el, "Value"))
+    return out

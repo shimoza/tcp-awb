@@ -24,7 +24,11 @@ You never hold a key. The key service of the owner signs every call:
   A write runs for the project of the working folder and needs an active project code.
 - A password goes into a body only as the whole value of a password field: `{"admin_pass": "{{secret:NAME}}"}`.
   The answer comes back with every key and secret taken out.
-- List every resource you create in RESOURCES.md with its id, type, region, expiry and state.
+- List every resource you create in RESOURCES.md with its id, type, region, expiry and state, as live only after
+  a 2xx answer. Exit 2 (refused) or 1 (another HTTP status) made nothing: the command writes the `not created`
+  row itself. Say the refusal in STATE.md and stop the step that needs the resource; never go on as if it existed.
+- OBS tags and lifecycle rules: send `{"Tagging": {"TagSet": {"Tag": [{"Key": "awb-project", "Value": "tcp-xxxx"}]}}}`
+  with `--query tagging=`; the key service sends it as XML with the Content-MD5 OBS requires.
 - What you learn live (a call that behaves unlike the docs, a limit, an error and its fix) goes into the knowledge
   base at once: `awb kb add --grade live --class api --source "live call on ALIAS, project tcp-xxxx, DATE" ...`.
 

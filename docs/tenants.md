@@ -33,6 +33,12 @@ so the client follows it and its `commondir` to the project's own `.git`, and on
 parked in the register and lies right under the projects root. A worktree never writes a token of its own.
 
 Every resource a project creates carries the project code as a tag and a row in the project's `RESOURCES.md`. A
+row says live only after a 2xx answer of the create. A create of `awb cloud call` that the key service refuses
+(exit 2) or the platform answers with another status (exit 1) made nothing: the command says so in one line and,
+in a project folder, writes the row itself in the state `not created` with the refusal in its note (tcp-ozho,
+2026-11-28: a refused bucket create was believed made for a week). An OBS body of the key service whose only key is
+`Tagging`, `LifecycleConfiguration` or another OBS configuration goes as XML with its Content-MD5; a policy stays
+JSON. `awb lab obs status JOB` exits 2 when that job failed. A
 daily snapshot tells what ran on which tenant on which day. `awb close` refuses while something is still running and while the project keeps a bucket (`awb lab kept drop NAME`
 for each; `--force` closes anyway).
 What a session learned live on the platform goes into the knowledge base with the grade `live`.
