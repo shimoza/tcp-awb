@@ -113,6 +113,12 @@ CASES = [
     ("DCS (v2)", "POST", "dcs", "/v2/%s/instances" % P_DE,
      {"instances": [{"instance_id": U1, "instance_name": "lr-dcs"}]}, 200, "instances[].instance_id",
      "dcs instances", ("DELETE", "/v2/%s/instances/%s" % (P_DE, U1)), "before its subnet"),
+    ("MRS cluster", "POST", "mrs", "/v2/%s/clusters" % P_DE, {"cluster_id": U1}, 200, "cluster_id",
+     "mrs clusters", ("DELETE", "/v1.1/%s/clusters/%s" % (P_DE, U1)), "after its jobs"),
+    ("MRS cluster (v1.1)", "POST", "mrs", "/v1.1/%s/run-job-flow" % P_DE, {"cluster_id": U1}, 200, "cluster_id",
+     "mrs clusters", ("DELETE", "/v1.1/%s/clusters/%s" % (P_DE, U1)), "after its jobs"),
+    ("DDS", "POST", "dds", "/v3/%s/instances" % P_DE, {"id": U1, "name": "lr-dds", "job_id": JOB}, 202, "id",
+     "dds instances", ("DELETE", "/v3/%s/instances/%s" % (P_DE, U1)), "before its subnet"),
     ("DLI queue", "POST", "dli", "/v1.0/%s/queues" % P_DE, {"is_success": True, "message": "",
                                                              "queue_name": "lr_queue"}, 200, "queue_name",
      "dli queues", ("DELETE", "/v1.0/%s/queues/lr_queue" % P_DE), "newest first"),
@@ -520,3 +526,12 @@ def test_a_dli_queue_create_without_its_name_is_a_loud_not_recorded():
     assert [(m["label"], m["state"]) for m in made] == [("dli queues", "unrecorded")]
     assert labadmin.creates("POST", "dli", "/v1.0/%s/queues/lr_queue/action" % P_DE, {}, 200,
                             {"is_success": True, "queue_name": "lr_queue"}, "eu-de") == []
+
+
+def test_an_mrs_cluster_create_without_its_id_is_a_loud_not_recorded():
+    """The gap kb-recheck found on 2026-12-05: POST /v2/{project_id}/clusters answered 200 with cluster_id, nothing
+    was recorded and the run end left the cluster running."""
+    made = labadmin.creates("POST", "mrs", "/v2/%s/clusters" % P_DE, {}, 200, {"result": "succeeded"}, "eu-de")
+    assert [(m["label"], m["state"]) for m in made] == [("mrs clusters", "unrecorded")]
+    assert labadmin.creates("POST", "mrs", "/v2/%s/clusters/%s/steps" % (P_DE, U1), {}, 200,
+                            {"cluster_id": U1}, "eu-de") == []   # a job on a cluster that is there

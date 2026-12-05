@@ -89,6 +89,9 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | DNS record set | `POST dns /v2/zones/{id}/recordsets` | `id` | yes | `DELETE /v2/zones/{id}/recordsets/{id}`; before its zone |
 | DCS (v2) | `POST dcs /v2/{project_id}/instances` | `instances[].instance_id` | yes | `DELETE /v2/{project_id}/instances/{id}`; before its subnet |
 | DCS (v1.0) | `POST dcs /v1.0/{project_id}/instances` | `instance_id` | yes | `DELETE /v1.0/{project_id}/instances/{id}`; before its subnet |
+| MRS cluster | `POST mrs /v2/{project_id}/clusters` | `cluster_id` | yes | `DELETE /v1.1/{project_id}/clusters/{id}`; after its jobs |
+| MRS cluster (v1.1) | `POST mrs /v1.1/{project_id}/run-job-flow` | `cluster_id` | yes | `DELETE /v1.1/{project_id}/clusters/{id}`; after its jobs |
+| DDS | `POST dds /v3/{project_id}/instances` | `id` | yes | `DELETE /v3/{project_id}/instances/{id}`; before its subnet |
 | DLI queue | `POST dli /v1.0/{project_id}/queues` | `queue_name` | yes | `DELETE /v1.0/{project_id}/queues/lr_queue`; newest first |
 | ECS (job answer alone) | `POST ecs /v1/{project_id}/cloudservers` | `job_id, then entities.sub_jobs[].entities.server_id of the job` | yes | `POST /v1/{project_id}/cloudservers/delete`; read from the job at the end |
 | EVS | `POST evs /v2/{project_id}/cloudvolumes` | `job_id, then entities.volume_id of the job` | yes | `DELETE /v2/{project_id}/cloudvolumes/{id}`; read from the job at the end |

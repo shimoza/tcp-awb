@@ -38135,8 +38135,36 @@
    "name": "a negative keeps its timer because no docs change would bring it back (facts by change, 2026-12-05)",
    "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_negative_keeps_its_timer_because_no_docs_change_would_bring_it_back",
    "status": "passing"
+  },
+  {
+   "id": "LC-GAP-004",
+   "phase": "refused-writes",
+   "name": "an mrs cluster create without its id is a loud not recorded (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_an_mrs_cluster_create_without_its_id_is_a_loud_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-005",
+   "phase": "refused-writes",
+   "name": "MRS cluster create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[MRS cluster]\"",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-006",
+   "phase": "refused-writes",
+   "name": "MRS cluster (v1.1) create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[MRS cluster (v1.1)]\"",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-007",
+   "phase": "refused-writes",
+   "name": "DDS create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[DDS]\"",
+   "status": "passing"
   }
  ],
- "total_tests": 5448,
+ "total_tests": 5452,
  "checked": "2026-11-22"
 }

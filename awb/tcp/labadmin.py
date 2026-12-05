@@ -649,6 +649,16 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
                          {"method": "DELETE", "service": "iam",
                           "path": "/v3.0/OS-CREDENTIAL/credentials/%s" % access})]
         return []
+    if family(service) == "mrs" and len(segs) == 3 and (segs[0], last) in (("v2", "clusters"),
+                                                                             ("v1.1", "run-job-flow")):
+        # MRS answers {"cluster_id": ID} (200) and deletes a cluster with the v1.1 API (the gap of 2026-12-05: a
+        # cluster create was not recorded and the end left the cluster running)
+        cid = _plain(data.get("cluster_id"))
+        if cid:
+            return [item("mrs clusters", cid, {"method": "DELETE", "service": service,
+                                               "path": "/v1.1/%s/clusters/%s" % (segs[1], cid)})]
+        return [{"label": "mrs clusters", "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     if family(service) == "dli" and last == "queues" and len(segs) == 3:
         # DLI answers {"is_success": true, "queue_name": NAME} and deletes the queue by its name (the gap of
         # 2026-12-05: a queue create was not recorded and the end left it)
