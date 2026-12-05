@@ -158,6 +158,16 @@ def test_a_confirmed_check_settles_an_amended_fact(home):
     assert e.id not in recheck.pick("read", today=TODAY).reasons
 
 
+def test_a_negative_keeps_its_timer_because_no_docs_change_would_bring_it_back(home):
+    neg = add("ECS offers no gadgets endpoint in eu-de", cls="api",
+              tried=["GET of the gadgets path answered 404", "the flavor list beside it answered 200"])
+    assert neg.expires == (TODAY + datetime.timedelta(days=180)).isoformat()
+    again = kb.recheck(neg.id, grade="live", source="live API call, eu-de")
+    assert again.expires != kb.NEVER and kb.verify_text(again.path.read_text(encoding="utf-8"), again.path.name,
+                                                       home.register) == []
+    assert kb.timer_label("live", "api", tried=neg.tried) == "negative"
+
+
 def test_three_unchanged_confirmations_take_a_timer_fact_out_until_a_reason(home):
     e = add("A subnet keeps its gateway after creation", grade="docs", checked=OLD)
     for d in ("2026-09-01", "2026-10-01", "2026-11-01"):
@@ -238,7 +248,7 @@ def _sd(sections: dict[str, tuple[str, str]]) -> str:
 
 
 def test_a_new_revision_requests_only_the_facts_resting_on_a_changed_section(home, tmp_path):
-    base = {"3.1.%d" % i: ("Filler Service Number %d" % i, "Filler text %d." % i) for i in range(3, 25)}
+    base = {"3.1.%d" % i: ("Filler number %d" % i, "Filler text %d." % i) for i in range(3, 25)}
     base["3.1.1"] = ("Elastic Cloud Server", "Elastic Cloud Server (ECS) offers servers. Flavors s3 and s9.")
     base["3.1.2"] = ("Virtual Private Cloud", "Virtual Private Cloud (VPC) offers networks.")
     new = dict(base)

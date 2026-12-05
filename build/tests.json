@@ -38128,8 +38128,15 @@
    "name": "a DLI queue create is recorded with its delete (lab run record gaps, 2026-12-05)",
    "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[DLI queue]\"",
    "status": "passing"
+  },
+  {
+   "id": "FC-023",
+   "phase": "facts-by-change",
+   "name": "a negative keeps its timer because no docs change would bring it back (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_negative_keeps_its_timer_because_no_docs_change_would_bring_it_back",
+   "status": "passing"
   }
  ],
- "total_tests": 5447,
+ "total_tests": 5448,
  "checked": "2026-11-22"
 }

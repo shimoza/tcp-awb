@@ -85,6 +85,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from awb import codes, jobs, kb, safefile, tenantname
+from awb.factqueue import (DUE_DAYS, REFUTED_TSV, REQUEST_KINDS, REQUESTED_TSV,  # noqa: F401
+                           queue_reasons, refuted, refuted_path, request_kind, requested_path, requests)
 
 PROJECT_KEY = "recheck_project"
 """The key of the host file that names the standing service project of the design (kind project, no customer,
@@ -95,14 +97,7 @@ ANSWER_CHARS = 1500
 ERROR_CHARS = 200
 MAX_STATE_SENTENCES = 3
 STATE_TSV = ("recheck", "state.tsv")
-REFUTED_TSV = ("recheck", "refuted.tsv")
-REQUESTED_TSV = ("recheck", "requested.tsv")
-REQUEST_KINDS = ("release note", "service description", "docs mirror", "dispute")
-"""The reasons a refresh requests a recheck, each the start of the REASON of a line of requested.tsv; a dispute is
-the request of a project that saw the fact contradicted (`awb kb dispute`)."""
 _REASON_CHARS = 160
-DUE_DAYS = 8
-"""A weekly run takes every entry that expires within the 7 days to the next run plus 1 day of margin (task KS)."""
 VERDICTS = ("confirmed", "refuted", "undecided")
 _TEST_RE = kb._READ_TEST_RE
 _STATE_RE = re.compile(r"^On \d{4}-\d{2}-\d{2} the state is: ")
@@ -210,40 +205,6 @@ class Pick:
     kinds: dict = field(default_factory=dict)          # id -> the kind of its first reason (queue_reasons)
     never_live: list[kb.Entry] = field(default_factory=list)   # docs or contract, never checked live, nothing else due
     left: list[kb.Entry] = field(default_factory=list)  # confirmed unchanged LEAVE_AFTER times, due by its timer only
-
-
-def queue_reasons(e: kb.Entry, today: datetime.date, rows: list[tuple[str, str, str]], history: list,
-                  refutes: dict[str, str]) -> list[tuple[str, str]]:
-    """Why an entry is in the recheck queue (the owner's word of 2026-12-05: a recheck on a reason, never by a timer
-    alone), as (kind, one line), the strongest first:
-    - request: a dispute of a project, a changed section of the service description, a changed docs page or a
-      release note (a line of requested.tsv dated up to the next run and after the entry's check);
-    - unsettled: its last check refuted or amended it (refuted.tsv or the check history): checked until it holds once
-      unchanged;
-    - timer: its time expiry, for a fact that keeps one (kb.untimed: availability, stock, flavor lists, quotas; every
-      grade but live);
-    - never live: a docs or contract fact never checked live (a run never raises a grade: listed, never run)."""
-    from awb import factstats
-
-    limit = today + datetime.timedelta(days=DUE_DAYS)
-    out = []
-    for i, day, reason in sorted(rows, key=lambda r: (request_kind(r[2]) != "dispute", r[1])):
-        if i == e.id and day <= limit.isoformat() and e.checked < day:
-            out.append(("request", "%s, requested %s" % (reason, day)))
-    last = factstats.unsettled(history)
-    if last is not None and last.date >= e.checked:
-        out.append(("unsettled", "%s at its check of %s: checked again until it holds once unchanged"
-                    % (last.outcome, last.date)))
-    elif refutes.get(e.id, "") >= e.checked:
-        out.append(("unsettled", "refuted at its check of %s: checked again until it holds once unchanged"
-                    % refutes[e.id]))
-    if e.is_expired(limit):
-        kind = kb.short_kind(e.cls, e.tags, e.statement)
-        out.append(("timer", "%s expires %s" % ("changes by itself (%s):" % kind if kind else "keeps the timer of "
-                                                "its %s:" % kb.timer_label(e.grade, e.cls), e.expires)))
-    if e.grade in ("docs", "contract"):
-        out.append(("never live", "grade %s, never checked live" % e.grade))
-    return out
 
 
 def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, history_path=None) -> Pick:
@@ -920,49 +881,9 @@ class Recheck:
                  % (n["confirmed"], n["refuted"], n["undecided"], len(p.owner), self.rel(self.dir)))
 
 
-def refuted_path():
-    from awb import config
-
-    return config.paths().shared.joinpath(*REFUTED_TSV)
-
-
 def record_refuted(entry_id: str, day: datetime.date) -> None:
     """One line `ID<TAB>DATE` for a refuted entry; the dataset build reads it (task KS)."""
     append_shared(refuted_path(), "%s\t%s\n" % (entry_id, day.isoformat()))
-
-
-def refuted(path=None) -> dict[str, str]:
-    """The newest refute date by id from refuted.tsv; empty when the file is missing."""
-    out: dict[str, str] = {}
-    try:
-        text = (path or refuted_path()).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return out
-    for line in text.splitlines():
-        bits = line.split("\t")
-        if len(bits) == 2 and re.fullmatch(codes.KB, bits[0]) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", bits[1]):
-            out[bits[0]] = max(out.get(bits[0], ""), bits[1])
-    return out
-
-
-def requested_path():
-    from awb import config
-
-    return config.paths().shared.joinpath(*REQUESTED_TSV)
-
-
-def requests(path=None) -> list[tuple[str, str, str]]:
-    """(id, date, reason) of every well formed line of requested.tsv; empty when the file is missing."""
-    try:
-        text = (path or requested_path()).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return []
-    out = []
-    for line in text.splitlines():
-        bits = line.split("\t")
-        if len(bits) == 3 and re.fullmatch(codes.KB, bits[0]) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", bits[1]):
-            out.append((bits[0], bits[1], bits[2]))
-    return out
 
 
 def requested_dates(path=None) -> dict[str, list[str]]:
@@ -996,7 +917,7 @@ def dispute(kb_id: str, source: str, day: datetime.date | None = None, *, where=
             register_path=None) -> bool:
     """`awb kb dispute ID --source TEXT`: a project saw the fact contradicted. A request "dispute SOURCE" in
     requested.tsv (the next weekly run takes the entry, before every other reason) and the line disputed in the check
-    history. The source names the project and the tenant by code ("live read on CUST-XXXX tenant, tcp-xxxx, DATE")
+    history. The source names the project and the tenant by code ("live read on CUST-XXXX tenant, tcp-XXXX, DATE")
     and goes through the text checks of `kb add`. True when the request is new. Raises KBError or Refused."""
     from awb import factstats
 
@@ -1019,7 +940,7 @@ def dispute_main(argv: list[str] | None = None) -> int:
     ap = SafeParser(prog="awb kb dispute", description="Report that a project saw a fact contradicted: the next weekly "
                                                        "recheck takes it first.")
     ap.add_argument("--source", required=True,
-                    help='where it was seen, by code: "live read on CUST-XXXX tenant, tcp-xxxx, DATE"')
+                    help='where it was seen, by code: "live read on CUST-XXXX tenant, tcp-XXXX, DATE"')
     ap.add_argument("id")
     try:
         args = ap.parse_args(argv)
@@ -1039,11 +960,6 @@ def dispute_main(argv: list[str] | None = None) -> int:
     print("disputed %s: %s" % (args.id, "the next weekly recheck takes it first" if new else
                                 "the same dispute is open already"))
     return EXIT_OK
-
-
-def request_kind(reason: str) -> str:
-    """The kind of a request (REQUEST_KINDS) from its reason, "other" for none of them."""
-    return next((k for k in REQUEST_KINDS if reason.startswith(k)), "other")
 
 
 def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: bool = False, send=None,

@@ -13,9 +13,10 @@ Header keys, always in this order:
     grade     live | contract | docs | said | assumed
     checked   ISO date of the check
     class     availability (30 days) | api (180 days) | stable (365 days)
-    expires   `none` for a live fact of the class stable or api that does not change by itself: it holds until a
-              reason appears (`untimed`); checked plus the days of the class for every other one (`short_kind`:
-              the class availability, prices, stock, flavor lists, quotas; every grade but live)
+    expires   `none` for a live fact of the class stable or api that does not change by itself and is no
+              negative: it holds until a reason appears (`untimed`); checked plus the days of the class for every
+              other one (`short_kind`: the class availability, prices, stock, flavor lists, quotas; a negative;
+              every grade but live)
     source    where the fact comes from, one line
     tried     what was tried to prove a negative, `;`-separated, at least two (only when given)
     retired   ISO date the entry was withdrawn (only when it was)
@@ -543,23 +544,28 @@ docs, release notes or service description change). A changed API shows up as a 
 reason, so the class api holds until one appears too."""
 
 
-def untimed(grade: str, cls: str, tags: Sequence[str] = (), statement: str = "") -> bool:
-    """True for a fact without a time expiry: checked live, of a class of UNTIMED_CLASSES and not short-lived. A docs
-    or contract fact keeps the timer of its class (it was never proven live, and the recheck queue takes it for that
-    reason too); so do said and assumed statements."""
-    return grade == "live" and cls in UNTIMED_CLASSES and not short_kind(cls, tags, statement)
+def untimed(grade: str, cls: str, tags: Sequence[str] = (), statement: str = "", tried: Sequence[str] = ()) -> bool:
+    """True for a fact without a time expiry: checked live, of a class of UNTIMED_CLASSES, not short-lived and no
+    negative. A docs or contract fact keeps the timer of its class (it was never proven live, and the recheck queue
+    takes it for that reason too); so do said and assumed statements. A negative (a fact with `tried`, "X is not
+    offered") keeps it too: it rests on attempts, no docs page backs it, so no docs change would ever bring it back to
+    the queue, while a new feature can end it."""
+    return grade == "live" and cls in UNTIMED_CLASSES and not short_kind(cls, tags, statement) and not tried
 
 
-def timer_label(grade: str, cls: str, tags: Sequence[str] = (), statement: str = "") -> str:
-    """Why a fact keeps a time expiry, in words: its short-lived kind, else its grade (not live), else its class."""
-    return short_kind(cls, tags, statement) or ("grade %s" % grade if grade != "live" else "class %s" % cls)
+def timer_label(grade: str, cls: str, tags: Sequence[str] = (), statement: str = "", tried: Sequence[str] = ()) -> str:
+    """Why a fact keeps a time expiry, in words: its short-lived kind, else its grade (not live), else a negative, else
+    its class."""
+    return short_kind(cls, tags, statement) or ("grade %s" % grade if grade != "live" else
+                                                "negative" if tried else "class %s" % cls)
 
 
-def expiry(checked: str, cls: str, tags: Sequence[str] = (), statement: str = "", grade: str = "live") -> str:
+def expiry(checked: str, cls: str, tags: Sequence[str] = (), statement: str = "", grade: str = "live",
+           tried: Sequence[str] = ()) -> str:
     """The expires value a write gives: NEVER for a fact `untimed` names, the date of the class (`expires_for`) for
     every other one."""
     when = expires_for(checked, cls)      # the class and the date are checked for every fact
-    return NEVER if untimed(grade, cls, tags, statement) else when
+    return NEVER if untimed(grade, cls, tags, statement, tried) else when
 
 
 # --------------------------------------------------------------------------- text checks
@@ -1354,7 +1360,7 @@ def add(statement: str, *, scope: str, tags: Sequence[str], grade: str, cls: str
         kb_id = _new_id(folder)
         path = folder / ENTRIES / (kb_id + ".md")
         entry = Entry(id=kb_id, scope=scope, tags=tuple(tag_list), grade=grade, checked=checked, cls=cls,
-                      expires=expiry(checked, cls, tag_list, statement, grade), source=source, tried=tuple(tried),
+                      expires=expiry(checked, cls, tag_list, statement, grade, tuple(tried)), source=source, tried=tuple(tried),
                       statement=statement,
                       path=path)
         _store(folder, entries + [entry], entry, today, reg, previous=None)
@@ -1449,7 +1455,9 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
         return _save(folder, entries, _replace(old, statement=statement, checked=at,
                                                source=old.source if source is None else source,
                                                tried=old.tried if new_tried is None else tuple(new_tried),
-                                               expires=expiry(at, old.cls, old.tags, statement, old.grade)), today, reg)
+                                               expires=expiry(at, old.cls, old.tags, statement, old.grade,
+                                                              old.tried if new_tried is None else tuple(new_tried))),
+                     today, reg)
 
 
 def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), checked: str | date | None = None,
@@ -1491,7 +1499,8 @@ def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), c
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, grade=grade, source=source,
                                                tried=tuple(tried) if tried else old.tried, checked=when,
-                                               expires=expiry(when, old.cls, old.tags, old.statement, grade)),
+                                               expires=expiry(when, old.cls, old.tags, old.statement, grade,
+                                                              tuple(tried) if tried else old.tried)),
                      today, reg)
 
 
@@ -1738,7 +1747,8 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, source=source, checked=when,
-                                               expires=expiry(when, old.cls, old.tags, old.statement, old.grade)),
+                                               expires=expiry(when, old.cls, old.tags, old.statement, old.grade,
+                                                              old.tried)),
                      today, reg)
 
 
@@ -1835,9 +1845,10 @@ def verify_text(text: str, name: str, register_path: Path) -> list[str]:
     try:
         dated = expires_for(e.checked, e.cls)
         kind = short_kind(e.cls, e.tags, e.statement)
-        if e.expires == NEVER and not untimed(e.grade, e.cls, e.tags, e.statement):
+        if e.expires == NEVER and not untimed(e.grade, e.cls, e.tags, e.statement, e.tried):
             out.append("expires is none, but %s keeps the %d days of its class" % (
-                "a fact of the kind %s changes by itself and" % kind if kind else "a fact of the grade %s" % e.grade,
+                "a fact of the kind %s changes by itself and" % kind if kind else
+                "a fact of the grade %s" % e.grade if e.grade != "live" else "a negative",
                 CLASSES[e.cls]))
         elif e.expires != NEVER and e.expires != dated:
             out.append("expires does not follow checked and class (%s gives %d days)" % (e.cls, CLASSES[e.cls]))
@@ -2081,8 +2092,8 @@ def expiry_plan(entries: Iterable[Entry]) -> tuple[list[ExpiryChange], dict[str,
     for e in sorted(entries, key=lambda x: x.id):
         if e.is_retired:
             continue
-        timed = not untimed(e.grade, e.cls, e.tags, e.statement)
-        label = timer_label(e.grade, e.cls, e.tags, e.statement)
+        timed = not untimed(e.grade, e.cls, e.tags, e.statement, e.tried)
+        label = timer_label(e.grade, e.cls, e.tags, e.statement, e.tried)
         if timed and e.expires == NEVER:
             changes.append(ExpiryChange(e, e.expires, expires_for(e.checked, e.cls),
                                         "keeps a timer (%s): the %d days of its class" % (label, CLASSES[e.cls])))

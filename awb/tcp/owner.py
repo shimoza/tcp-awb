@@ -291,12 +291,13 @@ _FACTS_CACHE: dict = {}
 
 
 def facts(p: config.Paths | None = None, now: float | None = None) -> dict:
-    """The fact statistics (awb/factstats.py view) with the recheck queue by reason (awb/tcp/recheck.py): ids,
+    """The fact statistics (awb/factstats.py view) with the recheck queue by reason (awb/factqueue.py): ids,
     counts, tags and classes only; never stops the status. Rebuilt at most every FACTS_EVERY seconds."""
     import time as _time
 
-    from awb import factstats, kb
-    from awb.tcp import recheck
+    import datetime as _dt
+
+    from awb import factqueue, factstats, kb
 
     now = _time.time() if now is None else now
     if _FACTS_CACHE.get("at", -FACTS_EVERY) > now - FACTS_EVERY:
@@ -304,8 +305,9 @@ def facts(p: config.Paths | None = None, now: float | None = None) -> dict:
     try:
         p = p or config.paths()
         checks = factstats.load(factstats.history_path(p))
-        queue = recheck.reason_counts(recheck.pick("read", where=p, history_path=factstats.history_path(p)))
-        view = factstats.view(kb.load(p), checks, queue=queue)
+        entries = kb.load(p)
+        queue = factqueue.counts(entries, _dt.date.today(), factstats.by_id(checks))
+        view = factstats.view(entries, checks, queue=queue)
     except Exception:
         return dict(FACTS_NONE)
     _FACTS_CACHE.update(at=now, view=view)
