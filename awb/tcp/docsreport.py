@@ -1,4 +1,5 @@
-"""Proven errors of the official documentation of T Cloud Public (TCP) as drafts of Bug Report issues (Q-0033).
+"""Proven errors of the official documentation of T Cloud Public (TCP) as drafts of issues for its repositories
+(Q-0033), each with its category, the type and the section of the document up front.
 
     awb docs report find [--all]              the knowledge base facts a draft may start from
     awb docs report draft KB-XXXX --spec FILE|- [--offline]
@@ -6,9 +7,24 @@
     awb docs report show DR-NNNN              one draft: its file, its evidence and the text of the issue
     awb docs report approve DR-NNNN           the owner's yes for one draft; nothing is posted
     awb docs report drop DR-NNNN --why TEXT   a draft that will not be posted
+    awb docs report set DR-NNNN [--category C] [--why TEXT] [--terms "A; B"]
+    awb docs report rework                    the drafts the owner sent back, each with his comment
+    awb docs report rewrite DR-NNNN --spec FILE|- [--offline] [--note TEXT]
+    awb docs report restore DR-NNNN           a dropped draft is a draft again
+    awb docs report history DR-NNNN           every version and every action of one draft
+    awb docs report record DR-NNNN URL        the address of the issue the owner opened himself
+    awb docs report migrate [--spec FILE]     once on a sealed host: the drafts move into the store of the console
 
-Nothing here writes to GitHub. A draft is a file on the owner's side; the owner reads every one and says yes per
-item. Posting an approved draft is a separate step of his and is not part of this command.
+Nothing in this module writes to GitHub. A draft is a file on the owner's side; the owner reads every one and says
+yes per item, here or in the review section of the owner console (awb/tcp/docsreview.py keeps every version and
+every action). Posting an approved draft is a click of his in that console and is not part of this command.
+
+Every draft states what it is before its text: the category (awb/tcp/docsclass.py CATEGORIES: documentation bug,
+software bug, feature gap, outdated page, unclear), the type of the document (user guide, API reference) and its
+section, both read from the path of the page, and the flags `out-of-date-apis` and `faq`. A page under Out-of-date
+APIs is flagged so the owner decides whether it is worth an issue. The category picks the issue form of the
+repository: Bug Report for an error, Feature Demand for a gap. A draft with the category `unclear` is never
+approved: the owner or the drafter decides first what it is.
 
 A candidate comes from one place only: an active fact of the knowledge base with the grade live (a dated live call,
 the evidence of a lab run or the price API), inside its check period, whose source names that evidence and whose
@@ -39,8 +55,11 @@ robots). `approve` runs the screen again over the text as it stands then (the ow
 date and the SHA-256 of the text and prints where the issue would be opened. An approved text that is edited later
 is a draft again for `list`.
 
-The store is AWB_DOCS_REPORTS or the folder docs-reports of the owner's presentations folder, outside git. `view`
-gives the rows for the owner status (awb/tcp/owner.py, the field docs_reports), which the console shows.
+The store is AWB_DOCS_REPORTS, on a sealed host the folder docs-reports in the state folder of the materials
+service once `migrate` moved the drafts there (the review section of the console writes there), else the folder
+docs-reports of the owner's presentations folder, outside git. `view` gives the rows for the owner status
+(awb/tcp/owner.py, the field docs_reports). A draft file written before the category existed still parses: its
+category is the default, the type, the section and the flags come from its page.
 
 Exit codes: 0 ok, 1 refused or nothing found, 2 usage or error.
 """
@@ -60,6 +79,7 @@ from pathlib import Path
 from typing import Callable
 
 from awb import codes, config, gate, kb, normalize
+from awb.tcp import docsclass
 
 ORG = "opentelekomcloud-docs"
 SITE = "https://docs.otc.t-systems.com"
@@ -77,9 +97,23 @@ TITLE_MAX = 120
 FETCH_MAX = 4 * 1024 * 1024
 FETCH_SECONDS = 30
 ROWS_MAX = 200
-STATES = ("draft", "approved", "dropped")
-HEADER = ("id", "state", "repo", "form", "kb", "grade", "checked", "evidence", "page", "mirror_commit", "page_read",
-          "drafted", "approved", "text_sha256", "dropped", "why")
+STATE_STORE = "/var/lib/awb-materials/docs-reports"
+"""The store on a sealed host: the materials service, which answers the review section of the owner console, runs as
+the owner and may write its own state folder, never his home."""
+MARKER = ".store"
+STATES = ("draft", "rework", "approved", "publishing", "published", "dropped")
+"""rework: the owner sent it back with a comment and the drafter rewrites it. publishing: the owner's Publish click
+was taken and the post is under way or its outcome is not known. published: the issue exists, `issue` is its
+address."""
+HEADER = ("id", "state", "category", "category_why", "doc_type", "section", "flags", "repo", "form", "kb", "grade",
+          "checked", "evidence", "page", "mirror_commit", "page_read", "drafted", "drafter", "version", "dup_terms",
+          "approved", "text_sha256", "issue", "posted", "dropped", "why")
+FIRST_HEADER = ("id", "state", "repo", "form", "kb", "grade", "checked", "evidence", "page", "mirror_commit",
+                "page_read", "drafted", "approved", "text_sha256", "dropped", "why")
+"""The header of a draft written before the category existed: every one of these keys stands in every file."""
+DRAFTER = "dev"
+"""Who writes the drafts today: the steering session of the development."""
+ISSUE_RE = re.compile(r"https://github\.com/(%s/[a-z0-9][a-z0-9._-]{0,99})/issues/([1-9][0-9]{0,6})" % re.escape(ORG))
 SEPARATOR = "---"
 ID_RE = re.compile(r"DR-[0-9]{4}")
 _FILE_RE = re.compile(r"(DR-[0-9]{4})\.md")
@@ -125,13 +159,20 @@ _GATE_CLASSES = ("homepath", "secret", "token", "private-key", "blocklist")
 _DASH = "\u2014"
 
 SPEC_KEYS = ("page", "quote", "empty", "title", "impact", "detail", "preconditions", "reproduce", "result",
-             "expected")
+             "expected", "category", "category_why", "dup_terms")
 DESCRIPTION_PARTS = (("detail", "Bug detail description"), ("preconditions", "Preconditions"),
                      ("reproduce", "How to reproduce"), ("result", "Result of the issue"),
                      ("expected", "Expected result"))
 REQUIRED_TEXTS = ("title", "impact", "detail", "reproduce", "result", "expected")
 KNOWN_FIELDS = ("users_impact", "url", "description", "additional_context")
 """The fields of the Bug Report form this command fills, by their id in the form."""
+DEMAND_PARTS = (("detail", "Feature overview"), ("impact", "Business context"), ("result", "What happens today"),
+                ("expected", "Success criteria"))
+DEMAND_REQUIRED = ("title", "impact", "detail", "expected")
+DEMAND_FIELDS = ("summary", "description", "doc_type", "additional_context")
+"""The fields of the Feature Demand form this command fills; doc_type is its check list of document types."""
+DEMAND_DOC = {"api-ref": "API"}
+"""The box of that check list per document folder; every other document is the user manual (UMN)."""
 
 
 class ReportError(Exception):
@@ -268,9 +309,11 @@ def fetch_page(url: str) -> str:
     return raw.decode("utf-8", "replace")
 
 
-def form_of(repo: str, docs: Path) -> dict:
-    """The Bug Report issue form of the repository as its mirror holds it: {"file", "title", "fields"} with fields
-    as [{"id", "label", "required"}] in the order of the form. Refused for a repository without the form."""
+def form_of(repo: str, docs: Path, kind: str = docsclass.BUG) -> dict:
+    """The issue form of the repository as its mirror holds it, the Bug Report form or with kind "demand" the
+    Feature Demand form: {"file", "title", "fields"} with fields as [{"id", "label", "required"}] in the order of the
+    form; a check list carries its "options" too. Refused for a repository without the form."""
+    wanted = docsclass.FORM_NAMES[kind]
     folder = docs / repo / FORM_FOLDER
     try:
         names = sorted(n for n in os.listdir(folder) if n.endswith((".yml", ".yaml")) and n != "config.yml")
@@ -281,28 +324,33 @@ def form_of(repo: str, docs: Path) -> dict:
             text = _small(folder / name, 256 * 1024)
         except OSError:
             continue
-        if not re.search(r"^name:\s*['\"]?%s['\"]?\s*$" % re.escape(FORM_NAME), text, re.M):
+        if not any(re.search(r"^name:\s*['\"]?%s['\"]?\s*$" % re.escape(n), text, re.M) for n in wanted):
             continue
         title = re.search(r"^title:\s*['\"]?(.*?)['\"]?\s*$", text, re.M)
         fields, cur = [], None
         for line in text.splitlines():
             m = re.match(r"\s*- type:\s*([a-z]+)\s*$", line)
             if m:
-                cur = {"type": m.group(1), "id": "", "label": "", "required": False}
+                cur = {"type": m.group(1), "id": "", "label": "", "required": False, "options": []}
                 fields.append(cur)
                 continue
             if cur is None:
+                continue
+            m = re.match(r"\s+- label:\s*['\"]?(.*?)['\"]?\s*$", line)
+            if m and cur["type"] == "checkboxes":
+                cur["options"].append(m.group(1))
                 continue
             m = re.match(r"\s+(id|label):\s*['\"]?(.*?)['\"]?\s*$", line)
             if m and not cur[m.group(1)]:
                 cur[m.group(1)] = m.group(2)
             elif re.match(r"\s+required:\s*true\s*$", line):
                 cur["required"] = True
-        fields = [{k: f[k] for k in ("id", "label", "required")} for f in fields if f["type"] != "markdown"]
+        fields = [{k: f[k] for k in ("id", "label", "required") + (("options",) if f["options"] else ())}
+                  for f in fields if f["type"] != "markdown"]
         if not fields or any(not f["id"] or not f["label"] for f in fields):
-            raise Refused("form: the Bug Report form of the repository cannot be read")
+            raise Refused("form: the %s form of the repository cannot be read" % wanted[0])
         return {"file": name, "title": title.group(1) if title else "", "fields": fields}
-    raise Refused("form: the repository carries no Bug Report issue form")
+    raise Refused("form: the repository carries no %s issue form" % wanted[0])
 
 
 # ------------------------------------------------------------------------------------------------------- the screen
@@ -341,10 +389,86 @@ def screen(texts: dict[str, str], register_path: Path | None = None) -> list[str
     return out
 
 
+# ------------------------------------------------------------------------------------------------------- the traces
+
+_PUBLIC_URL = re.compile(r"https://(?:docs\.otc\.t-systems\.com|github\.com/%s)/[^\s?#)]*(?=[\s)]|$)" % re.escape(ORG))
+_CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+_TRACES = (
+    # (kind, pattern, where): "all" is the whole text, "prose" the text without code (the quote of the page is a
+    # code block) and without the addresses of the public documentation
+    ("tooling", re.compile(r"\b(?:claude|anthropic|chatgpt|codex|ai[- ](?:generated|assisted|written)|tcp-awb|awb|"
+                           r"architect workbench)\b", re.I), "all"),
+    ("tooling", re.compile(r"\bworkbench\b", re.I), "prose"),
+    ("generated", re.compile(r"\b(?:auto-?)?generated\s+(?:by|with|using|via|from)\b|\bco-authored-by\b|"
+                             r"\bsigned-off-by\b|\bon behalf of\b|\b(?:drafted|written|prepared|composed|posted|filed|"
+                             r"sent|created)\s+(?:by|with|using|via)\s+(?:an?\s+|the\s+)?(?:ai|model|assistant|bot|"
+                             r"tool|script|automation)\b", re.I), "all"),
+    ("id", re.compile(r"(?<![\w-])(?:DR-[0-9]{4}|%s|v[0-9]{4})(?![\w-])" % codes.KB_ANY_LENGTH), "all"),
+    ("path", re.compile(r"(?:^|[\s(\"'`=:])(?:~|/home|/srv|/etc|/opt|/var|/tmp|/root|/run)/|\.claude/|docs-reports|"
+                        r"\b(?:evidence|presentations|deliverables|notices)/", re.I), "all"),
+    ("hidden html", re.compile(r"<!--"), "all"),
+    ("hidden html", re.compile(r"<\s*/?\s*(?:details|summary|span|div|img|sub|sup|a|p|br|font|style|script|meta|"
+                               r"link|picture|source|svg|kbd|ins|del|small|center|table)\b[^>]*>", re.I), "prose"),
+    ("hidden character", re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]"), "all"),
+    ("footer", re.compile(r"^[ ]{0,3}(?:(?:-[ ]*){3,}|(?:\*[ ]*){3,}|(?:_[ ]*){3,}|--)[ ]*$", re.M), "prose"),
+)
+TRACE_KINDS = tuple(dict.fromkeys(k for k, _, _ in _TRACES))
+
+
+def traces(title: str, body: str) -> list[str]:
+    """What in the title or the body of an issue would show that it was not written and filed by the owner alone,
+    as `title: kind` and `body: kind` lines without a value; [] when there is none (the owner's word of 2026-12-05:
+    wherever an issue goes, only he is visible). Kinds: tooling (a model, an assistant, the Workbench), generated (a
+    "generated by" or co-author line), id (a draft id, a fact id, a version), path (a folder of the host), hidden
+    html (a comment or a tag that GitHub hides or renders), hidden character (zero width or a direction mark),
+    footer (a rule or a signature line). The draft id, the fact id and the versions stay on our side."""
+    out = []
+    for field, text in (("title", title or ""), ("body", body or "")):
+        prose = _CODE.sub(" ", _PUBLIC_URL.sub(" ", text))
+        kinds = []
+        for kind, pattern, where in _TRACES:
+            if kind not in kinds and pattern.search(text if where == "all" else prose):
+                kinds.append(kind)
+        out += ["%s: %s" % (field, k) for k in kinds]
+    return out
+
+
+def final_screen(issue: str, register_path: Path | None = None) -> list[str]:
+    """The screen of the text of an issue and its traces, run at the owner's yes and once more right before the
+    post: [] when the issue may leave."""
+    parts = fields_of(issue)
+    url = _url_of(issue)
+    return (screen({k: v.replace(url, "") if url else v for k, v in parts.items()}, register_path)
+            + traces(*payload(issue)))
+
+
+def payload(issue: str) -> tuple[str, str]:
+    """(title, body) of the issue exactly as it is posted: the title and the blocks below it, as GitHub stores an
+    issue that came through an issue form."""
+    lines = issue.lstrip("\n")
+    body = lines.split("\n", 1)[1] if "\n" in lines else ""
+    return title_of(issue), body.strip() + "\n"
+
+
 # -------------------------------------------------------------------------------------------------------- the store
 
+def first_store() -> Path:
+    """Where the drafts lay before the console had its review section: a folder of the owner's home."""
+    return Path.home() / "tcp-awb/presentations/docs-reports"
+
+
+def state_store() -> Path | None:
+    """The store of a sealed host (a host with a host file and the state folder of the materials service); None on
+    any other host, a test host among them."""
+    state = Path(STATE_STORE)
+    return state if config.host_conf() and state.parent.is_dir() else None
+
+
 def store() -> Path:
-    return Path(os.environ.get(STORE_ENV) or Path.home() / "tcp-awb/presentations/docs-reports")
+    if os.environ.get(STORE_ENV):
+        return Path(os.environ[STORE_ENV])
+    state = state_store()
+    return state if state is not None and (state / MARKER).is_file() else first_store()
 
 
 def owner_side() -> None:
@@ -384,9 +508,24 @@ def parse(text: str) -> tuple[dict, str]:
         if not colon or key not in HEADER or key in out:
             raise ReportError("a draft file has an unexpected header")
         out[key] = value.strip()
-    if not sep or set(out) != set(HEADER) or not ID_RE.fullmatch(out["id"]) or out["state"] not in STATES:
+    if (not sep or not set(FIRST_HEADER) <= set(out) or not ID_RE.fullmatch(out["id"])
+            or out["state"] not in STATES):
         raise ReportError("a draft file has an unexpected header")
-    return out, issue
+    return complete(out), issue
+
+
+def complete(head: dict) -> dict:
+    """The header with every key of HEADER: what a file written before the category existed does not say is the
+    default category, the type, section and flags of its page, the first version and the drafter of then."""
+    where = docsclass.classify(head.get("page", ""))
+    known = {"category": docsclass.DEFAULT_CATEGORY, "doc_type": where["doc_type"], "section": where["section"],
+             "flags": " ".join(where["flags"]), "drafter": DRAFTER, "version": "1"}
+    fresh = "category" not in head
+    out = {key: head.get(key, known.get(key, "") if fresh or key in ("drafter", "version") else "")
+           for key in HEADER}
+    if out["category"] not in docsclass.CATEGORIES or not re.fullmatch(r"[1-9][0-9]{0,3}", out["version"]):
+        raise ReportError("a draft file has an unexpected header")
+    return out
 
 
 def text_hash(issue: str) -> str:
@@ -460,7 +599,9 @@ def _url_of(issue: str) -> str:
 
 # -------------------------------------------------------------------------------------------------------- the draft
 
-def _spec(raw: str) -> dict:
+def _spec(raw: str, category: str = "") -> dict:
+    """The specification as checked texts. Its category is the one it names, else `category` (the one the draft
+    has), else the default; the form of the category decides which texts are required."""
     try:
         spec = json.loads(raw)
     except ValueError:
@@ -480,7 +621,14 @@ def _spec(raw: str) -> dict:
             spec[key] = value.strip()
     if reasons:
         raise Refused(reasons)
-    missing = [k for k in REQUIRED_TEXTS if not spec[k]]
+    try:
+        spec["category"] = docsclass.category(spec["category"] or category)
+        spec["category_why"] = docsclass.why(spec["category_why"])
+        spec["dup_terms"] = "; ".join(docsclass.terms(spec["dup_terms"]))
+    except ValueError as err:
+        raise Refused(str(err)) from None
+    demand = docsclass.FORM_OF[spec["category"]] == docsclass.DEMAND
+    missing = [k for k in (DEMAND_REQUIRED if demand else REQUIRED_TEXTS) if not spec[k]]
     if missing:
         raise Refused(["%s: missing" % k for k in missing])
     if len(spec["title"]) > TITLE_MAX or "\n" in spec["title"]:
@@ -500,14 +648,14 @@ def _next_id(folder: Path) -> str:
     return "DR-%04d" % n
 
 
-def draft(kb_id: str, spec_text: str, *, offline: bool = False, where=None, folder: Path | None = None,
-          docs: Path | None = None, register_path: Path | None = None, today: dt.date | None = None,
-          fetch: Callable[[str], str] | None = None) -> dict:
-    """Check everything the module text names and write the draft; its header. Raises Refused or ReportError;
-    nothing is written unless every check passed."""
-    owner_side()
+def compose(kb_id: str, spec_text: str, *, category: str = "", offline: bool = False, where=None,
+            docs: Path | None = None, register_path: Path | None = None, today: dt.date | None = None,
+            fetch: Callable[[str], str] | None = None) -> tuple[dict, str]:
+    """Check everything the module text names and build the issue: (the header values the checks give, the text of
+    the issue). Raises Refused or ReportError. `category` is the one a draft already has, for a specification that
+    names none. Nothing is written."""
     today = today or dt.date.today()
-    folder, docs = folder or store(), docs or mirror_docs()
+    docs = docs or mirror_docs()
     try:
         e = kb.get(kb_id, where)
     except kb.KBError as err:
@@ -515,7 +663,7 @@ def draft(kb_id: str, spec_text: str, *, offline: bool = False, where=None, fold
     reason = why_not(e, today)
     if reason:
         raise Refused("%s is no candidate: %s" % (e.id, reason))
-    spec = _spec(spec_text)
+    spec = _spec(spec_text, category)
     page = page_of(spec["page"], docs, today)
     empty = bool(spec.get("empty"))
     quote = flat(spec["quote"])
@@ -535,38 +683,93 @@ def draft(kb_id: str, spec_text: str, *, offline: bool = False, where=None, fold
             raise Refused("page: GitHub serves another text now (%s), the error may be fixed"
                           % ("the page is no longer empty" if empty else "the quote is gone"))
         read = "mirror of %s and GitHub on %s" % (page["mirror_day"], today.isoformat())
-    form = form_of(page["repo"], docs)
-    unknown = [f["id"] for f in form["fields"] if f["required"] and f["id"] not in KNOWN_FIELDS]
+    kind = docsclass.FORM_OF[spec["category"]] or docsclass.BUG
+    form = form_of(page["repo"], docs, kind)
+    known = DEMAND_FIELDS if kind == docsclass.DEMAND else KNOWN_FIELDS
+    unknown = [f["id"] for f in form["fields"] if f["required"] and f["id"] not in known]
     if unknown:
         raise Refused("form: it requires %d field(s) this command does not fill" % len(unknown))
 
-    description = "\n\n".join("%s:\n%s" % (label, spec[key]) for key, label in DESCRIPTION_PARTS if spec[key])
     source = BLOB % (ORG, page["repo"], page["commit"], page["path"])
     context = ["Source file of the page: %s" % source]
     context.append("The page carries no text below its title." if empty
                    else "Text of the page as it stands there:\n\n```\n%s\n```" % quote)
     context.append("The behaviour was checked on %s %s." % (e.checked, PROOF_WORDS[evidence(e.source)]))
-    values = {"users_impact": spec["impact"], "url": page["url"], "description": description,
-              "additional_context": "\n\n".join(context)}
+    if kind == docsclass.DEMAND:
+        box = DEMAND_DOC.get(page["doc"], "UMN")
+        options = next((f.get("options") for f in form["fields"] if f["id"] == "doc_type"), None) or ["API", "UMN"]
+        values = {"summary": spec["detail"],
+                  "description": "\n\n".join("%s:\n%s" % (label, spec[key]) for key, label in DEMAND_PARTS
+                                             if spec[key]),
+                  "doc_type": "\n".join("- [%s] %s" % ("X" if o == box else " ", o) for o in options),
+                  "additional_context": "\n\n".join(["Document address: %s" % page["url"]] + context)}
+    else:
+        values = {"users_impact": spec["impact"], "url": page["url"],
+                  "description": "\n\n".join("%s:\n%s" % (label, spec[key]) for key, label in DESCRIPTION_PARTS
+                                             if spec[key]),
+                  "additional_context": "\n\n".join(context)}
     prefix = form["title"].strip()
     title = spec["title"] if not prefix or spec["title"].startswith(prefix) else "%s %s" % (prefix, spec["title"])
     texts = {"title": title, **{f["id"]: values[f["id"]] for f in form["fields"] if f["id"] in values}}
-    found = screen({k: v for k, v in texts.items() if k != "url"}, register_path)
+    found = screen({k: v.replace(page["url"], "") for k, v in texts.items() if k not in ("url", "doc_type")},
+                   register_path)
     if found:
         raise Refused(found)
     issue = "title: %s\n\n" % title + "".join(
         "### %s\n\n%s\n\n" % (f["label"], values[f["id"]]) for f in form["fields"] if f["id"] in values)
+    where_ = docsclass.classify(spec["page"])
+    made = {"category": spec["category"], "category_why": spec["category_why"], "doc_type": where_["doc_type"],
+            "section": where_["section"], "flags": " ".join(where_["flags"]), "repo": "%s/%s" % (ORG, page["repo"]),
+            "form": form["file"], "kb": e.id, "grade": e.grade, "checked": e.checked,
+            "evidence": evidence(e.source), "page": spec["page"], "mirror_commit": page["commit"],
+            "page_read": read, "dup_terms": spec["dup_terms"]}
+    return made, issue
 
+
+def draft(kb_id: str, spec_text: str, *, offline: bool = False, where=None, folder: Path | None = None,
+          docs: Path | None = None, register_path: Path | None = None, today: dt.date | None = None,
+          fetch: Callable[[str], str] | None = None) -> dict:
+    """Check everything the module text names and write the draft; its header. Raises Refused or ReportError;
+    nothing is written unless every check passed."""
+    owner_side()
+    today = today or dt.date.today()
+    folder = folder or store()
+    made, issue = compose(kb_id, spec_text, offline=offline, where=where, docs=docs, register_path=register_path,
+                          today=today, fetch=fetch)
     with _locked(folder):
         for head, _ in load(folder):
-            if head["state"] != "dropped" and head["kb"] == e.id and head["page"] == spec["page"]:
+            if head["state"] != "dropped" and head["kb"] == made["kb"] and head["page"] == made["page"]:
                 raise Refused("%s already reports this fact for this page" % head["id"])
         head = dict.fromkeys(HEADER, "")
-        head.update(id=_next_id(folder), state="draft", repo="%s/%s" % (ORG, page["repo"]), form=form["file"],
-                    kb=e.id, grade=e.grade, checked=e.checked, evidence=evidence(e.source), page=spec["page"],
-                    mirror_commit=page["commit"], page_read=read, drafted=today.isoformat())
+        head.update(made, id=_next_id(folder), state="draft", drafted=today.isoformat(), drafter=DRAFTER,
+                    version="1")
         _write(folder / (head["id"] + ".md"), render(head, issue))
     return head
+
+
+def approved(head: dict, issue: str, register_path: Path | None = None, today: dt.date | None = None) -> dict:
+    """The header of the draft after the owner's yes; Refused when the draft cannot take one. The caller holds the
+    lock of the store and writes the file."""
+    if head["state"] == "dropped":
+        raise Refused("%s was dropped" % head["id"])
+    if head["state"] == "rework":
+        raise Refused("%s waits for its rewrite: take it back first or let the drafter answer" % head["id"])
+    if head["state"] in ("publishing", "published"):
+        raise Refused("%s is %s" % (head["id"], head["state"]))
+    kind = docsclass.FORM_OF[head["category"]]
+    if not kind:
+        raise Refused("category: unclear, decide what it is first (awb docs report set %s --category ...)"
+                      % head["id"])
+    if kind != docsclass.form_kind(head["form"]):
+        raise Refused("category: the text was written for another issue form, it needs a rewrite")
+    parts = fields_of(issue)
+    if len(parts) < 2 or not all(parts.values()):
+        raise Refused("%s: a field of the issue is empty" % head["id"])
+    found = final_screen(issue, register_path)
+    if found:
+        raise Refused(found)
+    return dict(head, state="approved", approved=(today or dt.date.today()).isoformat(),
+                text_sha256=text_hash(issue))
 
 
 def approve(draft_id: str, *, folder: Path | None = None, register_path: Path | None = None,
@@ -577,29 +780,27 @@ def approve(draft_id: str, *, folder: Path | None = None, register_path: Path | 
     folder = folder or store()
     with _locked(folder):
         head, issue = get(draft_id, folder)
-        if head["state"] == "dropped":
-            raise Refused("%s was dropped" % head["id"])
-        parts = fields_of(issue)
-        if len(parts) < 2 or not all(parts.values()):
-            raise Refused("%s: a field of the issue is empty" % head["id"])
-        url = _url_of(issue)
-        found = screen({k: v.replace(url, "") if url else v for k, v in parts.items()}, register_path)
-        if found:
-            raise Refused(found)
-        head.update(state="approved", approved=(today or dt.date.today()).isoformat(), text_sha256=text_hash(issue))
+        head = approved(head, issue, register_path, today)
         _write(folder / (head["id"] + ".md"), render(head, issue))
     return head
+
+
+def dropped(head: dict, why: str, today: dt.date | None = None) -> dict:
+    """The header of the draft after a drop with its reason; Refused for a draft that is posted or being posted."""
+    why = flat(why or "")
+    if not why or len(why) > 300 or not why.isprintable():
+        raise Refused("why: one line of at most 300 characters")
+    if head["state"] in ("publishing", "published"):
+        raise Refused("%s is %s" % (head["id"], head["state"]))
+    return dict(head, state="dropped", dropped=(today or dt.date.today()).isoformat(), why=why)
 
 
 def drop(draft_id: str, why: str, *, folder: Path | None = None, today: dt.date | None = None) -> dict:
     owner_side()
     folder = folder or store()
-    why = flat(why or "")
-    if not why or len(why) > 300 or not why.isprintable():
-        raise Refused("why: one line of at most 300 characters")
     with _locked(folder):
         head, issue = get(draft_id, folder)
-        head.update(state="dropped", dropped=(today or dt.date.today()).isoformat(), why=why)
+        head = dropped(head, why, today)
         _write(folder / (head["id"] + ".md"), render(head, issue))
     return head
 
@@ -623,7 +824,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = SafeParser(prog="awb docs", description="Proven errors of the TCP documentation as drafts of Bug Report "
                                                  "issues. Nothing is posted.")
     top = ap.add_subparsers(dest="group")
-    rp = top.add_parser("report", help="find, draft, list, show, approve, drop")
+    rp = top.add_parser("report", help="find, draft, list, show, approve, drop, set, rework, rewrite, restore, "
+                                       "history, record, migrate")
     sub = rp.add_subparsers(dest="command")
     s = sub.add_parser("find", help="the live facts of the knowledge base that record an error of the documentation")
     s.add_argument("--all", action="store_true", help="the facts that already have a draft too")
@@ -640,6 +842,27 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("drop", help="a draft that will not be posted")
     s.add_argument("id", metavar="DR-NNNN")
     s.add_argument("--why", required=True, metavar="TEXT")
+    s = sub.add_parser("set", help="the category of a draft, the line that says why and the terms of the "
+                                   "duplicate search")
+    s.add_argument("id", metavar="DR-NNNN")
+    s.add_argument("--category", metavar="C", help="one of: %s" % ", ".join(docsclass.CATEGORIES))
+    s.add_argument("--why", metavar="TEXT", help="one line on why it is this category")
+    s.add_argument("--terms", metavar="A; B", help="up to three key terms for the duplicate search")
+    sub.add_parser("rework", help="the drafts the owner sent back, each with his comment")
+    s = sub.add_parser("rewrite", help="a new version of a draft from a specification, in answer to a comment")
+    s.add_argument("id", metavar="DR-NNNN")
+    s.add_argument("--spec", required=True, metavar="FILE|-", help="JSON with %s" % ", ".join(SPEC_KEYS))
+    s.add_argument("--offline", action="store_true", help="do not read the page on GitHub; the draft says so")
+    s.add_argument("--note", default="", metavar="TEXT", help="one line for the owner on what changed")
+    s = sub.add_parser("restore", help="a dropped draft is a draft again")
+    s.add_argument("id", metavar="DR-NNNN")
+    s = sub.add_parser("history", help="every version and every action of one draft")
+    s.add_argument("id", metavar="DR-NNNN")
+    s = sub.add_parser("record", help="the address of the issue the owner opened himself")
+    s.add_argument("id", metavar="DR-NNNN")
+    s.add_argument("url", metavar="URL")
+    s = sub.add_parser("migrate", help="once on a sealed host: move the drafts into the store of the console")
+    s.add_argument("--spec", metavar="FILE", help="JSON {DR-NNNN: {category, category_why, dup_terms}}")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
@@ -659,6 +882,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _run(args) -> int:
+    from awb.tcp import docsreview
+
     owner_side()
     folder = store()
     if args.command == "find":
@@ -679,15 +904,17 @@ def _run(args) -> int:
     if args.command == "draft":
         raw = sys.stdin.read() if args.spec == "-" else _small(Path(args.spec), 256 * 1024)
         head = draft(args.kb, raw, offline=args.offline)
+        docsreview.ensure(head["id"], folder=folder, actor="drafter")
         print("%s drafted for %s from %s (page read: %s)" % (head["id"], head["repo"], head["kb"], head["page_read"]))
+        print("%s" % _class_line(head))
         print("The draft lies here: %s" % _where(head, folder))
         print("The owner reads it and says yes with: awb docs report approve %s" % head["id"])
         return 0
     if args.command == "list":
         rows = [(h, issue) for h, issue in load(folder) if args.all or h["state"] != "dropped"]
         for h, issue in rows:
-            print("%s  %-8s  %s  %s  %s" % (h["id"], state_of(h, issue), h["repo"].split("/", 1)[1], h["kb"],
-                                            title_of(issue)))
+            print("%s  %-10s  %s  %s  %s  [%s]" % (h["id"], state_of(h, issue), h["repo"].split("/", 1)[1], h["kb"],
+                                                   title_of(issue), _class_line(h)))
         waiting = sum(1 for h, issue in rows if state_of(h, issue) == "draft")
         print("%d draft(s) in %s, %d wait for the owner's yes (awb docs report approve DR-NNNN). Nothing is posted "
               "from here." % (len(rows), folder, waiting))
@@ -703,9 +930,55 @@ def _run(args) -> int:
         return 0
     if args.command == "approve":
         head = approve(args.id, folder=folder)
+        docsreview.ensure(head["id"], folder=folder, actor="command")
         print("%s approved on %s: %s" % (head["id"], head["approved"], _where(head, folder)))
         print("\n".join(_post_hint(head)))
         return 0
+    if args.command == "set":
+        if args.category is None and args.why is None and args.terms is None:
+            raise Refused("set: name --category, --why or --terms")
+        head = docsreview.classify(args.id, category=args.category, why=args.why, terms=args.terms,
+                                   actor="command", folder=folder)
+        print("%s  %s  %s" % (head["id"], head["state"], _class_line(head)))
+        return 0
+    if args.command == "rework":
+        rows = docsreview.waiting(folder)
+        for row in rows:
+            print("%s  version %d  %s  [%s]" % (row["id"], row["version"], row["title"], row["category"]))
+            for line in row["comment"].splitlines() or [""]:
+                print("    %s" % line)
+        print("%d draft(s) wait for a rewrite (awb docs report rewrite DR-NNNN --spec FILE)." % len(rows))
+        return 0 if rows else 1
+    if args.command == "rewrite":
+        raw = sys.stdin.read() if args.spec == "-" else _small(Path(args.spec), 256 * 1024)
+        head = docsreview.rewrite(args.id, raw, note=args.note, offline=args.offline, folder=folder)
+        print("%s rewritten as version %s (page read: %s); it waits for the owner again"
+              % (head["id"], head["version"], head["page_read"]))
+        return 0
+    if args.command == "restore":
+        head = docsreview.restore(args.id, actor="command", folder=folder)
+        print("%s is a draft again" % head["id"])
+        return 0
+    if args.command == "history":
+        for line in docsreview.history(args.id, folder):
+            print(line)
+        return 0
+    if args.command == "record":
+        head = docsreview.record(args.id, args.url, actor="command", folder=folder)
+        print("%s published: %s" % (head["id"], head["issue"]))
+        return 0
+    if args.command == "migrate":
+        spec = json.loads(_small(Path(args.spec), 256 * 1024)) if args.spec else {}
+        for line in docsreview.migrate(spec):
+            print(line)
+        return 0
     head = drop(args.id, args.why, folder=folder)
+    docsreview.ensure(head["id"], folder=folder, actor="command")
     print("%s dropped" % head["id"])
     return 0
+
+
+def _class_line(head: dict) -> str:
+    """The category, the document type, the section and the flags of a draft as one line."""
+    flags = "".join(", flagged %s" % docsclass.FLAG_WORDS.get(f, f) for f in head["flags"].split())
+    return "%s; %s, %s%s" % (head["category"], head["doc_type"] or "document", head["section"] or "section", flags)

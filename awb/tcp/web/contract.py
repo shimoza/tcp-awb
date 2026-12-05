@@ -267,6 +267,11 @@ def obj(properties: dict, required: list | None = None, description: str = "", c
     return s
 
 
+def _nullable(schema: dict) -> dict:
+    """The object schema, null allowed in its place."""
+    return {**schema, "type": [schema["type"], "null"]}
+
+
 def ref(name: str) -> dict:
     return {"$ref": "#/components/schemas/" + name}
 
@@ -1256,7 +1261,9 @@ def _schemas() -> dict:
             "rows": array(obj({
                 "id": string("The id of the draft (DR-NNNN)."),
                 "state": string("draft until the owner said yes (awb docs report approve), then approved; an approved "
-                                "text that was edited later is a draft again.", enum=["draft", "approved"]),
+                                "text that was edited later is a draft again. rework: the owner sent it back with a "
+                                "comment. publishing: his Publish was taken. published: the issue exists.",
+                                enum=["draft", "rework", "approved", "publishing", "published"]),
                 "repo": string("The repository of opentelekomcloud-docs the issue belongs to."),
                 "kb": string("The knowledge base fact that records the live proof."),
                 "checked": string("The day of that live check.", format="date"),
@@ -1265,9 +1272,10 @@ def _schemas() -> dict:
                 "drafted": string("The day the draft was written.", format="date"),
                 "file": string("The name of the draft file in the folder."),
             }), "Newest first, at most 200; a dropped draft is not listed."),
-        }, description="The drafts of Bug Report issues for the official documentation (awb docs report): each from "
-                       "a fact proven live, read by the owner before anything is posted. Nothing is posted from the "
-                       "console; empty for a status file without them."),
+        }, description="The drafts of issues for the official documentation (awb docs report): each from "
+                       "a fact proven live, read by the owner before anything is posted. From the status file, so "
+                       "up to a minute old; the review section reads /api/owner/docs-reports. Empty for a status "
+                       "file without them."),
         "OwnerHost": obj({
             "state": string("off (a host without the check), missing (the check never wrote), stale (the last check "
                             "is older than 45 minutes), ok or bad.", enum=["off", "missing", "stale", "ok", "bad"]),
@@ -1549,6 +1557,156 @@ def _schemas() -> dict:
             "refuse": integer(minimum=0),
             "accept": integer(minimum=0),
         }),
+        "DocsReviewGithub": obj({
+            "helper": boolean("true when the GitHub helper of the host answers (awb/tcp/docsgithub.py)."),
+            "post": boolean("true when that helper may post; false on a host where it only reads."),
+            "account": string("The GitHub account the helper posts as; empty without the helper."),
+        }, description="What the host can do on GitHub. Without the helper the owner opens the filled form of the "
+                       "repository in his browser and records the address of his issue."),
+        "DocsReviewRow": obj({
+            "id": string("The id of the draft.", pattern=DOCS_ID),
+            "state": string("draft (waits for the owner), rework (waits for its drafter), approved, publishing (a "
+                            "post was started and did not come back with an issue), published or dropped.",
+                            enum=DOCS_STATES),
+            "category": string("What the draft is.", enum=DOCS_CATEGORIES),
+            "doc_type": string("The type of the document, from the path of the page: User guide, API reference."),
+            "section": string("The section of the document, from the folders of the page."),
+            "flags": array(string(enum=["out-of-date-apis", "faq"]), "out-of-date-apis: the page lies under "
+                           "Out-of-date APIs and the owner decides whether it is worth an issue."),
+            "repo": string("The repository of opentelekomcloud-docs the issue belongs to."),
+            "kb": string("The knowledge base fact that records the live proof."),
+            "checked": string("The day of that live check.", format="date"),
+            "title": string("The title of the issue."),
+            "drafted": string("The day the draft was written.", format="date"),
+            "version": integer("The number of the text that stands.", minimum=1),
+            "issue": string("The address of the issue once it is published, else empty."),
+            "waits": string("Who has to act: owner, drafter or nobody (empty).", enum=["owner", "drafter", ""]),
+        }),
+        "DocsReview": obj({
+            "readable": boolean("false when the drafts could not be read; rows is empty then."),
+            "counts": obj({state: integer(minimum=0) for state in DOCS_STATES}, description="The drafts per state."),
+            "rows": array(ref("DocsReviewRow"), "Every draft, the newest first, at most 200."),
+            "github": ref("DocsReviewGithub"),
+        }),
+        "DocsReviewField": obj({
+            "label": string("The label of the field as the issue form of the repository names it."),
+            "text": string("The text of the field."),
+            "locked": boolean("true for the address of the page, which the draft builds itself."),
+        }),
+        "DocsReviewEvent": obj({
+            "n": integer(minimum=1),
+            "at": string("UTC.", format="date-time"),
+            "actor": string("owner (the console), drafter, command (awb docs report in a shell), file (a hand edit "
+                            "of the draft file) or service.", enum=["owner", "drafter", "command", "file", "service"]),
+            "action": string("What was done, in words: drafted, edited, category, comment, rewritten, approved, "
+                             "publish started, published and so on."),
+            "version": integer("The version the action left.", minimum=1),
+            "state": string("The state the action left.", enum=DOCS_STATES),
+            "note": string("The comment, the reason or the address that belongs to the action; empty for none."),
+        }),
+        "DocsReviewVersion": obj({
+            "n": integer(minimum=1),
+            "at": string(format="date-time"),
+            "actor": string(enum=["owner", "drafter", "command", "file", "service"]),
+            "sha256": string("The SHA-256 of the text of this version.", pattern="^[0-9a-f]{64}$"),
+        }),
+        "DocsReviewIssue": obj({
+            "number": integer(minimum=1), "title": string(), "url": string(),
+            "state": string("open, closed or empty."), "created": string("The day it was opened."),
+            "term": string("The search term that found it."),
+            "same_title": boolean("true when it carries the title of the draft."),
+        }, required=["number", "title", "url"]),
+        "DocsReviewChecks": _nullable(obj({
+            "at": string(format="date-time"),
+            "page": string("same: the page at its HEAD still carries the quoted text. changed: it does not, the "
+                           "error may be fixed. unreadable: GitHub could not be read.",
+                           enum=["same", "changed", "unreadable"]),
+            "terms": array(string(), "The terms of the duplicate search."),
+            "duplicates": {"type": ["array", "null"], "items": ref("DocsReviewIssue"),
+                           "description": "The issues of the repository that carry a term; null when the search "
+                                          "could not be read."},
+        }, description="The last look at GitHub (action check), read without a login; null before the first.")),
+        "DocsReviewPrepared": obj({
+            "confirm": string("The word the publish request must carry: good once, for ten minutes, for this draft "
+                              "and this text."),
+            "sha256": string(pattern="^[0-9a-f]{64}$"),
+            "repo": string(), "title": string("The title exactly as it would be posted."),
+            "body": string("The body exactly as it would be posted."),
+            "seconds": integer("How long the word is good."),
+            "github": ref("DocsReviewGithub"),
+        }),
+        "DocsReviewItem": obj({
+            "id": string(pattern=DOCS_ID), "state": string(enum=DOCS_STATES),
+            "waits": string(enum=["owner", "drafter", ""]),
+            "can": array(string(enum=["edit", "category", "comment", "take-back", "approve", "drop", "restore",
+                                      "publish", "record", "find", "release"]),
+                         "What may be done with the draft now."),
+            "blocked": string("Why the draft cannot be approved as it stands; empty when it can."),
+            "category": string(enum=DOCS_CATEGORIES),
+            "category_why": string("The one line that says why it is this category; empty for none."),
+            "categories": array(string(), "Every category the owner may choose."),
+            "doc_type": string(), "section": string(),
+            "flags": array(string(enum=["out-of-date-apis", "faq"])),
+            "repo": string(), "form": string("The file of the issue form the text was written for."),
+            "form_name": string("The name of that form: Bug Report or Feature Demand."),
+            "kb": string(), "grade": string(), "checked": string(format="date"),
+            "evidence": string("The kind of live evidence: live call, lab run or price API."),
+            "page": string("The page in the docs mirror."),
+            "page_url": string("The public address of the page; empty when the text names none."),
+            "mirror_commit": string(), "page_read": string("How the page was read when the draft was written."),
+            "drafted": string(format="date"), "drafter": string("Who writes this draft: dev or a project code."),
+            "version": integer(minimum=1),
+            "sha256": string("The SHA-256 of the text that stands. An action names it and the version as its base.",
+                             pattern="^[0-9a-f]{64}$"),
+            "approved": string("The day of the yes; empty without one."),
+            "issue": string("The address of the issue; empty until it is published."),
+            "posted": string("The day it was published; empty before."),
+            "dropped": string(), "why": string("The reason of a drop."),
+            "dup_terms": array(string(), "The key terms of the duplicate search."),
+            "title": string(),
+            "fields": array(ref("DocsReviewField"), "The fields of the issue in the order of the form."),
+            "comment": string("The owner's last comment while the draft is in rework; empty otherwise."),
+            "versions": array(ref("DocsReviewVersion")),
+            "events": array(ref("DocsReviewEvent"), "Every action, oldest first."),
+            "checks": ref("DocsReviewChecks"),
+            "addresses": obj({
+                "form": string("The address of the issue form of the repository with every field filled, for the "
+                               "owner's browser; empty when it cannot be built (no form, too long)."),
+                "search": string("The address of the issue search of the repository for the first key term."),
+            }),
+            "diff": obj({"from": integer(), "to": integer(),
+                         "lines": array(obj({"kind": string(enum=["same", "del", "add"]), "text": string()}))},
+                        description="With from and to in the query: the lines of one version against another."),
+            "found": array(ref("DocsReviewIssue"), "After the action find: the issues the account opened lately."),
+            "prepare": ref("DocsReviewPrepared"),
+            "note": string("After a publish: what happened when no issue was recorded; empty when one was."),
+        }, required=["id", "state", "waits", "can", "blocked", "category", "category_why", "categories", "doc_type",
+                     "section", "flags", "repo", "form", "form_name", "kb", "grade", "checked", "evidence", "page",
+                     "page_url", "mirror_commit", "page_read", "drafted", "drafter", "version", "sha256",
+                     "approved", "issue", "posted", "dropped", "why", "dup_terms", "title", "fields", "comment",
+                     "versions", "events", "checks", "addresses"]),
+        "DocsReviewAction": obj({
+            "id": string(pattern=DOCS_ID),
+            "action": string("edit, category, comment, take-back, approve, drop, restore, check, find, record, "
+                             "release or prepare.",
+                             enum=["edit", "category", "comment", "take-back", "approve", "drop", "restore", "check",
+                                   "find", "record", "release", "prepare"]),
+            "base": obj({"version": integer(minimum=1), "sha256": string(pattern="^[0-9a-f]{64}$")}, closed=True,
+                        description="The version and the hash the owner saw. Required for edit; when the draft "
+                                    "changed since, the action is refused with 409."),
+            "fields": {"type": "object", "additionalProperties": {"type": "string"},
+                       "description": "For edit: title and the text of every field by its label."},
+            "category": string("For category.", enum=DOCS_CATEGORIES),
+            "why": string("For category: the line that says why. For drop: the reason.", maxLength=300),
+            "terms": string("For category: up to three key terms of the duplicate search, split by ;"),
+            "comment": string("For comment: the text for the model.", maxLength=2000),
+            "url": string("For record: the address of the issue."),
+        }, required=["id", "action"], closed=True),
+        "DocsReviewPublish": obj({
+            "id": string(pattern=DOCS_ID),
+            "sha256": string("The hash of the approved text the owner read.", pattern="^[0-9a-f]{64}$"),
+            "confirm": string("The word of the action prepare."),
+        }, closed=True),
         "OwnerIntake": obj({"customers": array(ref("IntakeCount"), "Ordered by code."),
                             "written": string(format="date-time"), "stale": boolean()}),
         "OwnerItem": obj({
@@ -2280,6 +2438,39 @@ OWNER_POST = {"403": gateway("The owner host refused the request: another origin
 OWNER_SITE = {"403": gateway("The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin "
                              "nor none: the main host is the same site, so its page could send the owner cookie.",
                              "Open the owner page directly.")}
+DOCS_ID = r"^DR-[0-9]{4}$"
+DOCS_STATES = ["draft", "rework", "approved", "publishing", "published", "dropped"]
+DOCS_CATEGORIES = ["documentation bug", "software bug", "feature gap", "outdated page", "unclear"]
+DOCS_GITHUB = {"helper": True, "post": True, "account": "shimoza"}
+DOCS_ROW = {"id": "DR-0002", "state": "draft", "category": "documentation bug", "doc_type": "API reference",
+            "section": "APIs / Domain names", "flags": [], "repo": "opentelekomcloud-docs/web-application-firewall",
+            "kb": "KB-AB12", "checked": "2026-12-04", "title": "[BUG]: The page lists a value the API refuses",
+            "drafted": "2026-12-04", "version": 1, "issue": "", "waits": "owner"}
+DOCS_ITEM = {
+    **{k: DOCS_ROW[k] for k in ("id", "state", "waits", "category", "doc_type", "section", "flags", "repo", "kb",
+                                "checked", "title", "drafted", "version", "issue")},
+    "can": ["edit", "category", "comment", "approve", "drop"], "blocked": "",
+    "category_why": "The API refuses a value the page lists.", "categories": DOCS_CATEGORIES,
+    "form": "bug-report.yml", "form_name": "Bug Report", "grade": "live", "evidence": "live call",
+    "page": "web-application-firewall/api-ref/source/apis/domain_names/creating_a_domain_name.rst",
+    "page_url": "https://docs.otc.t-systems.com/web-application-firewall/api-ref/apis/domain_names/"
+                "creating_a_domain_name.html",
+    "mirror_commit": "0123456789abcdef0123456789abcdef01234567",
+    "page_read": "mirror of 2026-12-04 and GitHub on 2026-12-04", "drafter": "dev", "sha256": "a" * 64,
+    "approved": "", "posted": "", "dropped": "", "why": "", "dup_terms": ["cipher"],
+    "fields": [{"label": "Impact", "text": "A caller sends a value the page lists and gets an error.",
+                "locked": False}],
+    "comment": "", "versions": [{"n": 1, "at": "2026-12-04T16:20:00Z", "actor": "drafter", "sha256": "a" * 64}],
+    "events": [{"n": 1, "at": "2026-12-04T16:20:00Z", "actor": "drafter", "action": "drafted", "version": 1,
+                "state": "draft", "note": "on 2026-12-04 by dev"}],
+    "checks": None,
+    "addresses": {"form": "https://github.com/opentelekomcloud-docs/web-application-firewall/issues/new"
+                          "?template=bug-report.yml&title=%5BBUG%5D%3A%20The%20page",
+                  "search": "https://github.com/opentelekomcloud-docs/web-application-firewall/issues"
+                            "?q=is%3Aissue%20cipher"}}
+DOCS_OWNER_ONLY = ("Owner host only: an account of the owner level; on the main host every /api/owner/ route answers "
+                   "404. The gateway routes to the materials service (/run/awb-materials.sock, the owner user), "
+                   "which keeps every version and every action of a draft (awb/tcp/docsreview.py).")
 WIPE_ROW = {"id": "WL-0004", "customer": "CUST-Q7M4", "projects": ["tcp-q7m4"], "file": "F-AB12",
             "token": "[person 1]", "rule": "title", "reason": "strong-rule", "day": "2026-11-29",
             "stamp": "2026-11-29-101500"}
@@ -2344,8 +2535,8 @@ def _owner_paths() -> dict:
             "among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the "
             "commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the "
             "request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: "
-            "the drafts of Bug Report issues for the documentation (awb docs report); the owner says yes per draft "
-            "in a session or a terminal, nothing is posted from here.")},
+            "the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs "
+            "(the docs-reports routes), nothing is posted from here.")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [
                 {"id": "ui-20261008-001", "state": "completed", "finished": "2026-10-08T11:20:04+00:00",
@@ -2431,6 +2622,101 @@ def _owner_paths() -> dict:
                            "session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish.",
             body=json_body("WipeReviewDecision", {"marked": {"refuse": ["WL-0003"],
                                                              "accept": ["WL-0004", "WL-0005"]}}), post=True)},
+        "/api/owner/docs-reports": {"get": operation(
+            "listDocsReview", "owner", "The drafts of issues for the TCP documentation, each with what it is and "
+            "its state.", {
+                "200": answer("Read from the store of the drafts for this answer: codes, public page paths and the "
+                              "titles of the issues.", ref("DocsReview"), {"sample": {
+                                  "readable": True, "counts": {**dict.fromkeys(DOCS_STATES, 0), "draft": 1},
+                                  "rows": [DOCS_ROW], "github": DOCS_GITHUB}}),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+            }, description=DOCS_OWNER_ONLY + " Every draft states its category (documentation bug, software bug, "
+                           "feature gap, outdated page, unclear), the type and the section of its document and "
+                           "the flag out-of-date-apis before its text.", state="repository")},
+        "/api/owner/docs-reports/item": {"get": operation(
+            "getDocsReviewItem", "owner", "One draft in full: its text, its versions, its history and what may be "
+            "done with it.", {
+                "200": answer("The draft as it stands. The first read of a draft written before the review "
+                              "existed starts its history.", ref("DocsReviewItem"), {"sample": DOCS_ITEM}),
+                "400": refusal("The id is not DR-NNNN or the query carries another field.", "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "404": refusal("No draft has this id, or it has no such version.", "no draft DR-0009",
+                               "No such version."),
+                "503": refusal("The drafts cannot be read or their history does not chain.",
+                               "The drafts cannot be read or written right now."),
+            }, description=DOCS_OWNER_ONLY + " With from and to the answer carries diff, the lines of one version "
+                           "against another.",
+            parameters=[{"name": "id", "in": "query", "required": True, "description": "The draft, DR-NNNN.",
+                         "schema": {"type": "string", "pattern": DOCS_ID}},
+                        {"name": "from", "in": "query", "required": False, "description": "A version number.",
+                         "schema": {"type": "integer", "minimum": 1}},
+                        {"name": "to", "in": "query", "required": False, "description": "A version number.",
+                         "schema": {"type": "integer", "minimum": 1}}], state="repository")},
+        "/api/owner/docs-reports/act": {"post": operation(
+            "actOnDocsReview", "owner", "One action of the owner on one draft.", {
+                "200": answer("The draft after the action; prepare adds the text as it would be posted and the "
+                              "word of the second confirmation, find the issues it found.",
+                              ref("DocsReviewItem"), {"approved": {**DOCS_ITEM, "state": "approved",
+                                                                   "approved": "2026-12-05",
+                                                                   "can": ["edit", "category", "comment", "drop",
+                                                                           "publish", "record"]}}),
+                "400": refusal("Not an action of the list, no draft id or a field of the wrong type.",
+                               "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "404": refusal("No draft has this id.", "no draft DR-0009"),
+                "409": refusal("The draft changed since the owner read it; nothing was written.",
+                               "DR-0002 changed since you read it (it is version 3 now): read it again"),
+                "422": refusal("The action was refused; the message names fields and kinds, never a value.",
+                               "Impact: name", "category: unclear, decide what it is first (awb docs report set "
+                                               "DR-0002 --category ...)", "DR-0002 is published"),
+                "502": refusal("check or find: GitHub could not be read.",
+                               "GitHub could not be read. Try again in a minute."),
+                "503": refusal("The store cannot be written, the name check cannot run or the GitHub helper does "
+                               "not run on this host.",
+                               "The GitHub helper does not run on this host. Use the search link instead."),
+            }, description="edit saves the title and every field as a new version after the screen read the new "
+                           "text (a text it stops is not saved); an approved draft is a draft again. category "
+                           "sets what the draft is; one that needs the other issue form sends it to rework. "
+                           "comment is the owner's word for the model: the draft goes to rework and its drafter "
+                           "rewrites it (awb docs report rework, rewrite). approve binds the yes to the hash of "
+                           "the text and refuses the category unclear. drop needs a reason, restore undoes it. "
+                           "check reads the page again and searches the repository for an issue that says the "
+                           "same. prepare is the first step of a post. record takes the address of the issue the "
+                           "owner opened himself; find and release are for a post whose outcome is not known. "
+                           "Uses the owner session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF "
+                           "checks of publish.",
+            body=json_body("DocsReviewAction", {"approve": {"id": "DR-0002", "action": "approve",
+                                                            "base": {"version": 1, "sha256": "a" * 64}},
+                                                "comment": {"id": "DR-0002", "action": "comment",
+                                                            "comment": "Name the region of the test."}}),
+            post=True, state="repository")},
+        "/api/owner/docs-reports/publish": {"post": operation(
+            "publishDocsReview", "owner", "The second confirmation of a post: open the issue on GitHub.", {
+                "200": answer("The draft after the post. published with the address of the issue, approved again "
+                              "when GitHub refused it, publishing when the outcome is not known; note says which.",
+                              ref("DocsReviewItem"), {"published": {
+                                  **DOCS_ITEM, "state": "published", "waits": "", "can": [], "posted": "2026-12-05",
+                                  "issue": "https://github.com/opentelekomcloud-docs/web-application-firewall/"
+                                           "issues/41", "note": ""}}),
+                "400": refusal("No draft id or no hash.", "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "409": refusal("The word of prepare is missing, used, older than ten minutes or for another text; "
+                               "or the text is not the approved one.",
+                               "The confirmation is missing, used or older than ten minutes. Open Publish again "
+                               "and read the text."),
+                "422": refusal("The draft is not approved or the screen stops its text now.",
+                               "DR-0002 is draft"),
+                "503": refusal("The host has no GitHub helper or it may not post; nothing changed.",
+                               "Posting is switched off on the GitHub helper of this host."),
+            }, description="A post takes two requests: the action prepare lays the title and the body before the "
+                           "owner and gives a word, this request carries it back. The service then runs the "
+                           "screen once more, writes the line publish started and asks the GitHub helper "
+                           "(awb/tcp/docsgithub.py), which checks that line and the hash again and opens the "
+                           "issue with gh as the account of the host. Nothing here posts a draft a second time: "
+                           "after an unknown outcome the issue is looked for first. No test and no session "
+                           "reaches this step: the helper posts only under its own unit.",
+            body=json_body("DocsReviewPublish", {"publish": {"id": "DR-0002", "sha256": "a" * 64,
+                                                             "confirm": "0123456789abcdef"}}), post=True, state="repository")},
         "/api/owner/items/take-default": {"post": operation(
             "takeOwnerItemDefault", "owner", "Take the default of a project owner item.", {
                 "200": answer("One project note, its prompt notice and one ledger line; a repeat writes nothing.",

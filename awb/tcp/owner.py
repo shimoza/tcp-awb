@@ -256,7 +256,7 @@ def requests(p: config.Paths) -> dict:
 
 
 def docs_reports() -> dict:
-    """The drafts of Bug Report issues for the documentation (awb/tcp/docsreport.py view); never stops the status."""
+    """The drafts of issues for the documentation (awb/tcp/docsreport.py view); never stops the status."""
     from awb.tcp import docsreport
 
     try:

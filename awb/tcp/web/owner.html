@@ -40,6 +40,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 h3{font-size:13px;margin:14px 0 6px}
 .mark{display:inline-block;padding:0 7px;border:1px solid currentColor;border-radius:999px;font-size:12px;white-space:nowrap}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px}
+/* the overview links to the review */
+.open-review{display:inline-block;margin-top:10px;padding:7px 12px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
+.open-review:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -59,7 +62,7 @@ h3{font-size:13px;margin:14px 0 6px}
 <section class="wide" aria-labelledby="h-grants"><h2 id="h-grants">Grants and kept</h2><div class="scroll"><table aria-labelledby="h-grants"><thead><tr><th>Kind</th><th>Tenant or host</th><th>Bucket</th><th>Project</th><th>Day</th><th>His word, reason or run</th></tr></thead><tbody id="grants"></tbody></table></div><p class="note" id="grants-note" role="status"></p><p class="note muted">Read only. A bucket grant and a kept bucket block the close of their project until the grant is revoked and the bucket dropped.</p>
 <h3 id="h-labruns">Lab runs</h3><div class="scroll"><table aria-labelledby="h-labruns"><thead><tr><th>Project</th><th>Run</th><th>Tenant</th><th>Started</th><th>Last call</th><th>Calls</th><th>Live creates</th><th>Kept</th></tr></thead><tbody id="labruns"></tbody></table></div></section>
 <section class="wide" aria-labelledby="h-requests"><h2 id="h-requests">Requests</h2><div class="scroll"><table aria-labelledby="h-requests"><thead><tr><th>Date</th><th>German time</th><th>Minutes</th><th>Done inside</th><th>Kind and technology</th><th>What was done</th></tr></thead><tbody id="requests"></tbody></table></div><p class="note" id="requests-note" role="status"></p><p class="note muted">Side tasks done inside a project session, each its own item (awb ledger request, when you say "write it to the report"): a plain description, no name and no code, who asked is in your mail. They never count as work of the project they were done inside. A time is corrected in the session: awb ledger fix-request --started HH:MM --ended HH:MM.</p></section>
-<section class="wide" aria-labelledby="h-docsrep"><h2 id="h-docsrep">Documentation reports</h2><div class="scroll"><table aria-labelledby="h-docsrep"><thead><tr><th>Draft</th><th>State</th><th>Repository</th><th>Title and page</th><th>Fact, checked</th><th>Drafted</th></tr></thead><tbody id="docsrep"></tbody></table></div><p class="note" id="docsrep-note" role="status"></p><p class="note muted">Drafts of Bug Report issues for the official documentation, each from a fact proven live (awb docs report). Read the file, then say yes per draft: awb docs report approve DR-NNNN. Nothing is posted from here and nothing is posted before your yes.</p></section>
+<section class="wide" aria-labelledby="h-docsrep"><h2 id="h-docsrep">Documentation reports</h2><div class="scroll"><table aria-labelledby="h-docsrep"><thead><tr><th>Draft</th><th>State</th><th>Repository</th><th>Title and page</th><th>Fact, checked</th><th>Drafted</th></tr></thead><tbody id="docsrep"></tbody></table></div><p class="note" id="docsrep-note" role="status"></p><a class="open-review" href="/docs">Open the review</a><p class="note muted">Drafts of issues for the official documentation, each from a fact proven live (awb docs report). The review shows what each draft is, its text, its versions and its history; you edit, comment for the model, approve, drop and publish there. This list is read from the status file. Nothing is posted from here; a post needs your Publish in the review and a second confirmation.</p></section>
 <section class="wide" aria-labelledby="h-queue"><h2 id="h-queue">Queue</h2><div class="scroll"><table><thead><tr><th>Id</th><th>Who</th><th>What and next step</th><th>Age</th><th>Next unchanged</th></tr></thead><tbody id="queue"></tbody></table></div><p class="note" id="queue-note" role="status"></p></section>
 <section class="wide" aria-labelledby="h-sent"><h2 id="h-sent">Lab sends</h2><div class="scroll"><table aria-labelledby="h-sent"><thead><tr><th>Machine</th><th>Project</th><th>Commands</th><th>Puts</th><th>Sent</th><th>Not read</th><th>Refused</th><th>Last</th></tr></thead><tbody id="sent"></tbody></table></div>
 <h3 id="h-sent-rules">Egress rule of the lab account</h3><div class="scroll"><table aria-labelledby="h-sent-rules"><thead><tr><th>Machine</th><th>Rule</th><th>Read</th></tr></thead><tbody id="sent-rules"></tbody></table></div>
@@ -218,14 +221,15 @@ function showRequests(s){
   }catch(e){empty(el("requests"),6,"Requests unavailable.");}
 }
 function showDocsReports(s){
-  /* awb docs report: the drafts of documentation issues that wait for his yes or have it; read only */
+  /* awb docs report: the drafts of documentation issues from the status file; the review page (/docs) acts on them */
   try{
     var body=el("docsrep");clear(body);var r=s.docs_reports||{readable:true,folder:null,rows:[]},rows=r.rows||[];
-    var waiting=rows.filter(function(x){return x.state==="draft";}).length;
-    el("docsrep-note").textContent=(r.readable?"":"The drafts could not be read. ")+(rows.length?waiting+" of "+rows.length+" wait for your yes."+(r.folder?" The files lie in "+r.folder+".":""):"");
+    var words={draft:"waits for your yes",rework:"with the drafter",approved:"approved, not posted",publishing:"post outcome not known",published:"published"};
+    var waiting=rows.filter(function(x){return x.state==="draft"||x.state==="approved"||x.state==="publishing";}).length;
+    el("docsrep-note").textContent=(r.readable?"":"The drafts could not be read. ")+(rows.length?waiting+" of "+rows.length+" wait for you."+(r.folder?" The files lie in "+r.folder+".":""):"");
     if(!rows.length){empty(body,6,"No draft.");return;}
     rows.forEach(function(x){
-      var tr=document.createElement("tr");cell(tr,x.id,"mono");cell(tr,x.state==="draft"?"waits for your yes":"approved, not posted");cell(tr,x.repo.replace("opentelekomcloud-docs/",""),"mono");
+      var tr=document.createElement("tr");cell(tr,x.id,"mono");cell(tr,words[x.state]||x.state);cell(tr,x.repo.replace("opentelekomcloud-docs/",""),"mono");
       cell(tr,x.title+(x.url?" ("+x.url+")":""));cell(tr,x.kb+", "+x.checked,"mono");cell(tr,x.drafted);body.appendChild(tr);
     });
   }catch(e){empty(el("docsrep"),6,"Documentation reports unavailable.");}

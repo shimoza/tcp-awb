@@ -117,7 +117,7 @@ DOCS_REPORT_KEYS = {"id", "state", "repo", "kb", "checked", "title", "url", "dra
 DOCS_REPORT_ID_RE = re.compile(r"^DR-[0-9]{4}$")                                                   # awb.tcp.docsreport.ID_RE
 DOCS_REPORT_REPO_RE = re.compile(r"^opentelekomcloud-docs/[a-z0-9][a-z0-9._-]{0,99}$")
 DOCS_REPORT_URL_RE = re.compile(r"^(?:https://docs\.otc\.t-systems\.com/[A-Za-z0-9._/-]{1,400}\.html)?$")
-DOCS_REPORT_STATES = ("draft", "approved")
+DOCS_REPORT_STATES = ("draft", "rework", "approved", "publishing", "published")
 REQUEST_KEYS = {"date", "start", "end", "inside", "kind", "tags", "minutes", "done"}
 REQUEST_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}$")           # awb.ledger.stamp
 REQUEST_TEXT_MAX = 2000                                                                            # awb.ledger.MAX_TEXT
@@ -161,7 +161,7 @@ def requests_ok(view) -> bool:
 
 
 def docs_reports_ok(view) -> bool:
-    """The optional status field `docs_reports` (awb/tcp/docsreport.py view): the drafts of Bug Report issues for
+    """The optional status field `docs_reports` (awb/tcp/docsreport.py view): the drafts of issues for
     the documentation that are not dropped, each with its id, state, repository, fact, check date, title, page
     address, day and file name, and the folder of the owner they lie in."""
     def text(v, cap):

@@ -1548,30 +1548,78 @@ and fifteen `AWB_*` variables. Most variables exist so that a test points a comm
 | `AWB_WEB_STATUS_SOCKET` | `tcp.web.publish` (`awb web status`) | the status socket of the gateway | `/run/awb-web-status.sock` |
 | `AWB_WEB_USERS` | `tcp.web.users` | the users file of the console | `/etc/awb-web/users.json` |
 
-## Documentation reports (`awb docs report`, 2026-12-04, Q-0033)
+## Documentation reports (`awb docs report`, 2026-12-04, Q-0033; the review of 2026-12-05)
 
-`awb/tcp/docsreport.py`, owner side. A draft of a Bug Report issue for a repository of `opentelekomcloud-docs` comes
-from one active fact of the knowledge base (scope tcp, grade live, inside its check period, a source that names a
-live call, a lab run or the price API, a statement that records what the documentation says instead) and one page
-of the docs mirror. Nothing is posted and the module holds no way to write to GitHub: its one request is a plain GET
-of the page source.
+`awb/tcp/docsreport.py`, owner side. A draft of an issue for a repository of `opentelekomcloud-docs` comes from one
+active fact of the knowledge base (scope tcp, grade live, inside its check period, a source that names a live call,
+a lab run or the price API, a statement that records what the documentation says instead) and one page of the docs
+mirror. The module itself posts nothing: its one request is a plain GET of the page source.
 
-- The store: `AWB_DOCS_REPORTS` or `presentations/docs-reports/` of the owner's checkout, outside git; one file
-  `DR-NNNN.md` per draft, written under a lock.
-- The file: header lines `key: value` in this order (id, state, repo, form, kb, grade, checked, evidence, page,
-  mirror_commit, page_read, drafted, approved, text_sha256, dropped, why), a line `---`, then the issue as it would
-  be posted: `title: ...` and one `### Label` block per field of the form of the repository
-  (`.github/ISSUE_TEMPLATE/`, the form named Bug Report). States: draft, approved, dropped. `approve` writes the day
-  and the SHA-256 of the text below the line; an approved file whose text no longer has that hash counts as a draft.
-- The specification of `draft` (JSON): page (`<repository>/<document>/source/<path>.rst`), quote or `"empty": true`,
-  title, impact, detail, preconditions (optional), reproduce, result, expected.
+- The store: `AWB_DOCS_REPORTS`; on a sealed host `/var/lib/awb-materials/docs-reports` once its marker `.store` is
+  there (written by `awb docs report migrate` or the first change in the console, which copies the drafts in);
+  else `presentations/docs-reports/` of the owner's checkout, outside git. One file `DR-NNNN.md` per draft, written
+  under a lock, and one folder `DR-NNNN.d/` beside it.
+- The file: header lines `key: value` in this order (id, state, category, category_why, doc_type, section, flags,
+  repo, form, kb, grade, checked, evidence, page, mirror_commit, page_read, drafted, drafter, version, dup_terms,
+  approved, text_sha256, issue, posted, dropped, why), a line `---`, then the issue as it would be posted:
+  `title: ...` and one `### Label` block per field of the form of the repository (`.github/ISSUE_TEMPLATE/`). A file
+  with the 16 keys of 2026-12-04 still reads; the missing keys take their defaults. States: draft, rework,
+  approved, publishing, published, dropped. An approved file whose text no longer has its hash counts as a draft.
+- What a draft is (`awb/tcp/docsclass.py`): the category (documentation bug, software bug, feature gap, outdated
+  page, unclear; the drafter gives it, the owner may change it), the document type and the section from the page
+  path, the flags `out-of-date-apis` (a folder `out-of-date_apis`) and `faq`. Feature gap takes the form Feature
+  Demand (or Feature Request), every other category the Bug Report. Unclear is never approved.
+- The folder `DR-NNNN.d/`: `v0001.md`, `v0002.md` ... every version of the issue text (0400); `events.jsonl`, every
+  action with its time, actor (owner, drafter, command, file, service), state, version and a field `prev` with the
+  SHA-256 of the line before it, so a changed or missing line breaks the chain; `checks.json`, the last look at
+  GitHub; `.seen-*`, the comments a session was already told about.
+- The specification of `draft` and `rewrite` (JSON): page (`<repository>/<document>/source/<path>.rst`), quote or
+  `"empty": true`, title, impact, detail, preconditions (optional), reproduce, result, expected, category,
+  category_why, dup_terms (up to three terms split by `;`).
 - The document URL: `https://docs.otc.t-systems.com` + `otcdocs_doc_link` of the document's `conf.py` + the path of
   the page with `.html`. The documentation website is never fetched.
-- The screen of every text of the issue: the name check of the register, register and project codes, knowledge base,
-  file and draft ids, tenant aliases, 32-digit ids and UUIDs, IPv4 and mail addresses, host paths and the folders
-  evidence, presentations, deliverables and notices, lab run ids, the gate classes homepath, secret, token,
-  private-key and blocklist, the em-dash. A finding refuses the draft or the approval with `field: kind`.
+- The screen of every text of the issue and of a comment: the name check of the register, register and project
+  codes, knowledge base, file and draft ids, tenant aliases, 32-digit ids and UUIDs, IPv4 and mail addresses, host
+  paths and the folders evidence, presentations, deliverables and notices, lab run ids, the gate classes homepath,
+  secret, token, private-key and blocklist, the em-dash. A finding refuses with `field: kind`, never the value.
 - The owner status field `docs_reports` (optional, `awb/status_shape.py` docs_reports_ok): `{readable, folder,
-  rows}` with rows of id, state (draft or approved), repo, kb, checked, title, url, drafted and file; `GET
-  /api/owner/state` answers it (schema OwnerDocsReports) and the owner console and the Knowledge page of the portal
-  list it.
+  rows}` with rows of id, state, repo, kb, checked, title, url, drafted and file; `GET /api/owner/state` answers it
+  (schema OwnerDocsReports) and the owner console and the Knowledge page of the portal list it.
+
+### The review in the owner console
+
+The page `/docs` of the owner host (`awb/tcp/web/owner-docs.html`, linked from the owner page) and four routes of
+the materials service (`awb/tcp/web/docs_review.py` over `awb/tcp/docsreview.py`, the owner user, no network):
+
+- `GET /api/owner/docs-reports`: every draft with its state, category, type, section, flags and version, the number
+  per state and whether the GitHub helper answers and posts.
+- `GET /api/owner/docs-reports/item?id=DR-NNNN[&from=N&to=M]`: one draft in full: the fields of its form, what may
+  be done now and why not, every version, every action, the last look at GitHub, the address of the filled form and
+  of the duplicate search; with from and to the lines of version N against version M.
+- `POST /api/owner/docs-reports/act` `{id, action, ...}`: edit `{fields, base}`, category `{category, why, terms}`,
+  comment `{comment}` (the draft goes to rework, the drafter reads it with `awb docs report rework` and answers
+  with `rewrite`), take-back, approve `{base}`, drop `{why}`, restore, check, find, record `{url}`, release,
+  prepare. `base` is `{version, sha256}` of what the owner saw; a draft that changed since answers 409.
+- `POST /api/owner/docs-reports/publish` `{id, sha256, confirm}`: the second confirmation of a post. `prepare`
+  answers with the title and body exactly as they would be posted, the repository, the account and a word good for
+  ten minutes, for this draft and this text, in the memory of the service only. `publish` without that word is
+  refused.
+
+Only the owner is visible as the one who files an issue (his word of 2026-12-05). The title and the body carry no
+trace of the tooling: `docsreport.traces` refuses a model or assistant name, the Workbench or awb, a "generated by"
+or co-author line, a draft id, a fact id, a version (`v0002`), a folder of the host, an HTML comment or a tag GitHub
+hides or renders, a zero-width or direction character and a footer (a rule or a signature line), each named by
+its kind only. The draft id, the fact id and the versions stay in the store. It runs with the text screen
+(`docsreport.final_screen`) at the yes, at an edit, before the dialog of a post and in the helper right before gh;
+a text with a trace gets no filled form either.
+
+A post (`awb/tcp/docsgithub.py`): the service screens the text again, writes `publish started` with a ticket and
+asks the GitHub helper on `/run/awb-docs-github.sock` (the owner's uid only). The helper reads the draft again,
+checks the state, the ticket, the hash and the repository, claims the ticket once and runs `gh api --method POST
+repos/opentelekomcloud-docs/REPO/issues` with the title and the body as the account shimoza, and only while
+`AWB_DOCS_POST=1` is set on its unit (not part of the seal yet), after the final screen and after `gh api user`
+named the account itself (never an app or a bot; gh gets no token from the helper's environment). The issue address goes into the header and the history. A post that surely
+failed leaves the draft approved; an unknown outcome leaves it in publishing until the owner records the address
+or releases it. Without the helper, publish is refused before anything changes, and the owner opens the filled
+form in his browser and records the address of his issue. The look at GitHub (check, find) is a plain read
+without a login through the same helper.

@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Documentation reports · AWB owner</title>
+<style>
+/* The look of the command center (skill command-center-ui): tokens for light, the system dark and an explicit
+   dark choice, scoped to .cc on the body. The fonts are the fallback stacks of the tokens: the page loads no font
+   (CSP). */
+*{box-sizing:border-box}
+body{margin:0}
+.cc{--ground:#F5F7FA;--surface:#FFFFFF;--surface-sunk:#EDF1F6;--line:#D8DFE8;--line-soft:#E7ECF2;--ink:#121A24;--ink-soft:#4A5765;--ink-faint:#636D78;--accent:#C4006A;--accent-ink:#FFFFFF;--accent-wash:#FBE8F1;--ok:#1F7A54;--warn:#8F6300;--crit:#B33A31;--ok-wash:#E4F2EB;--warn-wash:#F7EEDA;--crit-wash:#F8E7E5;--shadow:0 1px 2px rgba(18,26,36,.06),0 8px 24px rgba(18,26,36,.05);--radius:10px;--display:"Archivo","Helvetica Neue",Arial,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){.cc:not([data-theme="light"]){color-scheme:dark;--ground:#0F1620;--surface:#18212D;--surface-sunk:#131C26;--line:#27333F;--line-soft:#1F2A36;--ink:#E7EDF4;--ink-soft:#A8B5C2;--ink-faint:#7E8A96;--accent:#FF3D96;--accent-ink:#1A0410;--accent-wash:#2A101E;--ok:#59C494;--warn:#E0AE4A;--crit:#F0756A;--ok-wash:#14291F;--warn-wash:#2A2214;--crit-wash:#2C1815;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}}
+.cc[data-theme="dark"]{color-scheme:dark;--ground:#0F1620;--surface:#18212D;--surface-sunk:#131C26;--line:#27333F;--line-soft:#1F2A36;--ink:#E7EDF4;--ink-soft:#A8B5C2;--ink-faint:#7E8A96;--accent:#FF3D96;--accent-ink:#1A0410;--accent-wash:#2A101E;--ok:#59C494;--warn:#E0AE4A;--crit:#F0756A;--ok-wash:#14291F;--warn-wash:#2A2214;--crit-wash:#2C1815;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
+.cc{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;min-height:100vh}
+/* the element rules of this page do not reach into the view */
+.cc section,.cc header,.cc aside,.cc nav,.cc footer{background:none;border:0;border-radius:0;padding:0;margin:0;min-width:0;display:block}
+.cc h1,.cc h2,.cc h3,.cc p,.cc dl,.cc dd,.cc pre{margin:0}
+.cc button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;cursor:pointer;text-align:inherit}
+.cc label{display:block;margin:0;font-size:inherit;color:inherit}
+.cc input,.cc select,.cc textarea{font:inherit;color:inherit;width:auto;padding:0;border:0;border-radius:0;background:none}
+.cc a{color:inherit}
+.cc [hidden]{display:none!important}
+.cc .skip{position:absolute;left:-999px;top:8px;padding:8px 12px;border-radius:8px;background:var(--surface);color:var(--ink);z-index:10}
+.cc .skip:focus{left:8px;outline:2px solid var(--accent)}
+.cc .mono{font-family:var(--mono);font-size:12.5px}
+.cc .muted{color:var(--ink-faint)}
+.cc :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* the shell: the rail with the first filter, then the content */
+.cc .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.cc .rail{background:var(--surface);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.cc .brand{padding:0 8px}
+.cc .brand b{display:block;font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:-.01em}
+.cc .brand span{font-size:12px;color:var(--ink-faint)}
+.cc .back{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;color:var(--ink-soft);text-decoration:none;font-size:13px}
+.cc .back:hover{background:var(--surface-sunk);color:var(--ink)}
+.cc .rail h3{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;padding:0 8px 6px}
+.cc .rail .item{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:8px;color:var(--ink-soft);font-size:13px}
+.cc .rail .item:hover{background:var(--surface-sunk);color:var(--ink)}
+.cc .rail .item[aria-pressed="true"]{background:var(--accent-wash);color:var(--ink);font-weight:500}
+.cc .rail .item .count{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+.cc .dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
+.cc .dot.ok{background:var(--ok)}.cc .dot.warn{background:var(--warn)}.cc .dot.crit{background:var(--crit)}.cc .dot.idle{background:var(--ink-faint)}
+.cc .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:0 8px;font-size:12px;color:var(--ink-faint)}
+.cc .rail-foot .line{display:flex;align-items:center;gap:8px}
+.cc .keys kbd{font-family:var(--mono);font-size:11px;padding:0 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;color:var(--ink-soft);background:var(--surface-sunk)}
+.cc .theme{display:flex;gap:4px}
+.cc .theme button{font-size:11.5px;padding:3px 8px;border-radius:6px;border:1px solid transparent;color:var(--ink-faint)}
+.cc .theme button:hover{color:var(--ink)}
+.cc .theme button[aria-pressed="true"]{color:var(--ink);background:var(--surface-sunk);border-color:var(--line)}
+.cc .signout .link{font-size:12px;color:var(--ink-faint);text-decoration:underline;text-underline-offset:2px}
+.cc .content{padding:22px 28px 40px;display:flex;flex-direction:column;gap:20px;min-width:0;max-width:1500px}
+.cc .content:focus{outline:none}
+.cc .head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.cc h1{font-family:var(--display);font-size:24px;font-weight:600;letter-spacing:-.015em;margin:0 0 3px;text-wrap:balance}
+.cc .sub{color:var(--ink-soft);max-width:78ch}
+.cc .sub code{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+.cc .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cc .btn{display:inline-flex;align-items:center;gap:6px;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;white-space:nowrap}
+.cc .btn:hover{border-color:var(--ink-faint)}
+.cc .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cc .btn.danger{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 55%,var(--line))}
+.cc .btn.small{padding:5px 10px;font-size:12.5px}
+.cc .btn[disabled]{opacity:.55;cursor:default}
+.cc .btn kbd{font-family:var(--mono);font-size:10.5px;opacity:.7}
+/* tiles, panels, the wide table */
+.cc .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cc .tile{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.cc .tile.warn{border-top:3px solid var(--warn)}.cc .tile.crit{border-top:3px solid var(--crit)}.cc .tile.ok{border-top:3px solid var(--ok)}
+.cc .tile .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+.cc .tile .v{font-family:var(--display);font-size:26px;font-weight:600;letter-spacing:-.02em}
+.cc .tile .n{font-size:12px;color:var(--ink-soft)}
+.cc .panel{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden;min-width:0}
+.cc .panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+.cc .panel h2{font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:-.005em}
+.cc .hint{font-size:12px;color:var(--ink-faint)}
+.cc .scroll{overflow-x:auto}
+.cc table{border-collapse:collapse;width:100%;min-width:760px}
+.cc th,.cc td{text-align:left;padding:10px 16px;border-bottom:1px solid var(--line-soft);vertical-align:top;overflow-wrap:break-word}
+.cc th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;background:var(--surface-sunk)}
+.cc tbody tr:last-child td{border-bottom:0}
+.cc tbody tr.pick{cursor:pointer}
+.cc tbody tr.pick:hover td{background:var(--surface-sunk)}
+.cc tbody tr[aria-selected="true"] td{background:var(--accent-wash)}
+.cc tbody tr[aria-selected="true"] td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.cc .rowid{font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:500;white-space:nowrap}
+.cc td.nowrap{white-space:nowrap}
+.cc .tt{font-weight:500}
+.cc .second{display:block;font-size:12px;color:var(--ink-faint);margin-top:2px}
+.cc .chips{display:flex;flex-wrap:wrap;gap:5px}
+.cc .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.cc .chip.ok{background:var(--ok-wash);color:var(--ok)}.cc .chip.warn{background:var(--warn-wash);color:var(--warn)}.cc .chip.crit{background:var(--crit-wash);color:var(--crit)}.cc .chip.idle{background:var(--surface-sunk);color:var(--ink-soft)}
+.cc .chip.running::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:ccpulse 1.2s ease-in-out infinite}
+@keyframes ccpulse{0%,100%{opacity:.25}50%{opacity:1}}
+.cc .notice{display:flex;align-items:baseline;gap:10px;padding:9px 14px;border-radius:8px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line-soft));background:var(--warn-wash);color:var(--ink);font-size:13px}
+.cc .notice::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none;align-self:center}
+.cc .notice.crit{border-color:color-mix(in srgb,var(--crit) 45%,var(--line-soft));background:var(--crit-wash)}
+.cc .notice.crit::before{background:var(--crit)}
+.cc .notice.ok{border-color:color-mix(in srgb,var(--ok) 45%,var(--line-soft));background:var(--ok-wash)}
+.cc .notice.ok::before{background:var(--ok)}
+.cc .empty{padding:22px 16px;color:var(--ink-faint);font-size:13px}
+.cc .empty b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+/* the paired panels: the text of the issue and what it is with what to do */
+.cc .pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.cc .dtitle{font-family:var(--display);font-size:17px;font-weight:600;letter-spacing:-.01em;padding:14px 16px 2px;text-wrap:balance;overflow-wrap:anywhere}
+.cc .dmeta{padding:0 16px 10px;color:var(--ink-faint);font-size:12px}
+.cc .tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line-soft)}
+.cc .tabs button{font-size:13px;padding:8px 12px;border-bottom:2px solid transparent;color:var(--ink-soft)}
+.cc .tabs button[aria-selected="true"]{color:var(--ink);font-weight:500;border-bottom-color:var(--ink)}
+.cc .fld{padding:12px 16px;border-bottom:1px solid var(--line-soft);display:flex;flex-direction:column;gap:6px;min-width:0}
+.cc .fld:last-child{border-bottom:0}
+.cc .lab{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);display:flex;gap:8px;align-items:baseline}
+.cc .txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.cc pre.code,.cc .locked{padding:10px 12px;border-radius:8px;background:var(--surface-sunk);font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-soft)}
+.cc .fld input,.cc .fld textarea,.cc .fld select,.cc .form input,.cc .form textarea,.cc .form select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.cc .fld textarea,.cc .form textarea{resize:vertical;line-height:1.5}
+.cc .bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line-soft);align-items:center;background:var(--surface)}
+.cc .bar .spacer{margin-left:auto}
+.cc .editing .bar{position:sticky;bottom:0}
+.cc .kv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:7px 12px;padding:12px 16px}
+.cc .kv dt{color:var(--ink-faint);font-size:12px}
+.cc .kv dd{overflow-wrap:anywhere;font-size:13px}
+.cc .kv dd.mono{font-size:12.5px}
+.cc .side>section{border-bottom:1px solid var(--line-soft)}
+.cc .side>section:last-child{border-bottom:0}
+.cc .side h3{font-family:var(--display);font-size:12.5px;font-weight:600;padding:12px 16px 0;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.cc .side .p{padding:8px 16px 12px;font-size:13px;color:var(--ink-soft);display:flex;flex-direction:column;gap:8px}
+.cc .form{display:flex;flex-direction:column;gap:10px;padding:10px 16px 14px}
+.cc .form .lab{text-transform:none;letter-spacing:0;font-size:12px}
+.cc .say{margin:0 16px 12px;font-size:13px}
+.cc .say:empty{display:none}
+.cc .hits{display:flex;flex-direction:column;gap:6px}
+.cc .hits a{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
+.cc .stream .ev{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-soft)}
+.cc .stream .ev:last-child{border-bottom:0}
+.cc .ev .t{font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+.cc .ev .a{font-weight:500}
+.cc .ev .note{display:block;color:var(--ink-soft);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
+.cc .diff{font-family:var(--mono);font-size:12px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cc .diff .add{color:var(--ok);background:var(--ok-wash)}.cc .diff .del{color:var(--crit);background:var(--crit-wash)}.cc .diff .same{color:var(--ink-faint)}
+.cc .diff .fold{color:var(--ink-faint);font-family:var(--body);font-size:12px;padding:4px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:4px 0}
+.cc dialog.modal{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);padding:20px 22px;width:min(94vw,720px);box-shadow:var(--shadow)}
+.cc dialog.modal::backdrop{background:rgba(18,26,36,.5)}
+.cc dialog.modal h2{font-family:var(--display);font-size:17px;font-weight:600;margin:0 0 6px}
+.cc dialog.modal .p{color:var(--ink-soft);font-size:13px;margin:0 0 12px}
+.cc dialog.modal .kv{padding:0 0 12px}
+.cc dialog.modal .payload{max-height:300px;overflow:auto;margin-bottom:12px}
+.cc dialog.modal .actions{justify-content:flex-end;margin-top:14px}
+.cc footer.note{color:var(--ink-faint);font-size:12px;border-top:1px solid var(--line-soft);padding-top:14px}
+@media (prefers-reduced-motion:reduce){.cc *{animation:none!important;transition:none!important}}
+@media (max-width:1180px){.cc .pair{grid-template-columns:minmax(0,1fr)}.cc .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){.cc .shell{grid-template-columns:minmax(0,1fr)}.cc .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}.cc .content{padding:18px 16px 32px}.cc .stream .ev{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body class="cc" id="docs-view">
+<a class="skip" href="#dv-main">Skip to the drafts</a>
+<div class="shell">
+<aside class="rail" aria-label="Documentation reports">
+<div class="brand"><b>AWB owner</b><span>Documentation reports</span></div>
+<a class="back" href="/">&larr; Back to the overview</a>
+<nav aria-labelledby="dv-h-state"><h3 id="dv-h-state">State</h3><div id="dv-states"></div></nav>
+<nav aria-labelledby="dv-h-cat"><h3 id="dv-h-cat">Category</h3><div id="dv-cats"></div></nav>
+<div class="rail-foot">
+<div class="line" id="dv-helper"><span class="dot"></span><span>GitHub helper: not asked yet</span></div>
+<div class="keys">Keys: <kbd>j</kbd> <kbd>k</kbd> next and previous, <kbd>e</kbd> edit, <kbd>a</kbd> approve, <kbd>c</kbd> comment, <kbd>p</kbd> publish, <kbd>r</kbd> reload</div>
+<div class="theme" role="group" aria-label="Theme" id="dv-theme"></div>
+<form method="post" action="/logout" class="signout"><button class="link" type="submit">Sign out</button></form>
+</div>
+</aside>
+<div class="content" id="dv-main" role="main" tabindex="-1">
+<div class="head"><div><h1>Documentation reports</h1><p class="sub">Issues for the official TCP documentation, drafted by a model from facts proven live. You read each one, edit it, change its category, send it back with a comment or approve it. Nothing is posted before your Publish and its second confirmation. Read <code id="dv-read">-</code></p></div><div class="actions"><button class="btn" type="button" id="dv-reload">Reload <kbd>r</kbd></button></div></div>
+<div class="notice" id="dv-notice" role="status" hidden></div>
+<section class="tiles" aria-label="State of the drafts" id="dv-tiles"></section>
+<section class="panel" aria-labelledby="dv-h-list"><header><h2 id="dv-h-list">Drafts</h2><span class="hint" id="dv-list-hint"></span></header>
+<div class="scroll"><table aria-labelledby="dv-h-list"><thead><tr><th>Draft</th><th>Title and repository</th><th>What it is</th><th>State</th><th>Version</th><th>Drafted</th></tr></thead><tbody id="dv-rows"><tr><td colspan="6" class="muted">Loading.</td></tr></tbody></table></div></section>
+<div class="pair">
+<section class="panel" id="dv-text" aria-live="polite"><div class="empty"><b>No draft open</b>Pick a draft in the list.</div></section>
+<section class="panel side" id="dv-side" aria-labelledby="dv-h-side"></section>
+</div>
+<footer class="note">Every version and every action of a draft is kept (awb docs report history DR-NNNN). A comment for the model goes to the drafter; the draft waits for you again after the rewrite. Publish shows the text exactly as it would be posted and asks once more.</footer>
+</div>
+</div>
+<dialog class="modal" id="dv-dialog" aria-labelledby="dv-d-h"><form method="dialog">
+<h2 id="dv-d-h"></h2><p class="p" id="dv-d-p"></p>
+<dl class="kv" id="dv-d-kv"></dl>
+<div class="notice" id="dv-d-note" hidden></div>
+<pre class="code payload" id="dv-d-body"></pre>
+<div class="actions"><button class="btn" value="cancel" type="submit" autofocus>Cancel</button><a class="btn" id="dv-d-form" target="_blank" rel="noopener noreferrer" hidden>Open the filled form instead</a><button class="btn primary" value="ok" type="submit" id="dv-d-ok"></button></div>
+</form></dialog>
+<script>
+(function(){
+"use strict";
+var csrf="",csrfAsked=null;
+function el(id){return document.getElementById(id);}
+function clear(node){while(node.firstChild){node.removeChild(node.firstChild);}}
+var ZONE={CET:"MEZ",CEST:"MESZ"};
+function when(t){
+  /* German time with its zone (his rule of 2026-11-25): 2026-11-28 19:10 MEZ. A time without a zone is UTC. */
+  if(!t){return "-";}
+  var d=new Date(/(Z|[+-]\d\d:?\d\d)$/.test(String(t))?String(t):String(t)+"Z");
+  if(isNaN(d.getTime())){return String(t);}
+  var p={};
+  new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"}).formatToParts(d).forEach(function(x){p[x.type]=x.value;});
+  return p.year+"-"+p.month+"-"+p.day+" "+p.hour+":"+p.minute+" "+(ZONE[p.timeZoneName]||p.timeZoneName);
+}
+function send(path,opts){
+  opts=opts||{};
+  var init={method:opts.method||"GET",credentials:"same-origin",cache:"no-store",headers:{}};
+  if(opts.body!==undefined){init.headers["Content-Type"]="application/json";init.headers["X-AWB-CSRF"]=csrf;init.body=JSON.stringify(opts.body);}
+  return fetch(path,init).then(function(r){
+    if(r.status===401){location.href="/login";throw new Error("signed out");}
+    var type=r.headers.get("Content-Type")||"";
+    if(type.indexOf("application/json")!==0){return r.text().then(function(){throw new Error(r.status===403?"The owner page expired. Reload it.":"The request was refused ("+r.status+").");});}
+    return r.json().then(function(data){if(!r.ok){throw new Error(data.error||("The request was refused ("+r.status+")."));}return data;});
+  });
+}
+function token(){
+  /* the token of a change comes with the state of the owner page, asked once before the first change */
+  if(!csrfAsked){csrfAsked=send("/api/owner/state").then(function(s){csrf=s.csrf||"";}).catch(function(e){csrfAsked=null;throw e;});}
+  return csrfAsked;
+}
+function api(path,opts){return opts&&opts.body!==undefined?token().then(function(){return send(path,opts);}):send(path,opts);}
+/* ---------- The review (/docs and /docs#DR-NNNN), the owner's word of 2026-12-05.
+   GET /api/owner/docs-reports lists the drafts, GET .../item?id= opens one, POST .../act does one action with the
+   version and the hash he saw, POST .../publish is the second confirmation of a post. ---------- */
+var DV={on:true,loaded:false,rows:[],counts:{},github:null,readable:true,item:null,id:"",filter:"open",cat:"",tab:"text",editing:false,inline:"",diff:null,busy:false};
+var DV_STATES=[["open","Open","accent"],["draft","Wait for you","warn"],["rework","With the drafter","idle"],["approved","Approved","ok"],["publishing","Outcome not known","crit"],["published","Published","ok"],["dropped","Dropped","idle"],["all","All",""]];
+var DV_CHIP={draft:["Waits for you","warn"],rework:["With the drafter","idle"],approved:["Approved, not posted","ok"],publishing:["Outcome not known","crit"],published:["Published","ok"],dropped:["Dropped","idle"]};
+var DV_ACTOR={owner:"you",drafter:"drafter",command:"command",file:"file edit",service:"console"};
+function mk(tag,cls,text){var n=document.createElement(tag);if(cls){n.className=cls;}if(text!=null){n.textContent=String(text);}return n;}
+function put(parent){for(var i=1;i<arguments.length;i++){var c=arguments[i];if(c!=null){parent.appendChild(typeof c==="string"?document.createTextNode(c):c);}}return parent;}
+function chipOf(text,cls){return mk("span","chip "+cls,text);}
+function stateChip(state){var c=DV_CHIP[state]||[state,"idle"];return chipOf(c[0],c[1]);}
+function link(url,text){
+  /* a link leaves the page only to GitHub or the documentation site, in a new tab */
+  var u;try{u=new URL(url);}catch(e){return mk("span","",text);}
+  if(u.protocol!=="https:"||(u.host!=="github.com"&&u.host!=="docs.otc.t-systems.com")){return mk("span","",text);}
+  var a=mk("a","",text);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";return a;
+}
+function short(sha){return sha?String(sha).slice(0,12):"";}
+function repoName(r){return String(r||"").replace("opentelekomcloud-docs/","");}
+function flagWord(f){return f==="out-of-date-apis"?"Out-of-date APIs":f==="faq"?"FAQ":f;}
+function dvVisible(){return DV.rows.filter(function(r){
+  var s=DV.filter==="all"||(DV.filter==="open"?(r.state!=="published"&&r.state!=="dropped"):r.state===DV.filter);
+  return s&&(!DV.cat||r.category===DV.cat);});}
+function dvSay(text,kind){var n=el("dv-say");if(n){n.textContent=text||"";n.className="say notice "+(kind||"");if(!text){n.className="say";}}}
+function dvNotice(text,kind){var n=el("dv-notice");n.hidden=!text;n.textContent=text||"";n.className="notice "+(kind||"");}
+
+/* ----- the theme of the view: System, Light, Dark (ui-theme, as the look of the command center keeps it) ----- */
+function dvTheme(choice){
+  var v=el("docs-view");if(choice==="light"||choice==="dark"){v.setAttribute("data-theme",choice);}else{v.removeAttribute("data-theme");}
+  try{if(choice==="light"||choice==="dark"){localStorage.setItem("ui-theme",choice);}else{localStorage.removeItem("ui-theme");}}catch(e){}
+  Array.prototype.forEach.call(el("dv-theme").children,function(b){b.setAttribute("aria-pressed",b.value===(choice||"system")?"true":"false");});
+}
+function dvThemeInit(){
+  var box=el("dv-theme"),now="system";try{now=localStorage.getItem("ui-theme")||"system";}catch(e){}
+  [["system","System"],["light","Light"],["dark","Dark"]].forEach(function(t){var b=mk("button","",t[1]);b.type="button";b.value=t[0];b.addEventListener("click",function(){dvTheme(t[0]);});box.appendChild(b);});
+  dvTheme(now);
+}
+
+/* ----- the route ----- */
+function dvRoute(){
+  var m=/^#(DR-[0-9]{4})$/.exec(location.hash);
+  if(m&&m[1]!==DV.id){DV.id=m[1];}
+  if(!DV.loaded){dvLoad(true);}else if(m&&(!DV.item||DV.item.id!==m[1])){dvOpen(m[1]);}
+}
+
+/* ----- the list ----- */
+function dvLoad(first){
+  return api("/api/owner/docs-reports").then(function(d){
+    DV.loaded=true;DV.rows=d.rows||[];DV.counts=d.counts||{};DV.github=d.github||null;DV.readable=d.readable!==false;
+    el("dv-read").textContent=when(new Date().toISOString());
+    dvNotice(DV.readable?"":"The drafts could not be read. Check the store with awb docs report list on the host, then reload.","crit");
+    dvPaintRail();dvPaintTiles();dvPaintTable();
+    if(first){
+      var pick=DV.id&&DV.rows.some(function(r){return r.id===DV.id;})?DV.id:"";
+      if(!pick){var vis=dvVisible(),w=vis.filter(function(r){return r.waits==="owner";});pick=(w[0]||vis[0]||{}).id||"";}
+      if(pick){dvOpen(pick);}else{dvPaintDetail();}
+    }else if(DV.item&&!DV.editing&&!DV.inline){
+      var row=DV.rows.filter(function(r){return r.id===DV.item.id;})[0];
+      if(row&&(row.version!==DV.item.version||row.state!==DV.item.state)){dvOpen(DV.item.id,true);}
+    }
+  }).catch(function(e){
+    dvNotice("The drafts could not be loaded: "+e.message+" Reload in a minute.","crit");
+    if(!DV.rows.length){var b=el("dv-rows");clear(b);var tr=mk("tr");var td=mk("td","empty","No list. The service did not answer.");td.colSpan=6;tr.appendChild(td);b.appendChild(tr);}
+  });
+}
+function dvPaintRail(){
+  var box=el("dv-states");clear(box);
+  DV_STATES.forEach(function(s){
+    var n=s[0]==="all"?DV.rows.length:s[0]==="open"?DV.rows.filter(function(r){return r.state!=="published"&&r.state!=="dropped";}).length:(DV.counts[s[0]]||0);
+    var b=mk("button","item");b.type="button";b.setAttribute("aria-pressed",DV.filter===s[0]?"true":"false");
+    put(b,mk("span","dot "+(s[2]==="accent"?"":s[2])),mk("span","",s[1]),mk("span","count",n));
+    b.addEventListener("click",function(){DV.filter=s[0];dvPaintRail();dvPaintTable();});box.appendChild(b);
+  });
+  var cats=el("dv-cats");clear(cats);
+  var names=["","documentation bug","software bug","feature gap","outdated page","unclear"];
+  names.forEach(function(c){
+    var n=c?DV.rows.filter(function(r){return r.category===c;}).length:DV.rows.length;
+    if(c&&!n){return;}
+    var b=mk("button","item");b.type="button";b.setAttribute("aria-pressed",DV.cat===c?"true":"false");
+    put(b,mk("span","dot "+(c==="unclear"?"warn":c?"idle":"")),mk("span","",c?c.charAt(0).toUpperCase()+c.slice(1):"Every category"),mk("span","count",n));
+    b.addEventListener("click",function(){DV.cat=c;dvPaintRail();dvPaintTable();});cats.appendChild(b);
+  });
+  var g=DV.github||{},h=el("dv-helper");clear(h);
+  put(h,mk("span","dot "+(g.post?"ok":g.helper?"warn":"idle")),mk("span","",g.post?"GitHub helper posts as "+g.account:g.helper?"GitHub helper reads only":"No GitHub helper on this host: publish by the filled form"));
+}
+function dvTile(parent,k,v,n,cls){var t=mk("div","tile "+(cls||""));put(t,mk("span","k",k),mk("span","v",v),mk("span","n",n));parent.appendChild(t);}
+function dvPaintTiles(){
+  var box=el("dv-tiles"),c=DV.counts;clear(box);
+  var mine=(c.draft||0)+(c.approved||0)+(c.publishing||0);
+  dvTile(box,"Wait for you",mine,(c.draft||0)+" to read, "+(c.approved||0)+" to publish",(c.publishing||0)?"crit":mine?"warn":"ok");
+  dvTile(box,"With the drafter",c.rework||0,(c.rework||0)?"rewritten along your comment":"nothing sent back","");
+  dvTile(box,"Published",c.published||0,(c.published||0)?"each with its issue address":"no issue opened yet",(c.published||0)?"ok":"");
+  dvTile(box,"Dropped",c.dropped||0,"kept with the reason; restore brings one back","");
+}
+function dvPaintTable(){
+  var body=el("dv-rows"),rows=dvVisible();clear(body);
+  el("dv-list-hint").textContent=rows.length+" of "+DV.rows.length+" shown";
+  if(!rows.length){
+    var tr=mk("tr"),td=mk("td","empty");td.colSpan=6;
+    put(td,mk("b","",DV.rows.length?"No draft in this filter":"No draft yet"),DV.rows.length?"Choose another state or category in the rail.":"A draft comes from a fact proven live: awb docs report find, then awb docs report draft KB-XXXX --spec FILE.");
+    tr.appendChild(td);body.appendChild(tr);return;
+  }
+  rows.forEach(function(r){
+    var tr=mk("tr","pick");tr.setAttribute("aria-selected",r.id===DV.id?"true":"false");tr.dataset.id=r.id;
+    var td=mk("td");var b=mk("button","rowid",r.id);b.type="button";b.setAttribute("aria-label","Open "+r.id);td.appendChild(b);tr.appendChild(td);
+    td=mk("td");put(td,mk("span","tt",r.title),mk("span","second mono",repoName(r.repo)));tr.appendChild(td);
+    td=mk("td");var ch=mk("div","chips");ch.appendChild(chipOf(r.category,r.category==="unclear"?"warn":"idle"));
+    (r.flags||[]).forEach(function(f){ch.appendChild(chipOf(flagWord(f),f==="out-of-date-apis"?"warn":"idle"));});
+    put(td,ch,mk("span","second",(r.doc_type||"Document")+" · "+(r.section||"-")));tr.appendChild(td);
+    td=mk("td");td.appendChild(stateChip(r.state));if(r.issue){put(td,mk("span","second",""));td.lastChild.appendChild(link(r.issue,"#"+r.issue.split("/").pop()));}tr.appendChild(td);
+    put(tr,mk("td","mono nowrap","v"+r.version),mk("td","mono nowrap",r.drafted));
+    tr.addEventListener("click",function(){dvOpen(r.id);});
+    body.appendChild(tr);
+  });
+}
+function dvMove(step){
+  var rows=dvVisible();if(!rows.length){return;}
+  var i=rows.map(function(r){return r.id;}).indexOf(DV.id);
+  var next=rows[Math.max(0,Math.min(rows.length-1,(i<0?0:i+step)))];
+  if(next&&next.id!==DV.id){dvOpen(next.id).then(function(){var b=document.querySelector('#dv-rows tr[data-id="'+next.id+'"] button');if(b){b.focus();}});}
+}
+
+/* ----- one draft ----- */
+function dvOpen(id,quiet){
+  if(DV.editing&&!quiet&&!window.confirm("Leave the edit of "+DV.id+" without saving?")){return Promise.resolve();}
+  DV.id=id;DV.editing=false;DV.inline="";DV.diff=null;
+  if(location.hash!=="#"+id){history.replaceState(null,"","#"+id);}
+  Array.prototype.forEach.call(el("dv-rows").querySelectorAll("tr.pick"),function(tr){tr.setAttribute("aria-selected",tr.dataset.id===id?"true":"false");});
+  return api("/api/owner/docs-reports/item?id="+encodeURIComponent(id)).then(function(d){DV.item=d;dvPaintDetail();})
+  .catch(function(e){DV.item=null;dvPaintDetail(e.message);});
+}
+function dvPaintDetail(error){
+  var text=el("dv-text"),side=el("dv-side"),d=DV.item;clear(text);clear(side);
+  if(!d){
+    var em=mk("div","empty");put(em,mk("b","",error?"The draft could not be opened":"No draft open"),error?error+" Reload, or pick it again.":"Pick a draft in the list.");text.appendChild(em);
+    put(side,mk("div","empty","What a draft is and what you can do with it shows here."));return;
+  }
+  /* the text of the issue: read, edit in place, versions, history */
+  put(text,mk("h2","dtitle",d.title));
+  put(text,mk("p","dmeta mono",repoName(d.repo)+" · "+d.form_name+" · version "+d.version+" · "+short(d.sha256)));
+  var tabs=mk("div","tabs");tabs.setAttribute("role","tablist");
+  [["text","Issue text"],["versions","Versions ("+d.versions.length+")"],["history","History ("+d.events.length+")"]].forEach(function(t){
+    var b=mk("button","",t[1]);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",DV.tab===t[0]?"true":"false");
+    b.addEventListener("click",function(){if(DV.editing){return;}DV.tab=t[0];dvPaintDetail();});tabs.appendChild(b);
+  });
+  text.appendChild(tabs);
+  if(DV.tab==="versions"){dvVersions(text,d);}else if(DV.tab==="history"){dvHistory(text,d);}else{dvTextTab(text,d);}
+  dvSide(side,d);
+}
+function dvBlocks(parent,value){
+  /* the text of a field, a quoted block of the page in its own box */
+  var parts=String(value).split(/```\n?/);
+  parts.forEach(function(p,i){p=p.replace(/^\n+|\n+$/g,"");if(!p){return;}parent.appendChild(i%2?mk("pre","code",p):mk("div","txt",p));});
+}
+function dvTextTab(parent,d){
+  var wrap=mk("div",DV.editing?"editing":"");parent.appendChild(wrap);
+  if(!DV.editing){
+    d.fields.forEach(function(f){var box=mk("div","fld");box.appendChild(mk("div","lab",f.label));if(f.locked){box.appendChild(link(f.text,f.text));}else{dvBlocks(box,f.text);}wrap.appendChild(box);});
+    if(d.can.indexOf("edit")>=0){var bar=mk("div","bar");var b=mk("button","btn","Edit the text ");b.type="button";b.appendChild(mk("kbd","","e"));b.addEventListener("click",dvEdit);bar.appendChild(b);
+      bar.appendChild(mk("span","hint spacer","An edit is a new version. "+(d.state==="approved"?"It takes your yes back.":"The screen reads it before it is saved.")));wrap.appendChild(bar);}
+    return;
+  }
+  var fld=mk("div","fld");var lab=mk("label","lab","Title");lab.htmlFor="dv-e-title";var inp=mk("input");inp.id="dv-e-title";inp.value=d.title;inp.maxLength=140;put(fld,lab,inp);wrap.appendChild(fld);
+  d.fields.forEach(function(f,i){
+    var box=mk("div","fld");var l=mk("label","lab",f.label);l.htmlFor="dv-e-"+i;box.appendChild(l);
+    if(f.locked){l.appendChild(mk("span","","built from the page, not edited"));var lk=mk("div","locked",f.text);box.appendChild(lk);}
+    else{var ta=mk("textarea");ta.id="dv-e-"+i;ta.value=f.text;ta.rows=Math.min(18,Math.max(3,f.text.split("\n").length+1));ta.dataset.label=f.label;box.appendChild(ta);}
+    wrap.appendChild(box);
+  });
+  var bar=mk("div","bar");var save=mk("button","btn primary","Save as version "+(d.version+1));save.type="button";save.id="dv-e-save";save.addEventListener("click",dvSave);
+  var cancel=mk("button","btn","Cancel");cancel.type="button";cancel.addEventListener("click",function(){DV.editing=false;dvPaintDetail();});
+  put(bar,save,cancel,mk("span","hint spacer","Ctrl+Enter saves, Escape cancels"));wrap.appendChild(bar);
+  setTimeout(function(){inp.focus();},0);
+}
+function dvEdit(){if(!DV.item||DV.item.can.indexOf("edit")<0){return;}DV.tab="text";DV.editing=true;DV.inline="";dvPaintDetail();}
+function dvChanged(){
+  if(!DV.editing||!DV.item){return false;}
+  if(el("dv-e-title").value!==DV.item.title){return true;}
+  return Array.prototype.some.call(el("dv-text").querySelectorAll("textarea[data-label]"),function(t){var f=DV.item.fields.filter(function(x){return x.label===t.dataset.label;})[0];return f&&t.value!==f.text;});
+}
+function dvSave(){
+  var d=DV.item,fields={title:el("dv-e-title").value};
+  d.fields.forEach(function(f){fields[f.label]=f.text;});
+  Array.prototype.forEach.call(el("dv-text").querySelectorAll("textarea[data-label]"),function(t){fields[t.dataset.label]=t.value;});
+  dvAct("edit",{fields:fields},"Saved as version "+(d.version+1)+".",function(){DV.editing=false;});
+}
+function dvVersions(parent,d){
+  var box=mk("div","form");var row=mk("div","actions");
+  function sel(id,label,value){var w=mk("div","");var l=mk("label","lab",label);l.htmlFor=id;var s=mk("select");s.id=id;d.versions.forEach(function(v){var o=mk("option","","Version "+v.n+" · "+DV_ACTOR[v.actor]+" · "+when(v.at));o.value=v.n;if(v.n===value){o.selected=true;}s.appendChild(o);});put(w,l,s);return w;}
+  var last=d.versions.length?d.versions[d.versions.length-1].n:1;
+  put(row,sel("dv-v-from","From",DV.diff?DV.diff.from:Math.max(1,last-1)),sel("dv-v-to","To",DV.diff?DV.diff.to:last));
+  box.appendChild(row);
+  var go=mk("button","btn small","Show the difference");go.type="button";row.appendChild(go);
+  go.addEventListener("click",function(){
+    var a=el("dv-v-from").value,b=el("dv-v-to").value;
+    api("/api/owner/docs-reports/item?id="+encodeURIComponent(d.id)+"&from="+a+"&to="+b).then(function(x){DV.item=x;DV.diff=x.diff;dvPaintDetail();}).catch(function(e){dvSay(e.message,"crit");});
+  });
+  parent.appendChild(box);
+  if(d.versions.length<2){parent.appendChild(mk("div","empty","Only one version so far. An edit of yours or a rewrite of the drafter adds the next."));return;}
+  if(DV.diff){
+    var df=mk("div","diff");df.setAttribute("aria-label","Version "+DV.diff.from+" against version "+DV.diff.to);
+    var changed=DV.diff.lines.filter(function(l){return l.kind!=="same";}).length;
+    if(!changed){df.appendChild(mk("div","same","The two versions carry the same text."));}
+    /* the changed lines with two lines around them; a longer run of the same lines is folded */
+    var L=DV.diff.lines,keep=L.map(function(l,i){for(var j=Math.max(0,i-2);j<=Math.min(L.length-1,i+2);j++){if(L[j].kind!=="same"){return true;}}return false;});
+    var run=0;function fold(){if(run){df.appendChild(mk("div","fold",run+" unchanged line"+(run>1?"s":"")));run=0;}}
+    L.forEach(function(l,i){if(!keep[i]){run++;return;}fold();df.appendChild(mk("div",l.kind,(l.kind==="add"?"+ ":l.kind==="del"?"- ":"  ")+l.text));});fold();
+    parent.appendChild(df);
+  }
+}
+function dvHistory(parent,d){
+  var s=mk("div","stream");
+  d.events.slice().reverse().forEach(function(e){
+    var row=mk("div","ev");var right=mk("div");
+    put(right,mk("span","a",e.action),mk("span","muted"," · "+DV_ACTOR[e.actor]+" · version "+e.version+" · "),stateChip(e.state));
+    if(e.note){right.appendChild(e.note.indexOf("https:")===0?link(e.note,e.note):mk("span","note",e.note));}
+    put(row,mk("span","t","#"+e.n+"  "+when(e.at)),right);s.appendChild(row);
+  });
+  parent.appendChild(s);
+}
+
+/* ----- what it is and what to do ----- */
+function dvSide(side,d){
+  var hd=mk("header");var h=mk("h2","","What it is");h.id="dv-h-side";put(hd,h,stateChip(d.state));side.appendChild(hd);
+  var say=mk("div","say");say.id="dv-say";say.setAttribute("role","status");side.appendChild(say);
+  /* the classification the draft opens with */
+  var sec=mk("section");var kv=mk("dl","kv");
+  function row(k,v,mono){var dd=mk("dd",mono?"mono":"");if(v&&v.nodeType){dd.appendChild(v);}else{dd.textContent=v||"-";}put(kv,mk("dt","",k),dd);}
+  var cat=mk("div","chips");cat.appendChild(chipOf(d.category,d.category==="unclear"?"warn":"idle"));
+  row("Category",cat);if(d.category_why){row("Why",d.category_why);}
+  row("Document",d.doc_type);row("Section",d.section);
+  if(d.flags.length){var fl=mk("div","chips");d.flags.forEach(function(f){fl.appendChild(chipOf(flagWord(f),f==="out-of-date-apis"?"warn":"idle"));});row("Flags",fl);}
+  row("Issue form",d.form_name+" ("+d.form+")");
+  row("Page",d.page_url?link(d.page_url,d.page.split("/").pop()):d.page,!d.page_url);
+  row("Fact",d.kb+" · "+d.evidence+" · checked "+d.checked,true);
+  row("Page read",d.page_read);row("Drafted",d.drafted+" by "+(d.drafter==="dev"?"the steering session":d.drafter),false);
+  if(d.issue){row("Issue",link(d.issue,repoName(d.repo)+" #"+d.issue.split("/").pop()));}
+  if(d.state==="dropped"){row("Dropped",d.dropped+": "+d.why);}
+  sec.appendChild(kv);
+  var p=mk("div","p");
+  if(d.flags.indexOf("out-of-date-apis")>=0){p.appendChild(mk("div","notice","This page lies under Out-of-date APIs. Decide whether it is worth an issue: an old API may be kept as it is on purpose."));}
+  if(d.blocked){p.appendChild(mk("div","notice crit",d.blocked));}
+  if(d.state==="rework"&&d.comment){var c=mk("div","notice");put(c,mk("span","","Your comment, waiting for the drafter: "+d.comment));p.appendChild(c);}
+  if(d.state==="publishing"){p.appendChild(mk("div","notice crit","A post was started and did not come back with an issue. Look for it on GitHub first. Then record its address, or release the draft when there is none."));}
+  if(p.children.length){sec.appendChild(p);}
+  side.appendChild(sec);
+  /* the actions of this state */
+  var act=mk("section");put(act,mk("h3","","What you can do"));var bar=mk("div","p");var btns=mk("div","actions");bar.appendChild(btns);act.appendChild(bar);
+  function button(label,cls,key,fn,title){var b=mk("button","btn "+(cls||""),label+" ");b.type="button";if(key){b.appendChild(mk("kbd","",key));}if(title){b.title=title;}b.addEventListener("click",fn);btns.appendChild(b);return b;}
+  var can=d.can;
+  if(can.indexOf("approve")>=0){button("Approve","primary","a",dvApprove,"Your yes for version "+d.version);}
+  if(can.indexOf("publish")>=0){button("Publish","primary","p",dvPublish);}
+  if(can.indexOf("comment")>=0){button("Comment for the model","","c",function(){dvInline("comment");});}
+  if(can.indexOf("take-back")>=0){button("Take it back","",null,function(){dvAct("take-back",{},"It waits for you again.");});}
+  if(can.indexOf("record")>=0){button(d.state==="publishing"?"Record the issue":"I opened it myself","",null,function(){dvInline("record");});}
+  if(can.indexOf("find")>=0){button("Find the issue","",null,function(){dvAct("find",{},"");});}
+  if(can.indexOf("release")>=0){button("Release: no issue was created","danger",null,function(){dvAct("release",{},"Approved again. Publish when you are ready.");});}
+  if(can.indexOf("restore")>=0){button("Restore","",null,function(){dvAct("restore",{},"It is a draft again.");});}
+  if(can.indexOf("drop")>=0){button("Drop","danger",null,function(){dvInline("drop");});}
+  if(!can.length){bar.appendChild(mk("span","hint",d.state==="published"?"Published. Nothing more to do here.":"Nothing to do in this state."));}
+  if(d.state==="draft"&&!d.blocked){bar.appendChild(mk("span","hint","Approve binds your yes to version "+d.version+". Any change of the text takes it back."));}
+  if(DV.inline){act.appendChild(dvInlineForm(d));}
+  side.appendChild(act);
+  if(DV.found){var fd=mk("div","p");fd.appendChild(mk("span","lab","Issues the account opened lately"));var hits=mk("div","hits");
+    if(!DV.found.length){hits.appendChild(mk("span","muted","None in the last two days."));}
+    DV.found.forEach(function(x){var r=mk("div");put(r,link(x.url,"#"+x.number+" "+x.title),x.same_title?chipOf("same title","warn"):null);hits.appendChild(r);});fd.appendChild(hits);act.appendChild(fd);DV.found=null;}
+  /* the category */
+  if(can.indexOf("category")>=0){
+    var cs=mk("section");put(cs,mk("h3","","Category"));var f=mk("div","form");
+    var l1=mk("label","lab","What the draft is");l1.htmlFor="dv-c-cat";var s=mk("select");s.id="dv-c-cat";
+    d.categories.forEach(function(c){var o=mk("option","",c);o.value=c;if(c===d.category){o.selected=true;}s.appendChild(o);});
+    var l2=mk("label","lab","Why, in one line");l2.htmlFor="dv-c-why";var w=mk("input");w.id="dv-c-why";w.maxLength=200;w.value=d.category_why;
+    var l3=mk("label","lab","Search terms for duplicates, split by ;");l3.htmlFor="dv-c-terms";var t=mk("input");t.id="dv-c-terms";t.maxLength=190;t.value=d.dup_terms.join("; ");
+    var sv=mk("button","btn small","Save the category");sv.type="button";
+    sv.addEventListener("click",function(){dvAct("category",{category:s.value,why:w.value,terms:t.value},"Category saved.");});
+    var note=mk("span","hint","Feature gap uses the Feature Demand form: the draft then goes back to the drafter for a rewrite. Unclear cannot be approved.");
+    put(f,put(mk("div"),l1,s),put(mk("div"),l2,w),put(mk("div"),l3,t),put(mk("div","actions"),sv),note);cs.appendChild(f);side.appendChild(cs);
+  }
+  /* GitHub */
+  var gs=mk("section");put(gs,mk("h3","","GitHub"));var gp=mk("div","p");
+  var ck=d.checks;
+  if(ck){
+    gp.appendChild(mk("div","notice "+(ck.page==="same"?"ok":ck.page==="changed"?"crit":""),ck.page==="same"?"The page at its HEAD still carries the quoted text.":ck.page==="changed"?"The page at its HEAD no longer carries the quoted text: the error may be fixed. Read the page before you publish.":"The page could not be read on GitHub."));
+    var hits2=mk("div","hits");
+    if(ck.duplicates===null){hits2.appendChild(mk("span","muted","The issue search could not be read."));}
+    else if(!ck.duplicates.length){hits2.appendChild(mk("span","muted",ck.terms.length?"No issue of the repository carries "+ck.terms.join(" or ")+".":"No search terms: set them under Category."));}
+    else{ck.duplicates.forEach(function(x){var r=mk("div");put(r,link(x.url,"#"+x.number+" "+x.title),mk("span","muted"," · "+x.state+" · "+x.term));hits2.appendChild(r);});}
+    put(gp,mk("span","lab","Possible duplicates"),hits2,mk("span","hint","Looked "+when(ck.at)));
+  }else{gp.appendChild(mk("span","muted","Not looked yet. Look reads the page again and searches the repository for an issue that says the same."));}
+  var ga=mk("div","actions");
+  if(DV.github&&DV.github.helper){var lb=mk("button","btn small","Look at GitHub");lb.type="button";lb.addEventListener("click",function(){dvAct("check",{},"Looked at GitHub.");});ga.appendChild(lb);}
+  if(d.addresses.search){var sa=link(d.addresses.search,"Search the issues");sa.className="btn small";ga.appendChild(sa);}
+  gp.appendChild(ga);gs.appendChild(gp);side.appendChild(gs);
+}
+function dvInline(kind){DV.inline=DV.inline===kind?"":kind;dvPaintDetail();var f=el("dv-i-text");if(f){f.focus();}}
+function dvInlineForm(d){
+  var f=mk("div","form"),cfg={
+    comment:["Your comment for the model","The draft goes to the drafter, who rewrites it along your words. It waits for you again after that. The comment stays here and is never posted.","Send to the drafter","",2000],
+    drop:["Why it is dropped","One line. It stays in the history; Restore brings the draft back.","Drop the draft","danger",300],
+    record:["Address of the issue","The address GitHub shows for the issue, like the one in the address bar of its page.","Record the issue","",200]}[DV.inline];
+  var l=mk("label","lab",cfg[0]);l.htmlFor="dv-i-text";
+  var t=DV.inline==="comment"?mk("textarea"):mk("input");t.id="dv-i-text";t.maxLength=cfg[4];if(DV.inline==="comment"){t.rows=4;}
+  var go=mk("button","btn small "+(cfg[3]||"primary"),cfg[2]);go.type="button";
+  var no=mk("button","btn small","Cancel");no.type="button";no.addEventListener("click",function(){DV.inline="";dvPaintDetail();});
+  go.addEventListener("click",function(){
+    var v=t.value.trim();if(!v){t.focus();return;}
+    if(DV.inline==="comment"){dvAct("comment",{comment:v},"Sent to the drafter. It is in rework now.");}
+    else if(DV.inline==="drop"){dvAct("drop",{why:v},"Dropped.");}
+    else{dvAct("record",{url:v},"Recorded. The draft is published.");}
+  });
+  t.addEventListener("keydown",function(ev){if(ev.key==="Enter"&&(ev.ctrlKey||ev.metaKey||DV.inline!=="comment")){ev.preventDefault();go.click();}});
+  put(f,put(mk("div"),l,t),mk("span","hint",cfg[1]),put(mk("div","actions"),go,no));return f;
+}
+function dvAct(action,extra,okText,after){
+  var d=DV.item;if(!d||DV.busy){return Promise.resolve();}
+  var body={id:d.id,action:action};
+  Object.keys(extra||{}).forEach(function(k){body[k]=extra[k];});
+  if(["edit","category","comment","approve"].indexOf(action)>=0){body.base={version:d.version,sha256:d.sha256};}
+  DV.busy=true;dvSay("Working.","");
+  return api("/api/owner/docs-reports/act",{method:"POST",body:body}).then(function(x){
+    DV.busy=false;if(after){after();}DV.inline="";DV.item=x;if(x.found){DV.found=x.found;}dvPaintDetail();if(okText){dvSay(okText,"ok");}dvLoad(false);return x;
+  }).catch(function(e){
+    DV.busy=false;dvSay(e.message,"crit");
+    if(/changed since you read it/.test(e.message)){api("/api/owner/docs-reports/item?id="+encodeURIComponent(d.id)).then(function(x){if(!DV.editing){DV.item=x;dvPaintDetail();dvSay(e.message+" The new version is shown.","crit");}});}
+  });
+}
+function dvApprove(){if(DV.item&&DV.item.can.indexOf("approve")>=0){dvAct("approve",{},"Approved. Publish is the next step.");}}
+
+/* ----- the post: prepare lays the text before him, the dialog is the second confirmation ----- */
+function dvPublish(){
+  var d=DV.item;if(!d||d.can.indexOf("publish")<0){return;}
+  dvAct("prepare",{},"").then(function(x){
+    if(!x||!x.prepare){return;}
+    var pr=x.prepare,g=pr.github||{},dlg=el("dv-dialog"),kv=el("dv-d-kv"),ok=el("dv-d-ok"),form=el("dv-d-form");
+    var helper=!!g.post;
+    el("dv-d-h").textContent=helper?"Post this issue to "+repoName(pr.repo)+" as "+g.account+"?":"Open the filled form of "+repoName(pr.repo)+"?";
+    el("dv-d-p").textContent=helper?"The host opens the issue with exactly this title and text. GitHub tells the watchers of the repository; an issue cannot be taken back from here.":"This host has no GitHub helper that posts. The form opens in a new tab with every field filled; you press Create there and record the address here.";
+    clear(kv);[["Repository",repoName(pr.repo)],["Text","version "+x.version+" · "+short(pr.sha256)],["Title",pr.title]].forEach(function(r){put(kv,mk("dt","",r[0]),mk("dd","mono",r[1]));});
+    var note=el("dv-d-note");note.hidden=!helper;note.textContent="No label is sent: GitHub drops the labels of an author without write access, so the issue arrives without the label bug. The filled form sets the label itself.";
+    el("dv-d-body").textContent=pr.body;
+    var u=null;try{u=x.addresses.form?new URL(x.addresses.form):null;}catch(e){u=null;}
+    form.hidden=!(u&&u.protocol==="https:"&&u.host==="github.com");if(!form.hidden){form.href=u.href;}
+    ok.hidden=!helper;ok.textContent="Post the issue";
+    dlg.returnValue="";dlg.showModal();
+    dlg.addEventListener("close",function onClose(){
+      dlg.removeEventListener("close",onClose);
+      if(dlg.returnValue!=="ok"||!helper){if(!form.hidden){dvSay("When you opened the issue yourself, record its address: I opened it myself.","");}return;}
+      DV.busy=true;dvSay("Posting. This takes a few seconds.","");
+      api("/api/owner/docs-reports/publish",{method:"POST",body:{id:x.id,sha256:pr.sha256,confirm:pr.confirm}}).then(function(y){
+        DV.busy=false;DV.item=y;dvPaintDetail();dvSay(y.note||("Published: "+y.issue),y.note?"crit":"ok");dvLoad(false);
+      }).catch(function(e){DV.busy=false;dvSay(e.message,"crit");dvOpen(x.id,true);});
+    });
+  });
+}
+
+/* ----- keys ----- */
+document.addEventListener("keydown",function(ev){
+  if(!DV.on){return;}
+  if(el("dv-dialog").open){return;}
+  var tag=(ev.target&&ev.target.tagName)||"";
+  if(DV.editing){
+    if(ev.key==="Escape"){ev.preventDefault();if(!dvChanged()||window.confirm("Drop your changes?")){DV.editing=false;dvPaintDetail();}}
+    else if(ev.key==="Enter"&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();dvSave();}
+    return;
+  }
+  if(ev.key==="Escape"&&DV.inline){DV.inline="";dvPaintDetail();return;}
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||ev.ctrlKey||ev.metaKey||ev.altKey){return;}
+  var k=ev.key;
+  if(k==="j"||(k==="ArrowDown"&&ev.target.closest&&ev.target.closest("#dv-rows"))){ev.preventDefault();dvMove(1);}
+  else if(k==="k"||(k==="ArrowUp"&&ev.target.closest&&ev.target.closest("#dv-rows"))){ev.preventDefault();dvMove(-1);}
+  else if(k==="e"){ev.preventDefault();dvEdit();}
+  else if(k==="a"){ev.preventDefault();dvApprove();}
+  else if(k==="c"&&DV.item&&DV.item.can.indexOf("comment")>=0){ev.preventDefault();dvInline("comment");}
+  else if(k==="p"){ev.preventDefault();dvPublish();}
+  else if(k==="r"){ev.preventDefault();dvLoad(false);if(DV.item){dvOpen(DV.item.id,true);}}
+});
+window.addEventListener("beforeunload",function(ev){if(dvChanged()){ev.preventDefault();ev.returnValue="";}});
+window.addEventListener("hashchange",dvRoute);
+el("dv-reload").addEventListener("click",function(){dvLoad(false);if(DV.item){dvOpen(DV.item.id,true);}});
+dvThemeInit();
+setInterval(function(){if(DV.on&&!DV.editing&&!DV.inline&&!DV.busy&&document.visibilityState==="visible"){dvLoad(false);}},60000);
+dvRoute();
+})();
+</script>
+</body>
+</html>

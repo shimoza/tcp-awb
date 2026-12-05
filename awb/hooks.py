@@ -819,7 +819,7 @@ def _rules_notice(data: dict, extra: str | None = None) -> None:
         return
     texts = [t for t in (extra, _rules_text(data), _kb_text(data), _dev_requests(data),
                          _desk_requests(data), _handover_notice(data), _lessons_notice(data),
-                         _unclear_notice(data)) if t]
+                         _unclear_notice(data), _docs_rework(data)) if t]
     said = "\n".join(texts)
     if said:
         # over the inline limit the knowledge block (a lead) goes last and a long list of notes is folded
@@ -856,6 +856,17 @@ def _dev_requests(data: dict) -> str:
     try:
         return "\n".join(devask.notices(config.paths(), _session_folder(data), data.get("session_id")))
     except (OSError, ValueError, devask.AskError):
+        return ""
+
+
+def _docs_rework(data: dict) -> str:
+    """The drafts of awb docs report the owner sent back from his console, told once to a session in the
+    repository (awb/tcp/docsreview.py notices)."""
+    try:
+        from awb.tcp import docsreview
+
+        return "\n".join(docsreview.notices(_session_folder(data), data.get("session_id")))
+    except Exception:
         return ""
 
 

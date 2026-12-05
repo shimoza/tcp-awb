@@ -929,10 +929,18 @@ OWNER_ROUTES = (
     ('GET', '/api/owner/wipe-review', 'materials_socket', False),
     ('GET', '/api/owner/wipe-review/value', 'materials_socket', True),
     ('POST', '/api/owner/wipe-review/decide', 'materials_socket', False),
+    # the review of the drafts of awb docs report (awb/tcp/web/docs_review.py): the materials service too; one draft
+    # is named in the query string
+    ('GET', '/api/owner/docs-reports', 'materials_socket', False),
+    ('GET', '/api/owner/docs-reports/item', 'materials_socket', True),
+    ('POST', '/api/owner/docs-reports/act', 'materials_socket', False),
+    ('POST', '/api/owner/docs-reports/publish', 'materials_socket', False),
     # the IAM domain names: on the tenant service's owner socket, which answers this uid alone (finding 14)
     ('GET', '/api/owner/tenants', 'owner_tenants_socket', True),
 )
 OWNER_PATHS = frozenset(path for _, path, _, _ in OWNER_ROUTES)
+OWNER_LONG_BODIES = {'/api/owner/docs-reports/act': 65536}
+"""The owner POSTs whose JSON may be longer than MAX_BODY: the text of an issue edited in place."""
 OWNER_ACTIONS = tuple(path for method, path, sock, _ in OWNER_ROUTES if method == 'GET' and sock == 'owner_socket')
 OWNER_ONLY_TEXT = b'{"error":"Owner only."}'
 OWNER_POSTS = tuple(path for method, path, sock, _ in OWNER_ROUTES if method == 'POST' and sock == 'owner_socket')
@@ -1484,8 +1492,10 @@ class Gateway(BaseHTTPRequestHandler):
                 self.server.auth.revoke_owner_session(session)
                 self.reply(303, headers={'Location': '/login', 'Set-Cookie': OWNER_COOKIE+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0'})
             return
-        if path == '/' and self.command in {'GET', 'HEAD'}:
-            page = self.server.owner_page
+        if path in {'/', '/docs'} and self.command in {'GET', 'HEAD'}:
+            # /docs is the review of the drafts of awb docs report (owner-docs.html), a page of its own beside the
+            # owner page so each stays small; both are read once at start with the hashes of their scripts
+            page = self.server.owner_page if path == '/' else getattr(self.server, 'owner_docs_page', None)
             if page is None:
                 self.reply(503, b'The workspace is temporarily unavailable.\n')
                 return
@@ -1505,7 +1515,8 @@ class Gateway(BaseHTTPRequestHandler):
                 self.reply(405, b'Method not allowed.\n')
                 return
             upload = bool(UPLOAD_PATH.fullmatch(path))
-            body = self.read_body('application/octet-stream', MAX_UPLOAD) if upload else self.read_body('application/json')
+            body = (self.read_body('application/octet-stream', MAX_UPLOAD) if upload
+                    else self.read_body('application/json', OWNER_LONG_BODIES.get(path, MAX_BODY)))
             if body is None:
                 return
             if path == '/api/owner/publish' and not self.fresh_code(body):
@@ -1565,6 +1576,7 @@ def _configure(server, auth, index, ask_port, projects_port, tenants_port, domai
     server.owner_socket = '/run/awb-owner.sock'
     server.owner_tenants_socket = '/run/awb-owner-tenants.sock'
     server.owner_page = owner_page()
+    server.owner_docs_page = owner_page(Path(__file__).with_name('owner-docs.html'))
     return server
 
 
