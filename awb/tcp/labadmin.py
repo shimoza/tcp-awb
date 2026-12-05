@@ -544,6 +544,27 @@ def _route_adds(body) -> list[str]:
     return [d for d in out if isinstance(d, str) and re.match(r"^[0-9A-Fa-f.:/]{3,64}$", d)]
 
 
+KMS_PENDING_DAYS = "7"
+"""The days a key of the run waits in pending deletion: the shortest KMS allows."""
+KMS_PENDING_STATE = "4"
+"""key_state of a key in pending deletion (describe-key): the end counts it as gone."""
+
+
+def kms_delete(project_id: str, key_id: str, service: str = "kms") -> dict:
+    """The end's delete of a KMS key: schedule its deletion; the read after it is describe-key (a POST)."""
+    return {"method": "POST", "service": service, "path": "/v1.0/%s/kms/schedule-key-deletion" % project_id,
+            "body": {"key_id": key_id, "pending_days": KMS_PENDING_DAYS}, "check": "kms",
+            "read": {"path": "/v1.0/%s/kms/describe-key" % project_id}}
+
+
+def _kms_gone(raw: bytes) -> bool:
+    try:
+        info = json.loads(raw or b"{}").get("key_info")
+    except (ValueError, AttributeError):
+        return False
+    return isinstance(info, dict) and str(info.get("key_state")) == KMS_PENDING_STATE
+
+
 def creates(method: str, service: str, path: str, query: dict, status: int, data, region: str,
             absent: bool = False, customer: bool = False, headers: dict | None = None, body=None) -> list[dict]:
     """The resources a call of the run made, each with the call that deletes it ([] for none). `path` is the
@@ -649,6 +670,15 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
                          {"method": "DELETE", "service": "iam",
                           "path": "/v3.0/OS-CREDENTIAL/credentials/%s" % access})]
         return []
+    if family(service) == "kms" and len(segs) == 4 and segs[2] == "kms" and last == "create-key":
+        # KMS answers {"key_info": {"key_id": ID}}; a key is never deleted at once, the end schedules its deletion
+        # (7 days, the shortest) and a key in pending deletion (key_state 4) counts as gone (the gap of 2026-12-05)
+        info = data.get("key_info") if isinstance(data.get("key_info"), dict) else {}
+        kid = _plain(info.get("key_id"))
+        if kid:
+            return [item("kms keys", kid, kms_delete(segs[1], kid, service))]
+        return [{"label": "kms keys", "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     if family(service) == "mrs" and len(segs) == 3 and (segs[0], last) in (("v2", "clusters"),
                                                                              ("v1.1", "run-job-flow")):
         # MRS answers {"cluster_id": ID} (200) and deletes a cluster with the v1.1 API (the gap of 2026-12-05: a
@@ -769,6 +799,9 @@ def matches_delete(entry: dict, method: str, service: str, path: str, query: dic
         return True
     if d.get("method") != method:
         return False
+    if d.get("check") == "kms":
+        # one path schedules the deletion of every key: only the key_id of the body says which one
+        return path == d.get("path") and isinstance(body, dict) and body.get("key_id") == d["body"]["key_id"]
     if d.get("check") == "alarms":
         ids = body.get("alarm_ids") if isinstance(body, dict) else None
         return path == d.get("path") and isinstance(ids, list) and set(d["body"]["alarm_ids"]) <= set(ids)
@@ -1480,6 +1513,8 @@ def entry_id(c: dict) -> str:
     servers = (d.get("body") or {}).get("servers") if isinstance(d.get("body"), dict) else None
     if isinstance(servers, list) and servers and isinstance(servers[0], dict) and servers[0].get("id"):
         return str(servers[0]["id"])
+    if d.get("check") == "kms":
+        return str(d["body"].get("key_id") or c.get("name") or "")
     return str(d.get("path") or "").rstrip("/").rsplit("/", 1)[-1] or str(c.get("name") or "")
 
 
@@ -2038,6 +2073,14 @@ def _gone(svc, signer, run_id: str, d: dict) -> bool:
     (the platform still shows a deleted server for a while, tcp-s2z5 2026-11-25); False for any other answer or
     none."""
     read = d.get("read") if isinstance(d.get("read"), dict) else None
+    if d.get("check") == "kms":
+        # describe-key is a POST with the key in its body; a key in pending deletion counts as gone
+        try:
+            status, _headers, raw, _path = _send(svc, signer, run_id, "POST", d["service"], read["path"], {},
+                                                 {"key_id": d["body"]["key_id"]}, {}, None, None, None)
+        except (LabAdminError, KeyError, TypeError):
+            return False
+        return status == 404 or (status == 200 and _kms_gone(raw))
     try:
         status, _headers, raw, _path = _send(svc, signer, run_id, "HEAD" if d["service"] == "obs" else "GET",
                                              d["service"], read["path"] if read else _read_path(d),
@@ -2182,6 +2225,98 @@ def _still_there(c: dict) -> str:
     return "still there after delete: %s" % entry_id(c)
 
 
+CCE_LABELS = ("cce clusters", "cce nodes", "cce nodepools")
+_POOL_KEY = "kubernetes.io/node-pool.id"
+
+
+def _cce_targets(run: dict) -> list[tuple[str, str, str, str]]:
+    """(project id, cluster id, kind, uid) of each live CCE cluster, node or node pool record of the run."""
+    out = []
+    for c in run.get("created", []):
+        if c.get("label") not in CCE_LABELS or c.get("state") not in ("live", "failed"):
+            continue
+        segs = _segs((c.get("delete") or {}).get("path"))
+        if len(segs) >= 6 and segs[:2] == ["api", "v3"] and segs[2] == "projects" and segs[4] == "clusters":
+            kind = "cluster" if len(segs) == 6 else segs[6] if len(segs) == 8 else ""
+            if kind in ("cluster", "nodes", "nodepools"):
+                out.append((segs[3], segs[5], kind, segs[-1]))
+    return out
+
+
+def node_addresses(nodes_answer, kind: str, uid: str) -> set[str]:
+    """The public IPs of the nodes a record covers: every node of a cluster of the run, the node of a node record,
+    the nodes of a node pool (the annotation kubernetes.io/node-pool.id)."""
+    items = nodes_answer.get("items") if isinstance(nodes_answer, dict) else None
+    out = set()
+    for n in items if isinstance(items, list) else []:
+        meta = n.get("metadata") if isinstance(n, dict) and isinstance(n.get("metadata"), dict) else {}
+        status = n.get("status") if isinstance(n.get("status"), dict) else {}
+        notes = meta.get("annotations") if isinstance(meta.get("annotations"), dict) else {}
+        if kind == "nodes" and meta.get("uid") != uid or kind == "nodepools" and notes.get(_POOL_KEY) != uid:
+            continue
+        ip = status.get("publicIP")
+        if isinstance(ip, str) and re.match(r"^[0-9.]{7,15}$", ip):
+            out.add(ip)
+    return out
+
+
+def node_eip_records(eips_answer, addresses: set[str], project_id: str, region: str) -> list[dict]:
+    """A record for each EIP of the answer (GET /v1/{project_id}/publicips) whose address is one of `addresses`."""
+    rows = eips_answer.get("publicips") if isinstance(eips_answer, dict) else None
+    out = []
+    for e in rows if isinstance(rows, list) else []:
+        rid = _plain(e.get("id")) if isinstance(e, dict) else None
+        if rid and e.get("public_ip_address") in addresses:
+            out.append({"state": "live", "label": "vpc publicips", "name": rid, "cce_node_eip": True,
+                        "delete": {"method": "DELETE", "service": "vpc", "region": region,
+                                   "path": "/v1/%s/publicips/%s" % (project_id, rid)}})
+    return out
+
+
+def _node_eips(svc, run: dict, alias: str, login: dict) -> None:
+    """CCE makes the elastic IP of a node by itself, so the run never sees its create (the gap of 2026-12-05). Before
+    the deletes, the end reads the nodes of each CCE cluster, node or node pool of the run and the EIPs of the
+    project, and records the EIPs bound to those nodes: the end deletes them and proves them gone like any create.
+    Not on a customer tenant: there the end deletes only what a create of the run named."""
+    if _is_customer(svc, alias):
+        return
+    targets = _cce_targets(run)
+    if not targets:
+        return
+    region = _regions(svc, alias)[0]
+    for c in run.get("created", []):
+        if c.get("label") in CCE_LABELS:
+            region = (c.get("delete") or {}).get("region") or region
+            break
+    signer = auth(svc, alias, login, region)
+    by_project: dict[str, set[str]] = {}
+    for pid, cid, kind, uid in targets:
+        try:
+            status, _h, raw, _e = _send(svc, signer, run["id"], "GET", "cce",
+                                        "/api/v3/projects/%s/clusters/%s/nodes" % (pid, cid), {}, None, {}, None,
+                                        None, None)
+        except LabAdminError:
+            continue
+        if status == 200:
+            by_project.setdefault(pid, set()).update(node_addresses(_parse("cce", status, raw)[0], kind, uid))
+    known = {(c.get("delete") or {}).get("path") for c in run.get("created", [])}
+    made = []
+    for pid, addresses in by_project.items():
+        if not addresses:
+            continue
+        try:
+            status, _h, raw, _e = _send(svc, signer, run["id"], "GET", "vpc", "/v1/%s/publicips" % pid, {}, None, {},
+                                        None, None, None)
+        except LabAdminError:
+            continue
+        if status == 200:
+            made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region)
+                     if m["delete"]["path"] not in known]
+    for k, entry in enumerate(made, start=1):
+        entry.update(n=len(run.get("created", [])) + k, at=_now())
+    run.setdefault("created", []).extend(made)
+
+
 def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> dict:
     """The deletes of what is left, newest first, in passes while some fail and the time allows. The lab obs jobs of
     the run stop first; each pass aborts the open multipart uploads of the run's buckets before the deletes
@@ -2192,6 +2327,7 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
     calls = []
     labobs.end_jobs(svc, run)
     _prove_removed(svc, run, alias, login)
+    _node_eips(svc, run, alias, login)
     for n in range(END_PASSES):
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)

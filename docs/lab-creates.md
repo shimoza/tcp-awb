@@ -32,6 +32,15 @@ on 2026-12-02.
   (`removed_in` "status read"). A read that answers proves nothing and leaves the record live.
 - A Kubernetes object sent through the CCE endpoint with the header `X-Cluster-ID` is recorded by its name and deleted
   with the same header. The delete of its cluster by the session takes it off the record.
+- CCE makes the elastic IP of a node itself, so the run never sees its create. Before its deletes the end reads the
+  nodes of each CCE cluster, node or node pool of the run (`GET /api/v3/projects/{project_id}/clusters/{id}/nodes`,
+  `status.publicIP`; a node pool by the annotation `kubernetes.io/node-pool.id`) and the EIPs of the project
+  (`GET /v1/{project_id}/publicips`), records each EIP bound to one of those nodes as `vpc publicips` and deletes it
+  like any create (not on a customer tenant). An EIP still bound refuses its delete until its node is gone, so the
+  first end may list it as failed and a second end takes it, as it does for the cluster.
+- A KMS key is never deleted at once: the end schedules its deletion (`pending_days` 7, the shortest) and reads it
+  with `describe-key`; a key in pending deletion (`key_state` 4) counts as gone. A schedule the session sends itself
+  takes a key off the record only when its body names that key.
 - A route added with `PUT /v1/{project_id}/routetables/{id}` to a table that is there is recorded as `vpc routes`; the
   end sends the same destinations as `del`. On a customer tenant a `PUT` outside OBS makes no record, as before.
 - A create whose id the code cannot find (a 201 without a known id key, a job or an order of a collection no rule
@@ -89,6 +98,7 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | DNS record set | `POST dns /v2/zones/{id}/recordsets` | `id` | yes | `DELETE /v2/zones/{id}/recordsets/{id}`; before its zone |
 | DCS (v2) | `POST dcs /v2/{project_id}/instances` | `instances[].instance_id` | yes | `DELETE /v2/{project_id}/instances/{id}`; before its subnet |
 | DCS (v1.0) | `POST dcs /v1.0/{project_id}/instances` | `instance_id` | yes | `DELETE /v1.0/{project_id}/instances/{id}`; before its subnet |
+| KMS key | `POST kms /v1.0/{project_id}/kms/create-key` | `key_info.key_id` | yes | `POST /v1.0/{project_id}/kms/schedule-key-deletion`; pending deletion of 7 days, which counts as gone; read back by describe-key |
 | MRS cluster | `POST mrs /v2/{project_id}/clusters` | `cluster_id` | yes | `DELETE /v1.1/{project_id}/clusters/{id}`; after its jobs |
 | MRS cluster (v1.1) | `POST mrs /v1.1/{project_id}/run-job-flow` | `cluster_id` | yes | `DELETE /v1.1/{project_id}/clusters/{id}`; after its jobs |
 | DDS | `POST dds /v3/{project_id}/instances` | `id` | yes | `DELETE /v3/{project_id}/instances/{id}`; before its subnet |
