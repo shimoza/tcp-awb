@@ -246,11 +246,34 @@ def _announce(before, d: dict, now: float) -> None:
         pass
 
 
+INPUTS = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "request.json")
+"""The readings a decision is made of: one written after the decision makes it old."""
+
+
 def current(now: float | None = None) -> dict:
-    """The decision written last while it is fresh, else a new one (not written)."""
+    """The decision written last while it is fresh and no reading or rule is newer than it, else a new one (not
+    written). A sync, credit set, observe or share accept after the last tick counts at once: `awb budget show` after
+    a sync said "no billing reading" for up to two hours on 2026-12-05 because the decision of the tick before it was
+    still within its `until`."""
     now = time.time() if now is None else now
     d = _read_json(state_dir() / "decision.json")
-    return d if core.fresh(d, now) else decide(False, now)
+    if core.fresh(d, now) and not _newer_inputs(d):
+        return d
+    return decide(False, now)
+
+
+def _newer_inputs(d: dict) -> bool:
+    try:
+        made = core.parse_time(d["at"])
+    except (core.BudgetError, KeyError, TypeError):
+        return True
+    for path in [state_dir() / n for n in INPUTS] + [rules_path()]:
+        try:
+            if path.stat().st_mtime > made:
+                return True
+        except OSError:
+            continue
+    return False
 
 
 # --------------------------------------------------------------------------- readings
@@ -388,8 +411,11 @@ def sync(now: float | None = None, client=None, runs: Path | None = None) -> lis
                 theirs["confirmed_at"] == mine["confirmed_at"]
             lines.append("shares.json: " + ("the same as " + base if same else
                                             "differs from this host, not taken; " + base))
-            if theirs["core_sha256"] and theirs["core_sha256"] != core_sha256():
-                lines.append("shares.json: names another budget_core.py than this host runs")
+            # the policy version, never the file hash: a hash changed with every edit of the file, so shares
+            # accepted before a deploy read as another core ever after (live 2026-12-05)
+            if theirs["core_version"] is not None and theirs["core_version"] != core.CORE_VERSION:
+                lines.append("shares.json: confirmed under budget policy version %d, this host runs version %d"
+                             % (theirs["core_version"], core.CORE_VERSION))
         except core.BudgetError as err:
             lines.append("shares.json: refused (%s); %s" % (err, base))
     obj = _get(client, prefix + "home.json")
@@ -465,7 +491,8 @@ def share_accept(awb: float, home: float, word: str, now: float | None = None, c
     now = time.time() if now is None else now
     rules = load_rules()
     obj = core.shares_object({"version": 1, "by": "owner", "confirmed_at": core.iso(now),
-                              "shares": {"awb": float(awb), "home": float(home)}, "core_sha256": core_sha256()})
+                              "shares": {"awb": float(awb), "home": float(home)}, "core_sha256": core_sha256(),
+                              "core_version": core.CORE_VERSION})
     client = client or _client(rules)
     _put(client, rules["bucket_prefix"] + "shares.json", obj)
     _write_json(state_dir() / OWNER_SHARES, obj)

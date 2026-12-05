@@ -412,3 +412,33 @@ def test_p3_4_root_ignores_the_path_variables(host, monkeypatch, tmp_path):
     monkeypatch.setattr(os, "geteuid", lambda: 0)
     assert budget.rules_path() == Path(budget.RULES_FILE) == host["rules"]
     assert budget.state_dir() != tmp_path / "elsewhere"
+
+
+# --------------------------------------------------------------------------- live on 88cf3ba, 2026-12-05
+
+def test_show_after_a_sync_counts_the_new_billing_and_home_readings_at_once(host):
+    # the tick of the minute before wrote a decision without a billing reading or a home side, valid for two hours
+    before = budget.decide(True, NOW, host["runs"])
+    assert before["credit"]["mode"] == "unknown" and "the home harness has not reported its spend" in before["warnings"]
+    home = {"version": 1, "side": "home", "at": "2026-12-05T11:00:00Z",
+            "spent": [{"day": "2026-12-%02d" % d, "usd": 0.5} for d in range(1, 6)], "request": None}
+    lines = budget.sync(NOW + 60, Bucket({"budget/billing.json": BILLING, "budget/home.json": home}), host["runs"])
+    assert "home.json: 5 days, written 2026-12-05T11:00:00Z" in lines
+    d = budget.current(NOW + 120)
+    assert d["credit"]["mode"] != "unknown" and d["credit"]["why"] != "no billing reading"
+    assert not [w for w in d["warnings"] if "home harness" in w or "billing" in w]
+    assert budget.view(NOW + 120)["credit"]["source"] == "home billing reading"
+
+
+def test_shares_name_the_policy_version_and_an_edit_of_the_core_file_alone_changes_nothing(host):
+    mine = budget.share_accept(200, 26, "D1 - D5 - da", NOW, Bucket({}))
+    assert mine["core_version"] == core.CORE_VERSION
+    # the same shares, accepted before a deploy that changed a line of budget_core.py: another file hash
+    copy = dict(mine, core_sha256="0" * 64)
+    lines = budget.sync(NOW + 60, Bucket({"budget/shares.json": copy}), host["runs"])
+    assert lines[0].startswith("shares.json: the same as the owner's shares awb 200.00")
+    assert not [x for x in lines if "budget_core" in x or "policy version" in x]
+    lines = budget.sync(NOW + 60, Bucket({"budget/shares.json": dict(copy, core_version=core.CORE_VERSION + 1)}),
+                        host["runs"])
+    assert "shares.json: confirmed under budget policy version %d, this host runs version %d" % (
+        core.CORE_VERSION + 1, core.CORE_VERSION) in lines

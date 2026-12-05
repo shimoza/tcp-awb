@@ -33,6 +33,9 @@ import sys
 from pathlib import Path
 
 VERSION = 1
+CORE_VERSION = 1
+"""The version of the budget policy in this file. Raise it when a change alters what a decision is made of or how;
+shares.json names the version they were confirmed under (never the file hash, which every edit changed)."""
 DAY = 86400
 WEEK = 7 * DAY
 SUB_STALE = 12 * 3600
@@ -277,8 +280,11 @@ def shares_object(obj, now: float | None = None) -> dict:
     core = obj.get("core_sha256", "")
     if not (isinstance(core, str) and re.fullmatch(r"(?:[0-9a-f]{64})?", core)):
         raise BudgetError("core_sha256 has the wrong shape")
+    version = obj.get("core_version")
+    if version is not None and (type(version) is not int or not 1 <= version <= 100000):
+        raise BudgetError("core_version has the wrong shape")
     return {"version": VERSION, "by": "owner", "confirmed_at": iso(past_time(obj.get("confirmed_at"), now)),
-            "shares": {s: _num(shares[s], 0, 100000) for s in SIDES}, "core_sha256": core}
+            "shares": {s: _num(shares[s], 0, 100000) for s in SIDES}, "core_sha256": core, "core_version": version}
 
 
 def side_object(obj, side: str | None = None, now: float | None = None) -> dict:
