@@ -36945,8 +36945,22 @@
    "name": "the quote is a code block the style check leaves alone (awb docs report, Q-0033)",
    "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_quote_is_a_code_block_the_style_check_leaves_alone",
    "status": "passing"
+  },
+  {
+   "id": "DW-001",
+   "phase": "T",
+   "name": "deploy walk: the walk leaves out the worktrees of the root and keeps the rest",
+   "run": ".venv/bin/pytest tests/test_deploy_walk.py::test_the_walk_leaves_out_the_worktrees_of_the_root_and_keeps_the_rest",
+   "status": "passing"
+  },
+  {
+   "id": "DW-002",
+   "phase": "T",
+   "name": "deploy walk: the walk holds what the old walk held where there are no worktrees",
+   "run": ".venv/bin/pytest tests/test_deploy_walk.py::test_the_walk_holds_what_the_old_walk_held_where_there_are_no_worktrees",
+   "status": "passing"
   }
  ],
- "total_tests": 5278,
+ "total_tests": 5280,
  "checked": "2026-11-22"
 }

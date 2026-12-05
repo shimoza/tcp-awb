@@ -388,10 +388,25 @@ def short(commit: str | None) -> str:
 class DirTree:
     """The files of a folder (a release, a copy of the repository in a test)."""
 
+    SKIP_DIRS = ("__pycache__", ".git")
+    """Names the walk never enters or lists, at any depth (`.git` is a file in a worktree)."""
+    SKIP_AT_ROOT = (".claude/worktrees",)
+    """Folders of the root the walk never enters: the working copies of side sessions inside a working copy, each a
+    whole repository again (about 100 of them with 87 000 files made a test of the deploy time out on 2026-12-05).
+    A release and an export hold no such folder, so what a release tree holds does not change."""
+
     def __init__(self, root: Path):
         self.root = Path(root)
-        self._files = sorted(p.relative_to(self.root).as_posix() for p in self.root.rglob("*")
-                             if p.is_file() and "__pycache__" not in p.parts and ".git" not in p.parts)
+        if any(part in self.SKIP_DIRS for part in self.root.parts):
+            self._files = []            # as before: a root inside such a folder holds nothing
+            return
+        files = []
+        for here, dirs, names in os.walk(self.root):
+            rel = Path(here).relative_to(self.root)
+            dirs[:] = [d for d in dirs if d not in self.SKIP_DIRS
+                       and (rel / d).as_posix() not in self.SKIP_AT_ROOT]
+            files += [(rel / n).as_posix() for n in names if n not in self.SKIP_DIRS and (Path(here) / n).is_file()]
+        self._files = sorted(files)
 
     def files(self) -> list[str]:
         return list(self._files)
