@@ -205,3 +205,25 @@ def test_the_rules_file_holds_the_bsi_only():
     assert hosts == ("bsi.bund.de",) and len(texts) >= 6
     text = kb.BSI_FILE.read_text(encoding="utf-8")
     assert "2026-12-05" in text and "\nhost rfc-editor.org" not in text and "\nhost nist.gov" not in text
+
+
+def test_amend_with_a_new_source_takes_the_bsi_out_of_a_fact_in_one_step(home, capsys):
+    """A fact from before the rule whose statement and source both name the BSI: amend keeps the old source and
+    recheck the old statement, so neither could take it out alone. amend --source replaces both in one step,
+    keeps the id and the grade and still refuses a new source that is a BSI page or names it."""
+    e = planted(S_ELB, statement="The platform is in the audit phase of its IT-Grundschutz procedure",
+                source="the BSI list of ongoing procedures and " + RFC_PAGE)
+    clean = "The platform is in the audit phase of a national security certification"
+    with pytest.raises(kb.Refused) as ref:
+        kb.amend(e.id, clean, today=TODAY)
+    assert "the source names the BSI" in " ".join(ref.value.reasons)
+    with pytest.raises(kb.Refused) as ref:
+        kb.amend(e.id, clean, source=BSI_PAGE, today=TODAY)
+    assert "the source is a BSI page (bsi.bund.de)" in " ".join(ref.value.reasons)
+    with pytest.raises(kb.Refused) as ref:
+        kb.amend(e.id, clean, source="the Grundschutz list, " + RFC_PAGE, today=TODAY)
+    assert "the source names the BSI" in " ".join(ref.value.reasons)
+    assert cli.main(["kb", "amend", e.id, "--source", RFC_PAGE, clean]) == 0
+    got = kb.get(e.id)
+    assert (got.statement, got.source, got.grade, got.checked) == (clean, RFC_PAGE, e.grade, e.checked)
+    assert kb.bsi_problems(got.statement, got.source, got.tried) == []
