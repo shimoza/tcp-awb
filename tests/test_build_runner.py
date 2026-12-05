@@ -1825,6 +1825,52 @@ def test_the_check_goes_through_the_runner_lock_and_the_runner_takes_it_between_
     assert build.latest("C-001", world.runs).state == "passed"
 
 
+def test_a_runner_that_polls_while_the_check_still_fetches_its_commit_leaves_the_check_alone(world, capsys):
+    """C-492 and C-502: the check was queued before its commit was in quarantine, the runner's poll fell into the
+    fetch and ended it `red: no commit`. The poll is made certain here: it runs right before the fetch does."""
+    outside_branch(world)
+    held = buildrun.acquire_lock(world.runs)
+    real, during = world.host.git_run, []
+
+    def fetch_with_a_poll(cmd, **kw):
+        if "fetch" in cmd and not during:
+            during.append(build.latest("C-001", world.runs).state)
+            world.runner().poll_once()
+            during.append(build.latest("C-001", world.runs).state)
+        return real(cmd, **kw)
+
+    def runner_polls(seconds):
+        if seconds != buildrun.CHECK_WAIT:
+            time.sleep(seconds)
+            return
+        world.runner().poll_once()
+
+    world.host.git_run = fetch_with_a_poll
+    world.host.sleep = runner_polls
+    try:
+        rc, out, run = check(world, "pr-1", capsys)
+    finally:
+        os.close(held)
+    assert during == ["queued", "queued"]
+    assert rc == 0 and run.state == "passed", out
+    assert not os.path.lexists(run.folder / build.CHECK_FETCHING)
+
+
+def test_a_check_whose_command_died_in_the_fetch_is_taken_by_the_runner_and_ends(world):
+    run = build.new_check(world.runs, fetching=True)
+    (run.folder / "head").write_text("0" * 40 + "\n", encoding="utf-8")
+    assert build.check_fetching(run)
+    world.runner().poll_once()
+    assert build.latest(run.id, world.runs).state == "queued"
+    old = time.time() - build.CHECK_FETCH_MAX - 1
+    os.utime(run.folder / build.CHECK_FETCHING, (old, old))
+    assert not build.check_fetching(run)
+    world.runner().poll_once()
+    assert build.latest(run.id, world.runs).state == "red: no commit"
+    plain = build.new_check(world.runs)
+    assert not build.check_fetching(plain) and not os.path.lexists(plain.folder / build.CHECK_FETCHING)
+
+
 def test_awb_build_check_reaches_the_runner_and_the_unit_helper_takes_a_check_id(monkeypatch, tmp_path):
     monkeypatch.setattr(buildrun, "check_main", lambda ref: 7 if ref == "pr-1" else 0)
     assert build.main(["check", "pr-1"]) == 7

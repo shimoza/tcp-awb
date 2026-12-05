@@ -426,6 +426,13 @@ CHECK_REF = "ref"
 branch replaces a queued check of an older head (`stopped: replaced by C-MMM`). A REF that is a commit hash or HEAD is
 not recorded, it names no branch."""
 CHECK_REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
+CHECK_FETCHING = "fetching"
+"""The file of a check's run folder while `awb build check` still fetches the commit into the quarantine of main.git.
+The check is queued from its first moment, so the runner would take it before the commit is there and end it
+`red: no commit` (C-492, C-502): the runner leaves a queued check with this file alone."""
+CHECK_FETCH_MAX = 900.0
+"""Seconds after which the file counts no more: its command died in the fetch, the runner takes the check and ends
+it."""
 CHECK_UNIT = "awb-task-%s-suite"
 """The suite unit of a check (awb/build_checks.py run_suite): `awb build stop C-NNN` stops it while the check runs."""
 WAIT_POLL = 5.0
@@ -537,8 +544,10 @@ def check_ids(runs: Path | None = None) -> list[str]:
     return sorted((n for n in names if CHECK_ID_RE.fullmatch(n)), key=lambda n: int(n[2:]))
 
 
-def new_check(runs: Path | None = None, now: datetime | None = None) -> Run:
-    """The folder of a new check of a branch, `runs/C-<n>/1/` (mkdir, never an existing one), queued."""
+def new_check(runs: Path | None = None, now: datetime | None = None, fetching: bool = False) -> Run:
+    """The folder of a new check of a branch, `runs/C-<n>/1/` (mkdir, never an existing one), queued. With `fetching`
+    it holds the file CHECK_FETCHING before it is queued: the caller removes the file once the commit is in
+    quarantine."""
     runs = Path(runs or runs_dir())
     _mkdir(runs)
     ids = check_ids(runs)
@@ -554,8 +563,25 @@ def new_check(runs: Path | None = None, now: datetime | None = None) -> Run:
             n += 1
     folder = runs / cid / "1"
     os.mkdir(folder, 0o700)
+    if fetching:
+        _write_atomic(folder / CHECK_FETCHING, b"yes\n")
     write_state(folder, "queued", now)
     return Run(cid, 1, folder, "queued", now)
+
+
+def check_fetching(run: Run) -> bool:
+    """Whether the command of this check still fetches its commit (the file CHECK_FETCHING, younger than
+    CHECK_FETCH_MAX)."""
+    try:
+        st = os.lstat(run.folder / CHECK_FETCHING)
+    except OSError:
+        return False
+    return time.time() - st.st_mtime < CHECK_FETCH_MAX
+
+
+def check_fetched(run: Run) -> None:
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(run.folder / CHECK_FETCHING)
 
 
 def new_run(tid: str, runs: Path | None = None, state: str = "queued", now: datetime | None = None) -> Run:

@@ -36959,8 +36959,22 @@
    "name": "deploy walk: the walk holds what the old walk held where there are no worktrees",
    "run": ".venv/bin/pytest tests/test_deploy_walk.py::test_the_walk_holds_what_the_old_walk_held_where_there_are_no_worktrees",
    "status": "passing"
+  },
+  {
+   "id": "CF-001",
+   "phase": "T",
+   "name": "check fetch: a runner that polls while the check still fetches its commit leaves the check alone",
+   "run": ".venv/bin/pytest tests/test_build_runner.py::test_a_runner_that_polls_while_the_check_still_fetches_its_commit_leaves_the_check_alone",
+   "status": "passing"
+  },
+  {
+   "id": "CF-002",
+   "phase": "T",
+   "name": "check fetch: a check whose command died in the fetch is taken by the runner and ends",
+   "run": ".venv/bin/pytest tests/test_build_runner.py::test_a_check_whose_command_died_in_the_fetch_is_taken_by_the_runner_and_ends",
+   "status": "passing"
   }
  ],
- "total_tests": 5280,
+ "total_tests": 5282,
  "checked": "2026-11-22"
 }

@@ -117,7 +117,8 @@ until the runner starts again and reports the task itself. The unit has `MemoryM
 
 A branch from outside, a pull request of a cloud session, is never tested in your shell: its tests and its
 `conftest.py` would run as you with the vault readable. Fetch it into your working copy and run `awb build check
-REF` there. The runner takes the commit into the quarantine of `main.git` and runs on it what it runs for a task:
+REF` there. The runner takes the commit into the quarantine of `main.git` (until it is there the run folder holds the file `fetching` and the
+runner leaves the queued check alone) and runs on it what it runs for a task:
 the gate (a co-author line that names an assistant, a text over 8 MiB; no content check), the whole suite and the
 hollow-test check,
 as `awb-build` in the task's suite unit. When `main` moved past the branch's merge base, its changes go onto the

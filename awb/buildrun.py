@@ -336,7 +336,7 @@ class Runner:
                 return self._guarded(tid, lambda: self.rejudge(self._ctx(r, by_id.get(tid)), widened=True))
         for cid in build.check_ids(h.runs):
             r = build.latest(cid, h.runs)
-            if r is not None and r.state == "queued":
+            if r is not None and r.state == "queued" and not build.check_fetching(r):
                 return self._guarded(cid, lambda: self.check_branch(r))
         pick = self.pick(tasks)
         if pick is None:
@@ -1424,7 +1424,7 @@ def check_main(ref: str, host: Host | None = None, allow_protected: bool = False
         return 2
     try:
         ensure_main(h)
-        run = build.new_check(h.runs, now=h.now())
+        run = build.new_check(h.runs, now=h.now(), fetching=True)
     except (GitFailed, OSError, ValueError) as err:
         print("awb build: the check cannot start (%s)" % type(err).__name__, file=sys.stderr)
         return 2
@@ -1435,12 +1435,14 @@ def check_main(ref: str, host: Host | None = None, allow_protected: bool = False
     if allow_protected:
         _write(run.folder / ALLOW_PROTECTED, "yes\n")
     runner = Runner(h)
-    if not fetch_ref(h, runner._check_ctx(run), commit):
+    fetched = fetch_ref(h, runner._check_ctx(run), commit)
+    if not fetched:
         ctx = runner._check_ctx(run)
         _fail(ctx, 4, "red: no commit")
         runner._checks_log(ctx)
         runner.finish(ctx, "red: no commit")
-    elif branch:
+    build.check_fetched(run)        # from here the runner may take it: the commit is in quarantine or the check ended
+    if fetched and branch:
         for old in build.replace_older_checks(run, branch, commit, h.runs):
             print("check %s of an older head of %s: stopped: replaced by %s" % (old, branch, run.id))
     told = False
