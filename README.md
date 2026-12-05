@@ -77,7 +77,7 @@ flowchart LR
   suite runs on its commit and only a green commit reaches `main`.
 - **Public dataset.** The checked facts leave every week as the open dataset
   [TCP Facts](https://github.com/shimoza/tcp-facts) (CC BY 4.0). It is first of all the TCP Facts MCP server (one
-  click in Claude Desktop, one line with `uvx` in Claude Code and any other MCP client, read-only, no key; six tools,
+  click in Claude Desktop, one line with `uvx` in Claude Code and any other MCP client, read-only, no key; ten tools,
   four prompts, the topics as resources, a changelog of the facts and other names such as S3 for OBS) and also
   a Markdown file for any assistant and JSON lines.
 

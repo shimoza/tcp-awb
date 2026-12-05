@@ -134,7 +134,7 @@ Every build carries `tcp_facts_mcp.py`, in the zip, in the `.mcpb` and in the ro
 `awb/tcp/tcp_facts_mcp.py`. It is a read-only MCP server over the files beside it: one Python file, standard library
 only, Python 3.10 or newer, JSON-RPC 2.0 over stdio. It speaks the Model Context Protocol revision 2026-07-28
 (`server/discover`, the version in the `_meta` of each request, no handshake) and the handshake revisions 2025-11-25
-to 2024-11-05. Its tools carry a title and read-only annotations. It has six tools (server 1.4):
+to 2024-11-05. Its tools carry a title and read-only annotations. It has ten tools (server 1.5):
 
 - `tcp_facts_search`: the facts ranked by word overlap, filtered by tag, grade or a minimum validation level
   (`min_level`, V0 to V4), at most 20, each with its id, level, grade, check date, source, expiry and a ready
@@ -148,16 +148,31 @@ to 2024-11-05. Its tools carry a title and read-only annotations. It has six too
 - `tcp_facts_changes`: the facts added, amended and retired in the releases after a date (`since`), from
   `CHANGES.jsonl`, the newest first, at most 50 with the counts of all, filtered by `change` or `tag`; an amended
   and a retired fact carry the old statement, and a date before the changelog began is said, never guessed
+- `tcp_flavor_find`: the flavors of `flavors.jsonl` by name (a `*` at the end is a prefix), family, region,
+  availability zone, vCPU, RAM in GiB (each exact or as a range), GPU (yes, no or a model text), at most 20 with the
+  count of all. A row from the price list shows that the flavor is priced in the region, not that it can be ordered
+- `tcp_flavor_compare`: two flavors side by side, with an optional region, and the fields in which they differ
+- `tcp_availability`: is a service offered in a region, from `availability.jsonl`: yes or no only from a row with
+  its source, check date and facts, otherwise `unknown`. A name of AWS or Azure or a German term is led to the TCP
+  service through `aliases.json` and the answer says so
+- `tcp_service_map`: the TCP service for an AWS or Azure service, from `mapping.jsonl`, with the fit (same, close,
+  partly, none), the note, the gap, `lowered_from` when the build lowered the fit and `facts_waiting`, the cited
+  facts that wait for a recheck (V0). A mapping is a judgement, not a promise
 - `tcp_price_find`: price rows of `eu-de` or `eu-nl` from the public price API, only with `--live` and a service
   short name, no credentials needed; every row carries its fetch time and the address of the price API
 - `tcp_calculate`: exact decimal arithmetic with hours as the unit (a month is 720 h, as the price calculator counts it)
+
+The four table tools answer from the rows only. Every row comes with its facts as citation lines, its source and
+its check date, and every answer with its note. No row is `unknown`, never a guess, and a build without a table
+answers that it carries none. No price is in any table.
 
 It has four prompts (`prompts/list`, `prompts/get`), which a client shows as commands: `check_requirements` (a
 requirement list, one verdict per requirement with the facts that back it), `is_offered` (a service or a function),
 `size_and_price` (a setup sized from the facts, priced live and summed with `tcp_calculate`) and `what_changed` (the
 changes since a date). A prompt is a text that tells the assistant which tools to call and how to answer; an
 argument is put into it as typed and the server runs no model. Its resources (`resources/list`, `resources/read`)
-are `services.md`, every `topics/<topic>.md`, `STATS.json` and `CHANGES.jsonl` under `tcp-facts://dataset/<file>`:
+are `services.md`, every `topics/<topic>.md`, `STATS.json`, `CHANGES.jsonl` and the three tables (`flavors.jsonl`,
+`availability.jsonl`, `mapping.jsonl`) under `tcp-facts://dataset/<file>`:
 only an address of the list is read, so no path of the client is opened.
 
 Other names (item 10): `aliases.json` of the build holds names of AWS and Azure services, German terms and common
@@ -193,7 +208,7 @@ dataset put --github` uploads it as a release asset next to the zip, with a copy
 name `tcp-facts.mcpb` (written into the folder by the build; the put refuses a copy that differs). So
 https://github.com/shimoza/tcp-facts/releases/latest/download/tcp-facts.mcpb is always the newest bundle: the public
 README names that link right under its disclaimer and again in its "MCP clients" part, and so does `HOW-TO.pdf`.
-Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its six tools; press
+Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its ten tools; press
 Install. It needs Python 3.10 or newer on the machine. The manifest has two settings of the user (`user_config`),
 "Live prices" and "Check for a newer dataset", both booleans and off by default; they reach the server as
 `TCP_FACTS_LIVE` and `TCP_FACTS_CHECK_UPDATE` (`env` of `mcp_config`, also in the Windows override). A new build is a new file: install it over the old one. The
@@ -248,11 +263,15 @@ and the same word anywhere else still withholds the entry. The intake and the ex
 A dataset ages. Facts about availability expire after 30 days, API facts after 180. Use the `checked` and `expires`
 fields. Take a fresh export rather than an old one.
 
-## Tables beside the facts (data layer)
+## Tables beside the facts
 
 Statements cannot be compared, a table can. Two modules build three tables from the same inputs as the dataset
-build (the public facts, the price snapshots and the service description check). They are not yet called by
-`awb dataset build` and not yet served by the MCP server.
+build (the public facts, the price snapshots and the service description check). Since server 1.5 `awb dataset
+build` writes them into every build (the folder, the zip, the `.mcpb`, the package, `MANIFEST.json`, `SHA256SUMS`
+and the public repository), prints their counts and what was left out and why, and puts `flavors_rows`,
+`availability_rows` and `mapping_rows` into `STATS.json`, each with the jq command that counts it again. A table
+that cannot be built (a row without a source, a hand-kept line that does not read) refuses the whole build. `awb
+dataset put --github` refuses a folder built before 1.5, because it has no tables: build again first.
 
 - `awb/tcp/factsflavors.py` makes `flavors.jsonl` (flavor, family, vCPU, RAM, GPU, region, zone states, check date,
   source, fact ids) and `availability.jsonl` (service, region, offered yes or no, check date, source, fact ids). A
@@ -263,4 +282,8 @@ build (the public facts, the price snapshots and the service description check).
   with the TCP service or none, a fit (same, close, partly, none), a note, the gap and the fact ids. The build
   lowers a fit whose proof is missing to partly and drops a row whose facts left the dataset.
 - The functions `flavor_find`, `flavor_compare`, `availability` and `service_map` answer from the rows only: no
-  row is "unknown", never a guess.
+  row is "unknown", never a guess. Each module marks them as its query part. The server is one file without an
+  import of the Workbench, so it carries a copy of both parts word for word, and a test compares the copies with
+  the modules.
+- Zone states need a captured flavor list under `flavors/tcp/<region>/<date>.json` of the shared folder. No capture
+  job exists yet, so the rows carry no zone states today.

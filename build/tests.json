@@ -14087,14 +14087,14 @@
   {
    "id": "b037-wl-3",
    "phase": "b037-wl",
-   "name": "WL, F5: a command, a job, a VM name and the path of a put or a get with a registered invented name are refused by the exit check, nothing opened, the refusal logged with the class and without the name (replaces test_wl_a_command_with_a_registered_name_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "WL, F5: a command, a job, a VM name and the path of a put or a get with a registered invented name are refused by the exit check, nothing opened, the refusal logged with the class and without the name (replaces test_wl_a_command_with_a_registered_name_is_refused) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_command_a_vm_name_and_a_path_with_a_registered_name_are_refused",
    "status": "passing"
   },
   {
    "id": "b037-wl-4",
    "phase": "b037-wl",
-   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_run_text_with_a_secret_is_refused",
    "status": "passing"
   },
@@ -14178,7 +14178,7 @@
   {
    "id": "b037-wl-16",
    "phase": "b037-wl",
-   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_put_of_a_text_file_with_a_registered_name_is_refused_before_the_transport_opens",
    "status": "passing"
   },
@@ -31734,7 +31734,7 @@
   {
    "id": "F5-exit-get-1128",
    "phase": "F5",
-   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_get_of_a_file_with_a_registered_name_and_a_key_passes",
    "status": "passing"
   },
@@ -36819,8 +36819,127 @@
    "name": "the pages and the contract show the drafts (awb docs report, Q-0033)",
    "run": ".venv/bin/pytest tests/test_docs_report.py::test_the_pages_and_the_contract_show_the_drafts",
    "status": "passing"
+  },
+  {
+   "id": "FM15-1",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: the server is version 1 5 with ten tools and the build names them",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_the_server_is_version_1_5_with_ten_tools_and_the_build_names_them",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-2",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: the query parts of the server are the ones of the build",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_the_query_parts_of_the_server_are_the_ones_of_the_build",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-3",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: a build writes the three tables with their counts",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_a_build_writes_the_three_tables_with_their_counts",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-4",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: a build takes the newest captured flavor list for the zone states",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_a_build_takes_the_newest_captured_flavor_list_for_the_zone_states",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-5",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: a table that fails its check refuses the build and leaves no folder",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_a_table_that_fails_its_check_refuses_the_build_and_leaves_no_folder",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-6",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: a put refuses a folder that lacks a table",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_a_put_refuses_a_folder_that_lacks_a_table",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-7",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: the build lowers a fit and drops a row without a fact",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_the_build_lowers_a_fit_and_drops_a_row_without_a_fact",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-8",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: the tool list and the resources carry the tables",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_the_tool_list_and_the_resources_carry_the_tables",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-9",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: flavor find filters the rows and cites their facts",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_flavor_find_filters_the_rows_and_cites_their_facts",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-10",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: flavor find refuses what it does not know",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_flavor_find_refuses_what_it_does_not_know",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-11",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: flavor compare names what differs and guesses nothing",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_flavor_compare_names_what_differs_and_guesses_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-12",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: availability says yes or no only from a row",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_availability_says_yes_or_no_only_from_a_row",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-13",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: availability takes a name of another provider as an alias",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_availability_takes_a_name_of_another_provider_as_an_alias",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-14",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: service map answers with fit gap and citations and never guesses",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_service_map_answers_with_fit_gap_and_citations_and_never_guesses",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-15",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: a row that rests on a fact waiting for its recheck says so",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_a_row_that_rests_on_a_fact_waiting_for_its_recheck_says_so",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-16",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: a dataset without the tables says that it holds none",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_a_dataset_without_the_tables_says_that_it_holds_none",
+   "status": "passing"
+  },
+  {
+   "id": "FM15-17",
+   "phase": "facts-mcp-15",
+   "name": "facts mcp 1.5: the prompts send the assistant to the table tools",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_15.py::test_the_prompts_send_the_assistant_to_the_table_tools",
+   "status": "passing"
   }
  ],
- "total_tests": 5260,
+ "total_tests": 5277,
  "checked": "2026-11-22"
 }

@@ -12,7 +12,7 @@
 # the specific language governing permissions and limitations under the License.
 #
 # The facts this server reads (facts.jsonl, services.md) are licensed under CC BY 4.0, see LICENSE.
-"""TCP Facts MCP server: the dataset TCP Facts as six read-only tools, four prompts and the files of the dataset as
+"""TCP Facts MCP server: the dataset TCP Facts as ten read-only tools, four prompts and the files of the dataset as
 resources for any MCP client.
 
 The file lies in the dataset folder (next to facts.jsonl and services.md) and runs locally:
@@ -33,15 +33,25 @@ variables (HTTPS_PROXY, HTTP_PROXY, NO_PROXY).
 
 Tools: tcp_facts_search (the checked facts), tcp_fact_get (one fact by its id, with everything the dataset holds on
 it), tcp_service_check (offered or not, by the service description, with the facts behind the service),
-tcp_facts_changes (the facts added, amended and retired since a date, from CHANGES.jsonl), tcp_price_find
-(live prices from the public price API, only with --live; the dataset holds no price list) and tcp_calculate
-(exact arithmetic with hours).
+tcp_facts_changes (the facts added, amended and retired since a date, from CHANGES.jsonl), tcp_flavor_find (the
+flavors that pass filters on vCPU, RAM, family, GPU, region and zone, from flavors.jsonl), tcp_flavor_compare (two
+flavors side by side), tcp_availability (is a service offered in a region, from availability.jsonl),
+tcp_service_map (the TCP service for a service of AWS or Azure with a fit grade and the gap, from mapping.jsonl),
+tcp_price_find (live prices from the public price API, only with --live; the dataset holds no price list) and
+tcp_calculate (exact arithmetic with hours).
+
+Tables (server 1.5): flavors.jsonl, availability.jsonl and mapping.jsonl hold rows the build wrote only with a
+source or a fact behind them. The four table tools answer from these rows alone: a flavor, a region or a service
+without a row is "unknown", never a guess. A flavor row from the price list shows that the flavor is priced, not
+that it can be ordered. A mapping row is a judgement with a fit (same, close, partly, none), a gap and the facts
+that back it. Every row comes with the citation lines of its facts. A dataset built before the tables answers that
+it holds none.
 
 Prompts (a client shows them as commands): check_requirements, is_offered, size_and_price and what_changed. Each is
 a text that tells the assistant which tools to call and how to answer; the server runs no model.
 
-Resources (a user attaches them as a whole): services.md, every topics/<topic>.md, STATS.json and CHANGES.jsonl,
-under tcp-facts://dataset/<file>. Only these files are served, as they lie in the dataset folder.
+Resources (a user attaches them as a whole): services.md, every topics/<topic>.md, STATS.json, CHANGES.jsonl and
+the three tables, under tcp-facts://dataset/<file>. Only these files are served, as they lie in the dataset folder.
 
 Other names: aliases.json of the dataset holds names of AWS and Azure services and German terms, each with the TCP
 service of the same purpose (S3 and Objektspeicher point to OBS). A search that names one also looks for that
@@ -91,7 +101,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, DecimalE
 from pathlib import Path
 
 SERVER = "tcp-facts"
-VERSION = "1.4"                     # 1.4: prompts, resources, tcp_facts_changes, aliases, the facts behind a service
+VERSION = "1.5"                     # 1.5: the tables (flavors, availability, mapping) and their four tools
 MODERN = "2026-07-28"               # no initialize: every request carries its version in _meta, server/discover
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")     # the initialize handshake
 PROTOCOLS = (MODERN,) + LEGACY
@@ -119,6 +129,10 @@ MAX_LINE = 8 * 1024 * 1024             # a longer line from the client is a pars
 ALIASES_FILE = "aliases.json"          # other names (AWS, Azure, German) of TCP services, written by the build
 CHANGES_FILE = "CHANGES.jsonl"         # the facts added, amended and retired, release by release
 STATS_FILE = "STATS.json"
+FLAVORS_FILE = "flavors.jsonl"         # the tables of the build (server 1.5): one row per line, a first line of metadata
+AVAILABILITY_FILE = "availability.jsonl"
+MAPPING_FILE = "mapping.jsonl"
+MAX_TABLE_ROWS = 20                    # a table tool returns no more rows than this
 MAX_CHANGES = 50                       # tcp_facts_changes returns no more rows than this, the newest first
 MAX_SERVICE_FACTS = 10                 # tcp_service_check returns no more facts behind a service than this
 URI = "tcp-facts://dataset/"           # the resources: the files of the dataset folder under this address
@@ -166,6 +180,8 @@ class Dataset:
         self._head: dict = {}
         self._aliases: dict[str, list[dict]] | None = None
         self._changes: tuple[dict, list[dict]] | None = None
+        self._tables: dict[str, list[dict] | None] = {}
+        self._by_id: dict[str, dict] | None = None
 
     def path(self, rel: str) -> Path:
         """The file `rel` inside the dataset folder. Anything that resolves outside it is refused."""
@@ -238,6 +254,22 @@ class Dataset:
                     head = row
             self._changes = (head, rows)
         return self._changes
+
+    def table(self, name: str) -> list[dict] | None:
+        """The rows of a table file (every line that carries a row key); None for a dataset without the file."""
+        if name not in self._tables:
+            text = self.read(name)
+            rows = None
+            if text is not None:
+                rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+                rows = [r for r in rows if isinstance(r, dict) and isinstance(r.get("row"), str)]
+            self._tables[name] = rows
+        return self._tables[name]
+
+    def fact(self, fact_id) -> dict | None:
+        if self._by_id is None:
+            self._by_id = {str(f["id"]): f for f in self.facts()}
+        return self._by_id.get(str(fact_id))
 
     def update(self) -> dict:
         """With --check-update: whether a newer release exists, asked once per start at the first answer and kept,
@@ -695,6 +727,335 @@ def facts_changes(ds: Dataset, since: str, change: str | None = None, tag: str |
     return out
 
 
+# --------------------------------------------------------------------------- the tables (server 1.5)
+#
+# The two blocks below are copies of the query parts of the build (the modules that write the tables). They are
+# pure functions over the rows of a table and are kept word for word: the build's tests compare the copies.
+
+# ---- query part: pure functions over the rows, standard library only (copy from here) ----
+
+def _q_key(text) -> str:
+    """The comparing form of a service name: lower case, letters and digits only, plural and -er endings taken off."""
+    import re as _re
+    out = []
+    for w in _re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).split():
+        if w in ("and", "for", "of", "the", "a", "an"):
+            continue
+        changed = True
+        while changed and len(w) > 4:
+            changed = False
+            for suffix in ("ing", "er", "s"):
+                if w.endswith(suffix) and len(w) - len(suffix) >= 4:
+                    w, changed = w[:-len(suffix)], True
+                    break
+        out.append(w)
+    return "".join(out)
+
+
+FLAVOR_FILTERS = ("flavor", "family", "region", "az", "vcpu", "vcpu_min", "vcpu_max", "ram_gib", "ram_gib_min",
+                  "ram_gib_max", "gpu", "limit")
+FLAVOR_CAVEAT = ("A row with basis price list shows that the flavor is priced, not that it can be ordered; a zone "
+                 "state normal is a catalog state, not a stock guarantee. Name the check date of a row.")
+FLAVOR_COMPARED = ("family", "vcpu", "ram_gib", "gpu", "category", "region", "az", "basis", "checked")
+
+
+def flavor_find(rows: list, filters: dict | None = None) -> dict:
+    """The flavor rows that pass every filter, smallest first.
+
+    Filters: flavor (the name, a * at the end matches a prefix), family, region, az (a zone a row holds a state
+    for), vcpu, vcpu_min, vcpu_max, ram_gib, ram_gib_min, ram_gib_max, gpu (true: any GPU, false: none, a text: part
+    of the GPU field) and limit (default 50). A filter on a number leaves out the rows that do not carry it. An
+    unknown filter is an error, so a typo never widens a search."""
+    filters = dict(filters or {})
+    unknown = sorted(set(filters) - set(FLAVOR_FILTERS))
+    if unknown:
+        raise ValueError("unknown filter: %s; the filters are %s" % (", ".join(unknown), ", ".join(FLAVOR_FILTERS)))
+
+    def num(name):
+        v = filters.get(name)
+        if v is None or isinstance(v, bool):
+            if v is not None:
+                raise ValueError("%s takes a number" % name)
+            return None
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            raise ValueError("%s takes a number" % name) from None
+
+    limit = filters.get("limit", 50)
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("limit takes a whole number from 1")
+    name = str(filters.get("flavor") or "").strip().lower()
+    family = str(filters.get("family") or "").strip().lower()
+    region = str(filters.get("region") or "").strip().lower()
+    zone = str(filters.get("az") or "").strip().lower()
+    gpu = filters.get("gpu")
+    bounds = {k: num(k) for k in ("vcpu", "vcpu_min", "vcpu_max", "ram_gib", "ram_gib_min", "ram_gib_max")}
+    hits = []
+    for r in rows:
+        if name and not (r["flavor"].startswith(name[:-1]) if name.endswith("*") else r["flavor"] == name):
+            continue
+        if family and r["family"] != family:
+            continue
+        if region and r["region"] != region:
+            continue
+        if zone and zone not in [z["az"] for z in r.get("az") or []]:
+            continue
+        if gpu is True and not r.get("gpu"):
+            continue
+        if gpu is False and r.get("gpu"):
+            continue
+        if isinstance(gpu, str) and gpu.strip().lower() not in str(r.get("gpu") or "").lower():
+            continue
+        ok = True
+        for field_name, exact, low, high in (("vcpu", "vcpu", "vcpu_min", "vcpu_max"),
+                                             ("ram_gib", "ram_gib", "ram_gib_min", "ram_gib_max")):
+            asked = [bounds[exact], bounds[low], bounds[high]]
+            if all(a is None for a in asked):
+                continue
+            value = r.get(field_name)
+            if value is None or (asked[0] is not None and value != asked[0]) \
+                    or (asked[1] is not None and value < asked[1]) or (asked[2] is not None and value > asked[2]):
+                ok = False
+        if ok:
+            hits.append(r)
+    hits.sort(key=lambda r: (r.get("vcpu") is None, r.get("vcpu") or 0, r.get("ram_gib") or 0, r["flavor"],
+                             r["region"]))
+    return {"count": len(hits), "shown": min(len(hits), limit), "rows": hits[:limit], "note": FLAVOR_CAVEAT}
+
+
+def flavor_compare(rows: list, a: str, b: str, region: str | None = None) -> dict:
+    """Two flavors side by side. Without a region the first region that holds both is taken. The answer names the
+    fields that differ with both values, the fields that are the same and both rows with their sources and facts;
+    a flavor without a row is said so and nothing is guessed for it."""
+    a, b = str(a or "").strip().lower(), str(b or "").strip().lower()
+    wanted = str(region or "").strip().lower()
+    by = {}
+    for r in rows:
+        by.setdefault(r["flavor"], {})[r["region"]] = r
+    regions_a, regions_b = by.get(a, {}), by.get(b, {})
+    if wanted:
+        used = wanted
+    else:
+        both = sorted(set(regions_a) & set(regions_b))
+        used = both[0] if both else ""
+    row_a = regions_a.get(used) if used else (regions_a[sorted(regions_a)[0]] if regions_a else None)
+    row_b = regions_b.get(used) if used else (regions_b[sorted(regions_b)[0]] if regions_b else None)
+    out = {"a": row_a, "b": row_b, "region": used, "differences": {}, "same": [], "note": FLAVOR_CAVEAT}
+    missing = [n for n, r in ((a, row_a), (b, row_b)) if r is None]
+    if missing:
+        out["note"] = "no row for %s%s; nothing is compared. %s" % (
+            " and ".join(missing), " in %s" % used if used else "", FLAVOR_CAVEAT)
+        return out
+    if not used:
+        out["note"] = "the two flavors have no row in one common region: the rows are of %s and %s. %s" % (
+            row_a["region"], row_b["region"], FLAVOR_CAVEAT)
+    for name in FLAVOR_COMPARED:
+        if row_a.get(name) == row_b.get(name):
+            out["same"].append(name)
+        else:
+            out["differences"][name] = [row_a.get(name), row_b.get(name)]
+    return out
+
+
+def availability(rows: list, service: str, region: str | None = None) -> dict:
+    """Is a service offered, in a region when one is given.
+
+    The answer is "yes" or "no" only from a row: the row of the region when there is one, else the row of the
+    platform as a whole (region *), which for a yes leaves the region open and says so. A service or a region
+    without a row is "unknown": no row is no statement."""
+    key = _q_key(service)
+    wanted = str(region or "").strip().lower()
+    mine = [r for r in rows if key and key in {_q_key(n) for n in [r["service"], r.get("short", "")]
+                                               + list(r.get("names") or [])}]
+    out = {"service": str(service or "").strip(), "region": wanted, "offered": "unknown", "row": None, "rows": mine,
+           "note": ""}
+    if not mine:
+        out["note"] = ("no row names this service: the tables hold nothing on it, which is no statement that it is "
+                       "or is not offered")
+        return out
+    sections = sorted({r["service"] for r in mine})
+    if len(sections) > 1:
+        out["note"] = "the name fits several services, ask for one of them: %s" % "; ".join(sections)
+        return out
+    whole = next((r for r in mine if r["region"] == "*"), None)
+    here = next((r for r in mine if r["region"] == wanted), None) if wanted else None
+    if whole is not None and whole["offered"] == "no":
+        out.update(offered="no", row=whole, note=whole.get("note") or "not offered on the platform")
+    elif here is not None:
+        out.update(offered=here["offered"], row=here, note=here.get("note") or "")
+    elif wanted:
+        out["row"] = whole
+        out["note"] = ("the service description lists the service, but no row proves it for %s: the region is "
+                       "open, check it before it is promised" % wanted) if whole is not None else \
+            "no row for %s" % wanted
+    elif whole is not None:
+        proven = sorted(r["region"] for r in mine if r["region"] != "*" and r["offered"] == "yes")
+        refused = sorted(r["region"] for r in mine if r["region"] != "*" and r["offered"] == "no")
+        out.update(offered=whole["offered"], row=whole, note="; ".join(x for x in (
+            whole.get("note") or "", "proven for %s" % ", ".join(proven) if proven else
+            "no region is proven by a row", "not offered in %s" % ", ".join(refused) if refused else "") if x))
+    if out["row"] is not None and out["row"].get("recheck_due"):
+        out["note"] = "; ".join(x for x in (out["note"], "the facts behind this row wait for a recheck") if x)
+    return out
+
+# ---- end of the query part ----
+
+
+# ---- query part: pure function over the rows, standard library only (copy from here) ----
+
+MAP_CLOUDS = {"aws": "aws", "amazon": "aws", "amazon web services": "aws", "azure": "azure",
+              "microsoft azure": "azure", "microsoft": "azure"}
+MAP_NOTE = ("A mapping is a judgement backed by the facts of the row: cite them, read the gap with every fit that "
+            "is not same and check the region in the availability rows before a service is promised.")
+
+
+def _m_key(text) -> str:
+    """The comparing form of a source service name: lower case, letters and digits only, the words that only say
+    whose service it is (Amazon, AWS, Azure, Microsoft) and "service" taken off."""
+    import re as _re
+    words = _re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).split()
+    return "".join(w for w in words if w not in ("amazon", "aws", "azure", "microsoft", "service", "services",
+                                                 "for", "the", "of"))
+
+
+def service_map(rows: list, cloud: str, service: str) -> dict:
+    """The mapping row of a service of AWS or Azure: the TCP service or none, the fit, the note, the gap, the facts
+    and the table rows behind it. A name that fits no row exactly gets the rows whose names hold it as candidates.
+    No row is no statement: the answer says so and never guesses a counterpart."""
+    c = MAP_CLOUDS.get(str(cloud or "").strip().lower())
+    out = {"cloud": c or str(cloud or "").strip(), "service": str(service or "").strip(), "found": False,
+           "rows": [], "candidates": [], "note": MAP_NOTE}
+    if c is None:
+        out["note"] = "the mapping covers aws and azure only"
+        return out
+    key = _m_key(service)
+    if not key:
+        out["note"] = "name a service of %s" % c
+        return out
+    mine = [r for r in rows if r["cloud"] == c]
+    exact = [r for r in mine if key in {_m_key(n) for n in r["names"]}]
+    if exact:
+        out.update(found=True, rows=exact)
+        return out
+    near = [r for r in mine if len(key) >= 3 and any(key in _m_key(n) or (len(_m_key(n)) >= 3 and _m_key(n) in key)
+                                                     for n in r["names"])]
+    out["candidates"] = [{"row": r["row"], "service": r["service"], "tcp": r["tcp"], "fit": r["fit"]}
+                         for r in near[:10]]
+    out["note"] = ("no row for this service: the mapping holds nothing on it, which is no statement that TCP has "
+                   "or lacks a counterpart" + ("; rows with a similar name are listed as candidates" if near else ""))
+    return out
+
+# ---- end of the query part ----
+
+
+NO_TABLE = ("this dataset holds no %s: it was built before the tables began. Say that this copy cannot answer the "
+            "question from a table; tcp_facts_search may still find a fact")
+WAITING_NOTE = ("facts_waiting names the facts of a row that wait for a recheck (V0): say so when a statement rests "
+                "on one of them")
+
+
+def _cited(ds: Dataset, ids) -> list[str]:
+    """The citation lines of the facts of a row, for the facts this dataset holds."""
+    day = ds.meta().get("date", "")
+    return [citation(f, day) for f in (ds.fact(i) for i in ids or []) if f is not None]
+
+
+def _row(ds: Dataset, row: dict | None) -> dict | None:
+    """A row as an answer carries it: as the table holds it, with the citation lines of its facts."""
+    if row is None:
+        return None
+    out = dict(row)
+    ids = list(row.get("facts") or [])
+    for more in (row.get("az_facts") or {}).values():
+        ids += [i for i in more if i not in ids]
+    if ids:
+        out["citations"] = _cited(ds, ids)
+    return out
+
+
+def _closing(out: dict, rows: list) -> dict:
+    if any(r and r.get("citations") for r in rows):
+        out["cite"] = CITE
+        out["report_wrong_fact"] = REPORT_NOTE
+    return out
+
+
+def table_flavor_find(ds: Dataset, args: dict) -> dict:
+    rows = ds.table(FLAVORS_FILE)
+    if rows is None:
+        return {"count": 0, "flavors": [], "note": NO_TABLE % FLAVORS_FILE}
+    filters = {k: v for k, v in args.items() if k != "gpu_model"}
+    if args.get("gpu_model"):
+        if args.get("gpu") is False:
+            raise ArgError("gpu false and gpu_model exclude each other")
+        filters["gpu"] = args["gpu_model"]
+    filters.setdefault("limit", MAX_TABLE_ROWS)
+    try:
+        found = flavor_find(rows, filters)
+    except ValueError as err:
+        raise ArgError(str(err)) from None
+    shown = [_row(ds, r) for r in found["rows"]]
+    out = {"filters": {k: v for k, v in args.items()}, "count": found["count"], "shown": found["shown"],
+           "flavors": shown, "note": found["note"]}
+    if not shown:
+        out["note"] = ("no flavor row passes these filters: the table holds no such flavor, which is no statement "
+                       "that the platform has none. " + found["note"])
+    elif found["count"] > found["shown"]:
+        out["note"] = "%d more rows are not shown: narrow the filters. %s" % (found["count"] - found["shown"],
+                                                                             found["note"])
+    return _closing(out, shown)
+
+
+def table_flavor_compare(ds: Dataset, a: str, b: str, region: str | None = None) -> dict:
+    rows = ds.table(FLAVORS_FILE)
+    if rows is None:
+        return {"a": None, "b": None, "differences": {}, "same": [], "note": NO_TABLE % FLAVORS_FILE}
+    out = flavor_compare(rows, a, b, region)
+    out["a"], out["b"] = _row(ds, out["a"]), _row(ds, out["b"])
+    return _closing(out, [out["a"], out["b"]])
+
+
+def table_availability(ds: Dataset, service: str, region: str | None = None) -> dict:
+    rows = ds.table(AVAILABILITY_FILE)
+    if rows is None:
+        return {"service": service, "region": region or "", "offered": "unknown", "row": None, "rows": [],
+                "note": NO_TABLE % AVAILABILITY_FILE + "; tcp_service_check says whether the service description "
+                                                     "lists the service"}
+    out = availability(rows, service, region)
+    if not out["rows"]:
+        named = ds.aliases().get(alias_key(service), [])
+        for r in named:                              # a name of AWS or Azure or a German term: its TCP service
+            other = availability(rows, str(r.get("lookup") or r["service"]), region)
+            if other["rows"]:
+                out = other
+                out.update(service=service, alias=[_alias_said(x) for x in named],
+                           note="; ".join(x for x in (other["note"], "%s was taken as %s of %s; %s" % (
+                               service, ORIGINS.get(r["origin"], r["origin"]), r["service"], ALIAS_NOTE)) if x))
+                break
+    out["row"] = _row(ds, out["row"])
+    out["rows"] = [_row(ds, r) for r in out["rows"]][:MAX_TABLE_ROWS]
+    if out["offered"] == "unknown":
+        out["note"] = "; ".join(x for x in (out["note"], "answer unknown, never yes or no, and say what would "
+                                                         "need to be checked") if x)
+    return _closing(out, [out["row"]] + out["rows"])
+
+
+def table_service_map(ds: Dataset, cloud: str, service: str) -> dict:
+    rows = ds.table(MAPPING_FILE)
+    if rows is None:
+        return {"cloud": cloud, "service": service, "found": False, "rows": [], "candidates": [],
+                "note": NO_TABLE % MAPPING_FILE}
+    out = service_map(rows, cloud, service)
+    out["rows"] = [_row(ds, r) for r in out["rows"]]
+    if out["found"]:
+        out["fits"] = ("same: the same job the same way; close: the same job with differences to plan for; partly: "
+                       "part of the job, the gap says what is missing; none: no counterpart on TCP")
+        if any(r.get("facts_waiting") for r in out["rows"]):
+            out["note"] = out["note"] + " " + WAITING_NOTE
+    return _closing(out, out["rows"])
+
+
 # --------------------------------------------------------------------------- prices
 
 def _match(row: dict, terms: list[str], fields: tuple) -> bool:
@@ -998,6 +1359,68 @@ TOOLS = [
          "change": {"type": "string", "enum": list(CHANGE_KINDS), "description": "only changes of this kind"},
          "tag": {"type": "string", "maxLength": 60, "description": "only facts with this tag, such as ecs or iam"}},
          "required": ["since"], "additionalProperties": False}},
+    {"name": "tcp_flavor_find", "title": "Find TCP flavors",
+     "annotations": dict(READ_ONLY, title="Find TCP flavors"),
+     "description": "The server flavors of TCP that pass filters, from the flavor table of the dataset, the "
+                    "smallest first: vCPU, RAM in GiB, family, GPU, region and availability zone. Up to 20 rows, "
+                    "each with its check date, where the size comes from (basis) and the citation lines of the "
+                    "facts that name the flavor. A row from the price list shows that the flavor is priced, not "
+                    "that it can be ordered. No row is no statement.",
+     "inputSchema": {"type": "object", "properties": {
+         "flavor": {"type": "string", "maxLength": 60, "description": "a flavor name such as s3.large.2; a * at the "
+                    "end matches a prefix, such as c9.*"},
+         "family": {"type": "string", "maxLength": 20, "description": "a flavor family, such as s3, c9 or m7n"},
+         "region": {"type": "string", "enum": list(REGIONS), "description": "only rows of this region"},
+         "az": {"type": "string", "maxLength": 20, "description": "only flavors with a captured state in this "
+                "availability zone, such as eu-de-01"},
+         "vcpu": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "exactly this many vCPUs"},
+         "vcpu_min": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "at least this many vCPUs"},
+         "vcpu_max": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "at most this many vCPUs"},
+         "ram_gib": {"type": "number", "minimum": 0, "maximum": 65536, "description": "exactly this much RAM in GiB"},
+         "ram_gib_min": {"type": "number", "minimum": 0, "maximum": 65536, "description": "at least this much RAM "
+                         "in GiB"},
+         "ram_gib_max": {"type": "number", "minimum": 0, "maximum": 65536, "description": "at most this much RAM "
+                         "in GiB"},
+         "gpu": {"type": "boolean", "description": "true: only flavors with a GPU; false: only flavors without"},
+         "gpu_model": {"type": "string", "maxLength": 60, "description": "only flavors whose GPU text holds this, "
+                       "such as T4 or A40"},
+         "limit": {"type": "integer", "minimum": 1, "maximum": MAX_TABLE_ROWS, "description": "show this many rows "
+                   "(default and most: 20)"}},
+         "additionalProperties": False}},
+    {"name": "tcp_flavor_compare", "title": "Compare two TCP flavors",
+     "annotations": dict(READ_ONLY, title="Compare two TCP flavors"),
+     "description": "Two flavors side by side from the flavor table: the fields that differ with both values "
+                    "(family, vCPU, RAM, GPU, zones, check date), the fields that are the same and both rows with "
+                    "their sources. A flavor without a row is said so and nothing is guessed for it.",
+     "inputSchema": {"type": "object", "properties": {
+         "a": {"type": "string", "maxLength": 60, "description": "the first flavor, such as s3.large.2"},
+         "b": {"type": "string", "maxLength": 60, "description": "the second flavor, such as c9.large.2"},
+         "region": {"type": "string", "enum": list(REGIONS), "description": "compare the rows of this region "
+                    "(default: the first region that holds both)"}},
+         "required": ["a", "b"], "additionalProperties": False}},
+    {"name": "tcp_availability", "title": "Is a TCP service offered in a region",
+     "annotations": dict(READ_ONLY, title="Is a TCP service offered in a region"),
+     "description": "Is a service offered on TCP, in a region when one is named? Answers yes or no only from a row "
+                    "of the availability table (the service description for the platform, price records or checked "
+                    "facts for a region), with the check date, the source and the citation lines of its facts. A "
+                    "service or a region without a row is unknown: say so, never guess.",
+     "inputSchema": {"type": "object", "properties": {
+         "service": {"type": "string", "maxLength": 200, "description": "the service name or its short name, such "
+                     "as Data Warehouse Service or DWS"},
+         "region": {"type": "string", "enum": list(REGIONS), "description": "the region the question is about"}},
+         "required": ["service"], "additionalProperties": False}},
+    {"name": "tcp_service_map", "title": "Map an AWS or Azure service to TCP",
+     "annotations": dict(READ_ONLY, title="Map an AWS or Azure service to TCP"),
+     "description": "The TCP service for a service of AWS or Azure, from the mapping table: the TCP service or "
+                    "none, a fit grade (same, close, partly, none), a short note, the gap to plan for and the "
+                    "citation lines of the facts that back the row. A mapping is a judgement, not a promise: read "
+                    "the gap with every fit that is not same. A service without a row gets candidates with a "
+                    "similar name or the answer that the table holds nothing on it, never a guess.",
+     "inputSchema": {"type": "object", "properties": {
+         "cloud": {"type": "string", "enum": ["aws", "azure"], "description": "the provider the service is from"},
+         "service": {"type": "string", "maxLength": 200, "description": "the service name, such as S3, Lambda, "
+                     "Azure SQL Database or AKS"}},
+         "required": ["cloud", "service"], "additionalProperties": False}},
     {"name": "tcp_price_find", "title": "Find a TCP price",
      "annotations": dict(READ_ONLY, title="Find a TCP price"),
      "description": "Live TCP prices from the public price API. The dataset holds no price list: without --live "
@@ -1026,7 +1449,7 @@ TOOLS = [
                     "places, half up"}},
          "required": ["expression"], "additionalProperties": False}},
 ]
-_TYPES = {"string": str, "integer": int, "boolean": bool, "object": dict}
+_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict}
 
 
 def tools(ds: Dataset) -> list[dict]:
@@ -1050,7 +1473,7 @@ def validate(schema: dict, args) -> None:
         if spec is None:
             raise ArgError("unknown argument: %s" % name)
         want = _TYPES[spec["type"]]
-        if not isinstance(value, want) or (want is int and isinstance(value, bool)):
+        if not isinstance(value, want) or (want is not bool and isinstance(value, bool)):
             raise ArgError("argument %s must be a %s" % (name, spec["type"]))
         if "enum" in spec and value not in spec["enum"]:
             raise ArgError("argument %s must be one of %s" % (name, ", ".join(spec["enum"])))
@@ -1059,7 +1482,7 @@ def validate(schema: dict, args) -> None:
                 raise ArgError("argument %s is too long or not text" % name)
             if "pattern" in spec and not re.fullmatch(spec["pattern"], value):
                 raise ArgError("argument %s does not read like %s" % (name, spec["pattern"]))
-        if want is int and not spec.get("minimum", value) <= value <= spec.get("maximum", value):
+        if want in (int, _TYPES["number"]) and not spec.get("minimum", value) <= value <= spec.get("maximum", value):
             raise ArgError("argument %s is out of range" % name)
 
 
@@ -1088,6 +1511,14 @@ def call_tool(ds: Dataset, name, args, arg_errors_are_results: bool = False) -> 
             payload = service_check(ds, args["name"])
         elif name == "tcp_facts_changes":
             payload = facts_changes(ds, args["since"], args.get("change"), args.get("tag"))
+        elif name == "tcp_flavor_find":
+            payload = table_flavor_find(ds, args)
+        elif name == "tcp_flavor_compare":
+            payload = table_flavor_compare(ds, args["a"], args["b"], args.get("region"))
+        elif name == "tcp_availability":
+            payload = table_availability(ds, args["service"], args.get("region"))
+        elif name == "tcp_service_map":
+            payload = table_service_map(ds, args["cloud"], args["service"])
         elif name == "tcp_price_find":
             payload = price_find(ds, args["query"], args.get("region", "eu-de"), args.get("service"))
         else:
@@ -1136,7 +1567,8 @@ PROMPTS = [
              "\"unclear\": ask which of the services is meant. offered false: say that it is not offered, whatever "
              "a documentation page says.\n"
              "2. Read the facts the answer carries and call tcp_facts_search for the function, region or version "
-             "that was asked.\n"
+             "that was asked. When a region was asked, call tcp_availability with it: yes or no only from its "
+             "row, unknown when it has none.\n"
              "3. Answer in three parts: offered or not (with the revision), what the checked facts say (regions, "
              "limits, versions), what no fact covers. " + _ANSWER},
     {"name": "size_and_price", "title": "Size and price a setup on TCP",
@@ -1147,8 +1579,10 @@ PROMPTS = [
                    {"name": "region", "title": "Region", "required": False,
                     "description": "eu-de (default) or eu-nl"}],
      "text": "Size and price this setup on T Cloud Public (TCP), region {region}:\n\n{setup}\n\n"
-             "1. For every part find the TCP service (tcp_service_check) and the flavor or the storage class that "
-             "fits (tcp_facts_search, such as \"ecs flavors 8 vcpu 32 gb\"). Name the fact behind each choice.\n"
+             "1. For every part find the TCP service (tcp_service_check, or tcp_service_map when the setup names a "
+             "service of AWS or Azure: read its gap). Find the flavor with tcp_flavor_find (vcpu_min, ram_gib_min, "
+             "the region) and the storage class with tcp_facts_search. Name the row or the fact behind each "
+             "choice; a flavor row from the price list is priced, not proven orderable.\n"
              "2. Get every price with tcp_price_find (the service short name and the flavor). Prices are live "
              "only: when the tool says that live prices are off, say how to switch them on and stop there, never "
              "give a price from memory.\n"
@@ -1219,8 +1653,8 @@ def prompt_get(ds: Dataset, name, args) -> dict:
 
 
 def resources(ds: Dataset) -> list[dict]:
-    """The files a client may attach as a whole: services.md, every topics/<topic>.md, STATS.json and CHANGES.jsonl,
-    those that lie in the dataset folder. Nothing else of the folder is a resource."""
+    """The files a client may attach as a whole: services.md, every topics/<topic>.md, STATS.json, CHANGES.jsonl and
+    the three tables, those that lie in the dataset folder. Nothing else of the folder is a resource."""
     m = ds.meta()
     day = m.get("date", "")
     listed = []
@@ -1242,6 +1676,15 @@ def resources(ds: Dataset) -> list[dict]:
         "releases), each with the command that counts it again." % day, "application/json")
     add(CHANGES_FILE, "Changelog of the TCP facts", "The facts added, amended and retired, release by release, one "
         "JSON object per line; an amended and a retired fact with the old statement.", "application/x-ndjson")
+    add(FLAVORS_FILE, "TCP flavors as a table", "One row per flavor and region with vCPU, RAM, family, GPU, check "
+        "date, source and fact ids, one JSON object per line. A price list row is priced, not proven orderable. "
+        "TCP Facts of %s." % day, "application/x-ndjson")
+    add(AVAILABILITY_FILE, "TCP services by region", "One row per service and region: offered yes or no with the "
+        "check date, the source and fact ids, one JSON object per line. Region * is the platform as a whole. No "
+        "row is no statement. TCP Facts of %s." % day, "application/x-ndjson")
+    add(MAPPING_FILE, "AWS and Azure services mapped to TCP", "One row per AWS or Azure service: the TCP service "
+        "or none, a fit grade, a note, the gap and the fact ids, one JSON object per line. A mapping is a "
+        "judgement, not a promise. TCP Facts of %s." % day, "application/x-ndjson")
     return listed
 
 
@@ -1289,7 +1732,9 @@ def _instructions(ds: Dataset) -> str:
     m = ds.meta()
     return ("TCP Facts of %s, best before %s. Unofficial: not a product of the provider of T Cloud Public (TCP). %s "
             "Use tcp_calculate for every number you compute. A name of another provider (S3, AKS) or a German term "
-            "is answered as an alias of a TCP service: the two are not the same product."
+            "is answered as an alias of a TCP service: the two are not the same product. The table tools "
+            "(tcp_flavor_find, tcp_flavor_compare, tcp_availability, tcp_service_map) answer from rows only: no row "
+            "is unknown, a price list row is priced and not proven orderable, a mapping is a judgement with a gap."
             % (m.get("date", ""), m.get("best_before", ""), RULE))
 
 

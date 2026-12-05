@@ -81,18 +81,25 @@ def _rows(folder) -> tuple[dict, list[dict]]:
     return lines[0], lines[1:]
 
 
+TABLES = ["flavors.jsonl", "availability.jsonl", "mapping.jsonl"]                              # server 1.5
+TABLE_TOOLS = ("tcp_flavor_find", "tcp_flavor_compare", "tcp_availability", "tcp_service_map")   # server 1.5
+
+
 # --------------------------------------------------------------------------- the server as a whole
 
 
 def test_the_server_is_version_1_4_with_six_tools_and_the_build_names_them(built):
+    # server 1.5 (the tables, items 12 and 11 of the same note) moved the version on and added four tools: the pin
+    # of the version and of the count is in tests/test_facts_mcp_15.py; the six tools of 1.4 stay, in their order
     b, _ = built
     server = _server()
-    assert server.VERSION == "1.4"
-    assert [t["name"] for t in server.TOOLS] == ["tcp_facts_search", "tcp_fact_get", "tcp_service_check",
-                                                 "tcp_facts_changes", "tcp_price_find", "tcp_calculate"]
+    assert server.VERSION >= "1.4"
+    assert [t["name"] for t in server.TOOLS if t["name"] not in TABLE_TOOLS] == [
+        "tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_facts_changes", "tcp_price_find",
+        "tcp_calculate"]
     assert [n for n, _ in dataset.MCPB_TOOLS] == [t["name"] for t in server.TOOLS]
     text = (b.folder / "README.md").read_text(encoding="utf-8")
-    assert "It has six tools" in text and "five tools" not in text
+    assert "five tools" not in text and "six tools" not in text
     for said in ("Four prompts", "check_requirements", "is_offered", "size_and_price", "what_changed",
                  "Resources, to attach a whole file", "CHANGES.jsonl", "aliases.json", "Objektspeicher find OBS",
                  "it does not say that the two services behave the same"):
@@ -101,7 +108,7 @@ def test_the_server_is_version_1_4_with_six_tools_and_the_build_names_them(built
         names = set(z.namelist())
         m = json.loads(z.read("manifest.json"))
     assert {"CHANGES.jsonl", "aliases.json", "STATS.json", "services.md", "topics/obs.md"} <= names
-    assert [t["name"] for t in m["tools"]] == [t["name"] for t in server.TOOLS] and "Six read-only tools" in \
+    assert [t["name"] for t in m["tools"]] == [t["name"] for t in server.TOOLS] and "read-only tools" in \
         m["long_description"]
     assert {"CHANGES.jsonl", "aliases.json"} <= set(dataset.GITHUB_FILES)
     manifest = json.loads((b.folder / "MANIFEST.json").read_text())
@@ -115,7 +122,7 @@ def test_the_handshake_names_prompts_and_resources_and_the_instructions_say_unof
         res = c.request("initialize", {"protocolVersion": "2025-06-18"})["result"]
         assert res["capabilities"] == {"tools": {"listChanged": False}, "prompts": {"listChanged": False},
                                        "resources": {"subscribe": False, "listChanged": False}}
-        assert res["serverInfo"]["version"] == "1.4" and "Unofficial" in res["instructions"]
+        assert res["serverInfo"]["version"] >= "1.4" and "Unofficial" in res["instructions"]
         found = c.request("server/discover", {"_meta": META})["result"]
         assert found["capabilities"] == {"tools": {}, "prompts": {}, "resources": {}}
     finally:
@@ -189,7 +196,7 @@ def test_the_resources_are_the_services_every_topic_the_statistics_and_the_chang
     b, _ = built
     topics = sorted(x.name for x in (b.folder / "topics").iterdir())
     assert topics == ["ecs.md", "evs.md", "iam.md", "obs.md"]
-    want = ["services.md"] + ["topics/" + t for t in topics] + ["STATS.json", "CHANGES.jsonl"]
+    want = ["services.md"] + ["topics/" + t for t in topics] + ["STATS.json", "CHANGES.jsonl", *TABLES]   # 1.5
     c = Client("--data", str(b.folder), env=_env())
     try:
         c.request("initialize", {"protocolVersion": "2025-06-18"})
@@ -229,7 +236,7 @@ def test_a_folder_without_the_new_files_lists_what_it_has(built, tmp_path):
     b, ids = built
     old = tmp_path / "old"
     shutil.copytree(b.folder, old)
-    for name in ("CHANGES.jsonl", "aliases.json", "STATS.json"):
+    for name in ("CHANGES.jsonl", "aliases.json", "STATS.json", *TABLES):      # the tables: server 1.5
         (old / name).unlink()
     shutil.rmtree(old / "topics")
     (old / "topics").mkdir()
@@ -691,7 +698,8 @@ def test_the_installed_package_serves_prompts_resources_aliases_and_changes(two,
     project = tmp_path / "project"
     shutil.copytree(second.folder, project)
     toml = (project / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'tcp_facts = ["facts.jsonl", "services.md", "topics/*.md", "STATS.json", "CHANGES.jsonl", "aliases.json"]' \
+    # server 1.5 added the three tables to the line: the pin of the whole line is in tests/test_facts_mcp_15.py
+    assert 'tcp_facts = ["facts.jsonl", "services.md", "topics/*.md", "STATS.json", "CHANGES.jsonl", "aliases.json"' \
         in toml
     res = subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-build-isolation", "--no-index", "--no-deps",
                           "-q", "-w", str(tmp_path / "wheels"), str(project)], capture_output=True, text=True,
@@ -721,7 +729,8 @@ def test_the_installed_package_serves_prompts_resources_aliases_and_changes(two,
     got = [json.loads(line)["result"] for line in out.stdout.splitlines()]
     assert len(got[0]["prompts"]) == 4
     assert [r["name"] for r in got[1]["resources"]] == ["services.md", "topics/ecs.md", "topics/iam.md",
-                                                        "topics/kms.md", "topics/obs.md", "STATS.json", "CHANGES.jsonl"]
+                                                        "topics/kms.md", "topics/obs.md", "STATS.json", "CHANGES.jsonl",
+                                                        *TABLES]                # the tables: server 1.5
     alias = json.loads(got[2]["content"][0]["text"])
     assert alias["offered"] == "alias" and alias["facts_count"] == 2 and alias["date"] == "2026-10-15"
     changed = json.loads(got[3]["content"][0]["text"])

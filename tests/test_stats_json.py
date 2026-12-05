@@ -44,7 +44,8 @@ def test_the_dataset_stats_has_every_field_with_counted_by_and_its_numbers_equal
     stats = json.loads((built.folder / "STATS.json").read_text(encoding="utf-8"))
     fields = _numbers(stats)
     assert set(fields) == {"released", "facts", "facts_tested_live", "services_covered", "services_orderable",
-                           "facts_weekly_check", "facts_recheck_due", "licence_data", "licence_code"}
+                           "facts_weekly_check", "facts_recheck_due", "licence_data", "licence_code",
+                           "flavors_rows", "availability_rows", "mapping_rows"}      # the tables: server 1.5
     for name, field in fields.items():
         assert set(field) == {"value", "counted_by"}, name
         assert field["counted_by"].strip(), name

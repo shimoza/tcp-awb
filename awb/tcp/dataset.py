@@ -34,11 +34,15 @@ LICENSE-CODE (the text of that licence, copied from the LICENSE of this reposito
 CHANGES.jsonl (server 1.4: the facts added, amended and retired, release by release, against RELEASED.jsonl beside
 the folders, the older rows carried on from RELEASED-CHANGES.jsonl; `changes_check` computes it again from the
 owner's copies before a put), aliases.json (server 1.4: names of AWS and Azure services and German terms with the
-TCP service of the same purpose, from rules/dataset-aliases.tsv),
+TCP service of the same purpose, from rules/dataset-aliases.tsv), flavors.jsonl, availability.jsonl and mapping.jsonl
+(server 1.5: the tables of awb/tcp/factsflavors.py and awb/tcp/factsmapping.py, built from the facts of this build,
+the price snapshots, the service description check and the hand-kept rows of rules/facts-availability.tsv and
+rules/facts-mapping.tsv; a row is written only with a source or a fact behind it and the build lines say what was
+left out; the flavor table takes names, sizes and the GPU text from the price list and never a price),
 MANIFEST.json (counts, dates, the sha256 of every file) and STATS.json (B-114: the numbers of the first screen of the
 README, each with `counted_by`, the command that counts it again; `stats` computes them once and the README reads
 them from there). The public repository gets README.md, facts.md, facts.jsonl,
-services.md, STATS.json, topics/, tcp_facts_mcp.py and LICENSE-CODE; MANIFEST.json, HOW-TO.pdf, the zip and the .mcpb are release
+services.md, STATS.json, topics/, tcp_facts_mcp.py, LICENSE-CODE, CHANGES.jsonl, aliases.json and the three tables; MANIFEST.json, HOW-TO.pdf, the zip and the .mcpb are release
 assets, so the README names only these files and calls the others release assets (B-110).
 
 The first screen of README.md (B-110): one sentence what it is and for whom, the three ways to use it (attach
@@ -116,7 +120,7 @@ from pathlib import Path
 from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, obs, offered, pdf, register
 from awb.kbreview import (changes, datasets_dir, latest, read_facts, record_release, released, released_path,  # noqa: F401
                           require_review, review, review_path)
-from awb.tcp import price, recheck
+from awb.tcp import factsflavors, factsmapping, price, recheck
 
 NAME = "TCP Facts"
 SLUG = kbreview.SLUG
@@ -225,6 +229,8 @@ ALIASES_FILE = "aliases.json"
 ALIAS_ORIGINS = ("AWS", "Azure", "German", "common")
 CHANGES_FILE = "CHANGES.jsonl"
 CHANGE_FIELDS = ("statement", "grade")                # an amended fact of the changelog: one of these changed
+TABLE_FILES = (factsflavors.FLAVORS_FILE, factsflavors.AVAILABILITY_FILE, factsmapping.MAPPING_FILE)   # server 1.5
+JQ_ROWS = "jq -s 'map(select(.row)) | length' %s"     # the rows of a table file, without its first line
 CHANGES_KEEP_DAYS = 400                               # the changelog holds the releases of this many days
 RELEASED_CHANGES = kbreview.RELEASED_CHANGES
 
@@ -234,6 +240,10 @@ MCPB_TOOLS = (("tcp_facts_search", "The checked facts ranked by word overlap, fi
               ("tcp_fact_get", "One fact by its id with its source and its citation line"),
               ("tcp_service_check", "Offered or not, from the service description, with the facts behind the service"),
               ("tcp_facts_changes", "The facts added, amended and retired since a date"),
+              ("tcp_flavor_find", "The flavors that pass filters on vCPU, RAM, family, GPU, region and zone"),
+              ("tcp_flavor_compare", "Two flavors side by side, with what differs"),
+              ("tcp_availability", "Is a service offered in a region, yes or no only from a row"),
+              ("tcp_service_map", "The TCP service for a service of AWS or Azure, with fit grade, gap and facts"),
               ("tcp_price_find", "Live price rows of eu-de or eu-nl from the public price API (only with --live)"),
               ("tcp_calculate", "Exact decimal arithmetic with hours as the unit"))
 MCPB_ICON = "icon.png"                               # the icon field of the manifest names it
@@ -387,10 +397,13 @@ UVX_ARGS = '["--from", "%s", "%s"]' % (GIT_URL, PACKAGE)
 MCP_CLIENTS = [
     ("h2", MCP_HEADING),
     ("p", "%s is a read-only MCP server over the files beside it: one Python file, standard library only, Python "
-          "3.10 or newer, JSON-RPC 2.0 over stdio. It has six tools: tcp_facts_search (facts by words, tag or "
+          "3.10 or newer, JSON-RPC 2.0 over stdio. It has ten tools: tcp_facts_search (facts by words, tag or "
           "grade, each with a ready citation line), tcp_fact_get (one fact by its id with its source), "
           "tcp_service_check (offered or not, from services.md, with the checked facts behind the service), "
-          "tcp_facts_changes (the facts added, amended and retired since a date, from %s), tcp_price_find (live "
+          "tcp_facts_changes (the facts added, amended and retired since a date, from %s), tcp_flavor_find (the "
+          "flavors that pass filters on vCPU, RAM, family, GPU, region and zone), tcp_flavor_compare (two flavors "
+          "side by side), tcp_availability (is a service offered in a region), tcp_service_map (the TCP service "
+          "for a service of AWS or Azure), tcp_price_find (live "
           "price rows of eu-de or eu-nl, only with --live) and tcp_calculate (exact arithmetic in hours, a month "
           "is 720 h). It reads no "
           "file outside its folder, opens no connection without --live or --check-update and writes nothing."
@@ -399,15 +412,23 @@ MCP_CLIENTS = [
           "per line with the facts that back it), is_offered (a service or a function), size_and_price (a setup "
           "sized from the facts and priced live) and what_changed (the changes since a date, such as the date of "
           "an offer). A prompt is a text for your assistant; the server runs no model."),
-    ("p", "Resources, to attach a whole file instead of single hits: services.md, every topics/<topic>.md, %s "
-          "and %s." % ("STATS.json", CHANGES_FILE)),
+    ("p", "Resources, to attach a whole file instead of single hits: services.md, every topics/<topic>.md, %s, "
+          "%s and the three tables." % ("STATS.json", CHANGES_FILE)),
+    ("p", "Tables: %s (one row per flavor and region with vCPU, RAM, family, GPU, check date and source), %s (one "
+          "row per service and region, offered yes or no) and %s (one row per AWS or Azure service with the TCP "
+          "service or none, a fit grade of same, close, partly or none, the gap and the fact ids). A row is "
+          "written only with a source or a checked fact behind it, and the four table tools answer from the rows "
+          "alone: a flavor, a region or a service without a row is unknown, never a guess. A flavor row from "
+          "the price list shows that the flavor is priced, not that it can be ordered. A region counts as proven "
+          "only with a row of that region. A mapping is a judgement, not a promise: read the gap with every fit "
+          "that is not same." % TABLE_FILES),
     ("p", "Other names: a search or a service check that names a service of AWS or Azure or a German term finds "
           "the TCP service of the same purpose (S3, Blob Storage and Objektspeicher find OBS) and says that it "
           "took the name as an alias. The list is %s. An alias helps the search: it does not say that the two "
           "services behave the same." % ALIASES_FILE),
     ("p", "Claude Desktop, one click: download %s (a release asset of the newest release, the same bytes as its "
           "release asset tcp-facts-<date>.mcpb) and open it (double click, or drag it into Settings, Extensions). Claude Desktop "
-          "shows the extension and its six tools; press Install. The file carries the server and the data of that "
+          "shows the extension and its ten tools; press Install. The file carries the server and the data of that "
           "build. It needs Python 3.10 or newer on the machine. The settings of the extension have two switches, "
           "\"Live prices\" and \"Check for a newer dataset\". Both are off until you turn them on."
           % MCPB_LATEST_URL),
@@ -589,10 +610,13 @@ def _stat(value, counted_by: str) -> dict:
     return {"value": value, "counted_by": counted_by}
 
 
-def stats(day: str, records: list[dict], grades: dict, n_services: int, n_plain: int, revision: str) -> dict:
+def stats(day: str, records: list[dict], grades: dict, n_services: int, n_plain: int, revision: str,
+          table_rows: dict[str, int] | None = None) -> dict:
     """The numbers of the first screen and of STATS.json (B-114), computed once: each with `counted_by`, the command
-    that counts it again in a clone of the dataset. The README reads its numbers from this dict."""
-    return {"dataset": NAME, "service_description": revision,
+    that counts it again in a clone of the dataset. The README reads its numbers from this dict. `table_rows` is
+    file name -> rows of the tables (server 1.5)."""
+    tables = {name[:-len(".jsonl")] + "_rows": _stat(n, JQ_ROWS % name) for name, n in (table_rows or {}).items()}
+    return {"dataset": NAME, "service_description": revision, **tables,
             "released": _stat(day, JQ_DATE),
             "facts": _stat(len(records), JQ_FACTS),
             "facts_tested_live": _stat(grades.get("live", 0), JQ_LIVE),
@@ -835,12 +859,14 @@ def _how_to_blocks(day: str, best_before: str, n_facts: int, grades: dict, n_ser
               "with its data from the repository as the command %s. %s: the facts added, amended "
               "and retired, release by release, an amended and a retired fact with the old statement. "
               "%s: names of AWS and Azure services and German terms with the TCP service of the same "
-              "purpose, for the search. Release assets, in the zip "
+              "purpose, for the search. %s, %s and %s: the tables of flavors, of services by region and of AWS "
+              "and Azure services mapped to TCP, one JSON object per line after a first line that says what the "
+              "table is. Release assets, in the zip "
               "and on every "
               "release: MANIFEST.json (counts, dates and the sha256 of every file), HOW-TO.pdf (this how-to) and %s "
               "(the one-click file for Claude Desktop)."
               % (n_services, revision, MCP_FILE, CODE_LICENCE_FILE, CODE_LICENCE, PYPROJECT_FILE, PACKAGE,
-                 CHANGES_FILE, ALIASES_FILE, kbreview.STABLE_MCPB)),
+                 CHANGES_FILE, ALIASES_FILE, *TABLE_FILES, kbreview.STABLE_MCPB)),
         *check,
         ("h2", "Dates and licence"),
         ("p", "Built %s. Best before %s, %d days on: after that date take a fresh copy. %sPrices are not part of the "
@@ -1504,6 +1530,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
     (root / CHANGES_FILE).write_text(changes_text(day, since, released_facts, history, records), encoding="utf-8")
     other_names, names_left = alias_rows(catalog, day)
     (root / ALIASES_FILE).write_text(aliases_text(day, other_names), encoding="utf-8")
+    table_rows, table_lines = _tables(root, p, day, records, snapshots, catalog)
 
     orderable = [s for s in catalog.services if not s.ends or s.ends > day]
     svc = [service_line(s) for s in orderable]
@@ -1534,7 +1561,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
     (root / "HOW-TO.pdf").write_bytes(pdf_bytes(blocks, "%s %s: how to use it" % (NAME, day)))
     # B-110: the first screen, then what PROMPT.md says too; no table of fact ids and no name of a file that is
     # neither in the public repository nor a release asset (PROMPT.md is only in the zip)
-    st = stats(day, records, grades, len(svc), len(plain_service_facts(records, orderable)), revision)
+    st = stats(day, records, grades, len(svc), len(plain_service_facts(records, orderable)), revision, table_rows)
     (root / STATS_FILE).write_text(stats_text(st), encoding="utf-8")
     (root / "README.md").write_text(blocks_to_markdown(
         readme_header(day, best_before, len(records), signed=sign_settings() is not None)
@@ -1599,6 +1626,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                    "coverage: %d of %d services have a plain fact, %d requirement area facts"
                    % (len(plain_service_facts(records, orderable)), len(orderable), len(area_facts(records))),
                    *check_lines,
+                   *table_lines,
                    "changelog: %s against %s, %d other names of services (%d lines left out)"
                    % (_changes_said(root / CHANGES_FILE, day), "the release of %s" % since if since else
                       "no release yet", len(other_names), names_left),
@@ -1606,6 +1634,26 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                                                                    best_before),
                    "extension %s.mcpb, one click in Claude Desktop" % root.name]
     return built
+
+
+def _tables(root: Path, p: config.Paths, day: str, records: list[dict], snapshots: dict,
+            catalog: offered.Catalog) -> tuple[dict[str, int], list[str]]:
+    """flavors.jsonl, availability.jsonl and mapping.jsonl of a build (server 1.5): (file name -> rows, the lines
+    of the build report). The tables come from the public facts of this build, the price snapshots (names, sizes
+    and the GPU text of a flavor, never a price), the service description check, the newest captured flavor list
+    of each region under <shared>/flavors/tcp/ when there is one and the hand-kept rows of rules/. A table that
+    fails its own check refuses the build."""
+    try:
+        captures = {region: factsflavors.latest_capture(p.shared, region) for region in REGIONS}
+        tables = factsflavors.build_tables(records, snapshots, catalog, day,
+                                           captures={r: c for r, c in captures.items() if c}, regions=REGIONS)
+        mapping = factsmapping.build_mapping(records, catalog, day, tables.availability, tables.flavors)
+    except (factsflavors.TablesError, factsmapping.MappingError) as err:
+        raise DatasetError("the tables were not built (%s); the folder was removed" % err) from None
+    factsflavors.write_tables(root, tables, day)
+    factsmapping.write_mapping(root, mapping, day)
+    rows = dict(zip(TABLE_FILES, (len(tables.flavors), len(tables.availability), len(mapping.rows))))
+    return rows, ["tables: " + line for line in tables.lines() + mapping.lines()]
 
 
 def _changes_said(path: Path, day: str) -> str:
@@ -1655,8 +1703,8 @@ def pyproject_text(day: str) -> str:
         '%s = "."' % PACKAGE_MODULE,
         "",
         "[tool.setuptools.package-data]",
-        '%s = ["facts.jsonl", "services.md", "topics/*.md", "%s", "%s", "%s"]'
-        % (PACKAGE_MODULE, STATS_FILE, CHANGES_FILE, ALIASES_FILE),
+        '%s = ["facts.jsonl", "services.md", "topics/*.md", "%s", "%s", "%s", "%s", "%s", "%s"]'
+        % (PACKAGE_MODULE, STATS_FILE, CHANGES_FILE, ALIASES_FILE, *TABLE_FILES),
         ""])
 
 
@@ -1721,8 +1769,10 @@ def mcpb_manifest(day: str, best_before: str, facts: int) -> dict:
     return {"manifest_version": MCPB_SPEC, "name": SLUG, "display_name": NAME, "version": version,
             "description": "Unofficial T Cloud Public (TCP) MCP server: %d checked facts, read-only. Best before %s."
                            % (facts, best_before),
-            "long_description": "Six read-only tools over the dataset %s of %s: facts, one fact by its id, offered "
-                                "or not, what changed since a date, live prices and exact arithmetic. Four "
+            "long_description": "Ten read-only tools over the dataset %s of %s: facts, one fact by its id, offered "
+                                "or not, what changed since a date, flavors by size, two flavors compared, a "
+                                "service in a region, services of AWS and Azure mapped to TCP, live prices and "
+                                "exact arithmetic. Four "
                                 "prompts and the files of the dataset as resources. Unofficial. No network unless you "
                                 "switch on live prices or the update check in the settings, nothing written."
                                 % (NAME, day),
@@ -1798,7 +1848,7 @@ def put(c: obs.Client, folder: Path, *, replace: bool = False) -> list[str]:
 
 # into the root, README.md over the one there; LICENSE is the repository's own, the put never touches it
 GITHUB_FILES = ("README.md", "facts.md", "facts.jsonl", "services.md", STATS_FILE, "topics", MCP_FILE,
-                CODE_LICENCE_FILE, PYPROJECT_FILE, CHANGES_FILE, ALIASES_FILE)
+                CODE_LICENCE_FILE, PYPROJECT_FILE, CHANGES_FILE, ALIASES_FILE, *TABLE_FILES)
 GITHUB_DEEP = (ISSUE_FORM,)                 # below the root, copied file by file: the rest of .github is the repository's own
 STALE_PRICES = "prices"                     # a folder of an older release; the put removes it from the repository
 GITHUB_ASSETS = ("HOW-TO.pdf", "MANIFEST.json")                                    # with the zip, on the release
