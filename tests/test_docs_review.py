@@ -620,3 +620,33 @@ def test_a_session_in_the_repository_is_told_once_of_each_comment(home, docs, st
     assert docsreview.notices(str(repo), "s1", store)[0].endswith(
         "the owner wrote: And the date. (awb docs report rework, then awb docs report rewrite DR-0001 --spec FILE)")
     assert docsreview.rows(store)["rows"][0]["id"] == "DR-0001", "the marks are no drafts"
+
+
+def test_a_host_file_not_written_by_the_seal_or_an_unreadable_store_never_stops_the_status(home, tmp_path,
+                                                                                        monkeypatch):
+    """C-508: the owner status of a test read the state folder of the host and stopped on a PermissionError. The
+    store of a sealed host needs a host file that names the owner, takes its place from that file and counts as not
+    marked when it cannot be looked at."""
+    from awb.tcp import owner
+    monkeypatch.delenv("AWB_DOCS_REPORTS", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "owner-home"))
+    first = tmp_path / "owner-home" / "tcp-awb" / "presentations" / "docs-reports"
+    state = tmp_path / "var" / "awb-materials" / "docs-reports"
+    state.mkdir(parents=True)
+    (state / docsreport.MARKER).write_text("", encoding="utf-8")
+    conf = tmp_path / "paths.conf"
+    conf.write_text("work_host = awb-test\n")
+    monkeypatch.setenv("AWB_CONF", str(conf))
+    monkeypatch.setattr(docsreport, "STATE_STORE", "/nonexistent-host-folder/docs-reports")
+    assert docsreport.state_store() is None and docsreport.store() == first, "not a host file of the seal"
+    conf.write_text("owner = ownr\ndocs_reports_store = %s\n" % state)
+    assert docsreport.state_store() == state and docsreport.store() == state, "the place comes from the host file"
+
+    def refused(self, *a, **k):
+        raise PermissionError(13, "Permission denied")
+    monkeypatch.setattr(type(state), "is_file", refused)
+    assert docsreport.store() == first
+    monkeypatch.setattr(type(state), "is_dir", refused)
+    assert docsreport.state_store() is None and docsreport.store() == first
+    view = owner.docs_reports()
+    assert view["rows"] == [] and view["folder"] == str(first)

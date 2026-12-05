@@ -861,10 +861,12 @@ def _dev_requests(data: dict) -> str:
 
 def _docs_rework(data: dict) -> str:
     """The drafts of awb docs report the owner sent back from his console, told once to a session in the
-    repository (awb/tcp/docsreview.py notices)."""
+    repository (awb/tcp/docsreview.py notices). The module lives in the platform package, which the core never
+    imports: it is loaded by name (deploy.DYNAMIC) and a host without it tells nothing."""
+    docsreview = _module("tcp.docsreview")
+    if docsreview is None:
+        return ""
     try:
-        from awb.tcp import docsreview
-
         return "\n".join(docsreview.notices(_session_folder(data), data.get("session_id")))
     except Exception:
         return ""

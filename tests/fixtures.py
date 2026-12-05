@@ -44,7 +44,11 @@ BUCKET_TOKEN = "<bucket:%s:%s>" % (CUSTOMER_CODE, BUCKET_HANDLE_NAME)
 CONTROL_UNREGISTERED = "Musterhausen"
 
 # words that look like names but must stay (stop list controls)
-KEEP_WORDS = ["Netzwerkbrücke", "Load Balancer", "Terraform", "PostgreSQL", "Streng Geheim", "Blob Storage", "Key Vault", "Schlüsselverwaltung", "Rotation", "German Federal Office for Information Security", "Cloud Computing Compliance Criteria Catalogue"]
+KEEP_WORDS = ["Netzwerkbrücke", "Load Balancer", "Terraform", "PostgreSQL", "Streng Geheim", "Blob Storage", "Key Vault", "Schlüsselverwaltung", "Rotation", "German Federal Office for Information Security", "Cloud Computing Compliance Criteria Catalogue",
+              # the issue forms of the documentation repositories, the answers of GitHub and the tool name the
+              # trace screen of awb docs report refuses (tests/test_docs_*.py)
+              "Bug Report", "Feature Demand", "Gap Description", "Requested Documents", "Additional Context",
+              "Not Found", "Validation Failed", "Server Error", "Architect Workbench"]
 
 ALL_REGISTERED = CUSTOMER_FORMS + PERSON_FORMS + ORG_FORMS + LAWFIRM_FORMS + PLACE_FORMS
 

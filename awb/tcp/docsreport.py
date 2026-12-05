@@ -458,17 +458,30 @@ def first_store() -> Path:
 
 
 def state_store() -> Path | None:
-    """The store of a sealed host (a host with a host file and the state folder of the materials service); None on
-    any other host, a test host among them."""
-    state = Path(STATE_STORE)
-    return state if config.host_conf() and state.parent.is_dir() else None
+    """The store of a sealed host: a host file written by the seal (it names the owner) and the state folder of the
+    materials service. The place is `docs_reports_store` of the host file, else STATE_STORE. None on any other host,
+    a test host among them, and when the folder cannot be looked at."""
+    conf = config.host_conf()
+    if not conf.get("owner"):
+        return None
+    state = Path(conf.get("docs_reports_store") or STATE_STORE)
+    try:
+        return state if state.parent.is_dir() else None
+    except OSError:
+        return None
 
 
 def store() -> Path:
+    """The folder of the drafts. A store of a sealed host that cannot be read counts as not marked: the owner status
+    and the commands never stop on it."""
     if os.environ.get(STORE_ENV):
         return Path(os.environ[STORE_ENV])
     state = state_store()
-    return state if state is not None and (state / MARKER).is_file() else first_store()
+    try:
+        marked = state is not None and (state / MARKER).is_file()
+    except OSError:
+        marked = False
+    return state if marked else first_store()
 
 
 def owner_side() -> None:

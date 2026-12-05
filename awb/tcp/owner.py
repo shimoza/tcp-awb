@@ -262,7 +262,11 @@ def docs_reports() -> dict:
     try:
         return docsreport.view()
     except Exception:
-        return {"readable": False, "folder": str(docsreport.store()), "rows": []}
+        try:
+            folder = str(docsreport.store())
+        except Exception:
+            folder = None
+        return {"readable": False, "folder": folder, "rows": []}
 
 
 def career_feed(p: config.Paths) -> dict:
