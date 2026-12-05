@@ -36,6 +36,8 @@ def test_the_worklist_holds_the_expired_entries_with_how_to_check_them(home):
     fresh = entry("ECS flavor s3.large.2 is offered in eu-de")
     live = entry("ECS flavor s3.xlarge.2 is offered in eu-de", checked=OLD)
     api = entry("GET /v3/{project_id}/elb/loadbalancers pages with marker and limit", checked=OLD, cls="api")
+    quota = entry("The ELB quota of a project counts load balancers and listeners", checked=OLD, cls="api",
+                  tags=["elb"])
     sd = entry("Section 6.5.1 of the service description prices traffic under three items", grade="contract",
                checked=OLD, tags=["network"], source="service description, revision 17.08.2026")
     said = entry("Support answers tickets in German and English", grade="said", checked=OLD, tags=["other"])
@@ -44,7 +46,8 @@ def test_the_worklist_holds_the_expired_entries_with_how_to_check_them(home):
     methods = {w["id"]: w["method"] for w in work}
     assert fresh.id not in methods
     assert methods[live.id].startswith("read-only live call (awb cloud get)")
-    assert methods[api.id].endswith("else the API reference in the mirror (grade docs)")
+    assert api.id not in methods                 # a live api fact holds until a release note or a docs change
+    assert methods[quota.id].endswith("else the API reference in the mirror (grade docs)")
     assert methods[sd.id].startswith("service description")
     assert methods[said.id].startswith("find a source")
     assert methods[hcs.id] == "hcs: not from this host"
