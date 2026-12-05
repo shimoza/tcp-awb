@@ -1596,8 +1596,8 @@ the materials service (`awb/tcp/web/docs_review.py` over `awb/tcp/docsreview.py`
 - `GET /api/owner/docs-reports/item?id=DR-NNNN[&from=N&to=M]`: one draft in full: the fields of its form, what may
   be done now and why not, every version, every action, the last look at GitHub, the address of the filled form and
   of the duplicate search; with from and to the lines of version N against version M.
-- `POST /api/owner/docs-reports/act` `{id, action, ...}` (edit and approve need `base`, 400 without it): edit `{fields, base}`, category `{category, why, terms}`,
-  comment `{comment}` (the draft goes to rework, the drafter reads it with `awb docs report rework` and answers
+- `POST /api/owner/docs-reports/act` `{id, action, ...}` (edit, category, comment and approve need `base`, 400 without it): edit `{fields, base}`, category
+  `{category, why, terms, base}`, comment `{comment, base}` (the draft goes to rework, the drafter reads it with `awb docs report rework` and answers
   with `rewrite`), take-back, approve `{base}`, drop `{why}`, restore, check, find, record `{url}`, release,
   prepare. `base` is `{version, sha256}` of what the owner saw; a draft that changed since answers 409.
 - `POST /api/owner/docs-reports/publish` `{id, sha256, confirm}`: the second confirmation of a post. `prepare`
@@ -1612,7 +1612,8 @@ hides or renders, a zero-width or direction character and a footer (a rule or a 
 its kind only. Mentions, issue references and links to any host but the documentation and its repositories are refused too.
 The draft id, the fact id and the versions stay in the store. The search terms, the line on the category and a
 comment get the text screen, the traces and a refusal of the form `owner's word:` (`docsreport.side_screen`); the
-rework notice of a session quotes only what the owner wrote in the console. Every read of GitHub sends the neutral
+rework notice of a session names the draft and the command and never quotes the comment; `awb docs report rework`
+shows a comment of the owner only, under a line that calls it data for the rewrite. Every read of GitHub sends the neutral
 User-Agent `docs-check`. It runs with the text screen
 (`docsreport.final_screen`) at the yes, at an edit, before the dialog of a post and in the helper right before gh;
 a text with a trace gets no filled form either.

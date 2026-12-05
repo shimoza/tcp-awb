@@ -91,22 +91,29 @@ def test_one_draft_comes_with_its_text_its_history_and_a_difference(review):
         refused(lambda: review.item(bad), 400)
 
 
-def test_the_actions_move_the_draft_and_refusals_name_fields_only(review, store):
+def test_the_actions_move_the_draft_on_the_version_read_and_refusals_name_fields_only(review, store):
+    """Edit, category, comment and approve name the version the owner read (P3-6 of the review of 2026-12-05): each
+    is refused with 400 without base and with 409 on a version the drafter overtook."""
     item = review.item("id=DR-0001")
     fields = dict({f["label"]: f["text"] for f in item["fields"]}, title=item["title"])
     name = fixtures.CUSTOMER_FORMS[1]
     with pytest.raises(docs_review.Refused) as err:
         act(review, "edit", base=base(item), fields=dict(fields, Impact="Seen while working for %s." % name))
     assert err.value.status == 422 and str(err.value) == "Impact: name" and name not in str(err.value)
-    refused(lambda: act(review, "edit", fields=fields), 400)
+    refused(lambda: act(review, "edit", fields=fields), 400, "base")
     stale = base(item)
     item = act(review, "edit", base=stale, fields=dict(fields, Impact="An impact of the second version."))
     refused(lambda: act(review, "approve", base=stale), 409, "changed since you read it")
-    assert act(review, "category", category="outdated page", why="It was right once.")["category"] == "outdated page"
-    refused(lambda: act(review, "category", category="typo"), 422, "category: one of")
+    refused(lambda: act(review, "category", category="outdated page", why="It was right once."), 400, "base")
+    refused(lambda: act(review, "category", base=stale, category="outdated page"), 409, "changed since you read it")
+    item = act(review, "category", base=base(item), category="outdated page", why="It was right once.")
+    assert item["category"] == "outdated page"
+    refused(lambda: act(review, "category", base=base(item), category="typo"), 422, "category: one of")
     item = act(review, "approve", base=base(item))
     assert item["state"] == "approved" and "publish" in item["can"]
-    item = act(review, "comment", comment="Name the region.")
+    refused(lambda: act(review, "comment", comment="Name the region."), 400, "base")
+    assert docsreport.get("DR-0001", store)[0]["state"] == "approved", "a comment without base changes nothing"
+    item = act(review, "comment", base=base(item), comment="Name the region.")
     assert item["state"] == "rework" and item["comment"] == "Name the region." and item["waits"] == "drafter"
     assert act(review, "take-back")["state"] == "draft"
     refused(lambda: act(review, "drop", why=""), 422, "why: ")
@@ -115,7 +122,8 @@ def test_the_actions_move_the_draft_and_refusals_name_fields_only(review, store)
     for bad in ({"id": "DR-0001", "action": "delete"}, {"id": "x", "action": "approve"}, [], "x",
                 {"id": "DR-0001", "action": "comment"}, {"id": "DR-0001", "action": "approve", "base": {"version": "1"}}):
         refused(lambda: review.act(bad), 400)
-    refused(lambda: review.act({"id": "DR-0009", "action": "approve"}), 404)
+    for action in ("edit", "category", "comment", "approve"):
+        refused(lambda: review.act({"id": "DR-0009", "action": action}), 404)
     assert [e["action"] for e in docsreview.events_of(store, "DR-0001")] == [
         "drafted", "edited", "category", "approved", "comment", "taken back", "dropped", "restored"]
     assert all(e["actor"] in ("owner", "drafter") for e in docsreview.events_of(store, "DR-0001"))

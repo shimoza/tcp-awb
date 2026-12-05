@@ -46,7 +46,7 @@ PATHS = (ROWS, ITEM, ACT, PUBLISH)
 BODY_MAX = 131072
 ACTIONS = ("edit", "category", "comment", "take-back", "approve", "drop", "restore", "check", "find", "record",
            "release", "prepare")
-NEEDS_BASE = ("edit", "approve")
+NEEDS_BASE = ("edit", "category", "comment", "approve")
 CONFIRM_SECONDS = 600
 NO_HELPER = ("The GitHub helper does not run on this host, so nothing can be posted from here. Open the filled form "
              "instead and record the address of your issue.")
@@ -181,9 +181,9 @@ class Review:
 
         def run():
             if base is None and action in NEEDS_BASE:
-                # what the owner saw must be what he approves: a text the drafter rewrote after he read it is never
-                # approved by a request that names no version (P3-6 of the review of 2026-12-05); an unknown draft
-                # still answers 404 first
+                # what the owner saw must be what he acts on: a text the drafter rewrote after he read it is never
+                # approved, edited, commented or given a category by a request that names no version (P3-6 of the
+                # review of 2026-12-05); the page sends base with each of the four; an unknown draft answers 404 first
                 docsreport.get(draft_id, folder)
                 raise Refused(400, "Invalid request: base (the version and the hash you read) is required.")
             if action == "edit":
