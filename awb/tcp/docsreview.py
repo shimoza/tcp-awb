@@ -243,7 +243,8 @@ def ensure(draft_id: str, *, folder: Path | None = None, actor: str = "command",
 
 
 def classify(draft_id: str, *, category: str | None = None, why: str | None = None, terms: str | None = None,
-             actor: str = "owner", base=None, folder: Path | None = None, now: dt.datetime | None = None) -> dict:
+             actor: str = "owner", base=None, folder: Path | None = None, now: dt.datetime | None = None,
+             register_path: Path | None = None) -> dict:
     """Set the category of a draft, the line that says why and the terms of the duplicate search. A category that
     needs the other issue form sends the draft to rework: its text was written for the fields of the first form.
     A yes does not outlive a change of the form or the category `unclear`."""
@@ -254,6 +255,9 @@ def classify(draft_id: str, *, category: str | None = None, why: str | None = No
         keys = "; ".join(docsclass.terms(terms)) if terms is not None else None
     except ValueError as err:
         raise Refused(str(err)) from None
+    found = docsreport.side_screen({"dup_terms": keys or "", "category_why": line or ""}, register_path)
+    if found:
+        raise Refused(found)
     with _open(draft_id, folder, actor, now) as tx:
         tx.state("draft", "rework", "approved")
         tx.check(base)
@@ -292,6 +296,8 @@ def comment(draft_id: str, text: str, *, actor: str = "owner", base=None, folder
     if not text or len(text) > COMMENT_MAX or any(ord(c) < 32 and c != "\n" for c in text):
         raise Refused("comment: a text of at most %d characters" % COMMENT_MAX)
     stops = [k for k in docsreport.screen({"comment": text}, register_path) if k.split(": ")[1] in _COMMENT_STOPS]
+    if docsreport._OWNER_WORD.search(text):
+        stops.append("comment: owner's word")
     if stops:
         raise Refused(stops)
     with _open(draft_id, folder, actor, now) as tx:
@@ -575,10 +581,22 @@ def waiting(folder: Path | None = None) -> list[dict]:
     for head, issue in docsreport.load(folder):
         if head["state"] != "rework":
             continue
-        last = next((e for e in reversed(events_of(folder, head["id"])) if e["action"] in ("comment", "category")),
-                    None)
-        out.append(dict(_row(head, issue), comment=last["note"] if last else ""))
+        out.append(dict(_row(head, issue), comment=_sent_back(head, events_of(folder, head["id"]))[1]))
     return out
+
+
+def _sent_back(head: dict, events: list[dict]) -> tuple[dict | None, str]:
+    """(the event that sent a draft to rework, what the drafter is told). Only an event of the owner counts: his
+    comment, or his change of the category that needs the other form. A line of the drafter (a category set by
+    migrate, its why and its terms) is never shown as his word (P2-3 of the review of 2026-12-05)."""
+    for e in reversed(events):
+        if e["action"] == "comment" and e["actor"] == "owner":
+            return e, e["note"]
+        if e["action"] == "category" and e["actor"] == "owner" and "the text needs the other issue form" in e["note"]:
+            return e, e["note"]
+        if e["action"] in ("rewritten", "drafted", "taken back"):
+            break
+    return None, ""
 
 
 def history(draft_id: str, folder: Path | None = None) -> list[str]:
@@ -769,8 +787,8 @@ def notices(cwd: str, session_id, folder: Path | None = None) -> list[str]:
         marks = folder / (".seen-" + hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:24])
         marks.mkdir(mode=0o700, exist_ok=True)
         for row in rows:
-            events = events_of(folder, row["id"])
-            last = next((e for e in reversed(events) if e["action"] in ("comment", "category")), None)
+            head, _ = docsreport.get(row["id"], folder)
+            last, said = _sent_back(head, events_of(folder, row["id"]))
             if last is None:
                 continue
             try:
@@ -778,9 +796,10 @@ def notices(cwd: str, session_id, folder: Path | None = None) -> list[str]:
                                  os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600))
             except FileExistsError:
                 continue
+            # only a comment the owner wrote in the console is quoted (_sent_back), and comment() refuses the form
+            # of an owner decision, so the line never carries model text or a decision as his word (P2-3)
             out.append("docs report %s waits for its rewrite, the owner wrote: %s (awb docs report rework, then "
-                       "awb docs report rewrite %s --spec FILE)" % (row["id"], docsreport.flat(last["note"])[:300],
-                                                                    row["id"]))
+                       "awb docs report rewrite %s --spec FILE)" % (row["id"], docsreport.flat(said)[:300], row["id"]))
     except (OSError, ReportError, ValueError):
         return out
     return out

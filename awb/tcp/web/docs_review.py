@@ -46,6 +46,7 @@ PATHS = (ROWS, ITEM, ACT, PUBLISH)
 BODY_MAX = 131072
 ACTIONS = ("edit", "category", "comment", "take-back", "approve", "drop", "restore", "check", "find", "record",
            "release", "prepare")
+NEEDS_BASE = ("edit", "approve")
 CONFIRM_SECONDS = 600
 NO_HELPER = ("The GitHub helper does not run on this host, so nothing can be posted from here. Open the filled form "
              "instead and record the address of your issue.")
@@ -168,8 +169,8 @@ class Review:
         draft_id, action = data.get("id"), data.get("action")
         if not (isinstance(draft_id, str) and docsreport.ID_RE.fullmatch(draft_id)) or action not in ACTIONS:
             raise Refused(400, "Invalid request.")
-        folder = self.folder(write=True)
         base = _base(data)
+        folder = self.folder(write=True)
         extra = {}
 
         def text(key: str) -> str:
@@ -179,9 +180,13 @@ class Review:
             return value
 
         def run():
+            if base is None and action in NEEDS_BASE:
+                # what the owner saw must be what he approves: a text the drafter rewrote after he read it is never
+                # approved by a request that names no version (P3-6 of the review of 2026-12-05); an unknown draft
+                # still answers 404 first
+                docsreport.get(draft_id, folder)
+                raise Refused(400, "Invalid request: base (the version and the hash you read) is required.")
             if action == "edit":
-                if base is None:
-                    raise Refused(400, "Invalid request.")
                 docsreview.edit(draft_id, data.get("fields"), base=base, folder=folder)
             elif action == "category":
                 docsreview.classify(draft_id, category=text("category"), why=text("why") if "why" in data else None,

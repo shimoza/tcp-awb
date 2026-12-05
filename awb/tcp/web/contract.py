@@ -1746,8 +1746,8 @@ def _schemas() -> dict:
                              enum=["edit", "category", "comment", "take-back", "approve", "drop", "restore", "check",
                                    "find", "record", "release", "prepare"]),
             "base": obj({"version": integer(minimum=1), "sha256": string(pattern="^[0-9a-f]{64}$")}, closed=True,
-                        description="The version and the hash the owner saw. Required for edit; when the draft "
-                                    "changed since, the action is refused with 409."),
+                        description="The version and the hash the owner saw. Required for edit and approve (400 "
+                                    "without it); when the draft changed since, the action is refused with 409."),
             "fields": {"type": "object", "additionalProperties": {"type": "string"},
                        "description": "For edit: title and the text of every field by its label."},
             "category": string("For category.", enum=DOCS_CATEGORIES),
