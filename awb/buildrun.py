@@ -130,6 +130,10 @@ RELEASE = running_release()
 """Read once at import: the src link resolved now names the release whose code this process loaded."""
 
 
+POLICY_EVERY = 60
+"""Seconds between two runs of the model budget's tick in the serving runner."""
+
+
 class Runner:
     def __init__(self, host: Host):
         self.host = host
@@ -137,6 +141,7 @@ class Runner:
         self.release = RELEASE
         self.serving = False
         self.recorded: str | None = None
+        self.policy_at = 0.0
 
     def log(self, text: str) -> None:
         if not self.host.quiet:
@@ -291,6 +296,14 @@ class Runner:
         model of the next session; returns the hold of the budget or None."""
         h = self.host
         mode = h.build_mode
+        if self.serving and h.wall() - self.policy_at >= POLICY_EVERY:
+            # the model budget (awb/budget.py): the shared file and the decision, written by the owner's runner since
+            # the owner status unit has no network and a read-only home; never raises
+            self.policy_at = h.wall()
+            with contextlib.suppress(Exception):
+                from awb import budget
+
+                budget.tick(h.wall(), h.runs)
         if mode not in buildbudget.MODES or h.model not in MODELS:
             return None
         buildbudget.tick(mode, h.runs, h.wall(), h.key_cap, h.board, self.mail)
@@ -550,8 +563,10 @@ class Runner:
         t = h.template
         task, settings = ctx.task, t / ".claude" / "settings.json"
         if h.build_mode == "auto" and h.model == "key":
-            # the key fallback: sonnet unless the block is an opus security review, the settings with apiKeyHelper
-            task = dataclasses.replace(task, model=buildbudget.fallback_model(task.model, task.title))
+            # the key fallback: sonnet unless the block is an opus security review or the model budget keeps the
+            # models (the credit is to be spent), the settings with apiKeyHelper
+            if not buildbudget.keep_models(h.build_mode, h.runs, h.wall()):
+                task = dataclasses.replace(task, model=buildbudget.fallback_model(task.model, task.title))
             settings = key_settings(settings, ctx.folder)
         spec = Spec("awb-task-%s" % ctx.tid, client_argv(h, task, session), clock, str(clone), str(home),
                     rw=[str(clone), str(home)], hidden=_hidden(h, ctx),

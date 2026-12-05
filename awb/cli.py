@@ -11,7 +11,7 @@ awb report, awb career, awb write, awb voice, awb review, awb calc, awb hook, aw
 awb bucket, awb files, awb clean, awb import, awb words, awb rules, awb wipe-learn, awb compare, awb reveal, awb price, awb pricebook, awb cloud, awb mirror, awb refresh,
 awb dataset, awb english, awb ask, awb inbox, awb xchg, awb howto, awb start, awb fetch, awb paste, awb material, awb keys,
 awb migrate, awb lab, awb tenant, awb api, awb service, awb board, awb web, awb owner, awb ui, awb build, awb pr,
-awb deploy, awb doc, awb docs, awb pdf, awb docx, awb winlab, awb platform-status, awb codex, awb exit, awb queue,
+awb deploy, awb doc, awb docs, awb pdf, awb docx, awb winlab, awb platform-status, awb codex, awb budget, awb exit, awb queue,
 awb open, awb side, awb lessons, awb dev, awb desk, awb version, awb handover, awb cost, awb mcp, awb solutions, awb ux, awb state, awb host.
 
 Exit codes: 0 ok, 1 findings or a file withheld, 2 usage or error.
@@ -1091,6 +1091,8 @@ DELEGATED = {
     "lessons": ("lessons", "lesson cards from the project's own transcripts: distill CODE (the work user, in the project; awb close runs it too)"),
     "side": ("side", "side sessions of a project: start NAME --brief FILE [--model] [--effort], status, take, stop, drop"),
     "codex": ("tcp.codex", "Codex for bounded non-UI work: usage (the quota), run TASKFILE (a worktree, never a commit), status"),
+    "budget": ("budget", "the model budget: show, decide, model CLASS, observe sub, statusline, credit set, sync, "
+                         "share propose|accept, keys, rules show|set"),
     "build": ("build", "the self-build: the task queue (add, draft, list, status, show, answer, retry, widen, stop), "
                       "a quick test run (quick) and its runner (serve, selftest, probe)"),
     "pr": ("prtake", "take a pull request of a cloud session: rebase, awb build check, merge, push, close"),

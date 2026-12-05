@@ -37316,8 +37316,225 @@
    "name": "build check: the command passes --tests-replaced split at commas and refuses a word that is no test id",
    "run": ".venv/bin/pytest tests/test_build_runner.py::test_awb_build_check_passes_tests_replaced_split_at_commas_and_refuses_a_word_that_is_no_test",
    "status": "passing"
+  },
+  {
+   "id": "MB-CORE-001",
+   "phase": "model-budget",
+   "name": "the core imports nothing of the workbench and only the standard library (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_the_core_imports_nothing_of_the_workbench_and_only_the_standard_library",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-002",
+   "phase": "model-budget",
+   "name": "the rules take the defaults and refuse an unknown name or a bad value (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_the_rules_take_the_defaults_and_refuse_an_unknown_name_or_a_bad_value",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-003",
+   "phase": "model-budget",
+   "name": "a billing reading of the home harness is read and the grants are sorted by expiry (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_a_billing_reading_of_the_home_harness_is_read_and_the_grants_are_sorted_by_expiry",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-004",
+   "phase": "model-budget",
+   "name": "a billing reading with a wrong field is refused (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_a_billing_reading_with_a_wrong_field_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-005",
+   "phase": "model-budget",
+   "name": "a side object is its own side only (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_a_side_object_is_its_own_side_only",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-006",
+   "phase": "model-budget",
+   "name": "the spend since the reading comes off the earliest grant first and the purchased balance last (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_the_spend_since_the_reading_comes_off_the_earliest_grant_first_and_the_purchased_balance_last",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-007",
+   "phase": "model-budget",
+   "name": "subscription burn save normal and unknown at their edges (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_subscription_burn_save_normal_and_unknown_at_their_edges",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-008",
+   "phase": "model-budget",
+   "name": "credit spend when the pace leaves the grants unused save when little is left (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_credit_spend_when_the_pace_leaves_the_grants_unused_save_when_little_is_left",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-009",
+   "phase": "model-budget",
+   "name": "a billing reading older than eight days is stale and switches nothing (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_a_billing_reading_older_than_eight_days_is_stale_and_switches_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-010",
+   "phase": "model-budget",
+   "name": "the decision of 2026 12 05 runner on the key cap raised fable from the credit (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_the_decision_of_2026_12_05_runner_on_the_key_cap_raised_fable_from_the_credit",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-011",
+   "phase": "model-budget",
+   "name": "pinned modes stay pinned and save keeps the runner on the login (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_pinned_modes_stay_pinned_and_save_keeps_the_runner_on_the_login",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-012",
+   "phase": "model-budget",
+   "name": "without the owner rule a switch is a proposal and the fable cap closes fable (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_without_the_owner_rule_a_switch_is_a_proposal_and_the_fable_cap_closes_fable",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-013",
+   "phase": "model-budget",
+   "name": "key expiry and a lapsing grant warn (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_key_expiry_and_a_lapsing_grant_warn",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-014",
+   "phase": "model-budget",
+   "name": "a decision is used until its until only (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_a_decision_is_used_until_its_until_only",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-015",
+   "phase": "model-budget",
+   "name": "the shares are the owners only and never roll back (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_the_shares_are_the_owners_only_and_never_roll_back",
+   "status": "passing"
+  },
+  {
+   "id": "MB-CORE-016",
+   "phase": "model-budget",
+   "name": "the home harness runs the core alone over a folder (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_the_home_harness_runs_the_core_alone_over_a_folder",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-001",
+   "phase": "model-budget",
+   "name": "the key spend comes from the ledger per day with its fable part (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_the_key_spend_comes_from_the_ledger_per_day_with_its_fable_part",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-002",
+   "phase": "model-budget",
+   "name": "credit set is the manual billing reading and a bad grant is refused (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_credit_set_is_the_manual_billing_reading_and_a_bad_grant_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-003",
+   "phase": "model-budget",
+   "name": "the statusline keeps the weekly window and prints one short line (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_the_statusline_keeps_the_weekly_window_and_prints_one_short_line",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-004",
+   "phase": "model-budget",
+   "name": "decide apply hands the runner the key and the cap and the runner follows (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_decide_apply_hands_the_runner_the_key_and_the_cap_and_the_runner_follows",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-005",
+   "phase": "model-budget",
+   "name": "login only holds the queue on a limit hit instead of the key (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_login_only_holds_the_queue_on_a_limit_hit_instead_of_the_key",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-006",
+   "phase": "model-budget",
+   "name": "a pinned host never gets a runner part (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_a_pinned_host_never_gets_a_runner_part",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-007",
+   "phase": "model-budget",
+   "name": "a broken rules file stops the decision instead of spending more (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_a_broken_rules_file_stops_the_decision_instead_of_spending_more",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-008",
+   "phase": "model-budget",
+   "name": "sync reads the owner shares home and billing and writes only awb (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_sync_reads_the_owner_shares_home_and_billing_and_writes_only_awb",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-009",
+   "phase": "model-budget",
+   "name": "sync refuses a billing reading of the workbench side and shares that are not the owners (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_sync_refuses_a_billing_reading_of_the_workbench_side_and_shares_that_are_not_the_owners",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-010",
+   "phase": "model-budget",
+   "name": "a stale home billing reading is marked and switches nothing (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_a_stale_home_billing_reading_is_marked_and_switches_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-011",
+   "phase": "model-budget",
+   "name": "share accept needs the owners words and writes shares json (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_share_accept_needs_the_owners_words_and_writes_shares_json",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-012",
+   "phase": "model-budget",
+   "name": "sync without a bucket in the rules says so (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_sync_without_a_bucket_in_the_rules_says_so",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-013",
+   "phase": "model-budget",
+   "name": "rules set keeps a dated backup and refuses an unknown rule (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_rules_set_keeps_a_dated_backup_and_refuses_an_unknown_rule",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-014",
+   "phase": "model-budget",
+   "name": "the model command and the console field (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_the_model_command_and_the_console_field",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-015",
+   "phase": "model-budget",
+   "name": "the serving runner ticks the budget once a minute and a test runner never (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_the_serving_runner_ticks_the_budget_once_a_minute_and_a_test_runner_never",
+   "status": "passing"
   }
  ],
- "total_tests": 5331,
+ "total_tests": 5362,
  "checked": "2026-11-22"
 }

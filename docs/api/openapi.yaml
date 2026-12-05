@@ -4141,7 +4141,7 @@ paths:
       tags:
         - owner
       summary: The vault, the key service, the release and the page, with the csrf of the owner session.
-      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs (the docs-reports routes), nothing is posted from here."
+      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs (the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; a change of a rule or a share stays a command of the owner."
       responses:
         "200":
           description: From the status file of the owner's timer.
@@ -4373,6 +4373,57 @@ paths:
                           drafted: "2026-12-04"
                           file: DR-0001.md
                           url: "https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis/example.html"
+                    budget:
+                      readable: true
+                      at: "2026-12-05T11:30:00Z"
+                      subscription:
+                        mode: normal
+                        used: 84
+                        closed:
+                          - fable
+                        hours_to_reset: 12.5
+                        reset: "2026-12-06T00:00:00Z"
+                        read_at: "2026-12-05T11:25:00Z"
+                        models:
+                          fable: 100
+                      credit:
+                        mode: spend
+                        why: at the pace of the last 7 days 0.00 of 195.00 USD would be used before the grants lapse
+                        stale: false
+                        read_at: "2026-12-05T11:11:00Z"
+                        source: home billing reading
+                        grants:
+                          - name: API credit (Max)
+                            remaining_usd: 96.58
+                            estimate_usd: 96.58
+                            expires: "2026-12-20T00:00:00Z"
+                          - name: API credit (Ultra)
+                            remaining_usd: 129.88
+                            estimate_usd: 129.88
+                            expires: "2026-12-26T10:02:00Z"
+                        purchased_usd: 4.98
+                        awb_left: 200
+                        home_left: 26
+                        share:
+                          awb: 200
+                          home: 26
+                      runner:
+                        build_mode: auto
+                        pot: key
+                        key_cap_usd: 65.25
+                      fable_credit_usd: 0.16
+                      models:
+                        judgment:
+                          id: claude-fable-5-2
+                          pot: key
+                        build:
+                          id: claude-opus-5-5
+                          pot: login
+                      sync:
+                        at: "2026-12-05T11:00:00Z"
+                        ok: true
+                      proposals: []
+                      warnings: []
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -8840,6 +8891,8 @@ components:
           "$ref": "#/components/schemas/OwnerRequests"
         docs_reports:
           "$ref": "#/components/schemas/OwnerDocsReports"
+        budget:
+          "$ref": "#/components/schemas/OwnerBudget"
       required:
         - vault
         - keys
@@ -8906,6 +8959,267 @@ components:
         - readable
         - since
         - rows
+    OwnerBudget:
+      type: object
+      description: "The model budget (awb budget): the subscription and the API credit, the runner's pot, the model per task class. Read only."
+      properties:
+        readable:
+          type: boolean
+          description: "false when the owner's timer could not build the model budget; then nothing else."
+        at:
+          type: string
+          description: When the decision was made.
+          format: date-time
+        subscription:
+          type: object
+          properties:
+            mode:
+              type: string
+              description: burn (the weekly window resets soon with much left), save (use runs ahead of the even pace), normal or unknown (no fresh reading).
+              enum:
+                - burn
+                - save
+                - normal
+                - unknown
+            used:
+              type:
+                - number
+                - "null"
+              description: Percent of the weekly window of all models used.
+            closed:
+              type: array
+              description: Models whose weekly window is at 95 percent or more (all for the whole window).
+              items:
+                type: string
+            hours_to_reset:
+              type:
+                - number
+                - "null"
+              description: Hours to the weekly reset.
+            reset:
+              type:
+                - string
+                - "null"
+              description: The weekly reset.
+              format: date-time
+            read_at:
+              type:
+                - string
+                - "null"
+              description: When the reading was taken (statusline or the app's usage card).
+              format: date-time
+            models:
+              type: object
+              description: Percent used of the weekly window per model, as far as read.
+              properties:
+                fable:
+                  type: number
+                  description: Percent used of the weekly window of fable.
+                opus:
+                  type: number
+                  description: Percent used of the weekly window of opus.
+                sonnet:
+                  type: number
+                  description: Percent used of the weekly window of sonnet.
+                haiku:
+                  type: number
+                  description: Percent used of the weekly window of haiku.
+          required:
+            - mode
+        credit:
+          type: object
+          properties:
+            mode:
+              type: string
+              description: spend (the grants lapse unused at the pace of the last 7 days), save (little left), normal or unknown (no reading or one older than 8 days).
+              enum:
+                - spend
+                - save
+                - normal
+                - unknown
+            why:
+              type: string
+              description: One line why.
+            stale:
+              type: boolean
+              description: true when the billing reading is older than 8 days.
+            read_at:
+              type:
+                - string
+                - "null"
+              description: When the billing reading was taken.
+              format: date-time
+            source:
+              type:
+                - string
+                - "null"
+              description: home billing reading, owner command or owner's word.
+            grants:
+              type: array
+              description: Earliest expiry first.
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    description: The grant as the Console billing page names it.
+                  remaining_usd:
+                    type: number
+                    description: USD left at the reading.
+                  estimate_usd:
+                    type: number
+                    description: "USD left now: the key spend since the reading taken off the earliest grant first."
+                  expires:
+                    type: string
+                    description: When it lapses.
+                    format: date-time
+                required:
+                  - name
+                  - remaining_usd
+                  - estimate_usd
+                  - expires
+            purchased_usd:
+              type:
+                - number
+                - "null"
+              description: The purchased balance now (estimate).
+            awb_left:
+              type:
+                - number
+                - "null"
+              description: USD of the Workbench share left.
+            home_left:
+              type:
+                - number
+                - "null"
+              description: USD of the home harness share left.
+            share:
+              type: object
+              description: The shares the owner confirmed.
+              properties:
+                awb:
+                  type: number
+                home:
+                  type: number
+              required:
+                - awb
+                - home
+          required:
+            - mode
+        runner:
+          type: object
+          properties:
+            build_mode:
+              type: string
+              description: build_model of the host file.
+            pot:
+              type: string
+              description: "key, login, login-only or pinned login|key."
+            key_cap_usd:
+              type:
+                - number
+                - "null"
+              description: "The weekly key cap of the decision; null: the one of the host file."
+          required:
+            - build_mode
+            - pot
+            - key_cap_usd
+        fable_credit_usd:
+          type: number
+          description: USD of Fable runs on the key so far (the cap is a rule).
+        models:
+          type: object
+          description: Per task class the model id and the pot.
+          properties:
+            mechanical:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: "The full model id (ask: the model of the Ask page)."
+                pot:
+                  type: string
+                  description: login (the subscription) or key (the API credit).
+              required:
+                - id
+                - pot
+            build:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: "The full model id (ask: the model of the Ask page)."
+                pot:
+                  type: string
+                  description: login (the subscription) or key (the API credit).
+              required:
+                - id
+                - pot
+            review:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: "The full model id (ask: the model of the Ask page)."
+                pot:
+                  type: string
+                  description: login (the subscription) or key (the API credit).
+              required:
+                - id
+                - pot
+            judgment:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: "The full model id (ask: the model of the Ask page)."
+                pot:
+                  type: string
+                  description: login (the subscription) or key (the API credit).
+              required:
+                - id
+                - pot
+            ask:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: "The full model id (ask: the model of the Ask page)."
+                pot:
+                  type: string
+                  description: login (the subscription) or key (the API credit).
+              required:
+                - id
+                - pot
+        sync:
+          type: object
+          properties:
+            at:
+              type:
+                - string
+                - "null"
+              description: The last sync of the shared file.
+              format: date-time
+            ok:
+              type:
+                - boolean
+                - "null"
+              description: "Whether it worked; null when it never ran."
+          required:
+            - at
+            - ok
+        proposals:
+          type: array
+          description: What waits on the owner's word, with its rule or command.
+          items:
+            type: string
+        warnings:
+          type: array
+          description: Low balance, a lapsing grant, an expiring key, a stale reading.
+          items:
+            type: string
+      required:
+        - readable
     OwnerDocsReports:
       type: object
       description: "The drafts of issues for the official documentation (awb docs report): each from a fact proven live, read by the owner before anything is posted. From the status file, so up to a minute old; the review section reads /api/owner/docs-reports. Empty for a status file without them."
