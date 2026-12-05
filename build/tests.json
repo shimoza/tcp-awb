@@ -37533,8 +37533,36 @@
    "name": "the serving runner ticks the budget once a minute and a test runner never (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
    "run": ".venv/bin/pytest tests/test_budget.py::test_the_serving_runner_ticks_the_budget_once_a_minute_and_a_test_runner_never",
    "status": "passing"
+  },
+  {
+   "id": "MB-HOST-016",
+   "phase": "model-budget",
+   "name": "rules set by root leaves the file and its backup to group awb 640 (awb budget under sudo, live 2026-12-05 after f7c98a2)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_rules_set_by_root_leaves_the_file_and_its_backup_to_group_awb_640",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-017",
+   "phase": "model-budget",
+   "name": "rules set by the owner changes no owner or group (awb budget under sudo, live 2026-12-05 after f7c98a2)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_rules_set_by_the_owner_changes_no_owner_or_group",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-018",
+   "phase": "model-budget",
+   "name": "under sudo share accept runs as the owner and rules set stays root (awb budget under sudo, live 2026-12-05 after f7c98a2)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_under_sudo_share_accept_runs_as_the_owner_and_rules_set_stays_root",
+   "status": "passing"
+  },
+  {
+   "id": "MB-HOST-019",
+   "phase": "model-budget",
+   "name": "root without an owner behind sudo is refused (awb budget under sudo, live 2026-12-05 after f7c98a2)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_root_without_an_owner_behind_sudo_is_refused",
+   "status": "passing"
   }
  ],
- "total_tests": 5362,
+ "total_tests": 5366,
  "checked": "2026-11-22"
 }

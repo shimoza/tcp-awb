@@ -20,7 +20,7 @@ reading or a stale one) never switches anything. The decision: the pot of the bu
 build_model = auto), the weekly key cap, the model per task class and whether Fable comes from the login, from
 the credit or not at all, plus warnings and proposals. What the owner rules do not allow stays a proposal.
 
-The shared file is four objects under one prefix of the hand-over bucket, each written by one side only:
+The shared file is four objects under one prefix of the exchange bucket, each written by one side only:
 shares.json (the owner), awb.json (the Workbench), home.json and billing.json (the home harness).
 """
 from __future__ import annotations

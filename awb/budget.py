@@ -12,10 +12,11 @@ of 2026-12-05 with the change to D3: the weekly billing reading comes from the h
                                         prints one short line
     awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]
                                         the manual fallback of the billing reading (the Console billing page)
-    awb budget sync                     the shared budget file in the hand-over bucket: read shares.json, home.json
+    awb budget sync                     the shared budget file in the exchange bucket: read shares.json, home.json
                                         and billing.json, write awb.json
     awb budget share propose AWB HOME --why TEXT      a request for other shares, sent with the next sync
     awb budget share accept AWB HOME --owner-word TEXT the owner's confirmed shares: shares.json in the bucket
+                                        (under sudo every command but rules set runs as SUDO_USER)
     awb budget keys                     the keys in use, their expiry and the balance estimate
     awb budget rules [show]             the owner rules with their defaults
     sudo awb budget rules set NAME VALUE  one owner rule, a dated backup of the file first
@@ -46,7 +47,7 @@ from awb import budget_core as core
 RULES_FILE = "/etc/awb/budget-rules.conf"
 FILES = ("sub.json", "billing.json", "shares.json", "home.json", "decision.json", "request.json")
 SHARED = ("shares.json", "home.json", "billing.json", "awb.json")
-"""The four objects under the prefix of the hand-over bucket; the Workbench writes awb.json and, on the owner's
+"""The four objects under the prefix of the exchange bucket; the Workbench writes awb.json and, on the owner's
 command, shares.json, never home.json or billing.json."""
 READ_MAX = 256 << 10
 LEDGER_DAYS = 60
@@ -297,7 +298,7 @@ def _client(rules: dict):
     from awb import obs
 
     if not rules["bucket"] or not rules["bucket_keys"]:
-        raise BudgetFailed("no hand-over bucket in the rules (bucket and bucket_keys): sudo awb budget rules set")
+        raise BudgetFailed("no exchange bucket in the rules (bucket and bucket_keys): sudo awb budget rules set")
     return obs.Client(rules["bucket"], obs.keys_from_reference(rules["bucket_keys"]), rules["bucket_region"])
 
 
@@ -467,15 +468,34 @@ def rules_set(name: str, value: str, now: float | None = None) -> str:
     core.parse_rules(text)
     if old:
         stamp = dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
-        shutil.copy2(path, path.with_name(path.name + ".bak-" + stamp))
+        backup = path.with_name(path.name + ".bak-" + stamp)
+        shutil.copy2(path, backup)
+        _rules_group(backup)
     from awb import safefile
 
-    try:
-        mode = path.stat().st_mode & 0o777
-    except FileNotFoundError:
-        mode = 0o640
-    safefile.write_atomic(path, text.encode("utf-8"), mode=mode)
+    safefile.write_atomic(path, text.encode("utf-8"), mode=RULES_MODE)
+    _rules_group(path)
     return "%s = %s" % (name, value)
+
+
+RULES_MODE = 0o640
+RULES_GROUP = "awb"
+"""The rules file is root's, group awb, 640: the owner (in group awb) and the runner read it, only root writes it."""
+
+
+def _rules_group(path: Path) -> None:
+    """Written by root: the group awb and 640, else the owner's sync cannot read the rules (live 2026-12-05). A run
+    that is not root leaves owner and group as they are."""
+    if os.geteuid() != 0:
+        return
+    import grp
+
+    try:
+        gid = grp.getgrnam(RULES_GROUP).gr_gid
+    except KeyError:
+        raise BudgetFailed("the group %s is missing: the rules file stays root's alone" % RULES_GROUP) from None
+    os.chown(path, 0, gid)
+    os.chmod(path, RULES_MODE)
 
 
 # --------------------------------------------------------------------------- views
@@ -554,6 +574,27 @@ def show_text(d: dict) -> list[str]:
 
 # --------------------------------------------------------------------------- the command
 
+def _drop_to_owner() -> None:
+    """Under sudo every command but `rules set` runs as the owner who called sudo (SUDO_USER): his state folder, his
+    password store for the bucket pair (root has none; `sudo awb budget share accept` failed live on 2026-12-05) and
+    his runs folder. Root without SUDO_USER, or SUDO_USER root, is refused."""
+    import pwd
+
+    user = os.environ.get("SUDO_USER") or ""
+    try:
+        pw = pwd.getpwnam(user) if re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user) else None
+    except KeyError:
+        pw = None
+    if pw is None or pw.pw_uid == 0:
+        raise BudgetFailed("run awb budget as the owner (only rules set needs sudo)")
+    os.initgroups(user, pw.pw_gid)
+    os.setgid(pw.pw_gid)
+    os.setuid(pw.pw_uid)
+    os.environ.update(HOME=pw.pw_dir, USER=user, LOGNAME=user)
+    for name in ("XDG_STATE_HOME", "GNUPGHOME", "PASSWORD_STORE_DIR"):
+        os.environ.pop(name, None)
+
+
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="awb budget", description=__doc__.strip().splitlines()[0])
     sub = ap.add_subparsers(dest="cmd")
@@ -597,6 +638,12 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd is None:
         ap.print_usage(sys.stderr)
         return 2
+    if os.geteuid() == 0 and not (a.cmd == "rules" and a.what == "set"):
+        try:
+            _drop_to_owner()
+        except BudgetFailed as err:
+            print("awb budget: %s" % err, file=sys.stderr)
+            return 2
     try:
         if a.cmd == "show":
             d = current()

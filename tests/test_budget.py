@@ -198,7 +198,7 @@ def test_share_accept_needs_the_owners_words_and_writes_shares_json(host):
 
 
 def test_sync_without_a_bucket_in_the_rules_says_so(host):
-    with pytest.raises(budget.BudgetFailed, match="no hand-over bucket"):
+    with pytest.raises(budget.BudgetFailed, match="no exchange bucket"):
         budget.sync(NOW)
 
 
@@ -246,3 +246,72 @@ def test_the_serving_runner_ticks_the_budget_once_a_minute_and_a_test_runner_nev
     clock["t"] += 31
     r.budget_tick()
     assert calls == [(NOW, tmp_path), (NOW + 61, tmp_path)]
+
+
+# --------------------------------------------------------------------------- under sudo (live 2026-12-05 after f7c98a2)
+
+def test_rules_set_by_root_leaves_the_file_and_its_backup_to_group_awb_640(host, monkeypatch):
+    import grp
+    import os
+
+    calls = []
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    monkeypatch.setattr(grp, "getgrnam", lambda name: type("G", (), {"gr_gid": 1001})() if name == "awb"
+                        else (_ for _ in ()).throw(KeyError(name)))
+    monkeypatch.setattr(os, "chown", lambda path, uid, gid: calls.append((Path(path).name.split(".bak-")[0]
+                                                                          + (".bak" if ".bak-" in str(path) else ""),
+                                                                          uid, gid)))
+    host["rules"].write_text("auto_runner_pot = yes\n", encoding="utf-8")
+    host["rules"].chmod(0o600)
+    budget.rules_set("bucket", "awb-xchg-503", NOW)
+    assert sorted(calls) == [("budget-rules.conf", 0, 1001), ("budget-rules.conf.bak", 0, 1001)]
+    assert oct(host["rules"].stat().st_mode & 0o777) == "0o640"
+    backup = next(host["rules"].parent.glob("budget-rules.conf.bak-*"))
+    assert oct(backup.stat().st_mode & 0o777) == "0o640"
+
+
+def test_rules_set_by_the_owner_changes_no_owner_or_group(host, monkeypatch):
+    import os
+
+    monkeypatch.setattr(os, "chown", lambda *a: pytest.fail("chown as the owner"))
+    budget.rules_set("bucket", "awb-xchg-503", NOW)
+    assert budget.load_rules()["bucket"] == "awb-xchg-503"
+
+
+def test_under_sudo_share_accept_runs_as_the_owner_and_rules_set_stays_root(host, monkeypatch):
+    import os
+    import pwd
+
+    steps, seen = [], []
+    for name in ("HOME", "USER", "LOGNAME"):
+        monkeypatch.setenv(name, os.environ.get(name, "x"))
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    monkeypatch.setenv("SUDO_USER", "owner")
+    monkeypatch.setattr(pwd, "getpwnam", lambda name: type("P", (), {"pw_uid": 1000, "pw_gid": 1000,
+                                                                       "pw_dir": "/srv/owner-home"})())
+    monkeypatch.setattr(os, "initgroups", lambda user, gid: steps.append(("initgroups", user, gid)))
+    monkeypatch.setattr(os, "setgid", lambda gid: steps.append(("setgid", gid)))
+    monkeypatch.setattr(os, "setuid", lambda uid: steps.append(("setuid", uid)))
+    monkeypatch.setattr(budget, "share_accept", lambda a, h, w: seen.append((a, h, w, os.environ["HOME"])) or
+                        {"shares": {"awb": a, "home": h}, "confirmed_at": "2026-12-05T13:00:00Z"})
+    assert budget.main(["share", "accept", "200", "26", "--owner-word", "D1 - D5 - da"]) == 0
+    assert steps == [("initgroups", "owner", 1000), ("setgid", 1000), ("setuid", 1000)]
+    assert seen == [(200.0, 26.0, "D1 - D5 - da", "/srv/owner-home")]
+    steps.clear()
+    monkeypatch.setattr(os, "chown", lambda *a: None)
+    monkeypatch.setattr("grp.getgrnam", lambda name: type("G", (), {"gr_gid": 1001})())
+    assert budget.main(["rules", "set", "bucket", "awb-xchg-503"]) == 0
+    assert steps == []
+
+
+@pytest.mark.parametrize("sudo_user", ["", "root"])
+def test_root_without_an_owner_behind_sudo_is_refused(host, monkeypatch, capsys, sudo_user):
+    import os
+    import pwd
+
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    monkeypatch.setenv("SUDO_USER", sudo_user)
+    monkeypatch.setattr(pwd, "getpwnam", lambda name: type("P", (), {"pw_uid": 0, "pw_gid": 0, "pw_dir": "/root"})())
+    monkeypatch.setattr(os, "setuid", lambda uid: pytest.fail("no drop"))
+    assert budget.main(["show"]) == 2
+    assert "run awb budget as the owner" in capsys.readouterr().err
