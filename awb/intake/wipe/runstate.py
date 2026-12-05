@@ -80,6 +80,12 @@ RULE_LABELS = {
     "_lone_first_name_candidates": "lone first name",
     "_spoken_name_candidates": "name before a person's verb or after a request to ask",
     "_heading_name_candidates": "unknown word in a heading",
+    "_first_name_in_sentence_candidates": "first name next to a word of the sentence",
+    "_person_context_candidates": "name by the words of a sentence about a person",
+    "_spelled_mail_candidates": "mail address said in words",
+    "_company_context_candidates": "company before IT or after works at",
+    "_site_name_candidates": "place of a site or name of a hotel",
+    "_internal_domain_candidates": "domain of an internal host name",
     "_login_candidates": "login or handle",
     "_host_name_candidates": "first name in a host name or account of a code host",
     "_login_shape_candidates": "login of a person",
@@ -104,7 +110,11 @@ SPARED_PLAIN = "plain-word"
 SPARED_KEEP = "keep-list"
 SPARED_REASONS = (SPARED_NOUN, SPARED_TECHNICAL, SPARED_PLAIN, SPARED_KEEP)
 """Why a candidate of a rule stayed as written, for the reports (`WipeState.spared`)."""
-_TITLE_RULES = frozenset(("_title_candidates_cut", "_spaced_after_title_candidates"))
+_SPEECH_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates"))
+"""The rules of names a speech recognition wrote in lower case: never run on the prose of a code file, where a
+lower-case word before `solutions` or `systems` is a command and its subcommand (the sweep of 2026-12-05: the name of
+a command line tool was learned as a company from a docstring and replaced in 48 of 52 files of a code tree)."""
+_TITLE_RULES = frozenset(("_title_candidates_cut", "_spaced_after_title_candidates", "_internal_domain_candidates"))
 _PLACE_RULES = frozenset(("_login_candidates", "_login_shape_candidates", "_host_name_candidates"))
 _UNKNOWN_PART_MIN = 4
 
@@ -117,7 +127,7 @@ def _strong_name(rule: str, value: str) -> bool:
     the tech terms with a known suffix (opentelekomcloud-docs, argoproj-labs: R-3) stay; an unknown account stays a
     name with any suffix."""
     if rule in _TITLE_RULES:
-        return True
+        return True   # also the domain of an internal host name (fs01.QVX.local): its place names it, capitals or not
     if rule not in _PLACE_RULES:
         return False
     pieces = re.findall(r"[^\W\d_]+", value)
@@ -142,6 +152,8 @@ class WipeState:
     def __init__(self, keep: tuple[str, ...] = (), trusted: bool = False):
         self.trusted = trusted   # `awb import --trusted`: no guessed name is wiped, of any class
         self.entry = False       # the engine of the entry (DMZ 1): the host of a web address teaches no form
+        self.code = False        # the text read now is the prose of a code file: the rules of speech in lower case
+        # are off there (a comment is no transcript; `intake.code_prose` sets it around a code file)
         self.tokens: dict[tuple[str, str], str] = {}
         self.numbers: Counter = Counter()
         self.learned = _Learned()
@@ -216,7 +228,7 @@ def candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Span
     if not text:
         return []
     key = (text, tuple((k.start, k.end, k.cls, k.code, k.form) for k in known), state.learned.version,
-           len(state.run_exempt), state.keep)
+           len(state.run_exempt), state.keep, state.code)
     cache = state.span_cache
     hit = cache.get(key)
     if hit is None:
@@ -241,6 +253,8 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
     blocked.inner = _Mask(len(text), [k for k in known if k.cls != "url"] + _token_spans(text))
     found: list[tuple[int, int, int, str]] = []
     for prio, rule in enumerate(PROPOSED_RULES):
+        if state.code and rule.__name__ in _SPEECH_RULES:
+            continue   # the usage text of a tool is no speech: `tool solutions build` named no company
         for a, b, cls in rule(text, blocked):
             pieces = [(a, b)]
             spaced = rule.__name__ == "_spaced_candidates"

@@ -252,6 +252,33 @@ class Tokens:
         return tok
 
 
+_FORMAT_PLACEHOLDER_RE = re.compile(r"%(?:\([\w.]+\))?[sdrif]|\{[\w.!:]*\}")
+_SENTENCE_AFTER_RE = re.compile(r"[ \t]+[a-z]+[ \t]+[a-z/(]")
+
+
+def _message_value(m) -> bool:
+    """In a code copy: the value after a secret word and a colon inside a string or a comment that is a message
+    about a secret and holds none ("has no write credential: store/%s/key and ...", "no login in pass: pass rm one
+    of them first"): it carries a format placeholder (%s, %(name)s, {}), it is the name inside a template
+    reference ({{secret:NAME}}, ${secret:NAME}), or it is one lower-case word and the sentence goes on with two
+    more words. A value in quotes of its own, a value after `=` and a value at the end of
+    its line (# password: X) are judged as before."""
+    if ":" not in m.group("sep"):
+        return False
+    value = m.group("value")
+    if m.string[max(0, m.start("key") - 2):m.start("key")] in ("{{", "${") and m.string[m.end():m.end() + 1] == "}":
+        return True     # {{secret:NAME}}, ${secret:NAME}: a template names a secret and holds none
+    if _FORMAT_PLACEHOLDER_RE.search(value):
+        return True
+    return bool(re.fullmatch(r"[a-z]{2,12}", value)) and _SENTENCE_AFTER_RE.match(m.string, m.end()) is not None
+
+
+def message_value_starts(text: str) -> set[int]:
+    """Where the values of `_message_value` start in `text`: what the secret wipe of a code copy left as written,
+    so that the check after it does not remove the line (intake.code_only_secret_lines)."""
+    return {m.start("value") for m in _SECRET_FIELD_RE.finditer(text) if not m.group("q") and _message_value(m)}
+
+
 def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
     """Every secret of the rules above replaced; the counts per class go into `counts` (never a value). With `guard`
     (a code copy of the intake) a value is replaced only where guard(text, start, end) allows it: in a string or a
@@ -285,6 +312,8 @@ def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
             return m.group(0)      # a token of a wipe before ("[secret]" of a clean copy), cut at its "]"
         if re.fullmatch(r"[^\W\d_]+", value.strip()) and _plain_word(value.strip()):
             return m.group(0)      # "Password: must have 12 characters", "token: expired" carry no secret
+        if guard is not None and not m.group("q") and _message_value(m):
+            return m.group(0)      # a message of the code about a secret, not a secret (the sweep of 2026-12-05)
         if not ok(m, "value"):
             return m.group(0)
         counts["secret"] += 1

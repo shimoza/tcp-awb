@@ -397,6 +397,17 @@ def _stopish(word: str) -> bool:
     return low in _STOP_SINGLES or low in _TOOL_WORDS
 
 
+_FONT_LIST_RE = re.compile(r"(?i)\bfont(?:-family)?[ \t]*[:=][^;\n{}]*$")
+"""A font list of a style sheet up to the pair (font-family:Calibri,Arial,sans-serif): two fonts are no person."""
+
+
+def _id_pair(w1: str, w2: str) -> bool:
+    """Two ids of one series around a comma (KB-BVUH, KB-SEDA; REQ-AB12, REQ-AB13): both in capitals with the same
+    piece before their hyphen. A double surname in capitals has no such twin."""
+    return ("-" in w1 and "-" in w2 and w1 == w1.upper() and w2 == w2.upper()
+            and w1.split("-", 1)[0] == w2.split("-", 1)[0])
+
+
 def _inverted_candidates(text: str, blocked: _Mask) -> list[tuple[int, int]]:
     """Last, First: two capitalised words around a comma, each of 3 to 20 letters, not both stop words (or tool
     names). Not inside a list of three or more capitalised items joined by commas or by the words and, und, or,
@@ -417,6 +428,8 @@ def _inverted_candidates(text: str, blocked: _Mask) -> list[tuple[int, int]]:
         if size[k] >= _LIST_MIN_ITEMS or not _COMMA_RE.fullmatch(text, b1, a2):
             continue
         if not (_pair_word(w1) and _pair_word(w2)) or (_stopish(w1) and _stopish(w2)):
+            continue
+        if _id_pair(w1, w2) or _FONT_LIST_RE.search(text, text.rfind("\n", 0, a1) + 1, a1):
             continue
         if not blocked.hit(a1, b1) and not blocked.hit(a2, b2):
             out.append((a1, b2))

@@ -464,20 +464,22 @@ def code_safe_tokens(engine: _Engine, text: str, profile: str = "", always: bool
 def code_only_secret_lines(text: str, profile: str) -> set[int]:
     """The lines (numbers from 1) of a code copy whose every secret hit of the gate stands in the code between the
     literals, for a profile whose values stand in quotes (py, tf, json): a subscript of a lookup table as the value reads a
-    variable and holds no secret, so the line stays (tcp-7c7b 2026-11-29)."""
-    if profile not in _QUOTED_PROFILES:
-        return set()
+    variable and holds no secret, so the line stays (tcp-7c7b 2026-11-29). For every profile: a line whose hits are
+    all the value of a message about a secret inside a string or a comment ("has no credential: store/%s/key")."""
     from awb import hooks
 
     hits = sorted({o for cls in hooks.SECRET_CLASSES for o in gate.DETECTORS[cls](text)})
     if not hits:
         return set()
     pieces = _extract_text.literal_pieces(text, profile)
+    messages = cleanlogs.message_value_starts(text)
     code_lines: dict[int, bool] = {}
     for o in hits:
         line = text.count("\n", 0, o) + 1
-        in_code = any(x <= o < y and kind == "code" for x, y, kind in pieces)
-        code_lines[line] = code_lines.get(line, True) and in_code
+        in_code = profile in _QUOTED_PROFILES and any(x <= o < y and kind == "code" for x, y, kind in pieces)
+        # a message about a secret inside a string or a comment holds none (cleanlogs._message_value)
+        message = o in messages and any(x <= o < y and kind != "code" for x, y, kind in pieces)
+        code_lines[line] = code_lines.get(line, True) and (in_code or message)
     return {n for n, only in code_lines.items() if only}
 
 
@@ -970,7 +972,9 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
                 pieces.append(pex.text)
             pieces.append(_meta_text(pex.meta))
             pieces.extend(pex.notes)
-            for c in engine.detect("%s detect" % part_id, "\n".join(t for t in pieces if t)):
+            with code_prose(engine, pex.code):
+                found = engine.detect("%s detect" % part_id, "\n".join(t for t in pieces if t))
+            for c in found:
                 rec.candidates.append((part_id, c))
             engine.detect("%s raw parts" % part_id, getattr(pex, "scan_text", "") or "", names_only=True)
         rec.files.append(fr)
@@ -1293,6 +1297,18 @@ LEFT_IN_DATA = "left in data: %d guessed name(s) in the data literals of the cod
 """The note of the private report on a code file whose keys, identifiers or statements still read like a name."""
 
 
+@contextmanager
+def code_prose(engine: _Engine, on):
+    """While the engine reads the prose of a code file (`on`): the rules of speech in lower case are off
+    (awb/intake/wipe/runstate.py `_SPEECH_RULES`)."""
+    before = engine.wipe.code
+    engine.wipe.code = bool(on)
+    try:
+        yield
+    finally:
+        engine.wipe.code = before
+
+
 def _sanitize_code(engine: _Engine, text: str, profile: str, where: str) -> tuple[str, Counter]:
     """A code file with its string literals and comments sanitised; the code between them stays byte for byte. A
     comment, a docstring and a literal that reads like text are sanitised like prose; a key, an identifier, a SQL
@@ -1372,8 +1388,10 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         wiped: Counter = Counter()
         source = "\n\n".join(t for t in (pex.text, pex.appendix) if t)
         if pex.code:
-            body, counts = _sanitize_code(engine, cleanlogs.wipe_secrets(source, wiped, code_secret_guard(pex.code)),
-                                          pex.code, "%s output" % part.part_id)
+            with code_prose(engine, True):
+                body, counts = _sanitize_code(engine, cleanlogs.wipe_secrets(source, wiped,
+                                                                             code_secret_guard(pex.code)),
+                                              pex.code, "%s output" % part.part_id)
         else:
             body, counts = engine.sanitize(cleanlogs.wipe_secrets(source, wiped), "%s output" % part.part_id)
         if pex.code:
@@ -1401,7 +1419,8 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         if pex.code:
             # the trade of the code wipe, measured (G7): what the candidate rules and the learned forms would still
             # take in the data literals, which stay as written so that the file runs; the private report alone
-            left = len(_body_hits(engine, _extract_text.data_literals(body, pex.code)))
+            with code_prose(engine, True):
+                left = len(_body_hits(engine, _extract_text.data_literals(body, pex.code)))
             if left:
                 part.notes.append(LEFT_IN_DATA % left)
     if not any(b.strip() for b in bodies.values()):
@@ -1413,7 +1432,8 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
     out = outdir / ("%s.md" % fr.file_id)
     text = _output_text(fr, bodies)
     seen = _code_view(text, views)
-    hits = engine.leaks(seen, candidates=False) + _body_hits(engine, _code_view(text, views, prose=True))
+    with code_prose(engine, views):
+        hits = engine.leaks(seen, candidates=False) + _body_hits(engine, _code_view(text, views, prose=True))
     if views:
         hits += _registered_hits(engine, text)
     if not hits:
@@ -1436,7 +1456,9 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         with open(out, encoding="utf-8", newline="") as fh:
             written_text = fh.read()
         seen = _code_view(written_text, views)
-        hits = engine.leaks(seen, candidates=False) + _body_hits(engine, _code_view(written_text, views, prose=True))
+        with code_prose(engine, views):
+            hits = engine.leaks(seen, candidates=False) + _body_hits(engine,
+                                                                     _code_view(written_text, views, prose=True))
         if views:
             hits += _registered_hits(engine, written_text)
         if hits:

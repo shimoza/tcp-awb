@@ -458,29 +458,27 @@ repository.
 ## wipe-meetings
 
 The meeting transcripts of B-051 (calibration/redteam/wipe/cases_meetings.py, 40 cases, 20 English and 20 German,
-not one of the nine dimensions above), run through `awb clean` (docs) with the rules alone on 2026-11-12 with
-`awb clean measure --only meetings`: 17 cases leak a value and 1 loses a term, no output is withheld. They are the
-baseline the pass of the local model (`awb clean measure --llm`) is measured against. Each leftover is a name with
-no shape the rules know: a first name or a short name in running speech, in lower case, spelled out or in a handle.
+not one of the nine dimensions above). Run through `awb clean` (docs) with the rules alone on 2026-11-12 with
+`awb clean measure --only meetings`, 17 cases leaked a value and 1 lost a term; that run is the baseline the pass of
+the local model (`awb clean measure --llm`) is measured against. Through the built intake with
+`calibration/redteam/wipe/harness.py` and the local German list: 14 cases leaked before the wipe sweep of 2026-12-05
+and 3 after it, none loses a term and no output is withheld. The sweep reads a name from the words around it in a
+spoken sentence (a first name inside a sentence, a mail address said in words, a handle, the place of a site, a
+company after "at" or "bei"). The nine dimensions on the same day, before and after: 27 cases leak a value and 5 lose
+a term, the same cases.
 
-- en-nickname: leak. a nickname alone with no surname anywhere (limit)
-- en-spelled-mail: leak. a mail address spelled out in words: first name, surname and company in lower case (limit)
-- en-lowercase-name: leak. a first name in lower case in a chat line (limit)
-- en-place-site: leak. a place after "data centre in" with no address shape (limit)
-- en-intro-round: leak. a company short name after "at" in an introduction (limit)
-- en-handle-mention: leak. an @first.last handle in lower case (limit)
-- en-as-x-said: leak. a first name in reported speech at a sentence start (limit)
-- en-company-lowercase-chat: leak. a company short name in lower case (limit)
-- de-vom-netzwerkteam: leak. a first name at a sentence start before "vom Netzwerkteam" (limit)
-- de-spitzname: leak. a nickname alone with no surname anywhere (limit)
-- de-mail-buchstabiert: leak. a mail address in German words: surname and company in lower case (limit)
-- de-kleingeschrieben: leak. a first name in lower case in a chat line (limit)
-- de-genitiv: loss. the genitive of a first name before a noun is read as one run with the noun (limit)
-- de-ort: leak. a place after "Rechenzentrum in" with no address shape (limit)
-- de-vorstellung: leak. a company short name after "bei" in an introduction (limit)
-- de-wie-gesagt: leak. a first name in reported speech after "Wie" (limit)
-- de-handle: leak. an @vorname.nachname handle in lower case (limit)
-- de-firma-klein: leak. a company short name in lower case (limit)
+- en-nickname: leak. a nickname that only answers a question of who, with no surname anywhere: left on purpose, the pass of the local model is measured on it (tests/test_lm_clean_llm.py)
+- de-spitzname: leak. the same in German (left on purpose)
+- en-company-lowercase-chat: leak. a company short name in lower case in an English chat line: no company word and no German text around it (limit)
+
+## wipe-asks
+
+The shapes behind the development asks of 2026-11-29 to 2026-12-02 about names left in meeting transcripts and notes
+(calibration/redteam/wipe/cases_asks.py, 24 cases with invented names, not one of the nine dimensions above), run
+through the built intake on 2026-12-05 with `calibration/redteam/wipe/harness.py` and the local German list: 1 case
+leaks a value, none loses a term, no output is withheld.
+
+- ask-unlisted-preposition-only: leak. a first name no list holds that stands only after a preposition and nowhere in a sentence about a person (limit)
 
 ## wipe-harmless
 

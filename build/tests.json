@@ -37246,8 +37246,57 @@
    "name": "build runner: opus and sonnet go to the client as aliases",
    "run": ".venv/bin/pytest tests/test_build_model_ids.py::test_opus_and_sonnet_stay_aliases",
    "status": "passing"
+  },
+  {
+   "id": "WIPE-1205-1",
+   "phase": "ask",
+   "name": "wipe sweep 2026-12-05, class 1: a first name of the list next to a word of the sentence is wiped (after the word that opens the sentence, before a German particle, with a genitive s); a product named like a person after its vendor and a first name that is a word stay (tcp-xjg4 asks 2026-11-30-1 and 2026-12-02-1)",
+   "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'listed_first_name or product_named_like'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1205-2",
+   "phase": "ask",
+   "name": "wipe sweep 2026-12-05, class 2: a first name no list holds is read from the words of a sentence about a person and then goes in every place of the import; a product in the same sentences stays (tcp-xjg4 ask 2026-12-02-1, tcp-bytg ask 2026-11-30-17)",
+   "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'unlisted_first_name or every_place_once or product_in_the_same'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1205-3",
+   "phase": "ask",
+   "name": "wipe sweep 2026-12-05, class 3: a company no legal form gives away is wiped before IT in every spelling a speech recognition gave it and after works at; a company in lower case is wiped wherever it stands in the sentence (tcp-bytg asks 2026-11-30-15 and -17)",
+   "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'company_before_it or works_at or company_in_lower_case'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1205-4",
+   "phase": "ask",
+   "name": "wipe sweep 2026-12-05, class 4: the place of a site, the name of a hotel, a mail address said in words and the surname of a handle are wiped; a decorator stays (tcp-bytg ask 2026-11-30-17, the meeting cases of the wipe pack)",
+   "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'site_and_the_name_of_a_hotel or said_in_words or surname_of_a_handle'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1205-5",
+   "phase": "ask",
+   "name": "wipe sweep 2026-12-05, class 5: the domain label of an internal host name and the domain of a Windows account are wiped and the host stays readable; an attribute of code and a generic internal name are no domain (tcp-bytg ask 2026-11-30-15)",
+   "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'internal_host_name or attribute_of_code'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1205-6",
+   "phase": "ask",
+   "name": "wipe sweep 2026-12-05, class 6: the name over a block of action items is wiped in notes without marks; a German noun after a first name is no surname (tcp-bytg ask 2026-11-30-15)",
+   "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'action_items or german_noun_after'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1205-7",
+   "phase": "ask",
+   "name": "wipe sweep 2026-12-05, class 7: a code file without a name and without a secret comes through an import as written and still parses, a real secret and a registered name still leave it, a message about a secret holds none, the usage text of a tool names no company, a service name, a pair of ids and a font list are no person (tcp-7c7b ask 2026-11-29-2)",
+   "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'code_file_without or real_secret or message_about_a_secret or usage_text or service_name'",
+   "status": "passing"
   }
  ],
- "total_tests": 5321,
+ "total_tests": 5328,
  "checked": "2026-11-22"
 }
