@@ -404,6 +404,28 @@ The main session never writes in `.side/NAME` and the side session never writes 
 
 The state folder is `.local/state/awb-codex` in the home of the user who runs codex (`AWB_CODEX_STATE` gives another). The UI queue above stays the path for `architect-workbench.html`.
 
+## The model budget (owner side)
+
+Which money pays for which model work: the subscription windows, the API credit grants with their expiry and the key
+spend of the build runner, and from them one decision every minute (the serving build runner writes it; the owner status timer only reads it for the console). The owner rules are
+`/etc/awb/budget-rules.conf` (root, group awb, 640; defaults from the owner's yes to D1-D5 of 2026-12-05), the
+readings lie in `~/.local/state/awb-budget/` of the owner. The policy itself is `awb/budget_core.py`, the one file the
+home harness copies. Design: `presentations/model-budget/DESIGN.md` on the owner's side.
+
+| command | what it does |
+|---|---|
+| `awb budget show [--json]` | the subscription mode (burn, save, normal, unknown), the credit mode (spend, save, normal, unknown) with the grants as estimated now (the key spend since the reading taken off the earliest-expiring grant first), the shares of the Workbench and the home harness, the runner's pot and weekly key cap, the model per task class, proposals and warnings |
+| `awb budget decide [--apply] [--json]` | the decision of now; `--apply` writes it and, with `build_model = auto`, its runner part into `runs/budget-decision.json`: `key` while the credit would lapse unused (opus stays opus, the cap of the decision but never below `key_week_cap_usd`), `login-only` when the credit is nearly used up (a limit hit holds the queue instead of the key). The runner reads it at every pass and ignores it after two hours. The serving runner runs this every minute |
+| `awb budget model CLASS` | the full model id and the pot for a task class: `mechanical` (sonnet), `build` and `review` (opus, the floor), `judgment` (fable from the login while its weekly window is open, else from the credit inside `fable_credit_cap_usd`, else opus), `ask` (the Ask page on its key) |
+| `awb budget observe sub --weekly PCT [--model fable=PCT] --reset ISO [--extra on\|off]` | the reading of the app's usage card, taken by a session in the app; a reading older than 12 hours counts as unknown |
+| `awb budget statusline` | for the client's statusline: reads its JSON on stdin, keeps `rate_limits.seven_day` as the weekly reading (the per-model windows of the last reading stay while the reset is the same) and prints `week 84% · fable closed · credit spend` |
+| `awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]` | the manual fallback of the weekly billing reading (the Console billing page): one `--grant` per promotional grant |
+| `awb budget sync` | the shared budget file in the prefix `budget/` of the hand-over bucket (rules `bucket`, `bucket_keys` as `pass:ENTRY`, `bucket_region`, `bucket_prefix`): reads `shares.json` (the owner's only, never an older one), `home.json` and `billing.json` (the home harness's weekly reading, source "home billing reading"; older than 8 days it is stale and switches nothing), writes `awb.json` (the Workbench key spend per day, its Fable part, a share request). The serving runner runs it every 30 minutes |
+| `awb budget share propose AWB HOME --why TEXT` | a request for other shares, sent with the next sync |
+| `awb budget share accept AWB HOME --owner-word TEXT` | the owner's confirmed shares: `shares.json` in the bucket with the sha256 of `awb/budget_core.py` |
+| `awb budget keys` | the keys in use by name and use (awb-ask, awb-build, the home harness), their expiry from the rules, the estimated balance and the warnings; never a key value |
+| `awb budget rules [show]` / `sudo awb budget rules set NAME VALUE` | the owner rules with their defaults; one rule changed with a dated backup of the file. Never automatic in any rule: the organisation spend limit, extra usage, a key and the shares |
+
 ## Public documentation (inside a project)
 
 The egress filter keeps a session off the documentation hosts, so the key service reads a page for it on the owner's

@@ -53,6 +53,7 @@ h3{font-size:13px;margin:14px 0 6px}
 <section class="wide" aria-labelledby="h-running"><h2 id="h-running">Running now</h2><div class="scroll"><table aria-labelledby="h-running"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>Since</th><th>ETA</th></tr></thead><tbody id="running"></tbody></table></div>
 <h3 id="h-ended">Ended, last 24 h</h3><div class="scroll"><table aria-labelledby="h-ended"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>End</th><th>Outcome</th></tr></thead><tbody id="ended"></tbody></table></div><p class="note" id="ended-note" role="status"></p></section>
 <section class="wide" aria-labelledby="h-state"><h2 id="h-state">State</h2><div class="tiles" id="state"><p class="muted">Loading.</p></div><p class="note" id="state-note" role="status"></p></section>
+<section class="wide" aria-labelledby="h-budget"><h2 id="h-budget">Budget</h2><div class="tiles" id="budget"><p class="muted">Loading.</p></div><div class="scroll"><table aria-labelledby="h-budget"><thead><tr><th>Pot</th><th>Left</th><th>Until</th><th>Note</th></tr></thead><tbody id="budget-pots"></tbody></table></div><ul id="budget-notes" class="note"></ul><p class="note muted">Read only. A rule or a share changes with awb budget rules set or awb budget share accept in your terminal.</p></section>
 <section class="wide" aria-labelledby="h-decisions"><h2 id="h-decisions">Decisions</h2><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
 <section class="wide" aria-labelledby="h-runs"><h2 id="h-runs">UI runs</h2><div class="scroll"><table><thead><tr><th>Run</th><th>State</th><th>Finished</th><th>Validation</th><th>Diff</th><th></th></tr></thead><tbody id="runs"></tbody></table></div><form id="publish" class="row"><div><label for="pub-code">Code of your authenticator app</label><input id="pub-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></div><div><button type="submit" id="pub-button" disabled>Publish the newest PASS run</button></div></form>
 <p class="note" id="runs-note" role="status"></p></section>
@@ -220,6 +221,26 @@ function showRequests(s){
     });
   }catch(e){empty(el("requests"),6,"Requests unavailable.");}
 }
+function showBudget(s){
+  /* awb budget: the subscription, the API credit, the runner's pot and the model per class; read only */
+  try{
+    var b=s.budget||{readable:false},box=el("budget"),body=el("budget-pots"),notes=el("budget-notes");clear(box);clear(body);clear(notes);
+    if(!b.readable){tile(box,"Model budget","not known","warn");empty(body,4,"No budget reading.");return;}
+    var su=b.subscription||{},cr=b.credit||{},ru=b.runner||{},mo=b.models||{};
+    var modeCls=function(m){return m==="unknown"?"warn":m==="save"?"bad":"ok";};
+    tile(box,"Subscription",su.mode+(su.used!=null?", "+Math.round(su.used)+" % used":""),modeCls(su.mode));
+    tile(box,"Credit",cr.mode+(cr.stale?", reading stale":""),cr.stale?"warn":modeCls(cr.mode));
+    tile(box,"Runner",(ru.pot||"-")+(ru.key_cap_usd!=null?", cap "+ru.key_cap_usd.toFixed(2)+" USD a week":""));
+    tile(box,"Fable from credit",(b.fable_credit_usd||0).toFixed(2)+" USD");
+    if(mo.judgment){tile(box,"Judgment work",mo.judgment.id+" on the "+mo.judgment.pot);}
+    var tr=document.createElement("tr");cell(tr,"Subscription, weekly");cell(tr,su.used!=null?(100-su.used).toFixed(0)+" %":"-","mono");cell(tr,su.reset?when(su.reset):"-");cell(tr,(su.closed&&su.closed.length?"closed: "+su.closed.join(", ")+". ":"")+(su.read_at?"read "+when(su.read_at):"no reading"));body.appendChild(tr);
+    (cr.grants||[]).forEach(function(g){var r=document.createElement("tr");cell(r,g.name);cell(r,g.estimate_usd.toFixed(2)+" USD","mono");cell(r,when(g.expires));cell(r,"at the reading "+g.remaining_usd.toFixed(2));body.appendChild(r);});
+    if(cr.purchased_usd!=null){var p=document.createElement("tr");cell(p,"Purchased");cell(p,cr.purchased_usd.toFixed(2)+" USD","mono");cell(p,"-");cell(p,cr.source?cr.source+", read "+when(cr.read_at):"");body.appendChild(p);}
+    if(cr.share){var h=document.createElement("tr");cell(h,"Shares");cell(h,(cr.awb_left!=null?cr.awb_left.toFixed(2):"-")+" / "+(cr.home_left!=null?cr.home_left.toFixed(2):"-")+" USD","mono");cell(h,"-");cell(h,"left of Workbench "+cr.share.awb+" and home "+cr.share.home+(b.sync&&b.sync.at?"; last sync "+when(b.sync.at)+(b.sync.ok?"":" failed"):"; never synced"));body.appendChild(h);}
+    (b.warnings||[]).forEach(function(w){var li=document.createElement("li");li.className="bad";li.textContent="Warning: "+w;notes.appendChild(li);});
+    (b.proposals||[]).forEach(function(w){var li=document.createElement("li");li.textContent="Waits on you: "+w;notes.appendChild(li);});
+  }catch(e){empty(el("budget-pots"),4,"Budget unavailable.");}
+}
 function showDocsReports(s){
   /* awb docs report: the drafts of documentation issues from the status file; the review page (/docs) acts on them */
   try{
@@ -302,7 +323,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);var box=el("state");clear(box);
+    csrf=s.csrf||"";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");

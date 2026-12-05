@@ -515,6 +515,8 @@ def invented_blocklist(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("AWB_THROTTLE_DIR", str(own / "throttle"))
     # a refused `awb paste` keeps its text in the user's own state folder (P1): never the real one of the host
     monkeypatch.setenv("XDG_STATE_HOME", str(own / "state"))
+    # the owner rules of the model budget: never the host's /etc/awb/budget-rules.conf (awb/budget.py)
+    monkeypatch.setenv("AWB_BUDGET_RULES", str(none / "budget-rules.conf"))
     # export-* folders waiting on the owner are looked for in a folder of the test's own, never the host's home
     monkeypatch.setenv("AWB_EXPORTS_ROOT", str(own / "exports"))
     monkeypatch.setattr(config, "HOST_CONF", str(none / "paths.conf"))

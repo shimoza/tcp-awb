@@ -25,7 +25,8 @@ nothing else, holds no key, reaches no vault and runs no command.
                               start, end, inside, kind, tags, minutes, done; awb ledger request);
                               the drafts of issues for the documentation (docs_reports: readable,
                               folder, rows of id, state, repo, kb, checked, title, url, drafted, file; awb docs
-                              report)
+                              report); the model budget (budget: modes, grants, runner pot, model table,
+                              proposals and warnings; awb budget)
     GET /api/owner/ui-runs    the newest runs of the UI queue, the one Publish would take marked
     GET /api/ui-runs          the same runs for the UI runs page (T7 part 2): id, state, created, finished,
                               validation and the summary the owner's timer let pass the name check, else withheld
@@ -115,6 +116,8 @@ REQUESTS_NONE = {"readable": True, "since": None, "rows": []}
 """`requests` of a status file without it: no request items known."""
 DOCS_REPORTS_NONE = {"readable": True, "folder": None, "rows": []}
 """`docs_reports` of a status file without it: no draft known."""
+BUDGET_NONE = {"readable": False}
+"""`budget` of a status file without it: the model budget is not known."""
 HOST_OFF = {"state": "off", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
 """`host` of a status file without it: no regular check of the host is known."""
 
@@ -141,7 +144,8 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "migration": status.get("migration", {"readable": True, "kit": [], "targets": []}),
                      "host": status.get("host", HOST_OFF),
                      "requests": status.get("requests", REQUESTS_NONE),
-                     "docs_reports": status.get("docs_reports", DOCS_REPORTS_NONE), **meta}
+                     "docs_reports": status.get("docs_reports", DOCS_REPORTS_NONE),
+                     "budget": status.get("budget", BUDGET_NONE), **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/ui-runs":

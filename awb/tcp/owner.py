@@ -269,6 +269,20 @@ def docs_reports() -> dict:
         return {"readable": False, "folder": folder, "rows": []}
 
 
+BUDGET_NONE = {"readable": False}
+
+
+def budget() -> dict:
+    """The model budget (awb/budget.py view): read only, the serving build runner writes the decision and syncs the
+    shared file (this unit has no network and a read-only home); never stops the status."""
+    from awb import budget as model_budget
+
+    try:
+        return model_budget.view()
+    except Exception:
+        return dict(BUDGET_NONE)
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -426,7 +440,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
             "import_failed": import_failed(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
-            "docs_reports": docs_reports()}
+            "docs_reports": docs_reports(), "budget": budget()}
 
 
 def host() -> dict:

@@ -1238,6 +1238,7 @@ def _schemas() -> dict:
             "host": ref("OwnerHost"),
             "requests": ref("OwnerRequests"),
             "docs_reports": ref("OwnerDocsReports"),
+            "budget": ref("OwnerBudget"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
         "OwnerRequests": obj({
             "readable": boolean("false when the owner's timer could not read the ledger."),
@@ -1254,6 +1255,59 @@ def _schemas() -> dict:
                           "Newest first, at most 200."),
         }, description="The request items of the ledger (awb ledger request): side tasks done inside a project "
                        "session, each its own item; empty for a status file without them."),
+        "OwnerBudget": obj({
+            "readable": boolean("false when the owner's timer could not build the model budget; then nothing else."),
+            "at": string("When the decision was made.", format="date-time"),
+            "subscription": obj({
+                "mode": string("burn (the weekly window resets soon with much left), save (use runs ahead of the "
+                               "even pace), normal or unknown (no fresh reading).",
+                               enum=["burn", "save", "normal", "unknown"]),
+                "used": number("Percent of the weekly window of all models used.", nullable=True),
+                "closed": array(string(), "Models whose weekly window is at 95 percent or more (all for the whole "
+                                          "window)."),
+                "hours_to_reset": number("Hours to the weekly reset.", nullable=True),
+                "reset": string("The weekly reset.", nullable=True, format="date-time"),
+                "read_at": string("When the reading was taken (statusline or the app's usage card).", nullable=True,
+                                  format="date-time"),
+                "models": obj({m: number("Percent used of the weekly window of %s." % m)
+                               for m in ("fable", "opus", "sonnet", "haiku")}, required=[],
+                              description="Percent used of the weekly window per model, as far as read."),
+            }, required=["mode"]),
+            "credit": obj({
+                "mode": string("spend (the grants lapse unused at the pace of the last 7 days), save (little left), "
+                               "normal or unknown (no reading or one older than 8 days).",
+                               enum=["spend", "save", "normal", "unknown"]),
+                "why": string("One line why."),
+                "stale": boolean("true when the billing reading is older than 8 days."),
+                "read_at": string("When the billing reading was taken.", nullable=True, format="date-time"),
+                "source": string("home billing reading, owner command or owner's word.", nullable=True),
+                "grants": array(obj({
+                    "name": string("The grant as the Console billing page names it."),
+                    "remaining_usd": number("USD left at the reading."),
+                    "estimate_usd": number("USD left now: the key spend since the reading taken off the earliest "
+                                           "grant first."),
+                    "expires": string("When it lapses.", format="date-time")}), "Earliest expiry first."),
+                "purchased_usd": number("The purchased balance now (estimate).", nullable=True),
+                "awb_left": number("USD of the Workbench share left.", nullable=True),
+                "home_left": number("USD of the home harness share left.", nullable=True),
+                "share": obj({"awb": number(), "home": number()}, description="The shares the owner confirmed."),
+            }, required=["mode"]),
+            "runner": obj({
+                "build_mode": string("build_model of the host file."),
+                "pot": string("key, login, login-only or pinned login|key."),
+                "key_cap_usd": number("The weekly key cap of the decision; null: the one of the host file.",
+                                      nullable=True)}),
+            "fable_credit_usd": number("USD of Fable runs on the key so far (the cap is a rule)."),
+            "models": obj({c: obj({"id": string("The full model id (ask: the model of the Ask page)."),
+                                   "pot": string("login (the subscription) or key (the API credit).")})
+                           for c in ("mechanical", "build", "review", "judgment", "ask")}, required=[],
+                          description="Per task class the model id and the pot."),
+            "sync": obj({"at": string("The last sync of the shared file.", nullable=True, format="date-time"),
+                         "ok": _typed("boolean", "Whether it worked; null when it never ran.", True, {})}),
+            "proposals": array(string(), "What waits on the owner's word, with its rule or command."),
+            "warnings": array(string(), "Low balance, a lapsing grant, an expiring key, a stale reading."),
+        }, required=["readable"], description="The model budget (awb budget): the subscription and the API credit, "
+                                              "the runner's pot, the model per task class. Read only."),
         "OwnerDocsReports": obj({
             "readable": boolean("false when the owner's timer could not read the drafts."),
             "folder": string("The folder on the owner's side the draft files lie in; null for a status file without "
@@ -2524,7 +2578,25 @@ def _owner_paths() -> dict:
                     {"id": "DR-0001", "state": "draft", "repo": "opentelekomcloud-docs/elastic-volume-service",
                      "kb": "KB-Q7M4", "checked": "2026-12-01", "title": "[BUG]: The response field is named "
                      "differently than the API reference says", "drafted": "2026-12-04", "file": "DR-0001.md",
-                     "url": "https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis/example.html"}]}},
+                     "url": "https://docs.otc.t-systems.com/elastic-volume-service/api-ref/apis/example.html"}]},
+                "budget": {"readable": True, "at": "2026-12-05T11:30:00Z",
+                           "subscription": {"mode": "normal", "used": 84, "closed": ["fable"], "hours_to_reset": 12.5,
+                                            "reset": "2026-12-06T00:00:00Z", "read_at": "2026-12-05T11:25:00Z",
+                                            "models": {"fable": 100}},
+                           "credit": {"mode": "spend", "why": "at the pace of the last 7 days 0.00 of 195.00 USD "
+                                                              "would be used before the grants lapse", "stale": False,
+                                      "read_at": "2026-12-05T11:11:00Z", "source": "home billing reading",
+                                      "grants": [{"name": "API credit (Max)", "remaining_usd": 96.58,
+                                                  "estimate_usd": 96.58, "expires": "2026-12-20T00:00:00Z"},
+                                                 {"name": "API credit (Ultra)", "remaining_usd": 129.88,
+                                                  "estimate_usd": 129.88, "expires": "2026-12-26T10:02:00Z"}],
+                                      "purchased_usd": 4.98, "awb_left": 200, "home_left": 26,
+                                      "share": {"awb": 200, "home": 26}},
+                           "runner": {"build_mode": "auto", "pot": "key", "key_cap_usd": 65.25},
+                           "fable_credit_usd": 0.16,
+                           "models": {"judgment": {"id": "claude-fable-5-2", "pot": "key"},
+                                      "build": {"id": "claude-opus-5-5", "pot": "login"}},
+                           "sync": {"at": "2026-12-05T11:00:00Z", "ok": True}, "proposals": [], "warnings": []}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -2536,7 +2608,8 @@ def _owner_paths() -> dict:
             "commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the "
             "request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: "
             "the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs "
-            "(the docs-reports routes), nothing is posted from here.")},
+            "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; "
+            "a change of a rule or a share stays a command of the owner.")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [
                 {"id": "ui-20261008-001", "state": "completed", "finished": "2026-10-08T11:20:04+00:00",

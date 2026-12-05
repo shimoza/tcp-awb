@@ -1,0 +1,248 @@
+"""`awb budget` on the Workbench side (awb/budget.py, the owner's yes to D1-D5 of 2026-12-05, D3 changed: the weekly
+billing reading comes from the home harness as budget/billing.json) and the runner part it hands the build runner
+(awb/buildbudget.py, runs/budget-decision.json): the readings, the key spend of the ledger with its Fable part, the
+decision written for build_model = auto, the sync of the shared file with a stand-in bucket, the owner's shares,
+the rules with a backup and the console field."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+from awb import budget, budget_core as core, buildbudget, obs, status_shape
+from awb.tcp.web import owner_actions
+
+UTC = dt.timezone.utc
+
+
+def at(text: str) -> float:
+    return dt.datetime.strptime(text, "%Y-%m-%d %H:%M").replace(tzinfo=UTC).timestamp()
+
+
+NOW = at("2026-12-05 12:00")
+BILLING = {"version": 1, "side": "home", "kind": "billing-reading", "read_at": "2026-12-05T12:11:00+01:00",
+           "source": "console billing page via Chrome", "purchased_usd": 4.98, "promo_total_usd": 226.46,
+           "grants": [{"name": "API credit (Max)", "remaining_usd": 96.58, "granted_usd": 100.0,
+                       "expires": "2026-12-20T01:00:00+01:00", "granted_on": "2026-11-17"},
+                      {"name": "API credit (Ultra)", "remaining_usd": 129.88, "granted_usd": 129.88,
+                       "expires": "2026-12-26T11:02:00+01:00", "granted_on": "2026-11-26"}]}
+
+
+@pytest.fixture
+def host(tmp_path, monkeypatch):
+    """A state folder, a runs folder and a host file of the test's own; build_model = auto."""
+    state, runs = tmp_path / "state", tmp_path / "runs"
+    runs.mkdir(mode=0o700)
+    conf = tmp_path / "paths.conf"
+    conf.write_text("build_model = auto\nkey_week_cap_usd = 25\n", encoding="utf-8")
+    monkeypatch.setenv("AWB_BUDGET_DIR", str(state))
+    monkeypatch.setenv("AWB_BUILD_RUNS", str(runs))
+    monkeypatch.setenv("AWB_CONF", str(conf))
+    monkeypatch.setenv("AWB_BUDGET_RULES", str(tmp_path / "budget-rules.conf"))
+    return {"state": state, "runs": runs, "conf": conf, "rules": tmp_path / "budget-rules.conf"}
+
+
+class Bucket:
+    """A stand-in for obs.Client: objects in a dict, a 404 for a missing key, every put recorded."""
+
+    def __init__(self, objects: dict[str, object]):
+        self.objects = {k: json.dumps(v).encode() for k, v in objects.items()}
+        self.puts: list[str] = []
+
+    def get(self, key, to, if_match=None):
+        if key not in self.objects:
+            raise obs.OBSError("missing", status=404, code="NoSuchKey")
+        Path(to).write_bytes(self.objects[key])
+        return Path(to)
+
+    def put_bytes(self, key, data, content_type="application/octet-stream"):
+        self.objects[key] = data
+        self.puts.append(key)
+
+
+def key_run(runs: Path, tid: str, n: int, wall: float, usd: float, model: str) -> None:
+    buildbudget.record(runs, wall, tid, n, "session", usd, "reported")
+    folder = runs / tid / str(n)
+    folder.mkdir(parents=True)
+    (folder / "result.json").write_text(json.dumps({"total_cost_usd": usd, "modelUsage": {model: {}}}),
+                                        encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- readings and spend
+
+def test_the_key_spend_comes_from_the_ledger_per_day_with_its_fable_part(host):
+    key_run(host["runs"], "B-118", 1, at("2026-12-05 11:00"), 0.16, "claude-fable-5-2")
+    key_run(host["runs"], "B-119", 1, at("2026-12-04 10:00"), 2.0, "claude-opus-5-5")
+    key_run(host["runs"], "B-050", 1, at("2026-09-01 10:00"), 50.0, "claude-opus-5-5")     # older than 60 days
+    s = budget.key_spend(host["runs"], NOW)
+    assert s["spent"] == [{"day": "2026-12-04", "usd": 2.0}, {"day": "2026-12-05", "usd": 0.16}]
+    assert s["week_usd"] == pytest.approx(2.16) and s["fable_usd"] == pytest.approx(0.16)
+
+
+def test_credit_set_is_the_manual_billing_reading_and_a_bad_grant_is_refused(host):
+    r = budget.credit_set(["API credit (Max)=96.58@2026-12-20T01:00:00+01:00",
+                           "API credit (Ultra)=129.88@2026-12-26T11:02:00+01:00"], 4.98, "da", NOW)
+    assert r["source"] == "owner's word" and r["side"] == "awb"
+    assert json.loads((host["state"] / "billing.json").read_text())["grants"][0]["name"] == "API credit (Max)"
+    assert oct((host["state"] / "billing.json").stat().st_mode & 0o777) == "0o600"
+    with pytest.raises(budget.BudgetFailed):
+        budget.credit_set(["Max 96"], 0, None, NOW)
+
+
+def test_the_statusline_keeps_the_weekly_window_and_prints_one_short_line(host):
+    budget.observe_sub(84, "2026-12-06T00:00:00Z", {"fable": 100}, False, "app usage", NOW - 60)
+    line = budget.statusline(json.dumps({"rate_limits": {"seven_day": {"used_percentage": 86,
+                                                                         "resets_at": int(at("2026-12-06 00:00"))}}}),
+                             NOW)
+    assert line.startswith("week 86% · fable closed · credit ")
+    sub = json.loads((host["state"] / "sub.json").read_text())
+    assert sub["weekly"] == 86 and sub["models"] == {"fable": 100} and sub["source"] == "statusline"
+    assert budget.statusline("not json", NOW).startswith("week")
+
+
+# --------------------------------------------------------------------------- the decision and the runner
+
+def test_decide_apply_hands_the_runner_the_key_and_the_cap_and_the_runner_follows(host):
+    (host["state"]).mkdir(parents=True)
+    (host["state"] / "billing.json").write_text(json.dumps(core.billing_reading(BILLING)), encoding="utf-8")
+    d = budget.decide(True, NOW, host["runs"])
+    assert d["credit"]["mode"] == "spend" and d["applied"]["runner_pot"] == "key"
+    part = json.loads((host["runs"] / "budget-decision.json").read_text())
+    assert part["runner_pot"] == "key" and part["keep_models_on_key"] is True
+    assert oct((host["runs"] / "budget-decision.json").stat().st_mode & 0o777) == "0o600"
+    # the runner: on the key without a limit hit, the cap of the decision, opus kept
+    assert buildbudget.choose("auto", host["runs"], NOW + 60, 25) == ("key", None)
+    assert buildbudget.effective_cap("auto", host["runs"], NOW + 60, 25) == pytest.approx(part["key_cap_usd"])
+    assert buildbudget.keep_models("auto", host["runs"], NOW + 60) is True
+    assert "the model budget spends the credit" in buildbudget.mode_line("auto", host["runs"], NOW + 60, 25)
+    # pinned modes and an old decision ignore it
+    assert buildbudget.choose("login", host["runs"], NOW + 60, 25) == ("login", None)
+    assert buildbudget.choose("auto", host["runs"], NOW + 3 * 3600, 25) == ("login", None)
+    # at the cap the runner goes back to the login instead of waiting
+    buildbudget.record(host["runs"], NOW, "B-120", 1, "session", part["key_cap_usd"], "reported")
+    assert buildbudget.choose("auto", host["runs"], NOW + 60, 25) == ("login", None)
+
+
+def test_login_only_holds_the_queue_on_a_limit_hit_instead_of_the_key(host):
+    runs = host["runs"]
+    (runs / "budget-decision.json").write_text(json.dumps(
+        {"version": 1, "until": core.iso(NOW + 3600), "runner_pot": "login-only", "key_cap_usd": None,
+         "keep_models_on_key": False}), encoding="utf-8")
+    buildbudget.hit(runs, NOW, int(NOW + 1800))
+    assert buildbudget.choose("auto", runs, NOW + 10, 25) == ("login", buildbudget.HOLD_LIMIT)
+    (runs / "budget-decision.json").write_text('{"version": 1, "until": "x", "runner_pot": "key"}', encoding="utf-8")
+    assert buildbudget.decision(runs, NOW) is None
+    assert buildbudget.choose("auto", runs, NOW + 10, 25) == ("key", None)
+
+
+def test_a_pinned_host_never_gets_a_runner_part(host):
+    host["conf"].write_text("build_model = key\n", encoding="utf-8")
+    budget.decide(True, NOW, host["runs"])
+    assert not (host["runs"] / "budget-decision.json").exists()
+    assert (host["state"] / "decision.json").exists()
+
+
+def test_a_broken_rules_file_stops_the_decision_instead_of_spending_more(host):
+    host["rules"].write_text("auto_key_cap_max_usd = lots\n", encoding="utf-8")
+    with pytest.raises(budget.BudgetFailed):
+        budget.decide(True, NOW, host["runs"])
+    assert budget.main(["decide", "--apply"]) == 2
+
+
+# --------------------------------------------------------------------------- the shared file
+
+def test_sync_reads_the_owner_shares_home_and_billing_and_writes_only_awb(host):
+    bucket = Bucket({"budget/shares.json": {"version": 1, "by": "owner", "confirmed_at": "2026-12-05T13:00:00+01:00",
+                                            "shares": {"awb": 200, "home": 26}, "core_sha256": ""},
+                     "budget/home.json": {"version": 1, "side": "home", "at": "2026-12-05T11:00:00Z",
+                                          "spent": [{"day": "2026-12-05", "usd": 1.0}], "request": None},
+                     "budget/billing.json": BILLING})
+    key_run(host["runs"], "B-118", 1, at("2026-12-05 11:00"), 0.16, "claude-fable-5-2")
+    lines = budget.sync(NOW, bucket, host["runs"])
+    assert bucket.puts == ["budget/awb.json"]
+    assert lines[0].startswith("shares.json: awb 200.00, home 26.00")
+    mine = json.loads(bucket.objects["budget/awb.json"])
+    assert mine["side"] == "awb" and mine["fable_credit_usd"] == pytest.approx(0.16)
+    assert json.loads((host["state"] / "billing.json").read_text())["source"] == "home billing reading"
+    v = budget.view(NOW)
+    assert v["credit"]["source"] == "home billing reading" and status_shape.budget_ok(v)
+
+
+def test_sync_refuses_a_billing_reading_of_the_workbench_side_and_shares_that_are_not_the_owners(host):
+    bucket = Bucket({"budget/shares.json": {"version": 1, "by": "home", "confirmed_at": "2026-12-05T13:00:00Z",
+                                            "shares": {"awb": 1, "home": 225}},
+                     "budget/billing.json": dict(BILLING, side="awb")})
+    lines = budget.sync(NOW, bucket, host["runs"])
+    assert "refused" in lines[0] and lines[2].startswith("billing.json: refused")
+    assert not (host["state"] / "shares.json").exists() and not (host["state"] / "billing.json").exists()
+
+
+def test_a_stale_home_billing_reading_is_marked_and_switches_nothing(host):
+    old = dict(BILLING, read_at="2026-11-25T08:00:00+01:00")
+    lines = budget.sync(NOW, Bucket({"budget/billing.json": old}), host["runs"])
+    assert "stale" in lines[2]
+    d = budget.decide(True, NOW, host["runs"])
+    assert d["credit"]["mode"] == "unknown" and d["applied"]["runner_pot"] == "login"
+
+
+def test_share_accept_needs_the_owners_words_and_writes_shares_json(host):
+    bucket = Bucket({})
+    budget.share_propose(180, 46, "the home harness runs a long eval")
+    with pytest.raises(budget.BudgetFailed):
+        budget.share_accept(180, 46, "", NOW, bucket)
+    r = budget.share_accept(180, 46, "D1 - D5 - da", NOW, bucket)
+    assert bucket.puts == ["budget/shares.json"] and r["by"] == "owner" and len(r["core_sha256"]) == 64
+    assert not (host["state"] / "request.json").exists()
+
+
+def test_sync_without_a_bucket_in_the_rules_says_so(host):
+    with pytest.raises(budget.BudgetFailed, match="no hand-over bucket"):
+        budget.sync(NOW)
+
+
+# --------------------------------------------------------------------------- rules, model, console
+
+def test_rules_set_keeps_a_dated_backup_and_refuses_an_unknown_rule(host):
+    host["rules"].write_text("# owner rules\nauto_runner_pot = yes\n", encoding="utf-8")
+    assert budget.rules_set("auto_key_cap_max_usd", "60", NOW) == "auto_key_cap_max_usd = 60"
+    assert budget.load_rules()["auto_key_cap_max_usd"] == 60.0
+    assert len(list(host["rules"].parent.glob("budget-rules.conf.bak-*"))) == 1
+    with pytest.raises(core.BudgetError):
+        budget.rules_set("spend_everything", "yes", NOW)
+
+
+def test_the_model_command_and_the_console_field(host, capsys):
+    assert budget.main(["model", "build"]) == 0
+    assert capsys.readouterr().out.strip() == "claude-opus-5-5 login"
+    v = budget.tick(NOW)
+    assert status_shape.budget_ok(v) and status_shape.budget_ok({"readable": False})
+    assert not status_shape.budget_ok(dict(v, extra=1))
+    status = {"written": "2026-12-05T12:00:00+00:00", "vault": {}, "keys": {}, "deployed": {}, "page": {},
+              "budget": v}
+    code, data = owner_actions.answer("/api/owner/state", status, NOW)
+    assert code == 200 and data["budget"]["runner"]["build_mode"] == "auto"
+    code, data = owner_actions.answer("/api/owner/state", dict(status, budget=None) and
+                                      {k: x for k, x in status.items() if k != "budget"}, NOW)
+    assert data["budget"] == {"readable": False}
+
+
+def test_the_serving_runner_ticks_the_budget_once_a_minute_and_a_test_runner_never(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from awb import buildrun
+
+    calls = []
+    monkeypatch.setattr(budget, "tick", lambda now=None, runs=None: calls.append((now, runs)) or {})
+    clock = {"t": NOW}
+    h = SimpleNamespace(build_mode="none", model="login", runs=tmp_path, wall=lambda: clock["t"], quiet=True)
+    r = buildrun.Runner(h)
+    assert r.budget_tick() is None and calls == []
+    r.serving = True
+    r.budget_tick()
+    clock["t"] += 30
+    r.budget_tick()
+    clock["t"] += 31
+    r.budget_tick()
+    assert calls == [(NOW, tmp_path), (NOW + 61, tmp_path)]

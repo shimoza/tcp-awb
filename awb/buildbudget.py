@@ -19,6 +19,14 @@ The records lie in the runner's own runs folder, the owner's alone (600):
 A switch writes one event (kind `budget`, awb/events.py) and one mail of the runner: to the key (the event's ETA is
 the reset), back to the login, the cap reached. Codes and fixed words only. Each mail names the spend of the week.
 
+The model budget (awb/budget.py, the owner's yes to D1-D5 of 2026-12-05) may write its part for the runner into
+`runs/budget-decision.json` ({"version": 1, "until": ISO, "runner_pot": "key" | "login" | "login-only" | "pinned ...",
+"key_cap_usd": USD or null, "keep_models_on_key": bool}). With build_model = auto and a fresh decision: `key` runs on
+the key while the credit lapses unused (the cap of the decision, never below key_week_cap_usd; at the cap back on the
+login), `login-only` holds the queue on a limit hit instead of the key (the credit is nearly used up) and
+`keep_models_on_key` keeps opus on the key. No file, an old one or another mode: the behaviour above. The runner reads
+it at every pass, so a change needs no restart.
+
 The limit texts of the client are in LIMIT_RE, EPOCH_RE and RESET_RE alone. A reset the text does not give is
 DEFAULT_WAIT from the hit: the login is tried again then. A second hit holds again.
 """
@@ -39,6 +47,8 @@ RUN_ID_RE = re.compile(r"[BC]-[0-9]{3,4}")      # awb.build.ID_RE and CHECK_ID_R
 
 MODES = ("login", "key", "auto")
 STATE_FILE = "budget.json"
+DECISION_FILE = "budget-decision.json"
+POTS = ("key", "login", "login-only")
 LEDGER_FILE = "key-ledger.tsv"
 HELD_LIMIT = "held: usage limit"
 HOLD_LIMIT = "usage limit"
@@ -279,15 +289,51 @@ def cap_of(conf: dict) -> float:
     return value if 0 <= value < 100000 else CAP_DEFAULT
 
 
+def decision(runs: Path, wall: float) -> dict | None:
+    """The runner part of the model budget (DECISION_FILE) while it is fresh; None when there is none, it is old or
+    it has another shape."""
+    data = _read(Path(runs) / DECISION_FILE, 64 << 10)
+    try:
+        obj = json.loads(data or b"null")
+        until = dt.datetime.fromisoformat(str(obj["until"]).replace("Z", "+00:00")).timestamp()
+        cap = obj.get("key_cap_usd")
+        if (obj.get("version") != 1 or until <= wall or obj.get("runner_pot") not in POTS
+                or not (cap is None or (isinstance(cap, (int, float)) and not isinstance(cap, bool)
+                                        and 0 <= cap < 100000))
+                or not isinstance(obj.get("keep_models_on_key", False), bool)):
+            return None
+        return obj
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def effective_cap(mode: str, runs: Path, wall: float, cap: float) -> float:
+    """The weekly key cap: the one of the host file, raised by a fresh decision of the model budget (auto only)."""
+    d = decision(runs, wall) if mode == "auto" else None
+    if d and d.get("key_cap_usd") is not None:
+        return max(cap, float(d["key_cap_usd"]))
+    return cap
+
+
+def keep_models(mode: str, runs: Path, wall: float) -> bool:
+    """True when a fresh decision keeps the block's model on the key (the credit is to be spent, opus stays opus)."""
+    d = decision(runs, wall) if mode == "auto" else None
+    return bool(d and d.get("keep_models_on_key"))
+
+
 def choose(mode: str, runs: Path, wall: float, cap: float) -> tuple[str, str | None]:
     """(model, hold) of the next session: the model login or key, the hold usage limit (login mode, the limit not
-    reset yet), key cap (auto mode on the key at the cap) or None."""
+    reset yet, or the model budget says login-only), key cap (auto mode on the key at the cap) or None."""
     if mode == "key":
         return "key", None
+    d = decision(runs, wall) if mode == "auto" else None
+    cap = effective_cap(mode, runs, wall, cap)
     until = load(runs)["until"]
     if until is None or wall >= until:
+        if d and d["runner_pot"] == "key" and spent(runs, wall) < cap:
+            return "key", None
         return "login", None
-    if mode != "auto":
+    if mode != "auto" or (d and d["runner_pot"] == "login-only"):
         return "login", HOLD_LIMIT
     if spent(runs, wall) >= cap:
         return "key", HOLD_CAP
@@ -314,7 +360,7 @@ def mode_line(mode: str, runs: Path, wall: float, cap: float) -> str:
                                                             else "?")
     model, hold = choose(mode, runs, wall, cap)
     until = load(runs)["until"]
-    spend = spend_text(runs, wall, cap)
+    spend = spend_text(runs, wall, effective_cap(mode, runs, wall, cap))
     if mode == "key":
         return "build model: key (build_model = key), %s" % spend
     if hold == HOLD_LIMIT:
@@ -322,6 +368,8 @@ def mode_line(mode: str, runs: Path, wall: float, cap: float) -> str:
     if hold == HOLD_CAP:
         return "build model: key cap reached, the queue waits until %s, %s" % (
             _utc(min(until, next_week(wall))), spend)
+    if model == "key" and (until is None or wall >= until):
+        return "build model: key, the model budget spends the credit (build_model = auto), %s" % spend
     if model == "key":
         return "build model: key fallback until %s, %s" % (_utc(until), spend)
     return "build model: login%s, %s" % (" (build_model = auto)" if mode == "auto" else "", spend)
@@ -375,6 +423,7 @@ def tick(mode: str, runs: Path, wall: float, cap: float, board: Path | None, mai
         until, announced = state["until"], state["announced"]
         if until is None:
             return out
+        cap = effective_cap(mode, runs, wall, cap)
         spend = spend_text(runs, wall, cap)
         if wall >= until:
             if mode == "auto" and announced is not None:

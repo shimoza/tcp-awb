@@ -108,11 +108,13 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed",
-                   "requests", "docs_reports")
+                   "requests", "docs_reports", "budget")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed", "requests", "docs_reports")
+                "import_failed", "requests", "docs_reports", "budget")
+BUDGET_KEYS = {"readable", "at", "subscription", "credit", "runner", "fable_credit_usd", "models", "sync", "proposals",
+               "warnings"}
 DOCS_REPORT_KEYS = {"id", "state", "repo", "kb", "checked", "title", "url", "drafted", "file"}
 DOCS_REPORT_ID_RE = re.compile(r"^DR-[0-9]{4}$")                                                   # awb.tcp.docsreport.ID_RE
 DOCS_REPORT_REPO_RE = re.compile(r"^opentelekomcloud-docs/[a-z0-9][a-z0-9._-]{0,99}$")
@@ -158,6 +160,31 @@ def requests_ok(view) -> bool:
                         and row["done"].isprintable())):
             return False
     return True
+
+
+def budget_ok(view) -> bool:
+    """The optional status field `budget` (awb/budget.py view): modes, numbers, times, grant names, model ids and
+    fixed words, at most four levels deep; `{"readable": false}` when the timer could not build it."""
+    def plain(v, depth) -> bool:
+        if v is None or isinstance(v, bool):
+            return True
+        if isinstance(v, (int, float)):
+            return -1e9 < v < 1e9
+        if isinstance(v, str):
+            return len(v) <= 300 and v.isprintable()
+        if depth >= 4:
+            return False
+        if isinstance(v, list):
+            return len(v) <= 20 and all(plain(x, depth + 1) for x in v)
+        if isinstance(v, dict):
+            return len(v) <= 20 and all(isinstance(k, str) and re.fullmatch(r"[a-z_]{1,30}", k) and plain(x, depth + 1)
+                                        for k, x in v.items())
+        return False
+
+    if view == {"readable": False}:
+        return True
+    return (isinstance(view, dict) and set(view) == BUDGET_KEYS and view["readable"] is True
+            and isinstance(view["proposals"], list) and isinstance(view["warnings"], list) and plain(view, 0))
 
 
 def docs_reports_ok(view) -> bool:
@@ -313,6 +340,8 @@ def validate_extras(status: dict) -> None:
         bad("requests")
     if "docs_reports" in status and not docs_reports_ok(status["docs_reports"]):
         bad("docs_reports")
+    if "budget" in status and not budget_ok(status["budget"]):
+        bad("budget")
     imports = status.get("imports", {})
     if (not isinstance(imports, dict) or len(imports) > LIST_MAX
             or not all(isinstance(k, str) and CUSTOMER_RE.match(k) and imports_ok(v) and v

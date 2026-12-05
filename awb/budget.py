@@ -1,0 +1,669 @@
+"""`awb budget`: the model budget of the Workbench (presentations/model-budget/DESIGN.md, the owner's yes to D1-D5
+of 2026-12-05 with the change to D3: the weekly billing reading comes from the home harness).
+
+    awb budget show [--json]            the pots, the modes, the decision, proposals and warnings
+    awb budget decide [--apply]         compute the decision; --apply writes it, with the runner part for the build
+                                        runner (`runs/budget-decision.json`), as far as the owner rules allow
+    awb budget model CLASS              the model id and the pot of a task class (mechanical, build, review,
+                                        judgment, ask)
+    awb budget observe sub --weekly PCT [--model fable=PCT] --reset ISO [--extra on|off]
+                                        the subscription reading of the app's usage card (a session in the app)
+    awb budget statusline               the client's statusline: reads its JSON on stdin, keeps the weekly window,
+                                        prints one short line
+    awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]
+                                        the manual fallback of the billing reading (the Console billing page)
+    awb budget sync                     the shared budget file in the hand-over bucket: read shares.json, home.json
+                                        and billing.json, write awb.json
+    awb budget share propose AWB HOME --why TEXT      a request for other shares, sent with the next sync
+    awb budget share accept AWB HOME --owner-word TEXT the owner's confirmed shares: shares.json in the bucket
+    awb budget keys                     the keys in use, their expiry and the balance estimate
+    awb budget rules [show]             the owner rules with their defaults
+    sudo awb budget rules set NAME VALUE  one owner rule, a dated backup of the file first
+
+The pure policy is awb/budget_core.py (the home harness copies that file). This module keeps the readings on the
+owner's side, `AWB_BUDGET_DIR` or `$XDG_STATE_HOME/awb-budget/` (`~/.local/state/awb-budget/`; 700, files 600), and reads the owner rules from
+`AWB_BUDGET_RULES` or `/etc/awb/budget-rules.conf` (root, group awb, 640). It reads no key, no login and no vault:
+the bucket pair comes from the password store at call time (awb/obs.py), the key spend from the runner's ledger.
+Numbers, grant names and fixed words only.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from awb import budget_core as core
+
+RULES_FILE = "/etc/awb/budget-rules.conf"
+FILES = ("sub.json", "billing.json", "shares.json", "home.json", "decision.json", "request.json")
+SHARED = ("shares.json", "home.json", "billing.json", "awb.json")
+"""The four objects under the prefix of the hand-over bucket; the Workbench writes awb.json and, on the owner's
+command, shares.json, never home.json or billing.json."""
+READ_MAX = 256 << 10
+LEDGER_DAYS = 60
+
+
+class BudgetFailed(Exception):
+    pass
+
+
+# --------------------------------------------------------------------------- places
+
+def state_dir() -> Path:
+    env = os.environ.get("AWB_BUDGET_DIR")
+    if env:
+        return Path(env)
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "awb-budget"
+
+
+def rules_path() -> Path:
+    return Path(os.environ.get("AWB_BUDGET_RULES") or RULES_FILE)
+
+
+def _mkdir(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return path
+
+
+def _read_json(path: Path):
+    try:
+        with open(path, "rb") as f:
+            data = f.read(READ_MAX + 1)
+    except OSError:
+        return None
+    if len(data) > READ_MAX:
+        return None
+    try:
+        return json.loads(data)
+    except ValueError:
+        return None
+
+
+def _write_json(path: Path, obj, mode: int = 0o600) -> None:
+    from awb import safefile
+
+    _mkdir(path.parent)
+    safefile.write_atomic(path, (json.dumps(obj, indent=1, sort_keys=True) + "\n").encode("ascii"), mode=mode)
+
+
+def load_rules() -> dict:
+    """The owner rules; the defaults when there is no file. A file that is there and cannot be read or parsed
+    raises: a broken rules file never reads as more spending."""
+    path = rules_path()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return dict(core.RULE_DEFAULTS)
+    except OSError as err:
+        raise BudgetFailed("the rules file cannot be read (%s)" % type(err).__name__) from None
+    try:
+        return core.parse_rules(text)
+    except core.BudgetError as err:
+        raise BudgetFailed("the rules file is refused: %s" % err) from None
+
+
+def build_mode() -> str:
+    from awb import config
+
+    try:
+        return config.host_conf().get("build_model", "login")
+    except Exception:
+        return "login"
+
+
+def runs_dir() -> Path:
+    from awb import buildbudget
+
+    return buildbudget.runs_dir()
+
+
+# --------------------------------------------------------------------------- the Workbench key spend
+
+def key_spend(runs: Path, now: float) -> dict:
+    """From the runner's ledger (key runs only: the login is a subscription, not money): day rows of the last
+    LEDGER_DAYS days, the USD of the last 7 days and the USD of key runs that ran Fable (modelUsage of the run)."""
+    from awb import buildbudget
+
+    days: dict[str, float] = {}
+    week = fable = 0.0
+    for f in buildbudget._ledger_rows(runs):
+        try:
+            epoch, usd = int(f[1]), max(0.0, float(f[5]))
+        except ValueError:
+            continue
+        if now - epoch > LEDGER_DAYS * core.DAY:
+            continue
+        day = dt.datetime.fromtimestamp(epoch, dt.timezone.utc).date().isoformat()
+        days[day] = days.get(day, 0.0) + usd
+        if now - epoch <= 7 * core.DAY:
+            week += usd
+        if _ran_fable(runs, f[2], f[3]):
+            fable += usd
+    return {"spent": [{"day": d, "usd": round(v, 4)} for d, v in sorted(days.items())],
+            "week_usd": round(week, 4), "fable_usd": round(fable, 4)}
+
+
+def _ran_fable(runs: Path, tid: str, n: str) -> bool:
+    if not re.fullmatch(r"[BC]-[0-9]{3,4}", tid) or not re.fullmatch(r"[0-9]{1,4}", n):
+        return False
+    obj = _read_json(runs / tid / n / "result.json")
+    usage = obj.get("modelUsage") if isinstance(obj, dict) else None
+    return isinstance(usage, dict) and any("fable" in str(k) for k in usage)
+
+
+# --------------------------------------------------------------------------- the state
+
+def _checked(name: str, check):
+    obj = _read_json(state_dir() / name)
+    if obj is None:
+        return None
+    try:
+        return check(obj)
+    except core.BudgetError:
+        return None
+
+
+def state(now: float, runs: Path | None = None) -> dict:
+    """Everything the policy reads: the readings of the state folder and the key spend of the runner."""
+    spend = key_spend(runs or runs_dir(), now)
+    home = _checked("home.json", lambda o: core.side_object(o, "home"))
+    return {"sub": _checked("sub.json", core.sub_reading), "billing": _checked("billing.json", core.billing_reading),
+            "shares": _checked("shares.json", core.shares_object), "home": home,
+            "awb": {"spent": spend["spent"], "week_usd": spend["week_usd"]},
+            "fable_credit_usd": spend["fable_usd"], "home_fable_usd": (home or {}).get("fable_credit_usd", 0.0)}
+
+
+def decide(apply: bool = False, now: float | None = None, runs: Path | None = None) -> dict:
+    """The decision of now; with `apply` written into the state folder and, for build_model = auto, the runner part
+    into the runs folder."""
+    now = time.time() if now is None else now
+    runs = runs or runs_dir()
+    rules = load_rules()
+    mode = build_mode()
+    st = state(now, runs)
+    d = core.evaluate(st, rules, mode, now)
+    d["home_stale"] = bool(st["home"]) and now - core.parse_time(st["home"]["at"]) > core.SIDE_STALE_DAYS * core.DAY
+    if st["home"] is None:
+        d["warnings"].append("the home harness has not reported its spend")
+    elif d["home_stale"]:
+        d["warnings"].append("the home harness has not reported for %d days" % core.SIDE_STALE_DAYS)
+    if st["home"] and st["home"].get("request"):
+        r = st["home"]["request"]
+        d["proposals"].append("the home harness asks for shares awb %.2f, home %.2f: awb budget share accept"
+                              % (r["awb"], r["home"]))
+    if apply:
+        before = _read_json(state_dir() / "decision.json")
+        _write_json(state_dir() / "decision.json", d)
+        if mode == "auto":
+            a = d["applied"]
+            _write_json(runs / "budget-decision.json",
+                        {"version": 1, "at": d["at"], "until": d["until"],
+                         "runner_pot": a["runner_pot"] if a["runner_pot"] in ("key", "login", "login-only")
+                         else "login", "key_cap_usd": a["key_cap_usd"],
+                         "keep_models_on_key": a["keep_models_on_key"]})
+        _announce(before, d, now)
+    return d
+
+
+def _announce(before, d: dict, now: float) -> None:
+    """One event of kind budget when the runner goes on or off the key by the policy; never raises."""
+    from awb import events
+
+    try:
+        was = (before or {}).get("applied", {}).get("runner_pot")
+        pot = d["applied"]["runner_pot"]
+        if was == pot:
+            return
+        at = dt.datetime.fromtimestamp(now, dt.timezone.utc)
+        if pot == "key":
+            events.start("budget", "policy-key", now=at)
+        elif was == "key":
+            events.end("budget", "policy-key", "ok", now=at)
+    except Exception:
+        pass
+
+
+def current(now: float | None = None) -> dict:
+    """The decision written last while it is fresh, else a new one (not written)."""
+    now = time.time() if now is None else now
+    d = _read_json(state_dir() / "decision.json")
+    return d if core.fresh(d, now) else decide(False, now)
+
+
+# --------------------------------------------------------------------------- readings
+
+def observe_sub(weekly: float, reset: str, models: dict[str, float], extra: bool | None, source: str,
+                now: float | None = None) -> dict:
+    now = time.time() if now is None else now
+    reading = core.sub_reading({"version": 1, "weekly": weekly, "models": models, "reset": reset,
+                                "read_at": core.iso(now), "source": source, "extra": extra})
+    _write_json(state_dir() / "sub.json", reading)
+    return reading
+
+
+def statusline(raw: str, now: float | None = None) -> str:
+    """The client's statusline JSON: `rate_limits.seven_day.used_percentage` and `.resets_at` become the weekly
+    reading; the per-model windows of the last reading stay while its reset is the same. One short line back."""
+    now = time.time() if now is None else now
+    try:
+        obj = json.loads(raw or "{}")
+        week = (obj.get("rate_limits") or {}).get("seven_day") or {}
+        pct, resets = week.get("used_percentage"), week.get("resets_at")
+        if isinstance(pct, (int, float)) and isinstance(resets, (int, float)) and not isinstance(pct, bool):
+            old = _checked("sub.json", core.sub_reading)
+            reset = core.iso(resets)
+            models = old["models"] if old and old["reset"] == reset else {}
+            observe_sub(float(pct), reset, models, old["extra"] if old else None, "statusline", now)
+    except (ValueError, TypeError, AttributeError, core.BudgetError, OSError):
+        pass
+    try:
+        d = current(now)
+        s, c = d["subscription"], d["credit"]
+        week = "week %d%%" % round(100 - s["left"]) if s.get("left") is not None else "week ?"
+        fable = " · fable closed" if "fable" in s.get("closed", []) else ""
+        return "%s%s · credit %s" % (week, fable, c["mode"])
+    except Exception:
+        return "budget ?"
+
+
+def credit_set(grants: list[str], purchased: float, word: str | None, now: float | None = None) -> dict:
+    """`NAME=USD@EXPIRES` per grant (EXPIRES an ISO time with its offset or a day); the manual billing reading."""
+    now = time.time() if now is None else now
+    rows = []
+    for g in grants:
+        m = re.fullmatch(r"(.{1,60})=([0-9]+(?:\.[0-9]{1,2})?)@(\S{10,40})", g.strip())
+        if not m:
+            raise BudgetFailed("a grant is NAME=USD@EXPIRES, for example 'API credit (Max)=96.58@2026-12-20T01:00+01:00'")
+        rows.append({"name": m.group(1).strip(), "remaining_usd": float(m.group(2)), "expires": m.group(3)})
+    source = "owner's word" if word else "owner command"
+    reading = core.billing_reading({"version": 1, "side": "awb", "kind": "billing-reading", "read_at": core.iso(now),
+                                    "source": source, "purchased_usd": purchased, "grants": rows})
+    _write_json(state_dir() / "billing.json", reading)
+    return reading
+
+
+# --------------------------------------------------------------------------- the shared file
+
+def _client(rules: dict):
+    from awb import obs
+
+    if not rules["bucket"] or not rules["bucket_keys"]:
+        raise BudgetFailed("no hand-over bucket in the rules (bucket and bucket_keys): sudo awb budget rules set")
+    return obs.Client(rules["bucket"], obs.keys_from_reference(rules["bucket_keys"]), rules["bucket_region"])
+
+
+def _get(client, key: str):
+    from awb import obs
+
+    with tempfile.TemporaryDirectory(prefix="awb-budget-") as tmp:
+        target = Path(tmp) / "object.json"
+        try:
+            client.get(key, target)
+        except obs.OBSError as err:
+            if err.status == 404:
+                return None
+            raise BudgetFailed("the bucket answered %d %s for %s" % (err.status, err.code or "", key.rsplit("/", 1)[-1]))
+        if target.stat().st_size > READ_MAX:
+            raise BudgetFailed("%s is larger than %d KiB" % (key.rsplit("/", 1)[-1], READ_MAX >> 10))
+        try:
+            return json.loads(target.read_text(encoding="utf-8"))
+        except ValueError:
+            return {"__broken__": True}
+
+
+def _put(client, key: str, obj) -> None:
+    from awb import obs
+
+    try:
+        client.put_bytes(key, (json.dumps(obj, indent=1, sort_keys=True) + "\n").encode("ascii"), "application/json")
+    except obs.OBSError as err:
+        raise BudgetFailed("the bucket refused %s (%d %s)" % (key.rsplit("/", 1)[-1], err.status, err.code or ""))
+
+
+def awb_object(now: float, runs: Path | None = None) -> dict:
+    spend = key_spend(runs or runs_dir(), now)
+    req = _read_json(state_dir() / "request.json")
+    obj = {"version": 1, "side": "awb", "at": core.iso(now), "spent": spend["spent"],
+           "fable_credit_usd": spend["fable_usd"], "request": req if isinstance(req, dict) else None}
+    return core.side_object(obj, "awb")
+
+
+def sync(now: float | None = None, client=None, runs: Path | None = None) -> list[str]:
+    """Read the owner's shares, the home side and the billing reading of the home harness; write awb.json. Returns
+    one line per object."""
+    now = time.time() if now is None else now
+    rules = load_rules()
+    client = client or _client(rules)
+    prefix = rules["bucket_prefix"]
+    lines = []
+    obj = _get(client, prefix + "shares.json")
+    if obj is not None:
+        seen = _checked("shares.json", core.shares_object)
+        kept, warn = core.merge_shares(seen, obj)
+        if kept is not None and kept is not seen:
+            _write_json(state_dir() / "shares.json", kept)
+        lines.append("shares.json: " + (warn or "awb %.2f, home %.2f, confirmed %s" % (
+            kept["shares"]["awb"], kept["shares"]["home"], kept["confirmed_at"])))
+    else:
+        lines.append("shares.json: none in the bucket, the rules give awb %.2f, home %.2f"
+                     % (rules["share_awb_usd"], rules["share_home_usd"]))
+    obj = _get(client, prefix + "home.json")
+    if obj is not None:
+        try:
+            home = core.side_object(obj, "home")
+            _write_json(state_dir() / "home.json", home)
+            lines.append("home.json: %d days, written %s" % (len(home["spent"]), home["at"]))
+        except core.BudgetError as err:
+            lines.append("home.json: refused (%s)" % err)
+    else:
+        lines.append("home.json: none in the bucket")
+    obj = _get(client, prefix + "billing.json")
+    if obj is not None:
+        try:
+            reading = core.billing_reading(obj)
+            if reading["side"] != "home":
+                raise core.BudgetError("billing.json is written by the home side only")
+            reading["source"] = "home billing reading"
+            mine = _checked("billing.json", core.billing_reading)
+            if mine is None or core.parse_time(reading["read_at"]) >= core.parse_time(mine["read_at"]):
+                _write_json(state_dir() / "billing.json", reading)
+            stale = now - core.parse_time(reading["read_at"]) > core.BILLING_STALE_DAYS * core.DAY
+            lines.append("billing.json: read %s%s" % (reading["read_at"], ", stale" if stale else ""))
+        except core.BudgetError as err:
+            lines.append("billing.json: refused (%s)" % err)
+    else:
+        lines.append("billing.json: none in the bucket")
+    mine = awb_object(now, runs)
+    _put(client, prefix + "awb.json", mine)
+    lines.append("awb.json: written, %d days" % len(mine["spent"]))
+    return lines
+
+
+SYNC_EVERY = 1800
+"""The runner syncs the shared file at most this often (seconds)."""
+
+
+def tick(now: float | None = None, runs: Path | None = None) -> dict:
+    """What the serving build runner runs each minute (awb/buildrun.py budget_tick; the owner status unit has no
+    network and a read-only home): the shared file when the last sync is older than SYNC_EVERY and a bucket is set,
+    then the decision applied; never raises. Returns the console view."""
+    now = time.time() if now is None else now
+    last = _read_json(state_dir() / "sync.json")
+    try:
+        rules = load_rules()
+        due = rules["bucket"] and (not isinstance(last, dict) or not isinstance(last.get("epoch"), (int, float))
+                                   or now - last["epoch"] >= SYNC_EVERY)
+        if due:
+            try:
+                result = {"epoch": int(now), "at": core.iso(now), "ok": True, "lines": sync(now, runs=runs)}
+            except Exception as err:
+                word = str(err) if isinstance(err, BudgetFailed) else type(err).__name__
+                result = {"epoch": int(now), "at": core.iso(now), "ok": False, "lines": [word[:200]]}
+            _write_json(state_dir() / "sync.json", result)
+        decide(True, now, runs)
+    except Exception:
+        pass
+    return view(now)
+
+
+def share_propose(awb: float, home: float, why: str) -> dict:
+    req = {"awb": float(awb), "home": float(home), "why": why}
+    core.side_object({"version": 1, "side": "awb", "at": core.iso(time.time()), "spent": [], "request": req})
+    _write_json(state_dir() / "request.json", req)
+    return req
+
+
+def share_accept(awb: float, home: float, word: str, now: float | None = None, client=None) -> dict:
+    """The owner's confirmed shares: shares.json in the bucket and in the state folder; the request is done."""
+    if not word or not word.strip():
+        raise BudgetFailed("share accept needs --owner-word with his words")
+    now = time.time() if now is None else now
+    rules = load_rules()
+    obj = core.shares_object({"version": 1, "by": "owner", "confirmed_at": core.iso(now),
+                              "shares": {"awb": float(awb), "home": float(home)}, "core_sha256": core_sha256()})
+    client = client or _client(rules)
+    _put(client, rules["bucket_prefix"] + "shares.json", obj)
+    _write_json(state_dir() / "shares.json", obj)
+    with contextlib.suppress(FileNotFoundError):
+        (state_dir() / "request.json").unlink()
+    return obj
+
+
+def core_sha256() -> str:
+    return hashlib.sha256(Path(core.__file__).read_bytes()).hexdigest()
+
+
+# --------------------------------------------------------------------------- rules
+
+def rules_set(name: str, value: str, now: float | None = None) -> str:
+    """One owner rule into the rules file, a dated backup of the old file next to it first."""
+    now = time.time() if now is None else now
+    core.rule_value(name, value)
+    path = rules_path()
+    try:
+        old = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        old = ""
+    lines, done = [], False
+    for raw in old.splitlines():
+        if raw.split("#", 1)[0].split("=", 1)[0].strip() == name:
+            if not done:
+                lines.append("%s = %s" % (name, value))
+                done = True
+            continue
+        lines.append(raw)
+    if not done:
+        lines.append("%s = %s" % (name, value))
+    text = "\n".join(lines) + "\n"
+    core.parse_rules(text)
+    if old:
+        stamp = dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(path, path.with_name(path.name + ".bak-" + stamp))
+    from awb import safefile
+
+    try:
+        mode = path.stat().st_mode & 0o777
+    except FileNotFoundError:
+        mode = 0o640
+    safefile.write_atomic(path, text.encode("utf-8"), mode=mode)
+    return "%s = %s" % (name, value)
+
+
+# --------------------------------------------------------------------------- views
+
+def keys_rows(d: dict, rules: dict) -> list[dict]:
+    """The keys in use (names and where they are used, never a value): expiry from the rules."""
+    used = {"awb-ask": "the Ask page of the console and awb write translate (/etc/awb/anthropic.key)",
+            "awb-build": "the build runner on the key (/etc/awb/build-model-source.key, copy build-model.key)"}
+    out = []
+    for name, day in sorted(core.key_expiry(rules["key_expiry"]).items()):
+        out.append({"key": name, "expires": day, "used_by": used.get(name, "-")})
+    out.append({"key": "home", "expires": None, "used_by": "the home harness (its own side, reported by sync)"})
+    return out
+
+
+def view(now: float | None = None) -> dict:
+    """The status field `budget` of the owner console (awb/tcp/owner.py): modes, the pots, the runner part, the
+    model table, the shares, proposals and warnings. Numbers, grant names and fixed words only."""
+    now = time.time() if now is None else now
+    d = current(now)
+    s, c, est = d["subscription"], d["credit"], d.get("estimate") or {"grants": [], "purchased_usd": None}
+    billing = _checked("billing.json", core.billing_reading)
+    sub = _checked("sub.json", core.sub_reading)
+    return {
+        "readable": True, "at": d["at"],
+        "subscription": {"mode": s["mode"], "used": None if s["left"] is None else round(100 - s["left"], 1),
+                         "closed": s["closed"], "hours_to_reset": s["hours_to_reset"],
+                         "reset": sub["reset"] if sub else None, "read_at": sub["read_at"] if sub else None,
+                         "models": sub["models"] if sub else {}},
+        "credit": {"mode": c["mode"], "why": c["why"], "stale": c["stale"],
+                   "read_at": billing["read_at"] if billing else None,
+                   "source": billing["source"] if billing else None,
+                   "grants": [{"name": g["name"], "remaining_usd": g["remaining_usd"],
+                               "estimate_usd": g["estimate_usd"], "expires": g["expires"]} for g in est["grants"]],
+                   "purchased_usd": est["purchased_usd"], "awb_left": c["awb_left"], "home_left": c["home_left"],
+                   "share": c["share"]},
+        "runner": {"build_mode": d["build_mode"], "pot": d["applied"]["runner_pot"],
+                   "key_cap_usd": d["applied"]["key_cap_usd"]},
+        "fable_credit_usd": d["fable_credit_usd"],
+        "models": {k: {"id": v["id"], "pot": v["pot"]} for k, v in d["models"].items()},
+        "sync": _sync_view(),
+        "proposals": d["proposals"][:10], "warnings": d["warnings"][:10]}
+
+
+def _sync_view() -> dict:
+    last = _read_json(state_dir() / "sync.json")
+    if not isinstance(last, dict) or not isinstance(last.get("at"), str):
+        return {"at": None, "ok": None}
+    return {"at": last["at"], "ok": bool(last.get("ok"))}
+
+
+def show_text(d: dict) -> list[str]:
+    s, c = d["subscription"], d["credit"]
+    lines = ["subscription: %s%s%s" % (
+        s["mode"], "" if s["left"] is None else ", %.0f %% used, reset in %.1f h" % (100 - s["left"], s["hours_to_reset"]),
+        ", closed: " + ", ".join(s["closed"]) if s["closed"] else "")]
+    lines.append("credit: %s (%s)" % (c["mode"], c["why"]))
+    est = d.get("estimate")
+    if est:
+        for g in est["grants"]:
+            lines.append("  %s: about %.2f USD until %s" % (g["name"], g["estimate_usd"], g["expires"]))
+        lines.append("  purchased: about %.2f USD" % est["purchased_usd"])
+        lines.append("  Workbench part left %.2f of %.2f, home part left %.2f of %.2f" % (
+            c["awb_left"], c["share"]["awb"], c["home_left"], c["share"]["home"]))
+    a = d["applied"]
+    lines.append("runner: %s (build_model = %s), key cap %s" % (
+        a["runner_pot"], d["build_mode"], "%.2f USD a week" % a["key_cap_usd"] if a["key_cap_usd"] is not None
+        else "of the host file"))
+    lines.append("Fable from the credit: %.2f USD" % d["fable_credit_usd"])
+    for k, v in d["models"].items():
+        lines.append("  %-10s %s on the %s" % (k, v["id"], v["pot"]))
+    lines += ["proposal: " + p for p in d["proposals"]]
+    lines += ["warning: " + w for w in d["warnings"]]
+    return lines
+
+
+# --------------------------------------------------------------------------- the command
+
+def _parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="awb budget", description=__doc__.strip().splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd")
+    s = sub.add_parser("show")
+    s.add_argument("--json", action="store_true")
+    s = sub.add_parser("decide")
+    s.add_argument("--apply", action="store_true")
+    s.add_argument("--json", action="store_true")
+    s = sub.add_parser("model")
+    s.add_argument("cls", choices=core.CLASSES)
+    s = sub.add_parser("observe")
+    s.add_argument("what", choices=("sub",))
+    s.add_argument("--weekly", type=float, required=True)
+    s.add_argument("--model", action="append", default=[], metavar="NAME=PCT")
+    s.add_argument("--reset", required=True)
+    s.add_argument("--extra", choices=("on", "off"))
+    sub.add_parser("statusline")
+    s = sub.add_parser("credit")
+    s.add_argument("what", choices=("set",))
+    s.add_argument("--grant", action="append", required=True, metavar="NAME=USD@EXPIRES")
+    s.add_argument("--purchased", type=float, default=0.0)
+    s.add_argument("--owner-word")
+    sub.add_parser("sync")
+    s = sub.add_parser("share")
+    s.add_argument("what", choices=("propose", "accept"))
+    s.add_argument("awb", type=float)
+    s.add_argument("home", type=float)
+    s.add_argument("--why", default="")
+    s.add_argument("--owner-word")
+    sub.add_parser("keys")
+    s = sub.add_parser("rules")
+    s.add_argument("what", nargs="?", choices=("show", "set"), default="show")
+    s.add_argument("name", nargs="?")
+    s.add_argument("value", nargs="?")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = _parser()
+    a = ap.parse_args(list(sys.argv[1:] if argv is None else argv))
+    if a.cmd is None:
+        ap.print_usage(sys.stderr)
+        return 2
+    try:
+        if a.cmd == "show":
+            d = current()
+            print(json.dumps(view(), indent=1, sort_keys=True) if getattr(a, "json", False)
+                  else "\n".join(show_text(d)))
+        elif a.cmd == "decide":
+            d = decide(a.apply)
+            print(json.dumps(d, indent=1, sort_keys=True) if a.json else "\n".join(show_text(d)))
+            if a.apply:
+                print("written: the decision until %s" % d["until"])
+        elif a.cmd == "model":
+            mid, pot = core.model_for(current(), a.cls)
+            print("%s %s" % (mid, pot))
+        elif a.cmd == "observe":
+            models = {}
+            for m in a.model:
+                name, _, pct = m.partition("=")
+                try:
+                    models[name] = float(pct)
+                except ValueError:
+                    raise BudgetFailed("--model is NAME=PCT, for example fable=100") from None
+            r = observe_sub(a.weekly, a.reset, models, None if a.extra is None else a.extra == "on", "app usage")
+            print("subscription reading: %.0f %% weekly, reset %s" % (r["weekly"], r["reset"]))
+        elif a.cmd == "statusline":
+            print(statusline(sys.stdin.read(64 << 10)))
+        elif a.cmd == "credit":
+            r = credit_set(a.grant, a.purchased, a.owner_word)
+            print("billing reading: %s, purchased %.2f" % (", ".join("%s %.2f" % (g["name"], g["remaining_usd"])
+                                                                   for g in r["grants"]), r["purchased_usd"]))
+        elif a.cmd == "sync":
+            print("\n".join(sync()))
+        elif a.cmd == "share":
+            if a.what == "propose":
+                if not a.why:
+                    raise BudgetFailed("share propose needs --why")
+                r = share_propose(a.awb, a.home, a.why)
+                print("request written: awb %.2f, home %.2f; it goes with the next awb budget sync" % (r["awb"], r["home"]))
+            else:
+                r = share_accept(a.awb, a.home, a.owner_word or "")
+                print("shares.json written: awb %.2f, home %.2f, confirmed %s" % (
+                    r["shares"]["awb"], r["shares"]["home"], r["confirmed_at"]))
+        elif a.cmd == "keys":
+            rules = load_rules()
+            d = current()
+            for row in keys_rows(d, rules):
+                print("%-10s expires %-10s %s" % (row["key"], row["expires"] or "-", row["used_by"]))
+            est = d.get("estimate")
+            if est:
+                print("balance: about %.2f USD (grants and purchased, from the reading of %s)" % (
+                    sum(g["estimate_usd"] for g in est["grants"]) + est["purchased_usd"], d["credit"].get("why")))
+            for w in d["warnings"]:
+                print("warning: " + w)
+        elif a.cmd == "rules":
+            if a.what == "show":
+                sys.stdout.write(core.rules_text(load_rules()))
+            else:
+                if not a.name or a.value is None:
+                    raise BudgetFailed("rules set NAME VALUE")
+                print("written: " + rules_set(a.name, a.value))
+    except (BudgetFailed, core.BudgetError) as err:
+        print("awb budget: %s" % err, file=sys.stderr)
+        return 2
+    except PermissionError:
+        print("awb budget: no permission (the rules file is root's: sudo awb budget rules set)", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
