@@ -77,7 +77,10 @@ in the freshness line of the README; a contract fact of the current revision of 
 (`of_revision`) is not due for its date while that revision is current, a requested recheck still makes it due.
 Source notes say "earlier private knowledge base" where the knowledge base says "old setup". A retired fact (a superseded one is retired for its successor), one a
 recheck refuted (refuted.tsv of the recheck, not older than its check date) and one that names a service the service
-description no longer offers stay out.
+description no longer offers stay out. Standards data stays out too (the owner's word of 2026-12-04: no BSI
+recommendation and no standards data in the facts): the export leaves out a fact that `kb.standards_problems` finds
+(rules/dataset-standards.txt), the build proves that check on planted facts first and its "left out" line names the
+ids, so the entries get retired in the knowledge base.
 
 Every fact carries its validation level V0 to V4 (`kb.level`, the one function that computes it, from the grade, the
 tier of the entry's check block and the recheck due): "level" in facts.jsonl, "(KB-XXXX, V3 live, checked D)" in
@@ -350,6 +353,23 @@ def _prove_rewrite() -> None:
             LIVE_SOURCE % "2026-01-02" or public_source("docs mirror, user guide", "docs", "2026-01-02") != \
             "docs mirror, user guide":
         raise DatasetError("the rewrite of internal paths failed its own test; nothing was built")
+
+
+def _prove_standards() -> None:
+    """The standards check on planted facts before a build trusts it (the owner's word of 2026-12-04): a page of a
+    standards body and a recommendation are found, a TCP fact that names a standard or a certificate is not."""
+    try:
+        found = (kb.standards_problems("A standard defines three hybrid key exchange groups.",
+                                       "https://www.rfc-editor.org/rfc/rfc0000.txt, fetched 2026-01-02", "docs")
+                 and kb.standards_problems("The BSI recommends two hybrid groups for TLS 1.3.", "a note", "docs"))
+        clean = (kb.standards_problems("TCP DNS refuses AXFR, so RFC 8901 multi-signer is not possible.",
+                                       "live call on a TCP test tenant, 2026-01-02", "live")
+                 or kb.standards_problems("BSI C5:2020 Type 2 attestation is held for the platform.",
+                                          "https://www.t-cloud-public.com/en/certifications", "docs"))
+    except kb.KBError as err:
+        raise DatasetError("%s; nothing was built" % err) from None
+    if not found or clean:
+        raise DatasetError("the standards check failed its own test; nothing was built")
 
 
 # --------------------------------------------------------------------------- the texts
@@ -1293,10 +1313,15 @@ def _knowledge(p: config.Paths, today: datetime.date):
         except FileNotFoundError:
             # Only an absent KB is empty, not an entry removed while it was being read.
             if not (kb.root(p) / kb.ENTRIES).exists():
-                return [], {}, {}
+                return [], {}, {}, []
             raise DatasetError("the knowledge input is missing") from None
         records, left = kb.export(Path(temp), today=today, include_expired=True)
-        return records, left, {e.id: e.block for e in kb.load(Path(temp))}
+        entries = kb.load(Path(temp))
+        # the ids of the standards data the export left out, for the line of the build (the owner's word of
+        # 2026-12-04); the same function over the same bytes
+        standards = sorted(e.id for e in entries if not e.is_retired and e.scope == "tcp"
+                           and e.grade in kb.EXPORT_GRADES and kb.standards_problems(e.statement, e.source, e.grade))
+        return records, left, {e.id: e.block for e in entries}, standards
 
 
 def _recheck_dates(path: Path, columns: int) -> dict:
@@ -1424,7 +1449,8 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
     if type(sample) is not int or sample < 1:
         raise DatasetError("the live price sample must be a positive integer")
     catalog = _catalog()
-    records, left, blocks = _knowledge(p, today)
+    records, left, blocks, standards = _knowledge(p, today)
+    _prove_standards()
     refutes = _recheck_dates(p.shared.joinpath(*recheck.REFUTED_TSV), 2)
     asked = _recheck_dates(p.shared.joinpath(*recheck.REQUESTED_TSV), 3)
     left["contradicted by a recheck"] = 0
@@ -1494,7 +1520,7 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
     (root / "topics").mkdir(parents=True)
     try:
         return _write(root, p, day, best_before, fetched, records, flagged, left, grades, bytag, tags, catalog, revision,
-                      snapshots, counts, live, sample, previous)
+                      snapshots, counts, live, sample, previous, standards)
     except Exception:
         shutil.rmtree(root, ignore_errors=True)      # a refused build leaves no half-written folder behind
         raise
@@ -1502,7 +1528,8 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
 
 def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str, records: list[dict], flagged,
            left: dict, grades: dict, bytag: dict, tags: list[str], catalog, revision: str, snapshots: dict,
-           counts: dict, live: bool, sample: int, previous: tuple[str, list[dict], str] = ("", [], "")) -> Built:
+           counts: dict, live: bool, sample: int, previous: tuple[str, list[dict], str] = ("", [], ""),
+           standards: list[str] | tuple = ()) -> Built:
     kept_rows: dict[str, list] = {}
     built_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     head = header(day, best_before, fetched)
@@ -1622,7 +1649,8 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                    "levels: " + ", ".join("%s %d" % kv for kv in level_counts(records).items()),
                    "left out: " + ", ".join("%s %d" % kv for kv in left.items() if kv[1])
                    + ("; facts naming a service not offered: %s" % ", ".join("%s (%s)" % (i, ", ".join(n)) for i, n in flagged)
-                      if flagged else ""),
+                      if flagged else "")
+                   + ("; standards data, to retire with awb kb retire: %s" % ", ".join(standards) if standards else ""),
                    "coverage: %d of %d services have a plain fact, %d requirement area facts"
                    % (len(plain_service_facts(records, orderable)), len(orderable), len(area_facts(records))),
                    *check_lines,

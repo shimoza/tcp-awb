@@ -1,0 +1,47 @@
+# Standards data stays out of the facts (the owner's word of 2026-12-04: no BSI recommendation and no standards
+# data in the facts). The facts say what T Cloud Public (TCP) does; what a standards body recommends or what a
+# standard defines is read at its source by the project that needs it and kept in the notes of that project.
+# `awb kb add`, amend, recheck, renew and merge refuse such a fact, `awb kb export` and the dataset build leave
+# out one that is in already. A fact that TCP holds a certificate (BSI C5, ISO 27001) is a TCP fact and stays.
+#
+# Three kinds of lines, the word first, then one blank:
+#   host NAME   a site of a standards body. A fact of the grade docs, said or assumed whose source names such a
+#               site (or a host below it) and no site of the platform is standards data.
+#   own NAME    a site of the platform or of its documentation, matched anywhere in the source: a source that
+#               names one too is a TCP fact.
+#   text REGEX  a recommendation of a standards body in a statement, any case. Keep it narrow: the name of a
+#               standard alone is no reason (a TCP fact may name the RFC it implements).
+host bsi.bund.de
+host rfc-editor.org
+host ietf.org
+host iana.org
+host nist.gov
+host iso.org
+host iec.ch
+host itu.int
+host etsi.org
+host enisa.europa.eu
+host cyber.gouv.fr
+host ncsc.gov.uk
+host cisa.gov
+host cisecurity.org
+host pcisecuritystandards.org
+host cabforum.org
+host w3.org
+host din.de
+host owasp.org
+own t-cloud-public.com
+own open-telekom-cloud.com
+own otc.t-systems.com
+own otc-service.com
+own t-systems.com
+own telekom.de
+own opentelekomcloud.com
+own github.com/opentelekomcloud
+# a technical guideline of the BSI by its number (TR-02102, TR-03116)
+text \bTR-0\d{4}\b
+# a special publication of NIST by its number (NIST SP 800-52)
+text \bNIST\s+SP\s+\d
+# "the BSI recommends", "recommended by NIST", "recommendation of the BSI"
+text \b(?:BSI|NIST|ENISA|ANSSI|NCSC|CISA)\b(?:\W+\w+){0,6}?\W+recommend\w*
+text \brecommend\w*(?:\W+\w+){0,6}?\W+(?:BSI|NIST|ENISA|ANSSI|NCSC|CISA)\b
