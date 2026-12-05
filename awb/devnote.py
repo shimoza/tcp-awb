@@ -31,9 +31,16 @@ _FILE_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{1,3}\.md")
 
 FILE_RULE = ("- Never link a file on the host, in the work user's home or in the bucket: he cannot open it. Say in one "
              "line where it is and how to get it: a file you put, the `get it:` line of `awb xchg put` (the lab "
-             "bucket, Total Commander); a file of out/ in the bucket awb (folder <YYYY-MM>/tcp-xxxx/out/): Total "
-             "Commander, or awb clean fetch on the laptop. A deliverable you put goes out as HTML and md. Text he asks "
-             "to read in the chat: plain paragraphs, no tables or bullets.")
+             "bucket, Total Commander); a file in the bucket awb (folder <YYYY-MM>/tcp-xxxx/): Total Commander, or "
+             "awb clean fetch on the laptop. A deliverable you put goes out as HTML and md. Text he asks to read in "
+             "the chat: plain paragraphs, no tables or bullets.")
+FILE_RULE_OUT = ("- Never link a file on the host, in the work user's home or in the bucket: he cannot open it. Say in "
+                 "one line where it is and how to get it: a file you put, the `get it:` line of `awb xchg put` (the "
+                 "lab bucket, Total Commander); a file of out/ in the bucket awb (folder <YYYY-MM>/tcp-xxxx/out/): "
+                 "Total Commander, or awb clean fetch on the laptop. A deliverable you put goes out as HTML and md. "
+                 "Text he asks to read in the chat: plain paragraphs, no tables or bullets.")
+"""The line of 2026-12-02 to 2026-12-05: it named out/ of the owner bucket, gone with the one layout of 2026-12-05
+(docs/bucket-layout.md); `awb projects sync` turns it into FILE_RULE (rulesync.CLAUDE_FIXES)."""
 FILE_RULE_OLD = ("- Never link a file on the host, in the work user's home or in the bucket: he cannot open it. Say in "
                  "one line where it is and how to get it (bucket awb, folder <YYYY-MM>/tcp-xxxx/out/: Total Commander, "
                  "or awb clean fetch on the laptop). A deliverable you put goes out as HTML and md. Text he asks to "

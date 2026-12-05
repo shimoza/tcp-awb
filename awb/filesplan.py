@@ -33,7 +33,9 @@ The buckets (task BK2): every object of the bucket inventories gets one row with
 never moves or deletes anything, a later step carries the rows out. The layout of the lab bucket per project is
 `<code>/in/`, `<code>/from-session/<date>/<kind>/`, `<code>/from-session/INDEX.md` and `<code>/_archive/<YYYY-MM>/`;
 of the owner bucket `<YYYY-MM>/<code>/in/`, `out/`, `_archive/` and at the top the month folders, `datasets/`,
-`reports/` and `inbox/` only.
+`reports/` and `inbox/` only. Since the one layout of 2026-12-05 (docs/bucket-layout.md) both buckets hold
+`<YYYY-MM>/<code>/` with the results flat at its top, `in/` and `_archive/`, and `shared/` at the top; such a key is
+in its layout place and `awb bucket relayout` moves the older ones.
 
     keep      in its layout place, an object of in/ no take or import took yet, a put not fetched or fetched less
               than ARCHIVE_DAYS (30) days before the plan date, an old key `<date>/put-<hex>`, a lab key outside the
@@ -109,7 +111,7 @@ BUCKET_ACTIONS = ("keep", "move", "unsorted", "archive", "delete", "withheld")
 ARCHIVE_DAYS = 30
 """A put of the lab bucket fetched this many days or more before the plan date goes to _archive (D-B1)."""
 UNSORTED = "_unsorted"
-OWNER_TOP = ("datasets", "reports", "inbox")
+OWNER_TOP = ("datasets", "reports", "inbox", "shared")
 """The top folders of the owner bucket beside the month folders; nothing else belongs at the top."""
 
 _STAMP = r"[0-9]{8}-[0-9]{6}"
@@ -123,6 +125,21 @@ _CODE_RE = re.compile("^%s$" % _CODE)
 _LAYOUT_RE = re.compile(r"(?:^|/)(%s)/(%s)/(private|clean|out)/" % (bucket_layout.MONTH, _CODE))
 _OWNER_RE = re.compile(r"^(%s)/(%s)/(in|out)/" % (bucket_layout.MONTH, _CODE))
 _LAB_RE = re.compile(r"^(%s)/(in|from-session)/" % _CODE)
+_FOLDER_RE = re.compile(r"^(%s)/(%s)/(?:(in)/|([^/_.][^/]*)$)" % (bucket_layout.MONTH, _CODE))
+"""The layout of 2026-12-05 in both buckets: `<YYYY-MM>/<code>/in/...` (group 3) or a result at the top of the folder
+(group 4)."""
+
+
+def _bucket_kind(place: str, path: str) -> str | None:
+    """"in" for a file of in/, "out" for a result (out/ of the old owner layout, from-session/ of the old lab layout,
+    the top of a project folder of the layout of 2026-12-05), None for anything else of the buckets."""
+    m = _FOLDER_RE.match(path)
+    if m:
+        return "in" if m.group(3) else "out"
+    m = _OWNER_RE.match(path) if place == "owner-bucket" else _LAB_RE.match(path)
+    if not m:
+        return None
+    return "in" if m.group(m.lastindex) == "in" else "out"
 _MONTH_RE = re.compile("^%s$" % bucket_layout.MONTH)
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -293,10 +310,10 @@ def _evidence(r: dict) -> str | None:
     path = r["path"]
     if r["place"] == "host":
         return "out" if path.startswith("deliverables/") else "clean" if path.startswith("input/") else None
-    m = _OWNER_RE.match(path) if r["place"] == "owner-bucket" else _LAB_RE.match(path)
-    if not m:
+    kind = _bucket_kind(r["place"], path)
+    if kind is None:
         return None
-    return "clean" if m.group(m.lastindex) == "in" else "out"
+    return "clean" if kind == "in" else "out"
 
 
 def layout_kind(r: dict, month: str | None) -> str | None:
@@ -333,7 +350,7 @@ def months(p: config.Paths, rows: list[dict]) -> dict[str, str]:
     except projects.ProjectError:
         pass
     for r in rows:
-        m = _OWNER_RE.match(r["path"]) if r["place"] == "owner-bucket" else None
+        m = (_OWNER_RE.match(r["path"]) or _FOLDER_RE.match(r["path"])) if r["place"] == "owner-bucket" else None
         if m and m.group(2) == r["project"]:
             found[r["project"]] = m.group(1)
     return found
@@ -438,8 +455,7 @@ def plan(p: config.Paths, rows: list[dict], when: str, *, taken=frozenset(), fet
             if r["place"] == "laptop" or r["project"] == inventory.NO_PROJECT:
                 continue
             if r["place"] != "host":
-                m = (_OWNER_RE if r["place"] == "owner-bucket" else _LAB_RE).match(r["path"])
-                if not m or m.group(m.lastindex) not in ("out", "from-session"):
+                if _bucket_kind(r["place"], r["path"]) != "out":
                     continue
             scoped.setdefault((r["place"], r["project"]), []).append(r)
         for copies in scoped.values():
@@ -484,8 +500,9 @@ def bucket_part(rows: list[dict], members: dict[int, list[int]], root: list[int]
     # an older version in out/ of the owner bucket when a newer one of the same group lies there
     versions: dict[tuple[str, str, str], list[dict]] = {}
     for r in rows:
-        m = _OWNER_RE.match(r["path"]) if r["place"] == "owner-bucket" and r["id"] not in done else None
-        if m and m.group(3) == "out" and _key_ok(r["path"]):
+        m = (_OWNER_RE.match(r["path"]) or _FOLDER_RE.match(r["path"])) \
+            if r["place"] == "owner-bucket" and r["id"] not in done else None
+        if m and _bucket_kind(r["place"], r["path"]) == "out" and _key_ok(r["path"]):
             versions.setdefault((m.group(1), m.group(2), inventory.group_of(m.group(2), r["path"], r["suffix"])),
                                 []).append(r)
     for (m, code, _), group in versions.items():
@@ -506,6 +523,8 @@ def bucket_part(rows: list[dict], members: dict[int, list[int]], root: list[int]
             if r["md5"] and (path, r["md5"]) in taken:
                 return _row(r, "delete", reason="stale-in: the import took it", project=parts[1])
             return _row(r, "keep", reason="in/, not taken by an import yet", project=parts[1])
+        if len(parts) == 3 and _MONTH_RE.match(top) and _CODE_RE.match(parts[1]) and parts[2]:
+            return _row(r, "keep", reason="in its layout place", project=parts[1])   # a result (2026-12-05)
         # a loose object: the project of its folder, of its row or of its identical copies elsewhere
         code, how = None, ""
         if len(parts) > 2 and _MONTH_RE.match(top) and _CODE_RE.match(parts[1]):
@@ -526,15 +545,18 @@ def bucket_part(rows: list[dict], members: dict[int, list[int]], root: list[int]
                 return _row(r, "keep", reason="in %s/, %s" % (UNSORTED, why))
             return _row(r, "unsorted", "%s/%s/%s" % (UNSORTED, when, path), reason=why)
         deliverable = any(_evidence(o) == "out" for o in copies(i))
-        target = "%s/%s/%s/%s" % (month[code], code, "out" if deliverable else "in", parts[-1])
+        target = ("%s/%s/%s" % (month[code], code, parts[-1]) if deliverable
+                  else "%s/%s/in/%s" % (month[code], code, parts[-1]))
         return _row(r, "move", target, reason="project by %s, %s" % (
             how, "identical to a deliverable" if deliverable else "no deliverable is identical"), project=code)
 
     def lab(r: dict) -> dict:
         path = r["path"]
         parts = path.split("/")
-        if len(parts) > 1 and parts[0] == "inbox":
-            return _row(r, "keep", reason="inbox/, not a project folder")
+        if len(parts) > 1 and parts[0] in ("inbox", "shared"):
+            return _row(r, "keep", reason="%s/, not a project folder" % parts[0])
+        if len(parts) > 2 and _MONTH_RE.match(parts[0]) and _CODE_RE.match(parts[1]):
+            return _row(r, "keep", reason="in its layout place", project=parts[1])     # the layout of 2026-12-05
         code = parts[0]
         if len(parts) < 3 or not _CODE_RE.match(code):
             return _row(r, "keep", reason="not a layout key")

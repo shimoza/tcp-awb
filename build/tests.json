@@ -9901,8 +9901,8 @@
   {
    "id": "bk-keep-files-1",
    "phase": "bk-keep-files",
-   "name": "a new folder gets a .keep file in in/ and out/",
-   "run": ".venv/bin/pytest tests/test_bucket_keep.py::test_a_new_folder_gets_a_keep_file_in_in_and_out",
+   "name": "a new folder gets a .keep file in in/",
+   "run": ".venv/bin/pytest tests/test_bucket_keep.py::test_a_new_folder_gets_a_keep_file_in_in",
    "status": "passing"
   },
   {
@@ -11882,8 +11882,8 @@
   {
    "id": "dn-3",
    "phase": "dn-notes-html",
-   "name": "DN: put writes the md and its html page into out",
-   "run": ".venv/bin/pytest tests/test_dn_notes_html.py::test_put_writes_the_md_and_its_html_page_into_out",
+   "name": "DN: put writes the md and its html page into the project folder",
+   "run": ".venv/bin/pytest tests/test_dn_notes_html.py::test_put_writes_the_md_and_its_html_page_into_the_folder",
    "status": "passing"
   },
   {
@@ -37743,8 +37743,85 @@
    "name": "the status of one failed obs job exits 2 (refused cloud writes, 2026-12-05)",
    "run": ".venv/bin/pytest tests/test_refused_write_not_made.py::test_the_status_of_one_failed_obs_job_exits_2",
    "status": "passing"
+  },
+  {
+   "id": "BL-001",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: a name is lowercase words joined by hyphens with its extension",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_name_is_lowercase_words_joined_by_hyphens_with_its_extension",
+   "status": "passing"
+  },
+  {
+   "id": "BL-002",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: the stamp is german time not utc",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_the_stamp_is_german_time_not_utc",
+   "status": "passing"
+  },
+  {
+   "id": "BL-003",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: a result is the top of the folder or old out and never in",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_result_is_the_top_of_the_folder_or_old_out_and_never_in",
+   "status": "passing"
+  },
+  {
+   "id": "BL-004",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: both inboxes are read",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_both_inboxes_are_read",
+   "status": "passing"
+  },
+  {
+   "id": "BL-005",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: the lab plan flattens puts into the month folder and stamps a second issue",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_the_lab_plan_flattens_puts_into_the_month_folder_and_stamps_a_second_issue",
+   "status": "passing"
+  },
+  {
+   "id": "BL-006",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: the month comes from the register then the owner folder then the oldest put",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_the_month_comes_from_the_register_then_the_owner_folder_then_the_oldest_put",
+   "status": "passing"
+  },
+  {
+   "id": "BL-007",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: the owner plan moves out up drops its marks and leaves in and the rest",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_the_owner_plan_moves_out_up_drops_its_marks_and_leaves_in_and_the_rest",
+   "status": "passing"
+  },
+  {
+   "id": "BL-008",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: an index keeps its rows and fetched marks with the new keys",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_an_index_keeps_its_rows_and_fetched_marks_with_the_new_keys",
+   "status": "passing"
+  },
+  {
+   "id": "BL-009",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: the run copies verifies maps and only then deletes",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_the_run_copies_verifies_maps_and_only_then_deletes",
+   "status": "passing"
+  },
+  {
+   "id": "BL-010",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: a copy that differs keeps its source",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_copy_that_differs_keeps_its_source",
+   "status": "passing"
+  },
+  {
+   "id": "BL-011",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: a dry run changes nothing and a refused bucket stops with its name",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_dry_run_changes_nothing_and_a_refused_bucket_stops_with_its_name",
+   "status": "passing"
   }
  ],
- "total_tests": 5392,
+ "total_tests": 5403,
  "checked": "2026-11-22"
 }

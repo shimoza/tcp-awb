@@ -2,7 +2,7 @@
 
     awb fetch CODE [--again] [--into DIR] [--no-archive]
 
-A session puts a result with `awb xchg put` into `<code>/from-session/<date>/<kind>/<readable id>` of the lab
+A session puts a result with `awb xchg put` into `<YYYY-MM>/<code>/<name>` (older puts: `<code>/from-session/...`) of the lab
 bucket (`<date>/put-<hex>` before task BK1) and the owner gets one mail per file. A file is written under the name
 of its key, so a readable key gives a readable file name. This command lists what the project put since his last
 fetch, downloads each file through the key service (the op `obs` LIST and GET a session's `awb xchg list` uses),
@@ -15,7 +15,7 @@ text with the code of `awb reveal` and prints the folder. A file that is not a t
   files of `awb bucket pull`). `--again` takes every file again; a file of the same name gets a number.
 - The objects stay in the bucket: `awb xchg clean` in the session deletes them, as before.
 - After the download every put whose INDEX.md row says fetched ARCHIVE_DAYS (30) or more days before today moves to
-  `<code>/_archive/<YYYY-MM of the put>/from-session/<date>/<kind>/<id>` of the lab bucket, the HTML page beside a
+  `<YYYY-MM>/<code>/_archive/<name>` of the lab bucket, the HTML page beside a
   Markdown put with it (task BK4, D-B1; the op `obs` ARCHIVE, the owner's processes only). The key service copies,
   compares the size and the md5 as `awb files tidy` does, then deletes the source; INDEX.md drops the row of a moved
   put. A failed move leaves the source and its row, is counted in the one line "archived N put(s) fetched 30 days or
@@ -80,19 +80,16 @@ def prepare(p: config.Paths, folder: Path) -> Path:
 
 
 def listing(code: str) -> list[dict]:
-    """What the project put: {"name": "<date>/<kind>/<readable id>" or "<date>/<id>", "size": n} for each put
-    under <code>/from-session/ (the forms of xchg.put_key_ok; INDEX.md and any other object are left out)."""
+    """What the project put: {"key": its object key, "size": n} for each put of both layouts (`xchg.puts`: the top
+    of `<YYYY-MM>/<code>/` and the old `<code>/from-session/`; INDEX.md, in/ and any other object are left out)."""
     from awb.tcp import xchg
 
-    prefix = "%s/%s" % (code, xchg.FROM)
-    a = xchg._ok(xchg._call({"op": "obs", "method": "LIST", "prefix": prefix, "project": code}))
-    return [o for o in a.get("objects", [])
-            if isinstance(o.get("name"), str) and xchg.put_key_ok(prefix + o["name"], code)]
+    return [o for o in xchg.puts(code) if xchg.put_key_ok(o["key"], code)]
 
 
 def archive(code: str) -> dict:
     """The archive of task BK4 through the key service (the op `obs` ARCHIVE, the owner's processes only): every put
-    whose INDEX.md row says fetched ARCHIVE_DAYS or more days ago moves to `<code>/_archive/<YYYY-MM>/from-session/...`
+    whose INDEX.md row says fetched ARCHIVE_DAYS or more days ago moves to `<YYYY-MM>/<code>/_archive/<name>`
     (copy, size and md5 compared, then the source deleted) and its row leaves INDEX.md. {"archived": n, "failed": m,
     "error": why the key service did not archive, or None}; a call that fails never stops the fetch."""
     from awb.tcp import keys, xchg
@@ -134,8 +131,9 @@ def download(p: config.Paths, code: str, folder: Path | None, *, again: bool) ->
 
     objects = listing(code)
     done = set() if again else {k for k, mark in bucket.pulled(p) if mark == MARK}
-    keys = ["%s/%s%s" % (code, xchg.FROM, o["name"]) for o in objects]
-    fresh = [(o, k) for o, k in zip(objects, keys) if k not in done]
+    keys = [o["key"] for o in objects]
+    # a put fetched before keeps its mark across `awb bucket relayout`: the moved row of INDEX.md says so
+    fresh = [(o, k) for o, k in zip(objects, keys) if k not in done and (again or o.get("fetched", "no") == "no")]
     result = {"folder": None, "known": len(objects) - len(fresh), "files": [], "unmarked": 0}
     if not fresh:
         return result
@@ -144,7 +142,7 @@ def download(p: config.Paths, code: str, folder: Path | None, *, again: bool) ->
     tmp_root = config.make_dir(p.vault / "tmp", 0o700)
     with tempfile.TemporaryDirectory(dir=tmp_root) as tmp:
         for o, key in fresh:
-            ident = o["name"].rsplit("/", 1)[-1]
+            ident = o["key"].rsplit("/", 1)[-1]
             got = Path(tmp) / ident
             a = xchg._ok(xchg._call({"op": "obs", "method": "GET", "key": key, "project": code}, download=got))
             if not a.get("exists") or not got.is_file():
@@ -183,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--into", type=Path, default=None, metavar="DIR",
                     help="the folder (default ~/%s/CODE/), outside every git tree" % FETCH_DIR)
     ap.add_argument("--no-archive", action="store_true",
-                    help="leave the puts fetched %d days or more ago in from-session/" % filesplan.ARCHIVE_DAYS)
+                    help="leave the puts fetched %d days or more ago where they are" % filesplan.ARCHIVE_DAYS)
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
@@ -197,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as err:
         print("awb fetch: %s (the key service or the folder)" % type(err).__name__, file=sys.stderr)
         return 2
-    print("%s: %d new file(s) from from-session/, %d fetched before" % (args.code, len(r["files"]), r["known"]))
+    print("%s: %d new file(s) of its puts, %d fetched before" % (args.code, len(r["files"]), r["known"]))
     for name, replaced in r["files"]:
         print("  %s  %s" % (name, "kept as it came (not a text)" if replaced is None
                             else "names put back (%d codes replaced)" % replaced))

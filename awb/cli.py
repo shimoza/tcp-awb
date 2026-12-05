@@ -461,7 +461,8 @@ def _exchange_leftovers(code: str, folder: Path | None) -> str | None:
         res = ""
     if any("%s/" % code in line and "| kept |" in line for line in res.splitlines()):
         return None
-    return ("%s still holds %d file(s) in its in/ and from-session/ folders of the lab bucket; fetch and delete "
+    return ("%s still holds %d file(s) in its in/ and its puts (from-session/ before 2026-12-05) in the lab bucket; "
+            "fetch and delete "
             "them, mark them kept in RESOURCES.md or close with --force" % (code, n))
 
 
@@ -1060,7 +1061,7 @@ DELEGATED = {
     "howto": ("tcp.howto", "step-by-step console how-tos as text: draft, render"),
     "pdf": ("pdf", "a PDF of a Markdown or HTML deliverable, next to it: standard fonts, selectable text; --unicode embeds a font for Cyrillic"),
     "docx": ("docx", "a Word file (.docx) of a Markdown or HTML deliverable for partners who edit with tracked changes: the structure of the PDF"),
-    "xchg": ("tcp.xchg", "put a result of this project into the owner's from-session folder"),
+    "xchg": ("tcp.xchg", "put a result of this project into its folder of the lab bucket"),
     "docs": ("tcp.docsreport", "proven errors of the TCP documentation as drafts of issues, reviewed in the owner console: "
                                "report find, draft, list, show, set, approve, drop, rework, rewrite, restore, history, "
                                "record, migrate"),

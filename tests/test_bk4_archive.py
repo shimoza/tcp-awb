@@ -1,5 +1,5 @@
 """Task BK4: the archive rule where it arises, on `awb fetch` (the op `obs` ARCHIVE of the key service) and on `awb
-bucket put` into out/ (the admin op `bucket_archive`), without a plan (D-B1, D-B3).
+bucket put` into the project folder (out/ before 2026-12-05; the admin op `bucket_archive`), without a plan (D-B1, D-B3).
 
 A stand-in key service (keys.Service on short socket paths, in this process) over two in-memory buckets whose etags
 are the md5 of their bytes and whose copy can fail or change the bytes: no call leaves the process, no real key
@@ -19,7 +19,7 @@ import pytest
 from awb import obs
 from awb.tcp import keys, keys_exchange
 from tests import fixtures as fx
-from tests.test_bk1_put_keys import MemBucket, put, puts, rows, write
+from tests.test_bk1_put_keys import MemBucket, folder, put, puts, rows, write
 from tests.test_xchg import AK, SK, cust_project, quiet, run, short_dir  # noqa: F401 (fixtures)
 
 # the clock of the fixtures is German time: since 2026-12-02 a put name carries the German minute (awb.when)
@@ -133,8 +133,7 @@ def two_fetched(project, lab, clock, capsys, into) -> tuple[str, str]:
     clock["t"] = NOW + DAY
     put([str(write(project, "sizes.csv", "a,b\n")), "--kind", "sizing"], capsys)
     fetch(c, into, capsys)
-    old = "%s/from-session/2026-10-01/offer/%s-offer-en-0915.md" % (c, c)
-    new = "%s/from-session/2026-10-02/sizing/%s-sizing-en-0915.csv" % (c, c)
+    old, new = folder(c) + "offer.md", folder(c) + "sizing.csv"        # the layout of 2026-12-05
     assert [r[2] for r in rows(lab, c)] == [new, old] and [r[-1] for r in rows(lab, c)] == ["2026-10-02",
                                                                                            "2026-10-01"]
     clock["t"] = NOW + 30 * DAY
@@ -148,7 +147,7 @@ def test_bk4_fetch_archives_a_put_fetched_30_days_ago_and_keeps_one_fetched_29_d
     body, page = lab.objects[old], lab.objects[old[:-3] + ".html"]
     out = fetch(c, tmp_path / "f", capsys)
     assert "archived 1 put(s) fetched 30 days or more ago" in out
-    target = "%s/_archive/2026-10/from-session/2026-10-01/offer/%s-offer-en-0915.md" % (c, c)
+    target = folder(c) + "_archive/offer.md"
     assert lab.objects[target] == body and old not in lab.objects
     assert lab.objects[target[:-3] + ".html"] == page and old[:-3] + ".html" not in lab.objects, "the page goes along"
     assert puts(lab, c) == [new], "the put fetched 29 days ago stays"
@@ -173,7 +172,7 @@ def test_bk4_a_failed_copy_or_a_size_or_md5_mismatch_leaves_the_source_and_is_co
                                                                                      clock, tmp_path, fault):
     c = cust_project.code
     old, new = two_fetched(cust_project, lab, clock, capsys, tmp_path / "f")
-    target = keys_exchange.archive_key(old)
+    target = keys_exchange.archive_key(old, folder(c))
     if fault == "copy":
         lab.fail_copy.add(old)
     elif fault == "size":
@@ -199,7 +198,7 @@ def test_bk4_the_archive_op_is_the_owners_alone_on_a_german_clock(svc, lab, cust
     a = keys.request(svc.call_path, {"op": "obs", "method": "ARCHIVE", "project": c})
     assert a["ok"] and a["archived"] == 1 and lab.objects != before
     # the owner bucket's move is on the admin socket, which takes the owner's uid alone
-    key = "2026-10/%s/out/offer v1.md" % c
+    key = "2026-10/%s/offer v1.md" % c
     own_req = {"op": "bucket_archive", "key": key, "target": "2026-10/%s/_archive/20261031-091500/offer v1.md" % c}
     assert svc._admin(own_req, os.getuid() + 4711) == {"ok": False, "error": "refused"}
 
@@ -214,8 +213,9 @@ def bucket_put(code: str, f, capsys, *more) -> tuple[int, str, str]:
 
 
 def out_of(own, base: str) -> list[str]:
-    return sorted(k[len(base + "out/"):] for k in own.objects
-                  if k.startswith(base + "out/") and k != base + "out/" and not k.endswith(".keep"))
+    """The results of the folder: its top since the layout of 2026-12-05."""
+    return sorted(k[len(base):] for k in own.objects
+                  if k.startswith(base) and k[len(base):] and "/" not in k[len(base):] and not k.endswith(".keep"))
 
 
 def archived(own, base: str) -> list[str]:
@@ -235,7 +235,7 @@ def test_bk4_bucket_put_moves_the_older_version_of_the_group_to_archive_and_leav
     sheet.write_text("c,d\n", encoding="utf-8")
     for f in (first, other, sheet):
         assert bucket_put(c, f, capsys)[0] == 0
-    old_md, old_page = own.objects[base + "out/offer v1.md"], own.objects[base + "out/offer v1.html"]
+    old_md, old_page = own.objects[base + "offer v1.md"], own.objects[base + "offer v1.html"]
     second = tmp_path / "offer v2.md"
     second.write_text(NOTES + "\nOne more line.\n", encoding="utf-8")
     rc, out, err = bucket_put(c, second, capsys)
@@ -244,7 +244,7 @@ def test_bk4_bucket_put_moves_the_older_version_of_the_group_to_archive_and_leav
     moved = archived(own, base)
     assert len(moved) == 2 and all(re.fullmatch(r"_archive/\d{8}-\d{6}/offer v1\.(md|html)", k) for k in moved)
     assert own.objects[base + moved[1]] == old_md and own.objects[base + moved[0]] == old_page
-    assert own.objects[base + "out/offer v2.md"] == second.read_bytes()
+    assert own.objects[base + "offer v2.md"] == second.read_bytes()
     assert out.count("archived to") == 2 and out.splitlines()[-1].startswith("get it:")
 
 
@@ -258,7 +258,7 @@ def test_bk4_an_identical_file_is_not_put_again(svc, own, cust_project, capsys, 
     same.write_bytes(f.read_bytes())
     rc, out, err = bucket_put(c, same, capsys)
     assert rc == 0, err
-    assert "%sout/offer v2.md is the same file (size and md5): not put again" % base in out
+    assert "%soffer v2.md is the same file (size and md5): not put again" % base in out
     assert out_of(own, base) == ["offer v2.html", "offer v2.md"] and archived(own, base) == []
     rc, out, _ = bucket_put(c, f, capsys, "--replace")
     assert rc == 0 and "not put again" in out
@@ -274,7 +274,7 @@ def test_bk4_replace_keeps_its_meaning_for_the_same_name(svc, own, cust_project,
     rc, _, err = bucket_put(c, f, capsys)
     assert rc == 2 and "--replace" in err
     assert bucket_put(c, f, capsys, "--replace")[0] == 0
-    assert own.objects[base + "out/offer v2.md"] == f.read_bytes() and archived(own, base) == []
+    assert own.objects[base + "offer v2.md"] == f.read_bytes() and archived(own, base) == []
 
 
 def test_bk4_a_failed_archive_in_out_leaves_the_older_version_and_puts_the_new_one(svc, own, cust_project, capsys,
@@ -284,10 +284,10 @@ def test_bk4_a_failed_archive_in_out_leaves_the_older_version_and_puts_the_new_o
     first = tmp_path / "sizes v1.csv"
     first.write_text("a,b\n", encoding="utf-8")
     assert bucket_put(c, first, capsys)[0] == 0
-    own.flip.add(base + "out/sizes v1.csv")
+    own.flip.add(base + "sizes v1.csv")
     second = tmp_path / "sizes v2.csv"
     second.write_text("a,b,c\n", encoding="utf-8")
     rc, out, err = bucket_put(c, second, capsys)
-    assert rc == 0 and "not archived, it stays in out/" in err and "md5" in err
-    assert own.objects[base + "out/sizes v1.csv"] == first.read_bytes()
-    assert own.objects[base + "out/sizes v2.csv"] == second.read_bytes()
+    assert rc == 0 and "not archived, it stays where it is" in err and "md5" in err
+    assert own.objects[base + "sizes v1.csv"] == first.read_bytes()
+    assert own.objects[base + "sizes v2.csv"] == second.read_bytes()

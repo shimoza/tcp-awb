@@ -41,7 +41,8 @@ SKIP_SUFFIXES = (".tmp",)
 KNOWN_SUFFIXES = frozenset(bucket_layout.CONSOLE_SUFFIXES) | set(bucket_layout.TEXT_SUFFIXES) | \
     set(bucket_layout.IMAGE_SUFFIXES) | {".doc", ".xls", ".xlsm", ".ppt", ".rtf", ".zip", ".msg", ".eml", ".vsdx"}
 """The suffixes a withheld path keeps: a known one says nothing about a name; any other is dropped with the path."""
-INBOX = "inbox/"
+INBOX = bucket_layout.OLD_INBOX
+INBOXES = bucket_layout.INBOXES
 FILES_DIR = "files"
 EXIT_OK, EXIT_ERROR = 0, 2
 _CODE_RE = re.compile("^%s$" % codes.TCP_PROJECT_WIDE)
@@ -159,10 +160,22 @@ def bucket_rows(p: config.Paths, c) -> tuple[list[dict], int]:
                 left += 1
                 continue
             rows += _object_rows(c.list(pref), "owner-bucket", code)
-    rows += _object_rows(c.list(INBOX), "owner-bucket", "")
+    for inbox in INBOXES:
+        rows += _object_rows(c.list(inbox), "owner-bucket", "")
     for pref in sorted(c.lab_list("", "/").prefixes):
         if pref == INBOX:
             rows += _object_rows(c.lab_list(INBOX), "lab-bucket", "")
+            continue
+        if pref == bucket_layout.SHARED:
+            rows += _object_rows(c.lab_list(bucket_layout.SHARED_INBOX), "lab-bucket", "")
+            continue
+        if _MONTH_RE.match(pref):           # the layout of 2026-12-05: <YYYY-MM>/<code>/
+            for sub in sorted(c.lab_list(pref, "/").prefixes):
+                code = sub[len(pref):].rstrip("/")
+                if not _CODE_RE.match(code) or code not in reg:
+                    left += 1
+                    continue
+                rows += _object_rows(c.lab_list(sub), "lab-bucket", code)
             continue
         code = pref.rstrip("/")
         if not _CODE_RE.match(code) or code not in reg:

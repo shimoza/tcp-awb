@@ -1,4 +1,4 @@
-"""The exchange between the owner and the sessions through OBS (T-102): two inboxes and a from-session folder.
+"""The exchange between the owner and the sessions through OBS (T-102): two inboxes and the project folders of the lab bucket.
 
     awb inbox take WORDS... [--project CODE] [--customer CUST-XXXX]   the file the owner describes, from an inbox
                                                                       or the project's own folder in/
@@ -6,7 +6,7 @@
     awb inbox take --outbox                                           the copies of this project's own awb import
                                                                       from <shared>/outbox/ into input/
     awb inbox list                                                    both inboxes: id, kind, size, time
-    awb xchg put FILE [--kind WORD] [--lang XX] [--as NAME]       a result into <code>/from-session/<date>/<kind>/
+    awb xchg put FILE [--kind WORD] [--lang XX] [--as NAME]       a result into <YYYY-MM>/<code>/
                   [--image --reason TEXT]                         <code>-<kind>-<lang>-<HHMM>.<ext> (--as: the stem
                                                                   of NAME instead of <lang>-<HHMM>)
                   [--internal-image]                              owner only: an HTML or Markdown file with an image
@@ -15,8 +15,8 @@
 
 The owner drops a file into one of two inboxes in the OBS console, with no project code and no command:
 
-    <lab bucket>/inbox/     material without customer content (vendor images, test data, public documents)
-    <owner bucket>/inbox/   anything that may hold customer material; only the owner's IAM user reaches it
+    <lab bucket>/shared/inbox/     material without customer content (vendor images, test data, public documents)
+    <owner bucket>/shared/inbox/   anything that may hold customer material; only the owner's IAM user reaches it
 
 The owner never has to know a file's name: he says what it is ("the pdf", "the excel with the sizing", "the newest",
 "all files") and the session passes his words. The key service matches them against the files of both inboxes: kind
@@ -27,7 +27,7 @@ a word; several ways of saying it go in one call, separated by |. One file found
 session gets the list of both inboxes (an id, the kind, the size and the time, the name only for a file of the lab
 inbox the name check passes, never for one of the owner inbox), picks by his description or asks him, and takes by
 id. From the lab inbox the key service fetches it and runs the name check on it in its own process (F6); a file that
-passes is copied to `<lab bucket>/<code>/in/`, removed from the inbox and handed to the session for `input/`, a file
+passes is copied to `<lab bucket>/<YYYY-MM>/<code>/in/`, removed from the inbox and handed to the session for `input/`, a file
 with a hit or one that cannot be checked stays in the inbox and the session gets no byte of it. From the owner inbox
 the session never sees the original: the key service (the owner's process) moves it into the project's folder of the
 owner bucket, runs `awb intake` for the customer and hands the session only the sanitised copies; a file the intake
@@ -39,32 +39,33 @@ owner_folder; the first take makes it when spawn could not), whose new files a f
 every project; the key service runs the same intake for them, for the project's customer or, without one, under the
 project code with no customer code. "take the files from in" takes every new file of `in/`. Every refusal of a take
 is the one line of the work rules (`hold_line`). Results go back
-with `awb xchg put` into `<lab bucket>/<code>/from-session/<date>/`: never refused for a review state, a name or
+with `awb xchg put` into `<lab bucket>/<YYYY-MM>/<code>/`: never refused for a review state, a name or
 structured data or a secret (task GT, B-089: no content check, the copy is the file). The owner gets a mail through the SMN topic of the settings
 when a session puts a file and when a take holds one.
 
-The key of a put is readable (task BK1) and the key service alone builds it: `<code>/from-session/<YYYY-MM-DD>/<kind>/
-<code>-<kind>-<lang>-<HHMM>.<ext>`, the kind word of --kind (doc without it), the language of --lang or the guess of
-awb/review.py, the German minute of the put (Europe/Berlin, since 2026-12-02), the plain extension; -2, -3 before
-the extension when the key is taken.
---as NAME gives `<code>-<kind>-<stem of NAME>.<ext>` when NAME is a plain name (no folder and no control character),
-else the neutral form `<code>-<kind>-<lang>-<HHMM>.<ext>` and one line that never names it. No name check runs on the
---as name or on the key (B-089: an object name is inside). Keys of the old form `<date>/put-<hex>` stay valid for
-list, fetch and clean. `<code>/from-session/INDEX.md` lists every put (date, time, key, kind, lang, size, review,
+The key of a put follows the one layout of both buckets (docs/bucket-layout.md, 2026-12-05) and the key service
+alone builds it: `<YYYY-MM>/<code>/<words>[-de|-ru].<ext>`, the month the project was created, the words the stem of
+--as NAME when NAME is a plain name, else the kind word of --kind (doc without it); -de or -ru when the language of
+--lang or the guess of awb/review.py is German or Russian; the plain extension. A key already taken (the document
+issued again) gets the German stamp before the extension, `-2026-12-05-1815`, then -2, -3. An --as NAME that is no
+plain name gives the kind and one line that never names it. No name check runs on the --as name or on the key
+(B-089: an object name is inside). Keys of the old forms `<code>/from-session/<date>/<kind>/<code>-<kind>-<rest>`
+and `<code>/from-session/<date>/put-<hex>` stay valid for list, fetch and clean until `awb bucket relayout` moves
+them. `<YYYY-MM>/<code>/INDEX.md` lists every put (date, time, key, kind, lang, size, review,
 fetched), newest first; the service rewrites it on every put, on a delete and when `awb fetch` marks a key fetched.
 
 The service side (`serve_obs`, `serve_take_lab`, `serve_take_owner`, `serve_owner_has`; awb/tcp/keys_exchange.py
 since F1 step 7, still reached through this module) runs inside the key service and is refused everything outside
-the allowed prefixes before anything is signed: `inbox/` of the lab bucket (head and list; a get, a copy and a delete
-only through `serve_take_lab`), `<code>/in/` and `<code>/from-session/` of an active project code. A put goes only to
-the key the service builds (or an old `<code>/from-session/<date>/put-<hex>`), is authorised before its bytes are
+the allowed prefixes before anything is signed: the inboxes of the lab bucket (head and list; a get, a copy and a
+delete only through `serve_take_lab`), `<YYYY-MM>/<code>/` and the old `<code>/in/` and `<code>/from-session/` of an
+active project code. A put goes only to the key the service builds (or an old `<code>/from-session/<date>/put-<hex>`), is authorised before its bytes are
 received (F8) and meets the picture rules. Never a policy, an ACL or another bucket.
 
 The owner's console puts a file into a project's `in/` under an id (`serve_web_put_in`, the owner's processes only);
 the session's take is the one path from there.
 
 The web mode (`serve_web_read`) is the owner's materials service of the web console reading both buckets: a copy,
-never a move. It lists `inbox/` of either bucket and `<YYYY-MM>/<code>/in/` of an active project in the owner
+never a move. It lists the inboxes of either bucket and `<YYYY-MM>/<code>/in/` of an active project in the owner
 bucket, names the month folders of the owner bucket and reads one object at the version (ETag) its listing showed;
 another version fails as changed. It never writes, deletes or copies, and only the owner's own processes reach it. The owner's settings live in `~/.config/awb/keys.conf` and travel with `awb keys unlock`:
 
@@ -90,8 +91,11 @@ from pathlib import Path
 
 from awb import bucket_layout, codes, config
 
-INBOX = "inbox/"
+INBOX = bucket_layout.SHARED_INBOX
+INBOXES = bucket_layout.INBOXES
+"""shared/inbox/ (the layout of 2026-12-05) and, until the move, the old inbox/: every reader looks at both."""
 FROM = "from-session/"
+"""The puts of the old layout, `<code>/from-session/...`: read, cleaned and archived until the move, written no more."""
 IN = bucket_layout.IN
 DEFAULTS = {"lab_bucket": "awb-lab-eu-de", "owner_bucket": bucket_layout.OWNER_BUCKET,
             "region": bucket_layout.REGION, "max_mb": str(bucket_layout.MAX_MB)}
@@ -929,10 +933,10 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
 
 def get_it_line(bucket, key: str) -> str:
     """Where a put file is and how to get it, in one line (his rule of 2026-10-27: no link to a file). The laptop's
-    awb clean fetch reads out/ of the owner bucket only, never from-session/ of the lab bucket: Total Commander."""
+    awb clean fetch reads the owner bucket only, never the lab bucket: Total Commander."""
     name = bucket if isinstance(bucket, str) and re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,62}", bucket) else "the lab bucket"
-    return ("get it: Total Commander, bucket %s, folder %s (awb clean fetch on the laptop reads only out/ of the "
-            "owner bucket)" % (name, key.rsplit("/", 1)[0] + "/"))
+    return ("get it: Total Commander, bucket %s, folder %s (awb clean fetch on the laptop reads only the owner "
+            "bucket)" % (name, key.rsplit("/", 1)[0] + "/"))
 
 
 def _public_text(text: str, fallback: str) -> str:
@@ -955,19 +959,27 @@ def _log_image(root: Path, ident: str, reason: str) -> None:
         raise XchgError("the image log cannot be updated safely") from None
 
 
+def puts(code: str) -> list[dict]:
+    """Every put of `code` in both layouts as {"key", "size"} (the op PUTS of the key service): the files at the top
+    of `<YYYY-MM>/<code>/` and, until the move, the old keys under `<code>/from-session/`. INDEX.md and in/ are the
+    key service's and the take's, never listed."""
+    a = _ok(_call({"op": "obs", "method": "PUTS", "project": code}))
+    return [o for o in a.get("objects", []) if isinstance(o.get("key"), str)
+            and (o["key"].startswith("%s/%s" % (code, FROM)) or put_key_ok(o["key"], code))]
+
+
 def put_list() -> list[str]:
-    """What the project put: the kind (- for a key of before task BK1) and the key under from-session/, newest date
-    first. INDEX.md is the key service's own and not listed."""
+    """What the project put: the kind (its INDEX.md row, the kind folder of a key of task BK1, - for an older key),
+    the key and its size, newest day first. INDEX.md is the key service's own and not listed."""
     _, code, _ = _project()
-    prefix = "%s/%s" % (code, FROM)
-    a = _ok(_call({"op": "obs", "method": "LIST", "prefix": prefix, "project": code}))
-    objs = sorted((o for o in a.get("objects", []) if o["name"] != INDEX), key=lambda o: o["name"], reverse=True)
-    return ["%-12s %s  %d bytes" % (put_kind(prefix + o["name"]) or "-", o["name"], o["size"]) for o in objs]
+    objs = sorted(puts(code), key=lambda o: (put_day(o) or "", o["key"]), reverse=True)
+    return ["%-12s %s  %d bytes" % (o.get("kind") or "-", o["key"], o["size"]) for o in objs]
 
 
 def clean(code: str, older_than: str | None = None, go: bool = False) -> list[str]:
-    """The objects under <code>/from-session/ of the lab bucket, those of a date folder before `older_than` only
-    when it is given; deleted through the key service with `go` (each one a row of state deleted in
+    """What the project put into the lab bucket (both layouts, `puts`), with `older_than` only the puts of a day
+    before it (the date folder of the old layout, the German stamp of the layout of 2026-12-05; a put without either
+    is kept by an age filter); deleted through the key service with `go` (each one a row of state deleted in
     RESOURCES.md), else only listed. The service refuses every key outside the project's own folders."""
     root, own, _ = _project()
     if code != own:
@@ -977,29 +989,23 @@ def clean(code: str, older_than: str | None = None, go: bool = False) -> list[st
             datetime.date.fromisoformat(older_than)
         except ValueError:
             raise XchgError("--older-than takes a date as YYYY-MM-DD") from None
-    prefix = "%s/%s" % (code, FROM)
-    objs = _ok(_call({"op": "obs", "method": "LIST", "prefix": prefix, "project": code})).get("objects", [])
     picked = []
-    for o in objs:
-        if o["name"] == INDEX:
-            continue                # the key service rewrites it after each delete and drops it with the last row
-        folder = o["name"].split("/", 1)[0]
+    for o in puts(code):
         if older_than is not None:
-            try:
-                if datetime.date.fromisoformat(folder).isoformat() >= older_than:
-                    continue
-            except ValueError:
-                continue            # not under a date folder: its age is unknown, an age filter keeps it
+            day = put_day(o)
+            if day is None or day >= older_than:
+                continue            # its age is unknown or not old enough: an age filter keeps it
         picked.append(o)
     if not picked:
-        return ["nothing to delete under %s" % prefix]
+        return ["nothing to delete of what %s put" % code]
     if not go:
-        return ["would delete %s%s (%d bytes)" % (prefix, o["name"], o["size"]) for o in picked] +             ["%d object(s); run again with --go to delete them" % len(picked)]
+        return ["would delete %s (%d bytes)" % (o["key"], o["size"]) for o in picked] + \
+            ["%d object(s); run again with --go to delete them" % len(picked)]
     lines, rows = [], []
     today = datetime.date.today().isoformat()
     try:
         for o in picked:
-            key = prefix + o["name"]
+            key = o["key"]
             _ok(_call({"op": "obs", "method": "DELETE", "key": key, "project": code}))
             lines.append("deleted %s" % key)
             rows.append("| from-session | %s | obs object, lab bucket | eu-de | small | none | deleted | awb xchg "
@@ -1014,17 +1020,29 @@ def clean(code: str, older_than: str | None = None, go: bool = False) -> list[st
 
 
 def leftovers(code: str) -> int | None:
-    """Files left in the project's in/ and from-session/ of the lab bucket, None when the key service cannot say."""
+    """Files left in the project's in/ (both layouts) and of its puts in the lab bucket, None when the key service
+    cannot say."""
     try:
-        n = 0
-        for sub in (IN, FROM):
-            a = _call({"op": "obs", "method": "LIST", "prefix": "%s/%s" % (code, sub), "project": code})
-            if not a.get("ok"):
-                return None
-            n += len([o for o in a.get("objects", []) if not (sub == FROM and o.get("name") == INDEX)])
-        return n
+        a = _call({"op": "obs", "method": "PUTS", "project": code})
+        if not a.get("ok"):
+            return None
+        return len(a.get("objects", [])) + int(a.get("in") or 0)
     except Exception:
         return None
+
+
+def put_day(o: dict) -> str | None:
+    """The German day of a put ({"key", "date"} of the op PUTS): the date of its INDEX.md row, else the date folder
+    of the old layout or the stamp of a name issued again (`...-2026-12-05-1815.md`); None when nothing says it."""
+    date = o.get("date")
+    if isinstance(date, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        return date
+    key = o["key"]
+    parts = key.split("/")
+    if len(parts) in (4, 5) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", parts[2]):
+        return parts[2]
+    m = re.search(r"-(\d{4}-\d{2}-\d{2})-\d{4}(?:-\d{1,2})?(?:\.[a-z0-9]{1,5})?$", parts[-1])
+    return m.group(1) if m else None
 
 
 # --------------------------------------------------------------------------- command line
@@ -1112,9 +1130,9 @@ def main_inbox(argv: list[str] | None = None) -> int:
 def main_xchg(argv: list[str] | None = None) -> int:
     from awb.cli import SafeParser
 
-    ap = SafeParser(prog="awb xchg", description="Results of this project into the owner's from-session folder.")
+    ap = SafeParser(prog="awb xchg", description="Results of this project into its folder of the lab bucket.")
     sub = ap.add_subparsers(dest="command")
-    pt = sub.add_parser("put", help="a file into <code>/from-session/<date>/<kind>/")
+    pt = sub.add_parser("put", help="a file into <YYYY-MM>/<code>/ of the lab bucket")
     pt.add_argument("file")
     pt.add_argument("--as", dest="as_name", default=None, metavar="NAME",
                     help="a plain file name whose stem goes into the key")
@@ -1127,7 +1145,7 @@ def main_xchg(argv: list[str] | None = None) -> int:
     pt.add_argument("--lang", default=None, metavar="XX",
                     help="the language of the key, de, en, ru (default: read from the text)")
     sub.add_parser("list", help="what this project put: kind and key")
-    cl = sub.add_parser("clean", help="delete what this project put into <code>/from-session/")
+    cl = sub.add_parser("clean", help="delete what this project put")
     cl.add_argument("code")
     cl.add_argument("--older-than", default=None, help="only date folders before this date (YYYY-MM-DD)")
     mode = cl.add_mutually_exclusive_group(required=True)

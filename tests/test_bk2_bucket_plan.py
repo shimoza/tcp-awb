@@ -53,7 +53,7 @@ def test_bk2_move_a_loose_object_of_one_project_into_in_or_out(planted, tmp_path
     _, rows = make_plan(planted, inv, tmp_path)
     got = by_id(rows)
     assert (got[top]["action"], got[top]["target"], got[top]["project"], got[top]["size"]) == (
-        "move", "2026-10/tcp-q7m4/out/offer.pdf", A, "12")
+        "move", "2026-10/tcp-q7m4/offer.pdf", A, "12")         # a result lies flat since 2026-12-05
     assert got[top]["reason"] == "project by an identical copy, identical to a deliverable"
     assert (got[loose]["action"], got[loose]["target"]) == ("move", "2026-09/tcp-b3np/in/notes.md")
     assert got[loose]["reason"] == "project by its folder, no deliverable is identical"
@@ -227,7 +227,7 @@ def test_bk2_a_delete_row_names_its_keeper_or_is_stale_in_and_unsorted_is_never_
 
 def test_bk2_targets_are_built_from_codes_months_stamps_and_key_parts_only(planted, tmp_path):
     _, rows = _mixed(planted, tmp_path)
-    shapes = (r"^20[0-9]{2}-[0-9]{2}/tcp-[a-z0-9]{4}/(in|out)/[^/]+$",
+    shapes = (r"^20[0-9]{2}-[0-9]{2}/tcp-[a-z0-9]{4}/(in/)?[^/]+$",       # in/ or flat (2026-12-05)
               r"^_unsorted/%s/(.+)$" % WHEN,
               r"^tcp-[a-z0-9]{4}/_archive/20[0-9]{2}-[0-9]{2}/from-session/.+$",
               r"^20[0-9]{2}-[0-9]{2}/tcp-[a-z0-9]{4}/_archive/%s/[^/]+$" % WHEN)

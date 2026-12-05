@@ -523,9 +523,9 @@ def _claude(code: str, kind: str, customer: str, winlab_offer: bool = False) -> 
         + SCRUB_REPORT_RULE + "\n"
         "- Never open an original or the vault.\n"
         "- Proof goes to evidence/, results to deliverables/, review records to reviews/.\n"
-        "- Files for him leave with `awb xchg put FILE` (the lab bucket, from-session/<date>/). Name every "
-        "deliverable `%s-<kind word>-<language>.<ext>` from the "
-        "start (`%s-mapping-de.md`), never with words of the material. " + PUT_KEY_RULE + " " + TIME_RULE + "\n"
+        "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM>/%s/). Name every "
+        "deliverable by meaning in lowercase words joined by hyphens, -de or -ru for German or Russian, from the "
+        "start (`mapping-de.md`, not `%s-mapping-de.md`), never with words of the material. " + PUT_KEY_RULE + " " + TIME_RULE + "\n"
         "- RESOURCES.md lists what the project uses, with platform ids and codes.\n"
         "- %s\n"
         "%s\n"
@@ -1078,7 +1078,7 @@ def spawn(p: _config.Paths, kind: str, goal: str, customer: str | None, register
 
 
 def bucket_folder(code: str) -> str:
-    """The project's folder `<YYYY-MM>/<code>/` with in/ and out/ in the owner bucket, made by the key service (op
+    """The project's folder `<YYYY-MM>/<code>/` with in/ in the owner bucket (results lie flat in it, 2026-12-05), made by the key service (op
     owner_folder: the service holds the bucket key, the caller never does). Never refuses: when the service cannot
     be reached the line says so, and the first take or `awb bucket folder CODE` makes the folder later."""
     later = "the first take or awb bucket folder %s makes it" % code
@@ -1092,7 +1092,7 @@ def bucket_folder(code: str) -> str:
     if not (isinstance(folder, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}/%s/" % re.escape(code), folder)):
         why = answer.get("kind") or "refused"
         return "bucket folder not made (%s); %s" % (why if why in ("locked", "refused", "rate") else "refused", later)
-    return "bucket folder %s%s with in/ and out/" % (folder, "" if answer.get("created") else " (there already)")
+    return "bucket folder %s%s with in/" % (folder, "" if answer.get("created") else " (there already)")
 
 
 CLOSED_HEADING = re.compile(

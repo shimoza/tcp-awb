@@ -1,13 +1,13 @@
 """The owner's bucket: one working folder per project, `<YYYY-MM>/<project-code>/` with `in/` for his originals
-and `out/` for results (his decisions of 2026-09-24).
+and the results flat beside it (his decisions of 2026-09-24 and the one layout of 2026-12-05, docs/bucket-layout.md).
 
     awb bucket sync                         the folders of every active project; folders that match no project
     awb bucket folder CODE                  the folder of one project, created when missing
     awb bucket pull CODE [--again]          new files of in/ into the vault inbox, then the intake of its customer
-    awb bucket put CODE FILE [--replace] [--reveal]   FILE into out/; --reveal puts the real names back first;
+    awb bucket put CODE FILE [--replace] [--reveal]   FILE into the folder; --reveal puts the real names back first;
                                             a Markdown FILE goes as FILE.md and FILE.html (paste into a mail);
                                             it ends with the line "get it: ..." (Total Commander or the laptop);
-                                            an older version of its group in out/ goes to _archive/<stamp>/
+                                            an older version of its group goes to _archive/<stamp>/
                                             first, a file the same as one there is not put again
     awb bucket move <YYYY-MM>/<NAME>/ CODE  a folder whose name drifted to <YYYY-MM>/<CODE>/: copy, check, delete
 
@@ -25,9 +25,9 @@ his own shell. The one way in from such a session is `awb import CODE` of the bu
 
 The key service takes list, get and put, inside the folders of the layout (awb/bucket_layout.py), and one delete:
 `drop_in`, a file of in/ of an active project after `awb import --auto` took it into the vault, and one move:
-`archive`, a file of out/ into `<YYYY-MM>/<code>/_archive/<stamp>/` of its folder, copied, compared (size and md5)
+`archive`, a result (a file at the top of the folder, or of out/ of the old layout) into `<YYYY-MM>/<code>/_archive/<stamp>/` of its folder, copied, compared (size and md5)
 and only then deleted (task BK4). `put` uses it for an older version of the same group (the group rule of
-awb/inventory.py: project, normalised stem, suffix): the newest stays in out/, as `awb files plan` would have it.
+awb/inventory.py: project, normalised stem, suffix): the newest stays at the top, as `awb files plan` would have it.
 `move` needs a copy and a delete and stops with a line saying so. A locked or stopped key service stops every command with one
 line that names `awb keys unlock`. Output carries codes, months, counts and sizes, never the name of a file of in/
 and never the name of a folder that matches no project.
@@ -57,7 +57,8 @@ from pathlib import Path
 
 from awb import codes
 from awb import config, obs
-from awb.bucket_layout import IN, KEEP, KEEP_TEXT, MONTH, OUT, OWNER_BUCKET, REGION, TEXT_SUFFIXES, folder_of, is_keep
+from awb.bucket_layout import (IN, KEEP, KEEP_TEXT, MONTH, OUT, OWNER_BUCKET, REGION, TEXT_SUFFIXES, folder_of, is_keep,
+                               is_result)
 
 PULLED = "bucket-pulled.tsv"
 ORIGINALS = ("pull", "move")
@@ -357,7 +358,7 @@ class KeyServiceClient:
         raise BucketError("the key service has no delete: move a folder in the object storage console")
 
     def archive(self, key: str, target: str) -> dict:
-        """Move a file of out/ to `<YYYY-MM>/<code>/_archive/<stamp>/<name>` of its folder (task BK4): the key service
+        """Move a result to `<YYYY-MM>/<code>/_archive/<stamp>/<name>` of its folder (task BK4): the key service
         copies, compares the size and the md5, then deletes the source (`bucket_archive`). A move that failed or was
         refused raises BucketError and leaves the source."""
         return self._ask({"op": "bucket_archive", "key": key, "target": target})
@@ -415,16 +416,17 @@ def _project(p: config.Paths, code: str):
 
 
 def ensure_folder(c: obs.Client, project) -> tuple[str, bool]:
-    """The folder of `project` with its in/ and out/ and a .keep file in each (some S3 clients cannot open an empty
-    folder), created under the month of the project when missing. Returns (folder, created)."""
+    """The folder of `project` with its in/ and a .keep file there (some S3 clients cannot open an empty folder),
+    created under the month of the project when missing. Results lie flat in the folder; no out/ is made any more
+    (docs/bucket-layout.md). Returns (folder, created)."""
     folder = find_folder(c, project.code)
     created = folder is None
     if created:
         folder = folder_of(project.created[:7], project.code)
-    for key in (folder, folder + IN, folder + OUT):
+    for key in (folder, folder + IN):
         if c.head(key) is None:
             c.put_bytes(key, b"")
-    for key in (folder + IN + KEEP, folder + OUT + KEEP):
+    for key in (folder + IN + KEEP,):
         if c.head(key) is None:
             c.put_bytes(key, KEEP_TEXT)
     return folder, created
@@ -637,7 +639,8 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
         raise BucketError("%s has no folder in the bucket; awb bucket folder %s creates it" % (code, code))
     objects = [o for o in c.list(folder).objects if not o[0].endswith("/") and not is_keep(o[0])]
     incoming = [o for o in objects if o[0].startswith(folder + IN)]
-    outside = [o for o in objects if not o[0].startswith((folder + IN, folder + OUT))]
+    outside = [o for o in objects if not o[0].startswith((folder + IN, folder + "_archive/"))
+               and not is_result(folder, o[0])]
     done = set() if again else pulled(p)
     fresh = [o for o in incoming if (o[0], o[2]) not in done and _key(o[0]) and _plain(o[2])]
     broke = failed_objects(p)
@@ -702,12 +705,13 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
 @_serialized
 def put(p: config.Paths, c: obs.Client, code: str, file: Path, *, replace: bool = False,
         reveal: bool = False, report: list | None = None, outcome: dict | None = None) -> tuple[str, dict | None]:
-    """`file` into out/ of the project's folder (created when missing). With `reveal` the real names are put back
+    """`file` into the project's folder (created when missing), at its top under its own name (the layout of
+    2026-12-05: the deliverable already carries its name by meaning). With `reveal` the real names are put back
     first, in a private temporary file on the vault side that is removed after the upload. A put never refuses a
     file for its review state, a name, structured data or a secret (task GT, B-089: no content check): the
     uploaded copy is the file and `report` receives the one line (`review: none` or `review: passed DATE`).
 
-    Versions (task BK4, D-B1): when out/ holds a file of the same group (project, normalised stem, suffix: the rule
+    Versions (task BK4, D-B1): when the folder holds a file of the same group (project, normalised stem, suffix: the rule
     of awb/inventory.py) with the size and md5 of what would go up, nothing is put and the key returned is that
     file's. Otherwise every other file of the group of the file or of its HTML page moves to
     `<YYYY-MM>/<code>/_archive/<stamp>/<name>` first (copy, compare, delete: `archive_out`), then the file is put.
@@ -729,10 +733,10 @@ def put(p: config.Paths, c: obs.Client, code: str, file: Path, *, replace: bool 
     name = file.name
     if not _key(name) or "/" in name:
         raise BucketError("the upload needs a plain file name")
-    key = folder + OUT + name
+    key = folder + name
     page = html_key(key)
     if not replace and any(k and c.head(k) is not None for k in (key, page)):
-        raise BucketError("out/ of %s already holds a file of that name; give --replace" % code)
+        raise BucketError("the folder of %s already holds a file of that name; give --replace" % code)
     ctype = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
     done = {} if outcome is None else outcome
     done.update(same=None, archived=[], failed=[])
@@ -808,16 +812,17 @@ def put(p: config.Paths, c: obs.Client, code: str, file: Path, *, replace: bool 
 
 
 def archive_target(folder: str, stamp: str, key: str) -> str:
-    """`<YYYY-MM>/<code>/_archive/<stamp>/<name>`: the place `awb files plan` gives an older version in out/."""
+    """`<YYYY-MM>/<code>/_archive/<stamp>/<name>`: the place `awb files plan` gives an older version of a result."""
     from awb import filesplan
 
     return "%s%s/%s/%s" % (folder, filesplan.ARCHIVE, stamp, key.rsplit("/", 1)[-1])
 
 
 def out_versions(c, folder: str, code: str, key: str, page: str | None, upload: Path) -> tuple[str | None, list[str]]:
-    """(the file of out/ of the group of `key` with the size and md5 of `upload`, or None; the other files of out/ of
-    the group of `key` or of `page`, which the put of `key` makes older versions). The file of the same name and its
-    page are neither: --replace overwrites them. A multipart etag gives no md5, so never the same."""
+    """(the result of the folder of the group of `key` with the size and md5 of `upload`, or None; the other results
+    of the group of `key` or of `page`, which the put of `key` makes older versions). A result is a file at the top
+    of the folder or one of out/ of the old layout (`is_result`). The file of the same name and its page are neither:
+    --replace overwrites them. A multipart etag gives no md5, so never the same."""
     from awb import filesinv, inventory
 
     def group(k: str) -> str:
@@ -827,11 +832,11 @@ def out_versions(c, folder: str, code: str, key: str, page: str | None, upload: 
     mine = group(key)
     groups = {mine} | ({group(page)} if page else set())
     same, older = None, []
-    for k, n, etag in c.list(folder + OUT).objects:
-        if not _key(k) or not k.startswith(folder + OUT):
-            raise BucketError("the bucket listed a file outside out/")
-        name = k[len(folder + OUT):]
-        if not name or "/" in name or is_keep(k):
+    # the top of the folder by one level (in/ is never listed here) and out/ of the old layout
+    for k, n, etag in c.list(folder, "/").objects + c.list(folder + OUT).objects:
+        if not _key(k) or not k.startswith(folder):
+            raise BucketError("the bucket listed a file outside the folder")
+        if not is_result(folder, k):
             continue
         g = group(k)
         if g == mine and int(n) == size and filesinv.md5_of_etag(etag) == md5:
@@ -1098,7 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
             print("awb bucket: invalid command arguments", file=sys.stderr)
             raise SystemExit(2)
 
-    ap = BucketParser(prog="awb bucket", description="The owner's bucket: one folder per project, in/ and out/.")
+    ap = BucketParser(prog="awb bucket", description="The owner's bucket: one folder per project, in/ and the results.")
     sub = ap.add_subparsers(dest="command", parser_class=BucketParser)
     sub.add_parser("sync", help="the folders of every active project; folders that match no project")
     s = sub.add_parser("folder", help="the folder of one project, created when missing")
@@ -1107,10 +1112,10 @@ def main(argv: list[str] | None = None) -> int:
                                     "never an assistant session)")
     s.add_argument("code")
     s.add_argument("--again", action="store_true", help="take files again that were downloaded before")
-    s = sub.add_parser("put", help="a file into out/; an older version of its group goes to _archive/ first")
+    s = sub.add_parser("put", help="a file into the project folder; an older version of its group goes to _archive/ first")
     s.add_argument("code")
     s.add_argument("file", type=Path)
-    s.add_argument("--replace", action="store_true", help="overwrite a file of the same name in out/")
+    s.add_argument("--replace", action="store_true", help="overwrite a file of the same name in the folder")
     s.add_argument("--reveal", action="store_true", help="put the real names back first (your own shell)")
     s = sub.add_parser("move", help="rename a drifted folder to <month>/<code>/ (your own terminal, never an "
                                     "assistant session)")
@@ -1142,7 +1147,7 @@ def main(argv: list[str] | None = None) -> int:
             r = pull(p, c, args.code, again=args.again)
             line = "%s: %d new files from in/, %d taken before" % (args.code, r["new"], r["known"])
             if r["outside"]:
-                line += ", %d outside in/ and out/ left alone" % r["outside"]
+                line += ", %d outside in/ and the results left alone" % r["outside"]
             print(line)
             res = r["intake"]
             if res is None:
@@ -1165,7 +1170,7 @@ def main(argv: list[str] | None = None) -> int:
             for old, target in done["archived"]:
                 print("%s: %s archived to %s (an older version)" % (args.code, _public(old, p), _public(target, p)))
             for old, reason in done["failed"]:
-                print("%s: %s not archived, it stays in out/: %s"
+                print("%s: %s not archived, it stays where it is: %s"
                       % (args.code, _public(old, p), _public(reason, p)), file=sys.stderr)
             line = "%s: %s" % (args.code, _public(key, p))
             if stats is not None:

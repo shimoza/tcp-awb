@@ -518,7 +518,7 @@ def _client(what: str = "--put"):
 
 def put_files(project: str, files: list[Path], *, client=None, today: date | None = None, say=print) -> list[str]:
     """The clean copies into <YYYY-MM>/<project>/in/: the folder under any month, else a new one under this month
-    with its in/ and out/. A copy of a name that is in in/ already is not replaced. Returns the keys written."""
+    with its in/ (the results lie flat in the folder, docs/bucket-layout.md). A copy of a name that is in in/ already is not replaced. Returns the keys written."""
     from awb import bucket, bucket_layout, obs
 
     laptop.customer_of(project)
@@ -539,7 +539,7 @@ def put_files(project: str, files: list[Path], *, client=None, today: date | Non
         folder = bucket.find_folder(c, project)
         if folder is None:
             folder = bucket_layout.folder_of((today or date.today()).strftime("%Y-%m"), project)
-            for key in (folder, folder + bucket_layout.IN, folder + bucket_layout.OUT):
+            for key in (folder, folder + bucket_layout.IN):
                 if c.head(key) is None:
                     c.put_bytes(key, b"")
             say("bucket: created %s" % folder)

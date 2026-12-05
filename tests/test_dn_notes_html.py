@@ -69,11 +69,11 @@ def test_the_renderer_escapes_markup_of_the_text():
 # --------------------------------------------------------------------------- awb bucket put
 
 
-def test_put_writes_the_md_and_its_html_page_into_out(home, bucket_fake, project, tmp_path):
+def test_put_writes_the_md_and_its_html_page_into_the_folder(home, bucket_fake, project, tmp_path):
     f = tmp_path / ("%s-offer-en.md" % project.code)
     f.write_text(OFFER, encoding="utf-8")
     key, stats = bucket.put(home, bucket_fake.client(), project.code, f)
-    assert key.endswith("/out/%s-offer-en.md" % project.code) and stats is None
+    assert key.endswith("/%s/%s-offer-en.md" % (project.code, project.code)) and stats is None     # flat
     page_key = bucket.html_key(key)
     assert page_key == key[:-3] + ".html"
     assert bucket_fake.objects[key] == f.read_bytes()
@@ -104,7 +104,7 @@ def test_the_put_output_names_both_objects_and_the_get_it_line(home, bucket_fake
     f.write_text("# Reply\n\nplain\n", encoding="utf-8")
     assert bucket.main(["put", project.code, str(f)]) == 0
     out = capsys.readouterr().out.splitlines()
-    folder = "%s/%s/out/" % (project.created[:7], project.code)
+    folder = "%s/%s/" % (project.created[:7], project.code)        # results lie flat since 2026-12-05
     assert out[0] == "%s: %sreply.md" % (project.code, folder)
     assert out[1].startswith("%s: %sreply.html  (" % (project.code, folder))
     assert out[-1] == bucket.get_it_line(folder + "reply.md", project.code)

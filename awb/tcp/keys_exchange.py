@@ -20,7 +20,7 @@ import threading
 from pathlib import Path
 
 from awb import bucket_layout, codes, config, parts
-from awb.tcp.xchg import (DIFFERS_LINE, FIND_MAX, FROM, IN, INBOX, STALE_LINE, XchgError, _CODE_RE, _CUST_RE, _ID_RE,
+from awb.tcp.xchg import (DIFFERS_LINE, FIND_MAX, FROM, IN, INBOX, INBOXES, STALE_LINE, XchgError, _CODE_RE, _CUST_RE, _ID_RE,
                           _ID_SECRET, check_problems, match, suffix, valid_name)
 
 
@@ -51,17 +51,35 @@ class Context:
             return bucket_layout.MAX_MB * 1024 * 1024
 
 
-def allowed_key(key: str, method: str, project: str | None) -> bool:
-    """The object keys a session may touch: inbox/<name> to look at (head), <code>/in/ and <code>/from-session/ of
-    its own active project. A put only into from-session/ (in/ is written by serve_take_lab with a copy of the
-    service). A get or a delete of the lab inbox goes through serve_take_lab alone, so the name check of the service
-    cannot be skipped (F6)."""
+_MONTH_FOLDER_RE = re.compile("^(%s)/(%s)/" % (bucket_layout.MONTH, codes.TCP_PROJECT_WIDE))
+
+
+def own_folder(key: str, project: str | None, folder: str | None = None) -> str | None:
+    """The folder `<YYYY-MM>/<code>/` of the layout of 2026-12-05 that `key` lies in, when it is `project`'s and, with
+    `folder` (the project's own month folder, lab_folder), exactly that one."""
+    m = _MONTH_FOLDER_RE.match(key) if isinstance(key, str) else None
+    if not (m and project and m.group(2) == project) or (folder is not None and m.group(0) != folder):
+        return None
+    return m.group(0)
+
+
+def allowed_key(key: str, method: str, project: str | None, folder: str | None = None) -> bool:
+    """The object keys a session may touch: a file of an inbox (shared/inbox/, the old inbox/) to look at (head),
+    and inside its own active project's folders: `<YYYY-MM>/<code>/` (in/ and its results) and, until the move, the
+    old `<code>/in/` and `<code>/from-session/`. A put by key only into from-session/ (the old put-<hex> form; every
+    other put has the key the service builds, and in/ is written by serve_take_lab with a copy of the service). A
+    get or a delete of the lab inbox goes through serve_take_lab alone, so the name check of the service cannot be
+    skipped (F6). `folder` is the project's month folder (lab_folder); without it no key of the new layout passes."""
     if not isinstance(key, str) or not key or key.startswith("/") or ".." in key.split("/") or "//" in key or \
             any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
         return False
-    if key.startswith(INBOX):
-        return method == "HEAD" and all(valid_name(part) for part in key[len(INBOX):].split("/"))
+    rel = bucket_layout.inbox_rel(key)
+    if rel is not None:
+        return method == "HEAD" and all(valid_name(part) for part in rel.split("/"))
     if project and _CODE_RE.match(project):
+        mine = own_folder(key, project, folder) if folder is not None else None
+        if mine is not None and len(key) > len(mine):
+            return method in ("GET", "HEAD", "DELETE")
         for sub in (IN, FROM):
             base = "%s/%s" % (project, sub)
             if key.startswith(base) and len(key) > len(base):
@@ -69,10 +87,41 @@ def allowed_key(key: str, method: str, project: str | None) -> bool:
     return False
 
 
-def allowed_prefix(prefix: str, project: str | None) -> bool:
-    if prefix == INBOX:
+def allowed_prefix(prefix: str, project: str | None, folder: str | None = None) -> bool:
+    if prefix in INBOXES:
         return True
-    return bool(project and _CODE_RE.match(project)) and prefix in ("%s/%s" % (project, IN), "%s/%s" % (project, FROM))
+    if not (project and _CODE_RE.match(project)):
+        return False
+    if folder is not None and own_folder(prefix, project, folder) and prefix in (folder, folder + IN):
+        return True
+    return prefix in ("%s/%s" % (project, IN), "%s/%s" % (project, FROM))
+
+
+def lab_folder(ctx: "Context", project: str) -> str:
+    """`<YYYY-MM>/<code>/` of the lab bucket: the month the project was created, as in the owner bucket (the layout
+    of 2026-12-05); the German month of today for a project whose row gives none."""
+    from awb import when
+
+    row = ctx.active_project(project) if ctx is not None else None
+    month = str(getattr(row, "created", "") or "")[:7]
+    if not re.fullmatch(bucket_layout.MONTH, month):
+        month = when.local(_now()).strftime("%Y-%m")
+    return bucket_layout.folder_of(month, project)
+
+
+def lab_puts(ctx: "Context", c, project: str) -> list[tuple[str, int]]:
+    """(key, size) of every put of `project` in both layouts: the files of the form put_form "flat" at the top of
+    its folder, and every object under the old `<code>/from-session/` (older names too, as the old listing gave
+    them). INDEX.md and in/ are left out; `awb fetch` takes the keys of put_key_ok alone."""
+    out = []
+    folder, old = lab_folder(ctx, project), "%s/%s" % (project, FROM)
+    for k, size, _ in c.list(folder, "/").objects:
+        if put_form(k, project) == "flat":
+            out.append((k, size))
+    for k, size, _ in c.list(old).objects:
+        if not k.endswith("/") and k != old + INDEX:
+            out.append((k, size))
+    return out
 
 
 CALLER_LINE = ("refused: the exchange works for %s (the project of this folder's key token) and never for the code "
@@ -100,13 +149,27 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
     c = ctx.client("lab")
     if method == "LIST":
         prefix = req.get("prefix") or ""
-        if not allowed_prefix(prefix, project):
+        if not allowed_prefix(prefix, project, lab_folder(ctx, project) if isinstance(project, str) else None):
             raise XchgError("a listing is allowed for inbox/ and the project's own folders only")
         objs = [(k, size) for k, size, _ in c.list(prefix).objects if not k.endswith("/")]
         names = [k[len(prefix):] for k, _ in objs]
-        hidden = _name_hits(names, ctx.paths_fn()) if prefix == INBOX else set()
+        hidden = _name_hits(names, ctx.paths_fn()) if prefix in INBOXES else set()
         rows = [{"name": n, "size": s} for i, (n, (_, s)) in enumerate(zip(names, objs)) if i not in hidden]
         return {"ok": True, "objects": rows, "withheld": len(hidden)}, None
+    if method == "PUTS":
+        # every put of the project in both layouts, full keys (the layout of 2026-12-05: a project's puts lie at the
+        # top of <YYYY-MM>/<code>/, older ones still under <code>/from-session/ until the move)
+        if not (isinstance(project, str) and _CODE_RE.match(project)):
+            raise XchgError("a listing of puts names the project")
+        taken = sum(1 for prefix in (lab_folder(ctx, project) + IN, "%s/%s" % (project, IN))
+                    for k, _, _ in c.list(prefix).objects if not k.endswith("/"))
+        rows = {r["key"]: r for r in read_index(ctx, c, project)}
+        objects = []
+        for k, n in lab_puts(ctx, c, project):
+            r = rows.get(k, {})
+            objects.append({"key": k, "size": n, "fetched": r.get("fetched", "no"), "date": r.get("date"),
+                            "kind": r.get("kind") or put_kind(k)})
+        return {"ok": True, "objects": objects, "in": taken}, None
     if method == "COPY":
         raise XchgError("a file of the lab inbox is taken with op take_lab, which checks it first")
     key = req.get("key")
@@ -120,7 +183,7 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
                 if r["key"] == key and r["fetched"] == "no":
                     r["fetched"], marked = _now().date().isoformat(), True
             if marked:
-                write_index(c, project, rows)
+                write_index(c, project, rows, ctx)
         return {"ok": True, "marked": marked}, None
     if method == "ARCHIVE":
         # awb fetch moves the puts fetched ARCHIVE_DAYS or more days ago into _archive/ (task BK4); keys.py lets the
@@ -130,20 +193,21 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
         return archive_fetched(ctx, c, project), None
     if method == "PUT" and key is None:
         pass                                # task BK1: the key service builds the key (authorise_put)
-    elif method not in ("GET", "HEAD", "PUT", "DELETE") or not allowed_key(key, method, project):
+    elif method not in ("GET", "HEAD", "PUT", "DELETE") or not allowed_key(
+            key, method, project, lab_folder(ctx, project) if isinstance(project, str) else None):
         raise XchgError("the object call is outside inbox/ and the project's own folders")
     if method == "HEAD":
         h = c.head(key)
         return {"ok": True, "exists": h is not None, "size": int((h or {}).get("Content-Length", 0) or 0)}, None
     if method == "DELETE":
-        if key == index_key(project):
+        if key in index_keys(ctx, project):
             raise XchgError("INDEX.md is written by the key service; it goes with the last put")
         c.delete(key)
         try:
             with _PUT_LOCK:
                 rows = read_index(ctx, c, project)
                 if any(r["key"] == key for r in rows):
-                    write_index(c, project, [r for r in rows if r["key"] != key])
+                    write_index(c, project, [r for r in rows if r["key"] != key], ctx)
         except (OSError, obs.OBSError):
             pass                            # the object is gone; the next put drops its row
         return {"ok": True}, None
@@ -167,7 +231,7 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
             with _PUT_LOCK:
                 if built:
                     key = free_key(c, base, ext)
-                    if not (allowed_key(key, "PUT", project) and put_key_ok(key, project)):
+                    if not (own_folder(key, project, lab_folder(ctx, project)) and put_form(key, project) == "flat"):
                         raise XchgError("the key service built no valid key")
                 c.put_file(key, body, "application/octet-stream")
                 size = body.stat().st_size
@@ -311,21 +375,36 @@ def _rest_ok(rest: str) -> bool:
     return len(rest) <= _REST_MAX and bool(_REST_RE.fullmatch(rest))
 
 
-def put_key_ok(key: str, project: str) -> bool:
-    """A put of a session lands at <code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>] (task BK1) and, put
-    before it, at <code>/from-session/<date>/put-<hex>[.<ext>]; nowhere else under from-session/."""
+_FLAT_NAME_RE = re.compile(bucket_layout.NAME_RE)
+
+
+def put_form(key: str, project: str) -> str | None:
+    """"flat" for a put of the layout of 2026-12-05 (`<YYYY-MM>/<code>/<name>`, a name of bucket_layout.NAME_RE),
+    "readable" for one of task BK1 (`<code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>]`), "hex" for the
+    oldest (`<code>/from-session/<date>/put-<hex>[.<ext>]`), None for anything else."""
     if not (isinstance(key, str) and isinstance(project, str) and _CODE_RE.fullmatch(project)):
-        return False
+        return None
     parts = key.split("/")
+    if len(parts) == 3 and own_folder(key, project) and len(parts[2]) <= bucket_layout.NAME_MAX \
+            and _FLAT_NAME_RE.fullmatch(parts[2]):
+        return "flat"
     if len(parts) not in (4, 5) or parts[0] != project or parts[1] + "/" != FROM or not _DATE_RE.fullmatch(parts[2]):
-        return False
+        return None
     if len(parts) == 4:
-        return bool(_PUT_ID_RE.fullmatch(parts[3]))
-    return readable_ok(parts[4], project, parts[3])
+        return "hex" if _PUT_ID_RE.fullmatch(parts[3]) else None
+    return "readable" if readable_ok(parts[4], project, parts[3]) else None
+
+
+def put_key_ok(key: str, project: str) -> bool:
+    """A put of a session lands at <YYYY-MM>/<code>/<name> (the layout of 2026-12-05); put before it, at
+    <code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>] (task BK1) or <code>/from-session/<date>/put-<hex>
+    [.<ext>]; nowhere else."""
+    return put_form(key, project) is not None
 
 
 def put_kind(key: str) -> str | None:
-    """The kind of a readable key (its kind folder), None for a key of the old form."""
+    """The kind of a readable key of task BK1 (its kind folder), None for any other form (the kind of a flat put is
+    in its INDEX.md row)."""
     parts = key.split("/")
     return parts[3] if len(parts) == 5 else None
 
@@ -346,45 +425,44 @@ def authorise_put(ctx: Context, req: dict) -> None:
         if as_name is not None and not isinstance(as_name, str):
             raise XchgError("--as takes a file name")
         return
-    if not (allowed_key(key, "PUT", project) and put_key_ok(key, project) and put_kind(key) is None):
-        raise XchgError("a put goes to the key the key service builds (<code>/from-session/<date>/<kind>/...)")
+    if not (allowed_key(key, "PUT", project) and put_form(key, project) == "hex"):
+        raise XchgError("a put goes to the key the key service builds (<YYYY-MM>/<code>/<name>)")
 
 
 def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, str, str, list[str]]:
     """(the key without its extension, the extension, the kind, the language, the lines for the session) of a new
-    put (task BK1). The kind is the session's word or doc, the language its two letters or the guess of
-    awb/review.py on the received bytes, the date and the time the German minute of the put (`when.hhmm`). An --as
-    name gives the stem when it is a plain name; else the neutral form and the session gets a line that never names
-    it. No name check runs on the --as name or on the key (B-089: an object name is inside)."""
+    put, in the layout of 2026-12-05: `<YYYY-MM>/<code>/<words>[-de|-ru]`. The words are the stem of an --as name
+    when it is a plain name, else the kind (the session's word or doc); -de or -ru when the language (its two letters
+    or the guess of awb/review.py on the received bytes) is German or Russian. A key already taken gets the German
+    stamp (free_key). An --as name that is no plain name gives the kind and a line that never names it. No name check
+    runs on the --as name or on the key (B-089: an object name is inside)."""
     from awb import review
 
-    from awb import when
-
-    project, now = req["project"], when.local(_now())
+    project = req["project"]
     kind = req.get("kind") or DEFAULT_KIND
     lang = req.get("lang") or review.guess_language(body_path)
     lang = lang if LANG_RE.fullmatch(lang) else "en"
     ext = put_ext(req.get("name"))
-    folder = "%s/%s%s/" % (project, FROM, now.date().isoformat())
-    neutral = "%s-%s" % (lang, when.hhmm(now))
     notes = []
-    rest = neutral
+    words = kind
     as_name = req.get("as")
     if as_name is not None:
         stem = name_stem(as_name) if valid_name(as_name) else None
         if stem is not None:
-            rest = stem
+            words = stem
         else:
             notes.append(AS_NOT_USED)
-    base = "%s%s/%s-%s-%s" % (folder, kind, project, kind, rest)
+    base = lab_folder(ctx, project) + bucket_layout.with_lang(words, lang)
     return base, ext, kind, lang, list(dict.fromkeys(notes))
 
 
-def free_key(c, base: str, ext: str) -> str:
-    """The first of base.ext, base-2.ext, base-3.ext ... that is not there yet and whose page (.html) is not there
-    either: a put never overwrites. Called under _PUT_LOCK."""
-    for n in range(1, CLASH_MAX + 1):
-        stem = base if n == 1 else "%s-%d" % (base, n)
+def free_key(c, base: str, ext: str, stamp: str | None = None) -> str:
+    """The first of base.ext, base-<stamp>.ext, base-<stamp>-2.ext ... that is not there yet and whose page (.html)
+    is not there either: a put never overwrites, and a document issued again carries the German stamp
+    (bucket_layout.stamp, `2026-12-05-1815`). Called under _PUT_LOCK."""
+    stamp = stamp or bucket_layout.stamp(_now())
+    stems = [base] + ["%s-%s" % (base, stamp)] + ["%s-%s-%d" % (base, stamp, n) for n in range(2, CLASH_MAX + 1)]
+    for stem in stems:
         if c.head(stem + ext) is None and (ext == ".html" or c.head(stem + ".html") is None):
             return stem + ext
     raise XchgError("more than %d puts of the same key in one minute" % CLASH_MAX)
@@ -402,13 +480,29 @@ INDEX_MAX = 4 * 1024 * 1024
 
 
 def index_key(project) -> str:
+    """INDEX.md of the old layout, `<code>/from-session/INDEX.md` (read until the move)."""
     return "%s/%s%s" % (project, FROM, INDEX)
 
 
+def index_keys(ctx: Context, project: str) -> tuple[str, str]:
+    """(INDEX.md in the project's folder of the layout of 2026-12-05, INDEX.md of the old layout)."""
+    return lab_folder(ctx, project) + INDEX, index_key(project)
+
+
 def read_index(ctx: Context, c, project: str) -> list[dict]:
-    """The rows of INDEX.md of `project`; a row that does not read as one in full or names no put of the project,
+    """The rows of INDEX.md of `project`, the one in its folder and the old one under from-session/ together (a key
+    in both counts once, the new row wins); a row that does not read as one in full or names no put of the project,
     is left out."""
-    key = index_key(project)
+    rows, seen = [], set()
+    for key in index_keys(ctx, project):
+        for r in _read_index_at(ctx, c, project, key):
+            if r["key"] not in seen:
+                seen.add(r["key"])
+                rows.append(r)
+    return rows
+
+
+def _read_index_at(ctx: Context, c, project: str, key: str) -> list[dict]:
     h = c.head(key)
     try:
         length = int(h.get("Content-Length", 0) or 0) if h is not None else -1
@@ -433,14 +527,24 @@ def index_rows(text: str, project: str) -> list[dict]:
     rows = []
     for line in text.splitlines():
         m = _INDEX_ROW_RE.fullmatch(line.strip())
-        if m and put_key_ok(m.group(3), project) and put_kind(m.group(3)) == m.group(4):
+        form = put_form(m.group(3), project) if m else None
+        if form is not None and (form != "readable" or put_kind(m.group(3)) == m.group(4)):
             rows.append(dict(zip(INDEX_COLUMNS, m.groups())))
     return rows
 
 
-def write_index(c, project: str, rows: list[dict]) -> None:
-    """INDEX.md from `rows`, newest first; with no row left it is deleted."""
+def write_index(c, project: str, rows: list[dict], ctx: Context | None = None) -> None:
+    """INDEX.md in the project's folder from `rows`, newest first; with no row left it is deleted. The old INDEX.md
+    under from-session/ goes once its rows are written into the new one (read_index reads both). Without `ctx` (no
+    month to know) it is the INDEX.md of the old layout, as before 2026-12-05."""
     key = index_key(project)
+    if ctx is not None:
+        new, old = index_keys(ctx, project)
+        # a project whose puts are all of the old layout keeps its old INDEX.md until the move carries it over
+        if c.head(new) is not None or any(put_form(r["key"], project) == "flat" for r in rows):
+            key = new
+            if c.head(old) is not None:
+                c.delete(old)
     if not rows:
         if c.head(key) is not None:
             c.delete(key)
@@ -457,23 +561,39 @@ def write_index(c, project: str, rows: list[dict]) -> None:
 def index_put(ctx: Context, c, project: str, key: str, kind: str, lang: str, size: int, review) -> None:
     """The row of a new put on top of INDEX.md; rows of objects no longer there go. Called under _PUT_LOCK."""
     m = _REVIEW_RE.fullmatch(review.strip()) if isinstance(review, str) else None
-    present = {k for k, _, _ in c.list("%s/%s" % (project, FROM)).objects}
+    present = {k for k, _ in lab_puts(ctx, c, project)}
     rows = [r for r in read_index(ctx, c, project) if r["key"] in present and r["key"] != key]
     from awb import when
 
     now = when.local(_now())
     rows.append({"date": now.date().isoformat(), "time": now.strftime("%H:%M"), "key": key, "kind": kind,
                  "lang": lang, "size": int(size), "review": m.group(1) if m else "none", "fetched": "no"})
-    write_index(c, project, rows)
+    write_index(c, project, rows, ctx)
 
 
-def archive_key(key: str) -> str:
-    """`<code>/_archive/<YYYY-MM of the put>/from-session/<date>/<kind>/<id>`, the target of a put fetched long ago
-    (the target `awb files plan` gives the same put, D-B1)."""
+def archive_key(key: str, folder: str | None = None) -> str:
+    """The target of a put fetched long ago: `<YYYY-MM>/<code>/_archive/<name>` of the project's folder `folder`
+    (the layout of 2026-12-05); without `folder`, the target of the old layout `<code>/_archive/<YYYY-MM of the
+    put>/from-session/<date>/<kind>/<id>` (the one `awb files plan` gives a put of the old layout, D-B1)."""
     from awb import filesplan
 
+    if folder is not None:
+        return "%s%s/%s" % (folder, filesplan.ARCHIVE, key.rsplit("/", 1)[-1])
     parts = key.split("/")
     return "%s/%s/%s/%s" % (parts[0], filesplan.ARCHIVE, parts[2][:7], "/".join(parts[1:]))
+
+
+def _archive_target(c, key: str, project: str, folder: str) -> str:
+    """A put of the layout of 2026-12-05 goes to `_archive/` of its folder, with the German stamp of now when the
+    name is taken there; one of the old layout to the old archive target, which the move of
+    tools/bucket_relayout.py carries over with the rest."""
+    if put_form(key, project) != "flat":
+        return archive_key(key)
+    target = archive_key(key, folder)
+    if c.head(target) is None:
+        return target
+    stem, ext = os.path.splitext(target)
+    return free_key(c, stem, ext, bucket_layout.stamp(_now()))
 
 
 def _page_of(key: str, rows: list[dict]) -> str | None:
@@ -494,6 +614,7 @@ def archive_fetched(ctx: Context, c, project: str) -> dict:
     from awb import filesplan, filestidy
 
     today = _now().date()
+    folder = lab_folder(ctx, project)
     archived, failures = 0, []
     with _PUT_LOCK:
         rows = read_index(ctx, c, project)
@@ -503,13 +624,14 @@ def archive_fetched(ctx: Context, c, project: str) -> dict:
                 age = (today - datetime.date.fromisoformat(r["fetched"])).days
             except ValueError:
                 age = -1                    # not fetched
-            if age < filesplan.ARCHIVE_DAYS or put_kind(r["key"]) is None:
+            if age < filesplan.ARCHIVE_DAYS or put_form(r["key"], project) == "hex":
                 keep.append(r)
                 continue
             try:
                 if c.head(r["key"]) is None:
                     continue                # gone already (awb xchg clean): its row goes
-                result, reason = filestidy.move_object(c, r["key"], archive_key(r["key"]))
+                target = _archive_target(c, r["key"], project, folder)
+                result, reason = filestidy.move_object(c, r["key"], target)
             except Exception as err:        # one row never stops the others, nor the rewrite of INDEX.md
                 result, reason = filestidy.FAILED, "a call failed (%s); the source stays" % type(err).__name__
             if result != filestidy.OK:
@@ -521,13 +643,14 @@ def archive_fetched(ctx: Context, c, project: str) -> dict:
             try:
                 if page is None or c.head(page) is None:
                     continue
-                result, reason = filestidy.move_object(c, page, archive_key(page))
+                result, reason = filestidy.move_object(c, page, os.path.splitext(target)[0] + ".html"
+                                                      if put_form(page, project) == "flat" else archive_key(page))
             except Exception as err:
                 result, reason = filestidy.FAILED, "a call failed (%s); the source stays" % type(err).__name__
             if result != filestidy.OK:
                     failures.append("%s: %s" % (page, reason))
         if len(keep) != len(rows):
-            write_index(c, project, keep)
+            write_index(c, project, keep, ctx)
     return {"ok": True, "archived": archived, "failed": len(failures), "failures": failures}
 
 
@@ -563,9 +686,11 @@ def exchange_mail(state: str, project: str, ident: str | None = None, size: int 
     which the key service built and checked. The mail is printable ASCII: anything else becomes a space."""
     code = project if isinstance(project, str) and _CODE_RE.fullmatch(project) else "-"
     if state == "put":
-        ident = ident if isinstance(ident, str) and (_PUT_ID_RE.fullmatch(ident) or readable_ok(ident, code)) else "-"
+        flat = isinstance(ident, str) and len(ident) <= bucket_layout.NAME_MAX and _FLAT_NAME_RE.fullmatch(ident)
+        ident = ident if isinstance(ident, str) and (_PUT_ID_RE.fullmatch(ident) or readable_ok(ident, code)
+                                                     or flat) else "-"
         subject, message = ("Workbench: %s put a file" % code,
-                            "Project %s put the file %s (%d bytes) into its from-session folder of the lab bucket. "
+                            "Project %s put the file %s (%d bytes) into its folder of the lab bucket. "
                             "Fetch it in the OBS console." % (code, ident, int(size or 0)))
     else:
         cust = customer if isinstance(customer, str) and _CUST_RE.fullmatch(customer) else "-"
@@ -602,14 +727,16 @@ def _name_hits(names: list[str], p) -> set[int]:
 
 
 def _inbox_files(ctx: Context, which: str) -> list[dict]:
-    """The files under inbox/ of one bucket, subfolders included."""
-    listing = ctx.client(which).list(INBOX)
+    """The files under the inboxes of one bucket, subfolders included: shared/inbox/ and, until the move, inbox/."""
+    c = ctx.client(which)
     out = []
-    for key, size, etag in listing.objects:
-        rel = key[len(INBOX):]
-        if key.endswith("/") or not rel or not all(valid_name(part) for part in rel.split("/")):
-            continue
-        out.append({"key": key, "rel": rel, "size": size, "etag": etag, "modified": listing.modified.get(key, "")})
+    for prefix in INBOXES:
+        listing = c.list(prefix)
+        for key, size, etag in listing.objects:
+            rel = key[len(prefix):]
+            if key.endswith("/") or not rel or not all(valid_name(part) for part in rel.split("/")):
+                continue
+            out.append({"key": key, "rel": rel, "size": size, "etag": etag, "modified": listing.modified.get(key, "")})
     return out
 
 
@@ -730,7 +857,7 @@ def from_in(words: str) -> bool:
 
 
 def serve_owner_folder(ctx: Context, req: dict) -> dict:
-    """The folder <YYYY-MM>/<code>/ with in/ and out/ of an active project in the owner bucket, made when missing
+    """The folder <YYYY-MM>/<code>/ with in/ of an active project in the owner bucket, made when missing
     (op owner_folder, asked by spawn). The caller never holds the bucket key; the service makes empty folder markers
     of a registered active project and nothing else."""
     from awb import bucket
@@ -797,7 +924,7 @@ def serve_take_lab(ctx: Context, req: dict, caller: str | None = None) -> tuple[
         if problems:
             return {"ok": True, "state": "held", "problems": problems}, None
         opaque = gate.is_opaque(name, local.read_bytes())
-        c.copy(f["key"], "%s/%s%s" % (code, IN, name))
+        c.copy(f["key"], lab_folder(ctx, code) + IN + name)
         c.delete(f["key"])
         out = _temp_file(ctx, "awb-xchg-")
         os.replace(local, out)
@@ -810,7 +937,8 @@ def serve_owner_has(ctx: Context, req: dict) -> dict:
     name = req.get("name")
     if not valid_name(name):
         raise XchgError("a file name without a folder")
-    return {"ok": True, "exists": ctx.client("owner").head(INBOX + name) is not None}
+    c = ctx.client("owner")
+    return {"ok": True, "exists": any(c.head(prefix + name) is not None for prefix in INBOXES)}
 
 
 def serve_take_owner(ctx: Context, req: dict, caller: str | None = None) -> dict:
@@ -846,7 +974,8 @@ def serve_take_owner(ctx: Context, req: dict, caller: str | None = None) -> dict
             raise XchgError(hold_line(code, "folder"))
         folder_customer = owner_folder_customer(f["rel"])
     else:
-        src, folder_customer = INBOX + name, None
+        src, folder_customer = next((pre + name for pre in INBOXES if c.head(pre + name) is not None),
+                                    INBOX + name), None
     own = project_customer(ctx, project)
     if own == projects.NO_CUSTOMER and project.customer not in (projects.NO_CUSTOMER, "", None) \
             and _grant_of(ctx, code) is None:
@@ -984,8 +1113,9 @@ def _web_folder(ctx: Context, which: str, path: str) -> tuple[str, str | None] |
     if not isinstance(path, str) or path.startswith("/") or "//" in path or ".." in path.split("/") or \
             any(ord(c) < 32 or ord(c) == 127 for c in path):
         return None
-    if path.startswith(INBOX):
-        return INBOX, None
+    for prefix in INBOXES:
+        if path.startswith(prefix):
+            return prefix, None
     m = _WEB_FOLDER_RE.match(path)
     if which == "owner" and m and ctx.active_project(m.group(1)) is not None:
         return m.group(0), m.group(1)
@@ -1096,13 +1226,14 @@ def owner_list_ok(ctx: Context, prefix, delimiter) -> bool:
         return False
     if prefix == "" or _OWNER_MONTH_RE.match(prefix):
         return delimiter == "/"
-    if prefix.startswith((bucket_layout.DATASET_PREFIX, bucket_layout.REPORTS_PREFIX)) or prefix == INBOX:
+    if prefix.startswith((bucket_layout.DATASET_PREFIX, bucket_layout.REPORTS_PREFIX)) or prefix in INBOXES:
         return True
     m = _OWNER_FOLDER_RE.match(prefix)
     return bool(m) and ctx.active_project(m.group(1)) is not None
 
 
 _LAB_FOLDER_RE = re.compile("^(%s)/" % codes.TCP_PROJECT_WIDE)
+_LAB_MONTH_FOLDER_RE = re.compile("^%s/(%s)/" % (bucket_layout.MONTH, codes.TCP_PROJECT_WIDE))
 
 
 def lab_list_ok(prefix, delimiter) -> bool:
@@ -1110,15 +1241,16 @@ def lab_list_ok(prefix, delimiter) -> bool:
     anything inside a folder named by a project code. A listing names keys, sizes, etags and times, never a byte."""
     if not _owner_plain(prefix) or delimiter not in ("", "/"):
         return False
-    if prefix == "":
+    if prefix == "" or _OWNER_MONTH_RE.match(prefix):
         return delimiter == "/"
-    return prefix == INBOX or bool(_LAB_FOLDER_RE.match(prefix))
+    return prefix in INBOXES or bool(_LAB_FOLDER_RE.match(prefix)) or bool(_LAB_MONTH_FOLDER_RE.match(prefix))
 
 
 def owner_key_ok(ctx: Context, key, method: str) -> bool:
     """The keys of the owner bucket the owner's CLI may touch. GET: a file of a project's in/ and a laptop
     inventory of reports/inventory/ (the plan of R5 reads it). DELETE (`bucket_drop_in`): a file of a project's in/.
-    PUT: the folder marks (an empty put), the .keep of in/, a file of out/ (.keep too), the dataset files, the two
+    PUT: the folder marks (an empty put), the .keep of in/, a result (a file at the top of the folder; out/ of the old
+    layout, .keep too, while the move runs), the dataset files, the two
     files of reports/ (bucket_layout.REPORT_KEYS) and the laptop part of a move plan (reports/plan/<stamp>/PLAN.tsv,
     the plan of R5); the project is active."""
     if not _owner_plain(key) or not key or key.endswith("/") and method in ("GET", "DELETE"):
@@ -1136,15 +1268,19 @@ def owner_key_ok(ctx: Context, key, method: str) -> bool:
         return rest.startswith(bucket_layout.IN) and len(rest) > len(bucket_layout.IN)
     if rest in ("", bucket_layout.IN, bucket_layout.OUT, bucket_layout.IN + bucket_layout.KEEP):
         return True
+    if rest and "/" not in rest and not rest.startswith(("_", ".")):
+        return True
     return rest.startswith(bucket_layout.OUT) and len(rest) > len(bucket_layout.OUT) and "/" not in rest[len(bucket_layout.OUT):]
 
 
-_OWNER_OUT_FILE_RE = re.compile(r"^(%s)/(%s)/out/([^/]+)$" % (bucket_layout.MONTH, codes.TCP_PROJECT_WIDE))
+_OWNER_OUT_FILE_RE = re.compile(r"^(%s)/(%s)/(?:out/)?([^/_.][^/]*)$" % (bucket_layout.MONTH, codes.TCP_PROJECT_WIDE))
+"""A result of a project folder: at its top, or in out/ of the old layout."""
 _STAMP_RE = re.compile(r"[0-9]{8}-[0-9]{6}")
 
 
 def owner_archive_ok(ctx: Context, key, target) -> bool:
-    """`bucket_archive` (task BK4): a file of out/ of an active project, never the .keep, to
+    """`bucket_archive` (task BK4): a result of an active project (at the top of its folder or in out/ of the old
+    layout), never the .keep, to
     `<YYYY-MM>/<code>/_archive/<stamp>/<name>` of the same folder under the same name."""
     from awb import filesplan
 

@@ -178,6 +178,15 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 | `awb career feed` | the weekly evidence file for a CV: one record per piece of work, each number with the command that counts it, codes and names never in it | [commands](COMMANDS.md) |
 | `awb gate --selftest` | the commit gate checks itself | [customer data](docs/dmz.md) |
 
+## The buckets
+
+Both buckets, the lab bucket `awb-lab-eu-de` and the owner bucket `awb`, have one layout (the owner's word of
+2026-12-05): `<YYYY-MM>/<project-code>/` with the results flat in it, `in/` for the owner's originals before the
+intake and `_archive/` for older versions; files of no project lie in `shared/inbox/` and `shared/images/`. A name is
+lowercase words by meaning joined by hyphens, `-de` or `-ru` for a German or Russian document and, when the
+document is issued again, the German time at the end: `migration-plan-de-2026-12-05-1815.md`. Every time is German
+time. `tools/bucket_relayout.py` moves the old keys; [docs/bucket-layout.md](docs/bucket-layout.md) has the details.
+
 ## Documentation
 
 - [docs/design.md](docs/design.md): the parts, the folders of this repository and the personal parts
@@ -187,6 +196,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 - [docs/migrate-veeam-first-run.md](docs/migrate-veeam-first-run.md): the first live run of `awb lab migrate-veeam` on a customer tenant, command by command, with what to watch and the 115-minute limit
 - [docs/lab-creates.md](docs/lab-creates.md): what a lab run records and ends, the table of every create with its id field and its delete
 - [docs/exchange.md](docs/exchange.md): files in and out of a project
+- [docs/bucket-layout.md](docs/bucket-layout.md): the one layout and naming scheme of both buckets and the move into it
 - [docs/console.md](docs/console.md): the board, the console and the console how-tos
 - [docs/dataset.md](docs/dataset.md): the knowledge as the dataset TCP Facts, its signing and its MCP server
 - [docs/install.md](docs/install.md): install, the test suite, the laptop edition and the plugin

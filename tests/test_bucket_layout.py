@@ -69,9 +69,9 @@ def test_the_materials_service_lists_the_in_folders_of_the_layout():
             return Months()
 
     project = SimpleNamespace(code=CODE, created="2026-09-30")
-    assert Sources().prefixes(project, "customer") == ["inbox/"] + [
+    assert Sources().prefixes(project, "customer") == ["shared/inbox/", "inbox/"] + [
         layout.folder_of(m, CODE) + layout.IN for m in ("2026-08", "2026-09", "2026-10")]
-    assert Sources().prefixes(project, "brief") == ["inbox/"]
+    assert Sources().prefixes(project, "brief") == ["shared/inbox/", "inbox/"]
 
 
 def test_the_month_spellings_keep_what_they_accepted():
