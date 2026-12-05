@@ -204,6 +204,9 @@ class Review:
                 head, issue = docsreport.get(draft_id, folder)
                 if docsreport.state_of(head, issue) != "approved":
                     raise docsreport.Refused("%s is not approved" % head["id"])
+                found = docsreport.final_screen(issue)
+                if found:
+                    raise docsreport.Refused(found)
                 title, body = docsreview.payload(issue)
                 sha = docsreport.text_hash(issue)
                 extra["prepare"] = {"confirm": self._word(draft_id, sha), "sha256": sha, "repo": head["repo"],

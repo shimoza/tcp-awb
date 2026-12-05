@@ -30,7 +30,12 @@ A post happens only when all of this holds, and each line is checked here again,
   never by this helper;
 - the text of the draft has the hash the owner approved and the hash the caller names;
 - the ticket was not used before (a file per ticket in the state folder of the helper, created first);
-- the repository is one of opentelekomcloud-docs.
+- the repository is one of opentelekomcloud-docs;
+- the text passes the screen of awb docs report once more and carries no trace of the tooling
+  (docsreport.final_screen: no model, no Workbench, no awb, no draft or fact id, no version, no folder of the host,
+  no hidden HTML or character, no footer): only the owner is visible as the one who files it;
+- gh is logged in as the account itself (`gh api user`), never an app or a bot; the helper hands gh no token of
+  its own environment.
 
 The title and the body are read from the draft file by the helper itself. No label is sent: GitHub drops the labels
 of an author without push access anyway. The answer says whether an issue exists (`url`), whether GitHub refused
@@ -61,7 +66,9 @@ POST_ENV = "AWB_DOCS_POST"
 ACCOUNT_ENV = "AWB_DOCS_ACCOUNT"
 ACCOUNT = "shimoza"
 API = "https://api.github.com"
-AGENT = "awb-docs-report (Architect Workbench)"
+AGENT = "docs-check"
+"""The User-Agent of the reads without a login: GitHub asks for one; it names no tool, so no trace of it reaches
+GitHub (the owner's word of 2026-12-05)."""
 SECONDS = 20
 POST_SECONDS = 60
 LINE_MAX = 4096
@@ -186,10 +193,20 @@ def _claim(ticket: str, state: Path | None) -> bool:
     return True
 
 
+def gh_login(runner=None) -> str:
+    """The login gh posts as ("" when gh does not say): the account itself, never an app or a bot."""
+    try:
+        done = (runner or _gh)(["api", "user", "--jq", ".login"], "")
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError, RuntimeError):
+        return ""
+    return (done.stdout or "").strip() if done.returncode == 0 else ""
+
+
 def post(draft_id: str, sha256: str, ticket: str, *, folder: Path | None = None, state: Path | None = None,
-         runner=None) -> dict:
+         runner=None, login=None, register_path: Path | None = None) -> dict:
     """Open the issue of one draft, once. {"ok": True, "url"} or {"ok": False, "sure": nothing was created,
-    "error": fixed words}. Every condition of the module text is checked here."""
+    "error": fixed words}. Every condition of the module text is checked here. `login` gives the login gh posts as;
+    without it the helper asks gh itself, except where a test stands in for gh with `runner`."""
     def no(error: str, sure: bool = True) -> dict:
         return {"ok": False, "sure": sure, "error": error}
 
@@ -213,6 +230,16 @@ def post(draft_id: str, sha256: str, ticket: str, *, folder: Path | None = None,
     title, body = docsreview.payload(issue)
     if not title or not body.strip():
         return no("the issue has no title or no text")
+    try:
+        found = docsreport.final_screen(issue, register_path)
+    except docsreport.ReportError:
+        return no("the text screen cannot run")
+    if found:
+        return no("the text carries %s: nothing is posted" % ", ".join(dict.fromkeys(f.split(": ", 1)[1]
+                                                                                   for f in found)))
+    if login is not None or runner is None:
+        if (login or (lambda: gh_login(runner)))() != account():
+            return no("gh is not logged in as the account %s: nothing is posted" % account())
     if state is None and os.environ.get("STATE_DIRECTORY"):
         state = Path(os.environ["STATE_DIRECTORY"].split(":")[0]) / "tickets"
     if not _claim(ticket, state):

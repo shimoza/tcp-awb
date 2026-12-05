@@ -347,6 +347,7 @@ def edit(draft_id: str, fields: dict, *, base, actor: str = "owner", folder: Pat
             raise Refused("nothing changed")
         url = docsreport._url_of(issue)
         found = docsreport.screen({k: v.replace(url, "") if url else v for k, v in new.items()}, register_path)
+        found += docsreport.traces(*docsreport.payload(issue))
         if found:
             raise Refused(found)
         tx.text(issue)
@@ -434,10 +435,8 @@ def rewrite(draft_id: str, spec_text: str, *, note: str = "", offline: bool = Fa
 
 def payload(issue: str) -> tuple[str, str]:
     """(title, body) of the issue as GitHub stores one that came through an issue form: the blocks below the
-    title."""
-    title = docsreport.title_of(issue)
-    body = issue.lstrip("\n").split("\n", 1)[1] if "\n" in issue.lstrip("\n") else ""
-    return title, body.strip() + "\n"
+    title (docsreport.payload)."""
+    return docsreport.payload(issue)
 
 
 def start_post(draft_id: str, sha256: str, *, actor: str = "owner", folder: Path | None = None,
@@ -614,7 +613,7 @@ def addresses(head: dict, issue: str, docs: Path | None = None) -> dict:
     parts = docsreport.fields_of(issue)
     form = ""
     kind = docsclass.FORM_OF[head["category"]]
-    if kind and kind == docsclass.form_kind(head["form"]):
+    if kind and kind == docsclass.form_kind(head["form"]) and not docsreport.traces(*docsreport.payload(issue)):
         try:
             spec = docsreport.form_of(repo, docs or docsreport.mirror_docs(), kind)
             values = {f["id"]: parts.get(f["label"], "") for f in spec["fields"] if not f.get("options")}
