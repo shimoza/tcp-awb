@@ -158,21 +158,31 @@ def _write(path: Path, rows: list[dict[str, str]]) -> None:
 
 
 @contextmanager
-def _locked(path: Path):
+def _locked(path: Path, shared: bool = False):
+    """The queue lock. A writer creates it and holds it alone. A reader (shared) opens it read only and creates
+    nothing: the owner's status timer runs with the home read only, and a lock opened for writing there failed with
+    EROFS, so the console showed the queue as unreadable (2026-12-05). Without a lock file a reader reads unlocked:
+    writers replace whole files and write the archive first."""
     if "\0" in os.fspath(path) or path.name in (
             "queue-done.tsv", "QUEUE.md", ".queue.lock", "queue-checked.json", "queue-checked.json.tmp",
             "queue-verdicts.tsv"):
         raise QueueError("invalid queue storage path")
     _safe_parent(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     lock = path.with_name(".queue.lock")
-    _regular(lock)
-    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    if shared:
+        if not _regular(lock):
+            yield
+            return
+        fd = os.open(lock, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _regular(lock)
+        fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise QueueError("queue lock must be a regular file without links")
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        fcntl.flock(fd, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
         yield
     finally:
         os.close(fd)
@@ -212,7 +222,7 @@ def load(path: Path | None = None) -> list[dict[str, str]]:
     _safe_parent(path)
     if not path.parent.exists():
         return []
-    with _locked(path):
+    with _locked(path, shared=True):
         rows = _open_read(path)
         _check(rows)
         return rows

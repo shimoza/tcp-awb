@@ -692,3 +692,32 @@ def test_hardlinked_storage_is_refused_without_changing_either_name(queue, tmp_p
     assert add() == 2
     assert path.read_bytes() == outside.read_bytes() == before
     assert not capsys.readouterr().out
+
+
+def test_a_reader_on_a_read_only_home_still_reads_the_queue(queue, capsys):
+    """2026-12-05: the owner's status timer runs with the home read only (ProtectHome=read-only). The reader opened
+    the lock for writing, failed with EROFS and the console showed "The owner's timer could not read the queue"
+    over a queue of 13 open rows. A reader now takes a shared lock through a read-only handle and creates nothing.
+    Planted case: the lock file and the folder lose their write bit, as on the read-only home."""
+    from awb import workqueue
+
+    path, _ = queue
+    assert add(who="owner") == 0
+    lock = path.with_name(".queue.lock")
+    assert lock.exists()
+    lock.chmod(0o400)
+    path.parent.chmod(0o500)
+    try:
+        with pytest.raises(PermissionError):           # the old writer's open, as the timer met it
+            os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        assert [r["who"] for r in workqueue.load()] == ["owner"]
+    finally:
+        path.parent.chmod(0o700)
+        lock.chmod(0o600)
+    lock.unlink()
+    path.parent.chmod(0o500)
+    try:
+        assert [r["who"] for r in workqueue.load()] == ["owner"]   # no lock file: read, create nothing
+        assert not lock.exists()
+    finally:
+        path.parent.chmod(0o700)

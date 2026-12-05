@@ -37834,8 +37834,78 @@
    "name": "bucket layout 2026-12-05: a ranged read gives exactly the bytes asked",
    "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_ranged_read_gives_exactly_the_bytes_asked",
    "status": "passing"
+  },
+  {
+   "id": "OC-001",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: the rail lists the eleven sections in order and each has its view",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_the_rail_lists_the_eleven_sections_in_order_and_each_has_its_view",
+   "status": "passing"
+  },
+  {
+   "id": "OC-002",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: every kept module lives in its section",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_every_kept_module_lives_in_its_section",
+   "status": "passing"
+  },
+  {
+   "id": "OC-003",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: the first screen is waits on you and the hash chooses a section",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_the_first_screen_is_waits_on_you_and_the_hash_chooses_a_section",
+   "status": "passing"
+  },
+  {
+   "id": "OC-004",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: a deep link opens its section at once",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_a_deep_link_opens_its_section_at_once",
+   "status": "passing"
+  },
+  {
+   "id": "OC-005",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: the counter tiles count what waits and link to their section",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_the_counter_tiles_count_what_waits_and_link_to_their_section",
+   "status": "passing"
+  },
+  {
+   "id": "OC-006",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: the first screen lists the waiting drafts the blocking asks and the decisions per project",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_the_first_screen_lists_the_waiting_drafts_the_blocking_asks_and_the_decisions_per_project",
+   "status": "passing"
+  },
+  {
+   "id": "OC-007",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: an empty state says why on the first screen",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_an_empty_state_says_why_on_the_first_screen",
+   "status": "passing"
+  },
+  {
+   "id": "OC-008",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: the ui runs left the page and their routes stay",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_the_ui_runs_left_the_page_and_their_routes_stay",
+   "status": "passing"
+  },
+  {
+   "id": "OC-009",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: a phone gets the rail as a bar and no sideways scroll of the page",
+   "run": ".venv/bin/pytest tests/test_owner_console_rail.py::test_a_phone_gets_the_rail_as_a_bar_and_no_sideways_scroll_of_the_page",
+   "status": "passing"
+  },
+  {
+   "id": "OC-010",
+   "phase": "owner-console",
+   "name": "owner console 2026-12-05: a reader on a read only home still reads the queue",
+   "run": ".venv/bin/pytest tests/test_work_queue.py::test_a_reader_on_a_read_only_home_still_reads_the_queue",
+   "status": "passing"
   }
  ],
- "total_tests": 5405,
+ "total_tests": 5415,
  "checked": "2026-11-22"
 }

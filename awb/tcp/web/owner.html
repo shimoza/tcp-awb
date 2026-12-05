@@ -3,94 +3,255 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Owner level · AWB</title>
+<title>Owner console · AWB</title>
 <style>
-:root{--bg:#f4f6f9;--panel:#fff;--line:#d8dfe8;--text:#121a24;--muted:#5d6874;--accent:#c4006a;--ok:#1f7a4d;--warn:#9a5b00;--bad:#b33a31}
-@media (prefers-color-scheme:dark){:root{--bg:#141a21;--panel:#1d252f;--line:#334050;--text:#e8edf3;--muted:#9aa6b4;--accent:#ff4fa3;--ok:#5fcf98;--warn:#f0b357;--bad:#ff8a80}}
+/* The look of the command center (skill command-center-ui), the same tokens as the review page /docs: light, the
+   system dark and an explicit dark choice, scoped to .cc on the body. The fonts are the fallback stacks of the
+   tokens: the page loads no font (CSP). One section on screen at a time, chosen in the rail and kept in the hash
+   (the owner's yes of 2026-12-05: no endless scrolling, only the modules he still needs). */
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
-header h1{font-size:17px;margin:0}
-main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
-h2{font-size:15px;margin:0 0 10px}
-table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
-th{color:var(--muted);font-weight:600;font-size:12px}
-.scroll{overflow-x:auto}
-.muted{color:var(--muted)}
-.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.tile{border:1px solid var(--line);border-radius:8px;padding:10px}
-.tile b{display:block;font-size:12px;color:var(--muted);font-weight:600}
-label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
-input,select,textarea,button{font:inherit;color:inherit}
-input,select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
-button{padding:7px 12px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
-button.plain{background:transparent;color:var(--accent)}
-button:disabled{opacity:.5;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
-.row>*{flex:1 1 160px}
-.note{margin:8px 0 0;font-size:13px}
-@media (min-width:900px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
-/* Q-0026 and Q-0025: the state of a health tile in its top border; a stale queue row and a blocking ask marked */
-.tile.t-ok{border-top:2px solid var(--ok)}.tile.t-warn{border-top:2px solid var(--warn)}.tile.t-bad{border-top:2px solid var(--bad)}
-.tile span{overflow-wrap:anywhere}
-h3{font-size:13px;margin:14px 0 6px}
-.mark{display:inline-block;padding:0 7px;border:1px solid currentColor;border-radius:999px;font-size:12px;white-space:nowrap}
-.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px}
-/* the overview links to the review */
-.open-review{display:inline-block;margin-top:10px;padding:7px 12px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
-.open-review:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body{margin:0}
+.cc{--ground:#F5F7FA;--surface:#FFFFFF;--surface-sunk:#EDF1F6;--line:#D8DFE8;--line-soft:#E7ECF2;--ink:#121A24;--ink-soft:#4A5765;--ink-faint:#636D78;--accent:#C4006A;--accent-ink:#FFFFFF;--accent-wash:#FBE8F1;--ok:#1F7A54;--warn:#8F6300;--crit:#B33A31;--ok-wash:#E4F2EB;--warn-wash:#F7EEDA;--crit-wash:#F8E7E5;--shadow:0 1px 2px rgba(18,26,36,.06),0 8px 24px rgba(18,26,36,.05);--radius:10px;--display:"Archivo","Helvetica Neue",Arial,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){.cc:not([data-theme="light"]){color-scheme:dark;--ground:#0F1620;--surface:#18212D;--surface-sunk:#131C26;--line:#27333F;--line-soft:#1F2A36;--ink:#E7EDF4;--ink-soft:#A8B5C2;--ink-faint:#7E8A96;--accent:#FF3D96;--accent-ink:#1A0410;--accent-wash:#2A101E;--ok:#59C494;--warn:#E0AE4A;--crit:#F0756A;--ok-wash:#14291F;--warn-wash:#2A2214;--crit-wash:#2C1815;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}}
+.cc[data-theme="dark"]{color-scheme:dark;--ground:#0F1620;--surface:#18212D;--surface-sunk:#131C26;--line:#27333F;--line-soft:#1F2A36;--ink:#E7EDF4;--ink-soft:#A8B5C2;--ink-faint:#7E8A96;--accent:#FF3D96;--accent-ink:#1A0410;--accent-wash:#2A101E;--ok:#59C494;--warn:#E0AE4A;--crit:#F0756A;--ok-wash:#14291F;--warn-wash:#2A2214;--crit-wash:#2C1815;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
+.cc{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;min-height:100vh}
+.cc h1,.cc h2,.cc h3,.cc p,.cc ul{margin:0}
+.cc a{color:inherit}
+.cc [hidden]{display:none!important}
+.cc .skip{position:absolute;left:-999px;top:8px;padding:8px 12px;border-radius:8px;background:var(--surface);color:var(--ink);z-index:10}
+.cc .skip:focus{left:8px;outline:2px solid var(--accent)}
+.cc .mono{font-family:var(--mono);font-size:12.5px}
+.cc .muted{color:var(--ink-faint)}
+.cc .ok{color:var(--ok)}.cc .warn{color:var(--warn)}.cc .bad{color:var(--crit)}
+.cc :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* the shell: the rail with the sections, then the one section on screen */
+.cc .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.cc .rail{background:var(--surface);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.cc .brand{padding:0 8px}
+.cc .brand b{display:block;font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:-.01em}
+.cc .brand span{font-size:12px;color:var(--ink-faint)}
+.cc .rail h3{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;padding:0 8px 6px}
+.cc .rail .items{display:flex;flex-direction:column;gap:1px}
+.cc .rail .item{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:8px;color:var(--ink-soft);font-size:13px;text-decoration:none;white-space:nowrap}
+.cc .rail .item:hover{background:var(--surface-sunk);color:var(--ink)}
+.cc .rail .item[aria-current="page"]{background:var(--accent-wash);color:var(--ink);font-weight:500}
+.cc .rail .item .count{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+.cc .dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
+.cc .dot.ok{background:var(--ok)}.cc .dot.warn{background:var(--warn)}.cc .dot.crit{background:var(--crit)}.cc .dot.idle{background:var(--ink-faint)}
+.cc .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:0 8px;font-size:12px;color:var(--ink-faint)}
+.cc .theme{display:flex;gap:4px}
+.cc .theme button{font:inherit;font-size:11.5px;padding:3px 8px;border-radius:6px;border:1px solid transparent;background:none;color:var(--ink-faint);cursor:pointer}
+.cc .theme button:hover{color:var(--ink)}
+.cc .theme button[aria-pressed="true"]{color:var(--ink);background:var(--surface-sunk);border-color:var(--line)}
+.cc .signout button{font:inherit;font-size:12px;padding:0;border:0;background:none;color:var(--ink-faint);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.cc .content{padding:22px 28px 40px;min-width:0;max-width:1500px}
+.cc .content:focus{outline:none}
+.cc .view{display:flex;flex-direction:column;gap:20px;min-width:0}
+.cc .head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.cc h1{font-family:var(--display);font-size:24px;font-weight:600;letter-spacing:-.015em;margin:0 0 3px;text-wrap:balance}
+.cc h1:focus{outline:none}
+.cc .sub{color:var(--ink-soft);max-width:80ch}
+.cc .btn,.cc td button,.cc .panel form button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:500;padding:7px 13px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;white-space:nowrap;cursor:pointer}
+.cc .btn:hover,.cc td button:hover,.cc .panel form button:hover{border-color:var(--ink-faint)}
+.cc .btn.primary,.cc .panel form button[type="submit"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cc td button{padding:5px 10px;font-size:12.5px}
+.cc button[disabled]{opacity:.55;cursor:default}
+/* the counter tiles of the first screen: each one number, one line, a link to its section */
+.cc .tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.cc a.count-tile{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);min-width:0}
+.cc a.count-tile:hover{border-color:var(--line)}
+.cc a.count-tile.warn{border-top:3px solid var(--warn)}.cc a.count-tile.crit{border-top:3px solid var(--crit)}.cc a.count-tile.ok{border-top:3px solid var(--ok)}
+.cc .count-tile .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+.cc .count-tile .v{font-family:var(--display);font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.cc .count-tile .n{font-size:12px;color:var(--ink-soft)}
+/* the state tiles of a section (System, Budget): a label and a value, the state in the top border */
+.cc .stiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;padding:14px 16px}
+.cc .stiles .tile{border:1px solid var(--line-soft);border-radius:8px;padding:10px 12px;min-width:0;background:var(--surface)}
+.cc .stiles .tile b{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;margin-bottom:2px}
+.cc .stiles .tile span{overflow-wrap:anywhere}
+.cc .tile.t-ok{border-top:3px solid var(--ok)}.cc .tile.t-warn{border-top:3px solid var(--warn)}.cc .tile.t-bad{border-top:3px solid var(--crit)}
+/* panels and tables */
+.cc .panel{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden;min-width:0}
+.cc .panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+.cc .panel h2{font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:-.005em}
+.cc .panel h3{font-family:var(--display);font-size:13px;font-weight:600;padding:14px 16px 8px;border-top:1px solid var(--line-soft)}
+.cc .hint{font-size:12px;color:var(--ink-faint)}
+.cc .scroll{overflow-x:auto}
+.cc table{border-collapse:collapse;width:100%}
+.cc .scroll table{min-width:640px}
+.cc th,.cc td{text-align:left;padding:9px 16px;border-bottom:1px solid var(--line-soft);vertical-align:top;overflow-wrap:break-word}
+.cc th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;background:var(--surface-sunk)}
+.cc tbody tr:last-child td{border-bottom:0}
+.cc td.mono{white-space:nowrap}
+.cc .mark{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap;background:var(--surface-sunk);color:var(--ink-soft)}
+.cc .mark.ok{background:var(--ok-wash);color:var(--ok)}.cc .mark.warn{background:var(--warn-wash);color:var(--warn)}.cc .mark.bad{background:var(--crit-wash);color:var(--crit)}
+.cc .note{padding:0 16px;margin:10px 0;font-size:13px;color:var(--ink-soft)}
+.cc .note:empty{display:none}
+.cc .note.muted{color:var(--ink-faint);font-size:12.5px}
+.cc ul.note{padding-left:32px}
+.cc .note code{font-family:var(--mono);font-size:12px}
+.cc .panel>.bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line-soft);align-items:center}
+.cc .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+/* the forms of the section Projects */
+.cc .panel form{display:flex;flex-direction:column;gap:10px;padding:14px 16px}
+.cc .panel form .row{display:flex;flex-wrap:wrap;gap:10px}
+.cc .panel form .row>div{flex:1 1 180px;min-width:0}
+.cc .panel form label{display:block;font-size:12px;color:var(--ink-faint);margin:0 0 4px}
+.cc .panel form input,.cc .panel form select,.cc .panel form textarea{width:100%;font:inherit;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.cc .panel form textarea{resize:vertical}
+.cc .panel form .note{padding:0;margin:0}
+.cc .wait-list{list-style:none;padding:0;margin:0}
+.cc .wait-list li{display:flex;gap:12px;align-items:baseline;padding:10px 16px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+.cc .wait-list li:last-child{border-bottom:0}
+.cc .wait-list .what{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.cc .wait-list .rowid{font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:500;white-space:nowrap}
+.cc .empty{padding:18px 16px;color:var(--ink-faint);font-size:13px}
+.cc footer.note{border-top:1px solid var(--line-soft);padding:14px 0 0;margin:0;color:var(--ink-faint);font-size:12px}
+@media (prefers-reduced-motion:reduce){.cc *{animation:none!important;transition:none!important}}
+.cc .wait-grid{list-style:none;margin:0;padding:6px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px}
+.cc .wait-grid a{display:flex;gap:10px;align-items:baseline;padding:8px;border-radius:8px;text-decoration:none;color:var(--ink-soft)}
+.cc .wait-grid a:hover{background:var(--surface-sunk);color:var(--ink)}
+.cc .wait-grid .rowid{font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:500;white-space:nowrap}
+.cc .wait-grid b{font-family:var(--display);font-size:16px;color:var(--ink);margin-left:auto}
+@media (max-width:1400px){.cc .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1180px){.cc .pair{grid-template-columns:minmax(0,1fr)}}
+/* phone: the rail turns into a bar on top with the sections in one row that scrolls inside itself */
+@media (max-width:820px){
+.cc .shell{grid-template-columns:minmax(0,1fr)}
+.cc .rail{position:sticky;top:0;z-index:5;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 10px 8px;gap:8px}
+.cc .rail h3{display:none}
+.cc .rail .items{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:2px}
+.cc .rail .item{width:auto}
+.cc .rail-foot{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0}
+.cc .brand span{display:none}
+.cc .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cc a.count-tile{padding:10px 12px}.cc .count-tile .v{font-size:22px}
+.cc .wait-list li{padding:9px 12px;gap:4px 10px}
+.cc .wait-grid{grid-template-columns:minmax(0,1fr)}
+.cc .content{padding:16px 12px 32px}
+.cc th,.cc td{padding:8px 10px}
+}
 </style>
 </head>
-<body>
-<header><h1>AWB owner level</h1><form method="post" action="/logout" id="logout"><button class="plain" type="submit">Sign out</button></form></header>
-<main>
-<section class="wide" aria-labelledby="h-health"><h2 id="h-health">Health</h2><div class="tiles" id="health"><p class="muted">Loading.</p></div>
-<h3 id="h-now">Now</h3><div class="scroll"><table aria-labelledby="h-now"><thead><tr><th>Kind</th><th>Id</th><th>State</th><th>Start or end</th></tr></thead><tbody id="now"></tbody></table></div><p class="note" id="health-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-running"><h2 id="h-running">Running now</h2><div class="scroll"><table aria-labelledby="h-running"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>Since</th><th>ETA</th></tr></thead><tbody id="running"></tbody></table></div>
-<h3 id="h-ended">Ended, last 24 h</h3><div class="scroll"><table aria-labelledby="h-ended"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>End</th><th>Outcome</th></tr></thead><tbody id="ended"></tbody></table></div><p class="note" id="ended-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-state"><h2 id="h-state">State</h2><div class="tiles" id="state"><p class="muted">Loading.</p></div><p class="note" id="state-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-budget"><h2 id="h-budget">Budget</h2><div class="tiles" id="budget"><p class="muted">Loading.</p></div><div class="scroll"><table aria-labelledby="h-budget"><thead><tr><th>Pot</th><th>Left</th><th>Until</th><th>Note</th></tr></thead><tbody id="budget-pots"></tbody></table></div><ul id="budget-notes" class="note"></ul><p class="note muted">Read only. A rule or a share changes with awb budget rules set or awb budget share accept in your terminal.</p></section>
-<section class="wide" aria-labelledby="h-decisions"><h2 id="h-decisions">Decisions</h2><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
-<section class="wide" aria-labelledby="h-runs"><h2 id="h-runs">UI runs</h2><div class="scroll"><table><thead><tr><th>Run</th><th>State</th><th>Finished</th><th>Validation</th><th>Diff</th><th></th></tr></thead><tbody id="runs"></tbody></table></div><form id="publish" class="row"><div><label for="pub-code">Code of your authenticator app</label><input id="pub-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></div><div><button type="submit" id="pub-button" disabled>Publish the newest PASS run</button></div></form>
-<p class="note" id="runs-note" role="status"></p></section>
+<body class="cc" id="owner-view">
+<a class="skip" href="#main">Skip to the section</a>
+<div class="shell">
+<aside class="rail" aria-label="Owner console">
+<div class="brand"><b>AWB owner</b><span>Owner console</span></div>
+<nav aria-labelledby="h-rail"><h3 id="h-rail">Sections</h3><div class="items" id="rail">
+<a class="item" href="#home" data-view="home"><span class="dot" id="dot-home"></span><span>Waits on you</span><span class="count" id="n-home"></span></a>
+<a class="item" href="#decisions" data-view="decisions"><span class="dot" id="dot-decisions"></span><span>Decisions</span><span class="count" id="n-decisions"></span></a>
+<a class="item" href="#docsrep" data-view="docsrep"><span class="dot" id="dot-docsrep"></span><span>Documentation reports</span><span class="count" id="n-docsrep"></span></a>
+<a class="item" href="#work" data-view="work"><span class="dot" id="dot-work"></span><span>Open work</span><span class="count" id="n-work"></span></a>
+<a class="item" href="#names" data-view="names"><span class="dot" id="dot-names"></span><span>Name review</span><span class="count" id="n-names"></span></a>
+<a class="item" href="#projects" data-view="projects"><span class="dot" id="dot-projects"></span><span>Projects</span><span class="count" id="n-projects"></span></a>
+<a class="item" href="#system" data-view="system"><span class="dot" id="dot-system"></span><span>System</span><span class="count" id="n-system"></span></a>
+<a class="item" href="#budget" data-view="budget"><span class="dot" id="dot-budget"></span><span>Budget</span><span class="count" id="n-budget"></span></a>
+<a class="item" href="#lab" data-view="lab"><span class="dot" id="dot-lab"></span><span>Lab and grants</span><span class="count" id="n-lab"></span></a>
+<a class="item" href="#tenants" data-view="tenants"><span class="dot" id="dot-tenants"></span><span>Tenants</span><span class="count" id="n-tenants"></span></a>
+<a class="item" href="#requests" data-view="requests"><span class="dot" id="dot-requests"></span><span>Requests</span><span class="count" id="n-requests"></span></a>
+</div></nav>
+<div class="rail-foot">
+<div class="theme" role="group" aria-label="Theme" id="theme"></div>
+<form method="post" action="/logout" id="logout" class="signout"><button type="submit">Sign out</button></form>
+</div>
+</aside>
+<div class="content" id="main" role="main" tabindex="-1">
+
+<section class="view" id="v-home" aria-labelledby="t-home">
+<div class="head"><div><h1 id="t-home" tabindex="-1">Waits on you</h1><p class="sub" id="home-sub">Only what needs your word or your eye. Every tile opens its section.</p></div></div>
+<div class="tiles" id="home-tiles"><p class="muted">Loading.</p></div>
+<div class="pair">
+<section class="panel" aria-labelledby="h-home-docs"><header><h2 id="h-home-docs">Documentation drafts</h2><a class="btn primary" href="/docs">Open the review</a></header><ul class="wait-list" id="home-docs"><li class="muted">Loading.</li></ul></section>
+<section class="panel" aria-labelledby="h-home-asks"><header><h2 id="h-home-asks">Asks that block</h2><a class="hint" href="#work">All open work</a></header><ul class="wait-list" id="home-asks"><li class="muted">Loading.</li></ul></section>
+</div>
+<section class="panel" aria-labelledby="h-home-dec"><header><h2 id="h-home-dec">Decisions per project</h2><a class="hint" href="#decisions">Answer them</a></header><ul class="wait-grid" id="home-decisions"><li class="muted">Loading.</li></ul></section>
+</section>
+
+<section class="view" id="v-decisions" aria-labelledby="t-decisions" hidden>
+<div class="head"><div><h1 id="t-decisions" tabindex="-1">Decisions</h1><p class="sub">The open decisions of the projects. Take the default here or answer several at once at the desk.</p></div></div>
+<section class="panel" aria-labelledby="h-decisions"><header><h2 id="h-decisions">Open decisions</h2><span class="hint" id="decisions-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
+</section>
+
+<section class="view" id="v-docsrep" aria-labelledby="t-docsrep" hidden>
+<div class="head"><div><h1 id="t-docsrep" tabindex="-1">Documentation reports</h1><p class="sub">Drafts of issues for the official documentation, each from a fact proven live (awb docs report).</p></div><a class="btn primary open-review" href="/docs">Open the review</a></div>
+<section class="panel" aria-labelledby="h-docsrep"><header><h2 id="h-docsrep">Drafts</h2></header><div class="scroll"><table aria-labelledby="h-docsrep"><thead><tr><th>Draft</th><th>State</th><th>Repository</th><th>Title and page</th><th>Fact, checked</th><th>Drafted</th></tr></thead><tbody id="docsrep"></tbody></table></div><p class="note" id="docsrep-note" role="status"></p><p class="note muted">The review shows what each draft is, its text, its versions and its history; you edit, comment for the model, approve, drop and publish there. This list is read from the status file. Nothing is posted from here; a post needs your Publish in the review and a second confirmation.</p></section>
+</section>
+
+<section class="view" id="v-work" aria-labelledby="t-work" hidden>
+<div class="head"><div><h1 id="t-work" tabindex="-1">Open work</h1><p class="sub">The asks to development and to the desk, and the rows of the work queue.</p></div></div>
 <!-- Q-0025, read only in this step: the close button of an ask and the archive button of a queue row, each with a
-     code of the authenticator app like Publish, go into the last column of these two tables (owner host only). -->
-<section class="wide" aria-labelledby="h-asks"><h2 id="h-asks">Asks</h2><div class="scroll"><table><thead><tr><th>Kind</th><th>Project</th><th>Title</th><th>Age</th><th>Blocks</th></tr></thead><tbody id="asks"></tbody></table></div><p class="note" id="asks-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-grants"><h2 id="h-grants">Grants and kept</h2><div class="scroll"><table aria-labelledby="h-grants"><thead><tr><th>Kind</th><th>Tenant or host</th><th>Bucket</th><th>Project</th><th>Day</th><th>His word, reason or run</th></tr></thead><tbody id="grants"></tbody></table></div><p class="note" id="grants-note" role="status"></p><p class="note muted">Read only. A bucket grant and a kept bucket block the close of their project until the grant is revoked and the bucket dropped.</p>
+     code of the authenticator app, go into the last column of these two tables (owner host only). -->
+<section class="panel" aria-labelledby="h-asks"><header><h2 id="h-asks">Asks</h2></header><div class="scroll"><table><thead><tr><th>Kind</th><th>Project</th><th>Title</th><th>Age</th><th>Blocks</th></tr></thead><tbody id="asks"></tbody></table></div><p class="note" id="asks-note" role="status"></p></section>
+<section class="panel" aria-labelledby="h-queue"><header><h2 id="h-queue">Queue</h2></header><div class="scroll"><table><thead><tr><th>Id</th><th>Who</th><th>What and next step</th><th>Age</th><th>Next unchanged</th></tr></thead><tbody id="queue"></tbody></table></div><p class="note" id="queue-note" role="status"></p></section>
+</section>
+
+<section class="view" id="v-names" aria-labelledby="t-names" hidden>
+<div class="head"><div><h1 id="t-names" tabindex="-1">Name review</h1><p class="sub">What the imports took for names and what still waits for a review, per customer code.</p></div></div>
+<section class="panel" aria-labelledby="h-wipe"><header><h2 id="h-wipe">Wipe review</h2><span class="hint" id="wipe-hint"></span></header><p class="note muted">The values the wipe took for names and the learning loop could not judge alone. Everything the imports left since the last review, per project and import, newest first. Mark only the rows that are real names or must stay wiped: they are refused. OK learns every other row of this list through the calibration pack, in one run. Nothing is learned without the button.</p>
+<div class="scroll"><table aria-labelledby="h-wipe"><thead><tr><th>Name, keep wiped</th><th>Id</th><th>Project</th><th>File</th><th>Rule</th><th>Value and line</th></tr></thead><tbody id="wipe"></tbody></table></div>
+<div class="bar"><button type="button" class="btn primary" id="wipe-confirm" disabled>OK: refuse the marked rows, confirm the rest</button></div><p class="note" id="wipe-note" role="status"></p>
+<h3 id="h-wipe-results">Last decision</h3><div class="scroll"><table aria-labelledby="h-wipe-results"><thead><tr><th>Id</th><th>Result</th><th>Why</th></tr></thead><tbody id="wipe-results"></tbody></table></div></section>
+<section class="panel" aria-labelledby="h-intake"><header><h2 id="h-intake">Intake</h2></header><div class="scroll"><table><thead><tr><th>Customer</th><th>Waiting for review</th><th>Last report</th></tr></thead><tbody id="intake"></tbody></table></div><p class="note muted">Under a customer: its newest imports as the redo list numbers them. A redo takes the stamp.</p></section>
+</section>
+
+<section class="view" id="v-projects" aria-labelledby="t-projects" hidden>
+<div class="head"><div><h1 id="t-projects" tabindex="-1">Projects</h1><p class="sub">Start a project, put files into a project and see the customer codes.</p></div></div>
+<div class="pair">
+<section class="panel" aria-labelledby="h-new"><header><h2 id="h-new">New project</h2></header>
+<form id="new-project"><div class="row"><div><label for="np-kind">Kind</label><select id="np-kind" required></select></div><div><label for="np-customer">Customer</label><select id="np-customer"><option value="none">none</option></select></div></div>
+<div><label for="np-goal">Goal, without customer names</label><textarea id="np-goal" rows="3" maxlength="500" required></textarea></div>
+<div><label for="np-tags">Tags</label><select id="np-tags" multiple size="5"></select></div>
+<div><button type="submit">Create</button></div><p class="note" id="np-note" role="status"></p></form></section>
+<section class="panel" aria-labelledby="h-materials"><header><h2 id="h-materials">Materials</h2></header>
+<form id="m-upload"><div class="row"><div><label for="m-project">Project</label><select id="m-project"></select></div><div><label for="m-file">Files, up to 25 MB each</label><input id="m-file" type="file" multiple required></div></div>
+<div><button type="submit" id="m-send">Put into the project folder in/</button></div>
+<p class="note muted">The files wait in the project folder in/. The session takes it with: take the files from in</p></form>
+<h3 id="h-m-history">In the project</h3><div class="scroll"><table aria-labelledby="h-m-history"><thead><tr><th>Id</th><th>Type</th><th>State</th><th>Imported</th></tr></thead><tbody id="m-history"></tbody></table></div>
+<p class="note" id="m-note" role="status"></p></section>
+</div>
+<section class="panel" aria-labelledby="h-customers"><header><h2 id="h-customers">Customers</h2><span class="hint">New customers are registered in your own terminal.</span></header><div class="scroll"><table><thead><tr><th>Code</th><th>State</th><th>Projects</th></tr></thead><tbody id="customers"></tbody></table></div></section>
+</section>
+
+<section class="view" id="v-system" aria-labelledby="t-system" hidden>
+<div class="head"><div><h1 id="t-system" tabindex="-1">System</h1><p class="sub">The health of the host and its services, what runs now and what ended today.</p></div></div>
+<section class="panel" aria-labelledby="h-health"><header><h2 id="h-health">Health</h2><span class="hint" id="health-note" role="status"></span></header><div class="stiles" id="health"><p class="muted">Loading.</p></div>
+<h3 id="h-now">Now</h3><div class="scroll"><table aria-labelledby="h-now"><thead><tr><th>Kind</th><th>Id</th><th>State</th><th>Start or end</th></tr></thead><tbody id="now"></tbody></table></div></section>
+<section class="panel" aria-labelledby="h-running"><header><h2 id="h-running">Running now</h2></header><div class="scroll"><table aria-labelledby="h-running"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>Since</th><th>ETA</th></tr></thead><tbody id="running"></tbody></table></div>
+<h3 id="h-ended">Ended, last 24 h</h3><div class="scroll"><table aria-labelledby="h-ended"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>End</th><th>Outcome</th></tr></thead><tbody id="ended"></tbody></table></div><p class="note" id="ended-note" role="status"></p></section>
+<section class="panel" aria-labelledby="h-state"><header><h2 id="h-state">State</h2></header><div class="stiles" id="state"><p class="muted">Loading.</p></div><p class="note" id="state-note" role="status"></p></section>
+</section>
+
+<section class="view" id="v-budget" aria-labelledby="t-budget" hidden>
+<div class="head"><div><h1 id="t-budget" tabindex="-1">Budget</h1><p class="sub">Which pot pays and which model a task gets.</p></div></div>
+<section class="panel" aria-labelledby="h-budget"><header><h2 id="h-budget">Model budget</h2></header><div class="stiles" id="budget"><p class="muted">Loading.</p></div><div class="scroll"><table aria-labelledby="h-budget"><thead><tr><th>Pot</th><th>Left</th><th>Until</th><th>Note</th></tr></thead><tbody id="budget-pots"></tbody></table></div><ul id="budget-notes" class="note"></ul><p class="note muted">Read only. A rule or a share changes with awb budget rules set or awb budget share accept in your terminal.</p></section>
+</section>
+
+<section class="view" id="v-lab" aria-labelledby="t-lab" hidden>
+<div class="head"><div><h1 id="t-lab" tabindex="-1">Lab and grants</h1><p class="sub">Grants you gave, what a lab run kept, the open lab runs and what went to the lab machines.</p></div></div>
+<section class="panel" aria-labelledby="h-grants"><header><h2 id="h-grants">Grants and kept</h2></header><div class="scroll"><table aria-labelledby="h-grants"><thead><tr><th>Kind</th><th>Tenant or host</th><th>Bucket</th><th>Project</th><th>Day</th><th>His word, reason or run</th></tr></thead><tbody id="grants"></tbody></table></div><p class="note" id="grants-note" role="status"></p><p class="note muted">Read only. A bucket grant and a kept bucket block the close of their project until the grant is revoked and the bucket dropped.</p>
 <h3 id="h-labruns">Lab runs</h3><div class="scroll"><table aria-labelledby="h-labruns"><thead><tr><th>Project</th><th>Run</th><th>Tenant</th><th>Started</th><th>Last call</th><th>Calls</th><th>Live creates</th><th>Kept</th></tr></thead><tbody id="labruns"></tbody></table></div></section>
-<section class="wide" aria-labelledby="h-requests"><h2 id="h-requests">Requests</h2><div class="scroll"><table aria-labelledby="h-requests"><thead><tr><th>Date</th><th>German time</th><th>Minutes</th><th>Done inside</th><th>Kind and technology</th><th>What was done</th></tr></thead><tbody id="requests"></tbody></table></div><p class="note" id="requests-note" role="status"></p><p class="note muted">Side tasks done inside a project session, each its own item (awb ledger request, when you say "write it to the report"): a plain description, no name and no code, who asked is in your mail. They never count as work of the project they were done inside. A time is corrected in the session: awb ledger fix-request --started HH:MM --ended HH:MM.</p></section>
-<section class="wide" aria-labelledby="h-docsrep"><h2 id="h-docsrep">Documentation reports</h2><div class="scroll"><table aria-labelledby="h-docsrep"><thead><tr><th>Draft</th><th>State</th><th>Repository</th><th>Title and page</th><th>Fact, checked</th><th>Drafted</th></tr></thead><tbody id="docsrep"></tbody></table></div><p class="note" id="docsrep-note" role="status"></p><a class="open-review" href="/docs">Open the review</a><p class="note muted">Drafts of issues for the official documentation, each from a fact proven live (awb docs report). The review shows what each draft is, its text, its versions and its history; you edit, comment for the model, approve, drop and publish there. This list is read from the status file. Nothing is posted from here; a post needs your Publish in the review and a second confirmation.</p></section>
-<section class="wide" aria-labelledby="h-queue"><h2 id="h-queue">Queue</h2><div class="scroll"><table><thead><tr><th>Id</th><th>Who</th><th>What and next step</th><th>Age</th><th>Next unchanged</th></tr></thead><tbody id="queue"></tbody></table></div><p class="note" id="queue-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-sent"><h2 id="h-sent">Lab sends</h2><div class="scroll"><table aria-labelledby="h-sent"><thead><tr><th>Machine</th><th>Project</th><th>Commands</th><th>Puts</th><th>Sent</th><th>Not read</th><th>Refused</th><th>Last</th></tr></thead><tbody id="sent"></tbody></table></div>
+<section class="panel" aria-labelledby="h-sent"><header><h2 id="h-sent">Lab sends</h2></header><div class="scroll"><table aria-labelledby="h-sent"><thead><tr><th>Machine</th><th>Project</th><th>Commands</th><th>Puts</th><th>Sent</th><th>Not read</th><th>Refused</th><th>Last</th></tr></thead><tbody id="sent"></tbody></table></div>
 <h3 id="h-sent-rules">Egress rule of the lab account</h3><div class="scroll"><table aria-labelledby="h-sent-rules"><thead><tr><th>Machine</th><th>Rule</th><th>Read</th></tr></thead><tbody id="sent-rules"></tbody></table></div>
 <h3 id="h-sent-refused">Refused by the exit check</h3><div class="scroll"><table aria-labelledby="h-sent-refused"><thead><tr><th>When</th><th>Machine</th><th>Project</th><th>What</th><th>Found</th></tr></thead><tbody id="sent-refused"></tbody></table></div><p class="note" id="sent-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-wipe"><h2 id="h-wipe">Wipe review</h2><p class="note muted">The values the wipe took for names and the learning loop could not judge alone. Everything the imports left since the last review, per project and import, newest first. Mark only the rows that are real names or must stay wiped: they are refused. OK learns every other row of this list through the calibration pack, in one run. Nothing is learned without the button.</p>
-<div class="scroll"><table aria-labelledby="h-wipe"><thead><tr><th>Name, keep wiped</th><th>Id</th><th>Project</th><th>File</th><th>Rule</th><th>Value and line</th></tr></thead><tbody id="wipe"></tbody></table></div>
-<p><button type="button" id="wipe-confirm" disabled>OK: refuse the marked rows, confirm the rest</button></p><p class="note" id="wipe-note" role="status"></p>
-<h3 id="h-wipe-results">Last decision</h3><div class="scroll"><table aria-labelledby="h-wipe-results"><thead><tr><th>Id</th><th>Result</th><th>Why</th></tr></thead><tbody id="wipe-results"></tbody></table></div></section>
-<section aria-labelledby="h-intake"><h2 id="h-intake">Intake</h2><table><thead><tr><th>Customer</th><th>Waiting for review</th><th>Last report</th></tr></thead><tbody id="intake"></tbody></table><p class="note muted">Under a customer: its newest imports as the redo list numbers them. A redo takes the stamp.</p></section>
-<section aria-labelledby="h-customers"><h2 id="h-customers">Customers</h2><table><thead><tr><th>Code</th><th>State</th><th>Projects</th></tr></thead><tbody id="customers"></tbody></table><p class="note muted">New customers are registered in your own terminal.</p></section>
-<section aria-labelledby="h-new"><h2 id="h-new">New project</h2>
-<form id="new-project"><div class="row"><div><label for="np-kind">Kind</label><select id="np-kind" required></select></div><div><label for="np-customer">Customer</label><select id="np-customer"><option value="none">none</option></select></div></div>
-<label for="np-goal">Goal, without customer names</label><textarea id="np-goal" rows="2" maxlength="500" required></textarea>
-<label for="np-tags">Tags</label><select id="np-tags" multiple size="4"></select>
-<p><button type="submit">Create</button></p><p class="note" id="np-note" role="status"></p></form></section>
-<section aria-labelledby="h-materials"><h2 id="h-materials">Materials</h2>
-<form id="m-upload"><div class="row"><div><label for="m-project">Project</label><select id="m-project"></select></div><div><label for="m-file">Files, up to 25 MB each</label><input id="m-file" type="file" multiple required></div></div>
-<p><button type="submit" id="m-send">Put into the project folder in/</button></p>
-<p class="note muted">The files wait in the project folder in/. The session takes it with: take the files from in</p></form>
-<h2>In the project</h2><div class="scroll"><table><thead><tr><th>Id</th><th>Type</th><th>State</th><th>Imported</th></tr></thead><tbody id="m-history"></tbody></table></div>
-<p class="note" id="m-note" role="status"></p></section>
-<section class="wide" aria-labelledby="h-tenants"><h2 id="h-tenants">Tenants</h2><table><thead><tr><th>Tenant</th><th>IAM domain</th><th>Status</th><th>Servers</th><th>Disks</th></tr></thead><tbody id="tenants"></tbody></table><p class="note muted">An assistant asks the same without a shell: the internal read-only server <code>awb mcp serve</code> (tenants, billed cost, the estimate, the projects and the board; codes and handles only). Claude Code on the host: <code>claude mcp add awb -- awb mcp serve</code>. It is never public.</p></section>
-</main>
+</section>
+
+<section class="view" id="v-tenants" aria-labelledby="t-tenants" hidden>
+<div class="head"><div><h1 id="t-tenants" tabindex="-1">Tenants</h1><p class="sub">The tenants of the Workbench with their IAM domain, servers and disks.</p></div></div>
+<section class="panel" aria-labelledby="h-tenants"><header><h2 id="h-tenants">Tenants</h2></header><div class="scroll"><table><thead><tr><th>Tenant</th><th>IAM domain</th><th>Status</th><th>Servers</th><th>Disks</th></tr></thead><tbody id="tenants"></tbody></table></div><p class="note muted">An assistant asks the same without a shell: the internal read-only server <code>awb mcp serve</code> (tenants, billed cost, the estimate, the projects and the board; codes and handles only). Claude Code on the host: <code>claude mcp add awb -- awb mcp serve</code>. It is never public.</p></section>
+</section>
+
+<section class="view" id="v-requests" aria-labelledby="t-requests" hidden>
+<div class="head"><div><h1 id="t-requests" tabindex="-1">Requests</h1><p class="sub">Side tasks done inside a project session, for your report.</p></div></div>
+<section class="panel" aria-labelledby="h-requests"><header><h2 id="h-requests">Requests, last 30 days</h2></header><div class="scroll"><table aria-labelledby="h-requests"><thead><tr><th>Date</th><th>German time</th><th>Minutes</th><th>Done inside</th><th>Kind and technology</th><th>What was done</th></tr></thead><tbody id="requests"></tbody></table></div><p class="note" id="requests-note" role="status"></p><p class="note muted">Side tasks done inside a project session, each its own item (awb ledger request, when you say "write it to the report"): a plain description, no name and no code, who asked is in your mail. They never count as work of the project they were done inside. A time is corrected in the session: awb ledger fix-request --started HH:MM --ended HH:MM.</p></section>
+</section>
+
+</div>
+</div>
 <script>
 (function(){
 "use strict";
-var csrf="",publishable="";
+var csrf="";
 function el(id){return document.getElementById(id);}
 function cell(row,text,cls){var td=document.createElement("td");td.textContent=text==null?"-":String(text);if(cls){td.className=cls;}row.appendChild(td);return td;}
 function clear(node){while(node.firstChild){node.removeChild(node.firstChild);}}
@@ -125,9 +286,126 @@ function api(path,opts){
 function tile(parent,label,value,cls){var d=document.createElement("div");d.className="tile";var b=document.createElement("b");b.textContent=label;var s=document.createElement("span");s.textContent=value;if(cls){s.className=cls;}d.appendChild(b);d.appendChild(s);parent.appendChild(d);}
 function age(t){var ms=Date.now()-Date.parse(t||"");if(!(ms>=0)){return "-";}var m=Math.round(ms/60000);if(m<60){return m+" min";}var h=Math.floor(m/60);if(h<48){return h+" h";}return Math.floor(h/24)+" d";}
 function stateTile(parent,t){var cls=t.state==="ok"||t.state==="warn"||t.state==="bad"?t.state:"muted";tile(parent,t.label,t.value+(t.detail?" · "+t.detail:""),cls);var d=parent.children[parent.children.length-1];d.className="tile t-"+cls;}
+/* ----- one section on screen (the owner's yes of 2026-12-05): the rail chooses, the hash keeps it (#docsrep) ----- */
+var VIEWS=["home","decisions","docsrep","work","names","projects","system","budget","lab","tenants","requests"];
+var ALIAS={asks:"work",queue:"work",wipe:"names",intake:"names",customers:"projects",materials:"projects","new":"projects",health:"system",running:"system",state:"system",grants:"lab",sent:"lab",labruns:"lab"};
+var TITLE={home:"Waits on you",decisions:"Decisions",docsrep:"Documentation reports",work:"Open work",names:"Name review",projects:"Projects",system:"System",budget:"Budget",lab:"Lab and grants",tenants:"Tenants",requests:"Requests"};
+function viewOf(hash){
+  var name=String(hash||"").replace(/^#/,"");name=ALIAS[name]||name;
+  return VIEWS.indexOf(name)<0?"home":name;
+}
+function route(moved){
+  var name=viewOf(typeof location!=="undefined"?location.hash:"");
+  VIEWS.forEach(function(v){var s=el("v-"+v);if(s){s.hidden=v!==name;}});
+  var rail=el("rail");
+  Array.prototype.forEach.call(rail?rail.children:[],function(a){if(a.getAttribute){a.setAttribute("aria-current",a.getAttribute("data-view")===name?"page":"false");}});
+  document.title=TITLE[name]+" · AWB owner";
+  if(typeof window!=="undefined"&&window.scrollTo){window.scrollTo(0,0);}
+  if(moved){var h=el("t-"+name);if(h&&h.focus){h.focus();}}
+  return name;
+}
+/* ----- the theme: System, Light, Dark ----- */
+function setTheme(choice){
+  var v=el("owner-view");if(choice==="light"||choice==="dark"){v.setAttribute("data-theme",choice);}else{v.removeAttribute("data-theme");}
+  Array.prototype.forEach.call(el("theme").children,function(b){b.setAttribute("aria-pressed",b.value===(choice||"system")?"true":"false");});
+}
+function themeInit(){
+  /* the choice holds for this visit only: the owner page keeps nothing in a store of the browser (the wipe rule) */
+  var box=el("theme"),now="system";
+  [["system","System"],["light","Light"],["dark","Dark"]].forEach(function(t){var b=document.createElement("button");b.type="button";b.value=t[0];b.textContent=t[1];b.addEventListener("click",function(){setTheme(t[0]);});box.appendChild(b);});
+  setTheme(now);
+}
+/* ----- the counters of the rail and the first screen, from the answers the sections already fetch ----- */
+var SEEN={state:null,items:null,health:null,tenants:null,projects:null};
+var DOC_WAITS={draft:"waits for your yes",approved:"approved, not posted",publishing:"post outcome not known"};
+function railCount(name,n,dot){
+  var c=el("n-"+name),d=el("dot-"+name);
+  if(c){c.textContent=n==null?"":String(n);}
+  if(d){d.className="dot "+(dot||"");}
+}
+function countTile(box,view,label,value,line,cls){
+  var a=document.createElement("a");a.className="count-tile "+(cls||"");a.href="#"+view;
+  var k=document.createElement("span");k.className="k";k.textContent=label;
+  var v=document.createElement("span");v.className="v";v.textContent=value;
+  var n=document.createElement("span");n.className="n";n.textContent=line;
+  a.appendChild(k);a.appendChild(v);a.appendChild(n);box.appendChild(a);return a;
+}
+function waitRow(list,id,text,link,linkText){
+  var li=document.createElement("li");
+  if(id){var i=document.createElement("span");i.className="rowid";i.textContent=id;li.appendChild(i);}
+  var w=document.createElement("span");w.className="what";w.textContent=text;li.appendChild(w);
+  if(link){var a=document.createElement("a");a.className="hint";a.href=link;a.textContent=linkText;li.appendChild(a);}
+  list.appendChild(li);return li;
+}
+function waitEmpty(list,text){clear(list);var li=document.createElement("li");li.className="muted";li.textContent=text;list.appendChild(li);}
+function paintHome(){
+  try{
+    var s=SEEN.state,d=SEEN.items,h=SEEN.health;
+    var items=d?d.items:[],withDefault=items.filter(function(i){return i.has_default;}).length;
+    var docs=s?((s.docs_reports||{}).rows||[]):[],docsWait=docs.filter(function(x){return DOC_WAITS[x.state];});
+    var asks=s?(s.dev_asks||[]).map(function(a){return {kind:"dev",a:a};}).concat((s.desk_asks||[]).map(function(a){return {kind:"desk",a:a};})):[];
+    var blocking=asks.filter(function(x){return x.a.blocks;});
+    var q=s?(s.queue||{readable:true,rows:[]}):{readable:true,rows:[]},qStale=(q.rows||[]).filter(function(r){return r.stale;}).length;
+    var wl=s?(s.wipe_learn||{}):{},wipeWait=wl.waiting||0;
+    var b=s?(s.budget||{}):{},bWarn=(b.warnings||[]).length,bAsk=(b.proposals||[]).length;
+    var tiles=h?h.health:[],bad=tiles.filter(function(t){return t.state==="bad";}).length,warn=tiles.filter(function(t){return t.state==="warn";}).length;
+    if(s&&s.stale){bad+=1;}
+    var runs=s?(s.lab_runs||[]):[],live=runs.filter(function(r){return r.live_creates;}).length;
+    var g=s?(s.grants||{bucket:[],egress:[]}):{bucket:[],egress:[]},grantCount=(g.bucket||[]).length+(g.egress||[]).length+(s?(s.kept||[]).length:0);
+    var req=s?((s.requests||{}).rows||[]):[];
+    /* the rail */
+    if(d){railCount("decisions",items.length,items.length?"warn":"ok");}
+    if(s){
+      railCount("docsrep",docsWait.length,docsWait.length?"warn":"ok");
+      railCount("work",asks.length+(q.rows||[]).length,blocking.length?"crit":!q.readable||qStale?"warn":"ok");
+      railCount("names",wipeWait,wipeWait?"warn":"ok");
+      railCount("budget",bWarn+bAsk||"",!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
+      railCount("lab",runs.length+grantCount,live?"warn":"idle");
+      railCount("requests",req.length,"idle");
+    }
+    if(h||s){railCount("system",bad+warn||"",bad?"crit":warn?"warn":"ok");}
+    if(SEEN.tenants){railCount("tenants",SEEN.tenants.length,"idle");}
+    if(SEEN.projects){railCount("projects",SEEN.projects.length,"idle");}
+    var waiting=(d?items.length:0)+docsWait.length+blocking.length+bAsk;
+    railCount("home",waiting,waiting?"warn":"ok");
+    /* the counter tiles */
+    var box=el("home-tiles");clear(box);
+    countTile(box,"decisions","Decisions",d?String(items.length):"-",d?(items.length?withDefault+" with a default":"none open"):"not read yet",d&&items.length?"warn":"ok");
+    countTile(box,"docsrep","Documentation drafts",s?String(docsWait.length):"-",s?(docs.length?docsWait.length+" of "+docs.length+" wait for you":"no draft"):"not read yet",docsWait.length?"warn":"ok");
+    countTile(box,"work","Asks that block",s?String(blocking.length):"-",s?asks.length+" open asks, "+(q.readable?(q.rows||[]).length+" queue rows":"queue not readable"):"not read yet",blocking.length?"crit":!q.readable?"warn":"ok");
+    countTile(box,"names","Name review",s?String(wipeWait):"-",s?(wl.learned||0)+" learned, "+(wl.refused||0)+" refused":"not read yet",wipeWait?"warn":"ok");
+    countTile(box,"budget","Budget",s?String(bWarn+bAsk):"-",!s?"not read yet":!b.readable?"not known":bWarn+" warnings, "+bAsk+" wait on you",!s||!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
+    countTile(box,"system","System",h||s?String(bad+warn):"-",h||s?(bad||warn?bad+" red, "+warn+" amber":"all green"):"not read yet",bad?"crit":warn?"warn":"ok");
+    if(s){el("home-sub").textContent="Only what needs your word or your eye. Every tile opens its section. As of "+when(s.written)+(s.stale?", older than five minutes":"")+".";}
+    /* the drafts, the asks that block and the decisions per project */
+    if(s){
+      var list=el("home-docs");clear(list);
+      if(!docsWait.length){waitEmpty(list,docs.length?"No draft waits for you.":"No draft.");}
+      docsWait.forEach(function(x){waitRow(list,x.id,x.title+" · "+DOC_WAITS[x.state],"/docs#"+x.id,"Open");});
+      list=el("home-asks");clear(list);
+      if(!blocking.length){waitEmpty(list,asks.length?"No ask blocks a project. "+asks.length+" open asks in Open work.":"No open ask.");}
+      blocking.forEach(function(x){waitRow(list,x.a.code,(x.a.title!=null?x.a.title:"withheld by the name check ("+x.a.withheld+")")+" · "+x.kind+", "+age(x.a.created));});
+    }
+    if(d){
+      var per={},order=[];list=el("home-decisions");clear(list);
+      items.forEach(function(i){if(!per[i.code]){per[i.code]={n:0,def:0};order.push(i.code);}per[i.code].n+=1;if(i.has_default){per[i.code].def+=1;}});
+      if(!order.length){waitEmpty(list,"No open decision.");}
+      order.sort(function(x,y){return per[y].n-per[x].n||(x<y?-1:1);});
+      order.forEach(function(c){
+        var li=document.createElement("li"),a=document.createElement("a");a.href="#decisions";
+        var i=document.createElement("span");i.className="rowid";i.textContent=c;
+        var t=document.createElement("span");t.textContent=per[c].def+" with a default";
+        var n=document.createElement("b");n.textContent=String(per[c].n);
+        a.appendChild(i);a.appendChild(t);a.appendChild(n);li.appendChild(a);list.appendChild(li);
+      });
+      el("decisions-hint").textContent=items.length+" open, "+withDefault+" with a default";
+    }
+  }catch(e){var t=el("home-tiles");if(t){t.textContent="The counters are not available: "+e.message;}}
+}
 function loadHealth(){
   // Q-0026: the same GET /api/health as the main page, from the console data service
   return api("/api/health").then(function(d){
+    SEEN.health=d;paintHome();
     var box=el("health");clear(box);
     d.health.forEach(function(t){stateTile(box,t);});
     var body=el("now");clear(body);
@@ -323,7 +601,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var box=el("state");clear(box);
+    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");
@@ -359,17 +637,8 @@ function loadState(){
     if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Unlock it in your terminal.");}
     if(s.stale){note.push("The status is older than five minutes ("+when(s.written)+").");}
     el("state-note").textContent=note.join(" ");
+    paintHome();
   }).catch(function(e){el("state-note").textContent=e.message;});
-}
-function loadRuns(){
-  return api("/api/owner/ui-runs").then(function(d){
-    var body=el("runs");clear(body);publishable="";
-    d.runs.forEach(function(r){if(r.publishable){publishable=r.id;}});
-    el("pub-button").disabled=!publishable;
-    el("pub-button").textContent=publishable?"Publish "+publishable:"No run to publish";
-    if(!d.runs.length){empty(body,6,"No runs.");return;}
-    d.runs.forEach(function(r){var tr=document.createElement("tr");cell(tr,r.id);cell(tr,r.state);cell(tr,when(r.finished));cell(tr,r.validation,r.validation==="PASS"?"ok":r.validation?"bad":"");cell(tr,bytes(r.diff_bytes));cell(tr,r.publishable?"newest PASS":"",r.publishable?"ok":"");body.appendChild(tr);});
-  }).catch(function(e){el("runs-note").textContent=e.message;});
 }
 function loadIntake(){
   return api("/api/owner/intake").then(function(d){
@@ -388,6 +657,7 @@ function loadIntake(){
 }
 function loadDecisions(){
   return api("/api/owner/items").then(function(d){
+    SEEN.items=d;paintHome();
     var body=el("decisions");clear(body);
     el("decisions-note").textContent=d.stale?"The decisions are older than five minutes ("+when(d.written)+"). Reload for the latest status.":"";
     if(!d.items.length){empty(body,3,"No decisions.");return;}
@@ -430,7 +700,8 @@ function loadOptions(){
 function loadProjects(){
   return api("/api/projects").then(function(d){
     var sel=el("m-project");clear(sel);
-    d.projects.filter(function(p){return p.state==="active"||p.state==="parked";}).forEach(function(p){var o=document.createElement("option");o.value=p.code;o.textContent=p.code;sel.appendChild(o);});
+    SEEN.projects=d.projects.filter(function(p){return p.state==="active"||p.state==="parked";});paintHome();
+    SEEN.projects.forEach(function(p){var o=document.createElement("option");o.value=p.code;o.textContent=p.code;sel.appendChild(o);});
     if(sel.value){loadHistory();}
   }).catch(function(e){el("m-note").textContent=e.message;});
 }
@@ -479,20 +750,11 @@ function createProject(ev){
 }
 function loadTenants(){
   return api("/api/owner/tenants").then(function(d){
+    SEEN.tenants=d.tenants;paintHome();
     var body=el("tenants");clear(body);
     if(!d.tenants.length){empty(body,5,"No tenants.");return;}
     d.tenants.forEach(function(t){var tr=document.createElement("tr");cell(tr,t.old_alias?t.name+" (was "+t.old_alias+")":t.name||t.alias);cell(tr,t.domain_name);cell(tr,t.project_grants===false?t.status+", out of the project grants":t.status);cell(tr,t.counts?t.counts.ecs:null);cell(tr,t.counts?t.counts.evs:null);body.appendChild(tr);});
   }).catch(function(){empty(el("tenants"),5,"Not available.");});
-}
-function publishRun(ev){
-  ev.preventDefault();
-  if(!publishable){return;}
-  var code=el("pub-code").value.trim();
-  el("pub-button").disabled=true;el("runs-note").textContent="Publishing "+publishable+".";
-  api("/api/owner/publish",{method:"POST",body:{run_id:publishable,code:code}}).then(function(d){
-    el("runs-note").textContent="Published "+publishable+(d.backup?"; the page before is kept as "+d.backup+".":".");
-    el("pub-code").value="";loadState();loadRuns();
-  }).catch(function(e){el("runs-note").textContent=e.message;el("pub-button").disabled=false;});
 }
 /* the review queue of the wipe learning loop (awb/tcp/web/wipe_review.py): the rows carry codes; the value of a
    row is fetched for it alone when the list is shown and lives in the page only, never in a variable of the script
@@ -543,12 +805,14 @@ function confirmWipe(){
   .catch(function(e){el("wipe-note").textContent=e.message;el("wipe-confirm").disabled=false;});
 }
 el("wipe-confirm").addEventListener("click",confirmWipe);
-el("publish").addEventListener("submit",publishRun);
 el("new-project").addEventListener("submit",createProject);
 el("m-upload").addEventListener("submit",uploadFiles);
 el("m-project").addEventListener("change",loadHistory);
-loadState().then(function(){loadHealth();loadDecisions();loadRuns();loadWipe();loadIntake();loadCustomers();loadOptions();loadProjects();loadTenants();});
-setInterval(function(){loadState();loadHealth();loadRuns();},60000);
+try{themeInit();}catch(e){}
+route(false);
+if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",function(){route(true);});}
+loadState().then(function(){loadHealth();loadDecisions();loadWipe();loadIntake();loadCustomers();loadOptions();loadProjects();loadTenants();});
+setInterval(function(){loadState();loadHealth();},60000);
 })();
 </script>
 </body>
