@@ -23,7 +23,7 @@ nothing else, holds no key, reaches no vault and runs no command.
                               (import_failed: project, stamp, file, state; awb/importfail.py); the request
                               items of the ledger of the last 30 days (requests: readable, since, rows of date,
                               start, end, inside, kind, tags, minutes, done; awb ledger request);
-                              the drafts of Bug Report issues for the documentation (docs_reports: readable,
+                              the drafts of issues for the documentation (docs_reports: readable,
                               folder, rows of id, state, repo, kb, checked, title, url, drafted, file; awb docs
                               report)
     GET /api/owner/ui-runs    the newest runs of the UI queue, the one Publish would take marked

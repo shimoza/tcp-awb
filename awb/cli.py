@@ -1061,8 +1061,9 @@ DELEGATED = {
     "pdf": ("pdf", "a PDF of a Markdown or HTML deliverable, next to it: standard fonts, selectable text; --unicode embeds a font for Cyrillic"),
     "docx": ("docx", "a Word file (.docx) of a Markdown or HTML deliverable for partners who edit with tracked changes: the structure of the PDF"),
     "xchg": ("tcp.xchg", "put a result of this project into the owner's from-session folder"),
-    "docs": ("tcp.docsreport", "proven errors of the TCP documentation as drafts of Bug Report issues, nothing posted: "
-                               "report find, draft KB-XXXX --spec FILE, list, show, approve, drop"),
+    "docs": ("tcp.docsreport", "proven errors of the TCP documentation as drafts of issues, reviewed in the owner console: "
+                               "report find, draft, list, show, set, approve, drop, rework, rewrite, restore, history, "
+                               "record, migrate"),
     "doc": ("tcp.doc", "public documentation of an allowed host as text, fetched on the owner's side: fetch, hosts"),
     "start": ("start", "a piece of work in one command: register, spawn, grant, import, the open line (owner side)"),
     "fetch": ("tcp.fetch", "what a project put for you, in one folder with the names back (owner side)"),

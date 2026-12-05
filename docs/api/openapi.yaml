@@ -4140,7 +4140,7 @@ paths:
       tags:
         - owner
       summary: The vault, the key service, the release and the page, with the csrf of the owner session.
-      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of Bug Report issues for the documentation (awb docs report); the owner says yes per draft in a session or a terminal, nothing is posted from here."
+      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs (the docs-reports routes), nothing is posted from here."
       responses:
         "200":
           description: From the status file of the owner's timer.
@@ -5137,6 +5137,779 @@ paths:
                 the-response-was-too-large:
                   value: |
                     The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/docs-reports:
+    get:
+      operationId: listDocsReview
+      tags:
+        - owner
+      summary: The drafts of issues for the TCP documentation, each with what it is and its state.
+      description: "Owner host only: an account of the owner level; on the main host every /api/owner/ route answers 404. The gateway routes to the materials service (/run/awb-materials.sock, the owner user), which keeps every version and every action of a draft (awb/tcp/docsreview.py). Every draft states its category (documentation bug, software bug, feature gap, outdated page, unclear), the type and the section of its document and the flag out-of-date-apis before its text."
+      responses:
+        "200":
+          description: "Read from the store of the drafts for this answer: codes, public page paths and the titles of the issues."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DocsReview"
+              examples:
+                sample:
+                  value:
+                    readable: true
+                    counts:
+                      draft: 1
+                      rework: 0
+                      approved: 0
+                      publishing: 0
+                      published: 0
+                      dropped: 0
+                    rows:
+                      - id: DR-0002
+                        state: draft
+                        category: documentation bug
+                        doc_type: API reference
+                        section: APIs / Domain names
+                        flags: []
+                        repo: opentelekomcloud-docs/web-application-firewall
+                        kb: KB-AB12
+                        checked: "2026-12-04"
+                        title: "[BUG]: The page lists a value the API refuses"
+                        drafted: "2026-12-04"
+                        version: 1
+                        issue: ""
+                        waits: owner
+                    github:
+                      helper: true
+                      post: true
+                      account: shimoza
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/docs-reports/item:
+    get:
+      operationId: getDocsReviewItem
+      tags:
+        - owner
+      summary: "One draft in full: its text, its versions, its history and what may be done with it."
+      description: "Owner host only: an account of the owner level; on the main host every /api/owner/ route answers 404. The gateway routes to the materials service (/run/awb-materials.sock, the owner user), which keeps every version and every action of a draft (awb/tcp/docsreview.py). With from and to the answer carries diff, the lines of one version against another."
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The draft, DR-NNNN.
+          schema:
+            type: string
+            pattern: "^DR-[0-9]{4}$"
+        - name: from
+          in: query
+          required: false
+          description: A version number.
+          schema:
+            type: integer
+            minimum: 1
+        - name: to
+          in: query
+          required: false
+          description: A version number.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The draft as it stands. The first read of a draft written before the review existed starts its history.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DocsReviewItem"
+              examples:
+                sample:
+                  value:
+                    id: DR-0002
+                    state: draft
+                    waits: owner
+                    category: documentation bug
+                    doc_type: API reference
+                    section: APIs / Domain names
+                    flags: []
+                    repo: opentelekomcloud-docs/web-application-firewall
+                    kb: KB-AB12
+                    checked: "2026-12-04"
+                    title: "[BUG]: The page lists a value the API refuses"
+                    drafted: "2026-12-04"
+                    version: 1
+                    issue: ""
+                    can:
+                      - edit
+                      - category
+                      - comment
+                      - approve
+                      - drop
+                    blocked: ""
+                    category_why: The API refuses a value the page lists.
+                    categories:
+                      - documentation bug
+                      - software bug
+                      - feature gap
+                      - outdated page
+                      - unclear
+                    form: bug-report.yml
+                    form_name: Bug Report
+                    grade: live
+                    evidence: live call
+                    page: web-application-firewall/api-ref/source/apis/domain_names/creating_a_domain_name.rst
+                    page_url: "https://docs.otc.t-systems.com/web-application-firewall/api-ref/apis/domain_names/creating_a_domain_name.html"
+                    mirror_commit: "0123456789abcdef0123456789abcdef01234567"
+                    page_read: mirror of 2026-12-04 and GitHub on 2026-12-04
+                    drafter: dev
+                    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    approved: ""
+                    posted: ""
+                    dropped: ""
+                    why: ""
+                    dup_terms:
+                      - cipher
+                    fields:
+                      - label: Impact
+                        text: A caller sends a value the page lists and gets an error.
+                        locked: false
+                    comment: ""
+                    versions:
+                      - "n": 1
+                        at: "2026-12-04T16:20:00Z"
+                        actor: drafter
+                        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    events:
+                      - "n": 1
+                        at: "2026-12-04T16:20:00Z"
+                        actor: drafter
+                        action: drafted
+                        version: 1
+                        state: draft
+                        note: on 2026-12-04 by dev
+                    checks: null
+                    addresses:
+                      form: "https://github.com/opentelekomcloud-docs/web-application-firewall/issues/new?template=bug-report.yml&title=%5BBUG%5D%3A%20The%20page"
+                      search: "https://github.com/opentelekomcloud-docs/web-application-firewall/issues?q=is%3Aissue%20cipher"
+        "400":
+          description: The id is not DR-NNNN or the query carries another field.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "404":
+          description: No draft has this id, or it has no such version.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                no-draft-dr-0009:
+                  value:
+                    error: no draft DR-0009
+                no-such-version:
+                  value:
+                    error: No such version.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The drafts cannot be read or their history does not chain.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-drafts-cannot-be-read:
+                  value:
+                    error: The drafts cannot be read or written right now.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/docs-reports/act:
+    post:
+      operationId: actOnDocsReview
+      tags:
+        - owner
+      summary: One action of the owner on one draft.
+      description: "edit saves the title and every field as a new version after the screen read the new text (a text it stops is not saved); an approved draft is a draft again. category sets what the draft is; one that needs the other issue form sends it to rework. comment is the owner's word for the model: the draft goes to rework and its drafter rewrites it (awb docs report rework, rewrite). approve binds the yes to the hash of the text and refuses the category unclear. drop needs a reason, restore undoes it. check reads the page again and searches the repository for an issue that says the same. prepare is the first step of a post. record takes the address of the issue the owner opened himself; find and release are for a post whose outcome is not known. Uses the owner session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/DocsReviewAction"
+            examples:
+              approve:
+                value:
+                  id: DR-0002
+                  action: approve
+                  base:
+                    version: 1
+                    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              comment:
+                value:
+                  id: DR-0002
+                  action: comment
+                  comment: Name the region of the test.
+      responses:
+        "200":
+          description: "The draft after the action; prepare adds the text as it would be posted and the word of the second confirmation, find the issues it found."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DocsReviewItem"
+              examples:
+                approved:
+                  value:
+                    id: DR-0002
+                    state: approved
+                    waits: owner
+                    category: documentation bug
+                    doc_type: API reference
+                    section: APIs / Domain names
+                    flags: []
+                    repo: opentelekomcloud-docs/web-application-firewall
+                    kb: KB-AB12
+                    checked: "2026-12-04"
+                    title: "[BUG]: The page lists a value the API refuses"
+                    drafted: "2026-12-04"
+                    version: 1
+                    issue: ""
+                    can:
+                      - edit
+                      - category
+                      - comment
+                      - drop
+                      - publish
+                      - record
+                    blocked: ""
+                    category_why: The API refuses a value the page lists.
+                    categories:
+                      - documentation bug
+                      - software bug
+                      - feature gap
+                      - outdated page
+                      - unclear
+                    form: bug-report.yml
+                    form_name: Bug Report
+                    grade: live
+                    evidence: live call
+                    page: web-application-firewall/api-ref/source/apis/domain_names/creating_a_domain_name.rst
+                    page_url: "https://docs.otc.t-systems.com/web-application-firewall/api-ref/apis/domain_names/creating_a_domain_name.html"
+                    mirror_commit: "0123456789abcdef0123456789abcdef01234567"
+                    page_read: mirror of 2026-12-04 and GitHub on 2026-12-04
+                    drafter: dev
+                    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    approved: "2026-12-05"
+                    posted: ""
+                    dropped: ""
+                    why: ""
+                    dup_terms:
+                      - cipher
+                    fields:
+                      - label: Impact
+                        text: A caller sends a value the page lists and gets an error.
+                        locked: false
+                    comment: ""
+                    versions:
+                      - "n": 1
+                        at: "2026-12-04T16:20:00Z"
+                        actor: drafter
+                        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    events:
+                      - "n": 1
+                        at: "2026-12-04T16:20:00Z"
+                        actor: drafter
+                        action: drafted
+                        version: 1
+                        state: draft
+                        note: on 2026-12-04 by dev
+                    checks: null
+                    addresses:
+                      form: "https://github.com/opentelekomcloud-docs/web-application-firewall/issues/new?template=bug-report.yml&title=%5BBUG%5D%3A%20The%20page"
+                      search: "https://github.com/opentelekomcloud-docs/web-application-firewall/issues?q=is%3Aissue%20cipher"
+        "400":
+          description: Not an action of the list, no draft id or a field of the wrong type. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "404":
+          description: No draft has this id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                no-draft-dr-0009:
+                  value:
+                    error: no draft DR-0009
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: "The draft changed since the owner read it; nothing was written."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                dr-0002-changed-since-you:
+                  value:
+                    error: "DR-0002 changed since you read it (it is version 3 now): read it again"
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "422":
+          description: "The action was refused; the message names fields and kinds, never a value."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                impact-name:
+                  value:
+                    error: "Impact: name"
+                category-unclear-decide-what-it:
+                  value:
+                    error: "category: unclear, decide what it is first (awb docs report set DR-0002 --category ...)"
+                dr-0002-is-published:
+                  value:
+                    error: DR-0002 is published
+        "502":
+          description: "check or find: GitHub could not be read. The backend did not answer, or its answer was too large."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                github-could-not-be-read:
+                  value:
+                    error: GitHub could not be read. Try again in a minute.
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The store cannot be written, the name check cannot run or the GitHub helper does not run on this host.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-github-helper-does-not:
+                  value:
+                    error: The GitHub helper does not run on this host. Use the search link instead.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/docs-reports/publish:
+    post:
+      operationId: publishDocsReview
+      tags:
+        - owner
+      summary: "The second confirmation of a post: open the issue on GitHub."
+      description: "A post takes two requests: the action prepare lays the title and the body before the owner and gives a word, this request carries it back. The service then runs the screen once more, writes the line publish started and asks the GitHub helper (awb/tcp/docsgithub.py), which checks that line and the hash again and opens the issue with gh as the account of the host. Nothing here posts a draft a second time: after an unknown outcome the issue is looked for first. No test and no session reaches this step: the helper posts only under its own unit."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/DocsReviewPublish"
+            examples:
+              publish:
+                value:
+                  id: DR-0002
+                  sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  confirm: "0123456789abcdef"
+      responses:
+        "200":
+          description: "The draft after the post. published with the address of the issue, approved again when GitHub refused it, publishing when the outcome is not known; note says which."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DocsReviewItem"
+              examples:
+                published:
+                  value:
+                    id: DR-0002
+                    state: published
+                    waits: ""
+                    category: documentation bug
+                    doc_type: API reference
+                    section: APIs / Domain names
+                    flags: []
+                    repo: opentelekomcloud-docs/web-application-firewall
+                    kb: KB-AB12
+                    checked: "2026-12-04"
+                    title: "[BUG]: The page lists a value the API refuses"
+                    drafted: "2026-12-04"
+                    version: 1
+                    issue: "https://github.com/opentelekomcloud-docs/web-application-firewall/issues/41"
+                    can: []
+                    blocked: ""
+                    category_why: The API refuses a value the page lists.
+                    categories:
+                      - documentation bug
+                      - software bug
+                      - feature gap
+                      - outdated page
+                      - unclear
+                    form: bug-report.yml
+                    form_name: Bug Report
+                    grade: live
+                    evidence: live call
+                    page: web-application-firewall/api-ref/source/apis/domain_names/creating_a_domain_name.rst
+                    page_url: "https://docs.otc.t-systems.com/web-application-firewall/api-ref/apis/domain_names/creating_a_domain_name.html"
+                    mirror_commit: "0123456789abcdef0123456789abcdef01234567"
+                    page_read: mirror of 2026-12-04 and GitHub on 2026-12-04
+                    drafter: dev
+                    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    approved: ""
+                    posted: "2026-12-05"
+                    dropped: ""
+                    why: ""
+                    dup_terms:
+                      - cipher
+                    fields:
+                      - label: Impact
+                        text: A caller sends a value the page lists and gets an error.
+                        locked: false
+                    comment: ""
+                    versions:
+                      - "n": 1
+                        at: "2026-12-04T16:20:00Z"
+                        actor: drafter
+                        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    events:
+                      - "n": 1
+                        at: "2026-12-04T16:20:00Z"
+                        actor: drafter
+                        action: drafted
+                        version: 1
+                        state: draft
+                        note: on 2026-12-04 by dev
+                    checks: null
+                    addresses:
+                      form: "https://github.com/opentelekomcloud-docs/web-application-firewall/issues/new?template=bug-report.yml&title=%5BBUG%5D%3A%20The%20page"
+                      search: "https://github.com/opentelekomcloud-docs/web-application-firewall/issues?q=is%3Aissue%20cipher"
+                    note: ""
+        "400":
+          description: No draft id or no hash. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: "The word of prepare is missing, used, older than ten minutes or for another text; or the text is not the approved one."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-confirmation-is-missing-used:
+                  value:
+                    error: The confirmation is missing, used or older than ten minutes. Open Publish again and read the text.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "422":
+          description: The draft is not approved or the screen stops its text now.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                dr-0002-is-draft:
+                  value:
+                    error: DR-0002 is draft
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The host has no GitHub helper or it may not post; nothing changed."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                posting-is-switched-off-on:
+                  value:
+                    error: Posting is switched off on the GitHub helper of this host.
       x-awb-state: repository
       security:
         - owner: []
@@ -8130,7 +8903,7 @@ components:
         - rows
     OwnerDocsReports:
       type: object
-      description: "The drafts of Bug Report issues for the official documentation (awb docs report): each from a fact proven live, read by the owner before anything is posted. Nothing is posted from the console; empty for a status file without them."
+      description: "The drafts of issues for the official documentation (awb docs report): each from a fact proven live, read by the owner before anything is posted. From the status file, so up to a minute old; the review section reads /api/owner/docs-reports. Empty for a status file without them."
       properties:
         readable:
           type: boolean
@@ -8151,10 +8924,13 @@ components:
                 description: The id of the draft (DR-NNNN).
               state:
                 type: string
-                description: "draft until the owner said yes (awb docs report approve), then approved; an approved text that was edited later is a draft again."
+                description: "draft until the owner said yes (awb docs report approve), then approved; an approved text that was edited later is a draft again. rework: the owner sent it back with a comment. publishing: his Publish was taken. published: the issue exists."
                 enum:
                   - draft
+                  - rework
                   - approved
+                  - publishing
+                  - published
               repo:
                 type: string
                 description: The repository of opentelekomcloud-docs the issue belongs to.
@@ -9214,6 +9990,660 @@ components:
         - started
         - refuse
         - accept
+    DocsReviewGithub:
+      type: object
+      description: What the host can do on GitHub. Without the helper the owner opens the filled form of the repository in his browser and records the address of his issue.
+      properties:
+        helper:
+          type: boolean
+          description: true when the GitHub helper of the host answers (awb/tcp/docsgithub.py).
+        post:
+          type: boolean
+          description: "true when that helper may post; false on a host where it only reads."
+        account:
+          type: string
+          description: "The GitHub account the helper posts as; empty without the helper."
+      required:
+        - helper
+        - post
+        - account
+    DocsReviewRow:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the draft.
+          pattern: "^DR-[0-9]{4}$"
+        state:
+          type: string
+          description: draft (waits for the owner), rework (waits for its drafter), approved, publishing (a post was started and did not come back with an issue), published or dropped.
+          enum:
+            - draft
+            - rework
+            - approved
+            - publishing
+            - published
+            - dropped
+        category:
+          type: string
+          description: What the draft is.
+          enum:
+            - documentation bug
+            - software bug
+            - feature gap
+            - outdated page
+            - unclear
+        doc_type:
+          type: string
+          description: "The type of the document, from the path of the page: User guide, API reference."
+        section:
+          type: string
+          description: The section of the document, from the folders of the page.
+        flags:
+          type: array
+          description: "out-of-date-apis: the page lies under Out-of-date APIs and the owner decides whether it is worth an issue."
+          items:
+            type: string
+            enum:
+              - out-of-date-apis
+              - faq
+        repo:
+          type: string
+          description: The repository of opentelekomcloud-docs the issue belongs to.
+        kb:
+          type: string
+          description: The knowledge base fact that records the live proof.
+        checked:
+          type: string
+          description: The day of that live check.
+          format: date
+        title:
+          type: string
+          description: The title of the issue.
+        drafted:
+          type: string
+          description: The day the draft was written.
+          format: date
+        version:
+          type: integer
+          description: The number of the text that stands.
+          minimum: 1
+        issue:
+          type: string
+          description: The address of the issue once it is published, else empty.
+        waits:
+          type: string
+          description: "Who has to act: owner, drafter or nobody (empty)."
+          enum:
+            - owner
+            - drafter
+            - ""
+      required:
+        - id
+        - state
+        - category
+        - doc_type
+        - section
+        - flags
+        - repo
+        - kb
+        - checked
+        - title
+        - drafted
+        - version
+        - issue
+        - waits
+    DocsReview:
+      type: object
+      properties:
+        readable:
+          type: boolean
+          description: "false when the drafts could not be read; rows is empty then."
+        counts:
+          type: object
+          description: The drafts per state.
+          properties:
+            draft:
+              type: integer
+              minimum: 0
+            rework:
+              type: integer
+              minimum: 0
+            approved:
+              type: integer
+              minimum: 0
+            publishing:
+              type: integer
+              minimum: 0
+            published:
+              type: integer
+              minimum: 0
+            dropped:
+              type: integer
+              minimum: 0
+          required:
+            - draft
+            - rework
+            - approved
+            - publishing
+            - published
+            - dropped
+        rows:
+          type: array
+          description: Every draft, the newest first, at most 200.
+          items:
+            "$ref": "#/components/schemas/DocsReviewRow"
+        github:
+          "$ref": "#/components/schemas/DocsReviewGithub"
+      required:
+        - readable
+        - counts
+        - rows
+        - github
+    DocsReviewField:
+      type: object
+      properties:
+        label:
+          type: string
+          description: The label of the field as the issue form of the repository names it.
+        text:
+          type: string
+          description: The text of the field.
+        locked:
+          type: boolean
+          description: true for the address of the page, which the draft builds itself.
+      required:
+        - label
+        - text
+        - locked
+    DocsReviewEvent:
+      type: object
+      properties:
+        "n":
+          type: integer
+          minimum: 1
+        at:
+          type: string
+          description: UTC.
+          format: date-time
+        actor:
+          type: string
+          description: owner (the console), drafter, command (awb docs report in a shell), file (a hand edit of the draft file) or service.
+          enum:
+            - owner
+            - drafter
+            - command
+            - file
+            - service
+        action:
+          type: string
+          description: "What was done, in words: drafted, edited, category, comment, rewritten, approved, publish started, published and so on."
+        version:
+          type: integer
+          description: The version the action left.
+          minimum: 1
+        state:
+          type: string
+          description: The state the action left.
+          enum:
+            - draft
+            - rework
+            - approved
+            - publishing
+            - published
+            - dropped
+        note:
+          type: string
+          description: "The comment, the reason or the address that belongs to the action; empty for none."
+      required:
+        - "n"
+        - at
+        - actor
+        - action
+        - version
+        - state
+        - note
+    DocsReviewVersion:
+      type: object
+      properties:
+        "n":
+          type: integer
+          minimum: 1
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+          enum:
+            - owner
+            - drafter
+            - command
+            - file
+            - service
+        sha256:
+          type: string
+          description: The SHA-256 of the text of this version.
+          pattern: "^[0-9a-f]{64}$"
+      required:
+        - "n"
+        - at
+        - actor
+        - sha256
+    DocsReviewIssue:
+      type: object
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        url:
+          type: string
+        state:
+          type: string
+          description: open, closed or empty.
+        created:
+          type: string
+          description: The day it was opened.
+        term:
+          type: string
+          description: The search term that found it.
+        same_title:
+          type: boolean
+          description: true when it carries the title of the draft.
+      required:
+        - number
+        - title
+        - url
+    DocsReviewChecks:
+      type:
+        - object
+        - "null"
+      description: "The last look at GitHub (action check), read without a login; null before the first."
+      properties:
+        at:
+          type: string
+          format: date-time
+        page:
+          type: string
+          description: "same: the page at its HEAD still carries the quoted text. changed: it does not, the error may be fixed. unreadable: GitHub could not be read."
+          enum:
+            - same
+            - changed
+            - unreadable
+        terms:
+          type: array
+          description: The terms of the duplicate search.
+          items:
+            type: string
+        duplicates:
+          type:
+            - array
+            - "null"
+          items:
+            "$ref": "#/components/schemas/DocsReviewIssue"
+          description: "The issues of the repository that carry a term; null when the search could not be read."
+      required:
+        - at
+        - page
+        - terms
+        - duplicates
+    DocsReviewPrepared:
+      type: object
+      properties:
+        confirm:
+          type: string
+          description: "The word the publish request must carry: good once, for ten minutes, for this draft and this text."
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        repo:
+          type: string
+        title:
+          type: string
+          description: The title exactly as it would be posted.
+        body:
+          type: string
+          description: The body exactly as it would be posted.
+        seconds:
+          type: integer
+          description: How long the word is good.
+        github:
+          "$ref": "#/components/schemas/DocsReviewGithub"
+      required:
+        - confirm
+        - sha256
+        - repo
+        - title
+        - body
+        - seconds
+        - github
+    DocsReviewItem:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^DR-[0-9]{4}$"
+        state:
+          type: string
+          enum:
+            - draft
+            - rework
+            - approved
+            - publishing
+            - published
+            - dropped
+        waits:
+          type: string
+          enum:
+            - owner
+            - drafter
+            - ""
+        can:
+          type: array
+          description: What may be done with the draft now.
+          items:
+            type: string
+            enum:
+              - edit
+              - category
+              - comment
+              - take-back
+              - approve
+              - drop
+              - restore
+              - publish
+              - record
+              - find
+              - release
+        blocked:
+          type: string
+          description: "Why the draft cannot be approved as it stands; empty when it can."
+        category:
+          type: string
+          enum:
+            - documentation bug
+            - software bug
+            - feature gap
+            - outdated page
+            - unclear
+        category_why:
+          type: string
+          description: "The one line that says why it is this category; empty for none."
+        categories:
+          type: array
+          description: Every category the owner may choose.
+          items:
+            type: string
+        doc_type:
+          type: string
+        section:
+          type: string
+        flags:
+          type: array
+          items:
+            type: string
+            enum:
+              - out-of-date-apis
+              - faq
+        repo:
+          type: string
+        form:
+          type: string
+          description: The file of the issue form the text was written for.
+        form_name:
+          type: string
+          description: "The name of that form: Bug Report or Feature Demand."
+        kb:
+          type: string
+        grade:
+          type: string
+        checked:
+          type: string
+          format: date
+        evidence:
+          type: string
+          description: "The kind of live evidence: live call, lab run or price API."
+        page:
+          type: string
+          description: The page in the docs mirror.
+        page_url:
+          type: string
+          description: "The public address of the page; empty when the text names none."
+        mirror_commit:
+          type: string
+        page_read:
+          type: string
+          description: How the page was read when the draft was written.
+        drafted:
+          type: string
+          format: date
+        drafter:
+          type: string
+          description: "Who writes this draft: dev or a project code."
+        version:
+          type: integer
+          minimum: 1
+        sha256:
+          type: string
+          description: The SHA-256 of the text that stands. An action names it and the version as its base.
+          pattern: "^[0-9a-f]{64}$"
+        approved:
+          type: string
+          description: "The day of the yes; empty without one."
+        issue:
+          type: string
+          description: "The address of the issue; empty until it is published."
+        posted:
+          type: string
+          description: "The day it was published; empty before."
+        dropped:
+          type: string
+        why:
+          type: string
+          description: The reason of a drop.
+        dup_terms:
+          type: array
+          description: The key terms of the duplicate search.
+          items:
+            type: string
+        title:
+          type: string
+        fields:
+          type: array
+          description: The fields of the issue in the order of the form.
+          items:
+            "$ref": "#/components/schemas/DocsReviewField"
+        comment:
+          type: string
+          description: "The owner's last comment while the draft is in rework; empty otherwise."
+        versions:
+          type: array
+          items:
+            "$ref": "#/components/schemas/DocsReviewVersion"
+        events:
+          type: array
+          description: Every action, oldest first.
+          items:
+            "$ref": "#/components/schemas/DocsReviewEvent"
+        checks:
+          "$ref": "#/components/schemas/DocsReviewChecks"
+        addresses:
+          type: object
+          properties:
+            form:
+              type: string
+              description: "The address of the issue form of the repository with every field filled, for the owner's browser; empty when it cannot be built (no form, too long)."
+            search:
+              type: string
+              description: The address of the issue search of the repository for the first key term.
+          required:
+            - form
+            - search
+        diff:
+          type: object
+          description: "With from and to in the query: the lines of one version against another."
+          properties:
+            from:
+              type: integer
+            to:
+              type: integer
+            lines:
+              type: array
+              items:
+                type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - same
+                      - del
+                      - add
+                  text:
+                    type: string
+                required:
+                  - kind
+                  - text
+          required:
+            - from
+            - to
+            - lines
+        found:
+          type: array
+          description: "After the action find: the issues the account opened lately."
+          items:
+            "$ref": "#/components/schemas/DocsReviewIssue"
+        prepare:
+          "$ref": "#/components/schemas/DocsReviewPrepared"
+        note:
+          type: string
+          description: "After a publish: what happened when no issue was recorded; empty when one was."
+      required:
+        - id
+        - state
+        - waits
+        - can
+        - blocked
+        - category
+        - category_why
+        - categories
+        - doc_type
+        - section
+        - flags
+        - repo
+        - form
+        - form_name
+        - kb
+        - grade
+        - checked
+        - evidence
+        - page
+        - page_url
+        - mirror_commit
+        - page_read
+        - drafted
+        - drafter
+        - version
+        - sha256
+        - approved
+        - issue
+        - posted
+        - dropped
+        - why
+        - dup_terms
+        - title
+        - fields
+        - comment
+        - versions
+        - events
+        - checks
+        - addresses
+    DocsReviewAction:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^DR-[0-9]{4}$"
+        action:
+          type: string
+          description: edit, category, comment, take-back, approve, drop, restore, check, find, record, release or prepare.
+          enum:
+            - edit
+            - category
+            - comment
+            - take-back
+            - approve
+            - drop
+            - restore
+            - check
+            - find
+            - record
+            - release
+            - prepare
+        base:
+          type: object
+          description: "The version and the hash the owner saw. Required for edit; when the draft changed since, the action is refused with 409."
+          properties:
+            version:
+              type: integer
+              minimum: 1
+            sha256:
+              type: string
+              pattern: "^[0-9a-f]{64}$"
+          required:
+            - version
+            - sha256
+          additionalProperties: false
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          description: "For edit: title and the text of every field by its label."
+        category:
+          type: string
+          description: For category.
+          enum:
+            - documentation bug
+            - software bug
+            - feature gap
+            - outdated page
+            - unclear
+        why:
+          type: string
+          description: "For category: the line that says why. For drop: the reason."
+          maxLength: 300
+        terms:
+          type: string
+          description: "For category: up to three key terms of the duplicate search, split by ;"
+        comment:
+          type: string
+          description: "For comment: the text for the model."
+          maxLength: 2000
+        url:
+          type: string
+          description: "For record: the address of the issue."
+      required:
+        - id
+        - action
+      additionalProperties: false
+    DocsReviewPublish:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^DR-[0-9]{4}$"
+        sha256:
+          type: string
+          description: The hash of the approved text the owner read.
+          pattern: "^[0-9a-f]{64}$"
+        confirm:
+          type: string
+          description: The word of the action prepare.
+      required:
+        - id
+        - sha256
+        - confirm
+      additionalProperties: false
     OwnerIntake:
       type: object
       properties:
