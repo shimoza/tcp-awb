@@ -220,6 +220,7 @@ body{margin:0}
 <section class="panel" aria-labelledby="h-running"><header><h2 id="h-running">Running now</h2></header><div class="scroll"><table aria-labelledby="h-running"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>Since</th><th>ETA</th></tr></thead><tbody id="running"></tbody></table></div>
 <h3 id="h-ended">Ended, last 24 h</h3><div class="scroll"><table aria-labelledby="h-ended"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>End</th><th>Outcome</th></tr></thead><tbody id="ended"></tbody></table></div><p class="note" id="ended-note" role="status"></p></section>
 <section class="panel" aria-labelledby="h-state"><header><h2 id="h-state">State</h2></header><div class="stiles" id="state"><p class="muted">Loading.</p></div><p class="note" id="state-note" role="status"></p></section>
+<section class="panel" aria-labelledby="h-facts"><header><h2 id="h-facts">Facts</h2><a class="btn" href="/facts">Open the facts</a></header><div class="stiles" id="facts"></div></section>
 </section>
 
 <section class="view" id="v-budget" aria-labelledby="t-budget" hidden>
@@ -601,7 +602,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var box=el("state");clear(box);
+    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");

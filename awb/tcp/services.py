@@ -99,6 +99,45 @@ def parse(text: str) -> list[Service]:
     return services
 
 
+_HEAD_RE = re.compile(r"^[ \t]*(3\.\d+(?:\.\d+)?)[ \t]+(\S[^\n]*)$", re.M)
+MIN_SECTIONS = 20
+
+
+def section_digests(text: str) -> dict[str, str]:
+    """The digest of each section of chapter 3 of a service description text, by its number (3.1, 3.1.1, ...): the
+    body text from its heading to the next heading of the table of contents, footers left out and the white space
+    folded, so that a page break that moved changes nothing. Empty when the text has no table of contents."""
+    import hashlib
+
+    toc = list(_TOC_RE.finditer(text[:80000]))
+    if not toc:
+        return {}
+    numbers = {m.group(1) for m in toc}
+    start = toc[-1].end()
+    heads = []
+    seen = set()
+    for m in _HEAD_RE.finditer(text, start):
+        n = m.group(1)
+        if n in numbers and n not in seen and not _TOC_RE.match(m.group(0)):
+            seen.add(n)
+            heads.append((m.start(), n))
+    out = {}
+    for k, (pos, n) in enumerate(heads):
+        end = heads[k + 1][0] if k + 1 < len(heads) else len(text)
+        body = " ".join(_FOOTER_RE.sub("", text[pos:end]).split())
+        out[n] = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    return out
+
+
+def changed_sections(old_text: str, new_text: str) -> set[str] | None:
+    """The numbers of the sections whose text differs between two revisions (new or gone included); None when either
+    revision gives fewer than MIN_SECTIONS sections, so a caller falls back to requesting every contract entry."""
+    old, new = section_digests(old_text), section_digests(new_text)
+    if len(old) < MIN_SECTIONS or len(new) < MIN_SECTIONS:
+        return None
+    return {n for n in set(old) | set(new) if old.get(n) != new.get(n)}
+
+
 def _aliases(title: str, text: str) -> list[str]:
     """Other names of a service: the parts of "A and B", the name before "(dedicated)" or "(former X)" and X, and every
     short form the text writes after one of these names in brackets, such as "Elastic Cloud Server (ECS)"."""

@@ -117,6 +117,7 @@ REQUESTS_NONE = {"readable": True, "since": None, "rows": []}
 DOCS_REPORTS_NONE = {"readable": True, "folder": None, "rows": []}
 """`docs_reports` of a status file without it: no draft known."""
 BUDGET_NONE = {"readable": False}
+FACTS_NONE = {"readable": False}
 """`budget` of a status file without it: the model budget is not known."""
 HOST_OFF = {"state": "off", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
 """`host` of a status file without it: no regular check of the host is known."""
@@ -145,7 +146,8 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "host": status.get("host", HOST_OFF),
                      "requests": status.get("requests", REQUESTS_NONE),
                      "docs_reports": status.get("docs_reports", DOCS_REPORTS_NONE),
-                     "budget": status.get("budget", BUDGET_NONE), **meta}
+                     "budget": status.get("budget", BUDGET_NONE),
+                     "facts": status.get("facts", FACTS_NONE), **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/ui-runs":

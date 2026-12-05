@@ -330,6 +330,45 @@ def docs_requests(entries: list[kb.Entry], changed: dict, repos: set[str], today
     return out
 
 
+_SD_SOURCE_RE = re.compile(r"(?i)service description|leistungsbeschreibung")
+
+
+def sd_requests(entries: list[kb.Entry], old_path: Path, new_path: Path, revision: str, today: datetime.date,
+                part: Part | None = None) -> list[tuple[str, datetime.date, str]]:
+    """The recheck requests of a new revision of the service description (the owner's word of 2026-12-05: a recheck
+    on a reason). When both revision texts can be read and split into sections (services.changed_sections): every
+    active entry that names a service of a changed section (`_forms_match`), whatever its grade, with "service
+    description REV section N"; a contract entry that names no service of the catalog cannot be placed and is
+    requested as before. Otherwise every contract entry, "service description REV", as before. Only an entry that
+    rests on the service description counts (grade contract, or a source that names it): a live or docs fact about
+    the same service has its own source and its own reasons."""
+    from awb.tcp import services
+
+    active = [e for e in entries if not e.is_retired and (e.grade == "contract" or _SD_SOURCE_RE.search(e.source))]
+    whole = [(e.id, today, "service description %s" % revision) for e in active if e.grade == "contract"]
+    try:
+        new_text = new_path.read_text(encoding="utf-8")
+        changed = services.changed_sections(old_path.read_text(encoding="utf-8"), new_text)
+    except (OSError, UnicodeDecodeError, TypeError, AttributeError):
+        changed = None
+    if changed is None:
+        return whole
+    catalog = services.parse(new_text)
+    out = []
+    for e in active:
+        named = [x for x in catalog if _forms_match(e, x)]
+        hit = next((x for x in named if x.number in changed), None)
+        if hit is not None:
+            out.append((e.id, today, "service description %s section %s" % (revision, hit.number)))
+        elif not named and e.grade == "contract":
+            out.append((e.id, today, "service description %s" % revision))
+    if part is not None:
+        part.lines.append("service description: %d section(s) changed (%s); %d entry(ies) resting on it requested "
+                          "instead of %d contract entries" % (len(changed), ", ".join(sorted(changed)) or "none", len(out),
+                                                len(whole)))
+    return out
+
+
 def refresh_dir(p: config.Paths, day: datetime.date) -> Path:
     return p.shared / "refresh" / day.isoformat()
 
@@ -352,8 +391,8 @@ def part_mirrors(base: Path, *, update: bool, job: jobs.Job, p: config.Paths | N
                 part.lines.append("NEW REVISION %s (was %s): every contract entry needs a re-check"
                                   % (r["current"], before.parent.name))
                 part.overdue += 1
-                rows += [(e.id, today, "service description %s" % r["current"]) for e in entries
-                         if not e.is_retired and e.grade == "contract"]
+                rows += sd_requests(entries, before, base / mirror.SD / r["current"] / "service-description.txt",
+                                    r["current"], today, part)
         except mirror.MirrorError:
             part.lines.append("service description: not updated")
             part.overdue += 1
@@ -1171,7 +1210,32 @@ def apply(rows: list[dict], *, plants: dict[str, str] | None = None, where=None,
           today: datetime.date | None = None) -> tuple[list[Applied], list[str]]:
     # The lock covers the compound amend/recheck and retire/add operations as well.
     with _locked(kb.root(where), ".refresh-apply.lock"):
-        return _apply(rows, plants=plants, where=where, today=today)
+        out, calibration = _apply(rows, plants=plants, where=where, today=today)
+    _history(rows, out, today or datetime.date.today())
+    return out, calibration
+
+
+HISTORY_OUTCOME = {"confirmed": "confirmed", "changed": "amended", "refuted": "refuted", "unchecked": "not run"}
+
+
+def _history(rows: list[dict], applied: list[Applied], today: datetime.date) -> None:
+    """One line of the check history (awb/factstats.py) per result applied: confirmed, amended (changed), refuted, or
+    not run with the kind of its reason (unchecked). A result that was not applied is no check of the fact."""
+    from awb import factstats
+
+    given = {}
+    for r in rows:
+        given.setdefault(r.get("id"), r)
+    checks = []
+    for a in applied:
+        r = given.get(a.id) or {}
+        if not a.ok or a.verdict not in HISTORY_OUTCOME or not re.fullmatch(codes.KB, str(a.id)):
+            continue
+        day = str(r.get("checked") or today.isoformat())
+        day = day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else today.isoformat()
+        why = factstats.not_run_why(str(r.get("why") or "")) if a.verdict == "unchecked" else "refresh apply"
+        checks.append(factstats.Check(a.id, day, HISTORY_OUTCOME[a.verdict], str(r.get("grade") or ""), why))
+    factstats.record_quietly(checks)
 
 
 def _apply(rows: list[dict], *, plants: dict[str, str] | None = None, where=None,

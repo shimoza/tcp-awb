@@ -1492,10 +1492,12 @@ class Gateway(BaseHTTPRequestHandler):
                 self.server.auth.revoke_owner_session(session)
                 self.reply(303, headers={'Location': '/login', 'Set-Cookie': OWNER_COOKIE+'=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0'})
             return
-        if path in {'/', '/docs'} and self.command in {'GET', 'HEAD'}:
-            # /docs is the review of the drafts of awb docs report (owner-docs.html), a page of its own beside the
-            # owner page so each stays small; both are read once at start with the hashes of their scripts
-            page = self.server.owner_page if path == '/' else getattr(self.server, 'owner_docs_page', None)
+        if path in {'/', '/docs', '/facts'} and self.command in {'GET', 'HEAD'}:
+            # /docs is the review of the drafts of awb docs report (owner-docs.html), /facts the fact statistics
+            # (owner-facts.html), pages of their own beside the owner page so each stays small; all are read once at
+            # start with the hashes of their scripts
+            page = (self.server.owner_page if path == '/' else
+                    getattr(self.server, 'owner_docs_page' if path == '/docs' else 'owner_facts_page', None))
             if page is None:
                 self.reply(503, b'The workspace is temporarily unavailable.\n')
                 return
@@ -1577,6 +1579,7 @@ def _configure(server, auth, index, ask_port, projects_port, tenants_port, domai
     server.owner_tenants_socket = '/run/awb-owner-tenants.sock'
     server.owner_page = owner_page()
     server.owner_docs_page = owner_page(Path(__file__).with_name('owner-docs.html'))
+    server.owner_facts_page = owner_page(Path(__file__).with_name('owner-facts.html'))
     return server
 
 

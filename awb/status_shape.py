@@ -108,11 +108,15 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed",
-                   "requests", "docs_reports", "budget")
+                   "requests", "docs_reports", "budget", "facts")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed", "requests", "docs_reports", "budget")
+                "import_failed", "requests", "docs_reports", "budget", "facts")
+FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
+              "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
+FACTS_WORD_RE = re.compile(r"^[a-z0-9][a-z0-9.+_ -]{0,47}$")
+FACTS_ROWS = 200
 BUDGET_KEYS = {"readable", "at", "subscription", "credit", "runner", "fable_credit_usd", "models", "sync", "proposals",
                "warnings"}
 DOCS_REPORT_KEYS = {"id", "state", "repo", "kb", "checked", "title", "url", "drafted", "file"}
@@ -185,6 +189,61 @@ def budget_ok(view) -> bool:
         return True
     return (isinstance(view, dict) and set(view) == BUDGET_KEYS and view["readable"] is True
             and isinstance(view["proposals"], list) and isinstance(view["warnings"], list) and plain(view, 0))
+
+
+def facts_ok(view) -> bool:
+    """The optional status field `facts` (awb/factstats.py view): counts, a day, grades, tags, classes, outcome words,
+    week labels and fact ids; `{"readable": false}` when the timer could not build it."""
+    def count(v):
+        return type(v) is int and 0 <= v <= 10 ** 7
+
+    def word(v):
+        return isinstance(v, str) and bool(FACTS_WORD_RE.match(v))
+
+    def counts(d):
+        return isinstance(d, dict) and len(d) <= 50 and all(word(k) and count(v) for k, v in d.items())
+
+    if view == {"readable": False}:
+        return True
+    if not isinstance(view, dict) or set(view) != FACTS_KEYS or view["readable"] is not True:
+        return False
+    if not (isinstance(view["date"], str) and DAY_RE.match(view["date"])):
+        return False
+    if not all(count(view[k]) for k in ("facts", "untimed", "expired", "checks", "wasted_count", "wasted_minutes",
+                                        "left_queue")):
+        return False
+    if not all(counts(view[k]) for k in ("by_grade", "outcomes", "not_run", "queue")):
+        return False
+    rates = view["rates"]
+    if not isinstance(rates, dict) or not set(rates) <= {"grade", "service", "class"}:
+        return False
+    for rows in rates.values():
+        if not isinstance(rows, list) or len(rows) > FACTS_ROWS:
+            return False
+        for r in rows:
+            if (not isinstance(r, dict) or set(r) != {"key", "checks", "errors", "rate"} or not word(r["key"])
+                    or not count(r["checks"]) or not count(r["errors"])
+                    or not (isinstance(r["rate"], (int, float)) and not isinstance(r["rate"], bool)
+                            and 0 <= r["rate"] <= 1)):
+                return False
+    if not isinstance(view["wasted"], list) or len(view["wasted"]) > FACTS_ROWS:
+        return False
+    for r in view["wasted"]:
+        if (not isinstance(r, dict) or set(r) != {"id", "service", "class", "streak", "resources", "minutes",
+                                                  "left_queue"}
+                or not (isinstance(r["id"], str) and re.match(r"^%s$" % codes.KB, r["id"]))
+                or not word(r["service"]) or not word(r["class"]) or not isinstance(r["left_queue"], bool)
+                or not all(count(r[k]) for k in ("streak", "resources", "minutes"))):
+            return False
+    if not isinstance(view["weekly"], list) or len(view["weekly"]) > 60:
+        return False
+    for r in view["weekly"]:
+        if (not isinstance(r, dict) or set(r) != {"week", "from", "added", "amended", "refuted", "expired"}
+                or not (isinstance(r["week"], str) and re.match(r"^\d{4}-W\d{2}$", r["week"]))
+                or not (isinstance(r["from"], str) and DAY_RE.match(r["from"]))
+                or not all(count(r[k]) for k in ("added", "amended", "refuted", "expired"))):
+            return False
+    return True
 
 
 def docs_reports_ok(view) -> bool:
@@ -342,6 +401,8 @@ def validate_extras(status: dict) -> None:
         bad("docs_reports")
     if "budget" in status and not budget_ok(status["budget"]):
         bad("budget")
+    if "facts" in status and not facts_ok(status["facts"]):
+        bad("facts")
     imports = status.get("imports", {})
     if (not isinstance(imports, dict) or len(imports) > LIST_MAX
             or not all(isinstance(k, str) and CUSTOMER_RE.match(k) and imports_ok(v) and v

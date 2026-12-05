@@ -24,8 +24,11 @@ a meeting. In the Workbench every fact carries its weight:
 | `said` | a statement of the product team |
 | `assumed` | not checked yet, used as a lead only |
 
-A negative ("this is not possible") needs two recorded attempts. Facts that go stale (availability, flavors,
-regions) carry an expiry date and are checked again by the fact-check service: a check block on the fact says
+A negative ("this is not possible") needs two recorded attempts. Short-lived facts (price, availability, stock,
+flavor lists, quotas) carry an expiry date; every other fact stays valid until there is a reason to doubt it (its
+service description section or docs page changed, it was refuted or amended at its last check, it was never checked
+live, or a project disputed it with `awb kb dispute`). A session that reads a running resource of its project (GET
+only) adds what it learns about the platform with `awb kb add --grade live`. Facts are checked again by the fact-check service: a check block on the fact says
 which calls or which recipe prove it, what confirms it, what refutes it and the control that tells the two apart.
 A read tier runs every Saturday evening as the work user, a write tier runs a recipe on the test tenant on the owner's word
 and a watchdog deletes what a run left behind. A run never raises a grade; a refuted fact stays expired for a

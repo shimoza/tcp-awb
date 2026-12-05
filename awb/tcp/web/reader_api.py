@@ -44,8 +44,8 @@ def kb_answer(paths: config.Paths, query: dict):
     today = datetime.date.today().isoformat()
     return 200, {'source': 'AWB knowledge base', 'fetched_at': _now().isoformat(), 'query': text, 'withheld': withheld,
                  'facts': [{'id': e.id, 'statement': e.statement, 'grade': e.grade, 'class': e.cls,
-                            'checked': e.checked, 'expires': e.expires or None,
-                            'expired': bool(e.expires and e.expires < today)} for e in hits]}
+                            'checked': e.checked, 'expires': e.expires if e.timed and e.expires else None,
+                            'expired': e.is_expired(datetime.date.fromisoformat(today))} for e in hits]}
 
 
 def price_answer(paths: config.Paths, query: dict):

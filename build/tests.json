@@ -37953,8 +37953,155 @@
    "name": "the helpers name only groups and rules (rules gone with their group, 2026-12-05)",
    "run": ".venv/bin/pytest tests/test_lab_rules_gone_with_group.py::test_the_helpers_name_only_groups_and_rules",
    "status": "passing"
+  },
+  {
+   "id": "FC-001",
+   "phase": "facts-by-change",
+   "name": "short kind names what changes by itself (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_short_kind_names_what_changes_by_itself",
+   "status": "passing"
+  },
+  {
+   "id": "FC-002",
+   "phase": "facts-by-change",
+   "name": "a live stable fact has no timer and the others keep theirs (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_live_stable_fact_has_no_timer_and_the_others_keep_theirs",
+   "status": "passing"
+  },
+  {
+   "id": "FC-003",
+   "phase": "facts-by-change",
+   "name": "verify refuses none on a fact that keeps a timer (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_verify_refuses_none_on_a_fact_that_keeps_a_timer",
+   "status": "passing"
+  },
+  {
+   "id": "FC-004",
+   "phase": "facts-by-change",
+   "name": "migrate expiry shows the plan first and writes only with go (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_migrate_expiry_shows_the_plan_first_and_writes_only_with_go",
+   "status": "passing"
+  },
+  {
+   "id": "FC-005",
+   "phase": "facts-by-change",
+   "name": "the dataset cadence no longer promises a yearly timer (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_dataset_cadence_no_longer_promises_a_yearly_timer",
+   "status": "passing"
+  },
+  {
+   "id": "FC-006",
+   "phase": "facts-by-change",
+   "name": "every reason is named and a dispute leads (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_every_reason_is_named_and_a_dispute_leads",
+   "status": "passing"
+  },
+  {
+   "id": "FC-007",
+   "phase": "facts-by-change",
+   "name": "a confirmed check settles an amended fact (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_confirmed_check_settles_an_amended_fact",
+   "status": "passing"
+  },
+  {
+   "id": "FC-008",
+   "phase": "facts-by-change",
+   "name": "three unchanged confirmations take a timer fact out until a reason (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_three_unchanged_confirmations_take_a_timer_fact_out_until_a_reason",
+   "status": "passing"
+  },
+  {
+   "id": "FC-009",
+   "phase": "facts-by-change",
+   "name": "the run takes the service with the higher error rate first (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_run_takes_the_service_with_the_higher_error_rate_first",
+   "status": "passing"
+  },
+  {
+   "id": "FC-010",
+   "phase": "facts-by-change",
+   "name": "a running resource of a project is named as a read only path (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_running_resource_of_a_project_is_named_as_a_read_only_path",
+   "status": "passing"
+  },
+  {
+   "id": "FC-011",
+   "phase": "facts-by-change",
+   "name": "a dispute needs a clean source and a standing entry (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_dispute_needs_a_clean_source_and_a_standing_entry",
+   "status": "passing"
+  },
+  {
+   "id": "FC-012",
+   "phase": "facts-by-change",
+   "name": "a new revision requests only the facts resting on a changed section (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_new_revision_requests_only_the_facts_resting_on_a_changed_section",
+   "status": "passing"
+  },
+  {
+   "id": "FC-013",
+   "phase": "facts-by-change",
+   "name": "the history keeps its form and refuses a bad line (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_history_keeps_its_form_and_refuses_a_bad_line",
+   "status": "passing"
+  },
+  {
+   "id": "FC-014",
+   "phase": "facts-by-change",
+   "name": "why a check did not run (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_why_a_check_did_not_run",
+   "status": "passing"
+  },
+  {
+   "id": "FC-015",
+   "phase": "facts-by-change",
+   "name": "error rates wasted rechecks and weekly growth (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_error_rates_wasted_rechecks_and_weekly_growth",
+   "status": "passing"
+  },
+  {
+   "id": "FC-016",
+   "phase": "facts-by-change",
+   "name": "the commands of a session write the history (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_commands_of_a_session_write_the_history",
+   "status": "passing"
+  },
+  {
+   "id": "FC-017",
+   "phase": "facts-by-change",
+   "name": "a recheck run writes one history line per entry (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_recheck_run_writes_one_history_line_per_entry",
+   "status": "passing"
+  },
+  {
+   "id": "FC-018",
+   "phase": "facts-by-change",
+   "name": "refresh apply writes the history (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_refresh_apply_writes_the_history",
+   "status": "passing"
+  },
+  {
+   "id": "FC-019",
+   "phase": "facts-by-change",
+   "name": "the owner status carries the facts and rebuilds them every fifteen minutes (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_owner_status_carries_the_facts_and_rebuilds_them_every_fifteen_minutes",
+   "status": "passing"
+  },
+  {
+   "id": "FC-020",
+   "phase": "facts-by-change",
+   "name": "the console and the session rules carry it (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_console_and_the_session_rules_carry_it",
+   "status": "passing"
+  },
+  {
+   "id": "FC-021",
+   "phase": "facts-by-change",
+   "name": "the facts page is served on the owner host with its script hashes (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_facts_page_is_served_on_the_owner_host_with_its_script_hashes",
+   "status": "passing"
   }
  ],
- "total_tests": 5422,
+ "total_tests": 5443,
  "checked": "2026-11-22"
 }

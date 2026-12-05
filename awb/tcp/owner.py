@@ -283,6 +283,35 @@ def budget() -> dict:
         return dict(BUDGET_NONE)
 
 
+FACTS_NONE = {"readable": False}
+FACTS_EVERY = 15 * 60
+"""Seconds between two rebuilds of the fact statistics: they read every entry of the knowledge base and the check
+history, which change a few times a day, not each minute."""
+_FACTS_CACHE: dict = {}
+
+
+def facts(p: config.Paths | None = None, now: float | None = None) -> dict:
+    """The fact statistics (awb/factstats.py view) with the recheck queue by reason (awb/tcp/recheck.py): ids,
+    counts, tags and classes only; never stops the status. Rebuilt at most every FACTS_EVERY seconds."""
+    import time as _time
+
+    from awb import factstats, kb
+    from awb.tcp import recheck
+
+    now = _time.time() if now is None else now
+    if _FACTS_CACHE.get("at", -FACTS_EVERY) > now - FACTS_EVERY:
+        return _FACTS_CACHE["view"]
+    try:
+        p = p or config.paths()
+        checks = factstats.load(factstats.history_path(p))
+        queue = recheck.reason_counts(recheck.pick("read", where=p, history_path=factstats.history_path(p)))
+        view = factstats.view(kb.load(p), checks, queue=queue)
+    except Exception:
+        return dict(FACTS_NONE)
+    _FACTS_CACHE.update(at=now, view=view)
+    return view
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -440,7 +469,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
             "import_failed": import_failed(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
-            "docs_reports": docs_reports(), "budget": budget()}
+            "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p)}
 
 
 def host() -> dict:

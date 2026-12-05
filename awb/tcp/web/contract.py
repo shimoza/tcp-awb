@@ -839,7 +839,8 @@ def _schemas() -> dict:
             "grade": string("How it is known.", enum=["live", "contract", "docs", "said", "assumed"]),
             "class": string("The class of the fact, for example stable."),
             "checked": string("The date it was checked.", format="date"),
-            "expires": string("The date it stops being safe to rely on, null without one.", nullable=True),
+            "expires": string("The date it stops being safe to rely on; null for a fact without a time expiry, which "
+                              "holds until a reason for a recheck appears.", nullable=True),
             "expired": boolean("true when expires is before today."),
         }, description="One fact of the knowledge base."),
         "KbAnswer": obj({
@@ -1239,7 +1240,46 @@ def _schemas() -> dict:
             "requests": ref("OwnerRequests"),
             "docs_reports": ref("OwnerDocsReports"),
             "budget": ref("OwnerBudget"),
+            "facts": ref("OwnerFacts"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
+        "OwnerFacts": obj({
+            "readable": boolean("false when the owner's timer could not read the knowledge base or the check history; "
+                                "then nothing else."),
+            "date": string("The day of the statistics."),
+            "facts": integer("Standing facts."),
+            "by_grade": obj({g: integer() for g in ("live", "contract", "docs", "said", "assumed")}, required=[],
+                            description="Standing facts by grade."),
+            "untimed": integer("Facts without a time expiry: they hold until a reason appears."),
+            "expired": integer("Facts past their time expiry."),
+            "checks": integer("Lines of the check history."),
+            "outcomes": obj({o: integer() for o in ("confirmed", "amended", "refuted", "not run", "disputed",
+                                                    "added")}, required=[], description="The history by outcome."),
+            "not_run": obj({w: integer() for w in ("cap", "deny list", "console", "stock", "other")}, required=[],
+                           description="Checks that could not run, by why."),
+            "rates": obj({k: array(obj({"key": string("The grade, the service (first tag) or the class."),
+                                        "checks": integer("Decided checks."),
+                                        "errors": integer("Amended or refuted."),
+                                        "rate": number("errors / checks.")}), "Highest rate first.")
+                          for k in ("grade", "service", "class")}, required=[],
+                         description="The error rate of the decided checks by grade, service and class."),
+            "wasted": array(obj({"id": string("KB-XXXX."), "service": string(), "class": string(),
+                                 "streak": integer("Confirmed unchanged in a row."),
+                                 "resources": integer("Lab resources of those checks, where a run recorded them."),
+                                 "minutes": integer("Lab minutes of those checks."),
+                                 "left_queue": boolean("Left the recheck queue until a reason appears.")}),
+                            "Facts confirmed unchanged two or more times in a row, longest streak first, at most 50."),
+            "wasted_count": integer("All such facts."),
+            "wasted_minutes": integer("Their lab minutes."),
+            "left_queue": integer("Facts out of the queue after three unchanged confirmations."),
+            "weekly": array(obj({"week": string("ISO week."), "from": string("Its Monday."),
+                                 "added": integer(), "amended": integer(), "refuted": integer(),
+                                 "expired": integer()}), "The last eight weeks, newest first."),
+            "queue": obj({k: integer() for k in ("dispute", "service description", "docs mirror", "release note",
+                                                 "unsettled", "timer", "never live", "left")}, required=[],
+                         description="The recheck queue by the kind of its leading reason."),
+        }, required=["readable"], description="The fact statistics (awb kb stats): the check history, the error rate by "
+                                              "grade, service and class, wasted rechecks, weekly growth and the "
+                                              "recheck queue by reason. Ids, counts, tags and classes only."),
         "OwnerRequests": obj({
             "readable": boolean("false when the owner's timer could not read the ledger."),
             "since": string("The first day of the rows (30 days back); null for a status file without them.",
@@ -2596,7 +2636,19 @@ def _owner_paths() -> dict:
                            "fable_credit_usd": 0.16,
                            "models": {"judgment": {"id": "claude-fable-5-2", "pot": "key"},
                                       "build": {"id": "claude-opus-5-5", "pot": "login"}},
-                           "sync": {"at": "2026-12-05T11:00:00Z", "ok": True}, "proposals": [], "warnings": []}},
+                           "sync": {"at": "2026-12-05T11:00:00Z", "ok": True}, "proposals": [], "warnings": []},
+                "facts": {"readable": True, "date": "2026-12-05", "facts": 2860,
+                          "by_grade": {"live": 1814, "docs": 836, "contract": 172}, "untimed": 288, "expired": 101,
+                          "checks": 3, "outcomes": {"confirmed": 2, "refuted": 1}, "not_run": {},
+                          "rates": {"grade": [{"key": "live", "checks": 3, "errors": 1, "rate": 0.333}],
+                                    "service": [{"key": "ecs", "checks": 3, "errors": 1, "rate": 0.333}],
+                                    "class": [{"key": "availability", "checks": 3, "errors": 1, "rate": 0.333}]},
+                          "wasted": [{"id": "KB-Q7M4", "service": "ecs", "class": "availability", "streak": 2,
+                                      "resources": 0, "minutes": 0, "left_queue": False}],
+                          "wasted_count": 1, "wasted_minutes": 0, "left_queue": 0,
+                          "weekly": [{"week": "2026-W49", "from": "2026-11-30", "added": 4, "amended": 1,
+                                      "refuted": 1, "expired": 3}],
+                          "queue": {"timer": 159, "service description": 68, "never live": 848}}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -2608,7 +2660,7 @@ def _owner_paths() -> dict:
             "commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the "
             "request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: "
             "the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs "
-            "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; "
+            "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; "
             "a change of a rule or a share stays a command of the owner.")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [

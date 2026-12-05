@@ -619,10 +619,11 @@ def cadence(records: list[dict]) -> str:
     "the dataset is rechecked weekly"."""
     c = kb.CLASSES
     return ("%d of the %d facts have a weekly automated check (level V4: `%s`). Every other fact carries its own check "
-            "date and is checked again when it expires (availability after %d days, API behaviour after %d, stable "
-            "facts after %d) or earlier when a release note, a new revision of the service description or a changed "
-            "documentation page asks for it." % (weekly_count(records), len(records), JQ_WEEKLY, c["availability"],
-                                                 c["api"], c["stable"]))
+            "date. A fact that changes by itself (availability and stock, flavor lists, quotas) is checked again when "
+            "it expires, after %d days for availability; every other fact holds until a reason appears: a release "
+            "note, a changed section of the service description, a changed documentation page, a refute at its last "
+            "check or a contradiction a project reported." % (weekly_count(records), len(records), JQ_WEEKLY,
+                                                                 c["availability"]))
 
 
 def example_fact(records: list[dict]) -> dict:

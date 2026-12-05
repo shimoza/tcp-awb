@@ -126,7 +126,7 @@ def _entry_of(rec: dict, label: str, today: date, reg, folder_holds: str | None)
     except kb.KBError:
         return None, ["shape"]
     expires = rec.get("expires")
-    if not (isinstance(expires, str) and kb._valid_date(expires)):
+    if not (isinstance(expires, str) and (kb._valid_date(expires) or expires == kb.NEVER)):
         expires = kb.expires_for(checked, cls)
     reasons = list(reasons)
     reasons += kb.text_problems("the statement", statement, reg)

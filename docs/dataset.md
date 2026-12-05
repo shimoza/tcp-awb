@@ -260,8 +260,11 @@ more before it is written. That check lets a registered form pass only inside th
 `rules/services.tsv`, written as the service description writes it: a service named like a customer stays a fact
 and the same word anywhere else still withholds the entry. The intake and the exit check of the push keep the plain check.
 
-A dataset ages. Facts about availability expire after 30 days, API facts after 180. Use the `checked` and `expires`
-fields. Take a fresh export rather than an old one.
+A dataset ages. Facts about availability, stock, flavor lists and quotas expire after the days of their class (30 for
+availability), API facts after 180. A live fact of the class stable has `"expires": "none"`: it holds until a reason
+for a recheck appears (a release note, a changed section of the service description, a changed docs page, a refute or
+a contradiction a project reported). Use the `checked` and `expires` fields. Take a fresh export rather than an old
+one.
 
 ## Tables beside the facts
 

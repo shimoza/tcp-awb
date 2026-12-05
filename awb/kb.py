@@ -13,7 +13,9 @@ Header keys, always in this order:
     grade     live | contract | docs | said | assumed
     checked   ISO date of the check
     class     availability (30 days) | api (180 days) | stable (365 days)
-    expires   checked plus the days of the class, computed
+    expires   `none` for a live fact of the class stable that does not change by itself: it holds until a reason
+              appears (`untimed`); checked plus the days of the class for every other one (`short_kind`: the
+              class availability, stock, flavor lists, quotas; the class api; every grade but live)
     source    where the fact comes from, one line
     tried     what was tried to prove a negative, `;`-separated, at least two (only when given)
     retired   ISO date the entry was withdrawn (only when it was)
@@ -138,6 +140,16 @@ SCOPE_FILE = "SCOPE"
 takes both, as the tests' temporary bases do."""
 GRADES = ("live", "contract", "docs", "said", "assumed")
 CLASSES = {"availability": 30, "api": 180, "stable": 365}
+NEVER = "none"
+"""The expiry of a fact that has no timer (the owner's word of 2026-12-05): it stays valid until a reason for a recheck
+appears (awb/tcp/recheck.py: a changed section of the service description, a changed docs page, a refute or an
+amendment at the last check, a docs or contract grade never checked live, a dispute of a project)."""
+SHORT_TAGS = {"availability": "availability", "stock": "stock", "sellout": "stock", "flavor": "flavor list",
+              "flavors": "flavor list", "quota": "quota", "quotas": "quota", "price": "price", "prices": "price"}
+_SHORT_RE = (("stock", re.compile(r"(?i)\b(?:sold[ -]out|sell-?outs?|out of stock|in stock|stock)\b")),
+             ("flavor list", re.compile(r"(?i)\bflavou?rs?\b")),
+             ("quota", re.compile(r"(?i)\bquotas?\b")),
+             ("price", re.compile(r"(?i)\bprices?\b")))
 """Class of a fact and the days until it has to be checked again."""
 KEYS = ("id", "scope", "tags", "grade", "checked", "class", "expires", "source", "tried", "retired", "why")
 REQUIRED = ("id", "scope", "tags", "grade", "checked", "class", "expires", "source")
@@ -308,8 +320,13 @@ class Entry:
         """The check block as a dict, empty when the entry has none."""
         return dict(self.check)
 
+    @property
+    def timed(self) -> bool:
+        """False for a fact without a time expiry (NEVER)."""
+        return self.expires != NEVER
+
     def is_expired(self, today: date | None = None) -> bool:
-        return date.fromisoformat(self.expires) < (today or date.today())
+        return self.timed and date.fromisoformat(self.expires) < (today or date.today())
 
 
 class KBError(Exception):
@@ -503,6 +520,46 @@ def expires_for(checked: str, cls: str) -> str:
         return (date.fromisoformat(checked) + timedelta(days=CLASSES[cls])).isoformat()
     except (ValueError, OverflowError, TypeError):
         raise KBError("checked must be an ISO date with a representable expiry") from None
+
+
+def short_kind(cls: str, tags: Sequence[str] = (), statement: str = "") -> str:
+    """What makes a fact change by itself, without a docs change: "availability" (its class), "stock", "flavor list",
+    "quota" or "price" (a tag or a word of the statement); "" for a fact that holds until a reason appears. Only these
+    keep a time expiry (the owner's word of 2026-12-05)."""
+    if cls == "availability":
+        return "availability"
+    for t in tags:
+        if t.lower() in SHORT_TAGS:
+            return SHORT_TAGS[t.lower()]
+    for kind, rx in _SHORT_RE:
+        if rx.search(statement or ""):
+            return kind
+    return ""
+
+
+UNTIMED_CLASSES = ("stable",)
+"""The classes whose live facts lose the time expiry (the owner's word of 2026-12-05, "drop the expiry of stable live
+facts"). The class api keeps its 180 days for now: an API behaviour fact is rechecked when its API reference page
+changes too, and widening this tuple is the one change that ends its timer."""
+
+
+def untimed(grade: str, cls: str, tags: Sequence[str] = (), statement: str = "") -> bool:
+    """True for a fact without a time expiry: checked live, of a class of UNTIMED_CLASSES and not short-lived. A docs
+    or contract fact keeps the timer of its class (it was never proven live, and the recheck queue takes it for that
+    reason too); so do said and assumed statements."""
+    return grade == "live" and cls in UNTIMED_CLASSES and not short_kind(cls, tags, statement)
+
+
+def timer_label(grade: str, cls: str, tags: Sequence[str] = (), statement: str = "") -> str:
+    """Why a fact keeps a time expiry, in words: its short-lived kind, else its grade (not live), else its class."""
+    return short_kind(cls, tags, statement) or ("grade %s" % grade if grade != "live" else "class %s" % cls)
+
+
+def expiry(checked: str, cls: str, tags: Sequence[str] = (), statement: str = "", grade: str = "live") -> str:
+    """The expires value a write gives: NEVER for a fact `untimed` names, the date of the class (`expires_for`) for
+    every other one."""
+    when = expires_for(checked, cls)      # the class and the date are checked for every fact
+    return NEVER if untimed(grade, cls, tags, statement) else when
 
 
 # --------------------------------------------------------------------------- text checks
@@ -829,6 +886,8 @@ def parse(text: str, name: str = "entry", path: Path | None = None) -> Entry:
     if fields["class"] not in CLASSES:
         raise bad("class", "must be one of: %s" % ", ".join(CLASSES))
     for key in ("checked", "expires", "retired"):
+        if key == "expires" and fields.get(key) == NEVER:
+            continue
         if key in fields and not _valid_date(fields[key]):
             raise bad(key, "is not an ISO date (YYYY-MM-DD)")
     # both keys of a withdrawal or neither: one of them alone is a file somebody edited by hand
@@ -1295,7 +1354,8 @@ def add(statement: str, *, scope: str, tags: Sequence[str], grade: str, cls: str
         kb_id = _new_id(folder)
         path = folder / ENTRIES / (kb_id + ".md")
         entry = Entry(id=kb_id, scope=scope, tags=tuple(tag_list), grade=grade, checked=checked, cls=cls,
-                      expires=expires_for(checked, cls), source=source, tried=tuple(tried), statement=statement,
+                      expires=expiry(checked, cls, tag_list, statement, grade), source=source, tried=tuple(tried),
+                      statement=statement,
                       path=path)
         _store(folder, entries + [entry], entry, today, reg, previous=None)
     return entry
@@ -1389,7 +1449,7 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
         return _save(folder, entries, _replace(old, statement=statement, checked=at,
                                                source=old.source if source is None else source,
                                                tried=old.tried if new_tried is None else tuple(new_tried),
-                                               expires=expires_for(at, old.cls)), today, reg)
+                                               expires=expiry(at, old.cls, old.tags, statement, old.grade)), today, reg)
 
 
 def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), checked: str | date | None = None,
@@ -1431,7 +1491,8 @@ def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), c
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, grade=grade, source=source,
                                                tried=tuple(tried) if tried else old.tried, checked=when,
-                                               expires=expires_for(when, old.cls)), today, reg)
+                                               expires=expiry(when, old.cls, old.tags, old.statement, grade)),
+                     today, reg)
 
 
 def retire(kb_id: str, why: str, *, where=None, register_path: Path | None = None,
@@ -1677,7 +1738,8 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, source=source, checked=when,
-                                               expires=expires_for(when, old.cls)), today, reg)
+                                               expires=expiry(when, old.cls, old.tags, old.statement, old.grade)),
+                     today, reg)
 
 
 def merged_target(kb_id: str, where=None) -> list[str]:
@@ -1771,7 +1833,13 @@ def verify_text(text: str, name: str, register_path: Path) -> list[str]:
     except KBError as err:
         out.append(str(err))
     try:
-        if e.expires != expires_for(e.checked, e.cls):
+        dated = expires_for(e.checked, e.cls)
+        kind = short_kind(e.cls, e.tags, e.statement)
+        if e.expires == NEVER and not untimed(e.grade, e.cls, e.tags, e.statement):
+            out.append("expires is none, but %s keeps the %d days of its class" % (
+                "a fact of the kind %s changes by itself and" % kind if kind else "a fact of the grade %s" % e.grade,
+                CLASSES[e.cls]))
+        elif e.expires != NEVER and e.expires != dated:
             out.append("expires does not follow checked and class (%s gives %d days)" % (e.cls, CLASSES[e.cls]))
     except KBError as err:
         out.append(str(err))
@@ -1993,6 +2061,82 @@ def expired(where=None, today: date | None = None) -> list[Entry]:
     today = today or date.today()
     return sorted((e for e in load(where) if not e.is_retired and e.is_expired(today)),
                   key=lambda e: (e.expires, e.id))
+
+
+@dataclass(frozen=True)
+class ExpiryChange:
+    entry: Entry
+    old: str
+    new: str
+    why: str
+
+
+def expiry_plan(entries: Iterable[Entry]) -> tuple[list[ExpiryChange], dict[str, int]]:
+    """What `migrate_expiry` changes (the owner's word of 2026-12-05: no three-month timer). A live fact that does not
+    change by itself loses its time expiry (NEVER); a short-lived one (`short_kind`) and one of another grade keep the
+    date of their class, and get it back when they carry NEVER. Retired entries stay as they are. Returns (changes,
+    the facts that keep their timer, by kind: the short-lived kind, else "grade G")."""
+    changes: list[ExpiryChange] = []
+    kept: dict[str, int] = {}
+    for e in sorted(entries, key=lambda x: x.id):
+        if e.is_retired:
+            continue
+        timed = not untimed(e.grade, e.cls, e.tags, e.statement)
+        label = timer_label(e.grade, e.cls, e.tags, e.statement)
+        if timed and e.expires == NEVER:
+            changes.append(ExpiryChange(e, e.expires, expires_for(e.checked, e.cls),
+                                        "keeps a timer (%s): the %d days of its class" % (label, CLASSES[e.cls])))
+        elif timed:
+            kept[label] = kept.get(label, 0) + 1
+        elif e.expires != NEVER:
+            changes.append(ExpiryChange(e, e.expires, NEVER, "holds until a reason (grade %s, class %s)"
+                                        % (e.grade, e.cls)))
+    return changes, kept
+
+
+def migrate_expiry(where=None, *, go: bool = False, today: date | None = None,
+                   register_path: Path | None = None) -> tuple[list[ExpiryChange], dict[str, int]]:
+    """`awb kb migrate-expiry`: the plan of `expiry_plan` over the knowledge base, written only with `go` (every changed
+    entry file and INDEX.md under the writer lock; a failed write puts back what was written). Nothing but the expires
+    line of an entry changes."""
+    today = today or date.today()
+    folder = root(where)
+    if not go:
+        return expiry_plan(load(folder))
+    with _locked(folder):
+        entries = load(folder)
+        changes, kept = expiry_plan(entries)
+        if not changes:
+            return changes, kept
+        new = {c.entry.id: _replace(c.entry, expires=c.new) for c in changes}
+        written: list[tuple[Path, str]] = []
+        try:
+            for e in new.values():
+                path = folder / ENTRIES / (e.id + ".md")
+                old = _read_text(path)
+                _write_atomic(path, render(e))
+                written.append((path, old))
+            write_index(folder, [new.get(e.id, e) for e in entries], today, register_path=register_of(register_path))
+        except BaseException:
+            for path, old in written:
+                _write_atomic(path, old)
+            raise
+    return changes, kept
+
+
+def expiry_lines(changes: Sequence[ExpiryChange], kept: dict[str, int], go: bool) -> list[str]:
+    """The lines `awb kb migrate-expiry` prints: one per changed entry, then the counts."""
+    out = ["%s: expires %s -> %s, %s" % (c.entry.id, c.old, c.new, c.why) for c in changes]
+    drop = [c for c in changes if c.new == NEVER]
+    back = len(changes) - len(drop)
+    grades: dict[str, int] = {}
+    for c in drop:
+        grades[c.entry.grade] = grades.get(c.entry.grade, 0) + 1
+    out.append("%s: %d lose their time expiry (%s), %d get the date of their class back, %d keep their timer (%s)" % (
+        "written" if go else "dry run, nothing written", len(drop),
+        ", ".join("%s %d" % kv for kv in sorted(grades.items())) or "none", back, sum(kept.values()),
+        ", ".join("%s %d" % kv for kv in sorted(kept.items())) or "none"))
+    return out
 
 
 def is_due(e: Entry, today: date | None = None, days: int = 0, requested: dict[str, list[str]] | None = None
@@ -2276,6 +2420,13 @@ def _refused(command: str, ref: Refused, reg: Path, today: date) -> int:
     return 1
 
 
+def _history(entry: Entry, outcome: str, today: date) -> None:
+    """One line of the check history (awb/factstats.py) after a command of a session; never fails the command."""
+    from awb import factstats
+
+    factstats.record_quietly([factstats.Check(entry.id, today.isoformat(), outcome, entry.grade)])
+
+
 def _cmd_add(args, today: date) -> int:
     reg = register_of()
     try:
@@ -2286,6 +2437,7 @@ def _cmd_add(args, today: date) -> int:
         return _refused("add", ref, reg, today)
     print("added %s (scope %s, grade %s, class %s, expires %s)" % (entry.id, entry.scope, entry.grade, entry.cls,
                                                                    entry.expires))
+    _history(entry, "added", today)
     _print_similar(_near(entry.statement, load(), entry.scope, skip_id=entry.id), reg, today)
     return 0
 
@@ -2299,6 +2451,8 @@ def _cmd_amend(args, today: date) -> int:
         return _refused("amend", ref, reg, today)
     print("amended %s: the statement is replaced (checked %s, expires %s)" % (entry.id, entry.checked,
                                                                               entry.expires))
+    if args.checked:       # a new check date: the check corrected the fact; without one it is a wording fix
+        _history(entry, "amended", today)
     _print_similar(_near(entry.statement, load(), entry.scope, skip_id=entry.id), reg, today)
     return 0
 
@@ -2311,6 +2465,7 @@ def _cmd_recheck(args, today: date) -> int:
     except Refused as ref:
         return _refused("recheck", ref, reg, today)
     print("rechecked %s: grade %s, checked %s, expires %s" % (entry.id, entry.grade, entry.checked, entry.expires))
+    _history(entry, "confirmed", today)
     return 0
 
 
@@ -2501,6 +2656,17 @@ def _cmd_renew(args, today: date) -> int:
         return _refused("renew", ref, reg, today)
     print("renewed %s: checked %s, expires %s, grade %s kept" % (entry.id, entry.checked, entry.expires,
                                                                   entry.grade))
+    _history(entry, "confirmed", today)
+    return 0
+
+
+def _cmd_migrate_expiry(args, today: date) -> int:
+    if args.dry_run == args.go:
+        print("awb kb migrate-expiry: give --dry-run or --go", file=sys.stderr)
+        return 2
+    changes, kept = migrate_expiry(go=args.go, today=today)
+    for line in expiry_lines(changes, kept, args.go):
+        print(line)
     return 0
 
 
@@ -2641,6 +2807,16 @@ def _parser():
     s.add_argument("--out", type=Path, default=None, help="where the built datasets are (default: <shared>/datasets)")
     s.add_argument("--date", default=None, help="the dataset of that date (default: the newest)")
     s.set_defaults(func=_cmd_review)
+
+    from awb import factstats
+
+    factstats.add_parsers(sub)
+
+    s = sub.add_parser("migrate-expiry", help="drop the time expiry of the facts that hold until a reason; the "
+                                              "short-lived ones (availability, stock, flavor lists, quotas) keep it")
+    s.add_argument("--dry-run", action="store_true", help="print what would change and write nothing")
+    s.add_argument("--go", action="store_true", help="write the change")
+    s.set_defaults(func=_cmd_migrate_expiry)
 
     s = sub.add_parser("index", help="write INDEX.md again")
     s.set_defaults(func=_cmd_index)

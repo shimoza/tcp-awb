@@ -1026,7 +1026,8 @@ DELEGATED = {
     "gate": ("gate", "the commit gate"),
     "vault": ("vault", "the vault: serve, unlock, lock, status, encrypt"),
     "kb": ("kb", "the knowledge base: add, amend, merge, how, bench, recheck, renew, retire, find, show, scope, "
-           "expired, export, import, review, index, verify, recheck-run, recheck-watch, pattern, purge"),
+           "expired, export, import, review, index, verify, recheck-run, recheck-watch, pattern, purge, dispute, "
+           "stats, history, log-check, migrate-expiry"),
     "ledger": ("ledger", "the activity ledger: add, list"),
     "report": ("ledger", "reports from the ledger by customer, technology, kind or project"),
     "career": ("career", "the career log: add, update, due"),
@@ -1116,6 +1117,11 @@ def _delegate(name: str, argv: list[str]) -> int:
         # the recheck run calls the cloud through the key service: it lives in the platform package, which the
         # core kb never imports
         mod, argv = importlib.import_module("awb.tcp.recheck"), list(argv[1:])
+    if name == "kb" and argv[:1] == ["dispute"]:
+        from types import SimpleNamespace
+
+        rc = importlib.import_module("awb.tcp.recheck")
+        mod, argv = SimpleNamespace(main=rc.dispute_main), list(argv[1:])
     if name == "kb" and argv[:1] == ["recheck-watch"]:
         mod, argv = importlib.import_module("awb.tcp.recheckwatch"), list(argv[1:])
     if name == "kb" and argv[:1] == ["pattern"]:

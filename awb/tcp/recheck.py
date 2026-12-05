@@ -97,8 +97,9 @@ MAX_STATE_SENTENCES = 3
 STATE_TSV = ("recheck", "state.tsv")
 REFUTED_TSV = ("recheck", "refuted.tsv")
 REQUESTED_TSV = ("recheck", "requested.tsv")
-REQUEST_KINDS = ("release note", "service description", "docs mirror")
-"""The reasons a refresh requests a recheck, each the start of the REASON of a line of requested.tsv."""
+REQUEST_KINDS = ("release note", "service description", "docs mirror", "dispute")
+"""The reasons a refresh requests a recheck, each the start of the REASON of a line of requested.tsv; a dispute is
+the request of a project that saw the fact contradicted (`awb kb dispute`)."""
 _REASON_CHARS = 160
 DUE_DAYS = 8
 """A weekly run takes every entry that expires within the 7 days to the next run plus 1 day of margin (task KS)."""
@@ -205,22 +206,91 @@ class Pick:
     other_tier: list[kb.Entry] = field(default_factory=list)
     owner: list[kb.Entry] = field(default_factory=list)
     not_expired: list[str] = field(default_factory=list)
+    reasons: dict = field(default_factory=dict)        # id -> the reasons it is in the queue, the first one leads
+    kinds: dict = field(default_factory=dict)          # id -> the kind of its first reason (queue_reasons)
+    never_live: list[kb.Entry] = field(default_factory=list)   # docs or contract, never checked live, nothing else due
+    left: list[kb.Entry] = field(default_factory=list)  # confirmed unchanged LEAVE_AFTER times, due by its timer only
 
 
-def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None) -> Pick:
-    """Step 1: the entries due (expired or expiring within DUE_DAYS, or with an open request of requested.tsv) sorted
-    into the run and the lists that are not touched. An entry whose grade is not live goes to the owner's list whatever its block says: a run never raises a
-    grade. An id that is not in the knowledge base raises KBError."""
+def queue_reasons(e: kb.Entry, today: datetime.date, rows: list[tuple[str, str, str]], history: list,
+                  refutes: dict[str, str]) -> list[tuple[str, str]]:
+    """Why an entry is in the recheck queue (the owner's word of 2026-12-05: a recheck on a reason, never by a timer
+    alone), as (kind, one line), the strongest first:
+    - request: a dispute of a project, a changed section of the service description, a changed docs page or a
+      release note (a line of requested.tsv dated up to the next run and after the entry's check);
+    - unsettled: its last check refuted or amended it (refuted.tsv or the check history): checked until it holds once
+      unchanged;
+    - timer: its time expiry, for a fact that keeps one (kb.untimed: availability, stock, flavor lists, quotas; every
+      grade but live);
+    - never live: a docs or contract fact never checked live (a run never raises a grade: listed, never run)."""
+    from awb import factstats
+
+    limit = today + datetime.timedelta(days=DUE_DAYS)
+    out = []
+    for i, day, reason in sorted(rows, key=lambda r: (request_kind(r[2]) != "dispute", r[1])):
+        if i == e.id and day <= limit.isoformat() and e.checked < day:
+            out.append(("request", "%s, requested %s" % (reason, day)))
+    last = factstats.unsettled(history)
+    if last is not None and last.date >= e.checked:
+        out.append(("unsettled", "%s at its check of %s: checked again until it holds once unchanged"
+                    % (last.outcome, last.date)))
+    elif refutes.get(e.id, "") >= e.checked:
+        out.append(("unsettled", "refuted at its check of %s: checked again until it holds once unchanged"
+                    % refutes[e.id]))
+    if e.is_expired(limit):
+        kind = kb.short_kind(e.cls, e.tags, e.statement)
+        out.append(("timer", "%s expires %s" % ("changes by itself (%s):" % kind if kind else "keeps the timer of "
+                                                "its %s:" % kb.timer_label(e.grade, e.cls), e.expires)))
+    if e.grade in ("docs", "contract"):
+        out.append(("never live", "grade %s, never checked live" % e.grade))
+    return out
+
+
+def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, history_path=None) -> Pick:
+    """Step 1: the entries with a reason (`queue_reasons`), sorted into the run and the lists that are not touched. An
+    entry whose grade is not live goes to the owner's list whatever its block says: a run never raises a grade; one
+    whose only reason is that it was never checked live goes to the list never_live. An entry due by its timer alone
+    that was confirmed unchanged factstats.LEAVE_AFTER times in a row leaves the queue (the list left) until a reason
+    appears. The run is ordered by the error rate of the entry's service and class (factstats.priority), highest
+    first, then by expiry. An id that is not in the knowledge base raises KBError."""
+    from awb import factstats
+
     today = today or datetime.date.today()
-    expired = kb.due(where, today, DUE_DAYS, requested=requested_dates())
+    rows = requests()
+    refutes = refuted()
+    checks = factstats.load(history_path)
+    history = factstats.by_id(checks)
+    entries = [e for e in kb.load(where) if not e.is_retired]
+    table = factstats.rates(entries, checks)
+    queued: list[kb.Entry] = []
+    out = Pick()
+    for e in entries:
+        why = queue_reasons(e, today, rows, history.get(e.id, []), refutes)
+        if not why:
+            continue
+        kinds = {k for k, _ in why}
+        out.reasons[e.id] = [w for _, w in why]
+        out.kinds[e.id] = why[0][0]
+        n = factstats.streak(history.get(e.id, []))
+        if "timer" in kinds and kinds <= {"timer", "never live"} and n >= factstats.LEAVE_AFTER:
+            out.left.append(e)
+            out.reasons[e.id] = ["confirmed unchanged %d times in a row: out of the queue until a reason appears" % n]
+            out.kinds[e.id] = "left"
+            continue
+        if kinds == {"never live"}:
+            out.never_live.append(e)
+            continue
+        queued.append(e)
+    queued.sort(key=lambda e: (-factstats.priority(e, table), e.expires, e.id))
     if ids:
         for i in ids:
             kb.get(i, where)
-        known = {e.id for e in expired}
-        out = Pick(not_expired=[i for i in dict.fromkeys(ids) if i not in known])
-        expired = [e for e in expired if e.id in set(ids)]
-    else:
-        out = Pick()
+        known = {e.id for e in queued}
+        out.not_expired = [i for i in dict.fromkeys(ids) if i not in known]
+        queued = [e for e in queued if e.id in set(ids)]
+        out.left = [e for e in out.left if e.id in set(ids)]
+        out.never_live = [e for e in out.never_live if e.id in set(ids)]
+    expired = queued
     for e in expired:
         b = e.block
         if not b:
@@ -254,8 +324,11 @@ def read_calls(calls: str) -> list[tuple[str, str, str, dict]]:
     return out
 
 
-def dry_run_lines(p: Pick, tier: str) -> list[str]:
+def dry_run_lines(p: Pick, tier: str, paths: dict[str, list[str]] | None = None) -> list[str]:
+    """What a run would do: the calls or the recipe of each entry, the reason it is in the queue and, where a project
+    already runs what its check needs, that resource as a read-only path (`read_only_paths`); then the lists."""
     out = []
+    paths = paths or {}
     for e in p.run:
         calls = e.block["calls"]
         if tier == "write":
@@ -266,7 +339,16 @@ def dry_run_lines(p: Pick, tier: str) -> list[str]:
                 out.append("%s: %s" % (e.id, err))
         else:
             out.append("%s: %s" % (e.id, calls))
-    return out + list_lines(p)
+        out += reason_lines(p, e, paths)
+    return out + list_lines(p, paths)
+
+
+def reason_lines(p: Pick, e: kb.Entry, paths: dict[str, list[str]] | None = None) -> list[str]:
+    why = p.reasons.get(e.id, [])
+    out = ["  reason: %s" % why[0]] if why else []
+    out += ["  and: %s" % w for w in why[1:]]
+    out += ["  read-only path: %s" % x for x in (paths or {}).get(e.id, [])]
+    return out
 
 
 def owner_reason(e: kb.Entry) -> str:
@@ -277,14 +359,102 @@ def owner_reason(e: kb.Entry) -> str:
     return "grade %s, not live: a run never raises a grade" % e.grade
 
 
-def list_lines(p: Pick) -> list[str]:
+def list_lines(p: Pick, paths: dict[str, list[str]] | None = None) -> list[str]:
     out = ["checked: %d" % len(p.run)]
     for label, entries in (("no block", p.no_block), ("other tier", p.other_tier)):
         out.append("%s: %d%s" % (label, len(entries), (" (%s)" % " ".join(e.id for e in entries)) if entries else ""))
     out.append("for the owner: %d" % len(p.owner))
-    out += ["  %s (%s): %s" % (e.id, e.block.get("tier"), owner_reason(e)) for e in p.owner]
+    for e in p.owner:
+        out.append("  %s (%s): %s" % (e.id, e.block.get("tier"), owner_reason(e)))
+        out += ["    read-only path: %s" % x for x in (paths or {}).get(e.id, [])]
     if p.not_expired:
         out.append("not expired, not checked: %s" % " ".join(p.not_expired))
+    if p.never_live:
+        out.append("never checked live, docs or contract only: %d (%s)" % (
+            len(p.never_live), " ".join(e.id for e in p.never_live[:40]) + (" and %d more" % (len(p.never_live) - 40)
+                                                                            if len(p.never_live) > 40 else "")))
+    if p.left:
+        out.append("left the queue, confirmed unchanged %d times: %d (%s)" % (
+            _leave_after(), len(p.left), " ".join(e.id for e in p.left)))
+    return out
+
+
+def _leave_after() -> int:
+    from awb import factstats
+
+    return factstats.LEAVE_AFTER
+
+
+def reason_counts(p: Pick) -> dict[str, int]:
+    """The queue by the kind of its leading reason: the request kinds (dispute, service description, docs mirror,
+    release note), unsettled, timer, never live and left."""
+    out: dict[str, int] = {}
+    for e in p.run + p.no_block + p.other_tier + p.owner + p.never_live + p.left:
+        kind = p.kinds.get(e.id, "timer")
+        if kind == "request":
+            kind = request_kind(p.reasons[e.id][0])
+        out[kind] = out.get(kind, 0) + 1
+    return out
+
+
+# the resource kinds of the tenant snapshots a check may read instead of building a stand: (kind, words that name it)
+RESOURCE_WORDS = (
+    ("gpu", re.compile(r"(?i)\bgpus?\b|\bp[0-9]s?\.|\bpi[0-9]\.|\bg[0-9]\.")),
+    ("rds", re.compile(r"(?i)\brds\b|relational database")),
+    ("ecs", re.compile(r"(?i)\becs\b|elastic cloud server|\bserver\b|\bflavou?r")),
+    ("evs", re.compile(r"(?i)\bevs\b|\bdisks?\b|\bvolumes?\b")),
+    ("elb", re.compile(r"(?i)\belb\b|load balancer")),
+    ("nat", re.compile(r"(?i)\bnat\b")),
+)
+_GPU_SIZE = re.compile(r"^(?:p|pi|g)[0-9]")
+
+
+def _is_kind(item: dict, kind: str) -> bool:
+    if kind == "gpu":
+        return item.get("kind") == "ecs" and bool(_GPU_SIZE.match(str(item.get("size", ""))))
+    return item.get("kind") == kind
+
+
+def needed_kinds(e: kb.Entry) -> list[str]:
+    """The resource kinds the check of an entry needs, from its tags, its statement and its block (needs, calls)."""
+    text = " ".join((" ".join(e.tags), e.statement, e.block.get("needs", ""), e.block.get("calls", "")))
+    return [kind for kind, rx in RESOURCE_WORDS if rx.search(text)]
+
+
+def read_only_paths(entries, p=None) -> dict[str, list[str]]:
+    """For each entry whose check needs a resource kind that the newest tenant snapshot (awb tenant list) shows
+    running in a project, that resource as a read-only path: tenant, project code, handle, size. A suggestion for the
+    dry run, never a call: on a customer tenant only that project's session reads it, GET only. Empty when no snapshot
+    can be read."""
+    from awb import config, codes as _codes
+    from awb.tcp import sweep, tenants
+
+    try:
+        p = p or config.paths()
+        running = []
+        for t in tenants.load(p):
+            snap = tenants.latest(p, t.alias) or {}
+            for item in snap.get("items", []):
+                if not _codes.is_project_code(str(item.get("project", ""))):
+                    continue
+                if item.get("state") in sweep.IDLE_STATES.get(item.get("kind", ""), ()):
+                    continue
+                running.append((t.alias, item))
+    except Exception:
+        return {}
+    out: dict[str, list[str]] = {}
+    for e in entries:
+        for kind in needed_kinds(e):
+            hits = [(a, i) for a, i in running if _is_kind(i, kind)]
+            for alias, i in hits[:2]:
+                since = str(i.get("created") or "")[:10]
+                out.setdefault(e.id, []).append(
+                    "%s %s runs in %s on %s (size %s%s): read it with GET instead of a new stand; on a customer tenant "
+                    "only that project's session reads it" % (kind, i.get("handle", "-"), i.get("project"), alias,
+                                                              i.get("size") or "-",
+                                                              ", since %s" % since if since else ""))
+            if e.id in out:
+                break
     return out
 
 
@@ -407,6 +577,8 @@ class Outcome:
     file: str = ""
     written: str = ""          # what the write-back did, empty before step 6
     answers: list = field(default_factory=list)   # the answers of a read tier's calls, in order
+    resources: int = 0         # what the lab run of a write tier made and how long it took, for the check history
+    minutes: int = 0
 
 
 def _clean_text(text: str, handles) -> str:
@@ -577,6 +749,8 @@ class Recheck:
             o.file = self.rel(path)
             return o, lab.EXIT_STOPPED
         code = job.execute()
+        o.resources = len([x for x in job.made if x.state != "not created"])
+        o.minutes = max(0, round((job.t_end - job.t0) / 60)) if job.t_end else 0
         path.write_text(job.evidence(path), encoding="utf-8")
         o.file = self.rel(path)
         self.calls_log.append("%s: recipe %s, %d call(s), every call in %s" % (e.id, name, len(job.calls), o.file))
@@ -693,11 +867,34 @@ class Recheck:
                 o.written = "not written: the inventory differs"
             self.step("6 write back %s: %s" % (o.entry.id, o.written))
         self.result(p, outcomes, skipped, code, inv_state)
+        self.history(p, outcomes, skipped, write_back)
         try:
             self.handles.save()
         except Exception:
             self.err("awb kb recheck-run: the handles could not be saved")
         return code
+
+    def history(self, p: Pick, outcomes: list[Outcome], skipped, written: bool) -> None:
+        """One line per entry of the run in the check history (awb/factstats.py): the verdict of each check
+        (undecided is not run, with the kind of its reason), not run for a skipped entry and for one the owner must
+        check (what its block needs). A failed write is one line on standard error."""
+        from awb import factstats
+
+        day = self.today.isoformat()
+        rows = []
+        for o in outcomes:
+            e = o.entry
+            if o.verdict == "undecided" or not written:
+                why = o.why if o.verdict == "undecided" else "the inventory differs, nothing written"
+                rows.append(factstats.Check(e.id, day, "not run", e.grade, factstats.not_run_why(why),
+                                            o.resources, o.minutes))
+            else:
+                rows.append(factstats.Check(e.id, day, o.verdict, e.grade, "recheck run %s" % self.tier,
+                                            o.resources, o.minutes))
+        rows += [factstats.Check(e.id, day, "not run", e.grade, factstats.not_run_why(why)) for e, why in skipped]
+        rows += [factstats.Check(e.id, day, "not run", e.grade, factstats.not_run_why(owner_reason(e)))
+                 for e in p.owner]
+        factstats.record_quietly(rows, err=self.err)
 
     def result(self, p: Pick, outcomes: list[Outcome], skipped, code: int, inv_state: str) -> None:
         from awb import config
@@ -794,6 +991,55 @@ def request(rows, path=None) -> int:
     return len(new)
 
 
+def dispute(kb_id: str, source: str, day: datetime.date | None = None, *, where=None,
+            register_path=None) -> bool:
+    """`awb kb dispute ID --source TEXT`: a project saw the fact contradicted. A request "dispute SOURCE" in
+    requested.tsv (the next weekly run takes the entry, before every other reason) and the line disputed in the check
+    history. The source names the project and the tenant by code ("live read on CUST-XXXX tenant, tcp-xxxx, DATE")
+    and goes through the text checks of `kb add`. True when the request is new. Raises KBError or Refused."""
+    from awb import factstats
+
+    day = day or datetime.date.today()
+    e = kb.get(kb_id, where)
+    if e.is_retired:
+        raise kb.KBError("%s is retired (retired %s); a retired entry is not checked again" % (e.id, e.retired))
+    source = kb._one_line_field(source, "the source")
+    problems = kb.text_problems("the source", source, kb.register_of(register_path), language=False)
+    if problems:
+        raise kb.Refused(problems)
+    n = request([(e.id, day, "dispute %s" % source)])
+    factstats.record_quietly([factstats.Check(e.id, day.isoformat(), "disputed", e.grade, "dispute")])
+    return bool(n)
+
+
+def dispute_main(argv: list[str] | None = None) -> int:
+    from awb.cli import SafeParser
+
+    ap = SafeParser(prog="awb kb dispute", description="Report that a project saw a fact contradicted: the next weekly "
+                                                       "recheck takes it first.")
+    ap.add_argument("--source", required=True,
+                    help='where it was seen, by code: "live read on CUST-XXXX tenant, tcp-xxxx, DATE"')
+    ap.add_argument("id")
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else EXIT_STOPPED
+    if not re.fullmatch(codes.KB, args.id):
+        print("awb kb dispute: an id reads like KB-Q7M4", file=sys.stderr)
+        return EXIT_STOPPED
+    try:
+        new = dispute(args.id, args.source)
+    except kb.Refused as ref:
+        print("awb kb dispute: refused: %s" % "; ".join(ref.reasons), file=sys.stderr)
+        return 1
+    except (kb.KBError, SharedModeError) as exc:
+        print("awb kb dispute: %s" % exc, file=sys.stderr)
+        return EXIT_STOPPED
+    print("disputed %s: %s" % (args.id, "the next weekly recheck takes it first" if new else
+                                "the same dispute is open already"))
+    return EXIT_OK
+
+
 def request_kind(reason: str) -> str:
     """The kind of a request (REQUEST_KINDS) from its reason, "other" for none of them."""
     return next((k for k in REQUEST_KINDS if reason.startswith(k)), "other")
@@ -814,8 +1060,12 @@ def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: boo
                 raise RecheckError("an id reads like KB-Q7M4")
         p = pick(tier, ids, where=where, today=now.date())
         if dry_run:
-            for line in dry_run_lines(p, tier):
+            paths = read_only_paths([e for e in p.run if tier == "write"] + p.owner + p.no_block)
+            for line in dry_run_lines(p, tier, paths):
                 out(line)
+            counts = reason_counts(p)
+            if counts:
+                out("queue by reason: %s" % ", ".join("%s %d" % kv for kv in sorted(counts.items())))
             return EXIT_OK
         project = service_project(project)
         tenant = tenant or tenantname.stored(config.host_conf().get("recheck_tenant"))
