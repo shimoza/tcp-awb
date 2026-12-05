@@ -1319,12 +1319,14 @@ def _store(folder: Path, entries: Sequence[Entry], entry: Entry, today: date,
 
 
 def amend(kb_id: str, statement: str, *, checked: str | date | None = None, force_new: bool = False,
-          tried: Sequence[str] | None = None, where=None, register_path: Path | None = None,
-          today: date | None = None) -> Entry:
+          tried: Sequence[str] | None = None, source: str | None = None, where=None,
+          register_path: Path | None = None, today: date | None = None) -> Entry:
     """Correct the statement of an entry, keeping its id, its scope, its tags, its grade, its class, its source
-    and its tried texts. The new statement goes through every check of `add`, a negative against the tried texts
-    the entry already carries, or against `tried` when given: those replace the old ones, because they prove the
-    corrected statement. `checked` moves only when a date is given, because an amendment corrects the wording and
+    and its tried texts. `source` replaces the source in the same step, for a fact whose old source may no longer
+    stand (a BSI page): neither amend nor recheck could take it out alone, each one checks the half it keeps; the
+    grade stays, so the new source must carry what the grade says. The new statement goes through every check of
+    `add`, a negative against the tried texts the entry already carries, or against `tried` when given: those
+    replace the old ones, because they prove the corrected statement. `checked` moves only when a date is given, because an amendment corrects the wording and
     is not a fresh check of the fact; an empty one is refused, never read as today; `expires` follows it. Raises
     Refused or KBError. Nothing is written unless every check passed."""
     today = today or date.today()
@@ -1343,8 +1345,12 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
         # would leave `awb kb expired` with a full class of freshness nobody checked. It fails loudly instead.
         raise KBError("checked is empty; leave it out to keep the date of the entry")
     when = None if checked is None else _checked(checked, today)
+    if source is not None:
+        source = _one_line_field(source, "the source")
     reg = register_of(register_path)
     problems = text_problems("the statement", statement, reg)
+    if source is not None:
+        problems += text_problems("the source", source, reg, language=False)
     for i, t in enumerate(new_tried or [], start=1):
         problems += text_problems("tried %d" % i, t, reg)
     # the rest of the checks read the entry, so they run under the lock and on what is on disk now
@@ -1362,12 +1368,14 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
         else:
             reasons += _negative_problems(statement, new_tried, "--tried")
         if old.scope == "tcp":
-            reasons += bsi_problems(statement, old.source, old.tried if new_tried is None else new_tried)
+            reasons += bsi_problems(statement, old.source if source is None else source,
+                                    old.tried if new_tried is None else new_tried)
         reasons += _duplicate_problems(near, force_new)
         if reasons:
             raise Refused(reasons, near)
         at = when or old.checked
         return _save(folder, entries, _replace(old, statement=statement, checked=at,
+                                               source=old.source if source is None else source,
                                                tried=old.tried if new_tried is None else tuple(new_tried),
                                                expires=expires_for(at, old.cls)), today, reg)
 
@@ -2274,7 +2282,7 @@ def _cmd_amend(args, today: date) -> int:
     reg = register_of()
     try:
         entry = amend(args.id, _statement_of(args.statement), checked=args.checked, force_new=args.force_new,
-                      tried=args.tried, today=today)
+                      tried=args.tried, source=args.source, today=today)
     except Refused as ref:
         return _refused("amend", ref, reg, today)
     print("amended %s: the statement is replaced (checked %s, expires %s)" % (entry.id, entry.checked,
@@ -2530,6 +2538,8 @@ def _parser():
     s.add_argument("--checked", default=None, help="ISO date of a new check (default: the date of the entry)")
     s.add_argument("--tried", action="append", default=None,
                    help="what proves the corrected statement, for a negative (twice); replaces the old tried texts")
+    s.add_argument("--source", default=None,
+                   help="a new source, one line, replacing the old one in the same step (the grade stays)")
     s.add_argument("--force-new", action="store_true", help="amend even when a similar entry exists")
     s.add_argument("id")
     s.add_argument("statement", nargs="+", help="the new statement, or - to read it from standard input")
