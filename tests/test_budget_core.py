@@ -220,3 +220,19 @@ def test_the_home_harness_runs_the_core_alone_over_a_folder(tmp_path, capsys):
     assert capsys.readouterr().out.split()[0] == "claude-opus-5-5"
     assert core.main(["show", "--state", str(tmp_path)]) == 0
     assert "credit" in capsys.readouterr().out
+
+
+def test_a_closed_weekly_window_moves_the_login_classes_to_the_key_while_the_credit_holds():
+    now = at("2026-12-05 22:00")
+    s = core.sub_mode(core.sub_reading(sub(weekly=100.0, read_at="2026-12-05T21:55:00Z")), RULES, now)
+    assert "all" in s["closed"]
+    b = core.billing_reading(billing())
+    for week in (0.0, 80.0):                                    # spend and normal credit
+        c = core.credit_mode(b, {"spent": [], "week_usd": week}, None, None, RULES, now)
+        d = core.decide(s, c, RULES, "auto", 0.0, now)
+        assert {d["models"][k]["pot"] for k in ("mechanical", "build", "review")} == {"key"}
+        assert d["applied"]["runner_pot"] == "key"
+    low = core.billing_reading(billing(max_left=3.0, ultra_left=5.0, purchased=1.0))
+    c = core.credit_mode(low, {"spent": [], "week_usd": 0.0}, None, None, RULES, now)
+    d = core.decide(s, c, RULES, "auto", 0.0, now)
+    assert d["models"]["build"]["pot"] == "login" and d["applied"]["runner_pot"] == "login-only"

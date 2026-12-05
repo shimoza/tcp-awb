@@ -434,6 +434,8 @@ def decide(sub: dict, credit: dict, rules: dict, build_mode: str, fable_credit_u
         pot = "key" if rules["auto_runner_pot"] else "login"
         if not rules["auto_runner_pot"]:
             proposals.append("put the runner on the key: the credit lapses unused (auto_runner_pot = yes)")
+    elif "all" in sub["closed"] and c == "normal":
+        pot = "key" if rules["auto_runner_pot"] else "login"
     else:
         pot = "login"
     # 2. the weekly key cap
@@ -447,8 +449,10 @@ def decide(sub: dict, credit: dict, rules: dict, build_mode: str, fable_credit_u
         fable = "key"
     if fable is None and c in ("spend", "normal") and fable_room > 0 and not rules["auto_fable_from_credit"]:
         proposals.append("allow Fable from the credit for judgment work (auto_fable_from_credit = yes)")
-    table = {"mechanical": ("sonnet", "login"), "build": ("opus", "login"), "review": ("opus", "login"),
-             "judgment": ("fable", fable) if fable else ("opus", "login"), "ask": ("ask", "key")}
+    # a closed weekly window of all models moves the login classes to the key while the credit holds
+    base = "key" if "all" in sub["closed"] and c in ("spend", "normal") else "login"
+    table = {"mechanical": ("sonnet", base), "build": ("opus", base), "review": ("opus", base),
+             "judgment": ("fable", fable) if fable else ("opus", base), "ask": ("ask", "key")}
     if not rules["auto_model_table"]:
         proposals.append("the model table is shown, not applied (auto_model_table = no)")
     models = {k: {"model": m, "id": MODEL_IDS.get(m, m), "pot": p} for k, (m, p) in table.items()}

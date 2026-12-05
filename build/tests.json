@@ -37430,6 +37430,13 @@
    "status": "passing"
   },
   {
+   "id": "MB-CORE-017",
+   "phase": "model-budget",
+   "name": "a closed weekly window moves the login classes to the key while the credit holds (owner 2026-12-05: all quotas at zero, go on the key)",
+   "run": ".venv/bin/pytest tests/test_budget_core.py::test_a_closed_weekly_window_moves_the_login_classes_to_the_key_while_the_credit_holds",
+   "status": "passing"
+  },
+  {
    "id": "MB-HOST-001",
    "phase": "model-budget",
    "name": "the key spend comes from the ledger per day with its fable part (awb budget, the owner's yes to D1-D5 of 2026-12-05)",
@@ -38130,6 +38137,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5447,
+ "total_tests": 5448,
  "checked": "2026-11-22"
 }
