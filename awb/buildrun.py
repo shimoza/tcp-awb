@@ -770,7 +770,7 @@ class Runner:
     # ------------------------------------------------------------------ a branch from outside (F2 G1)
 
     def _check_ctx(self, run: build.Run) -> Ctx:
-        ctx = Ctx(check_task(run.id), run)
+        ctx = Ctx(check_task(run.id, replaced_tests(_text(run.folder / TESTS_REPLACED) or "") or ()), run)
         ctx.tip = (_text(run.folder / "head") or "").strip()
         ctx.start = (_text(run.folder / "start") or "").strip()
         return ctx
@@ -1401,16 +1401,35 @@ def nudge_main() -> int:
 ALLOW_PROTECTED = "allow-protected"
 """The file of a check's run folder that `--allow-protected` writes (R2): check 7 then passes a change of a path in
 `build_checks.PROTECTED` and names it; without the file such a change is `red: protected path`."""
+TESTS_REPLACED = "tests-replaced"
+"""The file of a check's run folder that `--tests-replaced` writes, one test per line: an id of build/tests.json or a
+test node id, as the `tests_replaced:` field of a queued task takes them. Check 10 then passes the loss of those tests
+and names them; any other lost test stays `red: tests lost`."""
 
 
-def check_main(ref: str, host: Host | None = None, allow_protected: bool = False) -> int:
+def replaced_tests(text: str) -> tuple[str, ...] | None:
+    """The tests of `--tests-replaced` (commas or spaces between them), each a test id as `tests_replaced:` takes it;
+    None when one is not."""
+    tests = tuple(dict.fromkeys(t for t in re.split(r"[,\s]+", text or "") if t))
+    if not tests or not all(build._test_id(t) for t in tests):
+        return None
+    return tests
+
+
+def check_main(ref: str, host: Host | None = None, allow_protected: bool = False,
+               tests_replaced: tuple[str, ...] = ()) -> int:
     """`awb build check REF` (F2 G1): REF of the owner's working copy into the quarantine of main.git, then the checks
     of a task on it (check_branch) through the runner's lock: at once when no runner holds it, else the runner takes
     it between two tasks and this waits. The state line and the check lines; exit 0 for `passed`, else 1. It never
     merges, pushes or deploys and starts no model session. `allow_protected` lets the branch change a protected path
-    (R2), which the owner reads first."""
+    (R2), which the owner reads first. `tests_replaced` names the tests the branch replaced on purpose: check 10 lets
+    them go, as it does for the `tests_replaced:` field of a queued task."""
     if config.is_work_user() or config.is_build_user():
         print("awb build: the check of a branch is the owner's", file=sys.stderr)
+        return 2
+    if tests_replaced and replaced_tests(" ".join(tests_replaced)) is None:
+        print("awb build: --tests-replaced takes ids of build/tests.json or test node ids (tests/...py::name)",
+              file=sys.stderr)
         return 2
     try:
         h = host or Host.from_config()
@@ -1434,6 +1453,8 @@ def check_main(ref: str, host: Host | None = None, allow_protected: bool = False
         _write(run.folder / build.CHECK_REF, branch + "\n")
     if allow_protected:
         _write(run.folder / ALLOW_PROTECTED, "yes\n")
+    if tests_replaced:
+        _write(run.folder / TESTS_REPLACED, "".join(t + "\n" for t in replaced_tests(" ".join(tests_replaced))))
     runner = Runner(h)
     fetched = fetch_ref(h, runner._check_ctx(run), commit)
     if not fetched:

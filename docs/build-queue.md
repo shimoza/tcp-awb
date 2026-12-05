@@ -35,6 +35,7 @@ awb build nudge              # a mail with your next commands for a task asked, 
 awb build quick              # before the full run: import rules, test list, repository rules, gate selftest, the test files of the changed modules
 awb build check pr-12        # a branch from outside: the gate and the suite as awb-build, nothing merged
 awb build check pr-12 --allow-protected   # the same, a change of seal/, plugin/hooks/, rules/ ... let through
+awb build check pr-12 --tests-replaced tests/test_x.py::test_old,SB1-20   # the same, these tests may go
 awb pr take 12               # gh says it is yours; fetch, rebase onto main, the check, merge --no-ff, push, close
 ```
 
@@ -137,7 +138,11 @@ first failure, as `red: gate name` or `red: tests lost`) and the check lines, ex
 `runs/C-001/1/result.md`; `awb build list` and the board show the newest three checks. A branch that changes
 `seal/`, `plugin/hooks/`, `rules/`, `.claude/`, `CLAUDE.md` or `CLAUDE.local.md` is `red: protected path` before
 any code runs, with a line that names the paths: read their diff, then `awb build check REF --allow-protected` lets
-them through and the check line names them. Merging stays your step.
+them through and the check line names them. A branch that replaced a test on purpose names it with
+`--tests-replaced TEST[,TEST...]`, an id of build/tests.json or a test node id as the `tests_replaced` field of a
+task takes them: the check writes them to `tests-replaced` in its run folder, check 10 lets their loss pass and its
+line names them. Any other lost test stays `red: tests lost`, and the check lines then name the lost nodes (at most
+20) and the option. Merging stays your step.
 A check records the branch name REF in `ref` beside `head`. A new `awb build check` of the same branch replaces a
 check of an older head that is still queued: that one ends `stopped: replaced by C-MMM` and never runs. `awb build
 stop C-NNN` ends a queued check with `stopped: by_owner`; a running one gets the same state and its suite unit

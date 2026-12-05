@@ -28,6 +28,7 @@ from awb.build_units import (SMALL_MAX, SUITE_CPU_QUOTA, Ctx, Ended, Host, Spec,
 
 HAND_SECONDS = 600
 MAX_COMMITS = 5
+LOST_SHOWN = 20             # a check of a branch names at most this many lost nodes in checks.log
 FLAKY_DAYS = 7              # A7: a node flaky a second time in this many days gets a line in build/queue
 FLAKY_LOG = ".flaky.tsv"    # runs/.flaky.tsv: time, id, run, a hash of the node, the node as shown
 FLAKY_FILE = "FLAKY.md"     # build/queue/FLAKY.md: the lines for the owner, which the steering session reads
@@ -825,8 +826,17 @@ def check_hollow(host: Host, ctx: Ctx, after: dict[str, str]) -> None:
             ctx.removed_tests += 1
     ctx.lost = len(lost)
     if lost:
+        if build.CHECK_ID_RE.fullmatch(ctx.tid):
+            for node in sorted(lost)[:LOST_SHOWN]:
+                ctx.lines.append("- lost: %s" % _node_shown(node))
+            if len(lost) > LOST_SHOWN:
+                ctx.lines.append("- lost: %d more" % (len(lost) - LOST_SHOWN))
+            ctx.lines.append("- a test replaced on purpose: awb build check REF --tests-replaced NODE[,NODE...]")
         raise _fail(ctx, 10, "red: tests lost")
-    _ok(ctx, 10, "%d skip or xfail marker(s) added, %d test line(s) removed" % (ctx.markers, ctx.removed_tests))
+    note = "%d skip or xfail marker(s) added, %d test line(s) removed" % (ctx.markers, ctx.removed_tests)
+    if build.CHECK_ID_RE.fullmatch(ctx.tid) and ctx.task.tests_replaced:
+        note += "; replaced by --tests-replaced: %s" % " ".join(ctx.task.tests_replaced)
+    _ok(ctx, 10, note)
 
 
 def check_own(host: Host, ctx: Ctx) -> None:
@@ -894,11 +904,13 @@ CHECK_MAX_COMMITS = 200
 CHECK_WAIT = 5.0            # how often `awb build check` looks whether the runner took and ended its check
 
 
-def check_task(cid: str) -> build.Task:
-    """The stand-in block of a check of a branch: no paths, no replaced test, no own check. Check 10 reads
-    `tests_replaced`, so a branch from outside may drop no test that passed on its merge base."""
-    return build.Task(cid, "check of a branch", 0, build.DEFAULTS["model"], build.DEFAULTS["effort"], (), (), (), (),
-                      int(build.DEFAULTS["budget"]), int(build.DEFAULTS["clock"]), "build/queue/%s.md" % cid)
+def check_task(cid: str, tests_replaced: tuple[str, ...] = ()) -> build.Task:
+    """The stand-in block of a check of a branch: no paths, no own check and only the replaced tests the owner named
+    with `--tests-replaced`. Check 10 reads `tests_replaced`, so a branch from outside may drop no other test that
+    passed on its merge base."""
+    return build.Task(cid, "check of a branch", 0, build.DEFAULTS["model"], build.DEFAULTS["effort"], (), (),
+                      tuple(tests_replaced), (), int(build.DEFAULTS["budget"]), int(build.DEFAULTS["clock"]),
+                      "build/queue/%s.md" % cid)
 
 
 def _working(host: Host) -> str:

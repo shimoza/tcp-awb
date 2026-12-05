@@ -1320,6 +1320,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--allow-protected", action="store_true",
                    help="let the branch change %s (else red: protected path); read the diff of those paths first"
                         % ", ".join(PROTECTED))
+    s.add_argument("--tests-replaced", metavar="TEST[,TEST...]", default=None,
+                   help="tests the branch replaced on purpose, as the tests_replaced field of a queued task takes "
+                        "them (ids of build/tests.json or test node ids): check 10 lets their loss pass and names "
+                        "them, any other lost test stays red: tests lost")
     s = sub.add_parser("quick", help="a short test run before the full one: the import rules, the test list, the "
                                      "repository rules, the gate selftest and the test files of the modules "
                                      "changed since REF (default main)")
@@ -1347,9 +1351,17 @@ def main(argv: list[str] | None = None) -> int:
         from awb import buildrun
 
         if args.command == "check":
+            kw: dict = {}
             if args.allow_protected:
-                return buildrun.check_main(args.ref, allow_protected=True)
-            return buildrun.check_main(args.ref)
+                kw["allow_protected"] = True
+            if args.tests_replaced is not None:
+                tests = buildrun.replaced_tests(args.tests_replaced)
+                if tests is None:
+                    print("awb build: --tests-replaced takes ids of build/tests.json or test node ids "
+                          "(tests/...py::name)", file=sys.stderr)
+                    return 2
+                kw["tests_replaced"] = tests
+            return buildrun.check_main(args.ref, **kw)
         if args.command == "serve":
             return buildrun.serve_main()
         if args.command == "selftest":
