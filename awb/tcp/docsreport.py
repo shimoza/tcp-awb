@@ -32,7 +32,8 @@ is a gap, not an error, and is no candidate. `find` lists these facts and counts
 
 The draft is `<store>/DR-NNNN.md`: a header for the owner (the fact, its check date, the page, the commit of the
 mirror, how the page was read), a line `---` and below it the issue exactly as it would be posted: the title and one
-`### Label` block per field of the form, as GitHub renders a form. The document URL is built from the path of the
+`### Label` block per field of the form, as GitHub renders a form. The quote stands in a code block: it is the
+text of the page as written and no check of the house style reads it. The document URL is built from the path of the
 page and `otcdocs_doc_link` of the document's conf.py; the documentation website itself is never fetched (it blocks
 robots). `approve` runs the screen again over the text as it stands then (the owner may have edited it), records the
 date and the SHA-256 of the text and prints where the issue would be opened. An approved text that is edited later
@@ -522,6 +523,8 @@ def draft(kb_id: str, spec_text: str, *, offline: bool = False, where=None, fold
     def carries(text: str) -> bool:
         return not body_text(text) if empty else quote in flat(text)
 
+    if "```" in quote:
+        raise Refused("quote: it carries a code fence, take a part of the page without one")
     if not carries(page["text"]):
         raise Refused("page: it carries text below its title" if empty
                       else "quote: the page of the docs mirror does not carry it as written")
@@ -541,7 +544,7 @@ def draft(kb_id: str, spec_text: str, *, offline: bool = False, where=None, fold
     source = BLOB % (ORG, page["repo"], page["commit"], page["path"])
     context = ["Source file of the page: %s" % source]
     context.append("The page carries no text below its title." if empty
-                   else "Text of the page as it stands there:\n\n> %s" % quote)
+                   else "Text of the page as it stands there:\n\n```\n%s\n```" % quote)
     context.append("The behaviour was checked on %s %s." % (e.checked, PROOF_WORDS[evidence(e.source)]))
     values = {"users_impact": spec["impact"], "url": page["url"], "description": description,
               "additional_context": "\n\n".join(context)}

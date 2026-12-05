@@ -136,6 +136,10 @@ def served(text: str = RST):
     return fetch
 
 
+def flat_has(text: str, part: str) -> bool:
+    return part in docsreport.flat(text)
+
+
 def make(e: kb.Entry, spec: dict | None = None, **kw) -> dict:
     kw.setdefault("fetch", served())
     return docsreport.draft(e.id, json.dumps(SPEC if spec is None else spec), **kw)
@@ -212,7 +216,7 @@ def test_a_draft_fills_the_form_of_the_repository_in_its_order(home, docs, store
     for label in ("Bug detail description:", "Preconditions:", "How to reproduce:", "Result of the issue:",
                   "Expected result:"):
         assert label in parts["Description"]
-    assert "> " + QUOTE in parts["More context"]
+    assert "\n\n```\n%s\n```\n\n" % QUOTE in parts["More context"]
     assert "https://github.com/opentelekomcloud-docs/%s/blob/%s/umn/source/faqs/" % (REPO, COMMIT) \
         in parts["More context"]
     assert "The behaviour was checked on %s in a live test." % DAY in parts["More context"]
@@ -226,6 +230,28 @@ def test_the_quote_must_stand_on_the_page_of_the_mirror(home, docs, store):
     assert "quote: the page of the docs mirror does not carry it as written" in str(err.value)
     assert "1.1.0" not in str(err.value)
     assert not list(store.glob("DR-*.md")) if store.exists() else True
+
+
+def test_the_quote_is_a_code_block_the_style_check_leaves_alone(home, docs, store, tmp_path):
+    """A quote is the page as written: a comma before "and" in it is no tell of the draft (drafts of 2026-12-04)."""
+    from awb import writing
+
+    quote = "Kafka instances support versions 2.3.0, 2.7, and 3.x."
+    page = RST.replace("versions\n2.3.0, 2.7 and", "versions\n2.3.0, 2.7, and")
+    assert flat_has(page, quote)
+    (docs / PAGE).write_text(page, encoding="utf-8")
+    e = fact()
+    make(e, dict(SPEC, quote=quote), fetch=served(page))
+    _, issue = docsreport.get("DR-0001", store)
+    assert "```\n%s\n```" % quote in issue and "> " + quote not in issue
+    text = tmp_path / "issue.md"
+    text.write_text(issue, encoding="utf-8")
+    assert writing.main(["check", str(text), "--mode", "doc"]) == 0
+    text.write_text(issue.replace("```\n", ""), encoding="utf-8")
+    assert writing.main(["check", str(text), "--mode", "doc"]) == 1
+    with pytest.raises(docsreport.Refused) as err:
+        make(e, dict(SPEC, quote="``` " + QUOTE))
+    assert str(err.value).startswith("quote: it carries a code fence")
 
 
 def test_a_page_fixed_on_github_since_the_mirror_is_refused(home, docs, store):
