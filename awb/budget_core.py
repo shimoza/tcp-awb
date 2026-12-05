@@ -108,6 +108,19 @@ def parse_time(text) -> int:
     return int(t.timestamp())
 
 
+FUTURE_SKEW = 600
+"""A reading, a side object or shares may be at most this many seconds ahead of the clock that reads them (attacker
+review 2026-12-05, P1-1: a read_at in 2030 kept the credit in spend mode for good)."""
+
+
+def past_time(text, now: float | None) -> int:
+    """parse_time, and with `now` a time more than FUTURE_SKEW after it is refused."""
+    t = parse_time(text)
+    if now is not None and t > now + FUTURE_SKEW:
+        raise BudgetError("time in the future")
+    return t
+
+
 def iso(epoch: float | None) -> str | None:
     if epoch is None:
         return None
@@ -202,7 +215,7 @@ def rules_text(rules: dict) -> str:
 
 # --------------------------------------------------------------------------- readings
 
-def sub_reading(obj) -> dict:
+def sub_reading(obj, now: float | None = None) -> dict:
     """{"version", "weekly", "models": {name: pct}, "reset": ISO, "read_at": ISO, "source", "extra": bool|None}."""
     if not isinstance(obj, dict) or obj.get("version") != VERSION:
         raise BudgetError("the subscription reading has the wrong shape")
@@ -214,7 +227,7 @@ def sub_reading(obj) -> dict:
         raise BudgetError("the subscription reading has the wrong shape")
     return {"version": VERSION, "weekly": _num(obj.get("weekly"), 0, 100),
             "models": {_model_name(k): _num(v, 0, 100) for k, v in models.items()},
-            "reset": iso(parse_time(obj.get("reset"))), "read_at": iso(parse_time(obj.get("read_at"))),
+            "reset": iso(parse_time(obj.get("reset"))), "read_at": iso(past_time(obj.get("read_at"), now)),
             "source": _text(obj.get("source", ""), 60), "extra": extra}
 
 
@@ -224,7 +237,7 @@ def _model_name(name) -> str:
     return name
 
 
-def billing_reading(obj) -> dict:
+def billing_reading(obj, now: float | None = None) -> dict:
     """The shape of budget/billing.json (HOME-HARNESS-PROMPT.md) or of `awb budget credit set`: purchased_usd,
     grants with name, remaining_usd, granted_usd, expires and granted_on, read_at, source. Numbers and grant names
     only."""
@@ -247,14 +260,14 @@ def billing_reading(obj) -> dict:
                     "expires": iso(parse_time(g.get("expires"))), "granted_on": granted_on})
     out.sort(key=lambda g: g["expires"])
     reading = {"version": VERSION, "side": obj["side"], "kind": "billing-reading",
-               "read_at": iso(parse_time(obj.get("read_at"))), "source": _text(obj.get("source", ""), 80),
+               "read_at": iso(past_time(obj.get("read_at"), now)), "source": _text(obj.get("source", ""), 80),
                "purchased_usd": _num(obj.get("purchased_usd", 0.0), 0, 100000), "grants": out}
     if "promo_total_usd" in obj:
         reading["promo_total_usd"] = _num(obj["promo_total_usd"], 0, 1000000)
     return reading
 
 
-def shares_object(obj) -> dict:
+def shares_object(obj, now: float | None = None) -> dict:
     """budget/shares.json: written by the owner's command alone."""
     if not isinstance(obj, dict) or obj.get("version") != VERSION or obj.get("by") != "owner":
         raise BudgetError("the shares are not the owner's")
@@ -264,11 +277,11 @@ def shares_object(obj) -> dict:
     core = obj.get("core_sha256", "")
     if not (isinstance(core, str) and re.fullmatch(r"(?:[0-9a-f]{64})?", core)):
         raise BudgetError("core_sha256 has the wrong shape")
-    return {"version": VERSION, "by": "owner", "confirmed_at": iso(parse_time(obj.get("confirmed_at"))),
+    return {"version": VERSION, "by": "owner", "confirmed_at": iso(past_time(obj.get("confirmed_at"), now)),
             "shares": {s: _num(shares[s], 0, 100000) for s in SIDES}, "core_sha256": core}
 
 
-def side_object(obj, side: str | None = None) -> dict:
+def side_object(obj, side: str | None = None, now: float | None = None) -> dict:
     """budget/awb.json and budget/home.json: the spend of one side per day, its Fable spend from the credit and an
     optional request for other shares."""
     if not isinstance(obj, dict) or obj.get("version") != VERSION or obj.get("side") not in SIDES:
@@ -289,15 +302,15 @@ def side_object(obj, side: str | None = None) -> dict:
             raise BudgetError("the request of the side object has the wrong shape")
         request = {"awb": _num(request["awb"], 0, 100000), "home": _num(request["home"], 0, 100000),
                    "why": _text(request["why"])}
-    return {"version": VERSION, "side": obj["side"], "at": iso(parse_time(obj.get("at"))), "spent": spent,
+    return {"version": VERSION, "side": obj["side"], "at": iso(past_time(obj.get("at"), now)), "spent": spent,
             "fable_credit_usd": _num(obj.get("fable_credit_usd", 0.0), 0, 100000), "request": request}
 
 
-def merge_shares(seen: dict | None, new) -> tuple[dict | None, str | None]:
+def merge_shares(seen: dict | None, new, now: float | None = None) -> tuple[dict | None, str | None]:
     """(the shares to use, a warning). A shares object that is not the owner's or older than the one seen before
     (a rollback) is refused and the one seen stays."""
     try:
-        cand = shares_object(new)
+        cand = shares_object(new, now)
     except BudgetError as err:
         return seen, "the shares in the bucket are refused (%s)" % err
     if seen is not None and parse_time(cand["confirmed_at"]) < parse_time(seen["confirmed_at"]):
@@ -313,12 +326,16 @@ def spent_since(days: list[dict], since: float) -> float:
     return round(sum(d["usd"] for d in days if d["day"] > day), 4)
 
 
-def estimate(billing: dict, awb_since: float, home_since: float) -> dict:
+def estimate(billing: dict, awb_since: float, home_since: float, now: float | None = None) -> dict:
     """The grants and the purchased balance after the spend since the reading, earliest expiry drawn first (B-118),
-    the purchased balance last."""
+    the purchased balance last. With `now` a grant that has lapsed is 0 and absorbs nothing (attacker review
+    2026-12-05, P3-1: a dead grant made the purchased balance look higher)."""
     left = awb_since + home_since
     grants = []
     for g in billing["grants"]:
+        if now is not None and parse_time(g["expires"]) <= now:
+            grants.append(dict(g, estimate_usd=0.0))
+            continue
         take = min(g["remaining_usd"], left)
         left -= take
         grants.append(dict(g, estimate_usd=round(g["remaining_usd"] - take, 4)))
@@ -331,7 +348,7 @@ def estimate(billing: dict, awb_since: float, home_since: float) -> dict:
 
 def sub_mode(sub: dict | None, rules: dict, now: float) -> dict:
     """{"mode": burn|save|normal|unknown, "left", "hours_to_reset", "pace", "closed": [models]}."""
-    if sub is None or now - parse_time(sub["read_at"]) > SUB_STALE:
+    if sub is None or not -FUTURE_SKEW <= now - parse_time(sub["read_at"]) <= SUB_STALE:
         return {"mode": "unknown", "left": None, "hours_to_reset": None, "pace": None, "closed": []}
     reset = parse_time(sub["reset"])
     if reset <= now:                                        # the window reset after the reading: nothing known
@@ -364,10 +381,12 @@ def credit_mode(billing: dict | None, awb: dict, home: dict | None, shares: dict
     if billing is None:
         return base
     read_at = parse_time(billing["read_at"])
+    if read_at > now + FUTURE_SKEW:
+        return dict(base, why="the billing reading is dated in the future")
     stale = now - read_at > BILLING_STALE_DAYS * DAY
     awb_since = spent_since(awb["spent"], read_at)
     home_since = spent_since(home["spent"], read_at) if home else 0.0
-    est = estimate(billing, awb_since, home_since)
+    est = estimate(billing, awb_since, home_since, now)
     since_share = parse_time(shares["confirmed_at"]) if shares else read_at
     awb_left = round(share["awb"] - spent_since(awb["spent"], since_share), 4)
     home_left = round(share["home"] - (spent_since(home["spent"], since_share) if home else 0.0), 4)
@@ -453,6 +472,7 @@ def decide(sub: dict, credit: dict, rules: dict, build_mode: str, fable_credit_u
             warnings.append("the key %s expires %s" % (name, day) if days > 0 else "the key %s expired %s"
                             % (name, day))
     applied = {"runner_pot": pot, "key_cap_usd": cap, "keep_models_on_key": pot == "key",
+               "fable_on_key": fable_room > 0,
                "model_table": bool(rules["auto_model_table"])}
     return {"version": VERSION, "at": iso(now), "until": iso(now + 2 * 3600), "build_mode": build_mode,
             "subscription": sub, "credit": {k: v for k, v in credit.items() if k != "estimate"},
@@ -480,12 +500,14 @@ def fresh(decision: dict | None, now: float) -> bool:
 
 
 def evaluate(state: dict, rules: dict, build_mode: str, now: float) -> dict:
-    """The one call both sides make: state holds sub, billing, shares, awb (spent, week_usd), home and
-    fable_credit_usd; the result is the decision."""
+    """The one call both sides make: state holds sub, billing, shares, awb (spent, week_usd), home,
+    fable_credit_usd (this side's Fable from the credit) and home_fable_usd (the other side's); the result is the
+    decision. Both sides' Fable counts against the one cap (attacker review 2026-12-05, P2-4)."""
     sub = sub_mode(state.get("sub"), rules, now)
     credit = credit_mode(state.get("billing"), state.get("awb") or {"spent": [], "week_usd": 0.0},
                          state.get("home"), state.get("shares"), rules, now)
-    return decide(sub, credit, rules, build_mode, float(state.get("fable_credit_usd") or 0.0), now)
+    fable = float(state.get("fable_credit_usd") or 0.0) + float(state.get("home_fable_usd") or 0.0)
+    return decide(sub, credit, rules, build_mode, fable, now)
 
 
 # --------------------------------------------------------------------------- standalone use (the home harness)
@@ -497,8 +519,9 @@ def _load(path: Path):
         return None
 
 
-def local_state(folder: Path) -> dict:
-    """A folder with sub.json, billing.json, shares.json, awb.json and home.json (any may be missing)."""
+def local_state(folder: Path, now: float | None = None) -> dict:
+    """A folder with sub.json, billing.json, shares.json, awb.json and home.json (any may be missing); an object
+    dated in the future is as missing."""
     def get(name, check):
         obj = _load(folder / name)
         try:
@@ -506,12 +529,14 @@ def local_state(folder: Path) -> dict:
         except BudgetError:
             return None
 
-    home = get("home.json", lambda o: side_object(o, "home"))
-    awb = get("awb.json", lambda o: side_object(o, "awb"))
-    return {"sub": get("sub.json", sub_reading), "billing": get("billing.json", billing_reading),
-            "shares": get("shares.json", shares_object), "home": home,
+    home = get("home.json", lambda o: side_object(o, "home", now))
+    awb = get("awb.json", lambda o: side_object(o, "awb", now))
+    return {"sub": get("sub.json", lambda o: sub_reading(o, now)),
+            "billing": get("billing.json", lambda o: billing_reading(o, now)),
+            "shares": get("shares.json", lambda o: shares_object(o, now)), "home": home,
             "awb": {"spent": awb["spent"], "week_usd": 0.0} if awb else None,
-            "fable_credit_usd": (home or {}).get("fable_credit_usd", 0.0)}
+            "fable_credit_usd": (home or {}).get("fable_credit_usd", 0.0),
+            "home_fable_usd": (awb or {}).get("fable_credit_usd", 0.0)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -527,7 +552,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         rules = parse_rules(a.rules.read_text(encoding="utf-8")) if a.rules else dict(RULE_DEFAULTS)
-        d = evaluate(local_state(a.state), rules, a.build_mode, time.time())
+        now = time.time()
+        d = evaluate(local_state(a.state, now), rules, a.build_mode, now)
         if a.action == "model":
             mid, pot = model_for(d, a.cls or "")
             print("%s %s" % (mid, pot))

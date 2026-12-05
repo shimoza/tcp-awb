@@ -564,9 +564,9 @@ class Runner:
         task, settings = ctx.task, t / ".claude" / "settings.json"
         if h.build_mode == "auto" and h.model == "key":
             # the key fallback: sonnet unless the block is an opus security review or the model budget keeps the
-            # models (the credit is to be spent), the settings with apiKeyHelper
-            if not buildbudget.keep_models(h.build_mode, h.runs, h.wall()):
-                task = dataclasses.replace(task, model=buildbudget.fallback_model(task.model, task.title))
+            # models (the credit is to be spent), fable to opus at the Fable cap, the settings with apiKeyHelper
+            task = dataclasses.replace(task, model=buildbudget.key_model(h.build_mode, h.runs, h.wall(), task.model,
+                                                                         task.title))
             settings = key_settings(settings, ctx.folder)
         spec = Spec("awb-task-%s" % ctx.tid, client_argv(h, task, session), clock, str(clone), str(home),
                     rw=[str(clone), str(home)], hidden=_hidden(h, ctx),

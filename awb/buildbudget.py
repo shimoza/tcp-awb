@@ -21,7 +21,7 @@ the reset), back to the login, the cap reached. Codes and fixed words only. Each
 
 The model budget (awb/budget.py, the owner's yes to D1-D5 of 2026-12-05) may write its part for the runner into
 `runs/budget-decision.json` ({"version": 1, "until": ISO, "runner_pot": "key" | "login" | "login-only" | "pinned ...",
-"key_cap_usd": USD or null, "keep_models_on_key": bool}). With build_model = auto and a fresh decision: `key` runs on
+"key_cap_usd": USD or null, "keep_models_on_key": bool, "fable_on_key": bool}). With build_model = auto and a fresh decision: `key` runs on
 the key while the credit lapses unused (the cap of the decision, never below key_week_cap_usd; at the cap back on the
 login), `login-only` holds the queue on a limit hit instead of the key (the credit is nearly used up) and
 `keep_models_on_key` keeps opus on the key. No file, an old one or another mode: the behaviour above. The runner reads
@@ -300,7 +300,8 @@ def decision(runs: Path, wall: float) -> dict | None:
         if (obj.get("version") != 1 or until <= wall or obj.get("runner_pot") not in POTS
                 or not (cap is None or (isinstance(cap, (int, float)) and not isinstance(cap, bool)
                                         and 0 <= cap < 100000))
-                or not isinstance(obj.get("keep_models_on_key", False), bool)):
+                or not isinstance(obj.get("keep_models_on_key", False), bool)
+                or not isinstance(obj.get("fable_on_key", True), bool)):
             return None
         return obj
     except (ValueError, TypeError, KeyError, AttributeError):
@@ -319,6 +320,17 @@ def keep_models(mode: str, runs: Path, wall: float) -> bool:
     """True when a fresh decision keeps the block's model on the key (the credit is to be spent, opus stays opus)."""
     d = decision(runs, wall) if mode == "auto" else None
     return bool(d and d.get("keep_models_on_key"))
+
+
+def key_model(mode: str, runs: Path, wall: float, model: str, title: str) -> str:
+    """The model of a block on the key in auto mode: the block's own while a fresh decision keeps the models, else
+    the fallback (opus to sonnet unless a security review); fable becomes opus when the decision says the Fable cap
+    from the credit is used up (attacker review 2026-12-05, P2-4: the cap did not bind the runner)."""
+    d = decision(runs, wall) if mode == "auto" else None
+    out = model if d and d.get("keep_models_on_key") else fallback_model(model, title)
+    if out == "fable" and d is not None and d.get("fable_on_key") is False:
+        return "opus"
+    return out
 
 
 def choose(mode: str, runs: Path, wall: float, cap: float) -> tuple[str, str | None]:

@@ -37561,8 +37561,50 @@
    "name": "root without an owner behind sudo is refused (awb budget under sudo, live 2026-12-05 after f7c98a2)",
    "run": ".venv/bin/pytest tests/test_budget.py::test_root_without_an_owner_behind_sudo_is_refused",
    "status": "passing"
+  },
+  {
+   "id": "RV1205-BUDGET-P1-1",
+   "phase": "review-1205",
+   "name": "a reading dated in the future is refused and never pins spend (awb budget, attacker review 2026-12-05, P1-1)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_p1_1_a_reading_dated_in_the_future_is_refused_and_never_pins_spend",
+   "status": "passing"
+  },
+  {
+   "id": "RV1205-BUDGET-P1-2",
+   "phase": "review-1205",
+   "name": "shares in the bucket are compared never taken (awb budget, attacker review 2026-12-05, P1-2)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_p1_2_shares_in_the_bucket_are_compared_never_taken",
+   "status": "passing"
+  },
+  {
+   "id": "RV1205-BUDGET-P2-4",
+   "phase": "review-1205",
+   "name": "the fable cap binds the runner and counts the home side (awb budget, attacker review 2026-12-05, P2-4)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_p2_4_the_fable_cap_binds_the_runner_and_counts_the_home_side",
+   "status": "passing"
+  },
+  {
+   "id": "RV1205-BUDGET-P3-1",
+   "phase": "review-1205",
+   "name": "a lapsed grant absorbs no spend (awb budget, attacker review 2026-12-05, P3-1)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_p3_1_a_lapsed_grant_absorbs_no_spend",
+   "status": "passing"
+  },
+  {
+   "id": "RV1205-BUDGET-P3-2",
+   "phase": "review-1205",
+   "name": "an object larger than the cap is never fetched (awb budget, attacker review 2026-12-05, P3-2)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_p3_2_an_object_larger_than_the_cap_is_never_fetched",
+   "status": "passing"
+  },
+  {
+   "id": "RV1205-BUDGET-P3-4",
+   "phase": "review-1205",
+   "name": "root ignores the path variables (awb budget, attacker review 2026-12-05, P3-4)",
+   "run": ".venv/bin/pytest tests/test_budget.py::test_p3_4_root_ignores_the_path_variables",
+   "status": "passing"
   }
  ],
- "total_tests": 5366,
+ "total_tests": 5372,
  "checked": "2026-11-22"
 }

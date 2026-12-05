@@ -12,8 +12,10 @@ of 2026-12-05 with the change to D3: the weekly billing reading comes from the h
                                         prints one short line
     awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]
                                         the manual fallback of the billing reading (the Console billing page)
-    awb budget sync                     the shared budget file in the exchange bucket: read shares.json, home.json
-                                        and billing.json, write awb.json
+    awb budget sync                     the shared budget file in the exchange bucket: read home.json and
+                                        billing.json, compare shares.json with the owner's shares of this host
+                                        (never taken from the bucket), write awb.json; an object dated more than
+                                        10 minutes ahead or larger than 256 KiB (HEAD first) is refused
     awb budget share propose AWB HOME --why TEXT      a request for other shares, sent with the next sync
     awb budget share accept AWB HOME --owner-word TEXT the owner's confirmed shares: shares.json in the bucket
                                         (under sudo every command but rules set runs as SUDO_USER)
@@ -45,7 +47,11 @@ from pathlib import Path
 from awb import budget_core as core
 
 RULES_FILE = "/etc/awb/budget-rules.conf"
-FILES = ("sub.json", "billing.json", "shares.json", "home.json", "decision.json", "request.json")
+OWNER_SHARES = "shares-owner.json"
+"""The shares `awb budget share accept` wrote on this host: the only shares the Workbench trusts. The copy in the
+bucket is compared with it and never taken (attacker review 2026-12-05, P1-2: the bucket pair is shared with the home
+side, which could write "by": "owner" with any numbers or a confirmed_at in 2099)."""
+FILES = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "decision.json", "request.json")
 SHARED = ("shares.json", "home.json", "billing.json", "awb.json")
 """The four objects under the prefix of the exchange bucket; the Workbench writes awb.json and, on the owner's
 command, shares.json, never home.json or billing.json."""
@@ -59,15 +65,21 @@ class BudgetFailed(Exception):
 
 # --------------------------------------------------------------------------- places
 
+def _env(name: str) -> str | None:
+    """A path variable, never for root (attacker review 2026-12-05, P3-4: with an env_keep sudo rule `rules set` would
+    write, chown and back up any path as root)."""
+    return None if os.geteuid() == 0 else os.environ.get(name)
+
+
 def state_dir() -> Path:
-    env = os.environ.get("AWB_BUDGET_DIR")
+    env = _env("AWB_BUDGET_DIR")
     if env:
         return Path(env)
-    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "awb-budget"
+    return Path(_env("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "awb-budget"
 
 
 def rules_path() -> Path:
-    return Path(os.environ.get("AWB_BUDGET_RULES") or RULES_FILE)
+    return Path(_env("AWB_BUDGET_RULES") or RULES_FILE)
 
 
 def _mkdir(path: Path) -> Path:
@@ -176,9 +188,10 @@ def _checked(name: str, check):
 def state(now: float, runs: Path | None = None) -> dict:
     """Everything the policy reads: the readings of the state folder and the key spend of the runner."""
     spend = key_spend(runs or runs_dir(), now)
-    home = _checked("home.json", lambda o: core.side_object(o, "home"))
-    return {"sub": _checked("sub.json", core.sub_reading), "billing": _checked("billing.json", core.billing_reading),
-            "shares": _checked("shares.json", core.shares_object), "home": home,
+    home = _checked("home.json", lambda o: core.side_object(o, "home", now))
+    return {"sub": _checked("sub.json", lambda o: core.sub_reading(o, now)),
+            "billing": _checked("billing.json", lambda o: core.billing_reading(o, now)),
+            "shares": _checked(OWNER_SHARES, lambda o: core.shares_object(o, now)), "home": home,
             "awb": {"spent": spend["spent"], "week_usd": spend["week_usd"]},
             "fable_credit_usd": spend["fable_usd"], "home_fable_usd": (home or {}).get("fable_credit_usd", 0.0)}
 
@@ -210,7 +223,7 @@ def decide(apply: bool = False, now: float | None = None, runs: Path | None = No
                         {"version": 1, "at": d["at"], "until": d["until"],
                          "runner_pot": a["runner_pot"] if a["runner_pot"] in ("key", "login", "login-only")
                          else "login", "key_cap_usd": a["key_cap_usd"],
-                         "keep_models_on_key": a["keep_models_on_key"]})
+                         "keep_models_on_key": a["keep_models_on_key"], "fable_on_key": a["fable_on_key"]})
         _announce(before, d, now)
     return d
 
@@ -260,7 +273,7 @@ def statusline(raw: str, now: float | None = None) -> str:
         week = (obj.get("rate_limits") or {}).get("seven_day") or {}
         pct, resets = week.get("used_percentage"), week.get("resets_at")
         if isinstance(pct, (int, float)) and isinstance(resets, (int, float)) and not isinstance(pct, bool):
-            old = _checked("sub.json", core.sub_reading)
+            old = _checked("sub.json", lambda o: core.sub_reading(o, now))
             reset = core.iso(resets)
             models = old["models"] if old and old["reset"] == reset else {}
             observe_sub(float(pct), reset, models, old["extra"] if old else None, "statusline", now)
@@ -305,6 +318,21 @@ def _client(rules: dict):
 def _get(client, key: str):
     from awb import obs
 
+    name = key.rsplit("/", 1)[-1]
+    try:
+        headers = client.head(key)
+    except obs.OBSError as err:
+        raise BudgetFailed("the bucket answered %d %s for %s" % (err.status, err.code or "", name))
+    if headers is None:
+        return None
+    size = {k.lower(): v for k, v in dict(headers).items()}.get("content-length")
+    try:
+        size = int(size)
+    except (TypeError, ValueError):
+        raise BudgetFailed("%s has no size in its headers" % name) from None
+    if size > READ_MAX:
+        # attacker review 2026-12-05, P3-2: never fetch an object of any size into the runner's /tmp first
+        raise BudgetFailed("%s is larger than %d KiB" % (name, READ_MAX >> 10))
     with tempfile.TemporaryDirectory(prefix="awb-budget-") as tmp:
         target = Path(tmp) / "object.json"
         try:
@@ -346,21 +374,28 @@ def sync(now: float | None = None, client=None, runs: Path | None = None) -> lis
     client = client or _client(rules)
     prefix = rules["bucket_prefix"]
     lines = []
+    mine = _checked(OWNER_SHARES, lambda o: core.shares_object(o, now))
+    base = ("the owner's shares awb %.2f, home %.2f" % (mine["shares"]["awb"], mine["shares"]["home"]) if mine
+            else "no owner's shares on this host, the rules give awb %.2f, home %.2f"
+            % (rules["share_awb_usd"], rules["share_home_usd"]))
     obj = _get(client, prefix + "shares.json")
-    if obj is not None:
-        seen = _checked("shares.json", core.shares_object)
-        kept, warn = core.merge_shares(seen, obj)
-        if kept is not None and kept is not seen:
-            _write_json(state_dir() / "shares.json", kept)
-        lines.append("shares.json: " + (warn or "awb %.2f, home %.2f, confirmed %s" % (
-            kept["shares"]["awb"], kept["shares"]["home"], kept["confirmed_at"])))
+    if obj is None:
+        lines.append("shares.json: none in the bucket; " + base)
     else:
-        lines.append("shares.json: none in the bucket, the rules give awb %.2f, home %.2f"
-                     % (rules["share_awb_usd"], rules["share_home_usd"]))
+        try:
+            theirs = core.shares_object(obj, now)
+            same = mine is not None and theirs["shares"] == mine["shares"] and \
+                theirs["confirmed_at"] == mine["confirmed_at"]
+            lines.append("shares.json: " + ("the same as " + base if same else
+                                            "differs from this host, not taken; " + base))
+            if theirs["core_sha256"] and theirs["core_sha256"] != core_sha256():
+                lines.append("shares.json: names another budget_core.py than this host runs")
+        except core.BudgetError as err:
+            lines.append("shares.json: refused (%s); %s" % (err, base))
     obj = _get(client, prefix + "home.json")
     if obj is not None:
         try:
-            home = core.side_object(obj, "home")
+            home = core.side_object(obj, "home", now)
             _write_json(state_dir() / "home.json", home)
             lines.append("home.json: %d days, written %s" % (len(home["spent"]), home["at"]))
         except core.BudgetError as err:
@@ -370,12 +405,12 @@ def sync(now: float | None = None, client=None, runs: Path | None = None) -> lis
     obj = _get(client, prefix + "billing.json")
     if obj is not None:
         try:
-            reading = core.billing_reading(obj)
+            reading = core.billing_reading(obj, now)
             if reading["side"] != "home":
                 raise core.BudgetError("billing.json is written by the home side only")
             reading["source"] = "home billing reading"
-            mine = _checked("billing.json", core.billing_reading)
-            if mine is None or core.parse_time(reading["read_at"]) >= core.parse_time(mine["read_at"]):
+            local = _checked("billing.json", lambda o: core.billing_reading(o, now))
+            if local is None or core.parse_time(reading["read_at"]) >= core.parse_time(local["read_at"]):
                 _write_json(state_dir() / "billing.json", reading)
             stale = now - core.parse_time(reading["read_at"]) > core.BILLING_STALE_DAYS * core.DAY
             lines.append("billing.json: read %s%s" % (reading["read_at"], ", stale" if stale else ""))
@@ -383,9 +418,9 @@ def sync(now: float | None = None, client=None, runs: Path | None = None) -> lis
             lines.append("billing.json: refused (%s)" % err)
     else:
         lines.append("billing.json: none in the bucket")
-    mine = awb_object(now, runs)
-    _put(client, prefix + "awb.json", mine)
-    lines.append("awb.json: written, %d days" % len(mine["spent"]))
+    own = awb_object(now, runs)
+    _put(client, prefix + "awb.json", own)
+    lines.append("awb.json: written, %d days" % len(own["spent"]))
     return lines
 
 
@@ -433,7 +468,7 @@ def share_accept(awb: float, home: float, word: str, now: float | None = None, c
                               "shares": {"awb": float(awb), "home": float(home)}, "core_sha256": core_sha256()})
     client = client or _client(rules)
     _put(client, rules["bucket_prefix"] + "shares.json", obj)
-    _write_json(state_dir() / "shares.json", obj)
+    _write_json(state_dir() / OWNER_SHARES, obj)
     with contextlib.suppress(FileNotFoundError):
         (state_dir() / "request.json").unlink()
     return obj
@@ -517,8 +552,8 @@ def view(now: float | None = None) -> dict:
     now = time.time() if now is None else now
     d = current(now)
     s, c, est = d["subscription"], d["credit"], d.get("estimate") or {"grants": [], "purchased_usd": None}
-    billing = _checked("billing.json", core.billing_reading)
-    sub = _checked("sub.json", core.sub_reading)
+    billing = _checked("billing.json", lambda o: core.billing_reading(o, now))
+    sub = _checked("sub.json", lambda o: core.sub_reading(o, now))
     return {
         "readable": True, "at": d["at"],
         "subscription": {"mode": s["mode"], "used": None if s["left"] is None else round(100 - s["left"], 1),

@@ -41,6 +41,9 @@ def host(tmp_path, monkeypatch):
     monkeypatch.setenv("AWB_BUILD_RUNS", str(runs))
     monkeypatch.setenv("AWB_CONF", str(conf))
     monkeypatch.setenv("AWB_BUDGET_RULES", str(tmp_path / "budget-rules.conf"))
+    # root ignores the path variables (P3-4 of the attacker review of 2026-12-05): the tests that act as root find
+    # the rules file of the test here, never the host's
+    monkeypatch.setattr(budget, "RULES_FILE", str(tmp_path / "budget-rules.conf"))
     return {"state": state, "runs": runs, "conf": conf, "rules": tmp_path / "budget-rules.conf"}
 
 
@@ -50,6 +53,9 @@ class Bucket:
     def __init__(self, objects: dict[str, object]):
         self.objects = {k: json.dumps(v).encode() for k, v in objects.items()}
         self.puts: list[str] = []
+
+    def head(self, key):
+        return {"Content-Length": str(len(self.objects[key]))} if key in self.objects else None
 
     def get(self, key, to, if_match=None):
         if key not in self.objects:
@@ -162,7 +168,8 @@ def test_sync_reads_the_owner_shares_home_and_billing_and_writes_only_awb(host):
     key_run(host["runs"], "B-118", 1, at("2026-12-05 11:00"), 0.16, "claude-fable-5-2")
     lines = budget.sync(NOW, bucket, host["runs"])
     assert bucket.puts == ["budget/awb.json"]
-    assert lines[0].startswith("shares.json: awb 200.00, home 26.00")
+    # the bucket copy is compared, never taken (P1-2 of the attacker review of 2026-12-05)
+    assert lines[0].startswith("shares.json: differs from this host, not taken")
     mine = json.loads(bucket.objects["budget/awb.json"])
     assert mine["side"] == "awb" and mine["fable_credit_usd"] == pytest.approx(0.16)
     assert json.loads((host["state"] / "billing.json").read_text())["source"] == "home billing reading"
@@ -315,3 +322,93 @@ def test_root_without_an_owner_behind_sudo_is_refused(host, monkeypatch, capsys,
     monkeypatch.setattr(os, "setuid", lambda uid: pytest.fail("no drop"))
     assert budget.main(["show"]) == 2
     assert "run awb budget as the owner" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- attacker review of 2026-12-05
+
+def test_p1_1_a_reading_dated_in_the_future_is_refused_and_never_pins_spend(host):
+    future = dict(BILLING, read_at="2030-01-01T00:00:00+01:00")
+    with pytest.raises(core.BudgetError, match="future"):
+        core.billing_reading(future, NOW)
+    budget.credit_set(["API credit (Max)=3@2026-12-20T01:00:00+01:00"], 1.0, "his reading", NOW)
+    home = {"version": 1, "side": "home", "at": "2099-01-01T00:00:00Z", "spent": [], "request": None}
+    lines = budget.sync(NOW, Bucket({"budget/billing.json": future, "budget/home.json": home}), host["runs"])
+    assert "billing.json: refused (time in the future)" in lines and "home.json: refused (time in the future)" in lines
+    assert json.loads((host["state"] / "billing.json").read_text())["source"] == "owner's word"
+    assert budget.decide(True, NOW, host["runs"])["credit"]["mode"] == "save"
+    # a future reading already lying in the state folder counts as none, and so does a subscription reading
+    (host["state"] / "billing.json").write_text(json.dumps(core.billing_reading(future)), encoding="utf-8")
+    assert budget.decide(False, NOW, host["runs"])["credit"]["mode"] == "unknown"
+    sub = {"version": 1, "weekly": 10, "models": {}, "reset": "2026-12-06T00:00:00Z", "read_at": "2030-01-01T00:00:00Z"}
+    with pytest.raises(core.BudgetError, match="future"):
+        core.sub_reading(sub, NOW)
+    assert core.sub_mode(core.sub_reading(sub), dict(core.RULE_DEFAULTS), NOW)["mode"] == "unknown"
+
+
+def test_p1_2_shares_in_the_bucket_are_compared_never_taken(host):
+    budget.share_accept(200, 26, "D1 - D5 - da", NOW, Bucket({}))
+    forged = {"version": 1, "by": "owner", "confirmed_at": "2026-12-05T11:50:00Z",
+              "shares": {"awb": 100000, "home": 0}, "core_sha256": ""}
+    lines = budget.sync(NOW + 60, Bucket({"budget/shares.json": forged}), host["runs"])
+    assert lines[0].startswith("shares.json: differs from this host, not taken; the owner's shares awb 200.00")
+    st = budget.state(NOW + 60, host["runs"])
+    assert st["shares"]["shares"] == {"awb": 200.0, "home": 26.0}
+    # a forged far-future copy never blocks his next share accept
+    far = dict(forged, confirmed_at="2099-01-01T00:00:00Z")
+    lines = budget.sync(NOW + 120, Bucket({"budget/shares.json": far}), host["runs"])
+    assert lines[0].startswith("shares.json: refused (time in the future)")
+    r = budget.share_accept(180, 46, "his word", NOW + 180, Bucket({}))
+    assert budget.state(NOW + 180, host["runs"])["shares"]["shares"] == r["shares"] == {"awb": 180.0, "home": 46.0}
+
+
+def test_p2_4_the_fable_cap_binds_the_runner_and_counts_the_home_side(host):
+    state = {"billing": core.billing_reading(BILLING), "awb": {"spent": [], "week_usd": 0.0},
+             "fable_credit_usd": 100.0, "home_fable_usd": 60.0}
+    d = core.evaluate(state, dict(core.RULE_DEFAULTS), "auto", NOW)
+    assert d["fable_credit_usd"] == 160.0 and d["applied"]["fable_on_key"] is False
+    assert d["applied"]["runner_pot"] == "key" and d["models"]["judgment"]["model"] == "opus"
+    runs = host["runs"]
+    part = {"version": 1, "until": core.iso(NOW + 3600), "runner_pot": "key", "key_cap_usd": None,
+            "keep_models_on_key": True, "fable_on_key": False}
+    (runs / "budget-decision.json").write_text(json.dumps(part), encoding="utf-8")
+    assert buildbudget.key_model("auto", runs, NOW, "fable", "a design task") == "opus"
+    assert buildbudget.key_model("auto", runs, NOW, "opus", "a build task") == "opus"
+    (runs / "budget-decision.json").write_text(json.dumps(dict(part, fable_on_key=True)), encoding="utf-8")
+    assert buildbudget.key_model("auto", runs, NOW, "fable", "a design task") == "fable"
+    # the runner part that decide writes carries the cap
+    (host["state"]).mkdir(parents=True, exist_ok=True)
+    (host["state"] / "billing.json").write_text(json.dumps(core.billing_reading(BILLING)), encoding="utf-8")
+    key_run(runs, "B-121", 1, NOW - 600, 151.0, "claude-fable-5-2")
+    budget.decide(True, NOW, runs)
+    assert json.loads((runs / "budget-decision.json").read_text())["fable_on_key"] is False
+
+
+def test_p3_1_a_lapsed_grant_absorbs_no_spend():
+    b = core.billing_reading(BILLING)
+    after = at("2026-12-21 12:00")                                 # the Max grant lapsed on 2026-12-20
+    est = core.estimate(b, 10.0, 0.0, after)
+    assert [g["estimate_usd"] for g in est["grants"]] == [0.0, 119.88]
+    assert est["purchased_usd"] == 4.98
+
+
+def test_p3_2_an_object_larger_than_the_cap_is_never_fetched(host):
+    class Big(Bucket):
+        def head(self, key):
+            return {"content-length": str(5 << 30)} if key == "budget/shares.json" else None
+
+        def get(self, key, to, if_match=None):
+            pytest.fail("fetched before the size check")
+
+    with pytest.raises(budget.BudgetFailed, match="larger than 256 KiB"):
+        budget.sync(NOW, Big({}), host["runs"])
+
+
+def test_p3_4_root_ignores_the_path_variables(host, monkeypatch, tmp_path):
+    import os
+
+    monkeypatch.setenv("AWB_BUDGET_RULES", str(tmp_path / "elsewhere.conf"))
+    monkeypatch.setenv("AWB_BUDGET_DIR", str(tmp_path / "elsewhere"))
+    assert budget.rules_path() == tmp_path / "elsewhere.conf"
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    assert budget.rules_path() == Path(budget.RULES_FILE) == host["rules"]
+    assert budget.state_dir() != tmp_path / "elsewhere"
