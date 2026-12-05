@@ -251,7 +251,7 @@ def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, h
     entry whose grade is not live goes to the owner's list whatever its block says: a run never raises a grade; one
     whose only reason is that it was never checked live goes to the list never_live. An entry due by its timer alone
     that was confirmed unchanged factstats.LEAVE_AFTER times in a row leaves the queue (the list left) until a reason
-    appears. The run is ordered by the error rate of the entry's service and class (factstats.priority), highest
+    appears; a short-lived one (price, availability, stock, flavor list, quota) never leaves it (factstats.can_leave). The run is ordered by the error rate of the entry's service and class (factstats.priority), highest
     first, then by expiry. An id that is not in the knowledge base raises KBError."""
     from awb import factstats
 
@@ -272,7 +272,8 @@ def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, h
         out.reasons[e.id] = [w for _, w in why]
         out.kinds[e.id] = why[0][0]
         n = factstats.streak(history.get(e.id, []))
-        if "timer" in kinds and kinds <= {"timer", "never live"} and n >= factstats.LEAVE_AFTER:
+        if ("timer" in kinds and kinds <= {"timer", "never live"} and n >= factstats.LEAVE_AFTER
+                and factstats.can_leave(e)):
             out.left.append(e)
             out.reasons[e.id] = ["confirmed unchanged %d times in a row: out of the queue until a reason appears" % n]
             out.kinds[e.id] = "left"

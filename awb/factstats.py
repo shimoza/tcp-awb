@@ -30,7 +30,8 @@ What follows (`view`, the Facts section of the owner console and `awb kb stats`)
 - weekly growth: facts added, amended, refuted and expired per ISO week;
 - the order of the recheck queue (`priority`): a service or class with a high error rate first (Laplace smoothed, so
   a service with no check yet ranks in the middle), and `streak` for the rule that a fact confirmed unchanged
-  LEAVE_AFTER times leaves the queue until a reason appears (awb/tcp/recheck.py).
+  LEAVE_AFTER times leaves the queue until a reason appears (awb/tcp/recheck.py), short-lived facts excepted
+  (`can_leave`).
 
 Nothing here prints a statement: lines carry ids, dates, counts, grades, tags and classes.
 """
@@ -266,6 +267,14 @@ def priority(e, table: dict[str, list[dict]]) -> float:
     return max(smooth("service", service_of(e)), smooth("class", e.cls))
 
 
+def can_leave(e) -> bool:
+    """Whether a fact may leave the queue after LEAVE_AFTER unchanged confirmations: never a short-lived one (price,
+    availability, stock, flavor list, quota), which changes without a docs change and keeps its timer (the steering
+    session's word of 2026-12-05)."""
+    from awb import kb
+    return not kb.short_kind(e.cls, e.tags, e.statement)
+
+
 def wasted(entries, checks) -> list[dict]:
     """The facts confirmed unchanged WASTED_FROM or more times in a row: id, service, class, streak, the lab cost of
     those checks where a run recorded it (resources, minutes) and whether the fact has left the queue (LEAVE_AFTER).
@@ -280,7 +289,7 @@ def wasted(entries, checks) -> list[dict]:
         tail = [c for c in cs if c.outcome == "confirmed"][-n:]
         out.append({"id": i, "service": service_of(e), "class": e.cls, "streak": n,
                     "resources": sum(c.resources for c in tail), "minutes": sum(c.minutes for c in tail),
-                    "left_queue": n >= LEAVE_AFTER})
+                    "left_queue": n >= LEAVE_AFTER and can_leave(e)})
     return sorted(out, key=lambda r: (-r["streak"], -r["minutes"], r["id"]))
 
 

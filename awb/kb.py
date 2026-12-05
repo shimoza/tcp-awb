@@ -13,9 +13,9 @@ Header keys, always in this order:
     grade     live | contract | docs | said | assumed
     checked   ISO date of the check
     class     availability (30 days) | api (180 days) | stable (365 days)
-    expires   `none` for a live fact of the class stable that does not change by itself: it holds until a reason
-              appears (`untimed`); checked plus the days of the class for every other one (`short_kind`: the
-              class availability, stock, flavor lists, quotas; the class api; every grade but live)
+    expires   `none` for a live fact of the class stable or api that does not change by itself: it holds until a
+              reason appears (`untimed`); checked plus the days of the class for every other one (`short_kind`:
+              the class availability, prices, stock, flavor lists, quotas; every grade but live)
     source    where the fact comes from, one line
     tried     what was tried to prove a negative, `;`-separated, at least two (only when given)
     retired   ISO date the entry was withdrawn (only when it was)
@@ -537,10 +537,10 @@ def short_kind(cls: str, tags: Sequence[str] = (), statement: str = "") -> str:
     return ""
 
 
-UNTIMED_CLASSES = ("stable",)
-"""The classes whose live facts lose the time expiry (the owner's word of 2026-12-05, "drop the expiry of stable live
-facts"). The class api keeps its 180 days for now: an API behaviour fact is rechecked when its API reference page
-changes too, and widening this tuple is the one change that ends its timer."""
+UNTIMED_CLASSES = ("stable", "api")
+"""The classes whose live facts lose the time expiry (the owner's word of 2026-12-05: a fact changes only when its
+docs, release notes or service description change). A changed API shows up as a release note or a docs mirror
+reason, so the class api holds until one appears too."""
 
 
 def untimed(grade: str, cls: str, tags: Sequence[str] = (), statement: str = "") -> bool:
@@ -2813,7 +2813,7 @@ def _parser():
     factstats.add_parsers(sub)
 
     s = sub.add_parser("migrate-expiry", help="drop the time expiry of the facts that hold until a reason; the "
-                                              "short-lived ones (availability, stock, flavor lists, quotas) keep it")
+                                              "short-lived ones (prices, availability, stock, flavor lists, quotas) keep it")
     s.add_argument("--dry-run", action="store_true", help="print what would change and write nothing")
     s.add_argument("--go", action="store_true", help="write the change")
     s.set_defaults(func=_cmd_migrate_expiry)

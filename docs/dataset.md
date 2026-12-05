@@ -261,7 +261,7 @@ more before it is written. That check lets a registered form pass only inside th
 and the same word anywhere else still withholds the entry. The intake and the exit check of the push keep the plain check.
 
 A dataset ages. Facts about availability, stock, flavor lists and quotas expire after the days of their class (30 for
-availability), API facts after 180. A live fact of the class stable has `"expires": "none"`: it holds until a reason
+availability). A live fact of the class stable or api has `"expires": "none"`: it holds until a reason
 for a recheck appears (a release note, a changed section of the service description, a changed docs page, a refute or
 a contradiction a project reported). Use the `checked` and `expires` fields. Take a fresh export rather than an old
 one.

@@ -38100,8 +38100,15 @@
    "name": "the facts page is served on the owner host with its script hashes (facts by change, 2026-12-05)",
    "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_the_facts_page_is_served_on_the_owner_host_with_its_script_hashes",
    "status": "passing"
+  },
+  {
+   "id": "FC-022",
+   "phase": "facts-by-change",
+   "name": "a short lived fact never leaves the queue however often it held (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_short_lived_fact_never_leaves_the_queue_however_often_it_held",
+   "status": "passing"
   }
  ],
- "total_tests": 5443,
+ "total_tests": 5444,
  "checked": "2026-11-22"
 }

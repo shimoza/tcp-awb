@@ -65,7 +65,9 @@ def test_a_live_stable_fact_has_no_timer_and_the_others_keep_theirs(home):
     docs = add("A subnet keeps its gateway after creation", grade="docs")
     assert docs.expires == (TODAY + datetime.timedelta(days=365)).isoformat()
     api = add("Security group rules are listed with GET on the rules path", cls="api")
-    assert api.expires == (TODAY + datetime.timedelta(days=180)).isoformat()      # the class api keeps 180 days
+    assert api.expires == kb.NEVER                     # a changed API shows up as a release note or a docs change
+    quota = add("The ECS quota of a project counts instances, cores and RAM in one answer", cls="api")
+    assert quota.expires == (TODAY + datetime.timedelta(days=180)).isoformat()    # a quota keeps the class timer
     old = add("An EIP keeps its address while bound", grade="docs", checked=OLD)
     again = kb.recheck(old.id, grade="live", source="live API call, eu-de")
     assert again.expires == kb.NEVER                                     # a live check ends the timer
@@ -157,16 +159,25 @@ def test_a_confirmed_check_settles_an_amended_fact(home):
 
 
 def test_three_unchanged_confirmations_take_a_timer_fact_out_until_a_reason(home):
+    e = add("A subnet keeps its gateway after creation", grade="docs", checked=OLD)
+    for d in ("2026-09-01", "2026-10-01", "2026-11-01"):
+        hist((e.id, d, "confirmed", "docs", "log-check"))
+    p = recheck.pick("read", today=TODAY)
+    assert [x.id for x in p.left] == [e.id] and e.id not in [x.id for x in p.never_live]
+    assert "left the queue, confirmed unchanged 3 times: 1 (%s)" % e.id in recheck.list_lines(p)
+    recheck.request([(e.id, TODAY, "docs mirror virtual-private-cloud/subnets.rst")])
+    p = recheck.pick("read", today=TODAY)
+    assert e.id in p.reasons and not p.left                              # a reason brings it back
+
+
+def test_a_short_lived_fact_never_leaves_the_queue_however_often_it_held(home):
     e = add("ECS flavor s9.medium.1 is offered in eu-de-01", tags=["ecs"], cls="availability", checked=OLD)
     kb.how(e.id, READ_BLOCK)
-    for d in ("2026-09-01", "2026-10-01", "2026-11-01"):
+    for d in ("2026-09-01", "2026-10-01", "2026-11-01", "2026-11-15"):
         hist((e.id, d, "confirmed", "live", "recheck run read"))
     p = recheck.pick("read", today=TODAY)
-    assert [x.id for x in p.left] == [e.id] and not p.run
-    assert "left the queue, confirmed unchanged 3 times: 1 (%s)" % e.id in recheck.list_lines(p)
-    recheck.request([(e.id, TODAY, "docs mirror elastic-cloud-server/api-ref.rst")])
-    p = recheck.pick("read", today=TODAY)
-    assert [x.id for x in p.run] == [e.id] and not p.left               # a reason brings it back
+    assert [x.id for x in p.run] == [e.id] and not p.left
+    assert factstats.wasted(kb.load(), factstats.load())[0]["left_queue"] is False
 
 
 def test_the_run_takes_the_service_with_the_higher_error_rate_first(home):
@@ -293,7 +304,7 @@ def test_error_rates_wasted_rechecks_and_weekly_growth(home):
     assert r["grade"][0]["key"] == "docs" and {x["key"] for x in r["class"]} == {"availability", "stable"}
     w = factstats.wasted(entries, checks)
     assert w == [{"id": ecs.id, "service": "ecs", "class": "availability", "streak": 3, "resources": 3,
-                  "minutes": 30, "left_queue": True}]
+                  "minutes": 30, "left_queue": False}]                  # availability never leaves
     week = factstats.weekly(entries, checks, TODAY)[0]
     assert week["from"] == monday.isoformat() and (week["added"], week["amended"], week["refuted"]) == (1, 1, 1)
     v = factstats.view(entries, checks, TODAY, queue={"timer": 1})
