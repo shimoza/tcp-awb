@@ -113,6 +113,9 @@ CASES = [
     ("DCS (v2)", "POST", "dcs", "/v2/%s/instances" % P_DE,
      {"instances": [{"instance_id": U1, "instance_name": "lr-dcs"}]}, 200, "instances[].instance_id",
      "dcs instances", ("DELETE", "/v2/%s/instances/%s" % (P_DE, U1)), "before its subnet"),
+    ("DLI queue", "POST", "dli", "/v1.0/%s/queues" % P_DE, {"is_success": True, "message": "",
+                                                             "queue_name": "lr_queue"}, 200, "queue_name",
+     "dli queues", ("DELETE", "/v1.0/%s/queues/lr_queue" % P_DE), "newest first"),
     ("DCS (v1.0)", "POST", "dcs", "/v1.0/%s/instances" % P_DE, {"instance_id": U1,
                                                                  "instances": [{"instance_id": U1}]}, 200,
      "instance_id", "dcs instances", ("DELETE", "/v1.0/%s/instances/%s" % (P_DE, U1)), "before its subnet"),
@@ -495,3 +498,25 @@ def test_bytg_a_server_create_with_server_ids_is_recorded_as_before_on_a_custome
                      "delete": {"method": "POST", "service": "ecs", "path": P + "/cloudservers/delete",
                                 "body": {"servers": [{"id": U1}], "delete_publicip": False, "delete_volume": False},
                                 "region": "eu-de"}}]
+
+
+def test_a_rename_of_a_subnet_is_no_create_even_when_the_read_before_answered_404():
+    """tcp-qg4v ask 2026-12-05-1: PUT /v1/{project_id}/vpcs/{vpc_id}/subnets/{id} only renamed a subnet that was
+    there; the read before it answers 404 at that path (VPC reads a subnet at /v1/{project_id}/subnets/{id}), and the
+    run end listed it as created 1 and kept. A PUT to a platform id never makes a resource; OBS keeps its rule."""
+    path = P + "/vpcs/%s/subnets/%s" % (U1, U2)
+    body = {"subnet": {"name": "lr-net-renamed"}}
+    assert labadmin.creates("PUT", "vpc", path, {}, 200, {"subnet": {"id": U2, "status": "ACTIVE"}}, "eu-de",
+                            absent=True, body=body) == []
+    assert labadmin.creates("PATCH", "ecs", "/v2.1/%s/servers/%s" % (P_DE, U3), {}, 200, {}, "eu-de",
+                            absent=True) == []
+    assert labadmin.creates("PUT", "vpc", "/v1/p/vpcs/abc", {}, 200, {}, "eu-de", absent=True) != []   # by name
+    assert [m["label"] for m in labadmin.creates("PUT", "obs", "/tcp-ab2c-lr/" + U1, {}, 200, None, "eu-de",
+                                                 absent=True)] == ["obs object"]
+
+
+def test_a_dli_queue_create_without_its_name_is_a_loud_not_recorded():
+    made = labadmin.creates("POST", "dli", "/v1.0/%s/queues" % P_DE, {}, 200, {"is_success": True}, "eu-de")
+    assert [(m["label"], m["state"]) for m in made] == [("dli queues", "unrecorded")]
+    assert labadmin.creates("POST", "dli", "/v1.0/%s/queues/lr_queue/action" % P_DE, {}, 200,
+                            {"is_success": True, "queue_name": "lr_queue"}, "eu-de") == []

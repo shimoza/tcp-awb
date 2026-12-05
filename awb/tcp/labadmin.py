@@ -566,6 +566,11 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if method in ("PUT", "PATCH"):
         if not absent or not segs or (customer and service != "obs") or (service, segs[-1].lower()) in UPLOADS:
             return []
+        if service != "obs" and _RID_RE.match(segs[-1]):
+            # a PUT to a platform id changes what is there: the platform gives the id, a call never chooses it. The
+            # read before a rename of a subnet (PUT /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}) answers 404 because
+            # VPC reads a subnet at /v1/{project_id}/subnets/{id} (tcp-qg4v ask 2026-12-05-1: "created 1, kept")
+            return []
         return [{"label": _label(service, segs, True), "name": segs[-1][:128],
                  "delete": {"method": "DELETE", "service": service, "path": path, "query": dict(query or {}),
                             "region": region}}]
@@ -644,6 +649,14 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
                          {"method": "DELETE", "service": "iam",
                           "path": "/v3.0/OS-CREDENTIAL/credentials/%s" % access})]
         return []
+    if family(service) == "dli" and last == "queues" and len(segs) == 3:
+        # DLI answers {"is_success": true, "queue_name": NAME} and deletes the queue by its name (the gap of
+        # 2026-12-05: a queue create was not recorded and the end left it)
+        qname = data.get("queue_name")
+        if isinstance(qname, str) and re.match(r"^[A-Za-z0-9_]{1,128}$", qname):
+            return [item("dli queues", qname, {"method": "DELETE", "service": service, "path": "%s/%s" % (base, qname)})]
+        return [{"label": "dli queues", "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     rid, name = _new_id(data, service)
     if service == "iam" and base == "/v3.0/OS-USER/users" and rid:
         return [item("iam users", name or rid, {"method": "DELETE", "service": "iam", "path": "/v3/users/%s" % rid})]

@@ -89,6 +89,7 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | DNS record set | `POST dns /v2/zones/{id}/recordsets` | `id` | yes | `DELETE /v2/zones/{id}/recordsets/{id}`; before its zone |
 | DCS (v2) | `POST dcs /v2/{project_id}/instances` | `instances[].instance_id` | yes | `DELETE /v2/{project_id}/instances/{id}`; before its subnet |
 | DCS (v1.0) | `POST dcs /v1.0/{project_id}/instances` | `instance_id` | yes | `DELETE /v1.0/{project_id}/instances/{id}`; before its subnet |
+| DLI queue | `POST dli /v1.0/{project_id}/queues` | `queue_name` | yes | `DELETE /v1.0/{project_id}/queues/lr_queue`; newest first |
 | ECS (job answer alone) | `POST ecs /v1/{project_id}/cloudservers` | `job_id, then entities.sub_jobs[].entities.server_id of the job` | yes | `POST /v1/{project_id}/cloudservers/delete`; read from the job at the end |
 | EVS | `POST evs /v2/{project_id}/cloudvolumes` | `job_id, then entities.volume_id of the job` | yes | `DELETE /v2/{project_id}/cloudvolumes/{id}`; read from the job at the end |
 | IMS (image from a server or a file) | `POST ims /v2/cloudimages/action` | `job_id, then entities.image_id of the job` | yes | `DELETE /v2/images/{id}`; read from the job at the end |
@@ -104,5 +105,6 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | `POST .../cloudservers/{id}/attachvolume`, `.../action`, `.../os-getConsoleOutput` | an action on a resource that is there |
 | `POST vpc /v1/{project_id}/routetables/{id}/action` (associate) | undone by the end before the delete of a table of the run; on a table the run did not make the session disassociates itself |
 | `PUT` or `PATCH` of a resource that is there (a rename, a PTR record of an elastic IP, a bucket policy) | a setting; it goes with its resource |
+| `PUT` or `PATCH` of a path that ends in a platform id (`PUT vpc /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}`, a rename) | the platform gives an id, a call never chooses one, so the call changes what is there even when the read before it answered 404 (VPC reads a subnet at `/v1/{project_id}/subnets/{id}`; tcp-qg4v ask 2026-12-05-1) |
 | `POST ims /v2/cloudimages/{id}/upload`, `PUT ims /v2/images/{id}/file` | fills an image that is recorded already |
 | OBS objects written by `awb lab obs put` | deleted with the bucket of the run (`awb/tcp/labobs.py`) |

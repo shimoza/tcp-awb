@@ -38107,8 +38107,29 @@
    "name": "a short lived fact never leaves the queue however often it held (facts by change, 2026-12-05)",
    "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_short_lived_fact_never_leaves_the_queue_however_often_it_held",
    "status": "passing"
+  },
+  {
+   "id": "LC-GAP-001",
+   "phase": "refused-writes",
+   "name": "a rename of a subnet is no create even when the read before answered 404 (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_rename_of_a_subnet_is_no_create_even_when_the_read_before_answered_404",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-002",
+   "phase": "refused-writes",
+   "name": "a dli queue create without its name is a loud not recorded (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_dli_queue_create_without_its_name_is_a_loud_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-003",
+   "phase": "refused-writes",
+   "name": "a DLI queue create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[DLI queue]\"",
+   "status": "passing"
   }
  ],
- "total_tests": 5444,
+ "total_tests": 5447,
  "checked": "2026-11-22"
 }
