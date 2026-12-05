@@ -23,6 +23,13 @@ on 2026-12-02.
   leftover is listed as "not recorded".
 - A server create (`POST /v1/{project_id}/cloudservers` or `/v1.1/...`) is recorded by each id of `serverIds` (the async answer with `job_id`) or by `server.id` (the server object), each with its own batch delete `POST /v1/{project_id}/cloudservers/delete` naming that id alone. A batch delete of the session takes a server off the record only when its body names the server; the same path with other ids leaves it live (ask 2026-12-02-tcp-j5sy-4).
 - A delete of the session that answers a job (the batch delete of servers) proves nothing by itself. The key service reads each create it took off right after it: gone, it is removed; still there, it is "unproven" in `awb lab run status`, and the end reads it again, deletes it when it is still there and names it as failed if it survives.
+- A security group rule is recorded with its group as its parent. A delete of the group that answers 2xx or 404
+  takes its rules off the record, in this run and in the earlier runs of the project on the tenant: the platform
+  deletes them with the group (run-20261103-134717-6bq3 of tcp-bytg listed two such rules live). A rule recorded
+  before the parent was kept is read once and taken off on 404.
+- `awb lab run status` reads a create listed live for more than a day once (GET through the key service with the
+  run's login, at most 20 per status, each at most once a day) and sets it to removed when the read proves it gone
+  (`removed_in` "status read"). A read that answers proves nothing and leaves the record live.
 - A Kubernetes object sent through the CCE endpoint with the header `X-Cluster-ID` is recorded by its name and deleted
   with the same header. The delete of its cluster by the session takes it off the record.
 - A route added with `PUT /v1/{project_id}/routetables/{id}` to a table that is there is recorded as `vpc routes`; the

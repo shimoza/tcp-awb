@@ -1295,6 +1295,129 @@ def mark_listed_removed(p, run: dict, gone: list[dict]) -> None:
             save(p, other)
 
 
+def rule_parent(method: str, service: str, path: str, body) -> str | None:
+    """The security group of a security group rule create, None for any other call."""
+    rule = _rule_create(method, service, path, body)
+    gid = rule.get("security_group_id") if rule else None
+    return gid if isinstance(gid, str) and _RID_RE.match(gid) else None
+
+
+def group_deleted(method: str, service: str, path: str, status: int) -> str | None:
+    """The id of the security group a DELETE removed (2xx or 404, v1, v3 or neutron form), None otherwise."""
+    segs = _segs(path)
+    if method != "DELETE" or service != "vpc" or len(segs) < 2 or segs[-2] != "security-groups" or not (
+            200 <= int(status or 0) < 300 or status == 404):
+        return None
+    return segs[-1] if _RID_RE.match(segs[-1]) else None
+
+
+def _is_rule(c: dict) -> bool:
+    segs = _segs((c.get("delete") or {}).get("path"))
+    return (c.get("delete") or {}).get("service") == "vpc" and len(segs) >= 2 and segs[-2] == "security-group-rules"
+
+
+def rules_of_group(p, run: dict, group: str) -> list[tuple]:
+    """A security group delete that answered 2xx or 404 took its rules with it (run-20261103-134717-6bq3 of tcp-bytg:
+    two rules stayed live in the record after their group was gone). Every live rule of this run and of the earlier
+    runs of the project on the tenant recorded with that group as its parent is set to removed. A rule recorded
+    before the parent was kept has no parent: it comes back as (run, n, delete) for one read, which proves it gone
+    or leaves it live. The caller holds the lock and saves `run`."""
+    reads = []
+    for r in [run] + [o for o in load_runs(p) if o.get("id") != run.get("id") and o.get("project") == run.get("project")
+                      and tenantname.same(o.get("tenant"), run.get("tenant"))]:
+        hit = False
+        for c in r.get("created", []):
+            if c.get("state") not in ("live", "failed") or not _is_rule(c):
+                continue
+            if c.get("parent") == group:
+                c.update(state="removed", removed_in=run.get("id"), removed_with=group)
+                hit = True
+            elif not c.get("parent"):
+                reads.append((r["id"], c.get("n"), dict(c.get("delete") or {})))
+        if hit and r is not run:
+            save(p, r)
+    return reads
+
+
+def _mark_gone(svc, p, alias: str, login: dict, items: list[tuple], by: str) -> list[tuple]:
+    """One read of each (run, n, delete) outside the lock; a create the read proves gone (404, or what _gone counts)
+    is set from live or failed to removed with `removed_in` = `by` and the time of the read. Returns the (run, n)
+    marked. A read that fails proves nothing and leaves the record as it is."""
+    gone: dict[str, set] = {}
+    for rid, n, d in items:
+        if not d.get("service") or not d.get("path"):
+            continue
+        try:
+            signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
+            if _gone(svc, signer, rid, d):
+                gone.setdefault(rid, set()).add(n)
+        except (LabAdminError, OSError, ValueError, KeyError, TypeError):
+            continue
+    if not gone:
+        return []
+    marked = []
+    with svc.lab.lock:
+        for r in load_runs(p):
+            if r.get("id") not in gone:
+                continue
+            for c in r.get("created", []):
+                if c.get("n") in gone[r["id"]] and c.get("state") in ("live", "failed"):
+                    c.update(state="removed", removed_in=by, gone_read=_now())
+                    marked.append((r["id"], c.get("n")))
+            save(p, r)
+    return marked
+
+
+STALE_SECONDS = 24 * 3600
+"""A live create older than this is read again by `awb lab run status` (at most once in this time)."""
+STALE_READS = 20
+"""At most this many reads in one status."""
+
+
+def _age(text) -> float | None:
+    try:
+        return time.time() - datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def reread_stale(svc, p, project: str | None) -> list[tuple]:
+    """`awb lab run status`: a create listed live for more than a day is read once (GET through the key service with
+    the run's own login); one the read proves gone is set to removed (`removed_in` "status read"), so the record
+    stops saying live for what the cloud says is gone (a rule deleted with its group, a resource deleted in the
+    console). Each create is read at most once a day, at most STALE_READS per status; a kept create, a tenant
+    that cannot be signed for and a record of unknown age are left alone. Returns the (run, n) marked."""
+    picked: dict[tuple, list[tuple]] = {}
+    count = 0
+    with svc.lab.lock:
+        for r in load_runs(p):
+            if project is not None and r.get("project") != project:
+                continue
+            touched = False
+            for c in r.get("created", []):
+                if count >= STALE_READS:
+                    break
+                d = c.get("delete") or {}
+                age, last = _age(c.get("at")), _age(c.get("read_at")) if c.get("read_at") else None
+                if c.get("state") not in ("live", "failed") or not d.get("path") or age is None \
+                        or age < STALE_SECONDS or (last is not None and last < STALE_SECONDS):
+                    continue
+                c["read_at"] = _now()
+                touched = True
+                picked.setdefault((r["tenant"], r["project"]), []).append((r["id"], c.get("n"), dict(d)))
+                count += 1
+            if touched:
+                save(p, r)
+    marked = []
+    for (alias, code), items in picked.items():
+        try:
+            _t, login = _tenant(svc, alias, code)
+        except Exception:                               # noqa: BLE001 - a tenant that cannot sign reads nothing
+            continue
+        marked += _mark_gone(svc, p, alias, login, items, "status read")
+    return marked
+
+
 def _removed_elsewhere(p, run: dict, method: str, service: str, path: str, query: dict, body,
                        proven: bool = True) -> list[tuple]:
     """A delete of this run that answered 2xx or 404 also ends a leftover of an earlier run of the project on the
@@ -1797,8 +1920,11 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 and under(m["delete"]["path"], (c.get("delete") or {}).get("path")) for c in run.get("created", []))]
         n = len(run.get("created", []))
         kept = []
+        parent = rule_parent(method, service, path, body)
         for i, m in enumerate(made, start=1):
             entry = dict({"state": "live"}, **m, n=n + i, at=_now())
+            if parent:
+                entry["parent"] = parent    # the platform deletes a rule with its security group
             if with_key:
                 entry["keyed"] = True               # S5: the run ends by itself after KEYED_RUN_SECONDS
             if anchored:
@@ -1842,9 +1968,13 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         removed_listed = listed if listed and (200 <= status < 300 or status == 404) else []
         if removed_listed:
             mark_listed_removed(p, run, removed_listed)
+        group = group_deleted(method, service, expanded, status)
+        rule_reads = rules_of_group(p, run, group) if group else []
         run["calls"] = int(run.get("calls") or 0) + 1
         save(p, run)
     _prove_now(svc, p, alias, login, run["id"], doubted)
+    if rule_reads:
+        _mark_gone(svc, p, alias, login, rule_reads, run["id"])
     svc._log(uid, alias, "admin", method, service, region,
              "%s %s" % (status, keys.USER_DATA_LOG) if with_key else
              "%s egress with the owner's word" % status if egress_word else status, project)
@@ -2310,6 +2440,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             project = None
         else:
             project = _project(svc, req, uid, caller)
+        reread_stale(svc, p, project)
         rows = []
         for run in load_runs(p):
             if project is not None and run.get("project") != project:
