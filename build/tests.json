@@ -37057,8 +37057,64 @@
    "name": "no-grant tenant: the preflight of a project does not probe or list it",
    "run": ".venv/bin/pytest tests/test_no_grant_tenant.py::test_the_preflight_of_a_project_does_not_probe_or_list_it",
    "status": "passing"
+  },
+  {
+   "id": "STD-001",
+   "phase": "T",
+   "name": "standards data: add refuses standards data and names the site never the text",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_add_refuses_standards_data_and_names_the_site_never_the_text",
+   "status": "passing"
+  },
+  {
+   "id": "STD-002",
+   "phase": "T",
+   "name": "standards data: a tcp fact that names a standard or a certificate is added",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_a_tcp_fact_that_names_a_standard_or_a_certificate_is_added",
+   "status": "passing"
+  },
+  {
+   "id": "STD-003",
+   "phase": "T",
+   "name": "standards data: amend recheck renew and merge refuse to turn a fact into standards data",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_amend_recheck_renew_and_merge_refuse_to_turn_a_fact_into_standards_data",
+   "status": "passing"
+  },
+  {
+   "id": "STD-004",
+   "phase": "T",
+   "name": "standards data: verify finds a standards entry and passes a retired one",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_verify_finds_a_standards_entry_and_passes_a_retired_one",
+   "status": "passing"
+  },
+  {
+   "id": "STD-005",
+   "phase": "T",
+   "name": "standards data: the export leaves out a standards entry and counts it",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_export_leaves_out_a_standards_entry_and_counts_it",
+   "status": "passing"
+  },
+  {
+   "id": "STD-006",
+   "phase": "T",
+   "name": "standards data: the dataset build leaves it out and names its id",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_dataset_build_leaves_it_out_and_names_its_id",
+   "status": "passing"
+  },
+  {
+   "id": "STD-007",
+   "phase": "T",
+   "name": "standards data: the build proves the check first and fails closed without the rules",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_build_proves_the_check_first_and_fails_closed_without_the_rules",
+   "status": "passing"
+  },
+  {
+   "id": "STD-008",
+   "phase": "T",
+   "name": "standards data: the rules file holds the bodies and no site of the platform as a body",
+   "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_rules_file_holds_the_bodies_and_no_site_of_the_platform_as_a_body",
+   "status": "passing"
   }
  ],
- "total_tests": 5294,
+ "total_tests": 5302,
  "checked": "2026-11-22"
 }
