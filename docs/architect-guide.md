@@ -90,7 +90,9 @@ whole Russian reading copy again with no change list; the review runs once at th
 `awb voice learn DRAFT -` learns from the sent text piped in on the owner side: it is wiped like a paste first and
 the original is written nowhere.
 `awb write translate` makes the German version and his Russian reading copy from the accepted text in one step and
-proves that every number, identifier and code block is kept. It keeps facts, not English spellings.
+proves that every number, identifier and code block is kept. In a working session the model is asked through
+the session's own client, one call per language with no tool; without an answer the command leaves a prompt file
+for the session. It keeps facts, not English spellings.
 A number with its unit (12-month, 12 Monate), a date (2026-10-21, 21.10.2026) and a number format (1,340.15,
 1.340,15) are the same fact in both languages. An identifier inside a hyphenated word (g7v-Host) counts. A changed
 value is still refused.

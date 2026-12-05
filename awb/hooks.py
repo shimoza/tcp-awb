@@ -100,7 +100,12 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        gets the receipt line alone, without the project repository, and is not
                                        refused. Each start is a line in <shared>/sessions/receipts.tsv. A
                                        start with source `compact` puts the pinned section (below) before
-                                       the files
+                                       the files.
+                                       A call of `awb write translate` (ONE_ANSWER_ENV in the environment
+                                       of the client it starts for one answer) is no session of the
+                                       project: its start is the receipt line alone with no claim, its
+                                       prompt gets no note and its stop is never held; the receipt and
+                                       the key check of the prompt stay
     compact         PreCompact         plain text on stdout, which the client adds to the instructions of the
                                        summary: the Status: and Next: lines and the `## Pinned` block of
                                        STATE.md (reply language, standing limits, deliverables with their
@@ -362,7 +367,17 @@ def command_prefix(executable: str | os.PathLike | None = None) -> str:
     return "%s%s -m awb hook" % (shown, isolated)
 
 
+ONE_ANSWER_ENV = "AWB_TRANSLATE_CALL"
+"""`awb write translate` sets it to 1 for the client it starts for one answer with no tool (awb/translate.py
+ClientModel, tcp-bytg ask 2026-11-21-13). Such a call is no session of the project: its start carries the receipt
+line alone and takes no claim, its prompt gets no note and its stop is never held (a held stop would make the
+model answer a second time and the note would become the translation). Every check stays: the receipt, the key
+check of the prompt and the tool hooks."""
 # --------------------------------------------------------------------------- small helpers
+
+def _one_answer() -> bool:
+    return os.environ.get(ONE_ANSWER_ENV) == "1"
+
 
 def _module(name: str):
     """awb.<name> or None when it is not there (or broken)."""
@@ -1020,7 +1035,9 @@ def report_line(text) -> str | None:
 
 
 def hook_prompt(data: dict) -> int:
-    _beat(data)
+    one = _one_answer()
+    if not one:
+        _beat(data)
     text = data.get("prompt")
     if not isinstance(text, str) or not text.strip():
         return OK
@@ -1030,6 +1047,8 @@ def hook_prompt(data: dict) -> int:
             print(refused, file=sys.stderr)
             return BLOCK
     found = _entry_key_hits(text)
+    if not found and one:
+        return OK                           # one answer of awb write translate: checked, no note
     if not found:
         extra = [t for t in (_bucket_line(text), report_line(text)) if t]
         _rules_notice(data, "\n".join(extra) or None)
@@ -1823,7 +1842,7 @@ def _dev_next_step(data: dict) -> int:
 
 
 def hook_stop(data: dict) -> int:
-    if data.get("stop_hook_active"):
+    if data.get("stop_hook_active") or _one_answer():
         return OK
     root = project_root(_session_folder(data))
     from awb import english, questions
@@ -2209,6 +2228,12 @@ def _parked_line(p: config.Paths, root: Path) -> str | None:
 def hook_session_start(data: dict) -> int:
     p = config.paths()
     root = project_root(_session_folder(data))
+    if _one_answer():
+        # one answer of awb write translate: the receipt of a sealed host and nothing of the project
+        if _sealed():
+            ok, line = _start_receipt(p, data, root, owner=False)
+            _emit(EVENTS["session-start"], line, None if ok else "awb: " + line)
+        return OK
     try:
         from awb import rulesync
 
@@ -2458,6 +2483,8 @@ client always sends JSON there; a test pins it)."""
 
 def _owner_hook(name: str) -> int:
     """The hooks of a user the seal does not guard (the owner on a sealed host)."""
+    if _one_answer() and name in ("prompt", "stop"):
+        return OK                           # one answer of awb write translate: no note and no hold
     if name == "prompt":
         try:
             raw = sys.stdin.read() if sys.stdin is not None else ""

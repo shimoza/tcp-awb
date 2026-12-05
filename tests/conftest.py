@@ -492,6 +492,9 @@ def invented_blocklist(tmp_path_factory, monkeypatch):
     # that needs one sets it itself, so the suite reads the same in a session as in the runner (2026-11-07)
     for name in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
         monkeypatch.delenv(name, raising=False)
+    # nor the client of whoever runs the suite: `awb write translate` finds no client unless a test plants one
+    # (awb/translate.py CLIENT_ENV, an empty value means none), so no test starts a model call
+    monkeypatch.setenv("AWB_TRANSLATE_CLIENT", "")
     stub = none / "bin"
     stub.mkdir(parents=True, exist_ok=True)
     (stub / "pass").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")

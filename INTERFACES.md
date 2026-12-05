@@ -779,19 +779,29 @@ def keep(before: str, after: str, across: bool = False) -> list[Kept]   # across
 letter or a digit; a hyphenated word gives the facts of its parts, so TCP-Konto keeps TCP) and code blocks, not
 negations.
 
-`awb write translate FILE --to de|en|ru [--to ...] [--mode mail|doc] [--scope tcp|hcs] [--verify]`
+`awb write translate FILE --to de|en|ru [--to ...] [--mode mail|doc] [--scope tcp|hcs] [--model MODEL] [--verify]`
 (`awb/translate.py`) writes FILE.<lang>.md next to FILE from the accepted source (no blocking tell; a Russian
-source is exempt). The model is reached through the Ask path only (`ask.read_key`, `ask.post`, `ask.MODEL`, the
-Ask budget) with no name check of the source (B-089); without a readable key (the work user and the owner) it writes
-`<project>/reviews/.translate/<name>.<lang>.prompt.md` and stops with one line (exit 3). `--verify` proves a
+source is exempt). The model is reached through the Ask path (`ask.read_key`, `ask.post`, `ask.MODEL`, the
+Ask budget) with no name check of the source (B-089); without a readable key (the work user and the owner) through
+the client of that user (`ClientModel`: `claude -p --model MODEL --effort medium --tools "" --system-prompt RULES
+--strict-mcp-config --disable-slash-commands --no-session-persistence --setting-sources "" --output-format json`,
+the source on standard input, the project folder as its folder, `AWB_TRANSLATE_CALL=1` in its environment, at most
+`CLIENT_TIMEOUT` seconds; `AWB_TRANSLATE_CLIENT` names another binary). The hooks read that variable
+(`hooks._one_answer`): the start of such a call carries the receipt line alone and takes no claim, its prompt gets
+no note and its stop is never held; the receipt, the key check of the prompt and the tool hooks stay. With no
+client, or when the client gives no answer (an error answer, an exit code, no JSON, `refusal` or `max_tokens`, no
+text, the time limit), it writes `<project>/reviews/.translate/<name>.<lang>.prompt.md`, stops with one line (exit
+3) and names the reason on standard error, never with a line of the draft. `--verify` proves a
 translation the session wrote. The result passes `keep(across=True)` (else exit 1: the model's text goes to
 `<name>.<lang>.refused.md` in the prompt folder) and the writing check in the source's mode (exit 1 on a blocking
 tell; the Russian copy is exempt). Exit 2 on a usage, read or name-check problem.
 
 ```python
-def translate(path: Path, langs: list[str], mode="doc", scope="tcp", verify=False, model=None)
-    -> tuple[list[Result], list[str]]                              # model: (sender, key); None asks default_sender
+def translate(path: Path, langs: list[str], mode="doc", scope="tcp", verify=False, model=None, client_model=None)
+    -> tuple[list[Result], list[str]]          # model: (sender, key) or a ClientModel; None asks default_sender,
+                                               # then default_client(client_model)
 def default_sender() -> tuple | None                               # (ask.post, key) or None
+def default_client(model: str | None = None) -> ClientModel | None # the client of this user, None without a binary
 def target_path(path: Path, lang: str) -> Path                     # offer.md -> offer.de.md
 ```
 
