@@ -37918,8 +37918,43 @@
    "name": "owner console 2026-12-05: a reader on a read only home still reads the queue",
    "run": ".venv/bin/pytest tests/test_work_queue.py::test_a_reader_on_a_read_only_home_still_reads_the_queue",
    "status": "passing"
+  },
+  {
+   "id": "SG-RULES-001",
+   "phase": "refused-writes",
+   "name": "a group delete removes its rules from the record (rules gone with their group, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_rules_gone_with_group.py::test_a_group_delete_removes_its_rules_from_the_record",
+   "status": "passing"
+  },
+  {
+   "id": "SG-RULES-002",
+   "phase": "refused-writes",
+   "name": "a group 404 in a later run removes a rule recorded without its parent (rules gone with their group, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_rules_gone_with_group.py::test_a_group_404_in_a_later_run_removes_a_rule_recorded_without_its_parent",
+   "status": "passing"
+  },
+  {
+   "id": "SG-RULES-003",
+   "phase": "refused-writes",
+   "name": "a rule whose read still answers stays live (rules gone with their group, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_rules_gone_with_group.py::test_a_rule_whose_read_still_answers_stays_live",
+   "status": "passing"
+  },
+  {
+   "id": "SG-RULES-004",
+   "phase": "refused-writes",
+   "name": "status reads a day old live create and removes it on 404 (rules gone with their group, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_rules_gone_with_group.py::test_status_reads_a_day_old_live_create_and_removes_it_on_404",
+   "status": "passing"
+  },
+  {
+   "id": "SG-RULES-005",
+   "phase": "refused-writes",
+   "name": "the helpers name only groups and rules (rules gone with their group, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_rules_gone_with_group.py::test_the_helpers_name_only_groups_and_rules",
+   "status": "passing"
   }
  ],
- "total_tests": 5415,
+ "total_tests": 5422,
  "checked": "2026-11-22"
 }
