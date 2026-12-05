@@ -37232,8 +37232,22 @@
    "name": "no BSI in the facts: the rules file holds the bsi only",
    "run": ".venv/bin/pytest tests/test_kb_bsi.py::test_the_rules_file_holds_the_bsi_only",
    "status": "passing"
+  },
+  {
+   "id": "MID-1",
+   "phase": "MID",
+   "name": "build runner: a block on fable goes to the pinned client as claude-fable-5-2, never the alias it maps to 5.1",
+   "run": ".venv/bin/pytest tests/test_build_model_ids.py::test_fable_goes_to_the_client_as_the_full_id_of_fable_5_2",
+   "status": "passing"
+  },
+  {
+   "id": "MID-2",
+   "phase": "MID",
+   "name": "build runner: opus and sonnet go to the client as aliases",
+   "run": ".venv/bin/pytest tests/test_build_model_ids.py::test_opus_and_sonnet_stay_aliases",
+   "status": "passing"
   }
  ],
- "total_tests": 5319,
+ "total_tests": 5321,
  "checked": "2026-11-22"
 }

@@ -779,10 +779,15 @@ def name_binds(folder: Path, names: dict[str, list[str]]) -> list[tuple[str, str
     return out
 
 
+MODEL_IDS = {"fable": "claude-fable-5-2"}
+"""A block's model alias the pinned client would resolve to an older model: the full id (the owner's word of
+2026-11-30, ask 2026-11-30-tcp-xjg4-5: Fable 5.2 exists, never run 5.1; the pinned client 2.1.296 maps fable to 5.1)."""
+
+
 def client_argv(host: Host, task: build.Task, session: str | None) -> list[str]:
     """The headless session: the pinned client, the model, effort and budget of the block, every permission
     bypassed inside the unit's walls, the user settings of the template only, no MCP server, one JSON object."""
-    argv = [host.client, "-p", "--model", task.model, "--effort", task.effort, "--max-budget-usd", str(task.budget),
+    argv = [host.client, "-p", "--model", MODEL_IDS.get(task.model, task.model), "--effort", task.effort, "--max-budget-usd", str(task.budget),
             "--permission-mode", "bypassPermissions", "--dangerously-skip-permissions", "--permission-prompts",
             "none", "--setting-sources", "user", "--strict-mcp-config", "--output-format", "json"]
     if session:
