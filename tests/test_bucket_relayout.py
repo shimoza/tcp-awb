@@ -3,6 +3,7 @@ awb/bucket_layout.py and the move of tools/bucket_relayout.py (awb/relayout.py) 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 
 import pytest
 
@@ -169,3 +170,41 @@ def test_a_dry_run_changes_nothing_and_a_refused_bucket_stops_with_its_name(lab_
         owner.sk = "another-secret"                     # the owner bucket refuses the pair
         assert relayout.main(["--dry-run"]) == 2
         assert "the bucket awb refuses the lab key pair" in capsys.readouterr().err
+
+
+def test_a_multipart_source_is_checked_by_size_and_samples_never_by_its_etag(lab_fake, tmp_path, monkeypatch):
+    """2026-12-05: a qcow2 and an ISO uploaded in parts failed the move, their etag "<md5>-<N>" can never be the plain
+    md5 of the copy. Size and three ranged samples decide; a copy that differs inside fails and keeps its source."""
+    monkeypatch.setattr(relayout, "SAMPLE", 4)
+    good, bad = "images/a.qcow2", "inbox/b.iso"
+    for key in (good, bad):
+        lab_fake.objects[key] = bytes(range(64))
+        lab_fake.etags[key] = hashlib.md5(b"three parts").hexdigest() + "-3"
+    c = lab_fake.client()
+    plan = relayout.make_plan(relayout._listing(c), [], {})
+    assert {m.old: m.etag for m in plan.moves}[good].endswith("-3")
+    real_copy = type(c).copy
+
+    def copy(self, source, target):
+        real_copy(self, source, target)
+        if source == bad:                                   # the same size, one byte changed in the middle
+            data = bytearray(lab_fake.objects[target])
+            data[32] ^= 0xFF
+            lab_fake.objects[target] = bytes(data)
+
+    monkeypatch.setattr(type(c), "copy", copy)
+    lines = []
+    r = relayout.run({relayout.LAB_BUCKET: c}, plan, tmp_path, say=lines.append)
+    assert r["moved"] == 1 and r["failed"] == 1 and r["deleted"] == 1
+    assert "shared/" + good in lab_fake.objects and good not in lab_fake.objects
+    assert lab_fake.objects[bad] == bytes(range(64)), "the source of a differing copy stays"
+    assert any(("not moved (RelayoutError): " + bad) in line for line in lines)
+    assert relayout.is_multipart('"abc-12"') and not relayout.is_multipart("0123456789abcdef")
+
+
+def test_a_ranged_read_gives_exactly_the_bytes_asked(lab_fake):
+    lab_fake.objects["k"] = b"0123456789"
+    c = lab_fake.client()
+    assert c.read_range("k", 3, 4) == b"3456"
+    with pytest.raises(relayout.obs.OBSError):
+        c.read_range("k", 8, 4)                             # past the end: fewer bytes than asked

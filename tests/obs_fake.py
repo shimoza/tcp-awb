@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
 import hmac
 import json
 import threading
@@ -55,6 +56,7 @@ class FakeOBS:
         self.bucket, self.ak, self.sk = bucket, ak, sk
         self.objects: dict[str, bytes] = {}
         self.modified: dict[str, str] = {}
+        self.etags: dict[str, str] = {}      # a key uploaded in parts: its etag as OBS gives it ("<md5>-<N>")
         self.calls: list[tuple[str, str]] = []
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         # an accept that finds no connection after the poll gives up after a second instead of blocking the serving
@@ -124,7 +126,7 @@ class FakeOBS:
                 data = self.objects[value]
                 body.append('<Contents><Key>%s</Key><Size>%d</Size><ETag>"%s"</ETag>'
                             '<LastModified>%s</LastModified></Contents>'
-                            % (escape(value), len(data), hashlib.md5(data).hexdigest(),
+                            % (escape(value), len(data), self.etags.get(value) or hashlib.md5(data).hexdigest(),
                                self.modified.get(value, "2026-10-03T07:58:12.000Z")))
             else:
                 body.append("<CommonPrefixes><Prefix>%s</Prefix></CommonPrefixes>" % escape(value))
@@ -166,10 +168,14 @@ class FakeOBS:
                     if key not in fake.objects:
                         return self._answer(404, code="NoSuchKey")
                     data = fake.objects[key]
-                    etag = hashlib.md5(data).hexdigest()
+                    etag = fake.etags.get(key) or hashlib.md5(data).hexdigest()
                     wanted = self.headers.get("If-Match")
                     if wanted and wanted.strip().strip('"') != etag:
                         return self._answer(412, code="PreconditionFailed")
+                    rng = re.fullmatch(r"bytes=(\d+)-(\d+)", self.headers.get("Range") or "")
+                    if rng and method == "GET":
+                        start, end = int(rng.group(1)), int(rng.group(2))
+                        return self._answer(206, data[start:end + 1], headers={"ETag": '"%s"' % etag})
                     return self._answer(200, data, headers={"ETag": '"%s"' % etag})
                 if method == "PUT":
                     source = self.headers.get("x-obs-copy-source")
@@ -178,6 +184,7 @@ class FakeOBS:
                         if src not in fake.objects:
                             return self._answer(404, code="NoSuchKey")
                         fake.objects[key] = fake.objects[src]
+                        fake.etags.pop(key, None)        # a copy inside the bucket has the plain md5 as its etag
                     else:
                         fake.objects[key] = payload
                     return self._answer(200)

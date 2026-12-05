@@ -9544,8 +9544,8 @@
   {
    "id": "xg-names-and-review-tier-10",
    "phase": "xg-names-and-review-tier",
-   "name": "xg1 the name check itself is unchanged and a neutral name passes it",
-   "run": ".venv/bin/pytest tests/test_xg_names_and_tier.py::test_xg1_the_name_check_itself_is_unchanged_and_a_neutral_name_passes_it",
+   "name": "xg1 the name check is unchanged and the proposed name is the layout name (2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_xg_names_and_tier.py::test_xg1_the_name_check_is_unchanged_and_the_proposed_name_is_the_layout_name",
    "status": "passing"
   },
   {
@@ -37820,8 +37820,22 @@
    "name": "bucket layout 2026-12-05: a dry run changes nothing and a refused bucket stops with its name",
    "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_dry_run_changes_nothing_and_a_refused_bucket_stops_with_its_name",
    "status": "passing"
+  },
+  {
+   "id": "BL-012",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: a multipart source is checked by size and samples never by its etag",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_multipart_source_is_checked_by_size_and_samples_never_by_its_etag",
+   "status": "passing"
+  },
+  {
+   "id": "BL-013",
+   "phase": "bucket-layout",
+   "name": "bucket layout 2026-12-05: a ranged read gives exactly the bytes asked",
+   "run": ".venv/bin/pytest tests/test_bucket_relayout.py::test_a_ranged_read_gives_exactly_the_bytes_asked",
+   "status": "passing"
   }
  ],
- "total_tests": 5403,
+ "total_tests": 5405,
  "checked": "2026-11-22"
 }

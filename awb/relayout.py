@@ -27,7 +27,8 @@ every later one gets the German stamp of its upload time (`2026-12-05-1815`: the
 UTC before 2026-12-02 and German time after, turned into Europe/Berlin; noon of its day when the key carried no
 minute), as the key service names a put again. Times stored in INDEX.md stay as written.
 
-The real run copies each object inside its bucket, compares the size and the etag of the copy with the source,
+The real run copies each object inside its bucket, compares the size and the etag of the copy with the source
+(for a source uploaded in parts, whose etag never matches its copy, the size and three ranged samples of 1 MiB),
 writes the mapping old -> new (`mapping-<stamp>.tsv` in --out) and only then deletes the old keys whose copy was
 verified. A failed copy keeps its source and is counted. It uses the lab key pair of the password store
 (the `lab` entry of the test tenant `LAB_ALIAS`) and no other: a bucket that refuses it stops the run with its name.
@@ -304,8 +305,30 @@ def rewrite_index(text: str, mapping: dict[str, str]) -> str:
     return "\n".join(out) + "\n"
 
 
+SAMPLE = 1 << 20
+"""The bytes read at each of the three places of a multipart object (start, middle, end) to compare its copy."""
+
+
+def is_multipart(etag: str) -> bool:
+    """An etag of an upload in parts ("<md5>-<N>"): the md5 of the part md5s, never the md5 of the data, so the copy
+    (one part, the plain md5) can never carry the same etag."""
+    return "-" in str(etag or "").strip('"')
+
+
+def same_samples(c: obs.Client, old: str, new: str, size: int) -> None:
+    """Compare the start, the middle and the end of the source and the copy (SAMPLE bytes each, ranged reads): the
+    check of a multipart object, whose etag cannot match its copy (2026-12-05: a qcow2 and an ISO of the move)."""
+    n = min(SAMPLE, size)
+    if n <= 0:
+        return
+    for start in sorted({0, max(0, size // 2 - n // 2), size - n}):
+        if c.read_range(old, start, n) != c.read_range(new, start, n):
+            raise RelayoutError("the copy differs from its source at byte %d" % start)
+
+
 def run(clients: dict[str, obs.Client], plan: Plan, out_dir: Path, say=print) -> dict[str, int]:
-    """Copy, verify (size and etag), write the mapping, then delete each verified old key. Returns the counts."""
+    """Copy, verify (the size, and the etag or for a multipart source three ranged samples), write the mapping, then
+    delete each verified old key. Returns the counts."""
     done, failed = [], 0
     for m in plan.moves:
         c = clients[m.bucket]
@@ -319,8 +342,12 @@ def run(clients: dict[str, obs.Client], plan: Plan, out_dir: Path, say=print) ->
             h = c.head(m.new) or {}
             size = int(h.get("Content-Length", -1) or -1)
             etag = str(h.get("ETag", "")).strip('"')
-            if size != m.size or (m.etag and etag != m.etag.strip('"')):
-                raise RelayoutError("the copy differs in size or etag")
+            if size != m.size:
+                raise RelayoutError("the copy differs in size")
+            if is_multipart(m.etag):
+                same_samples(c, m.old, m.new, size)
+            elif m.etag and etag != m.etag.strip('"'):
+                raise RelayoutError("the copy differs in etag")
             done.append(m)
         except (obs.OBSError, RelayoutError, ValueError) as err:
             failed += 1

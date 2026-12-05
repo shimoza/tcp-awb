@@ -340,11 +340,12 @@ def guess_language(path) -> str:
 
 def propose_name(project, name: str, path=None, kind_word: str | None = None, lang: str | None = None,
                  register_path=None) -> str | None:
-    """A neutral file name for a deliverable: <project code>-<kind word>-<language>.<ext>, for example
-    tcp-q7m4-mapping-de.md. The code is the name of the project folder, the kind word and the language come from
-    the caller (doc and the guess of the text when absent), the extension from the name when it is plain. None
-    when the project folder is no project code or the kind word or the language has no plain shape. The name check
-    is gone (B-089): `register_path` is an ignored argument and no command offers the name any more."""
+    """A neutral file name for a deliverable in the one layout of 2026-12-05 (docs/bucket-layout.md): the kind word,
+    -de or -ru for a German or Russian text, the extension: mapping-de.md, plan.md. The project code is no part of the
+    name (the folder <YYYY-MM>/<code>/ holds it). The kind word and the language come from the caller (doc and the
+    guess of the text when absent), the extension from the name when it is plain. None when the project folder is no
+    project code or the kind word or the language has no plain shape. The name check is gone (B-089):
+    `register_path` is an ignored argument and no command offers the name any more."""
     code = Path(project).name
     if not codes.is_project_code(code):
         return None
@@ -355,8 +356,9 @@ def propose_name(project, name: str, path=None, kind_word: str | None = None, la
     ext = Path(name).suffix.lower()
     if not re.fullmatch(r"\.[a-z0-9]{1,5}", ext):
         ext = ""
-    proposal = "%s-%s-%s%s" % (code, kind_word, lang, ext)
-    return proposal
+    from awb import bucket_layout
+
+    return bucket_layout.with_lang(kind_word, lang) + ext
 
 
 # --------------------------------------------------------------------------- reading the deliverable

@@ -110,15 +110,20 @@ def test_xg2_a_tier_the_project_does_not_name_cannot_lower_the_gate(home, regist
 # ----------------------------------------------------------------------------------------------- XG1: the name
 
 
-def test_xg1_the_name_check_itself_is_unchanged_and_a_neutral_name_passes_it(home, register_path, monkeypatch):
+def test_xg1_the_name_check_is_unchanged_and_the_proposed_name_is_the_layout_name(home, register_path, monkeypatch):
+    """The one layout of 2026-12-05 (docs/bucket-layout.md): the kind word, -de or -ru, the extension; no code."""
     pr = projects.spawn(home, "project", GOAL, None, register_path)
     monkeypatch.chdir(pr.path)
-    assert xchg.name_problems("%s-mapping-de.md" % pr.code) == []
+    assert xchg.name_problems("mapping-de.md") == []
     assert xchg.name_problems("mapping %s.md" % FULL) == []     # B-089: no name check of an object name
     assert review.propose_name(Path(pr.path), "x.md", kind_word="Bad Word") is None
     assert review.propose_name(Path(pr.path), "x.md", lang="deu") is None
     assert review.propose_name(Path(pr.path).parent, "x.md") is None
-    assert review.propose_name(Path(pr.path), "x.tar.%s" % ("z" * 9)).endswith("-doc-en")
+    assert review.propose_name(Path(pr.path), "x.tar.%s" % ("z" * 9)) == "doc"
+    assert review.propose_name(Path(pr.path), "x.MD", kind_word="mapping", lang="de") == "mapping-de.md"
+    assert review.propose_name(Path(pr.path), "x.md", kind_word="plan", lang="ru") == "plan-ru.md"
+    assert review.propose_name(Path(pr.path), "x.md", kind_word="plan", lang="en") == "plan.md"
+    assert pr.code not in review.propose_name(Path(pr.path), "x.md", kind_word="mapping", lang="de")
 
 
 def test_xg1_a_review_command_on_a_refused_name_proposes_the_name_too(home, register_path, tmp_path, capsys):

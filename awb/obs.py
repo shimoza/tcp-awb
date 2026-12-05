@@ -315,6 +315,15 @@ class Client:
         self._send("GET", key, headers=headers, to=Path(to))
         return Path(to)
 
+    def read_range(self, key: str, start: int, length: int) -> bytes:
+        """`length` bytes of an object from `start` (a ranged GET); fewer bytes than asked raise OBSError."""
+        if start < 0 or length <= 0:
+            raise ValueError("a range needs a start of 0 or more and a length of 1 or more")
+        _, _, body = self._send("GET", key, headers={"Range": "bytes=%d-%d" % (start, start + length - 1)})
+        if len(body) != length:
+            raise OBSError("the ranged read gave %d bytes, not %d" % (len(body), length))
+        return body
+
     def put_bytes(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
         self._send("PUT", key, data=data, headers={"Content-Type": content_type,
                                                    "Content-Length": str(len(data))})
