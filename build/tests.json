@@ -37295,8 +37295,29 @@
    "name": "wipe sweep 2026-12-05, class 7: a code file without a name and without a secret comes through an import as written and still parses, a real secret and a registered name still leave it, a message about a secret holds none, the usage text of a tool names no company, a service name, a pair of ids and a font list are no person (tcp-7c7b ask 2026-11-29-2)",
    "run": ".venv/bin/pytest tests/test_wipe_sweep_1205.py -k 'code_file_without or real_secret or message_about_a_secret or usage_text or service_name'",
    "status": "passing"
+  },
+  {
+   "id": "CHECK-TESTS-REPLACED-1",
+   "phase": "check-tests-replaced",
+   "name": "build check: --tests-replaced lets a branch drop the named test, records it in the run folder and the check 10 line names it",
+   "run": ".venv/bin/pytest tests/test_build_runner.py::test_tests_replaced_lets_a_branch_drop_the_named_test_and_the_line_names_it",
+   "status": "passing"
+  },
+  {
+   "id": "CHECK-TESTS-REPLACED-2",
+   "phase": "check-tests-replaced",
+   "name": "build check: --tests-replaced never covers a lost test it does not name, which stays red: tests lost with lines that name the lost nodes",
+   "run": ".venv/bin/pytest tests/test_build_runner.py::test_tests_replaced_never_covers_a_lost_test_it_does_not_name",
+   "status": "passing"
+  },
+  {
+   "id": "CHECK-TESTS-REPLACED-3",
+   "phase": "check-tests-replaced",
+   "name": "build check: the command passes --tests-replaced split at commas and refuses a word that is no test id",
+   "run": ".venv/bin/pytest tests/test_build_runner.py::test_awb_build_check_passes_tests_replaced_split_at_commas_and_refuses_a_word_that_is_no_test",
+   "status": "passing"
   }
  ],
- "total_tests": 5328,
+ "total_tests": 5331,
  "checked": "2026-11-22"
 }

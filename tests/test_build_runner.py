@@ -2333,6 +2333,56 @@ def test_awb_build_check_passes_allow_protected_to_the_runner_only_when_given(mo
     assert seen == [("pr-1", {"allow_protected": True}), ("pr-1", {})]
 
 
+# --------------------------------------------------------------------------- a check of a branch: --tests-replaced
+
+WITHOUT_THREE = '''def test_one():
+    assert 1 + 1 == 2
+
+
+def test_two():
+    assert "a".upper() == "A"
+'''
+
+
+def test_tests_replaced_lets_a_branch_drop_the_named_test_and_the_line_names_it(world, capsys):
+    outside_branch(world, files={"tests/test_x.py": WITHOUT_THREE})
+    world.host.working = world.seed
+    rc = buildrun.check_main("pr-1", world.host, tests_replaced=("tests/test_x.py::test_three",))
+    out = capsys.readouterr().out
+    run = build.latest(build.check_ids(world.runs)[-1], world.runs)
+    assert rc == 0 and run.state == "passed", out
+    assert (run.folder / buildrun.TESTS_REPLACED).read_text() == "tests/test_x.py::test_three\n"
+    log = checks_of(run)
+    assert re.search(r"^10 ok .*; replaced by --tests-replaced: tests/test_x\.py::test_three$", log, re.M)
+    assert "replaced by --tests-replaced: tests/test_x.py::test_three" in out
+
+
+def test_tests_replaced_never_covers_a_lost_test_it_does_not_name(world, capsys):
+    outside_branch(world, files={"tests/test_x.py": "def test_one():\n    assert 1 + 1 == 2\n"})
+    world.host.working = world.seed
+    rc = buildrun.check_main("pr-1", world.host, tests_replaced=("tests/test_x.py::test_three",))
+    out = capsys.readouterr().out
+    run = build.latest(build.check_ids(world.runs)[-1], world.runs)
+    assert rc == 1 and run.state == "red: tests lost", out
+    log = checks_of(run)
+    assert "10 FAIL  no test was hollowed: red: tests lost" in log
+    assert "- lost: tests/test_x.py::test_two" in log.splitlines()
+    assert "- lost: tests/test_x.py::test_three" not in log
+    assert "- a test replaced on purpose: awb build check REF --tests-replaced NODE[,NODE...]" in log
+
+
+def test_awb_build_check_passes_tests_replaced_split_at_commas_and_refuses_a_word_that_is_no_test(monkeypatch,
+                                                                                                    capsys):
+    seen = []
+    monkeypatch.setattr(buildrun, "check_main", lambda ref, **kw: seen.append((ref, kw)) or 0)
+    assert build.main(["check", "pr-1", "--tests-replaced", "tests/test_x.py::test_three,S1"]) == 0
+    assert seen == [("pr-1", {"tests_replaced": ("tests/test_x.py::test_three", "S1")})]
+    for bad in ("tests/test_x.py", "../x::y", "rm -rf", ","):
+        assert build.main(["check", "pr-1", "--tests-replaced", bad]) == 2, bad
+    assert len(seen) == 1
+    assert "--tests-replaced takes ids" in capsys.readouterr().err
+
+
 # --------------------------------------------------------------------------- the push mode deployed (n14)
 
 def deployed_world(world, count=2):

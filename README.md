@@ -126,7 +126,8 @@ acceptance tests and every merge decision. An agent never merges its own work.
 
 A change is judged by the build queue ([docs/build-queue.md](docs/build-queue.md)). Its checks run without a model:
 the tests, the commit gate, the list of paths the task may touch and a check that no test was edited, skipped or
-hollowed out to make it pass. A change that fails one of them goes back.
+hollowed out to make it pass. A test replaced on purpose is named, in the task's `tests_replaced` or with `awb build
+check REF --tests-replaced TEST` for a branch from outside. A change that fails one of them goes back.
 
 A commit carries the author as the person responsible for it, whoever or whatever wrote the lines. A commit message
 may name the agent or the review a change came from.
