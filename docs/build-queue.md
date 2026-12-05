@@ -46,7 +46,9 @@ deployed commit is pushed up to the deployed one and the rest waits for the next
 A deployed commit that is no ancestor of main.git pushes nothing. `seal/setup.sh --update` keeps the value.
 
 `model` (opus, sonnet, fable; opus), `effort` (low, medium, high; medium), `budget` (USD, 1 to 100; 10) and `clock`
-(minutes, 10 to 480; 90) may be left out. `paths` are the files the task may change, `tests_replaced` the test ids
+(minutes, 10 to 480; 90) may be left out. A block on `fable` runs as the full id `claude-fable-5-2`
+(`awb/build_units.py` `MODEL_IDS`), because the pinned build client would map the alias to an older Fable; `opus` and
+`sonnet` go to the client as aliases. `paths` are the files the task may change, `tests_replaced` the test ids
 it may drop or replace, `check` test node ids under `tests/` with `-k` or `-m`. A block with a fault is refused in
 one line of `awb build list` that names the key, never the value.
 
