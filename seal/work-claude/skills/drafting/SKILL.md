@@ -86,8 +86,10 @@ his dictation slips or his punctuation.
 
 The translate command writes
 `FILE.de.md` and `FILE.ru.md` next to the file, proves with `awb write keep` that every number, identifier and code
-block is still there and runs `awb write check` on the German text. When no model is reachable it writes the prompt
-file and stops: translate along that prompt into the named file, then run the same command with `--verify`.
+block is still there and runs `awb write check` on the German text. In a session it asks the model through your own
+client, one call per language that may take some minutes: run it in the background for a long file. When the client
+gives no answer it writes the prompt file, says why and stops: translate along that prompt into the named file, then
+run the same command with `--verify`.
 The checker is built for English. In a German text the blocking rules on commitments, earlier mails,
 weakness, sales tone and the history of the draft still apply, the sentence numbers do not.
 

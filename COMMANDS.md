@@ -683,7 +683,7 @@ creating or not created, the last two from `awb lab run`) and a note.
 | `awb gate --install [--kb] [--force] --repo PATH` | write the commit hook of another repository (`--force` replaces a hook of another tool): the self-test, then `--staged`; with `--kb` also `awb kb verify --staged`. It writes the commit-msg hook (`--message`) and the push hook (`--pushed`) too. `awb spawn` does it for every project |
 | `awb gate --pushed --repo PATH [--remote NAME]` | every file, the author, the committer and the message of every commit a push carries and the pushed ref names (an annotated tag with its tagger and message), read from the lines git gives a pre-push hook; a secret added and removed again in the pushed history is still found; a merge commit is diffed against each parent. This is the exit check of a public repository (DMZ 3): registered names, secrets, private keys, tokens, home paths and the blocklist refuse; an id (32 hex, a UUID, a tenant, domain or project number) is never reported. With `--remote` a new branch is new against that remote only. The Workbench runs it from `hooks/pre-push` |
 | `awb write check FILE --mode mail` | house style: long dash, comma before and/or, banned words and jargon, "we" (also wir and unser) in a mail or a document, commitments, references to earlier mails, vendor name, certification terms, a paragraph with a bold lead, an invented name for an option, admissions of weakness, sales tone, the history of the draft. Modes mail, doc, chat (chat reports the drafting tells without blocking). `--scope tcp\|hcs` (default tcp) decides the platform: the vendor-name check runs for tcp only. Reported with lines, never blocking: fragments, comma splices, headings written as verdicts, connectors outside his set (and, so, then, but, also, because), a mail with too little "I", sections the request did not ask for (`--request FILE` names them by heading) |
-| `awb write translate FILE --to de --to ru` | `--to` takes de, en or ru and may be repeated. The German version and his Russian reading copy from the accepted text in one step: FILE.de.md and FILE.ru.md next to it (FILE.en.md for en; `--mode mail\|doc` and `--scope tcp\|hcs` as for `write check`), every number, identifier and code block kept (refused on a difference), the German text through `awb write check` (the Russian copy is exempt). The model is reached through the Ask path only; where its key is not readable (a working session) the prompt file goes to `reviews/.translate/` and the command stops with one line; translate along it and run it again with `--verify` |
+| `awb write translate FILE --to de --to ru` | `--to` takes de, en or ru and may be repeated. The German version and his Russian reading copy from the accepted text in one step: FILE.de.md and FILE.ru.md next to it (FILE.en.md for en; `--mode mail\|doc` and `--scope tcp\|hcs` as for `write check`), every number, identifier and code block kept (refused on a difference), the German text through `awb write check` (the Russian copy is exempt). The model is reached through the Ask path where its key is readable, else through the client of the user who runs the command (a working session): one `claude -p` call per language with no tool, in the project folder, on the model of `--model MODEL` (default `sonnet`), up to 15 minutes each, so run a long file in the background. With no client or no answer of it (a lapsed login, a refusal, the time limit) the prompt file goes to `reviews/.translate/`, the command stops with one line and says the reason on standard error; translate along the prompt and run the command again with `--verify` |
 | `awb write keep BEFORE AFTER` | the voice pass changed no fact: numbers, identifiers, negations and code blocks of the text before and after it are compared, any difference blocks (exit 1). Prints kinds, counts and lines, never a value |
 | `awb voice learn DRAFT SENT` | store a draft and the version you sent, write suggestions for the style rules |
 | `awb voice learn DRAFT - [--project CODE]` | the same on the owner side: the sent text comes on standard input and is wiped first |
@@ -1522,13 +1522,14 @@ the facts of a text before and after the voice pass must be the same
 - `BEFORE`
 - `AFTER`
 
-### `awb write translate FILE --to TO [--mode MODE] [--scope SCOPE] [--verify]`
+### `awb write translate FILE --to TO [--mode MODE] [--scope SCOPE] [--model MODEL] [--verify]`
 
 Make the German, English or Russian version of an accepted draft in one step and prove that every fact is kept.
 - `FILE`
 - `--to TO`
 - `--mode MODE`
 - `--scope SCOPE`
+- `--model MODEL`: the model of the client when the translation runs through it (default sonnet); the Ask path keeps its own model
 - `--verify`: no model: prove the translation the session wrote next to the file
 
 ### `awb voice learn DRAFT SENT [--project PROJECT]`

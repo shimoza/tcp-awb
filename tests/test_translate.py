@@ -1,6 +1,7 @@
 """`awb write translate`: the German version and the Russian reading copy of an accepted draft in one step, with a
-fake model. The model is reached through the Ask path only; without a readable key the command writes the prompt
-file and stops with one line. Every fact is kept (`writing.keep` across languages) and the result passes
+fake model. The model is reached through the Ask path here; without a readable key and without a client (the suite
+names none, tests/test_translate_client.py has the client path) the command writes the prompt file and stops with
+one line. Every fact is kept (`writing.keep` across languages) and the result passes
 `awb write check` (the Russian copy is exempt).
 
 Every planted text is invented.
@@ -181,15 +182,6 @@ def test_verify_proves_the_translation_the_session_wrote(draft, monkeypatch, cap
     (draft.parent / "offer.de.md").write_text(GERMAN.replace("20 EUR", "zwanzig EUR"), encoding="utf-8")
     assert cli.main(["write", "translate", str(draft), "--to", "de", "--verify"]) == 1
     assert (draft.parent / "offer.de.md").is_file()                    # the session's file stays to be fixed
-
-
-def test_the_ask_path_is_the_only_model_path(tmp_path, monkeypatch):
-    monkeypatch.setattr(ask, "KEY_FILE", tmp_path / "missing.key")
-    assert translate.default_sender() is None
-    key = tmp_path / "anthropic.key"
-    key.write_text("planted-key\n", encoding="utf-8")
-    monkeypatch.setattr(ask, "KEY_FILE", key)
-    assert translate.default_sender() == (ask.post, "planted-key")
 
 
 def test_usage_errors(draft, monkeypatch, capsys):

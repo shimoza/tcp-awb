@@ -37113,8 +37113,113 @@
    "name": "standards data: the rules file holds the bodies and no site of the platform as a body",
    "run": ".venv/bin/pytest tests/test_kb_standards.py::test_the_rules_file_holds_the_bodies_and_no_site_of_the_platform_as_a_body",
    "status": "passing"
+  },
+  {
+   "id": "translate-client-1",
+   "phase": "translate-client",
+   "name": "translate through the client: the suite names no client so no test starts a model call",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_suite_names_no_client_so_no_test_starts_a_model_call",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-2",
+   "phase": "translate-client",
+   "name": "translate through the client: the work user gets both versions through its client",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_work_user_gets_both_versions_through_its_client",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-3",
+   "phase": "translate-client",
+   "name": "translate through the client: model names the model of the client and a bad one is refused",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_model_names_the_model_of_the_client_and_a_bad_one_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-4",
+   "phase": "translate-client",
+   "name": "translate through the client: a client without an answer leaves the prompt files and says why",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_a_client_without_an_answer_leaves_the_prompt_files_and_says_why",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-5",
+   "phase": "translate-client",
+   "name": "translate through the client: an error answer is never taken as the translation",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_an_error_answer_is_never_taken_as_the_translation",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-6",
+   "phase": "translate-client",
+   "name": "translate through the client: a client that hangs is stopped at the time limit",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_a_client_that_hangs_is_stopped_at_the_time_limit",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-7",
+   "phase": "translate-client",
+   "name": "translate through the client: one language without an answer keeps the other",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_one_language_without_an_answer_keeps_the_other",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-8",
+   "phase": "translate-client",
+   "name": "translate through the client: a lost number in the client answer refuses as on the ask path",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_a_lost_number_in_the_client_answer_refuses_as_on_the_ask_path",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-9",
+   "phase": "translate-client",
+   "name": "translate through the client: the ask path comes first and the client second (successor of test_the_ask_path_is_the_only_model_path, tcp-bytg ask 2026-11-21-13)",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_ask_path_comes_first_and_the_client_second",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-10",
+   "phase": "translate-client",
+   "name": "translate through the client: the key of the ask path decides the first path (successor of test_the_ask_path_is_the_only_model_path, tcp-bytg ask 2026-11-21-13)",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_key_of_the_ask_path_decides_the_first_path",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-11",
+   "phase": "translate-client",
+   "name": "translate through the client: without a client binary there is no second path",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_without_a_client_binary_there_is_no_second_path",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-12",
+   "phase": "translate-client",
+   "name": "translate through the client: verify starts no client",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_verify_starts_no_client",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-13",
+   "phase": "translate-client",
+   "name": "translate through the client: the stop of a translate call is never held",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_stop_of_a_translate_call_is_never_held",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-14",
+   "phase": "translate-client",
+   "name": "translate through the client: the start of a translate call carries no project file and takes no claim",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_start_of_a_translate_call_carries_no_project_file_and_takes_no_claim",
+   "status": "passing"
+  },
+  {
+   "id": "translate-client-15",
+   "phase": "translate-client",
+   "name": "translate through the client: the prompt of a translate call gets no note and keeps the key check",
+   "run": ".venv/bin/pytest tests/test_translate_client.py::test_the_prompt_of_a_translate_call_gets_no_note_and_keeps_the_key_check",
+   "status": "passing"
   }
  ],
- "total_tests": 5302,
+ "total_tests": 5317,
  "checked": "2026-11-22"
 }

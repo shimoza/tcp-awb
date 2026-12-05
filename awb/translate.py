@@ -1,4 +1,4 @@
-"""`awb write translate FILE --to de|en|ru [--to ...] [--mode mail|doc] [--scope tcp|hcs] [--verify]`
+"""`awb write translate FILE --to de|en|ru [--to ...] [--mode mail|doc] [--scope tcp|hcs] [--model MODEL] [--verify]`
 
 The German version and his Russian reading copy of a draft are made from the accepted text in one step, never by
 rewriting (the work profile of 2026-10, proposal 4: 95 requests about translation, German texts polished in 38 % of
@@ -8,11 +8,22 @@ For each language it writes FILE.<lang>.md next to FILE (the suffix of FILE drop
 
 1. The source must be accepted: `writing.check_text` finds no blocking tell in it (a Russian source is exempt).
 2. The model gets the source with fixed rules (keep every number as digits, every identifier and code block as it
-   is, add nothing, drop nothing). The model is reached through the Ask path of the Workbench (awb/tcp/ask.py: its
-   key, its daily budget, its model), and only when the key is readable by the user who runs the command. The
-   work user cannot read it (/etc/awb/anthropic.key belongs to awb-ask), so in a working session there is no model
-   path: the command writes the prompt file and stops with one line. The session, itself a model, translates along
-   the prompt into FILE.<lang>.md and runs the same command with `--verify`. No new credential exists for this.
+   is, add nothing, drop nothing). There are two model paths and the first that is there is taken:
+   a. the Ask path of the Workbench (awb/tcp/ask.py: its key, its daily budget, its model), when the key is
+      readable by the user who runs the command. The work user cannot read it (/etc/awb/anthropic.key belongs to
+      awb-ask).
+   b. the client of the user who runs the command (tcp-bytg ask 2026-11-21-13: 67 copies were made by hand along
+      prompts). A working session is a client with a login of its own, so the command starts that client once per
+      language for one answer: `claude -p` with no tool, no MCP server, no slash command, no saved session, the
+      rules above as its whole system prompt and the source on standard input, in the project folder (the hooks
+      of a sealed host refuse a session outside a project). `--model MODEL` names its model (CLIENT_MODEL without
+      it). The call carries CALL_ENV, which tells the hooks that this is one answer and not a session of the
+      project: no project files at its start, no claim on the project and no hold at its stop; the receipt and
+      the key check of the prompt stay. No new credential exists for this.
+   With neither, or when the client gives no answer (no login, a refusal, the time limit), the command writes the
+   prompt file and stops with one line, and one more line on standard error says why the client gave none. The
+   session, itself a model, then translates along the prompt into FILE.<lang>.md and runs the same command with
+   `--verify`.
 3. `writing.keep(source, result, across=True)` proves that every number, identifier and code block is still there.
    A difference refuses (exit 1): the model's text goes to the prompt folder as <name>.<lang>.refused.md and
    nothing is written next to FILE; with `--verify` the session's file stays where it is and must be fixed.
@@ -25,12 +36,16 @@ content check runs over it and a registered name in it is sent as written. Messa
 and the language, never a value and never the file name.
 
 Exit codes: 0 every language written and clean, 1 refused (source not accepted, keep or check failed), 2 a usage
-or read problem, 3 no model path (the prompt file is written).
+or read problem, 3 no model path or no answer of the client (the prompt file is written).
 """
 from __future__ import annotations
 
 import importlib
+import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -49,6 +64,17 @@ EXEMPT = ("ru",)
 MAX_TOKENS = 16000
 MAX_SOURCE_CHARS = 60_000
 PROMPT_DIR = ("reviews", ".translate")
+CLIENT_ENV = "AWB_TRANSLATE_CLIENT"
+"""Names another client binary (tests); an empty value or a file that is not there means no client."""
+CALL_ENV = "AWB_TRANSLATE_CALL"
+"""Set to 1 in the environment of the client call: the hooks read it (awb/hooks.py `_one_answer`)."""
+CLIENT_MODEL = "sonnet"
+"""The alias of the model the client runs for a translation without `--model`: the current Sonnet."""
+CLIENT_EFFORT = "medium"
+CLIENT_TIMEOUT = 900
+"""Seconds one language may take in the client; 60 000 characters of source are about 5 minutes of answer."""
+REASON_CHARS = 200
+MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-\[\]]{0,63}")
 
 SYSTEM = """You translate a draft of a cloud architect from {source} into {target}. The draft is accepted: translate,
 never rewrite, improve or shorten it.
@@ -150,6 +176,75 @@ def _screen(text: str) -> None:
     callers."""
 
 
+class ClientFailed(Exception):
+    """The client gave no translation. The message says why in plain words and carries no text of the draft."""
+
+
+@dataclass
+class ClientModel:
+    """The second model path: the client of the user who runs the command, started for one answer."""
+    client: str
+    model: str = CLIENT_MODEL
+    timeout: int = CLIENT_TIMEOUT
+
+    def argv(self, system: str) -> list[str]:
+        """One answer and nothing else: no tool (`--tools ""`), no MCP server, no skill or command, no settings
+        file of the user or the project (the managed settings and their hooks apply as always), no saved session,
+        `system` in place of the client's own system prompt, one JSON object at the end."""
+        return [self.client, "-p", "--model", self.model, "--effort", CLIENT_EFFORT, "--tools", "",
+                "--system-prompt", system, "--strict-mcp-config", "--disable-slash-commands",
+                "--no-session-persistence", "--setting-sources", "", "--output-format", "json"]
+
+    def ask(self, system: str, user: str, cwd: Path) -> str:
+        """The text of the client's answer. Raises ClientFailed with the reason when there is none."""
+        try:
+            from awb import side
+
+            env = side._environment()
+        except Exception:
+            env = dict(os.environ)
+        env[CALL_ENV] = "1"
+        try:
+            r = subprocess.run(self.argv(system), input=user.encode("utf-8"), cwd=str(cwd), env=env,
+                               capture_output=True, timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            raise ClientFailed("no answer within %d seconds" % self.timeout) from None
+        except OSError as err:
+            raise ClientFailed("the client did not start (%s)" % type(err).__name__) from None
+        try:
+            answer = json.loads(r.stdout.decode("utf-8", errors="replace"))
+        except ValueError:
+            answer = None
+        if isinstance(answer, list):                     # an older client prints every message: the result is last
+            answer = next((a for a in reversed(answer) if isinstance(a, dict) and a.get("type") == "result"), None)
+        if not isinstance(answer, dict):
+            raise ClientFailed("exit %d and no answer the command can read" % r.returncode)
+        text = answer.get("result")
+        text = text if isinstance(text, str) else ""
+        if answer.get("is_error"):
+            # the client puts its own error line where the answer would be (a lapsed login, a spent limit)
+            said = " ".join(text.split())[:REASON_CHARS]
+            raise ClientFailed("the client ended with an error%s" % (": " + said if said else ""))
+        if r.returncode != 0 or answer.get("subtype") != "success":
+            # an answer that may hold text of the draft: the exit code alone
+            raise ClientFailed("the client ended with exit %d and no finished answer" % r.returncode)
+        if answer.get("stop_reason") in ("refusal", "max_tokens"):
+            raise ClientFailed("the model gave no full translation (%s)" % answer.get("stop_reason"))
+        if not text.strip():
+            raise ClientFailed("the model answered with no text")
+        return text.strip() + "\n"
+
+
+def default_client(model: str | None = None) -> ClientModel | None:
+    """The client of this user as a model path, or None when there is no client binary. Tests replace it or name
+    a planted client with CLIENT_ENV."""
+    named = os.environ.get(CLIENT_ENV)
+    c = named if named is not None else (shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude"))
+    if not c or not os.path.isfile(c) or not os.access(c, os.X_OK):
+        return None
+    return ClientModel(c, model or CLIENT_MODEL, CLIENT_TIMEOUT)
+
+
 def ask_model(system: str, user: str, sender, key) -> str:
     """The text of the model's answer, counted against the daily budget of the Ask path."""
     ask = _ask_module()
@@ -218,7 +313,16 @@ def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, 
                 path, lang, mode, scope)
             _write(prompt, prompt_text(system, user, out, verify_cmd))
             return Result(lang, "prompt", out=out, prompt=prompt)
-        result = ask_model(system, user, *model)
+        if isinstance(model, ClientModel):
+            try:
+                result = model.ask(system, user, _project_root(path.resolve()) or path.resolve().parent)
+            except ClientFailed as err:
+                # no answer: the session translates along the prompt, as with no model path at all
+                failed = translate_one(path, source, src_lang, lang, mode, scope, verify, None)
+                failed.lines = ["the client gave no %s translation: %s" % (NAMES[lang], err)]
+                return failed
+        else:
+            result = ask_model(system, user, *model)
     kept, lines = _keep_lines(source, result)
     if not kept:
         if not verify:
@@ -233,9 +337,10 @@ def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, 
 
 
 def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp", verify: bool = False,
-              model=None) -> tuple[list[Result], list[str]]:
-    """(results, notes). `model` is (sender, key); None asks `default_sender` unless `verify` is set. Raises
-    TranslateError for a usage, read or check problem and writing.Refused when the source is not accepted."""
+              model=None, client_model: str | None = None) -> tuple[list[Result], list[str]]:
+    """(results, notes). `model` is (sender, key) of the Ask path or a ClientModel; None asks `default_sender`
+    and then `default_client` (with `client_model` as its model) unless `verify` is set. Raises TranslateError for
+    a usage, read or check problem and writing.Refused when the source is not accepted."""
     path = Path(path)
     langs = list(dict.fromkeys(langs))
     for lang in langs:
@@ -259,6 +364,9 @@ def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp
                                   "them first; nothing was translated" % block)
     if not verify:
         model = model if model is not None else default_sender()
+        model = model if model is not None else default_client(client_model)
+        if isinstance(model, ClientModel):
+            notes.append("model  %s through the client of this user" % model.model)
     return [translate_one(path, source, src_lang, lang, mode, scope, verify, model) for lang in langs], notes
 
 
@@ -272,6 +380,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--to", action="append", choices=writing.LANGUAGES, required=True)
     ap.add_argument("--mode", choices=("mail", "doc"), default="doc")
     ap.add_argument("--scope", choices=writing.SCOPES, default="tcp")
+    ap.add_argument("--model", metavar="MODEL", default=None,
+                    help="the model of the client when the translation runs through it (default %s); the Ask path "
+                         "keeps its own model" % CLIENT_MODEL)
     ap.add_argument("--verify", action="store_true",
                     help="no model: prove the translation the session wrote next to the file")
     try:
@@ -279,7 +390,9 @@ def main(argv: list[str]) -> int:
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else EXIT_ERROR
     try:
-        results, notes = translate(args.file, args.to, args.mode, args.scope, args.verify)
+        if args.model is not None and not MODEL_RE.fullmatch(args.model):
+            raise TranslateError("MODEL is a model alias or id: letters, digits, dots and hyphens")
+        results, notes = translate(args.file, args.to, args.mode, args.scope, args.verify, client_model=args.model)
     except writing.Refused as err:
         print("%s: %s" % (prog, err), file=sys.stderr)
         return EXIT_REFUSED
@@ -290,6 +403,9 @@ def main(argv: list[str]) -> int:
         print("%s: %s (operating system error)" % (prog, type(err).__name__), file=sys.stderr)
         return EXIT_ERROR
     prompts = [r for r in results if r.state == "prompt"]
+    for r in prompts:
+        for line in r.lines:                # why the client gave no answer; standard output keeps its one line
+            print("%s: %s" % (prog, line), file=sys.stderr)
     if prompts:
         # no model path: one line, nothing else (the rest of the languages wait for --verify the same way)
         where = ("%s/" % "/".join(PROMPT_DIR) if prompts[0].prompt is not None
