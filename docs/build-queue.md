@@ -50,6 +50,13 @@ A deployed commit that is no ancestor of main.git pushes nothing. `seal/setup.sh
 it may drop or replace, `check` test node ids under `tests/` with `-k` or `-m`. A block with a fault is refused in
 one line of `awb build list` that names the key, never the value.
 
+How the runner pays for a task is the host file line `build_model`, with three values. `login` is your subscription
+login: a limit hit holds the task and the queue until the reset. `key` is the model key: every key run is counted in
+the ledger and no cap holds it. `auto` is the login; after a limit hit the held task runs again and new ones run on
+the key until the reset time passes, then the login again. On the key a block's `opus` becomes `sonnet` unless its
+title names a security review. `key_week_cap_usd` is the cap of the key runs of one ISO week in USD, 25 when the line
+is missing.
+
 `awb build draft FINDING` writes the add file of a finding for you: the row of a findings table (default
 `docs/review-2026-10-13.md`, `--from` another file such as `docs/strategy/F2-threat-model-2026-10-13.md`) and the
 section of its id give the title, `paths` (the place column, the module's test file, the document that marks it
