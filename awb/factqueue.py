@@ -1,0 +1,125 @@
+"""The recheck queue as the owner status counts it, apart from the run (awb/tcp/recheck.py): the request and refute
+files of the shared folder and why an entry is in the queue. Standard library and the core modules only, so the owner
+status reads it without importing the lab run code (tests/test_deploy.py: a module of a unit never pulls in what only a
+working session runs). awb/tcp/recheck.py imports every name here and keeps its own spelling of them.
+"""
+from __future__ import annotations
+
+import datetime
+import re
+
+from awb import codes, kb
+
+REFUTED_TSV = ("recheck", "refuted.tsv")
+REQUESTED_TSV = ("recheck", "requested.tsv")
+REQUEST_KINDS = ("release note", "service description", "docs mirror", "dispute")
+"""The reasons a refresh requests a recheck, each the start of the REASON of a line of requested.tsv; a dispute is
+the request of a project that saw the fact contradicted (`awb kb dispute`)."""
+
+DUE_DAYS = 8
+"""A weekly run takes every entry that expires within the 7 days to the next run plus 1 day of margin (task KS)."""
+
+
+def queue_reasons(e: kb.Entry, today: datetime.date, rows: list[tuple[str, str, str]], history: list,
+                  refutes: dict[str, str]) -> list[tuple[str, str]]:
+    """Why an entry is in the recheck queue (the owner's word of 2026-12-05: a recheck on a reason, never by a timer
+    alone), as (kind, one line), the strongest first:
+    - request: a dispute of a project, a changed section of the service description, a changed docs page or a
+      release note (a line of requested.tsv dated up to the next run and after the entry's check);
+    - unsettled: its last check refuted or amended it (refuted.tsv or the check history): checked until it holds once
+      unchanged;
+    - timer: its time expiry, for a fact that keeps one (kb.untimed: availability, stock, flavor lists, quotas; every
+      grade but live);
+    - never live: a docs or contract fact never checked live (a run never raises a grade: listed, never run)."""
+    from awb import factstats
+
+    limit = today + datetime.timedelta(days=DUE_DAYS)
+    out = []
+    for i, day, reason in sorted(rows, key=lambda r: (request_kind(r[2]) != "dispute", r[1])):
+        if i == e.id and day <= limit.isoformat() and e.checked < day:
+            out.append(("request", "%s, requested %s" % (reason, day)))
+    last = factstats.unsettled(history)
+    if last is not None and last.date >= e.checked:
+        out.append(("unsettled", "%s at its check of %s: checked again until it holds once unchanged"
+                    % (last.outcome, last.date)))
+    elif refutes.get(e.id, "") >= e.checked:
+        out.append(("unsettled", "refuted at its check of %s: checked again until it holds once unchanged"
+                    % refutes[e.id]))
+    if e.is_expired(limit):
+        kind = kb.short_kind(e.cls, e.tags, e.statement)
+        out.append(("timer", "%s expires %s" % ("changes by itself (%s):" % kind if kind else "keeps the timer of "
+                                                "its %s:" % kb.timer_label(e.grade, e.cls, tried=e.tried), e.expires)))
+    if e.grade in ("docs", "contract"):
+        out.append(("never live", "grade %s, never checked live" % e.grade))
+    return out
+
+
+def refuted_path():
+    from awb import config
+
+    return config.paths().shared.joinpath(*REFUTED_TSV)
+
+
+def refuted(path=None) -> dict[str, str]:
+    """The newest refute date by id from refuted.tsv; empty when the file is missing."""
+    out: dict[str, str] = {}
+    try:
+        text = (path or refuted_path()).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return out
+    for line in text.splitlines():
+        bits = line.split("\t")
+        if len(bits) == 2 and re.fullmatch(codes.KB, bits[0]) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", bits[1]):
+            out[bits[0]] = max(out.get(bits[0], ""), bits[1])
+    return out
+
+
+def requested_path():
+    from awb import config
+
+    return config.paths().shared.joinpath(*REQUESTED_TSV)
+
+
+def requests(path=None) -> list[tuple[str, str, str]]:
+    """(id, date, reason) of every well formed line of requested.tsv; empty when the file is missing."""
+    try:
+        text = (path or requested_path()).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return []
+    out = []
+    for line in text.splitlines():
+        bits = line.split("\t")
+        if len(bits) == 3 and re.fullmatch(codes.KB, bits[0]) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", bits[1]):
+            out.append((bits[0], bits[1], bits[2]))
+    return out
+
+
+def request_kind(reason: str) -> str:
+    """The kind of a request (REQUEST_KINDS) from its reason, "other" for none of them."""
+    return next((k for k in REQUEST_KINDS if reason.startswith(k)), "other")
+
+
+def counts(entries, today: datetime.date, history: dict, rows=None, refutes=None) -> dict[str, int]:
+    """The queue by the kind of its leading reason, as recheck.reason_counts gives it for a pick of every tier: the
+    request kinds, unsettled, timer, never live and left (confirmed unchanged LEAVE_AFTER times, short-lived ones
+    excepted). `history` is factstats.by_id of the check history."""
+    from awb import factstats
+
+    rows = requests() if rows is None else rows
+    refutes = refuted() if refutes is None else refutes
+    out: dict[str, int] = {}
+    for e in entries:
+        if e.is_retired:
+            continue
+        why = queue_reasons(e, today, rows, history.get(e.id, []), refutes)
+        if not why:
+            continue
+        kinds = {k for k, _ in why}
+        kind = why[0][0]
+        if ("timer" in kinds and kinds <= {"timer", "never live"} and factstats.can_leave(e)
+                and factstats.streak(history.get(e.id, [])) >= factstats.LEAVE_AFTER):
+            kind = "left"
+        elif kind == "request":
+            kind = request_kind(why[0][1])
+        out[kind] = out.get(kind, 0) + 1
+    return out

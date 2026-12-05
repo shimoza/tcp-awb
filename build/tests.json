@@ -38135,8 +38135,78 @@
    "name": "a DLI queue create is recorded with its delete (lab run record gaps, 2026-12-05)",
    "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[DLI queue]\"",
    "status": "passing"
+  },
+  {
+   "id": "FC-023",
+   "phase": "facts-by-change",
+   "name": "a negative keeps its timer because no docs change would bring it back (facts by change, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_a_negative_keeps_its_timer_because_no_docs_change_would_bring_it_back",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-004",
+   "phase": "refused-writes",
+   "name": "an mrs cluster create without its id is a loud not recorded (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_an_mrs_cluster_create_without_its_id_is_a_loud_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-005",
+   "phase": "refused-writes",
+   "name": "MRS cluster create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[MRS cluster]\"",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-006",
+   "phase": "refused-writes",
+   "name": "MRS cluster (v1.1) create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[MRS cluster (v1.1)]\"",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-007",
+   "phase": "refused-writes",
+   "name": "DDS create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[DDS]\"",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-008",
+   "phase": "refused-writes",
+   "name": "a kms key is scheduled for deletion at the end and counts as gone in pending deletion (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_kms_key_is_scheduled_for_deletion_at_the_end_and_counts_as_gone_in_pending_deletion",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-009",
+   "phase": "refused-writes",
+   "name": "a kms key still enabled after the schedule is still there and another keys schedule is not its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_kms_key_still_enabled_after_the_schedule_is_still_there_and_another_keys_schedule_is_not_its_delete",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-010",
+   "phase": "refused-writes",
+   "name": "the eip cce made for a node of the run is found and deleted at the end (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_the_eip_cce_made_for_a_node_of_the_run_is_found_and_deleted_at_the_end",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-011",
+   "phase": "refused-writes",
+   "name": "a node pool covers only its own nodes (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_lab_creates_table.py::test_a_node_pool_covers_only_its_own_nodes",
+   "status": "passing"
+  },
+  {
+   "id": "LC-GAP-012",
+   "phase": "refused-writes",
+   "name": "KMS key create is recorded with its delete (lab run record gaps, 2026-12-05)",
+   "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[KMS key]\"",
+   "status": "passing"
   }
  ],
- "total_tests": 5448,
+ "total_tests": 5458,
  "checked": "2026-11-22"
 }

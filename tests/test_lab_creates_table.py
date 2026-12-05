@@ -113,6 +113,15 @@ CASES = [
     ("DCS (v2)", "POST", "dcs", "/v2/%s/instances" % P_DE,
      {"instances": [{"instance_id": U1, "instance_name": "lr-dcs"}]}, 200, "instances[].instance_id",
      "dcs instances", ("DELETE", "/v2/%s/instances/%s" % (P_DE, U1)), "before its subnet"),
+    ("KMS key", "POST", "kms", "/v1.0/%s/kms/create-key" % P_DE, {"key_info": {"key_id": U1, "domain_id": "d" * 32}},
+     200, "key_info.key_id", "kms keys", ("POST", "/v1.0/%s/kms/schedule-key-deletion" % P_DE),
+     "pending deletion of 7 days, which counts as gone; read back by describe-key"),
+    ("MRS cluster", "POST", "mrs", "/v2/%s/clusters" % P_DE, {"cluster_id": U1}, 200, "cluster_id",
+     "mrs clusters", ("DELETE", "/v1.1/%s/clusters/%s" % (P_DE, U1)), "after its jobs"),
+    ("MRS cluster (v1.1)", "POST", "mrs", "/v1.1/%s/run-job-flow" % P_DE, {"cluster_id": U1}, 200, "cluster_id",
+     "mrs clusters", ("DELETE", "/v1.1/%s/clusters/%s" % (P_DE, U1)), "after its jobs"),
+    ("DDS", "POST", "dds", "/v3/%s/instances" % P_DE, {"id": U1, "name": "lr-dds", "job_id": JOB}, 202, "id",
+     "dds instances", ("DELETE", "/v3/%s/instances/%s" % (P_DE, U1)), "before its subnet"),
     ("DLI queue", "POST", "dli", "/v1.0/%s/queues" % P_DE, {"is_success": True, "message": "",
                                                              "queue_name": "lr_queue"}, 200, "queue_name",
      "dli queues", ("DELETE", "/v1.0/%s/queues/lr_queue" % P_DE), "newest first"),
@@ -520,3 +529,75 @@ def test_a_dli_queue_create_without_its_name_is_a_loud_not_recorded():
     assert [(m["label"], m["state"]) for m in made] == [("dli queues", "unrecorded")]
     assert labadmin.creates("POST", "dli", "/v1.0/%s/queues/lr_queue/action" % P_DE, {}, 200,
                             {"is_success": True, "queue_name": "lr_queue"}, "eu-de") == []
+
+
+def test_an_mrs_cluster_create_without_its_id_is_a_loud_not_recorded():
+    """The gap kb-recheck found on 2026-12-05: POST /v2/{project_id}/clusters answered 200 with cluster_id, nothing
+    was recorded and the run end left the cluster running."""
+    made = labadmin.creates("POST", "mrs", "/v2/%s/clusters" % P_DE, {}, 200, {"result": "succeeded"}, "eu-de")
+    assert [(m["label"], m["state"]) for m in made] == [("mrs clusters", "unrecorded")]
+    assert labadmin.creates("POST", "mrs", "/v2/%s/clusters/%s/steps" % (P_DE, U1), {}, 200,
+                            {"cluster_id": U1}, "eu-de") == []   # a job on a cluster that is there
+
+
+def test_a_kms_key_is_scheduled_for_deletion_at_the_end_and_counts_as_gone_in_pending_deletion(session, api):
+    """The gap kb-recheck found on 2026-12-05: create-key was not recorded. The end schedules the deletion of the key
+    (7 days) and a key in pending deletion (key_state 4) counts as gone."""
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    api.answers["create-key"] = (200, {"key_info": {"key_id": U1, "domain_id": "d" * 32}})
+    made = lab_call(svc, uid, "POST", "kms", "/v1.0/{project_id}/kms/create-key", run, body={"key_alias": "lr-key"})
+    assert made["created"] == ["kms keys"], made
+    api.answers["schedule-key-deletion"] = (200, {"key_id": U1, "key_state": "4"})
+    api.answers["describe-key"] = (200, {"key_info": {"key_id": U1, "key_state": "4"}})
+    api.sent.clear()
+    ended = run_op(svc, uid, "end")
+    assert ended["ok"] and ended["failed"] == [] and len(ended["removed"]) == 1, ended
+    posts = [(p.rsplit("/", 1)[-1], b) for m, p, _h, _q, b in api.sent if m == "POST" and "/kms/" in p]
+    assert posts == [("schedule-key-deletion", {"key_id": U1, "pending_days": "7"}),
+                     ("describe-key", {"key_id": U1})], posts
+
+
+def test_a_kms_key_still_enabled_after_the_schedule_is_still_there_and_another_keys_schedule_is_not_its_delete():
+    d = labadmin.kms_delete(P_DE, U1)
+    entry = {"label": "kms keys", "state": "live", "delete": dict(d, region="eu-de")}
+    path = "/v1.0/%s/kms/schedule-key-deletion" % P_DE
+    assert labadmin.matches_delete(entry, "POST", "kms", path, {}, {"key_id": U2, "pending_days": "7"}) is False
+    assert labadmin.matches_delete(entry, "POST", "kms", path, {}, {"key_id": U1, "pending_days": "30"}) is True
+    assert labadmin.entry_id(entry) == U1
+    assert labadmin._kms_gone(json.dumps({"key_info": {"key_id": U1, "key_state": "2"}}).encode()) is False
+    assert labadmin._kms_gone(json.dumps({"key_info": {"key_id": U1, "key_state": "4"}}).encode()) is True
+
+
+def test_the_eip_cce_made_for_a_node_of_the_run_is_found_and_deleted_at_the_end(session, api):
+    """The gap kb-recheck found on 2026-12-05: CCE makes the EIP of a node itself, the run never sees its create and
+    the end left it. The end reads the nodes of the run's cluster and the EIPs of the project and deletes the EIP
+    bound to a node of the run; an EIP of another address stays."""
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    base = "/api/v3/projects/%s/clusters" % P_DE
+    api.answers["clusters"] = (201, {"kind": "Cluster", "metadata": {"uid": U1, "name": "lr-cce"}, "spec": {},
+                                     "status": {}})
+    lab_call(svc, uid, "POST", "cce", "/api/v3/projects/{project_id}/clusters", run, body={"kind": "Cluster"})
+    api.reads["%s/%s/nodes" % (base, U1)] = {"items": [
+        {"metadata": {"uid": U2, "name": "lr-node"}, "status": {"privateIP": "192.168.0.10",
+                                                                "publicIP": "80.158.1.2"}}]}
+    eips = "/v1/%s/publicips" % P_DE
+    api.reads[eips] = {"publicips": [{"id": U3, "public_ip_address": "80.158.1.2", "status": "ACTIVE"},
+                                     {"id": "e" * 32, "public_ip_address": "80.158.9.9", "status": "DOWN"}]}
+    api.live |= {"%s/%s" % (base, U1), "%s/%s" % (eips, U3), "%s/%s" % (eips, "e" * 32)}
+    api.sent.clear()
+    ended = run_op(svc, uid, "end")
+    assert ended["ok"] and ended["failed"] == [] and len(ended["removed"]) == 2, ended
+    deletes = [p for m, p, *_ in api.sent if m == "DELETE"]
+    assert "%s/%s" % (eips, U3) in deletes and "%s/%s" % (eips, "e" * 32) not in deletes, deletes
+    assert api.live == {"%s/%s" % (eips, "e" * 32)}
+
+
+def test_a_node_pool_covers_only_its_own_nodes():
+    answer = {"items": [
+        {"metadata": {"uid": U2, "annotations": {"kubernetes.io/node-pool.id": U3}}, "status": {"publicIP": "80.158.1.2"}},
+        {"metadata": {"uid": U1, "annotations": {}}, "status": {"publicIP": "80.158.1.3"}}]}
+    assert labadmin.node_addresses(answer, "nodepools", U3) == {"80.158.1.2"}
+    assert labadmin.node_addresses(answer, "nodes", U1) == {"80.158.1.3"}
+    assert labadmin.node_addresses(answer, "cluster", U1) == {"80.158.1.2", "80.158.1.3"}
