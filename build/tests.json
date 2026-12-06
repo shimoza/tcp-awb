@@ -38373,8 +38373,36 @@
    "name": "l3 a 404 after a read that answered 200 removes the create (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l3_a_404_after_a_read_that_answered_200_removes_the_create",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-010",
+   "phase": "review-1206",
+   "name": "b1 the text of a session names a reset years ahead (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_the_text_of_a_session_names_a_reset_years_ahead",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-011",
+   "phase": "review-1206",
+   "name": "b1 a weekly text with a reset beyond a weekly window writes no reading (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_a_weekly_text_with_a_reset_beyond_a_weekly_window_writes_no_reading",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-012",
+   "phase": "review-1206",
+   "name": "b1 a hold is never longer than a weekly window (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_a_hold_is_never_longer_than_a_weekly_window",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-013",
+   "phase": "review-1206",
+   "name": "b1 a reading that resets beyond a weekly window is no closed window (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_a_reading_that_resets_beyond_a_weekly_window_is_no_closed_window",
+   "status": "passing"
   }
  ],
- "total_tests": 5482,
+ "total_tests": 5486,
  "checked": "2026-11-22"
 }

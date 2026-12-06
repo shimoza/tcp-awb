@@ -58,6 +58,10 @@ HOLDS = (HOLD_LIMIT, HOLD_CAP)
 CAP_DEFAULT = 25.0
 DEFAULT_WAIT = 3600
 """Seconds from a hit whose text names no reset to the next try on the login."""
+WEEK_MAX = 8 * 86400
+"""A weekly window resets at most 7 days ahead, a day of margin on top. The reset of a limit comes from text in the
+session's output, which carries the model's last message too: a reset beyond this is no reset of a weekly window
+(review of 2026-12-06, B1), so it writes no subscription reading and never holds the runner longer than this."""
 SCAN_MAX = 256 << 10
 LEDGER_MAX = 4 << 20
 EVENT_FALLBACK = "key-fallback"
@@ -159,9 +163,9 @@ def empty_api_error(obj: dict | None) -> bool:
 
 def note_weekly(where: Path | None, texts: list[bytes | str | None], reset: int | None, wall: float) -> bool:
     """A weekly limit text with its reset: the subscription reading in the owner's budget folder `where` becomes
-    weekly 100 % until that reset (awb.budget.limit_reading). Nothing without a folder, a weekly text or a reset; a
-    failure is silent. True when written."""
-    if where is None or reset is None:
+    weekly 100 % until that reset (awb.budget.limit_reading). Nothing without a folder, a weekly text or a reset
+    within WEEK_MAX from now; a failure is silent. True when written."""
+    if where is None or reset is None or not wall < reset <= wall + WEEK_MAX:
         return False
     try:
         if not any(LIMIT_RE.search(t) and WEEKLY_RE.search(t) for t in _texts(texts)):
@@ -455,10 +459,10 @@ def _event(kind: str, eid: str, board: Path | None, wall: float, eta: int | None
 
 def hit(runs: Path, wall: float, reset: int | None) -> int:
     """A limit hit on the login: the reset (DEFAULT_WAIT from now when the text named none) goes into budget.json;
-    returns it."""
+    returns it. Never later than WEEK_MAX from now, whatever the text or an older hold says."""
     until = reset if reset is not None and reset > wall else int(wall) + DEFAULT_WAIT
     state = load(runs)
-    state["until"] = max(until, state["until"] or 0)
+    state["until"] = min(max(until, state["until"] or 0), int(wall) + WEEK_MAX)
     save(runs, state)
     return state["until"]
 
