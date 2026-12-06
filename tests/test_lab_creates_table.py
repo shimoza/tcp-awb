@@ -11,6 +11,7 @@ The API is a stand-in function in place of labadmin._http, so no socket is used.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -583,7 +584,9 @@ def test_the_eip_cce_made_for_a_node_of_the_run_is_found_and_deleted_at_the_end(
         {"metadata": {"uid": U2, "name": "lr-node"}, "status": {"privateIP": "192.168.0.10",
                                                                 "publicIP": "80.158.1.2"}}]}
     eips = "/v1/%s/publicips" % P_DE
-    api.reads[eips] = {"publicips": [{"id": U3, "public_ip_address": "80.158.1.2", "status": "ACTIVE"},
+    made = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())     # review of 2026-12-06, L1: only an EIP made in the run
+    api.reads[eips] = {"publicips": [{"id": U3, "public_ip_address": "80.158.1.2", "status": "ACTIVE",
+                                      "create_time": made},
                                      {"id": "e" * 32, "public_ip_address": "80.158.9.9", "status": "DOWN"}]}
     api.live |= {"%s/%s" % (base, U1), "%s/%s" % (eips, U3), "%s/%s" % (eips, "e" * 32)}
     api.sent.clear()

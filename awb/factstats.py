@@ -168,10 +168,8 @@ def load(path: Path | None = None) -> list[Check]:
     """Every well formed line of the history, in the order written; empty when the file is missing."""
     path = Path(path) if path is not None else history_path()
     try:
-        with open(path, "rb") as fh:
-            data = fh.read(MAX_BYTES)
-        text = data.decode("utf-8", "replace")
-    except OSError:
+        text = safefile.read_head(path, MAX_BYTES).decode("utf-8", "replace")
+    except OSError:                     # missing, a link or a named pipe in its place: no history, never a wait
         return []
     out = []
     for raw in text.splitlines():
@@ -206,14 +204,16 @@ def last_decided(checks: list[Check]) -> Check | None:
 
 
 def streak(checks: list[Check]) -> int:
-    """How many decided checks in a row, newest backwards, confirmed the fact unchanged (not run is skipped)."""
-    n = 0
+    """On how many days in a row, newest backwards, a decided check confirmed the fact unchanged (not run is
+    skipped). Two confirmations of one day count once: a loop of one session on one day takes no fact out of the
+    queue (review of 2026-12-06, F5)."""
+    days = set()
     for c in reversed(checks):
         if c.outcome == "confirmed":
-            n += 1
+            days.add(c.date)
         elif c.outcome in ERRORS:
             break
-    return n
+    return len(days)
 
 
 def unsettled(checks: list[Check]) -> Check | None:
@@ -270,8 +270,11 @@ def priority(e, table: dict[str, list[dict]]) -> float:
 def can_leave(e) -> bool:
     """Whether a fact may leave the queue after LEAVE_AFTER unchanged confirmations: never a short-lived one (price,
     availability, stock, flavor list, quota), which changes without a docs change and keeps its timer (the steering
-    session's word of 2026-12-05)."""
+    session's word of 2026-12-05), and never a negative: no docs page backs it, so no docs change would bring it back
+    (the reason `kb.untimed` keeps its timer; review of 2026-12-06, F3)."""
     from awb import kb
+    if getattr(e, "tried", None):
+        return False
     return not kb.short_kind(e.cls, e.tags, e.statement)
 
 
@@ -335,10 +338,12 @@ def view(entries, checks, today: datetime.date | None = None, *, queue: dict | N
     not_run: dict[str, int] = {}
     for c in checks:
         if c.outcome == "not run":
-            not_run[c.why or "other"] = not_run.get(c.why or "other", 0) + 1
+            why = c.why if c.why in NOT_RUN else not_run_why(c.why)   # a free reason of a hand-written line is no key
+            not_run[why] = not_run.get(why, 0) + 1
     r = rates(entries, checks)
     w = wasted(entries, checks)
-    return {"readable": True, "date": today.isoformat(),
+    from awb import factqueue
+    return {"no_source": len(factqueue.no_source(standing)), "readable": True, "date": today.isoformat(),
             "facts": len(standing), "by_grade": grades,
             "untimed": sum(1 for e in standing if not e.timed),
             "expired": sum(1 for e in standing if e.is_expired(today)),
@@ -366,6 +371,8 @@ def stats_lines(v: dict) -> list[str]:
     out = ["facts: %d standing (%s), %d without a time expiry, %d expired" % (
         v["facts"], ", ".join("%s %d" % kv for kv in sorted(v["by_grade"].items())) or "none", v["untimed"],
         v["expired"]),
+        "no source that can change: %d fact(s) without a time expiry name no service of the catalogue and cite no "
+        "docs page; they hold until a project disputes them" % v.get("no_source", 0),
         "checks in the history: %d (%s)" % (v["checks"], ", ".join("%s %d" % kv for kv in sorted(
             v["outcomes"].items())) or "none")]
     if v["not_run"]:

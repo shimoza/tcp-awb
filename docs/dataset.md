@@ -78,6 +78,9 @@ A source line and a "tried" line leave without the places of the compiler's own 
 evidence with the files listed after it, the id of a lab run, a note, a home folder and a project folder are taken
 out, a mirror keeps its date. A line that loses a place and holds no date gets the check date, a line that was
 only a place becomes "live call on a TCP test tenant, DATE" for a live fact and "checked DATE" for another. The
+source of a live fact that carries a project or customer code (a harvested fact: "live read on CUST-XXXX tenant,
+tcp-xxxx, DATE") leaves as "live read on a customer tenant, DATE" or "live read on a test tenant, DATE"; the
+knowledge base keeps the code, and a code in the statement or in a tried text still keeps the fact in. The
 build proves the rewrite on planted text first. A statement is never rewritten: the build refuses a fact whose
 statement or scope names such a place, with the id and the field and without the value, and it refuses a folder in
 which any text file still holds one. Public paths (a page of the docs mirror, an API path, a file of a public

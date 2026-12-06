@@ -2274,12 +2274,36 @@ def export_record(e: Entry, today: date) -> dict:
             "source": e.source, "negative": e.negative, "tried": list(e.tried)}
 
 
+CUSTOMER_READ = "live read on a customer tenant, %s"
+TEST_READ = "live read on a test tenant, %s"
+_CUSTOMER_TENANT_RE = re.compile(r"(?i)\bcustomer(?:'s)? tenant\b")
+
+
+def code_free_source(source: str, grade: str, checked: str) -> str:
+    """The source of the copy of a fact that leaves in the dataset (finding H2 of the review of 2026-12-06, the
+    steering decision of that day). A fact read live carries the project or customer code of its read in the source
+    (the harvest rule orders "live read on CUST-XXXX tenant, tcp-xxxx, DATE"), and the exit check withheld every
+    such fact for it. The copy says where it was read and when and nothing else: CUSTOMER_READ for a source that
+    names a customer code or a customer tenant, TEST_READ for any other, with the last date of the source (the check
+    date without one). A source without a code and the source of a fact that was not read live stay as they are; the
+    knowledge base itself keeps the code."""
+    if grade != "live" or not sum(codes.count_codes(source)):
+        return source
+    dates = _DATE_RE.findall(source)
+    customer = bool(codes.CUST_RE.search(codes.fold_for_codes(source)) or codes.CUST_RE.search(source)
+                    or _CUSTOMER_TENANT_RE.search(source))
+    return (CUSTOMER_READ if customer else TEST_READ) % (dates[-1] if dates else checked)
+
+
 def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXPORT_GRADES,
            tags: Sequence[str] = (), include_expired: bool = False, today: date | None = None,
-           register_path: Path | None = None) -> tuple[list[dict], dict[str, int]]:
+           register_path: Path | None = None, code_free_sources: bool = False
+           ) -> tuple[list[dict], dict[str, int]]:
     """The entries fit to leave as a dataset, as records, and the counts of what was left out and why. Retired
     entries never leave; expired ones only when asked; a fact that names the BSI never leaves (`bsi_problems`, the
-    owner's word of 2026-12-05); every entry passes the exit check first (`exit_screen`)."""
+    owner's word of 2026-12-05); every entry passes the exit check first (`exit_screen`). With `code_free_sources`
+    (the dataset build) the source of a live fact that carries a code leaves as `code_free_source` writes it, and
+    the exit check reads that copy: a code anywhere else in the entry still keeps it in."""
     today = today or date.today()
     bad = [g for g in grades if g not in GRADES]
     if bad:
@@ -2302,6 +2326,9 @@ def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXP
             left["names the BSI"] += 1
         else:
             keep.append(e)
+    if code_free_sources:
+        keep = [e if (s := code_free_source(e.source, e.grade, e.checked)) == e.source
+                else _replace(e, source=s) for e in keep]
     shown, withheld = exit_screen(keep, register_path)
     left["withheld"] = withheld
     return [export_record(e, today) for e in sorted(shown, key=lambda x: x.id)], left

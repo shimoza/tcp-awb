@@ -6,7 +6,8 @@ a caller catches. Where copies differ the difference is a parameter here, never 
 
 - `open_regular` opens a file without following a link (unless `follow`) and without waiting on a named pipe, then
   judges the opened file: a regular file, of this uid when `own`, with one name when `single_link`.
-- `read_fd` and `read_regular` read such a file, at most `cap` bytes when a cap is given.
+- `read_fd` and `read_regular` read such a file, at most `cap` bytes when a cap is given; `read_head` reads the first
+  `cap` bytes of one and never fails on a longer file.
 - `write_atomic` writes a temporary file beside the target (exclusive, never through a link), fsyncs it and renames
   it over the target, so a reader sees the old file or the new one, never a part. `publish_private` and
   `publish_shared` are the two common cases: mode 600, and mode 664 for a file the other user reads through the group.
@@ -104,6 +105,24 @@ def read_regular(name, *, dir_fd: int | None = None, cap: int | None = None, own
                       refuse=refuse)
     try:
         return read_fd(fd, cap, too_large=too_large)
+    finally:
+        os.close(fd)
+
+
+def read_head(name, cap: int, *, dir_fd: int | None = None) -> bytes:
+    """At most the first `cap` bytes of a regular file, opened by `open_regular` (no link, no wait on a named pipe):
+    for a line file the other user writes, where a reader takes what fits and never waits (review of 2026-12-06,
+    F4)."""
+    fd = open_regular(name, dir_fd=dir_fd)
+    try:
+        chunks, size = [], 0
+        while size < cap:
+            chunk = os.read(fd, min(65536, cap - size))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+        return b"".join(chunks)
     finally:
         os.close(fd)
 

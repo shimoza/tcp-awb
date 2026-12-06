@@ -602,7 +602,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");var box=el("state");clear(box);
+    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");

@@ -587,10 +587,14 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if method in ("PUT", "PATCH"):
         if not absent or not segs or (customer and service != "obs") or (service, segs[-1].lower()) in UPLOADS:
             return []
-        if service != "obs" and _RID_RE.match(segs[-1]):
+        if service not in ("obs", "iam") and _RID_RE.match(segs[-1]):
             # a PUT to a platform id changes what is there: the platform gives the id, a call never chooses it. The
             # read before a rename of a subnet (PUT /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}) answers 404 because
-            # VPC reads a subnet at /v1/{project_id}/subnets/{id} (tcp-qg4v ask 2026-12-05-1: "created 1, kept")
+            # VPC reads a subnet at /v1/{project_id}/subnets/{id} (tcp-qg4v ask 2026-12-05-1: "created 1, kept").
+            # Not IAM: a grant or a membership is made by a PUT that ends in the id of a role or a user that is
+            # there (PUT /v3/domains/{id}/groups/{id}/roles/{id}, PUT /v3/groups/{id}/users/{id}); the read before
+            # it answers 404 while it is not granted, and the end takes it back with the DELETE of the same path
+            # (review of 2026-12-06, L2)
             return []
         return [{"label": _label(service, segs, True), "name": segs[-1][:128],
                  "delete": {"method": "DELETE", "service": service, "path": path, "query": dict(query or {}),
@@ -1299,13 +1303,20 @@ def tenant_listed(rows: list[dict], alias: str) -> bool:
     return any(tenantname.mentioned(" ".join(str(v) for v in r.values()), alias) for r in rows)
 
 
+DELETE_POSTS = frozenset({"delete", "batch-delete", "schedule-key-deletion"})
+"""The last path segment of a delete that is sent as a POST with the ids in its body: the guard of the listed
+resources reads them like a DELETE (review of 2026-12-06, L4: a KMS key listed live in RESOURCES.md was scheduled
+for deletion without delete_listed)."""
+
+
 def listed_targets(rows: list[dict], method: str, path: str, body) -> list[dict]:
     """The listed live resources a delete call removes, each as {handle, id, label}: DELETE PATH/ID by its last
-    segment, a batch delete (POST .../delete) by the ids in its body. [] for any other call."""
+    segment, a delete sent as a POST (DELETE_POSTS: the batch delete of servers and of alarms, the scheduled
+    deletion of a KMS key) by the ids in its body. [] for any other call."""
     segs = [s for s in path.strip("/").split("/") if s]
     if method == "DELETE" and segs:
         targets = {segs[-1].lower()}
-    elif method == "POST" and segs and segs[-1].lower() == "delete":
+    elif method == "POST" and segs and segs[-1].lower() in DELETE_POSTS:
         targets = set(re.findall(r"[0-9a-z][0-9a-z-]{7,63}", json.dumps(body).lower())) if body is not None else set()
     else:
         return []
@@ -1395,31 +1406,56 @@ def rules_of_group(p, run: dict, group: str) -> list[tuple]:
     return reads
 
 
+READ_ROUTES = frozenset({("vpc", "security-groups"), ("vpc", "security-group-rules")})
+"""(service, kind) whose delete path is known to be a read route as well (GET /v1/{project_id}/security-groups/{id},
+.../security-group-rules/{id}; run 6bq3 of tcp-bytg): a 404 of that read proves the resource gone. For any other
+kind a 404 of the status re-read counts only after the same read answered 200 once (`read_ok`)."""
+
+
+def _read_route_known(d: dict) -> bool:
+    segs = _segs(d.get("path"))
+    return len(segs) >= 2 and (d.get("service"), segs[-2]) in READ_ROUTES
+
+
 def _mark_gone(svc, p, alias: str, login: dict, items: list[tuple], by: str) -> list[tuple]:
     """One read of each (run, n, delete) outside the lock; a create the read proves gone (404, or what _gone counts)
     is set from live or failed to removed with `removed_in` = `by` and the time of the read. Returns the (run, n)
-    marked. A read that fails proves nothing and leaves the record as it is."""
+    marked. A read that fails proves nothing and leaves the record as it is.
+
+    An item of the status re-read carries a fourth value, `read_ok` of its record (review of 2026-12-06, L3): for
+    it a 404 is proof only when the read path is a known read route (READ_ROUTES) or answered 200 at an earlier
+    read. GET of a delete path that is no read route answers 404 while the resource is there (a subnet read at its
+    delete path), and the status would take a live create off the list the end deletes. A read that answers 200
+    and does not prove gone sets `read_ok` on the record."""
     gone: dict[str, set] = {}
-    for rid, n, d in items:
+    seen: dict[str, set] = {}
+    for item in items:
+        rid, n, d = item[:3]
+        strict = len(item) > 3
         if not d.get("service") or not d.get("path"):
             continue
         try:
             signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
-            if _gone(svc, signer, rid, d):
-                gone.setdefault(rid, set()).add(n)
+            is_gone, status = _read_gone(svc, signer, rid, d)
         except (LabAdminError, OSError, ValueError, KeyError, TypeError):
             continue
-    if not gone:
+        if is_gone and (not strict or status != 404 or item[3] or _read_route_known(d)):
+            gone.setdefault(rid, set()).add(n)
+        elif strict and not is_gone and status == 200 and not item[3]:
+            seen.setdefault(rid, set()).add(n)
+    if not gone and not seen:
         return []
     marked = []
     with svc.lab.lock:
         for r in load_runs(p):
-            if r.get("id") not in gone:
+            if r.get("id") not in gone and r.get("id") not in seen:
                 continue
             for c in r.get("created", []):
-                if c.get("n") in gone[r["id"]] and c.get("state") in ("live", "failed"):
+                if c.get("n") in gone.get(r["id"], ()) and c.get("state") in ("live", "failed"):
                     c.update(state="removed", removed_in=by, gone_read=_now())
                     marked.append((r["id"], c.get("n")))
+                elif c.get("n") in seen.get(r["id"], ()):
+                    c["read_ok"] = True
             save(p, r)
     return marked
 
@@ -1441,8 +1477,10 @@ def reread_stale(svc, p, project: str | None) -> list[tuple]:
     """`awb lab run status`: a create listed live for more than a day is read once (GET through the key service with
     the run's own login); one the read proves gone is set to removed (`removed_in` "status read"), so the record
     stops saying live for what the cloud says is gone (a rule deleted with its group, a resource deleted in the
-    console). Each create is read at most once a day, at most STALE_READS per status; a kept create, a tenant
-    that cannot be signed for and a record of unknown age are left alone. Returns the (run, n) marked."""
+    console). A 404 is proof only for a known read route or after the read answered 200 once (`_mark_gone`), so a
+    create whose delete path cannot be read stays live and the end still deletes it. Each create is read at most
+    once a day, at most STALE_READS per status; a kept create, a tenant that cannot be signed for and a record of
+    unknown age are left alone. Returns the (run, n) marked."""
     picked: dict[tuple, list[tuple]] = {}
     count = 0
     with svc.lab.lock:
@@ -1460,7 +1498,8 @@ def reread_stale(svc, p, project: str | None) -> list[tuple]:
                     continue
                 c["read_at"] = _now()
                 touched = True
-                picked.setdefault((r["tenant"], r["project"]), []).append((r["id"], c.get("n"), dict(d)))
+                picked.setdefault((r["tenant"], r["project"]), []).append((r["id"], c.get("n"), dict(d),
+                                                                           bool(c.get("read_ok"))))
                 count += 1
             if touched:
                 save(p, r)
@@ -2005,9 +2044,11 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 if c.get("state") in ("live", "failed") and matches_delete(c, method, service, expanded, query, body,
                                                                            extra):
                     c["state"] = "removed"
-                    if status != 404 and _async(data):
+                    if status == 404 or _async(data):
                         # a delete of the session that answered a job (the ECS batch delete) runs in the background
-                        # and proves nothing yet: read now, else the status lists it and the end reads it again
+                        # and proves nothing yet: read now, else the status lists it and the end reads it again.
+                        # So does a 404 (review of 2026-12-06, L5): the call may have gone to another region or
+                        # another project scope than the record, where the id never was
                         c["unproven"] = True
                         doubted.append((run["id"], c.get("n"), dict(c.get("delete") or {})))
                     matched = True
@@ -2022,7 +2063,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 if gone is not None:
                     gone["state"] = "removed"
             doubted += _removed_elsewhere(p, run, method, service, expanded, query, body,
-                                          status == 404 or not _async(data))
+                                          status != 404 and not _async(data))
         removed_listed = listed if listed and (200 <= status < 300 or status == 404) else []
         if removed_listed:
             mark_listed_removed(p, run, removed_listed)
@@ -2065,6 +2106,11 @@ def _read_path(d: dict) -> str:
     path = str(d.get("path") or "")
     if d.get("method") == "POST" and isinstance(servers, list) and servers and isinstance(servers[0], dict):
         return path.rsplit("/", 1)[0] + "/" + str(servers[0].get("id"))
+    segs = _segs(path)
+    if d.get("service") == "vpc" and len(segs) == 6 and segs[0] == "v1" and segs[2] == "vpcs" and segs[4] == "subnets":
+        # VPC deletes a subnet below its VPC and reads it beside the VPCs: GET of the delete path answers 404 for a
+        # subnet that is there (tcp-qg4v ask 2026-12-05-1; review of 2026-12-06, L3)
+        return "/v1/%s/subnets/%s" % (segs[1], segs[5])
     return path
 
 
@@ -2072,6 +2118,11 @@ def _gone(svc, signer, run_id: str, d: dict) -> bool:
     """True when a read of the resource after its delete answers 404, or answers an ECS server in status DELETED
     (the platform still shows a deleted server for a while, tcp-s2z5 2026-11-25); False for any other answer or
     none."""
+    return _read_gone(svc, signer, run_id, d)[0]
+
+
+def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
+    """(`_gone`, the HTTP status of the read; 0 when the read could not be sent)."""
     read = d.get("read") if isinstance(d.get("read"), dict) else None
     if d.get("check") == "kms":
         # describe-key is a POST with the key in its body; a key in pending deletion counts as gone
@@ -2079,25 +2130,25 @@ def _gone(svc, signer, run_id: str, d: dict) -> bool:
             status, _headers, raw, _path = _send(svc, signer, run_id, "POST", d["service"], read["path"], {},
                                                  {"key_id": d["body"]["key_id"]}, {}, None, None, None)
         except (LabAdminError, KeyError, TypeError):
-            return False
-        return status == 404 or (status == 200 and _kms_gone(raw))
+            return False, 0
+        return status == 404 or (status == 200 and _kms_gone(raw)), status
     try:
         status, _headers, raw, _path = _send(svc, signer, run_id, "HEAD" if d["service"] == "obs" else "GET",
                                              d["service"], read["path"] if read else _read_path(d),
                                              (read.get("query") if read else d.get("query")) or {}, None,
                                              dict(d.get("headers") or {}), None, None, None)
     except LabAdminError:
-        return False
+        return False, 0
     if status == 404:
-        return True
+        return True, status
     if status == 200 and d.get("check") == "alarms":
         try:
-            return json.loads(raw or b"{}").get("alarms") == []
+            return json.loads(raw or b"{}").get("alarms") == [], status
         except (ValueError, AttributeError):
-            return False
+            return False, status
     if status == 200 and d.get("check") == "routes":
-        return _routes_gone(raw, d)
-    return status == 200 and d.get("service") == "ecs" and _server_deleted(raw)
+        return _routes_gone(raw, d), status
+    return status == 200 and d.get("service") == "ecs" and _server_deleted(raw), status
 
 
 def _routes_gone(raw: bytes, d: dict) -> bool:
@@ -2167,8 +2218,8 @@ def _resolve_jobs(svc, run: dict, alias: str, login: dict) -> None:
 
 
 def _prove_now(svc, p, alias: str, login: dict, run_id: str, doubt: list[tuple]) -> None:
-    """Right after a delete of the session that answered a job: one read of each create it set to removed, (run, n,
-    delete) each. Gone, the removal is proven; still there (an ECS server deletes in the background), it stays
+    """Right after a delete of the session that answered a job or a 404: one read of each create it set to removed,
+    (run, n, delete) each, in the region of the record. Gone, the removal is proven; still there (an ECS server deletes in the background), it stays
     "unproven", `awb lab run status` lists it and the end of its run reads it again. The reads run outside the lock
     of the runs."""
     proven: dict[str, set] = {}
@@ -2260,46 +2311,122 @@ def node_addresses(nodes_answer, kind: str, uid: str) -> set[str]:
     return out
 
 
-def node_eip_records(eips_answer, addresses: set[str], project_id: str, region: str) -> list[dict]:
-    """A record for each EIP of the answer (GET /v1/{project_id}/publicips) whose address is one of `addresses`."""
+EIP_CLOCK_SLACK = 300.0
+"""Seconds the clock of the platform may run behind this host: an EIP made that long before the start of the run
+still counts as made in it."""
+
+
+def _eip_time(value) -> float | None:
+    """The create_time of an EIP (UTC, "2026-12-05 21:10:03", also with T and Z) as an epoch; None when unreadable."""
+    try:
+        text = str(value or "").strip().replace("T", " ")[:19]
+        return datetime.strptime(text, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return None
+
+
+def node_eip_records(eips_answer, addresses: set[str], project_id: str, region: str, since: float | None = None,
+                     taken=()) -> list[dict]:
+    """A record for each EIP of the answer (GET /v1/{project_id}/publicips) whose address is one of `addresses` and
+    that CCE made for a node of the run: with `since` (the start of the run) only an EIP whose create_time is not
+    before it, so an EIP that was there before and was bound to a node (a kept one, one of another project or of a
+    person on the shared tenant) is never deleted by the end; one whose create_time cannot be read is left alone.
+    An id in `taken` (a record of any run on the tenant, a live row of RESOURCES.md) is left alone too (review of
+    2026-12-06, L1)."""
     rows = eips_answer.get("publicips") if isinstance(eips_answer, dict) else None
     out = []
     for e in rows if isinstance(rows, list) else []:
         rid = _plain(e.get("id")) if isinstance(e, dict) else None
-        if rid and e.get("public_ip_address") in addresses:
-            out.append({"state": "live", "label": "vpc publicips", "name": rid, "cce_node_eip": True,
-                        "delete": {"method": "DELETE", "service": "vpc", "region": region,
-                                   "path": "/v1/%s/publicips/%s" % (project_id, rid)}})
+        if not rid or e.get("public_ip_address") not in addresses or rid.lower() in taken:
+            continue
+        if since is not None:
+            made = _eip_time(e.get("create_time"))
+            if made is None or made < since - EIP_CLOCK_SLACK:
+                continue
+        out.append({"state": "live", "label": "vpc publicips", "name": rid, "cce_node_eip": True,
+                    "delete": {"method": "DELETE", "service": "vpc", "region": region,
+                               "path": "/v1/%s/publicips/%s" % (project_id, rid)}})
     return out
 
 
-def _node_eips(svc, run: dict, alias: str, login: dict) -> None:
+def _run_start(run: dict) -> float | None:
+    try:
+        ts = float(run.get("started_ts") or 0)
+    except (TypeError, ValueError):
+        ts = 0.0
+    if ts > 0:
+        return ts
+    age = _age(run.get("started"))
+    return time.time() - age if age is not None else None
+
+
+NODE_EIPS_UNREAD = "the elastic IPs CCE made for the nodes of the run could not be read"
+NODE_WAIT = "waits for its CCE node to go: the next end deletes it"
+
+
+def _cce_pending(run: dict) -> bool:
+    """True while a CCE cluster, node or node pool of the run is not removed yet."""
+    return any(c.get("label") in CCE_LABELS and c.get("state") in ("live", "failed") for c in run.get("created", []))
+
+
+def _eips_unread(run: dict, project_id: str, region: str, addresses: set[str]) -> None:
+    """The row "not recorded" of a lookup that failed (review of 2026-12-06, L7): one per project, with the node
+    addresses that are known, so a later end reads the EIPs again. Without it the end went on in silence and
+    reported clean while the node EIPs stayed."""
+    path = "/v1/%s/publicips" % project_id
+    row = next((c for c in run.get("created", []) if c.get("state") == "unrecorded" and c.get("node_eips") is not None
+                and (c.get("delete") or {}).get("path") == path), None)
+    if row is None:
+        row = {"label": "vpc publicips", "name": path, "state": "unrecorded", "node_eips": [],
+               "error": NODE_EIPS_UNREAD, "n": max([int(c.get("n") or 0) for c in run.get("created", [])] or [0]) + 1,
+               "at": _now(), "delete": {"method": "DELETE", "service": "vpc", "region": region, "path": path}}
+        run.setdefault("created", []).append(row)
+    row["node_eips"] = sorted(set(row.get("node_eips") or []) | {a for a in addresses if isinstance(a, str)})[:200]
+
+
+def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
     """CCE makes the elastic IP of a node by itself, so the run never sees its create (the gap of 2026-12-05). Before
     the deletes, the end reads the nodes of each CCE cluster, node or node pool of the run and the EIPs of the
-    project, and records the EIPs bound to those nodes: the end deletes them and proves them gone like any create.
-    Not on a customer tenant: there the end deletes only what a create of the run named."""
+    project, and records the EIPs bound to those nodes that were made after the run started: the end deletes them
+    and proves them gone like any create. An EIP that was there before the run, one a record of any run on the
+    tenant names and one a live row of the project's RESOURCES.md names stay (node_eip_records). A node list or an
+    EIP list that cannot be read leaves a row "not recorded" (`_eips_unread`), which a later end reads again by the
+    addresses it holds. Not on a customer tenant: there the end deletes only what a create of the run named."""
     if _is_customer(svc, alias):
         return
     targets = _cce_targets(run)
-    if not targets:
+    since = _run_start(run)
+    waiting = [c for c in run.get("created", []) if c.get("state") == "unrecorded" and c.get("node_eips")]
+    if (not targets and not waiting) or since is None:
         return
     region = _regions(svc, alias)[0]
     for c in run.get("created", []):
-        if c.get("label") in CCE_LABELS:
+        if c.get("label") in CCE_LABELS or c in waiting:
             region = (c.get("delete") or {}).get("region") or region
             break
     signer = auth(svc, alias, login, region)
     by_project: dict[str, set[str]] = {}
+    unread: set[str] = set()
+    for c in waiting:                           # an earlier end could not read the EIPs: the addresses it knew
+        segs = _segs((c.get("delete") or {}).get("path"))
+        if len(segs) == 3:
+            by_project.setdefault(segs[1], set()).update(c["node_eips"])
     for pid, cid, kind, uid in targets:
         try:
             status, _h, raw, _e = _send(svc, signer, run["id"], "GET", "cce",
                                         "/api/v3/projects/%s/clusters/%s/nodes" % (pid, cid), {}, None, {}, None,
                                         None, None)
         except LabAdminError:
-            continue
+            status = 0
         if status == 200:
             by_project.setdefault(pid, set()).update(node_addresses(_parse("cce", status, raw)[0], kind, uid))
+        elif status != 404:                     # a 404: the cluster is gone and its nodes with it
+            unread.add(pid)
     known = {(c.get("delete") or {}).get("path") for c in run.get("created", [])}
+    taken = {_row_id(r) for r in listed_rows(svc, run.get("project"))} - {""}
+    for other in load_runs(p) if p is not None else []:
+        if other.get("id") != run.get("id") and tenantname.same(other.get("tenant"), run.get("tenant")):
+            taken |= {entry_id(c).lower() for c in other.get("created", []) if c.get("state") != "removed"}
     made = []
     for pid, addresses in by_project.items():
         if not addresses:
@@ -2308,13 +2435,21 @@ def _node_eips(svc, run: dict, alias: str, login: dict) -> None:
             status, _h, raw, _e = _send(svc, signer, run["id"], "GET", "vpc", "/v1/%s/publicips" % pid, {}, None, {},
                                         None, None, None)
         except LabAdminError:
+            status = 0
+        if status != 200:
+            unread.add(pid)
             continue
-        if status == 200:
-            made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region)
-                     if m["delete"]["path"] not in known]
+        made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region, since, taken)
+                 if m["delete"]["path"] not in known]
+        if pid not in unread:                   # read in full now: the row of an earlier end has done its work
+            run["created"] = [c for c in run.get("created", []) if not (
+                c in waiting and (c.get("delete") or {}).get("path") == "/v1/%s/publicips" % pid)]
+    top = max([int(c.get("n") or 0) for c in run.get("created", [])] or [0])
     for k, entry in enumerate(made, start=1):
-        entry.update(n=len(run.get("created", [])) + k, at=_now())
+        entry.update(n=top + k, at=_now())
     run.setdefault("created", []).extend(made)
+    for pid in sorted(unread):
+        _eips_unread(run, pid, region, by_project.get(pid, set()))
 
 
 def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> dict:
@@ -2327,15 +2462,23 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
     calls = []
     labobs.end_jobs(svc, run)
     _prove_removed(svc, run, alias, login)
-    _node_eips(svc, run, alias, login)
+    _node_eips(svc, run, alias, login, p)
     for n in range(END_PASSES):
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)
         _resolve_jobs(svc, run, alias, login)
-        for c in sorted(leftovers(run), key=lambda c: -int(c.get("n") or 0)):
+        # newest first; the EIP of a CCE node last, after its node (review of 2026-12-06, L7): its delete is
+        # refused while it is bound, and it was sent first and retried only while the time of this end lasted
+        for c in sorted(leftovers(run), key=lambda c: (bool(c.get("cce_node_eip")), -int(c.get("n") or 0))):
             if c.get("state") in ("unrecorded", "left"):
                 continue
             d = c["delete"]
+            if c.get("cce_node_eip") and _cce_pending(run):
+                # the node is still there: nothing is sent, the row stays failed and the next pass or the next end
+                # of the run takes it again
+                c["state"], c["error"] = "failed", NODE_WAIT
+                failed += 1
+                continue
             signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
             if d["method"] == "DELETE" and d["service"] == "vpc" and not _is_customer(svc, alias):
                 _free_route_table(svc, signer, run["id"], d)

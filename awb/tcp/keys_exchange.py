@@ -69,7 +69,9 @@ def allowed_key(key: str, method: str, project: str | None, folder: str | None =
     old `<code>/in/` and `<code>/from-session/`. A put by key only into from-session/ (the old put-<hex> form; every
     other put has the key the service builds, and in/ is written by serve_take_lab with a copy of the service). A
     get or a delete of the lab inbox goes through serve_take_lab alone, so the name check of the service cannot be
-    skipped (F6). `folder` is the project's month folder (lab_folder); without it no key of the new layout passes."""
+    skipped (F6). `folder` is the project's month folder (lab_folder); without it no key of the new layout passes.
+    Under `_archive/` of that folder a session reads and never deletes (review of 2026-12-06, G1: the old layout kept
+    `<code>/_archive/` out of a session's reach, the new one put it inside the project's folder)."""
     if not isinstance(key, str) or not key or key.startswith("/") or ".." in key.split("/") or "//" in key or \
             any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
         return False
@@ -79,6 +81,8 @@ def allowed_key(key: str, method: str, project: str | None, folder: str | None =
     if project and _CODE_RE.match(project):
         mine = own_folder(key, project, folder) if folder is not None else None
         if mine is not None and len(key) > len(mine):
+            if key.startswith(mine + bucket_layout.ARCHIVE + "/"):
+                return method in ("GET", "HEAD")    # the older versions are kept: read, never deleted by a session
             return method in ("GET", "HEAD", "DELETE")
         for sub in (IN, FROM):
             base = "%s/%s" % (project, sub)

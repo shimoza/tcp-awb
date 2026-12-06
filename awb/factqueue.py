@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime
 import re
 
-from awb import codes, kb
+from awb import codes, kb, safefile
 
 REFUTED_TSV = ("recheck", "refuted.tsv")
 REQUESTED_TSV = ("recheck", "requested.tsv")
@@ -16,6 +16,8 @@ REQUEST_KINDS = ("release note", "service description", "docs mirror", "dispute"
 """The reasons a refresh requests a recheck, each the start of the REASON of a line of requested.tsv; a dispute is
 the request of a project that saw the fact contradicted (`awb kb dispute`)."""
 
+MAX_BYTES = 8 * 1024 * 1024
+"""What is read of requested.tsv and of refuted.tsv at most: the work user writes both."""
 DUE_DAYS = 8
 """A weekly run takes every entry that expires within the 7 days to the next run plus 1 day of margin (task KS)."""
 
@@ -64,7 +66,7 @@ def refuted(path=None) -> dict[str, str]:
     """The newest refute date by id from refuted.tsv; empty when the file is missing."""
     out: dict[str, str] = {}
     try:
-        text = (path or refuted_path()).read_text(encoding="utf-8")
+        text = safefile.read_head(path or refuted_path(), MAX_BYTES).decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return out
     for line in text.splitlines():
@@ -83,7 +85,7 @@ def requested_path():
 def requests(path=None) -> list[tuple[str, str, str]]:
     """(id, date, reason) of every well formed line of requested.tsv; empty when the file is missing."""
     try:
-        text = (path or requested_path()).read_text(encoding="utf-8")
+        text = safefile.read_head(path or requested_path(), MAX_BYTES).decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return []
     out = []
@@ -91,6 +93,26 @@ def requests(path=None) -> list[tuple[str, str, str]]:
         bits = line.split("\t")
         if len(bits) == 3 and re.fullmatch(codes.KB, bits[0]) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", bits[1]):
             out.append((bits[0], bits[1], bits[2]))
+    return out
+
+
+_CHANGING_SOURCE_RE = re.compile(r"(?i)\b(?:docs|documentation) mirror\b|service description|leistungsbeschreibung")
+
+
+def no_source(entries, catalog=None) -> list:
+    """The standing facts without a time expiry that no source can bring back to the queue: they name no service of
+    the catalogue, so no release note and no changed page of a docs repository reaches them, and their source cites
+    neither a page of the docs mirror nor the service description. They hold until a project disputes them (the
+    steering decision of 2026-12-06 on finding F2 of the review: shown in the Facts section, no timer)."""
+    from awb import offered
+
+    catalog = catalog or offered.load()
+    out = []
+    for e in entries:
+        if e.is_retired or e.timed or _CHANGING_SOURCE_RE.search(e.source or ""):
+            continue
+        if not any(offered.named_by(s, e.tags, e.statement) for s in catalog.services):
+            out.append(e)
     return out
 
 

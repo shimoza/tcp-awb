@@ -74,6 +74,22 @@ def key(text: str) -> str:
     return "".join(out)
 
 
+def named_by(s: Service, tags, statement: str) -> bool:
+    """True when the tags or the statement of a fact name the service: a tag equals a name or short name, the
+    statement holds the name, or a short name of three letters or more written in capitals as a word."""
+    keys = {key(t) for t in tags}
+    padded = " %s " % norm(statement)
+    for form in s.forms():
+        if key(form) in keys:
+            return True
+        if form.isupper() and len(form) >= 3:
+            if re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(form), statement):
+                return True
+        elif len(form) >= 3 and " %s " % norm(form) in padded:
+            return True
+    return False
+
+
 def load() -> Catalog:
     """The lists of the repository."""
     revision, services = "", []

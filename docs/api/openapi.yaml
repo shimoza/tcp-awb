@@ -8989,6 +8989,9 @@ components:
         untimed:
           type: integer
           description: "Facts without a time expiry: they hold until a reason appears."
+        no_source:
+          type: integer
+          description: "Facts without a time expiry that no source can bring back: they name no service of the catalogue and cite no docs page. They hold until a project disputes them."
         expired:
           type: integer
           description: Facts past their time expiry.

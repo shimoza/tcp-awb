@@ -29,15 +29,24 @@ on 2026-12-02.
   before the parent was kept is read once and taken off on 404.
 - `awb lab run status` reads a create listed live for more than a day once (GET through the key service with the
   run's login, at most 20 per status, each at most once a day) and sets it to removed when the read proves it gone
-  (`removed_in` "status read"). A read that answers proves nothing and leaves the record live.
+  (`removed_in` "status read"). A read that answers proves nothing and leaves the record live. A 404 proves gone
+  only for a security group or a rule, or after the same read answered 200 at an earlier status (`read_ok`): the
+  delete path of some kinds is no read route and answers 404 for a resource that is there, so such a create stays
+  live and the end still deletes it.
 - A Kubernetes object sent through the CCE endpoint with the header `X-Cluster-ID` is recorded by its name and deleted
   with the same header. The delete of its cluster by the session takes it off the record.
 - CCE makes the elastic IP of a node itself, so the run never sees its create. Before its deletes the end reads the
   nodes of each CCE cluster, node or node pool of the run (`GET /api/v3/projects/{project_id}/clusters/{id}/nodes`,
   `status.publicIP`; a node pool by the annotation `kubernetes.io/node-pool.id`) and the EIPs of the project
   (`GET /v1/{project_id}/publicips`), records each EIP bound to one of those nodes as `vpc publicips` and deletes it
-  like any create (not on a customer tenant). An EIP still bound refuses its delete until its node is gone, so the
-  first end may list it as failed and a second end takes it, as it does for the cluster.
+  like any create (not on a customer tenant). Only an EIP that was made after the run started (`create_time`): one
+  that was there before and was bound to a node, one that a record of any run on the tenant names and one that a
+  live row of RESOURCES.md lists stay, and so does one whose `create_time` cannot be read. An EIP still bound
+  refuses its delete until its node is gone, so the end sends its delete last, after the node, and sends nothing
+  while a cluster, node or node pool of the run is still there: the row is then listed as failed ("waits for its
+  CCE node to go") and a later end takes it, as it does for the cluster. A node list or an EIP list that cannot be
+  read leaves a row "not recorded" (`vpc publicips`, the path of the list) instead of a clean report; the row keeps
+  the node addresses it knew and the next end reads the EIPs again by them.
 - A KMS key is never deleted at once: the end schedules its deletion (`pending_days` 7, the shortest) and reads it
   with `describe-key`; a key in pending deletion (`key_state` 4) counts as gone. A schedule the session sends itself
   takes a key off the record only when its body names that key.
@@ -118,6 +127,6 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | `POST .../cloudservers/{id}/attachvolume`, `.../action`, `.../os-getConsoleOutput` | an action on a resource that is there |
 | `POST vpc /v1/{project_id}/routetables/{id}/action` (associate) | undone by the end before the delete of a table of the run; on a table the run did not make the session disassociates itself |
 | `PUT` or `PATCH` of a resource that is there (a rename, a PTR record of an elastic IP, a bucket policy) | a setting; it goes with its resource |
-| `PUT` or `PATCH` of a path that ends in a platform id (`PUT vpc /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}`, a rename) | the platform gives an id, a call never chooses one, so the call changes what is there even when the read before it answered 404 (VPC reads a subnet at `/v1/{project_id}/subnets/{id}`; tcp-qg4v ask 2026-12-05-1) |
+| `PUT` or `PATCH` of a path that ends in a platform id (`PUT vpc /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}`, a rename), outside OBS and IAM (an IAM grant or membership, `PUT iam /v3/domains/{id}/groups/{id}/roles/{id}`, is made by such a PUT and is recorded) | the platform gives an id, a call never chooses one, so the call changes what is there even when the read before it answered 404 (VPC reads a subnet at `/v1/{project_id}/subnets/{id}`; tcp-qg4v ask 2026-12-05-1) |
 | `POST ims /v2/cloudimages/{id}/upload`, `PUT ims /v2/images/{id}/file` | fills an image that is recorded already |
 | OBS objects written by `awb lab obs put` | deleted with the bucket of the run (`awb/tcp/labobs.py`) |

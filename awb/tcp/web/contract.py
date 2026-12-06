@@ -1251,6 +1251,8 @@ def _schemas() -> dict:
             "by_grade": obj({g: integer() for g in ("live", "contract", "docs", "said", "assumed")}, required=[],
                             description="Standing facts by grade."),
             "untimed": integer("Facts without a time expiry: they hold until a reason appears."),
+            "no_source": integer("Facts without a time expiry that no source can bring back: they name no service of "
+                                 "the catalogue and cite no docs page. They hold until a project disputes them."),
             "expired": integer("Facts past their time expiry."),
             "checks": integer("Lines of the check history."),
             "outcomes": obj({o: integer() for o in ("confirmed", "amended", "refuted", "not run", "disputed",

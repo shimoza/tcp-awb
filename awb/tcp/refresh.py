@@ -21,11 +21,12 @@ Parts, in this order:
   <shared>/recheck/requested.tsv (an announced note from its own date), which the weekly read tier takes as due. The first run, without a day to compare with, reads the
   notes dated in the last 30 days. The day of a run that updated goes to <shared>/refresh/release-notes.json.
 - prices: a snapshot of every region, unless there is one of today, and every value changed since the one before.
-- knowledge: the expired entries of the knowledge base, each with the way it can be checked again, which follows
+- knowledge: the expired entries of the knowledge base and the ones with an open request or an unsettled last check
+  (a fact without a time expiry reaches the list only so), each with the way it can be checked again, which follows
   from its grade and scope, with the tier of its check block ("no block" without one) and the block itself. An entry
   whose block a recheck run takes (tier read or write, needs none) names `awb kb recheck-run` and is that run's
   work; every other expired entry, first of all one without a block, counts as overdue. They go to worklist.jsonl;
-  the expiry classes decide what is re-checked, nothing is re-read that has not expired. Every question file in
+  the expiry classes and the reasons decide what is re-checked, nothing else is re-read. Every question file in
   <kb>/bench/ is run (awb kb bench), so each report carries the retrieval numbers.
 - wipe: the red-team pack of wipe mode (calibration/redteam/wipe/) through the installed intake, rules and lists,
   the same intake.run as awb import, on the pack's invented texts only and in throw-away Workbenches. The pack's
@@ -79,7 +80,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import awb
-from awb import codes, config, jobs, kb, offered, projects
+from awb import codes, config, jobs, kb, offered, projects, safefile
 from awb.tcp import board, dataset, mirror, price, recheck
 
 PARTS = ("mirrors", "release-notes", "prices", "knowledge", "wipe", "projects", "packages", "defaults", "dataset")
@@ -330,6 +331,88 @@ def docs_requests(entries: list[kb.Entry], changed: dict, repos: set[str], today
     return out
 
 
+DOC_STOP = set("""api ref reference umn doc docs source index rst user guide overview introduction static images
+image general common appendix change history faq faqs what how""".split())
+"""Words of a path or a title of the docs that say nothing about the topic of a page."""
+DOC_HEAD = 2048               # bytes read of a changed page for its title
+DOC_PAGES = 5000              # changed pages read per run for their topic; the pages past it are named in the report
+
+
+def repo_services(repo: str, catalog: offered.Catalog) -> list[offered.Service]:
+    """The services of the catalogue a repository of the docs organisation documents, by its name
+    ("elastic-cloud-server"); a name with an addition ("identity-access-management-5",
+    "distributed-message-service-rocketmq") by its longest beginning of two words or more that names a service."""
+    words = [w for w in re.split(r"[-_]+", repo) if w]
+    for n in range(len(words), 1 if len(words) > 1 else 0, -1):
+        found = catalog.find(" ".join(words[:n]))
+        if found:
+            return found
+    return []
+
+
+def page_topic(folder: Path | None, repo: str, path: str, names: set[str]) -> set[str]:
+    """The topic words of a page of the docs mirror: its file name, the folder it lies in and its title, without the
+    words of the service names and the words every docs path carries (DOC_STOP). The body is left out on purpose: on
+    the live base of 2026-12-06 a first paragraph or a table made one page share two words with a quarter of the
+    facts of its service. A page that cannot be read gives the words of its path alone."""
+    text = ""
+    if folder is not None:
+        try:
+            text = safefile.read_head(folder / repo / path, DOC_HEAD).decode("utf-8", "replace")
+        except (OSError, ValueError):
+            text = ""
+    title = next((ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith((":", ".."))
+                  and re.search(r"[A-Za-z0-9]", ln)), "")
+    stem = " ".join(re.sub(r"\.[A-Za-z0-9]+$", "", path).split("/")[-2:])
+    return _words("%s %s" % (re.sub(r"[/_.{}-]+", " ", stem), title[:200])) - names - DOC_STOP
+
+
+def docs_service_requests(entries: list[kb.Entry], changed: dict, catalog: offered.Catalog, today: datetime.date,
+                          folder: Path | None = None, skip: set[str] | None = None
+                          ) -> tuple[list[tuple[str, datetime.date, str]], list[str], int]:
+    """A fact checked live cites its lab run and no page, so a changed page never reached it (finding F2 of the
+    review of 2026-12-06, the steering decision of that day). A changed page of the docs repository of service S
+    requests the live facts that name S and share at least RN_SHARED topic words with the page (page_topic), as a
+    release note does: (id, today, "docs mirror REPO/PATH") once per fact, for the page it shares most words with. A repository
+    whose tree could not be compared (None) requests every live fact that names its service. Returns the requests,
+    the changed repositories that name no service of the catalogue and the pages left unread past DOC_PAGES.
+    `folder` is the docs folder of the mirror, `skip` the ids that have a request already."""
+    live = [e for e in entries if not e.is_retired and e.grade == "live" and e.id not in (skip or set())]
+    best: dict[str, tuple[int, str]] = {}
+    unknown: list[str] = []
+    read = unread = 0
+    for repo in sorted(changed):
+        paths = changed[repo]
+        if paths is not None and not paths:
+            continue
+        found = repo_services(repo, catalog)
+        if not found:
+            unknown.append(repo)
+            continue
+        mine = [(e, _words("%s %s" % (e.statement, " ".join(e.tags)))) for e in live
+                if any(_forms_match(e, s) for s in found)]
+        if not mine:
+            continue
+        if paths is None:
+            for e, _ in mine:
+                best.setdefault(e.id, (0, "docs mirror %s (every page)" % repo))
+            continue
+        names = set().union(*(_words(" ".join(s.forms())) for s in found), _words(repo.replace("-", " ")))
+        for path in sorted(paths):
+            if not _PAGE_RE.fullmatch(path):
+                continue
+            if read >= DOC_PAGES:
+                unread += 1
+                continue
+            read += 1
+            topic = page_topic(folder, repo, path, names)
+            for e, words in mine:
+                shared = len(topic & words)
+                if shared >= RN_SHARED and shared > best.get(e.id, (0, ""))[0]:
+                    best[e.id] = (shared, "docs mirror %s/%s" % (repo, path))
+    return [(i, today, reason) for i, (_, reason) in sorted(best.items())], unknown, unread
+
+
 _SD_SOURCE_RE = re.compile(r"(?i)service description|leistungsbeschreibung")
 
 
@@ -417,6 +500,18 @@ def part_mirrors(base: Path, *, update: bool, job: jobs.Job, p: config.Paths | N
                     % sum(1 for x in changed.values() if x is None) if None in changed.values() else ""))
                 repos = set(mirror.load_manifest(base / mirror.DOCS).get("repos", {}))
                 rows += docs_requests(entries, changed, repos, today)
+                by_service, unknown, unread = docs_service_requests(
+                    entries, changed, offered.load(), today, base / mirror.DOCS, {r[0] for r in rows})
+                rows += by_service
+                part.lines.append("documentation: %d live fact(s) name the service of a changed repository and "
+                                  "share its topic" % len(by_service))
+                if unknown:
+                    part.lines.append("documentation: %d changed repository(ies) name no service of the catalogue: %s"
+                                      % (len(unknown), ", ".join(unknown[:20])))
+                if unread:
+                    part.lines.append("documentation: %d changed page(s) past the first %d were not compared with "
+                                      "the facts" % (unread, DOC_PAGES))
+                    part.overdue += 1
     if p is not None:
         _request(part, rows)
     part.lines += mirror.status(base)
@@ -434,19 +529,8 @@ def rn_state(p: config.Paths) -> Path:
 
 
 def _forms_match(e: kb.Entry, s: offered.Service) -> bool:
-    """True when the tags or the statement of the entry name the service: a tag equals a name or short name, the
-    statement holds the name, or a short name of three letters or more written in capitals as a word."""
-    tags = {offered.key(t) for t in e.tags}
-    statement = " %s " % offered.norm(e.statement)
-    for form in s.forms():
-        if offered.key(form) in tags:
-            return True
-        if form.isupper() and len(form) >= 3:
-            if re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(form), e.statement):
-                return True
-        elif len(form) >= 3 and " %s " % offered.norm(form) in statement:
-            return True
-    return False
+    """True when the tags or the statement of the entry name the service (offered.named_by)."""
+    return offered.named_by(s, e.tags, e.statement)
 
 
 def _stem(w: str) -> str:
@@ -685,21 +769,52 @@ def method_for(e: kb.Entry) -> str:
     return "find a source: mirror, service description or a read-only call; without one it stays a lead"
 
 
-def worklist(entries: list[kb.Entry], today: datetime.date) -> list[dict]:
+WORK_REASONS = ("request", "unsettled")
+"""The kinds of queue reason (awb/factqueue.py queue_reasons) that put an entry on the worklist before it expires."""
+
+
+def worklist(entries: list[kb.Entry], today: datetime.date, reasons: dict | None = None) -> list[dict]:
+    """The entries to check again: every active one that expired, and every active one that has an open request (a
+    dispute of a project, a release note, a changed docs page or section of the service description) or an unsettled
+    last check, whatever its expiry (`reasons`: id -> factqueue.queue_reasons; such a row carries "reason"). Since
+    2026-12-05 a live fact has no time expiry, so without this a requested fact that has no check block was on no
+    list: the recheck run takes only entries with a block and this list took only expired ones (review of
+    2026-12-06, F1)."""
     out = []
     for e in entries:
-        if e.is_retired or e.expires >= today.isoformat():
+        if e.is_retired:
             continue
-        out.append({"id": e.id, "scope": e.scope, "grade": e.grade, "class": e.cls, "tags": list(e.tags),
-                    "checked": e.checked, "expires": e.expires, "source": e.source, "tried": list(e.tried),
-                    "statement": e.statement, "method": method_for(e), "tier": tier_of(e), "block": e.block})
+        why = [line for kind, line in (reasons or {}).get(e.id, ()) if kind in WORK_REASONS]
+        if not e.is_expired(today) and not why:
+            continue
+        row = {"id": e.id, "scope": e.scope, "grade": e.grade, "class": e.cls, "tags": list(e.tags),
+               "checked": e.checked, "expires": e.expires, "source": e.source, "tried": list(e.tried),
+               "statement": e.statement, "method": method_for(e), "tier": tier_of(e), "block": e.block}
+        if why:
+            row["reason"] = why[0]
+        out.append(row)
     return sorted(out, key=lambda w: (w["checked"], w["id"]))
+
+
+def work_reasons(entries: list[kb.Entry], p: config.Paths, today: datetime.date) -> dict:
+    """id -> the queue reasons of each active entry (awb/factqueue.py), read from the request, refute and history
+    files of the shared folder; {} when they cannot be read."""
+    from awb import factqueue, factstats
+
+    try:
+        rows = factqueue.requests(p.shared.joinpath(*factqueue.REQUESTED_TSV))
+        refutes = factqueue.refuted(p.shared.joinpath(*factqueue.REFUTED_TSV))
+        history = factstats.by_id(factstats.load(factstats.history_path(p)))
+        return {e.id: factqueue.queue_reasons(e, today, rows, history.get(e.id, []), refutes)
+                for e in entries if not e.is_retired}
+    except Exception:                                   # noqa: BLE001 - the list of expired entries still goes out
+        return {}
 
 
 def part_knowledge(p: config.Paths, out_dir: Path, *, today: datetime.date) -> Part:
     part = Part("knowledge")
     entries = kb.load(p)
-    work = worklist(entries, today)
+    work = worklist(entries, today, work_reasons(entries, p, today))
     active = [e for e in entries if not e.is_retired]
     _public_json(work)
     _write(out_dir / "worklist.jsonl", "".join(json.dumps(w, ensure_ascii=False) + "\n" for w in work))
@@ -710,8 +825,12 @@ def part_knowledge(p: config.Paths, out_dir: Path, *, today: datetime.date) -> P
         by_tier[w["tier"]] = by_tier.get(w["tier"], 0) + 1
     taken = sum(1 for w in work if w["tier"] in ("read", "write") and w["block"].get("needs", "none") == "none")
     part.overdue = len(work) - taken
-    part.lines.append("%d of %d active entries expired; worklist: %s" % (len(work), len(active),
+    reasoned = sum(1 for w in work if w.get("reason") and w["expires"] >= today.isoformat())
+    part.lines.append("%d of %d active entries expired; worklist: %s" % (len(work) - reasoned, len(active),
                                                                        out_dir / "worklist.jsonl"))
+    if reasoned:
+        part.lines.append("%d more on the worklist with a request or an unsettled check and no expiry due (the row "
+                          "carries its reason)" % reasoned)
     part.lines.append("by check block: %s; %d without a block, %d overdue, %d for awb kb recheck-run"
                       % (", ".join("%s %d" % kv for kv in sorted(by_tier.items())) or "none expired",
                          by_tier.get("no block", 0), part.overdue, taken))

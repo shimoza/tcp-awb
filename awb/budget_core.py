@@ -48,6 +48,9 @@ SHARE_MARGIN = 5.0
 """A side stops its credit spend this many USD before its share is used up."""
 CLOSED_AT = 95
 """A weekly window per model at or above this percent is closed for that model."""
+WEEK_MAX = 8 * 86400
+"""A weekly window resets at most 7 days ahead, a day of margin on top: a reading whose reset lies beyond that is no
+reading of a weekly window (review of 2026-12-06, B1: the runner's reading takes its reset from text of a session)."""
 SIDES = ("awb", "home")
 CLASSES = ("mechanical", "build", "review", "judgment", "ask")
 MODEL_IDS = {"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5",
@@ -357,7 +360,7 @@ def sub_mode(sub: dict | None, rules: dict, now: float) -> dict:
     if sub is None or not -FUTURE_SKEW <= now - parse_time(sub["read_at"]) <= SUB_STALE:
         return {"mode": "unknown", "left": None, "hours_to_reset": None, "pace": None, "closed": []}
     reset = parse_time(sub["reset"])
-    if reset <= now:                                        # the window reset after the reading: nothing known
+    if reset <= now or reset > now + WEEK_MAX:              # reset after the reading, or no weekly window at all
         return {"mode": "unknown", "left": None, "hours_to_reset": None, "pace": None, "closed": []}
     hours = (reset - now) / 3600
     pace = max(0.0, min(100.0, (1 - hours / 168) * 100))

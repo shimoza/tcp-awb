@@ -310,7 +310,8 @@ def limit_reading(where: Path, reset: int, now: float) -> dict:
 
 def closed_until(where: Path, now: float) -> int | None:
     """The reset of a weekly window the reading of `where` shows closed (at or above core.CLOSED_AT); None when it is
-    open, unknown or already reset. The weekly percent only grows until its reset, so an old reading still holds."""
+    open, unknown, already reset or resets later than a weekly window can (core.WEEK_MAX). The weekly percent only
+    grows until its reset, so an old reading still holds."""
     r = _sub_at(where, now)
     if r is None or r["weekly"] < core.CLOSED_AT:
         return None
@@ -318,7 +319,7 @@ def closed_until(where: Path, now: float) -> int | None:
         reset = core.parse_time(r["reset"])
     except core.BudgetError:
         return None
-    return reset if reset > now else None
+    return reset if now < reset <= now + core.WEEK_MAX else None
 
 
 STATUSLINE_KEEP = 600

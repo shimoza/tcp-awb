@@ -145,7 +145,9 @@ again as `X-Auth-Token` or `credential=` (a call with `credential=`, also the te
 id or name, a PUT or PATCH of a path a read before did not find; not the upload of an image's data and not a PUT
 below a resource the run made). A delete that answers 2xx or 404 removes the record it names, also when it names the
 resource by another API version (`/v1.1/images/ID` or `/v1/cloudimages/ID` for `/v2/images/ID`), what was recorded below it and a leftover
-of an earlier run of the project on the tenant. The call log is
+of an earlier run of the project on the tenant. After a 404 the record is read once in its own region: while
+that read still answers, the record counts as "unproven", the status lists it and the end deletes it (a delete sent
+to another region or project scope answers 404 for a resource that is there). The call log is
 `notes/lab-runs/<run>.log` of the project; a boot script (user_data) is written there only as a placeholder with its
 length, a password the image prints on its serial console (the `user:password` lines after cloud-init's "Set the
 following 'random' passwords", a chpasswd line and its list, `password for USER: x`, `Initial login with USER:x`)

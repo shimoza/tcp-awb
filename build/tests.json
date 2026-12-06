@@ -38765,8 +38765,232 @@
    "name": "a longer window still needs shorter phases (guard limits that contradicted their neighbours, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_limit_fixes_1206.py::test_a_longer_window_still_needs_shorter_phases",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-001",
+   "phase": "review-1206",
+   "name": "l2 an iam grant made with put is recorded with the delete that takes it back (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l2_an_iam_grant_made_with_put_is_recorded_with_the_delete_that_takes_it_back",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-002",
+   "phase": "review-1206",
+   "name": "l1 an eip that was there before the run is not deleted with the node it is bound to (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_that_was_there_before_the_run_is_not_deleted_with_the_node_it_is_bound_to",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-003",
+   "phase": "review-1206",
+   "name": "l1 an eip without a readable create time is left alone (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_without_a_readable_create_time_is_left_alone",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-004",
+   "phase": "review-1206",
+   "name": "l1 an eip made during the run is still deleted (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_made_during_the_run_is_still_deleted",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-005",
+   "phase": "review-1206",
+   "name": "l1 an eip a live row of the project lists or another run records is left alone (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_a_live_row_of_the_project_lists_or_another_run_records_is_left_alone",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-006",
+   "phase": "review-1206",
+   "name": "l1 the time of an eip reads both forms (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_the_time_of_an_eip_reads_both_forms",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-007",
+   "phase": "review-1206",
+   "name": "l3 the read of a subnet goes to the path vpc reads it at (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l3_the_read_of_a_subnet_goes_to_the_path_vpc_reads_it_at",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-008",
+   "phase": "review-1206",
+   "name": "l3 a status read that answers 404 at a path never read before leaves the create live (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l3_a_status_read_that_answers_404_at_a_path_never_read_before_leaves_the_create_live",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-009",
+   "phase": "review-1206",
+   "name": "l3 a 404 after a read that answered 200 removes the create (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l3_a_404_after_a_read_that_answered_200_removes_the_create",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-010",
+   "phase": "review-1206",
+   "name": "b1 the text of a session names a reset years ahead (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_the_text_of_a_session_names_a_reset_years_ahead",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-011",
+   "phase": "review-1206",
+   "name": "b1 a weekly text with a reset beyond a weekly window writes no reading (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_a_weekly_text_with_a_reset_beyond_a_weekly_window_writes_no_reading",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-012",
+   "phase": "review-1206",
+   "name": "b1 a hold is never longer than a weekly window (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_a_hold_is_never_longer_than_a_weekly_window",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-013",
+   "phase": "review-1206",
+   "name": "b1 a reading that resets beyond a weekly window is no closed window (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_a_reading_that_resets_beyond_a_weekly_window_is_no_closed_window",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-014",
+   "phase": "review-1206",
+   "name": "f1 a fact without a timer and without a block reaches the worklist by its reason (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f1_a_fact_without_a_timer_and_without_a_block_reaches_the_worklist_by_its_reason",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-015",
+   "phase": "review-1206",
+   "name": "f1 an expired entry is listed as before and a timer or never live reason adds nothing (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f1_an_expired_entry_is_listed_as_before_and_a_timer_or_never_live_reason_adds_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-016",
+   "phase": "review-1206",
+   "name": "l4 a scheduled key deletion names the listed key (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_listed.py::test_l4_a_scheduled_key_deletion_names_the_listed_key",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-017",
+   "phase": "review-1206",
+   "name": "l4 the service refuses to schedule a listed key without the flag (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_listed.py::test_l4_the_service_refuses_to_schedule_a_listed_key_without_the_flag",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-018",
+   "phase": "review-1206",
+   "name": "f3 a negative confirmed three times stays in the queue (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f3_a_negative_confirmed_three_times_stays_in_the_queue",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-019",
+   "phase": "review-1206",
+   "name": "f5 three confirmations of one day count as one (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f5_three_confirmations_of_one_day_count_as_one",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-020",
+   "phase": "review-1206",
+   "name": "f4 a named pipe or a link in place of a line file is read as empty and never waited on (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f4_a_named_pipe_or_a_link_in_place_of_a_line_file_is_read_as_empty_and_never_waited_on",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-021",
+   "phase": "review-1206",
+   "name": "f4 a free reason of a hand written line does not blank the facts section (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f4_a_free_reason_of_a_hand_written_line_does_not_blank_the_facts_section",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-022",
+   "phase": "review-1206",
+   "name": "g1 a session reads the archive of its folder and never deletes in it (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_keys.py::test_g1_a_session_reads_the_archive_of_its_folder_and_never_deletes_in_it",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-023",
+   "phase": "review-1206",
+   "name": "l5 a delete that answers 404 under another project id does not end the record (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l5_a_delete_that_answers_404_under_another_project_id_does_not_end_the_record",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-024",
+   "phase": "review-1206",
+   "name": "l5 a delete that answers 404 for a resource that is gone ends the record (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l5_a_delete_that_answers_404_for_a_resource_that_is_gone_ends_the_record",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-025",
+   "phase": "review-1206",
+   "name": "f2 a changed page of a service repository requests the live facts of its topic (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f2_a_changed_page_of_a_service_repository_requests_the_live_facts_of_its_topic",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-026",
+   "phase": "review-1206",
+   "name": "f2 a repository that could not be compared requests every live fact of its service (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f2_a_repository_that_could_not_be_compared_requests_every_live_fact_of_its_service",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-027",
+   "phase": "review-1206",
+   "name": "f2 the facts no source can bring back are counted for the facts section (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f2_the_facts_no_source_can_bring_back_are_counted_for_the_facts_section",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-028",
+   "phase": "review-1206",
+   "name": "h2 the source of the copy says where and when and carries no code (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_dataset.py::test_h2_the_source_of_the_copy_says_where_and_when_and_carries_no_code",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-029",
+   "phase": "review-1206",
+   "name": "h2 a harvested fact leaves in the dataset and the knowledge base keeps its code (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_dataset.py::test_h2_a_harvested_fact_leaves_in_the_dataset_and_the_knowledge_base_keeps_its_code",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-030",
+   "phase": "review-1206",
+   "name": "l7 an eip list that cannot be read leaves a row and the next end reads it again (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l7_an_eip_list_that_cannot_be_read_leaves_a_row_and_the_next_end_reads_it_again",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-031",
+   "phase": "review-1206",
+   "name": "l7 a node list that cannot be read leaves a row (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l7_a_node_list_that_cannot_be_read_leaves_a_row",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-032",
+   "phase": "review-1206",
+   "name": "l7 the eip of a node waits for its node and goes at the next end (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l7_the_eip_of_a_node_waits_for_its_node_and_goes_at_the_next_end",
+   "status": "passing"
   }
  ],
- "total_tests": 5538,
+ "total_tests": 5570,
  "checked": "2026-11-22"
 }
