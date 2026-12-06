@@ -325,6 +325,36 @@ def facts(p: config.Paths | None = None, now: float | None = None) -> dict:
     return view
 
 
+DEMAND_NONE = {"readable": False}
+DEMAND_ROWS = 120
+"""The services the console shows at most (the hot first, awb/demand.py view)."""
+
+
+def demand(p: config.Paths | None = None) -> dict:
+    """The service demand heatmap (awb/demand.py, written once a day into <shared>/recheck/demand.json by the hourly
+    work-side job): the weeks, the class counts and per service its class, total, last week and one count per week.
+    Service keys, week labels and counts only; a missing, unreadable or stale file gives {"readable": false}; never
+    stops the status."""
+    import json as _json
+    import time as _time
+
+    from awb import demand as _demand, safefile
+
+    try:
+        target = _demand.path(p or config.paths())
+        if _time.time() - target.stat().st_mtime > _demand.STALE_DAYS * 86400:
+            return dict(DEMAND_NONE)
+        v = _json.loads(safefile.read_head(target, 4 * 1024 * 1024).decode("utf-8"))
+        weeks = [w for w in v["weeks"] if isinstance(w, str)][-26:]
+        rows = [{"service": r["service"], "class": r["class"], "total": int(r["total"]), "last": r["last"],
+                 "cells": [int(r["weeks"].get(w, {}).get("total", 0)) for w in weeks]}
+                for r in v["services"][:DEMAND_ROWS]]
+        return {"readable": True, "generated": v.get("generated", ""), "today": v["today"], "weeks": weeks,
+                "classes": {k: int(v["classes"].get(k, 0)) for k in _demand.CLASSES}, "services": rows}
+    except Exception:
+        return dict(DEMAND_NONE)
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -482,7 +512,8 @@ def collect(p: config.Paths | None = None) -> dict:
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
             "import_failed": import_failed(p), "import_held": import_held(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
-            "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels()}
+            "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels(),
+            "demand": demand(p)}
 
 
 def channels() -> dict:

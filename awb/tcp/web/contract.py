@@ -1251,6 +1251,7 @@ def _schemas() -> dict:
             "budget": ref("OwnerBudget"),
             "facts": ref("OwnerFacts"),
             "channels": ref("OwnerChannels"),
+            "demand": ref("OwnerDemand"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
         "OwnerFacts": obj({
             "readable": boolean("false when the owner's timer could not read the knowledge base or the check history; "
@@ -1292,6 +1293,25 @@ def _schemas() -> dict:
         }, required=["readable"], description="The fact statistics (awb kb stats): the check history, the error rate by "
                                               "grade, service and class, wasted rechecks, weekly growth and the "
                                               "recheck queue by reason. Ids, counts, tags and classes only."),
+        "OwnerDemand": obj({
+            "readable": boolean("false when the demand file (awb kb demand --write) is missing, unreadable or older "
+                                "than eight days; then nothing else."),
+            "generated": string("When the file was written, UTC, or empty."),
+            "today": string("The day the heatmap was built."),
+            "weeks": array(string("ISO week."), "The weeks of the heatmap, oldest first, at most 26."),
+            "classes": obj({k: integer() for k in ("hot", "warm", "cold", "on-request")}, required=[],
+                           description="Services per class."),
+            "services": array(obj({
+                "service": string("The service key (the tag of the knowledge base)."),
+                "class": string("hot, warm, cold or on-request."),
+                "total": integer("Signals in the weeks shown."),
+                "last": string("The last week with a signal, or empty."),
+                "cells": array(integer(), "Signals per week, in the order of weeks."),
+            }, required=["service", "class", "total", "last", "cells"]), "Hot first, then by total, at most 120."),
+        }, required=["readable"], description="How often each TCP service was needed (awb kb demand): ledger tags, "
+                                              "lab calls and fact checks per ISO week, and the class the recheck "
+                                              "queue reads (a cold or on-request service is not refreshed ahead of "
+                                              "demand). Service keys, weeks and counts only."),
         "OwnerRequests": obj({
             "readable": boolean("false when the owner's timer could not read the ledger."),
             "since": string("The first day of the rows (30 days back); null for a status file without them.",
@@ -2724,7 +2744,14 @@ def _owner_paths() -> dict:
                           "wasted_count": 1, "wasted_minutes": 0, "left_queue": 0,
                           "weekly": [{"week": "2026-W49", "from": "2026-11-30", "added": 4, "amended": 1,
                                       "refuted": 1, "expired": 3}],
-                          "queue": {"timer": 159, "service description": 68, "never live": 848}}},
+                          "queue": {"timer": 159, "service description": 68, "never live": 848}},
+                "demand": {"readable": True, "generated": "2026-12-06T16:45:00Z", "today": "2026-12-06",
+                           "weeks": ["2026-W48", "2026-W49"], "classes": {"hot": 1, "warm": 0, "cold": 0,
+                                                                          "on-request": 1},
+                           "services": [{"service": "ecs", "class": "hot", "total": 43, "last": "2026-W49",
+                                         "cells": [12, 31]},
+                                        {"service": "mrs", "class": "on-request", "total": 0, "last": "",
+                                         "cells": [0, 0]}]}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -2736,7 +2763,7 @@ def _owner_paths() -> dict:
             "commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the "
             "request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: "
             "the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs "
-            "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; "
+            "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; demand: the service demand heatmap (awb kb demand), read only; "
             "a change of a rule or a share stays a command of the owner.")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [

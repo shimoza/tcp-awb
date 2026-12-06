@@ -90,6 +90,15 @@ body{margin:0}
 .cc .note:empty{display:none}
 .cc .note.muted{color:var(--ink-faint);font-size:12.5px}
 .cc ul.note{padding-left:32px}
+.cc table.heat{min-width:0;width:auto}
+.cc table.heat th,.cc table.heat td{padding:3px 4px;text-align:center;font-variant-numeric:tabular-nums;font-size:11.5px;border-bottom:0}
+.cc table.heat th.svc,.cc table.heat td.svc{text-align:left;padding:3px 12px 3px 16px;font-family:var(--mono);white-space:nowrap}
+.cc table.heat td.cell{min-width:30px;height:22px;border-radius:3px;color:var(--ink)}
+.cc table.heat td.c0{color:var(--ink-faint)}
+.cc table.heat td.c1{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.cc table.heat td.c2{background:color-mix(in srgb,var(--accent) 32%,var(--surface))}
+.cc table.heat td.c3{background:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+.cc table.heat td.c4{background:var(--accent);color:var(--accent-ink)}
 .cc .note code{font-family:var(--mono);font-size:12px}
 .cc .panel>.bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line-soft);align-items:center}
 .cc .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
@@ -225,6 +234,7 @@ body{margin:0}
 <h3 id="h-ended">Ended, last 24 h</h3><div class="scroll"><table aria-labelledby="h-ended"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>End</th><th>Outcome</th></tr></thead><tbody id="ended"></tbody></table></div><p class="note" id="ended-note" role="status"></p></section>
 <section class="panel" aria-labelledby="h-state"><header><h2 id="h-state">State</h2></header><div class="stiles" id="state"><p class="muted">Loading.</p></div><p class="note" id="state-note" role="status"></p></section>
 <section class="panel" aria-labelledby="h-facts"><header><h2 id="h-facts">Facts</h2><a class="btn" href="/facts">Open the facts</a></header><div class="stiles" id="facts"></div></section>
+<section class="panel" aria-labelledby="h-demand"><header><h2 id="h-demand">Service demand</h2><span class="hint" id="demand-hint"></span></header><div class="stiles" id="demand-tiles"></div><div class="scroll"><table class="heat" aria-labelledby="h-demand"><thead id="demand-head"></thead><tbody id="demand"></tbody></table></div><p class="note muted">How often each service was needed per ISO week: ledger tags, lab calls and fact checks (awb kb demand). Hot: a signal in at least 3 of the last 4 weeks, kept in very good shape. Warm: a signal in the last 8 weeks. Cold: none in 8 weeks, not refreshed ahead of demand. On request: costly to run live (MRS, DLI), run only for a concrete partner question. Read only.</p></section>
 </section>
 
 <section class="view" id="v-budget" aria-labelledby="t-budget" hidden>
@@ -288,6 +298,20 @@ function api(path,opts){
     return r.json().then(function(data){if(!r.ok){throw new Error(data.error||("The request was refused ("+r.status+")."));}return data;});
   });
 }
+/* awb/demand.py: the service demand heatmap, one row per service, one cell per ISO week, the class as a mark */
+function showDemand(d){var tb=el("demand-tiles"),hd=el("demand-head"),body=el("demand");clear(tb);clear(hd);clear(body);
+  if(!d.readable){tile(tb,"Service demand","not written yet or older than eight days (awb kb demand --write)","muted");el("demand-hint").textContent="";return;}
+  var c=d.classes||{};tile(tb,"Hot",(c.hot||0)+" kept in very good shape","ok");tile(tb,"Warm",(c.warm||0)+" used in the last 8 weeks","");tile(tb,"Cold",(c.cold||0)+" not refreshed ahead of demand","muted");tile(tb,"On request",(c["on-request"]||0)+" only for a partner question","muted");
+  el("demand-hint").textContent="built "+d.today+(d.generated?", written "+when(d.generated):"");
+  var weeks=d.weeks||[],tr=document.createElement("tr"),th=document.createElement("th");th.className="svc";th.textContent="Service";tr.appendChild(th);
+  weeks.forEach(function(w){var h=document.createElement("th");h.textContent=w.slice(-3);h.title=w;tr.appendChild(h);});
+  ["Total","Class"].forEach(function(t){var h=document.createElement("th");h.textContent=t;tr.appendChild(h);});hd.appendChild(tr);
+  var max=1;(d.services||[]).forEach(function(r){r.cells.forEach(function(n){if(n>max){max=n;}});});
+  var cls={"hot":"ok","warm":"","cold":"","on-request":"warn"};
+  (d.services||[]).forEach(function(r){var row=document.createElement("tr"),s=document.createElement("td");s.className="svc";s.textContent=r.service;row.appendChild(s);
+    r.cells.forEach(function(n,i){var td=document.createElement("td"),k=n?1+Math.min(3,Math.floor(4*Math.log(n)/Math.log(max+1))):0;td.className="cell c"+k;td.textContent=n?String(n):"\u00b7";td.title=r.service+" "+weeks[i]+": "+n;row.appendChild(td);});
+    var t=document.createElement("td");t.textContent=String(r.total);row.appendChild(t);
+    var m=document.createElement("td"),sp=document.createElement("span");sp.className="mark "+cls[r["class"]];sp.textContent=r["class"];m.appendChild(sp);row.appendChild(m);body.appendChild(row);});}
 function tile(parent,label,value,cls){var d=document.createElement("div");d.className="tile";var b=document.createElement("b");b.textContent=label;var s=document.createElement("span");s.textContent=value;if(cls){s.className=cls;}d.appendChild(b);d.appendChild(s);parent.appendChild(d);}
 function age(t){var ms=Date.now()-Date.parse(t||"");if(!(ms>=0)){return "-";}var m=Math.round(ms/60000);if(m<60){return m+" min";}var h=Math.floor(m/60);if(h<48){return h+" h";}return Math.floor(h/24)+" d";}
 function stateTile(parent,t){var cls=t.state==="ok"||t.state==="warn"||t.state==="bad"?t.state:"muted";tile(parent,t.label,t.value+(t.detail?" · "+t.detail:""),cls);var d=parent.children[parent.children.length-1];d.className="tile t-"+cls;}
@@ -608,7 +632,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");var box=el("state");clear(box);
+    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");showDemand(s.demand||{});var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");

@@ -39262,8 +39262,15 @@
    "name": "put rule: the month folder is the month the project started; sync tells an older line",
    "run": ".venv/bin/pytest tests/test_put_month_rule.py",
    "status": "passing"
+  },
+  {
+   "id": "DEMAND-TILE-1",
+   "phase": "service-demand",
+   "name": "console: the service demand heatmap in its own checked status field and the System panel",
+   "run": ".venv/bin/pytest tests/test_console_demand.py",
+   "status": "passing"
   }
  ],
- "total_tests": 5609,
+ "total_tests": 5610,
  "checked": "2026-11-22"
 }

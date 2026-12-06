@@ -4141,7 +4141,7 @@ paths:
       tags:
         - owner
       summary: The vault, the key service, the release and the page, with the csrf of the owner session.
-      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs (the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; a change of a rule or a share stays a command of the owner."
+      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs (the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; demand: the service demand heatmap (awb kb demand), read only; a change of a rule or a share stays a command of the owner."
       responses:
         "200":
           description: From the status file of the owner's timer.
@@ -4482,6 +4482,33 @@ paths:
                         timer: 159
                         service description: 68
                         never live: 848
+                    demand:
+                      readable: true
+                      generated: "2026-12-06T16:45:00Z"
+                      today: "2026-12-06"
+                      weeks:
+                        - "2026-W48"
+                        - "2026-W49"
+                      classes:
+                        hot: 1
+                        warm: 0
+                        cold: 0
+                        on-request: 1
+                      services:
+                        - service: ecs
+                          class: hot
+                          total: 43
+                          last: "2026-W49"
+                          cells:
+                            - 12
+                            - 31
+                        - service: mrs
+                          class: on-request
+                          total: 0
+                          last: ""
+                          cells:
+                            - 0
+                            - 0
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -9343,6 +9370,8 @@ components:
           "$ref": "#/components/schemas/OwnerFacts"
         channels:
           "$ref": "#/components/schemas/OwnerChannels"
+        demand:
+          "$ref": "#/components/schemas/OwnerDemand"
       required:
         - vault
         - keys
@@ -9583,6 +9612,68 @@ components:
               type: integer
             left:
               type: integer
+      required:
+        - readable
+    OwnerDemand:
+      type: object
+      description: "How often each TCP service was needed (awb kb demand): ledger tags, lab calls and fact checks per ISO week, and the class the recheck queue reads (a cold or on-request service is not refreshed ahead of demand). Service keys, weeks and counts only."
+      properties:
+        readable:
+          type: boolean
+          description: "false when the demand file (awb kb demand --write) is missing, unreadable or older than eight days; then nothing else."
+        generated:
+          type: string
+          description: When the file was written, UTC, or empty.
+        today:
+          type: string
+          description: The day the heatmap was built.
+        weeks:
+          type: array
+          description: The weeks of the heatmap, oldest first, at most 26.
+          items:
+            type: string
+            description: ISO week.
+        classes:
+          type: object
+          description: Services per class.
+          properties:
+            hot:
+              type: integer
+            warm:
+              type: integer
+            cold:
+              type: integer
+            on-request:
+              type: integer
+        services:
+          type: array
+          description: Hot first, then by total, at most 120.
+          items:
+            type: object
+            properties:
+              service:
+                type: string
+                description: The service key (the tag of the knowledge base).
+              class:
+                type: string
+                description: hot, warm, cold or on-request.
+              total:
+                type: integer
+                description: Signals in the weeks shown.
+              last:
+                type: string
+                description: The last week with a signal, or empty.
+              cells:
+                type: array
+                description: Signals per week, in the order of weeks.
+                items:
+                  type: integer
+            required:
+              - service
+              - class
+              - total
+              - last
+              - cells
       required:
         - readable
     OwnerRequests:

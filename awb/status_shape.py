@@ -108,11 +108,11 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed", "import_held",
-                   "requests", "docs_reports", "budget", "facts", "channels")
+                   "requests", "docs_reports", "budget", "facts", "channels", "demand")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels")
+                "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels", "demand")
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
 FACTS_OPTIONAL = {"no_source"}
@@ -191,6 +191,49 @@ def budget_ok(view) -> bool:
         return True
     return (isinstance(view, dict) and set(view) == BUDGET_KEYS and view["readable"] is True
             and isinstance(view["proposals"], list) and isinstance(view["warnings"], list) and plain(view, 0))
+
+
+DEMAND_CLASSES = ("hot", "warm", "cold", "on-request")
+DEMAND_KEYS = {"readable", "generated", "today", "weeks", "classes", "services"}
+DEMAND_ROW_KEYS = {"service", "class", "total", "last", "cells"}
+DEMAND_WEEK_RE = re.compile(r"^\d{4}-W\d{2}$")
+DEMAND_SERVICE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+DEMAND_STAMP_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?$")
+
+
+def demand_ok(view) -> bool:
+    """The optional status field `demand` (awb/tcp/owner.py demand): week labels, service keys, classes and counts;
+    `{"readable": false}` when the file is missing, unreadable or stale."""
+    def count(v):
+        return type(v) is int and 0 <= v <= 10 ** 7
+
+    if view == {"readable": False}:
+        return True
+    if not isinstance(view, dict) or set(view) != DEMAND_KEYS or view["readable"] is not True:
+        return False
+    weeks = view["weeks"]
+    if (not isinstance(weeks, list) or len(weeks) > 26
+            or not all(isinstance(w, str) and DEMAND_WEEK_RE.match(w) for w in weeks)):
+        return False
+    if not (isinstance(view["today"], str) and DAY_RE.match(view["today"])):
+        return False
+    if not (isinstance(view["generated"], str) and DEMAND_STAMP_RE.match(view["generated"])):
+        return False
+    cl = view["classes"]
+    if not isinstance(cl, dict) or set(cl) != set(DEMAND_CLASSES) or not all(count(v) for v in cl.values()):
+        return False
+    rows = view["services"]
+    if not isinstance(rows, list) or len(rows) > 200:
+        return False
+    for r in rows:
+        if (not isinstance(r, dict) or set(r) != DEMAND_ROW_KEYS
+                or not (isinstance(r["service"], str) and DEMAND_SERVICE_RE.match(r["service"]))
+                or r["class"] not in DEMAND_CLASSES or not count(r["total"])
+                or not (isinstance(r["last"], str) and (r["last"] == "" or DEMAND_WEEK_RE.match(r["last"])))
+                or not isinstance(r["cells"], list) or len(r["cells"]) != len(weeks)
+                or not all(count(c) for c in r["cells"])):
+            return False
+    return True
 
 
 def facts_ok(view) -> bool:
@@ -409,6 +452,8 @@ def validate_extras(status: dict) -> None:
         bad("budget")
     if "facts" in status and not facts_ok(status["facts"]):
         bad("facts")
+    if "demand" in status and not demand_ok(status["demand"]):
+        bad("demand")
     if "channels" in status:
         from awb import channels
 

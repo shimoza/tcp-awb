@@ -85,4 +85,7 @@ the report job. `awb kb demand --write` writes it by hand. No new timer. Its sha
  "generated": "2026-12-06T15:40:00Z"}
 ```
 
-The console tile (a heatmap of service by week, coloured by total) is a later step; it reads this file.
+The owner console reads this file: the owner's status timer (`awb/tcp/owner.py` demand) takes the weeks, the class
+counts and one total per service and week into the status field `demand`, and the System view shows the panel
+Service demand: four tiles (hot, warm, cold, on request) and the heatmap, one row per service, one cell per week,
+shaded by its count. A missing file or one older than 8 days shows "not written yet".
