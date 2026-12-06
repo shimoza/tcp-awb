@@ -166,7 +166,9 @@ class Client:
             # Content-MD5 (without it OBS answers 400 InvalidRequest to a tagging PUT, tcp-ozho 2026-12-05); a
             # policy stays JSON as before
             try:
-                data, kind = obs.request_body(body)
+                # the root of an XML body must belong to this call (G6): an ACL only for PUT ?acl, a multi delete
+                # only for POST ?delete
+                data, kind = obs.request_body(body, method, query or {})
             except obs.OBSError as err:
                 raise CloudError(str(err)) from None
             hdrs = {"Content-Type": kind}
@@ -606,7 +608,11 @@ def _through_service(args) -> int:
     if not 200 <= status < 300:
         data = answer.get("data") if isinstance(answer.get("data"), dict) else {}
         said = " ".join(str(data.get(k) or "") for k in ("code", "error_code", "message", "error_msg")).strip()
-        _not_made(args, tenant, "HTTP %d" % status, said or str(answer.get("text") or "")[:200])
+        if owned_already(args, status, answer):
+            print(OWNED_LINE % create_label(args.method, args.service, args.path, _pairs(args.query))[1],
+                  file=sys.stderr)
+        else:
+            _not_made(args, tenant, "HTTP %d" % status, said or str(answer.get("text") or "")[:200])
     if getattr(args, "plain_json", False):
         # F6 (tcp-bytg 2026-11-30): one JSON document on stdout and no note on a 2xx answer, so `2>&1 | json` holds
         data = answer.get("data")
@@ -632,6 +638,25 @@ def _through_service(args) -> int:
 
 NOT_MADE_LINE = ("awb cloud: nothing was made: this %s create was %s. Do not list it as live in RESOURCES.md and do not "
                  "go on as if it existed; %s")
+
+
+OWNED_LINE = ("awb cloud: the bucket %s exists already and is ours (409 BucketAlreadyOwnedByYou): this call made "
+              "nothing new, so it is no create of this run; RESOURCES.md keeps the row it has")
+"""A bucket PUT that met a bucket of the same account (review of 2026-12-06, G7): no "not created" row, since the
+bucket is there, and no create either. A 409 BucketAlreadyExists (the name is someone else's) stays a failure."""
+OWNED_CODE = "BucketAlreadyOwnedByYou"
+
+
+def owned_already(args, status: int, answer: dict) -> bool:
+    """True for a bucket create of `awb cloud call` that answered 409 BucketAlreadyOwnedByYou."""
+    made = create_label(args.method, args.service, args.path, _pairs(args.query))
+    if status != 409 or made is None or made[0] != "obs bucket":
+        return False
+    data = answer.get("data") if isinstance(answer.get("data"), dict) else {}
+    code = str(data.get("code") or data.get("Code") or "")
+    if not code:
+        code = obs.xml_error(str(answer.get("text") or ""))[0]
+    return code == OWNED_CODE
 
 
 def create_label(method: str, service: str, path: str, query) -> tuple[str, str] | None:

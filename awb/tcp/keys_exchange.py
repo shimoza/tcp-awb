@@ -102,15 +102,25 @@ def allowed_prefix(prefix: str, project: str | None, folder: str | None = None) 
 
 
 def lab_folder(ctx: "Context", project: str) -> str:
-    """`<YYYY-MM>/<code>/` of the lab bucket: the month the project was created, as in the owner bucket (the layout
-    of 2026-12-05); the German month of today for a project whose row gives none."""
-    from awb import when
+    """`<YYYY-MM>/<code>/` of the lab bucket: the month the project started (the created date of its row), as in the
+    owner bucket (the layout of 2026-12-05, the rule of 2026-12-06). A row without that date takes the one folder of
+    the project the lab bucket already holds, under whatever month it lies; only when there is none yet the German
+    month of today names the folder the first write makes, and every later call finds that one. So the folder never
+    moves with the month (review of 2026-12-06, G5). A project with folders under two months is refused."""
+    from awb import bucket, when
 
     row = ctx.active_project(project) if ctx is not None else None
     month = str(getattr(row, "created", "") or "")[:7]
-    if not re.fullmatch(bucket_layout.MONTH, month):
-        month = when.local(_now()).strftime("%Y-%m")
-    return bucket_layout.folder_of(month, project)
+    if re.fullmatch(bucket_layout.MONTH, month):
+        return bucket_layout.folder_of(month, project)
+    if ctx is not None:
+        try:
+            found = bucket.find_folder(ctx.client("lab"), project)
+        except bucket.BucketError as err:
+            raise XchgError(str(err)) from None
+        if found is not None:
+            return found
+    return bucket_layout.folder_of(when.local(_now()).strftime("%Y-%m"), project)
 
 
 def lab_puts(ctx: "Context", c, project: str) -> list[tuple[str, int]]:
@@ -171,8 +181,9 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
         objects = []
         for k, n in lab_puts(ctx, c, project):
             r = rows.get(k, {})
+            # "row": INDEX.md has a row of the key; its fetched "no" then wins over the owner's local record (G2)
             objects.append({"key": k, "size": n, "fetched": r.get("fetched", "no"), "date": r.get("date"),
-                            "kind": r.get("kind") or put_kind(k)})
+                            "kind": r.get("kind") or put_kind(k), "row": bool(r)})
         return {"ok": True, "objects": objects, "in": taken}, None
     if method == "COPY":
         raise XchgError("a file of the lab inbox is taken with op take_lab, which checks it first")
@@ -460,16 +471,24 @@ def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, s
     return base, ext, kind, lang, list(dict.fromkeys(notes))
 
 
-def free_key(c, base: str, ext: str, stamp: str | None = None) -> str:
-    """The first of base.ext, base-<stamp>.ext, base-<stamp>-2.ext ... that is not there yet and whose page (.html)
-    is not there either: a put never overwrites, and a document issued again carries the German stamp
-    (bucket_layout.stamp, `2026-12-05-1815`). Called under _PUT_LOCK."""
+def free_key(c, base: str, ext: str, stamp: str | None = None, page: bool = True) -> str:
+    """The first of base.ext, base-<stamp>.ext, base-<stamp>-2.ext ... that is not there yet and (with `page`, for a
+    put) whose page (.html) is not there either: a put never overwrites, and a document issued again carries the
+    German stamp (bucket_layout.stamp, `2026-12-05-1815`). Called under _PUT_LOCK."""
     stamp = stamp or bucket_layout.stamp(_now())
     stems = [base] + ["%s-%s" % (base, stamp)] + ["%s-%s-%d" % (base, stamp, n) for n in range(2, CLASH_MAX + 1)]
     for stem in stems:
-        if c.head(stem + ext) is None and (ext == ".html" or c.head(stem + ".html") is None):
+        if c.head(stem + ext) is None and (not page or ext == ".html" or c.head(stem + ".html") is None):
             return stem + ext
     raise XchgError("more than %d puts of the same key in one minute" % CLASH_MAX)
+
+
+def free_in_key(c, folder_in: str, name: str) -> str:
+    """The key in `folder_in` (a project's in/) for a taken original `name`: the name itself when no object has it
+    yet, else the name with the German stamp (and -2, -3 ...), as free_key gives a put. A take never replaces an
+    original in silence (review of 2026-12-06, G3). Called under _PUT_LOCK."""
+    stem, ext = os.path.splitext(name)
+    return free_key(c, folder_in + stem, ext, page=False)
 
 
 # INDEX.md beside the date folders (task BK1): one row per put, newest first, rewritten by the key service on every
@@ -928,11 +947,15 @@ def serve_take_lab(ctx: Context, req: dict, caller: str | None = None) -> tuple[
         if problems:
             return {"ok": True, "state": "held", "problems": problems}, None
         opaque = gate.is_opaque(name, local.read_bytes())
-        c.copy(f["key"], lab_folder(ctx, code) + IN + name)
+        with _PUT_LOCK:
+            # a HEAD first: an original of the same name taken before stays, this one gets the stamped name (G3)
+            target = free_in_key(c, lab_folder(ctx, code) + IN, name)
+            c.copy(f["key"], target)
         c.delete(f["key"])
         out = _temp_file(ctx, "awb-xchg-")
         os.replace(local, out)
-        return {"ok": True, "state": "taken", "name": name, "opaque": opaque}, out
+        return {"ok": True, "state": "taken", "name": name, "opaque": opaque,
+                "stored": target.rsplit("/", 1)[-1]}, out
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -1004,8 +1027,10 @@ def serve_take_owner(ctx: Context, req: dict, caller: str | None = None) -> dict
         raise
     os.chmod(dst, 0o600)
     folder, _ = bucket.ensure_folder(c, project)
-    target = folder + IN + name
-    c.copy(src, target)
+    with _PUT_LOCK:
+        # a HEAD first: an original of the same name taken before stays, this one gets the stamped name (G3)
+        target = free_in_key(c, folder + IN, name)
+        c.copy(src, target)
     if c.head(target) is None:
         raise XchgError("the copy into the project's folder did not arrive; the inbox keeps the file")
     c.delete(src)

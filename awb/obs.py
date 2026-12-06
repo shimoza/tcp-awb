@@ -412,6 +412,27 @@ XML_ROOTS = frozenset(("Tagging", "LifecycleConfiguration", "CreateBucketConfigu
                        "Quota", "StorageClass", "Delete"))
 """The roots of the OBS bodies that go as XML. A JSON body of the key service with one of them as its only key is
 sent as that XML (a bucket policy stays JSON); a list value repeats its element."""
+CALL_ROOTS = {
+    ("PUT", "tagging"): "Tagging", ("PUT", "lifecycle"): "LifecycleConfiguration",
+    ("PUT", ""): "CreateBucketConfiguration", ("PUT", "cors"): "CORSConfiguration",
+    ("PUT", "versioning"): "VersioningConfiguration", ("PUT", "website"): "WebsiteConfiguration",
+    ("PUT", "logging"): "BucketLoggingStatus", ("PUT", "notification"): "NotificationConfiguration",
+    ("PUT", "encryption"): "ServerSideEncryptionConfiguration", ("PUT", "acl"): "AccessControlPolicy",
+    ("PUT", "quota"): "Quota", ("PUT", "storageClass"): "StorageClass", ("PUT", "storagePolicy"): "StorageClass",
+    ("POST", "delete"): "Delete"}
+"""The second lock on XML_ROOTS (review of 2026-12-06, G6): the one root each call (method, subresource of its
+query; "" for none) takes. A caller that names its call gets an XML body only for the root of that call, so an ACL
+is built for PUT ?acl alone and a multi delete for POST ?delete alone."""
+
+
+def call_roots(method: str, query) -> frozenset:
+    """The XML roots the call `method` with `query` (a dict or pairs) takes: CALL_ROOTS of its subresources."""
+    keys = [k for k, _ in query] if isinstance(query, (list, tuple)) else list(query or {})
+    subs = [k for k in keys if k in SUBRESOURCES] or [""]
+    m = str(method or "").upper()
+    return frozenset(CALL_ROOTS[(m, sub)] for sub in subs if (m, sub) in CALL_ROOTS)
+
+
 _XML_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
 
 
@@ -433,10 +454,11 @@ def _xml_of(name: str, value) -> str:
     return "<%s>%s</%s>" % (name, inner, name)
 
 
-def request_body(body) -> tuple[bytes, str] | None:
+def request_body(body, method: str | None = None, query=None) -> tuple[bytes, str] | None:
     """The bytes and Content-Type of an OBS request body: an object whose only key is one of XML_ROOTS as XML,
     any other object or list as JSON, a text as it is, bytes as they are. None for no body. The caller adds
-    Content-MD5 (content_md5) to an XML body: OBS refuses a tagging or lifecycle PUT without it."""
+    Content-MD5 (content_md5) to an XML body: OBS refuses a tagging or lifecycle PUT without it. With `method` (and
+    `query`) the root must be the one of that call (call_roots), else the body is refused (G6)."""
     if body is None:
         return None
     if isinstance(body, (bytes, bytearray)):
@@ -445,6 +467,9 @@ def request_body(body) -> tuple[bytes, str] | None:
         return body.encode("utf-8"), "application/octet-stream"
     if isinstance(body, dict) and len(body) == 1 and next(iter(body)) in XML_ROOTS:
         root = next(iter(body))
+        if method is not None and root not in call_roots(method, query):
+            raise OBSError("an XML body %s does not belong to a %s call with these subresources" % (
+                root, str(method).upper()))
         return _xml_of(root, body[root]).encode("utf-8"), "application/xml"
     import json
 
