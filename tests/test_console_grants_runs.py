@@ -215,7 +215,7 @@ def test_the_contract_carries_the_grants_the_kept_buckets_the_runs_and_the_holds
 
 
 def node(script: str) -> dict:
-    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=15)
+    out = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, timeout=15)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
