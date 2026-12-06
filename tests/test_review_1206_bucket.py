@@ -246,3 +246,34 @@ def test_g6_a_cloud_call_never_sends_an_acl_body_on_another_call():
     with pytest.raises(cloud.CloudError) as err:
         c.request("PUT", "obs", "/%s-data" % CODE, body=DELETE)
     assert "Delete" in str(err.value)
+
+
+# --------------------------------------------------------------------------- G7
+
+OWNED = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>BucketAlreadyOwnedByYou</Code>"
+         "<Message>Your previous request to create the named bucket succeeded.</Message></Error>")
+EXISTS = OWNED.replace("BucketAlreadyOwnedByYou", "BucketAlreadyExists")
+
+
+def test_g7_a_bucket_put_that_finds_our_own_bucket_is_no_not_created_row(res_project, monkeypatch, capsys):
+    _answer(monkeypatch, {"ok": True, "status": 409, "text": OWNED})
+    code = cloud.main(["call", "PUT", "obs", "/%s-data" % CODE, "--tenant", "tcp-10503", "--role", "lab"])
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "exists already and is ours" in err and "nothing was made" not in err
+    assert _rows(res_project) == [], "no row: the bucket is there, and this run did not make it"
+
+
+def test_g7_the_owned_code_in_a_json_answer_reads_the_same(res_project, monkeypatch, capsys):
+    _answer(monkeypatch, {"ok": True, "status": 409, "data": {"code": "BucketAlreadyOwnedByYou"}})
+    cloud.main(["call", "PUT", "obs", "/%s-data" % CODE, "--tenant", "tcp-10503", "--role", "lab"])
+    assert "exists already and is ours" in capsys.readouterr().err and _rows(res_project) == []
+
+
+def test_g7_a_bucket_of_someone_else_stays_a_failure(res_project, monkeypatch, capsys):
+    _answer(monkeypatch, {"ok": True, "status": 409, "text": EXISTS})
+    code = cloud.main(["call", "PUT", "obs", "/%s-data" % CODE, "--tenant", "tcp-10503", "--role", "lab"])
+    err = capsys.readouterr().err
+    assert code == 1 and "nothing was made" in err and "is ours" not in err
+    cells = [x.strip() for x in _rows(res_project)[0].strip("|").split("|")]
+    assert cells[6] == "not created" and "BucketAlreadyExists" in cells[7]

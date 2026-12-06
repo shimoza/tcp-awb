@@ -39381,8 +39381,29 @@
    "name": "G6: a cloud call never sends an acl body on another call",
    "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g6_a_cloud_call_never_sends_an_acl_body_on_another_call",
    "status": "passing"
+  },
+  {
+   "id": "R1206-G7-a-bucket-put-that-finds-our-own-bucket-is-no-not-c",
+   "phase": "review1206",
+   "name": "G7: a bucket put that finds our own bucket is no not created row",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g7_a_bucket_put_that_finds_our_own_bucket_is_no_not_created_row",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G7-the-owned-code-in-a-json-answer-reads-the-same",
+   "phase": "review1206",
+   "name": "G7: the owned code in a json answer reads the same",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g7_the_owned_code_in_a_json_answer_reads_the_same",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G7-a-bucket-of-someone-else-stays-a-failure",
+   "phase": "review1206",
+   "name": "G7: a bucket of someone else stays a failure",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g7_a_bucket_of_someone_else_stays_a_failure",
+   "status": "passing"
   }
  ],
- "total_tests": 5626,
+ "total_tests": 5629,
  "checked": "2026-11-22"
 }
