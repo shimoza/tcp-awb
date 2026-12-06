@@ -31,6 +31,10 @@ The weekly test mail goes to the owner's topic alone (the one notify of the key 
 at most once in TEST_DAYS: when no mail at all went out in that time. The key service enforces the week itself, so a
 test asked for twice is refused there. Nothing else is ever sent by this module.
 
+The core of the check has no import of the platform package (tests/test_price.py): the key service client, the
+topic setting and the owner status file reach it through PLATFORM, which awb/tcp/channelwatch.py fills on import.
+`awb watch` and the owner's timers go through that module.
+
 STATE is `$XDG_STATE_HOME/awb-channels/state.json` of the owner (AWB_CHANNELS_STATE for the tests), mode 600, written
 by the key service alone: times, counts and fixed words, never an address, a topic or a value.
 """
@@ -70,6 +74,10 @@ TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 STATES = ("ok", "silent", "failing", "unknown", "off")
 NAME_RE = re.compile(r"^(?:mail|delivery|cts-alert|host-watch|owner-status|timer awb-[a-z0-9-]{1,40})$")
 ROWS_MAX = 40
+OWNER_STATUS = Path("/var/lib/awb-owner-status/status.json")      # awb.tcp.owner.STATUS
+PLATFORM: dict = {}
+"""Filled by awb/tcp/channelwatch.py: request(sock, obj, timeout) and send(subject, body) of the key service,
+admin() its admin socket, topic() True when notify_topic is set."""
 _LOCK = threading.Lock()
 
 
@@ -335,10 +343,11 @@ def status_row(written: str | None, now: dt.datetime) -> dict:
 
 
 def _topic_set() -> bool | None:
+    topic = PLATFORM.get("topic")
+    if topic is None:
+        return None
     try:
-        from awb.tcp import xchg
-
-        return bool(xchg.read_settings().get("notify_topic"))
+        return bool(topic())
     except Exception:
         return None
 
@@ -405,13 +414,14 @@ def weekly(request=None, send=None, now: dt.datetime | None = None, path: Path |
     """The delivery check through the key service, then the test mail when it is due: no mail went out for
     TEST_DAYS and no test either. Words for the log, never raises. The owner's daily mail timer and `--test` run
     it."""
-    from awb.tcp import keys
-
-    request = request or keys.request
-    send = send or keys.send_mail
+    request = request or PLATFORM.get("request")
+    send = send or PLATFORM.get("send")
     words = []
     try:
-        answer = request(keys.admin_socket(), {"op": "notify_check"}, timeout=90)
+        if request is None:
+            raise OSError("no key service client")
+        admin = PLATFORM.get("admin")
+        answer = request(admin() if admin else None, {"op": "notify_check"}, timeout=90)
         if not answer.get("ok"):
             words.append("check refused (%s)" % ("deploy the notify_check operation"
                                                  if answer.get("error") == "unknown operation" else "refused"))
@@ -431,6 +441,8 @@ def weekly(request=None, send=None, now: dt.datetime | None = None, path: Path |
         words.append("test: not due, the last test was %s ago" % _age(test, now))
     else:
         try:
+            if send is None:
+                raise OSError("no key service client")
             words.append("test: %s" % send(TEST_SUBJECT, TEST_BODY))
         except Exception:
             words.append("test: not sent")
@@ -466,9 +478,7 @@ def main(argv: list[str] | None = None) -> int:
             print("awb watch channels: %s" % w)
     written = None
     try:
-        from awb.tcp import owner
-
-        written = json.loads(owner.STATUS.read_text(encoding="utf-8")).get("written")
+        written = json.loads(OWNER_STATUS.read_text(encoding="utf-8")).get("written")
     except Exception:
         pass
     v = view(status_written=written)

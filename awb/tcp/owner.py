@@ -477,6 +477,7 @@ def collect(p: config.Paths | None = None) -> dict:
 def channels() -> dict:
     """The liveness of the owner's alert channels (awb/channels.py view); never stops the status."""
     from awb import channels as ch
+    from awb.tcp import channelwatch  # noqa: F401  (fills ch.PLATFORM)
 
     try:
         return ch.view()
@@ -738,6 +739,7 @@ def main(argv: list[str] | None = None) -> int:
 
             if a.mail:
                 from awb import channels as ch
+                from awb.tcp import channelwatch  # noqa: F401  (fills ch.PLATFORM)
 
                 word = ownerwait.mail(send=keys.send_mail)
                 print("awb owner: mail %s" % word)
