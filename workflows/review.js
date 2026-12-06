@@ -1,7 +1,7 @@
 export const meta = {
   name: 'awb-review',
   description: 'Tier 2 and 3 review of one deliverable: blind checks of its high-risk claims, one lens per platform, a partner lens with fixed yes or no questions, a refute agent for every blocking finding, JSON results in reviews/<name>/lenses/',
-  whenToUse: 'After awb review claims and awb review l0 for a tier 2 or tier 3 deliverable, before awb review pass. Args: {project: absolute project folder, deliverable: deliverables/<name>, platforms: ["tcp", "azure"], date: "YYYY-MM-DD", mirrors: "/srv/tcp-mirrors"}; after_fx: true for the final text of a final check, deliverables/<stem>.final.md: only the platform lenses and the partner lens run',
+  whenToUse: 'After awb review claims and awb review l0 for a tier 2 or tier 3 deliverable, before awb review pass. Args: {project: absolute project folder, deliverable: deliverables/<name>, platforms: ["tcp", "azure"], date: "YYYY-MM-DD", mirrors: "/srv/tcp-mirrors", packet: the id awb review packet printed}; after_fx: true for the final text of a final check, deliverables/<stem>.final.md: only the platform lenses and the partner lens run',
   phases: [
     { title: 'Prepare', detail: 'read contract.md and claims.tsv, turn every high-risk claim into an open question without its answer' },
     { title: 'Blind verification', detail: 'answer each open question from sources without the draft, then compare the answer with the claim' },
@@ -89,8 +89,9 @@ function readArgs(raw) {
   const date = typeof a.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : ''
   const mirrors = typeof a.mirrors === 'string' && /^\/[A-Za-z0-9._\/-]+$/.test(a.mirrors) ? a.mirrors.replace(/\/+$/, '') : '/srv/tcp-mirrors'
   const afterFx = a.after_fx === true
+  const packet = typeof a.packet === 'string' && /^[0-9a-f]{16}$/.test(a.packet) ? a.packet : ''
   if (afterFx && !/\.final\.md$/.test(name)) fail('args.after_fx is only for the final text of a final check (deliverables/<stem>.final.md)')
-  return { project, deliverable, name, platforms, date, mirrors, afterFx }
+  return { project, deliverable, name, platforms, date, mirrors, afterFx, packet }
 }
 
 const A = readArgs(args)
@@ -101,6 +102,19 @@ const CLAIMS = REVIEW + '/claims.tsv'
 const LENSES_DIR = REVIEW + '/lenses/'
 const SLUG = A.name.replace(/[^A-Za-z0-9._-]+/g, '-')
 const EVIDENCE_REL = 'evidence/review/' + SLUG
+// The review packet of `awb review packet` (awb/reviewpacket.py): the artefact, the request, the claim list without
+// the author's verdicts and the deterministic checks, capped in size. The lenses and the refute agents read only
+// the packet; the executor's account of its own work never reaches them. Without args.packet (a run from before the
+// packet) the lenses read the review folder as before and their files are unbound: `awb review pass` refuses them
+// once a packet was issued for the deliverable.
+const PACKET_DIR = REVIEW + '/packet/'
+const LENS_CONTRACT = A.packet ? PACKET_DIR + 'contract.md' : CONTRACT
+const LENS_CLAIMS = A.packet ? PACKET_DIR + 'claims.tsv' : CLAIMS
+const LENS_TEXT = A.packet ? PACKET_DIR + 'deliverable.txt' : DELIVERABLE
+const LENS_CHECKS = PACKET_DIR + 'checks.json'
+const LENS_RULE = A.packet
+  ? '- Judge only what the review packet ' + PACKET_DIR + ' holds and the primary sources named below. Do not open the notes of the project, its STATE.md, the rest of the reviews/ folder or any account the author gave of the work: the author\'s own view of the text is not evidence. Evidence files the claim list names are fine.'
+  : '- Do not open the notes of the project, its STATE.md or any account the author gave of the work: the author\'s own view of the text is not evidence.'
 
 const RULES = [
   'Rules for this task:',
@@ -327,7 +341,7 @@ function platformPrompt(platform, verify) {
     : 'You are a ' + platform + ' cloud architect. Check every statement and every analogy about ' + platform + '. A mapping from a ' + platform + ' service to a target service must hold in what matters to the reader (scope, limits, cost model); flag an analogy that misleads.'
   return [
     head,
-    'Read the contract ' + CONTRACT + ', the claim list ' + CLAIMS + ' and then the deliverable ' + DELIVERABLE + '.',
+    'Read the contract ' + LENS_CONTRACT + ', the claim list ' + LENS_CLAIMS + (A.packet ? ', the deterministic checks ' + LENS_CHECKS : '') + ' and then the deliverable ' + LENS_TEXT + '.',
     'Check against ' + sourcesFor(platform) + '.',
     'Classes: WRONG (a source says otherwise), MISLEADING (true in words, wrong in effect), INVENTED (no source has it: a service, an API, a flavor or a feature that does not exist), UNSOURCED (a negative or a number with no source), MISREAD (the deliverable answers another question than the contract asks), EXTRA (content nobody asked for), OTHER.',
     'Severity blocking for WRONG, INVENTED, MISREAD and for an UNSOURCED negative; major or minor for the rest.',
@@ -338,13 +352,14 @@ function platformPrompt(platform, verify) {
     blindSummary(verify),
     '',
     RULES,
+    LENS_RULE,
   ].join('\n')
 }
 
 function partnerPrompt(verify) {
   return [
     'You read the deliverable as the platform operator and its sales partner: the party that has to sell it, contract it and support it.',
-    'Read the contract ' + CONTRACT + ' first, then the deliverable ' + DELIVERABLE + '.',
+    'Read the contract ' + LENS_CONTRACT + ' first, then the deliverable ' + LENS_TEXT + '.',
     'Answer each question with yes, no or n/a. Use n/a only when the question does not apply at all, for example when there is no price in the text.',
     'For each answer give the line that decides it (0 when there is none) and a note of one sentence.',
     '',
@@ -353,13 +368,14 @@ function partnerPrompt(verify) {
     blindSummary(verify),
     '',
     RULES,
+    LENS_RULE,
   ].join('\n')
 }
 
 function refutePrompt(lens, f) {
   const lines = [
     'Try to refute one blocking finding of a review. You are a skeptic of the finding, not of the deliverable: show that the finding is wrong and the deliverable is right as written.',
-    'Deliverable: ' + DELIVERABLE + ', around line ' + (f.line || 0) + '.',
+    'Deliverable: ' + LENS_TEXT + ', around line ' + (f.line || 0) + '.',
     'Lens: ' + lens + '. Finding ' + f.id + ' (' + f.class + ', ' + f.severity + '): ' + f.summary,
     'Source given by the lens: ' + (f.source || 'none'),
   ]
@@ -373,6 +389,7 @@ function refutePrompt(lens, f) {
     'Return refuted, the outcome, a reason of one or two sentences and the source.',
     '',
     RULES,
+    LENS_RULE,
   )
   return lines.join('\n')
 }
@@ -382,10 +399,11 @@ function recordPrompt(file) {
     'Write one file with the Write tool. Create its folder when it is missing.',
     'The content is everything between the two marker lines, without the marker lines. Change nothing in it.',
     'Then read the file back and check that it is the same text. Return the path and whether it is the same.',
+  ].concat(A.packet ? ['Last, run the command awb review seal ' + DELIVERABLE + ' once: it seals the file into the review channel, and only a sealed file counts.'] : []).concat([
     'path: ' + file.path,
     '----- begin -----',
     file.content + '----- end -----',
-  ].join('\n')
+  ]).join('\n')
 }
 
 // --------------------------------------------------------------------------- steps
@@ -423,6 +441,7 @@ function lensFile(id, kind, platform, findings, claims, dropped) {
     dropped: dropped || 0,
     findings: findings.map(cleanFinding),
   }
+  if (A.packet) out.packet = A.packet
   if (claims) out.claims = claims
   return out
 }
@@ -598,13 +617,17 @@ const summary = lenses.map((l) => ({
 }))
 const open = summary.reduce((n, s) => n + s.open_blocking, 0)
 log(open + ' blocking findings are open')
+// With a packet a finding is never closed by hand: the rewritten text gets a new packet and a new run (awb/reviewpacket.py).
+const FIX_STEP = A.packet
+  ? 'rewrite the text from the request for the confirmed and plausible findings, run awb review packet and this review again'
+  : 'fix the confirmed findings and set confirmed-fixed, soften or tag the plausible ones and set softened'
 return {
   lenses: summary,
   unwritten: unwritten,
   next: A.afterFx
-    ? (open ? 'fix the confirmed findings and set confirmed-fixed, soften or tag the plausible ones and set softened, then awb review pass' : 'awb review pass')
+    ? (open ? FIX_STEP + ', then awb review pass' : 'awb review pass')
       + '; the final check stands in for the request check and the blind verification while the final text is unchanged'
     : open
-      ? 'fix the confirmed findings and set confirmed-fixed, soften or tag the plausible ones and set softened, then run the request check and awb review pass'
+      ? FIX_STEP + ', then run the request check and awb review pass'
       : 'fill claims.tsv from verify.json where it helps, run the request check (workflows/request-check.js), then awb review pass',
 }

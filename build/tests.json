@@ -38310,8 +38310,71 @@
    "name": "an api error with 0 tokens and an open window waits the default hour (live subscription reading, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_an_api_error_with_0_tokens_and_an_open_window_waits_the_default_hour",
    "status": "passing"
+  },
+  {
+   "id": "RV-PK-001",
+   "phase": "review",
+   "name": "the packet holds the artefact the request and the checks and no verdict or narrative (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_the_packet_holds_the_artefact_the_request_and_the_checks_and_no_verdict_or_narrative",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-002",
+   "phase": "review",
+   "name": "a note for the reviewer is capped at 2000 characters (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_a_note_for_the_reviewer_is_capped_at_2000_characters",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-003",
+   "phase": "review",
+   "name": "above the cap the review refuses and asks for a split never cuts and never passes (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_above_the_cap_the_review_refuses_and_asks_for_a_split_never_cuts_and_never_passes",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-004",
+   "phase": "review",
+   "name": "a verdict counts only through the channel on the text of now (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_a_verdict_counts_only_through_the_channel_on_the_text_of_now",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-005",
+   "phase": "review",
+   "name": "the author cannot close a finding by hand (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_the_author_cannot_close_a_finding_by_hand",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-006",
+   "phase": "review",
+   "name": "a verdict on an older text does not count after a rewrite (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_a_verdict_on_an_older_text_does_not_count_after_a_rewrite",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-007",
+   "phase": "review",
+   "name": "seal needs a packet and the commands answer (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_seal_needs_a_packet_and_the_commands_answer",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-008",
+   "phase": "review",
+   "name": "with a packet the lenses read only the packet and the record step seals (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_with_a_packet_the_lenses_read_only_the_packet_and_the_record_step_seals",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-009",
+   "phase": "review",
+   "name": "with a packet the request check reads the packet without verdicts (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_with_a_packet_the_request_check_reads_the_packet_without_verdicts",
+   "status": "passing"
   }
  ],
- "total_tests": 5473,
+ "total_tests": 5482,
  "checked": "2026-11-22"
 }

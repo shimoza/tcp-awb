@@ -23,6 +23,8 @@ Commands (`awb review ...`):
          [--lowered TEXT] [--force]
     claims DELIVERABLE
     l0 DELIVERABLE
+    packet DELIVERABLE [--summary FILE]   the review packet and its cap (awb/reviewpacket.py)
+    seal DELIVERABLE        the review channel: the workflows seal their lens files (awb/reviewpacket.py)
     pass DELIVERABLE
     status [PROJECT]
     calibrate [--json]      the calibration set through the script steps (awb/calibrate.py)
@@ -1551,6 +1553,8 @@ def run_pass(deliverable, register_path=None, today: str | None = None, kb_where
     fx = fx_exemption(project, rel)
     if res.tier >= LENSES_REQUIRED_FROM and not fx.exempt:
         problems.extend(_blind_problems(path, project, folder, rel, res.high, fx.reason))
+    from awb import reviewpacket   # the input cap and the review channel (reviewpacket.py)
+    problems.extend(reviewpacket.problems(path, folder, res.tier))
     try:
         changed = sha256_file(path) != res.sha256
     except OSError:
@@ -2519,6 +2523,31 @@ def _cmd_pass(args) -> int:
     return EXIT_OK
 
 
+def _cmd_packet(args) -> int:
+    from awb import reviewpacket
+    summary = None
+    if args.summary is not None:
+        try:
+            summary = args.summary.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            raise ReviewError("the note cannot be read as UTF-8 text") from None
+    meta = reviewpacket.build(args.deliverable, summary)
+    print("packet %s: %s, %d bytes (about %d of %d tokens) in reviews/%s/packet/"
+          % (meta["id"], meta["deliverable"], meta["bytes"], meta["tokens_estimate"], meta["cap_tokens"],
+             meta["deliverable"][len(DELIVERABLES) + 1:]))
+    return EXIT_OK
+
+
+def _cmd_seal(args) -> int:
+    from awb import reviewpacket
+    sealed, refused = reviewpacket.seal(args.deliverable)
+    print("sealed: %s" % (", ".join(sealed) or "none new"))
+    if refused:
+        print("refused: %s (sealed once per packet, never with an outcome set by hand)" % ", ".join(refused))
+        return EXIT_FINDINGS
+    return EXIT_OK
+
+
 def _cmd_status(args) -> int:
     project = Path(args.project) if args.project else find_project()
     rows = status(project)
@@ -2594,6 +2623,14 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("l0", help="the level-0 check")
     s.add_argument("deliverable", type=Path)
     s.set_defaults(func=_cmd_l0)
+    s = sub.add_parser("packet", help="the review packet: the artefact, the request and the checks, capped")
+    s.add_argument("deliverable", type=Path)
+    s.add_argument("--summary", type=Path, default=None, metavar="FILE",
+                   help="a note for the reviewer, at most 2000 characters")
+    s.set_defaults(func=_cmd_packet)
+    s = sub.add_parser("seal", help="seal the lens files of the current packet into channel.log (the workflows run it)")
+    s.add_argument("deliverable", type=Path)
+    s.set_defaults(func=_cmd_seal)
     s = sub.add_parser("pass", help="l0 and the lenses, then record.json")
     s.add_argument("deliverable", type=Path)
     s.set_defaults(func=_cmd_pass)
