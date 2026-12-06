@@ -503,6 +503,22 @@ def ended_dropped(tasks: list[dict], checks: list[dict]) -> tuple[list[dict], li
     return ([t for t in tasks if keep(t, at(t, "since"))], [c for c in checks if keep(c, at(c, "stamp"))])
 
 
+def superseded_dropped(checks: list[dict], live: str) -> list[dict]:
+    """The checks without a red one that a later passed check of the live release superseded: its fix went live
+    through that check, so its step (awb build wait C-NNN) is done (2026-12-06, C-537 stayed red on the board after
+    C-538 of the same fix passed and went live). A red check with no later passed live check stays."""
+    def at(c):
+        return c.get("stamp") or ""
+
+    live_passed = [at(c) for c in checks if c["state"] == "passed" and live and c.get("commit")
+                   and (live.startswith(c["commit"]) or c["commit"].startswith(live)) and at(c)]
+    if not live_passed:
+        return checks
+    newest = max(live_passed)
+    return [c for c in checks
+            if not (c["state"].split(": ")[0] == "red" and at(c) and at(c) < newest)]
+
+
 def build_line(p) -> str:
     """The board's build line: the tasks that are not done, the newest done ones, live / main / not deployed, the
     daemon code behind and a mail that was not sent. What ended long ago is left out first (ended_dropped)."""
@@ -510,6 +526,7 @@ def build_line(p) -> str:
     if data is None:
         return "build: no runner state yet"
     data["tasks"], data["checks"] = ended_dropped(data["tasks"], data["checks"])
+    data["checks"] = superseded_dropped(data["checks"], data.get("live") or "")
     tasks = sorted(data["tasks"], key=lambda t: (t["since"], t["id"]))
     done = [t for t in tasks if t["state"] == "done"]
     shown = [t for t in tasks if t["state"] != "done" or t in done[-DONE_SHOWN:]]

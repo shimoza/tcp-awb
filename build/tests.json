@@ -39269,8 +39269,22 @@
    "name": "console: the service demand heatmap in its own checked status field and the System panel",
    "run": ".venv/bin/pytest tests/test_console_demand.py",
    "status": "passing"
+  },
+  {
+   "id": "BOARD-SUPERSEDED-5610",
+   "phase": "board",
+   "name": "board: a red check a later passed live check superseded leaves the build line and its step",
+   "run": ".venv/bin/pytest tests/test_board_superseded_check.py::test_a_red_check_a_later_passed_live_check_superseded_leaves_the_line_and_its_step",
+   "status": "passing"
+  },
+  {
+   "id": "BOARD-SUPERSEDED-5611",
+   "phase": "board",
+   "name": "board: a red check stays while the passed one is not live or came first",
+   "run": ".venv/bin/pytest tests/test_board_superseded_check.py::test_a_red_check_stays_while_the_passed_one_is_not_live_or_came_first",
+   "status": "passing"
   }
  ],
- "total_tests": 5610,
+ "total_tests": 5612,
  "checked": "2026-11-22"
 }
