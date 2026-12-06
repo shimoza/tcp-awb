@@ -200,3 +200,31 @@ def test_with_a_packet_the_request_check_reads_the_packet_without_verdicts(proje
     record = [c["prompt"] for c in out["calls"] if c["kind"] == "agent" and c["phase"] == "Record"][0]
     assert "awb review seal" in record
     assert json.loads(out["files"][0]["content"])["packet"] == "0123456789abcdef"
+
+
+# --------------------------------------------------------------------------- the unbound count and the send gate
+
+
+def test_the_record_counts_unbound_lenses_and_a_lens_naming_a_packet_is_checked_without_one(folder, tmp_path):
+    d = prepared(folder, tmp_path)
+    lens(d, "platform-tcp", {"kind": "platform", "findings": []})
+    res = review.run_pass(d)
+    assert res.passed and res.record["unbound"] == 1
+    lens(d, "partner", {"kind": "partner", "packet": "0123456789abcdef", "findings": []})
+    res = review.run_pass(d)                                                   # names a packet: strict at once
+    assert not res.passed and any("not judged on the text and request of now" in p for p in res.problems)
+
+
+def test_an_unbound_lens_that_closes_a_blocking_finding_never_reaches_the_send_gate_once_a_packet_exists(
+        folder, tmp_path):
+    d = prepared(folder, tmp_path, tier=3)
+    pid = reviewpacket.build(d)["id"]
+    for stem, kind in (("verify", "verify"), ("request-check", "request")):
+        lens(d, stem, {"kind": kind, "packet": pid, "findings": [], "claims": []})
+    reviewpacket.seal(d)
+    lens(d, "platform-tcp", {"kind": "platform", "findings": [
+        {"id": "p-1", "severity": "blocking", "outcome": "confirmed-fixed"}]})
+    res = review.run_pass(d)
+    assert not res.passed and any("not judged on the text and request of now" in p for p in res.problems)
+    verdict, message = review.send_check(folder, d, True)
+    assert verdict == review.SEND_REFUSE and "no valid review record" in message

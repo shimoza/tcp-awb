@@ -38373,8 +38373,22 @@
    "name": "with a packet the request check reads the packet without verdicts (review packet and channel, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_packet.py::test_with_a_packet_the_request_check_reads_the_packet_without_verdicts",
    "status": "passing"
+  },
+  {
+   "id": "RV-PK-010",
+   "phase": "review",
+   "name": "the record counts unbound lenses and a lens naming a packet is checked without one (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_the_record_counts_unbound_lenses_and_a_lens_naming_a_packet_is_checked_without_one",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-011",
+   "phase": "review",
+   "name": "an unbound lens that closes a blocking finding never reaches the send gate once a packet exists (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_an_unbound_lens_that_closes_a_blocking_finding_never_reaches_the_send_gate_once_a_packet_exists",
+   "status": "passing"
   }
  ],
- "total_tests": 5482,
+ "total_tests": 5484,
  "checked": "2026-11-22"
 }

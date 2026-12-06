@@ -1581,6 +1581,7 @@ def run_pass(deliverable, register_path=None, today: str | None = None, kb_where
         "claims": claims,
         "per_lens": per_lens,
         "run": run_counts(folder / LENSES),
+        "unbound": reviewpacket.unbound(folder),
         "open_points": {"unknown_claims": (claims.get("by_verdict") or {}).get("unknown", 0),
                         "open_findings": sum(r["open_other"] for r in per_lens)},
     }

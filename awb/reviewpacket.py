@@ -19,14 +19,18 @@ refused with a message that asks for a split: nothing is cut, no old packet is l
 
 The channel. The review workflows (workflows/review.js, workflows/request-check.js) stamp the packet id into every
 lens file they write, and their Record step runs `awb review seal DELIVERABLE`, which writes the SHA-256 of each
-lens file of the current packet into `reviews/<name>/channel.log`, once. From the first packet on, `awb review
-pass` counts a lens file only when it is sealed with exactly its bytes and carries the packet of the text and
-request of now:
+lens file of the current packet into `reviews/<name>/channel.log`, once. A lens file that names a packet, and from
+the first packet on every lens file, counts in `awb review pass` only when it is sealed with exactly its bytes and
+carries the packet of the text and request of now:
 
 - a lens judged on another text or request does not count (the packet differs);
 - a lens changed after its seal does not count (its hash differs), so no finding is closed by editing the file;
 - a sealed lens never carries "confirmed-fixed" or "softened": those are the author's word about his own fix. A
   finding is closed by rewriting the text and running the review again, which judges the new text.
+
+Before any packet a lens file without one is the old shape and counts as before; record.json keeps their number as
+`unbound`. Making the channel mandatory for those too would change the setup of about 40 tests that write lens files
+by hand, so it waits for the owner.
 
 The channel runs under the same user as the session, so a session that sets out to forge a seal can (see
 docs/limits.md): the commit gate and the owner's own review stay the backstop. What the channel stops is the easy
@@ -206,6 +210,20 @@ def seal(deliverable) -> tuple[list[str], list[str]]:
     return sealed, refused
 
 
+def _unbound_lenses(folder: Path) -> list[dict]:
+    out = []
+    for f in review._lens_files(Path(folder) / review.LENSES):
+        data = _lens(f) if f.is_file() else None
+        if data is not None and "packet" not in data:
+            out.append(data)
+    return out
+
+
+def unbound(folder: Path) -> int:
+    """How many lens files carry no packet: the record keeps the count."""
+    return len(_unbound_lenses(folder))
+
+
 def problems(path: Path, folder: Path, tier: int) -> list[str]:
     """What `awb review pass` refuses for the input cap and the channel."""
     out: list[str] = []
@@ -218,8 +236,7 @@ def problems(path: Path, folder: Path, tier: int) -> list[str]:
         problem = size_problem(size)
         if problem:
             out.append(problem)
-    if not channel_open(folder):
-        return out
+    strict = channel_open(folder)
     pid = packet_id(path, folder)
     seals = _seals(folder)
     for f in review._lens_files(Path(folder) / review.LENSES):
@@ -227,6 +244,8 @@ def problems(path: Path, folder: Path, tier: int) -> list[str]:
         label = "the lens %s" % f.name
         if data is None:
             continue   # lens_summary already names a malformed file
+        if not strict and "packet" not in data:
+            continue   # an unbound lens before any packet: counted as unbound in the record
         if data.get("packet") != pid:
             out.append("%s was not judged on the text and request of now: run the review on the packet again" % label)
             continue
