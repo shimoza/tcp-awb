@@ -39325,8 +39325,36 @@
    "name": "G3: free in key gives the name then the stamped one",
    "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g3_free_in_key_gives_the_name_then_the_stamped_one",
    "status": "passing"
+  },
+  {
+   "id": "R1206-G5-a-row-without-created-keeps-the-folder-the-bucket-",
+   "phase": "review1206",
+   "name": "G5: a row without created keeps the folder the bucket holds",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g5_a_row_without_created_keeps_the_folder_the_bucket_holds",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G5-a-row-without-created-never-moves-to-the-next-mont",
+   "phase": "review1206",
+   "name": "G5: a row without created never moves to the next month",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g5_a_row_without_created_never_moves_to_the_next_month",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G5-a-row-with-created-takes-its-month",
+   "phase": "review1206",
+   "name": "G5: a row with created takes its month",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g5_a_row_with_created_takes_its_month",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G5-folders-under-two-months-are-refused",
+   "phase": "review1206",
+   "name": "G5: folders under two months are refused",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g5_folders_under_two_months_are_refused",
+   "status": "passing"
   }
  ],
- "total_tests": 5618,
+ "total_tests": 5622,
  "checked": "2026-11-22"
 }

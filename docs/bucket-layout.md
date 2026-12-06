@@ -20,6 +20,11 @@ before the intake: every reader that takes originals (`awb import`, `awb bucket 
 service) reads `in/` only, and every reader of results (`awb clean fetch`, `awb fetch`) never opens it.
 `datasets/` and `reports/` of the owner bucket keep their place.
 
+The month is the one the project started (the created date of its row) and never changes. A row without that date
+keeps the one folder of the project the bucket already holds; only the first write of such a project names the month
+of that day. A take into `in/` never replaces an original of the same name: the later one gets the German time at the
+end, as a document issued again does.
+
 ## File names
 
 - Lowercase words by meaning, joined by hyphens: `migration-plan.md`, `sizing.csv`.

@@ -102,15 +102,25 @@ def allowed_prefix(prefix: str, project: str | None, folder: str | None = None) 
 
 
 def lab_folder(ctx: "Context", project: str) -> str:
-    """`<YYYY-MM>/<code>/` of the lab bucket: the month the project was created, as in the owner bucket (the layout
-    of 2026-12-05); the German month of today for a project whose row gives none."""
-    from awb import when
+    """`<YYYY-MM>/<code>/` of the lab bucket: the month the project started (the created date of its row), as in the
+    owner bucket (the layout of 2026-12-05, the rule of 2026-12-06). A row without that date takes the one folder of
+    the project the lab bucket already holds, under whatever month it lies; only when there is none yet the German
+    month of today names the folder the first write makes, and every later call finds that one. So the folder never
+    moves with the month (review of 2026-12-06, G5). A project with folders under two months is refused."""
+    from awb import bucket, when
 
     row = ctx.active_project(project) if ctx is not None else None
     month = str(getattr(row, "created", "") or "")[:7]
-    if not re.fullmatch(bucket_layout.MONTH, month):
-        month = when.local(_now()).strftime("%Y-%m")
-    return bucket_layout.folder_of(month, project)
+    if re.fullmatch(bucket_layout.MONTH, month):
+        return bucket_layout.folder_of(month, project)
+    if ctx is not None:
+        try:
+            found = bucket.find_folder(ctx.client("lab"), project)
+        except bucket.BucketError as err:
+            raise XchgError(str(err)) from None
+        if found is not None:
+            return found
+    return bucket_layout.folder_of(when.local(_now()).strftime("%Y-%m"), project)
 
 
 def lab_puts(ctx: "Context", c, project: str) -> list[tuple[str, int]]:

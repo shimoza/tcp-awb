@@ -165,3 +165,36 @@ def test_g3_free_in_key_gives_the_name_then_the_stamped_one(now):
     c.objects["2026-11/%s/in/a.html" % CODE] = b"x"
     got = keys_exchange.free_in_key(c, "2026-11/%s/in/" % CODE, "a.pdf")
     assert got == "2026-11/%s/in/a-2026-12-06-1432.pdf" % CODE
+
+
+# --------------------------------------------------------------------------- G5
+
+
+def test_g5_a_row_without_created_keeps_the_folder_the_bucket_holds(home, now):
+    c = FolderBucket("awb-lab-eu-de")
+    c.objects["2026-10/%s/in/a.md" % CODE] = b"x"
+    assert keys_exchange.lab_folder(context(home, c), CODE) == "2026-10/%s/" % CODE
+
+
+def test_g5_a_row_without_created_never_moves_to_the_next_month(home, now):
+    c = FolderBucket("awb-lab-eu-de")
+    ctx = context(home, c)
+    first = keys_exchange.lab_folder(ctx, CODE)
+    assert first == "2026-12/%s/" % CODE
+    c.objects[first + "doc.md"] = b"x"
+    now["t"] = NOW + datetime.timedelta(days=40)
+    assert keys_exchange.lab_folder(ctx, CODE) == first
+
+
+def test_g5_a_row_with_created_takes_its_month(home, now):
+    c = FolderBucket("awb-lab-eu-de")
+    c.objects["2026-10/%s/in/a.md" % CODE] = b"x"
+    assert keys_exchange.lab_folder(context(home, c, "2026-09-30"), CODE) == "2026-09/%s/" % CODE
+
+
+def test_g5_folders_under_two_months_are_refused(home, now):
+    c = FolderBucket("awb-lab-eu-de")
+    c.objects["2026-10/%s/a.md" % CODE] = b"x"
+    c.objects["2026-11/%s/b.md" % CODE] = b"x"
+    with pytest.raises(xchg.XchgError):
+        keys_exchange.lab_folder(context(home, c), CODE)
