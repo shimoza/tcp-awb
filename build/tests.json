@@ -38345,8 +38345,36 @@
    "name": "the command takes cap minutes (recheck cap per run, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_recheck_cap.py::test_the_command_takes_cap_minutes",
    "status": "passing"
+  },
+  {
+   "id": "LIM-006",
+   "phase": "limits",
+   "name": "a write moves the heartbeat of a long turn (claim heartbeat on write and stop, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_session_heartbeat.py::test_a_write_moves_the_heartbeat_of_a_long_turn",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-007",
+   "phase": "limits",
+   "name": "the end of a turn moves the heartbeat (claim heartbeat on write and stop, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_session_heartbeat.py::test_the_end_of_a_turn_moves_the_heartbeat",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-008",
+   "phase": "limits",
+   "name": "a beat never takes the claim of another session (claim heartbeat on write and stop, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_session_heartbeat.py::test_a_beat_never_takes_the_claim_of_another_session",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-009",
+   "phase": "limits",
+   "name": "a one answer run moves nothing (claim heartbeat on write and stop, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_session_heartbeat.py::test_a_one_answer_run_moves_nothing",
+   "status": "passing"
   }
  ],
- "total_tests": 5478,
+ "total_tests": 5482,
  "checked": "2026-11-22"
 }

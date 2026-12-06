@@ -759,7 +759,10 @@ def _is_deliverable(path: Path, root: Path | None) -> bool:
 # --------------------------------------------------------------------------- the hooks
 
 def _beat(data: dict) -> None:
-    """Move the heartbeat of this session's claim on its project; never fails a hook."""
+    """Move the heartbeat of this session's claim on its project; never fails a hook. The prompt, every write and
+    the end of every turn move it: a turn that works alone for longer than sessions.LIVE_MINUTES (a build, a lab run
+    of up to two hours) is still the project's holder, so a second session is told at its start (guard limit audit
+    L-SES-1 of docs/limits.md; until 2026-12-06 only the prompt moved it)."""
     try:
         root = project_root(_session_folder(data))
         sid = data.get("session_id")
@@ -1210,6 +1213,8 @@ def _writing_tells(path: Path, scope: str, mode: str = "doc") -> list[tuple[str,
 def hook_post_write(data: dict, names: bool = True) -> int:
     """The written file: secrets, a bidi override, the size and, with `names` (every uid but the build user), the
     name check of the file and of its folders and the writing check of a deliverable."""
+    if not _one_answer():
+        _beat(data)
     try:
         path = _written_file(data)
     except ValueError:
@@ -1855,7 +1860,10 @@ def _dev_next_step(data: dict) -> int:
 
 
 def hook_stop(data: dict) -> int:
-    if data.get("stop_hook_active") or _one_answer():
+    if _one_answer():
+        return OK
+    _beat(data)
+    if data.get("stop_hook_active"):
         return OK
     root = project_root(_session_folder(data))
     from awb import english, questions
