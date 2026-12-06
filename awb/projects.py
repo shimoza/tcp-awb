@@ -527,7 +527,7 @@ def _claude(code: str, kind: str, customer: str, winlab_offer: bool = False) -> 
         + SCRUB_REPORT_RULE + "\n"
         "- Never open an original or the vault.\n"
         "- Proof goes to evidence/, results to deliverables/, review records to reviews/.\n"
-        "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM>/%s/). Name every "
+        "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM of the project's start>/%s/). Name every "
         "deliverable by meaning in lowercase words joined by hyphens, -de or -ru for German or Russian, from the "
         "start (`mapping-de.md`, not `%s-mapping-de.md`), never with words of the material. " + PUT_KEY_RULE + " " + TIME_RULE + "\n"
         "- RESOURCES.md lists what the project uses, with platform ids and codes.\n"

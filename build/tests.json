@@ -39255,8 +39255,15 @@
    "name": "service demand: a negative and a short-lived fact of a service on request keep their leave rules (2026-12-06)",
    "run": ".venv/bin/pytest tests/test_service_demand.py::test_a_negative_and_a_short_lived_fact_of_a_service_on_request_keep_their_leave_rules",
    "status": "passing"
+  },
+  {
+   "id": "PUT-MONTH-1",
+   "phase": "bucket-layout",
+   "name": "put rule: the month folder is the month the project started; sync tells an older line",
+   "run": ".venv/bin/pytest tests/test_put_month_rule.py",
+   "status": "passing"
   }
  ],
- "total_tests": 5608,
+ "total_tests": 5609,
  "checked": "2026-11-22"
 }
