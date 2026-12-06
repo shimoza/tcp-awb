@@ -198,3 +198,51 @@ def test_g5_folders_under_two_months_are_refused(home, now):
     c.objects["2026-11/%s/b.md" % CODE] = b"x"
     with pytest.raises(xchg.XchgError):
         keys_exchange.lab_folder(context(home, c), CODE)
+
+
+# --------------------------------------------------------------------------- G6
+
+ACL = {"AccessControlPolicy": {"AccessControlList": {"Grant": [{"Permission": "READ"}]}}}
+DELETE = {"Delete": {"Object": [{"Key": "a"}, {"Key": "b"}]}}
+
+
+@pytest.mark.parametrize("body,method,query", [
+    (ACL, "PUT", {"tagging": [""]}),
+    (ACL, "PUT", {}),
+    (ACL, "POST", {"delete": [""]}),
+    (DELETE, "PUT", {"acl": [""]}),
+    (DELETE, "POST", {}),
+    (DELETE, "PUT", {}),
+    ({"Tagging": {"TagSet": {"Tag": [{"Key": "a", "Value": "b"}]}}}, "PUT", {"acl": [""]}),
+])
+def test_g6_an_xml_body_of_another_call_is_refused(body, method, query):
+    with pytest.raises(obs.OBSError):
+        obs.request_body(body, method, query)
+
+
+@pytest.mark.parametrize("body,method,query", [
+    (ACL, "PUT", {"acl": [""]}),
+    (DELETE, "POST", {"delete": [""]}),
+    (DELETE, "POST", [("delete", "")]),
+    ({"Tagging": {"TagSet": {}}}, "PUT", {"tagging": [""]}),
+    ({"LifecycleConfiguration": {"Rule": []}}, "PUT", {"lifecycle": [""]}),
+    ({"CreateBucketConfiguration": {"Location": "eu-de"}}, "PUT", {}),
+])
+def test_g6_an_xml_body_of_its_own_call_is_built(body, method, query):
+    data, kind = obs.request_body(body, method, query)
+    assert kind == "application/xml" and data.startswith(b"<" + next(iter(body)).encode())
+
+
+def test_g6_a_policy_stays_json_for_its_call():
+    data, kind = obs.request_body({"Statement": [{"Effect": "Deny"}]}, "PUT", {"policy": [""]})
+    assert kind == "application/json"
+
+
+def test_g6_a_cloud_call_never_sends_an_acl_body_on_another_call():
+    c = cloud.Client(obs.Keys("AKFAKE", "sk-fake"), endpoint="http://127.0.0.1:9", timeout=1)
+    with pytest.raises(cloud.CloudError) as err:
+        c.request("PUT", "obs", "/%s-data" % CODE, query={"tagging": [""]}, body=ACL)
+    assert "AccessControlPolicy" in str(err.value)
+    with pytest.raises(cloud.CloudError) as err:
+        c.request("PUT", "obs", "/%s-data" % CODE, body=DELETE)
+    assert "Delete" in str(err.value)

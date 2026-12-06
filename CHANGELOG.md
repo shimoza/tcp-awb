@@ -162,6 +162,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb fetch` takes every put whose INDEX.md row says fetched "no", whatever its local record says (`awb/tcp/fetch.py`, the op `obs` PUTS now says whether a key has a row; review 2026-12-06, G2). A put deleted and put again under the same key was never fetched, so the owner worked with the old file. A put whose fetched mark failed is now fetched once more on the next run (one extra download) instead of never again. An old put without a row is still fetched once.
 - A take into `in/` looks first and never replaces an original of the same name (`awb/tcp/keys_exchange.py` `free_in_key`, the lab take and the owner take; review 2026-12-06, G3): the later one gets the German stamp, as a put issued again does; the session keeps its own file name.
 - The month folder of a project whose row gives no created date stays where it is (`awb/tcp/keys_exchange.py` `lab_folder`; review 2026-12-06, G5): the one folder of the project the lab bucket already holds, the month of the first write only when there is none, a project with folders under two months refused. Before, such a project got a new folder each month.
+- An XML body of an OBS call is built only for the root of that call (`awb/obs.py` `CALL_ROOTS`, `request_body(body, method, query)`, passed by `cloud.Client.request`; review 2026-12-06, G6): an ACL only for PUT ?acl, a multi delete only for POST ?delete, any other mix is refused before it is sent.
 
 ## Week 48, 2026-11-23 to 2026-11-29
 ### Added

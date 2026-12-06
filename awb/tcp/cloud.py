@@ -166,7 +166,9 @@ class Client:
             # Content-MD5 (without it OBS answers 400 InvalidRequest to a tagging PUT, tcp-ozho 2026-12-05); a
             # policy stays JSON as before
             try:
-                data, kind = obs.request_body(body)
+                # the root of an XML body must belong to this call (G6): an ACL only for PUT ?acl, a multi delete
+                # only for POST ?delete
+                data, kind = obs.request_body(body, method, query or {})
             except obs.OBSError as err:
                 raise CloudError(str(err)) from None
             hdrs = {"Content-Type": kind}
