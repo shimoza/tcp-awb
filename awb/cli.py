@@ -1039,6 +1039,7 @@ DELEGATED = {
     "hook": ("hooks", "entry points for the client hooks of working sessions"),
     "images": ("images", "pictures of the intake, held on the vault side: list, release"),
     "seal": ("seal", "checks of the seal between the vault and working sessions"),
+    "watch": ("channels", "awb watch channels [--json|--test]: is every channel that tells the owner something alive (mail, its delivery, the CTS alert, the host watch, the console status, the timer jobs)"),
     "host": ("hostwatch", "sudo awb host watch [--write]: the files of the seal against the live release, the awb units whose last run failed and what one side wrote and the other cannot read"),
     "egress": ("egress", "the egress filter of the work user and the Ask uid: status; sudo awb egress load|enforce|count|--ask-mode; awb egress allow|revoke (the owner: one host for a limited time)"),
     "bucket": ("bucket", "the owner's bucket: sync, folder, pull, put, move"),

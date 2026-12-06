@@ -77,8 +77,9 @@ The ids of the images come from `awb cloud call GET ims /v2/images --tenant bytg
 
 While phase 1 runs, the console of the helper is the only window: a refusal prints its last 20 lines. If the boot
 trim is not enough, the helper stays in `LOG - START OTC BOOTCMD` (KB-5N5K, 34 minutes without internet) and phase 1
-runs out: the console lines show it. Then the owner decides D2 for this run (`--egress-owner-word "..."
---egress-minutes 20`).
+runs out: the console lines show it. Then the owner decides D2 for this run (`--egress-owner-word "..."`, a window of
+10 minutes by default; a longer `--egress-minutes` needs a shorter `--phase1-minutes` or `--phase2-minutes`, since all
+waits together fit 105 minutes).
 
 ## 2. The whole run
 

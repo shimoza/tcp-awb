@@ -1,7 +1,8 @@
 """The recheck run of the fact-check service: expired entries checked again by their check block (design F4 of
 2026-10-14, section 3).
 
-    awb kb recheck-run [--tier read|write] [--id KB-XXXX]... [--project CODE] [--tenant ALIAS] [--dry-run]
+    awb kb recheck-run [--tier read|write] [--id KB-XXXX]... [--project CODE] [--tenant ALIAS] [--cap-minutes N]
+                       [--dry-run]
     awb kb recheck-run --try --id KB-XXXX... [--block FILE] [--out DIR] [--project CODE] [--tenant ALIAS]
 
 Without --tenant a run takes the tenant from `recheck_tenant` of the host file (awb/config.py: AWB_CONF or the root
@@ -27,7 +28,11 @@ The steps, each a line of the run's RESULT.md:
 3. Check, one entry at a time. A read tier sends its calls (`GET service path`, `;`-separated) through the key
    service with the read key; its lines confirms, refutes and control are tests the run reads (below). A write tier
    runs its recipe as a lab run (the class Run of awb/tcp/lab.py) in the project, with the rows in RESOURCES.md, the
-   tags and the teardown the lab does, its lifetime cut to 30 minutes (`lab.capped`). Its verdict follows the
+   tags and the teardown the lab does, within the lifetime of the recipe's own guard (at most lab.MAX_LIFETIME, 120
+   minutes). `--cap-minutes N` cuts every recipe of the run to N minutes (`lab.capped`, 1 to lab.MAX_LIFETIME); a
+   recipe whose teardown does not fit in N is undecided with that line. Until 2026-12-06 every recipe was cut to 30
+   minutes and the recipes that need longer (a server that boots and writes, an RDS, a disk reader) could never be
+   rechecked (docs/limits.md, L-LAB-3). Its verdict follows the
    recipe's checks: every check passed is confirmed, a failed check whose id is `control` is undecided, another
    failed check is refuted, a run that stopped is undecided.
 4. Delete: the recipe's own teardown, proven gone with a read. A resource left live sets the run to exit 4 and every
@@ -617,10 +622,11 @@ class Recheck:
 
     def __init__(self, tier: str, project: str, tenant: str, folder: Path, handles, *, send=None,
                  clock=time.monotonic, sleep=time.sleep, now: datetime.datetime | None = None, where=None,
-                 out=print, err=None):
+                 out=print, err=None, cap_minutes: int | None = None):
         from awb.tcp import lab
 
         self.tier = tier
+        self.cap_minutes = cap_minutes
         self.project = project
         self.tenant = tenant
         self.folder = Path(folder)
@@ -695,7 +701,9 @@ class Recheck:
         path = self.dir / ("%s.md" % e.id)
         try:
             name, given = recipe_call(e.block["calls"])
-            r = lab.capped(lab.load(lab.find(name)))
+            r = lab.load(lab.find(name))
+            if self.cap_minutes is not None:
+                r = lab.capped(r, self.cap_minutes)
             params = lab.params_of(r, given)
             job = lab.Run(r, params, self.project, self.tenant, self.folder, self.handles, send=self.send,
                           clock=self.clock, sleep=self.sleep, out=lambda line: None, err=lambda line: None)
@@ -963,7 +971,8 @@ def dispute_main(argv: list[str] | None = None) -> int:
 
 
 def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: bool = False, send=None,
-        clock=time.monotonic, sleep=time.sleep, now=None, where=None, out=print, err=None) -> int:
+        clock=time.monotonic, sleep=time.sleep, now=None, where=None, out=print, err=None,
+        cap_minutes: int | None = None) -> int:
     from awb import config
     from awb.tcp import lab, sweep
 
@@ -972,6 +981,9 @@ def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: boo
     try:
         if tier not in TIERS:
             raise RecheckError("the tier is read or write; a decision tier stays the owner's")
+        if cap_minutes is not None and (isinstance(cap_minutes, bool) or not isinstance(cap_minutes, int)
+                                        or not 1 <= cap_minutes <= lab.MAX_LIFETIME):
+            raise RecheckError("--cap-minutes takes 1 to %d minutes" % lab.MAX_LIFETIME)
         for i in ids:
             if not re.fullmatch(codes.KB, i):
                 raise RecheckError("an id reads like KB-Q7M4")
@@ -995,7 +1007,7 @@ def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: boo
         err("awb kb recheck-run: %s" % e)
         return EXIT_STOPPED
     job = Recheck(tier, project, tenant, folder, handles, send=send, clock=clock, sleep=sleep, now=now, where=where,
-                  out=out, err=err)
+                  out=out, err=err, cap_minutes=cap_minutes)
     return job.execute(p)
 
 
@@ -1090,6 +1102,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--id", action="append", default=[], dest="ids", metavar="KB-XXXX")
     ap.add_argument("--project", default=None)
     ap.add_argument("--tenant")
+    ap.add_argument("--cap-minutes", type=int, default=None, metavar="N",
+                    help="cut every recipe of a write run to N minutes (1 to 120); default: each recipe's own guard")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--try", action="store_true", dest="trial",
                     help="run the read tier of the --id entries now, due or not, and write nothing back")
@@ -1120,7 +1134,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out is not None or args.block is not None:
         print("awb kb recheck-run: --out and --block go with --try", file=sys.stderr)
         return EXIT_STOPPED
-    return run(args.tier, args.ids, args.project, args.tenant, dry_run=args.dry_run)
+    return run(args.tier, args.ids, args.project, args.tenant, dry_run=args.dry_run, cap_minutes=args.cap_minutes)
 
 
 if __name__ == "__main__":

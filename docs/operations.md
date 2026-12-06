@@ -96,6 +96,16 @@ waits up to 60 minutes for the task instead. The build runner restarts through `
 live. An idle runner exits by itself once the live release is newer than its own. `awb deploy status` names the
 runner's release and fails when an idle runner still runs an older one; `seal/verify.sh` checks the same.
 
+## Alert channels
+
+A quiet week can mean nothing happened or that the alerts died. `awb watch channels` (and the tile Alert channels of
+the owner console) proves each channel where it can: every owner mail goes through the key service's notify to the
+SMN topic `notify_topic`, and the key service records each send in `~/.local/state/awb-channels/state.json` (times,
+counts and fixed words). Once a day the owner's 08:00 mail timer reads the subscriptions of the topic (a sent mail
+only proves the topic took it; no confirmed subscription means it goes nowhere) and the CTS alert of the bucket
+tenant, and sends a test mail when no mail at all went out for a week. The host watch, the console status and the
+timer jobs are judged by their own rhythm. What each limit of the Workbench does and why is in `docs/limits.md`.
+
 ## The sealed setup and its operation
 
 The seal uses two users on one host. You (the owner, with `sudo`) keep the register, the keys and the intake. The

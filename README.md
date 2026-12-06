@@ -203,7 +203,8 @@ time. `tools/bucket_relayout.py` moves the old keys; [docs/bucket-layout.md](doc
 - [docs/dataset.md](docs/dataset.md): the knowledge as the dataset TCP Facts, its signing and its MCP server
 - [docs/install.md](docs/install.md): install, the test suite, the laptop edition and the plugin
 - [docs/owner-guide.md](docs/owner-guide.md): the daily work of the owner, requests, frictions and the hand-over
-- [docs/operations.md](docs/operations.md): the recovery pack, the deploy and the sealed setup
+- [docs/operations.md](docs/operations.md): the recovery pack, the deploy, the sealed setup and the alert channels
+- [docs/limits.md](docs/limits.md): every guard limit (time, size, count, rate), why it exists and whether it is still right
 - [docs/build-queue.md](docs/build-queue.md): how the Workbench builds itself
 - [docs/context-profile.md](docs/context-profile.md): what a session loads at its start, the cuts and the open proposals
 - [INSTALL.md](INSTALL.md): the sealed host, step by step

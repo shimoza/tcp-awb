@@ -8948,6 +8948,8 @@ components:
           "$ref": "#/components/schemas/OwnerBudget"
         facts:
           "$ref": "#/components/schemas/OwnerFacts"
+        channels:
+          "$ref": "#/components/schemas/OwnerChannels"
       required:
         - vault
         - keys
@@ -9659,6 +9661,47 @@ components:
         - drift
         - access
         - unchecked
+    OwnerChannels:
+      type: object
+      description: "The liveness of the owner's alert channels (awb watch channels, awb/channels.py) as the owner's timer read it; no rows for a status file without it."
+      properties:
+        rows:
+          type: array
+          description: Every channel that tells the owner something, at most 40.
+          items:
+            type: object
+            properties:
+              channel:
+                type: string
+                description: mail (the key service's notify to the SMN topic), delivery (confirmed subscriptions of the topic), cts-alert (the CTS alert of a new access key), host-watch, owner-status or timer NAME (an awb timer job).
+              state:
+                type: string
+                description: ok, silent (no proof for longer than its rhythm), failing, unknown or off.
+                enum:
+                  - ok
+                  - silent
+                  - failing
+                  - unknown
+                  - "off"
+              last:
+                type:
+                  - string
+                  - "null"
+                description: "The time of the last proof: the last sent mail, check or run."
+              why:
+                type: string
+                description: Why, in fixed words and numbers.
+            required:
+              - channel
+              - state
+              - last
+              - why
+        bad:
+          type: integer
+          description: The rows that are silent or failing.
+      required:
+        - rows
+        - bad
     OwnerGrants:
       type: object
       description: "The grants the owner gave (console gap 6); read only, a revoke stays a command."

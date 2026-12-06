@@ -1241,6 +1241,7 @@ def _schemas() -> dict:
             "docs_reports": ref("OwnerDocsReports"),
             "budget": ref("OwnerBudget"),
             "facts": ref("OwnerFacts"),
+            "channels": ref("OwnerChannels"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
         "OwnerFacts": obj({
             "readable": boolean("false when the owner's timer could not read the knowledge base or the check history; "
@@ -1396,6 +1397,19 @@ def _schemas() -> dict:
                        "minutes) as the owner's timer read it into the status file; off for a status file without it. "
                        "While the owner's timer itself fails the page shows the stale status as a red tile and "
                        "awb board show still reads the check's own file."),
+        "OwnerChannels": obj({
+            "rows": array(obj({
+                "channel": string("mail (the key service's notify to the SMN topic), delivery (confirmed subscriptions "
+                                  "of the topic), cts-alert (the CTS alert of a new access key), host-watch, "
+                                  "owner-status or timer NAME (an awb timer job)."),
+                "state": string("ok, silent (no proof for longer than its rhythm), failing, unknown or off.",
+                                enum=["ok", "silent", "failing", "unknown", "off"]),
+                "last": string("The time of the last proof: the last sent mail, check or run.", nullable=True),
+                "why": string("Why, in fixed words and numbers."),
+            }), "Every channel that tells the owner something, at most 40."),
+            "bad": integer("The rows that are silent or failing."),
+        }, description="The liveness of the owner's alert channels (awb watch channels, awb/channels.py) as the "
+                       "owner's timer read it; no rows for a status file without it."),
         "OwnerGrants": obj({
             "readable": boolean("false when a grants file is there and cannot be read: the lists may be "
                                 "incomplete and are never to be taken for no grant."),
