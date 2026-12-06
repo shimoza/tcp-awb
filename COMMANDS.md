@@ -2957,6 +2957,13 @@ add a hand-written friction line (class note); the text passes the name and secr
 the count of each class per ISO week and the change against the week before
 - `--since DATE`: the first day, YYYY-MM-DD (default: 4 weeks back)
 
+### `awb context profile [--kind KIND] [--project CODE] [--json]`
+
+the bytes and estimated tokens each source adds to the start of a session
+- `--kind KIND`: one kind; all three without it
+- `--project CODE`: with --kind project: measure this project's own CLAUDE.md and memory (the work user)
+- `--json`: one JSON object per kind
+
 ### `awb handover write`
 
 write build/HANDOVER.md from open work, git history and default owner status
