@@ -1329,7 +1329,7 @@ def _knowledge(p: config.Paths, today: datetime.date):
             if not (kb.root(p) / kb.ENTRIES).exists():
                 return [], {}, {}
             raise DatasetError("the knowledge input is missing") from None
-        records, left = kb.export(Path(temp), today=today, include_expired=True)
+        records, left = kb.export(Path(temp), today=today, include_expired=True, code_free_sources=True)
         entries = kb.load(Path(temp))
         # the ids of the facts the export left out because they name the BSI, for the line of the build (the
         # owner's word of 2026-12-05); the same function over the same bytes. They ride on the counts, so the three

@@ -38499,8 +38499,22 @@
    "name": "f2 the facts no source can bring back are counted for the facts section (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f2_the_facts_no_source_can_bring_back_are_counted_for_the_facts_section",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-028",
+   "phase": "review-1206",
+   "name": "h2 the source of the copy says where and when and carries no code (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_dataset.py::test_h2_the_source_of_the_copy_says_where_and_when_and_carries_no_code",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-029",
+   "phase": "review-1206",
+   "name": "h2 a harvested fact leaves in the dataset and the knowledge base keeps its code (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_dataset.py::test_h2_a_harvested_fact_leaves_in_the_dataset_and_the_knowledge_base_keeps_its_code",
+   "status": "passing"
   }
  ],
- "total_tests": 5500,
+ "total_tests": 5502,
  "checked": "2026-11-22"
 }
