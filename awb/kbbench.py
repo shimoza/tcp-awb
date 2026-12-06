@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from awb import budget_core as core
-from awb import benchruns, config
+from awb import benchruns, codes, config
 from awb.benchruns import folder, last_run, runs
 
 SET_FILE = Path(__file__).resolve().parent.parent / "eval" / "kb-bench" / "questions.jsonl"
@@ -242,7 +242,7 @@ def candidates(where=None, tag: str | None = None, top: int = 30) -> tuple[list[
 
 _ANSWER_RE = re.compile(r"(?im)^[ \t>*_#-]*ANSWER[ \t*_]*:[ \t*_]*(.*)$")
 _FACT_RE = re.compile(r"(?im)^[ \t>*_#-]*FACT[ \t*_]*:[ \t*_]*(.*)$")
-_KB_RE = re.compile(r"\bKB-[A-Z0-9]{4}\b")
+_KB_RE = re.compile(r"\b%s\b" % codes.KB_WIDE)
 _DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\.\d{1,2}\.\d{4}\b")
 _NUMBER_RE = re.compile(r"(?<![\w.])-?\d{1,3}(?:[,_]\d{3})+(?:\.\d+)?(?![\w])|(?<![\w.])-?\d+(?:\.\d+)?(?![\w])")
 _YESNO_RE = re.compile(r"(?i)\b(yes|no)\b")
