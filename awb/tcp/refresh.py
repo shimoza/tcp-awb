@@ -21,11 +21,12 @@ Parts, in this order:
   <shared>/recheck/requested.tsv (an announced note from its own date), which the weekly read tier takes as due. The first run, without a day to compare with, reads the
   notes dated in the last 30 days. The day of a run that updated goes to <shared>/refresh/release-notes.json.
 - prices: a snapshot of every region, unless there is one of today, and every value changed since the one before.
-- knowledge: the expired entries of the knowledge base, each with the way it can be checked again, which follows
+- knowledge: the expired entries of the knowledge base and the ones with an open request or an unsettled last check
+  (a fact without a time expiry reaches the list only so), each with the way it can be checked again, which follows
   from its grade and scope, with the tier of its check block ("no block" without one) and the block itself. An entry
   whose block a recheck run takes (tier read or write, needs none) names `awb kb recheck-run` and is that run's
   work; every other expired entry, first of all one without a block, counts as overdue. They go to worklist.jsonl;
-  the expiry classes decide what is re-checked, nothing is re-read that has not expired. Every question file in
+  the expiry classes and the reasons decide what is re-checked, nothing else is re-read. Every question file in
   <kb>/bench/ is run (awb kb bench), so each report carries the retrieval numbers.
 - wipe: the red-team pack of wipe mode (calibration/redteam/wipe/) through the installed intake, rules and lists,
   the same intake.run as awb import, on the pack's invented texts only and in throw-away Workbenches. The pack's
@@ -685,21 +686,52 @@ def method_for(e: kb.Entry) -> str:
     return "find a source: mirror, service description or a read-only call; without one it stays a lead"
 
 
-def worklist(entries: list[kb.Entry], today: datetime.date) -> list[dict]:
+WORK_REASONS = ("request", "unsettled")
+"""The kinds of queue reason (awb/factqueue.py queue_reasons) that put an entry on the worklist before it expires."""
+
+
+def worklist(entries: list[kb.Entry], today: datetime.date, reasons: dict | None = None) -> list[dict]:
+    """The entries to check again: every active one that expired, and every active one that has an open request (a
+    dispute of a project, a release note, a changed docs page or section of the service description) or an unsettled
+    last check, whatever its expiry (`reasons`: id -> factqueue.queue_reasons; such a row carries "reason"). Since
+    2026-12-05 a live fact has no time expiry, so without this a requested fact that has no check block was on no
+    list: the recheck run takes only entries with a block and this list took only expired ones (review of
+    2026-12-06, F1)."""
     out = []
     for e in entries:
-        if e.is_retired or e.expires >= today.isoformat():
+        if e.is_retired:
             continue
-        out.append({"id": e.id, "scope": e.scope, "grade": e.grade, "class": e.cls, "tags": list(e.tags),
-                    "checked": e.checked, "expires": e.expires, "source": e.source, "tried": list(e.tried),
-                    "statement": e.statement, "method": method_for(e), "tier": tier_of(e), "block": e.block})
+        why = [line for kind, line in (reasons or {}).get(e.id, ()) if kind in WORK_REASONS]
+        if not e.is_expired(today) and not why:
+            continue
+        row = {"id": e.id, "scope": e.scope, "grade": e.grade, "class": e.cls, "tags": list(e.tags),
+               "checked": e.checked, "expires": e.expires, "source": e.source, "tried": list(e.tried),
+               "statement": e.statement, "method": method_for(e), "tier": tier_of(e), "block": e.block}
+        if why:
+            row["reason"] = why[0]
+        out.append(row)
     return sorted(out, key=lambda w: (w["checked"], w["id"]))
+
+
+def work_reasons(entries: list[kb.Entry], p: config.Paths, today: datetime.date) -> dict:
+    """id -> the queue reasons of each active entry (awb/factqueue.py), read from the request, refute and history
+    files of the shared folder; {} when they cannot be read."""
+    from awb import factqueue, factstats
+
+    try:
+        rows = factqueue.requests(p.shared.joinpath(*factqueue.REQUESTED_TSV))
+        refutes = factqueue.refuted(p.shared.joinpath(*factqueue.REFUTED_TSV))
+        history = factstats.by_id(factstats.load(factstats.history_path(p)))
+        return {e.id: factqueue.queue_reasons(e, today, rows, history.get(e.id, []), refutes)
+                for e in entries if not e.is_retired}
+    except Exception:                                   # noqa: BLE001 - the list of expired entries still goes out
+        return {}
 
 
 def part_knowledge(p: config.Paths, out_dir: Path, *, today: datetime.date) -> Part:
     part = Part("knowledge")
     entries = kb.load(p)
-    work = worklist(entries, today)
+    work = worklist(entries, today, work_reasons(entries, p, today))
     active = [e for e in entries if not e.is_retired]
     _public_json(work)
     _write(out_dir / "worklist.jsonl", "".join(json.dumps(w, ensure_ascii=False) + "\n" for w in work))
@@ -710,8 +742,12 @@ def part_knowledge(p: config.Paths, out_dir: Path, *, today: datetime.date) -> P
         by_tier[w["tier"]] = by_tier.get(w["tier"], 0) + 1
     taken = sum(1 for w in work if w["tier"] in ("read", "write") and w["block"].get("needs", "none") == "none")
     part.overdue = len(work) - taken
-    part.lines.append("%d of %d active entries expired; worklist: %s" % (len(work), len(active),
+    reasoned = sum(1 for w in work if w.get("reason") and w["expires"] >= today.isoformat())
+    part.lines.append("%d of %d active entries expired; worklist: %s" % (len(work) - reasoned, len(active),
                                                                        out_dir / "worklist.jsonl"))
+    if reasoned:
+        part.lines.append("%d more on the worklist with a request or an unsettled check and no expiry due (the row "
+                          "carries its reason)" % reasoned)
     part.lines.append("by check block: %s; %d without a block, %d overdue, %d for awb kb recheck-run"
                       % (", ".join("%s %d" % kv for kv in sorted(by_tier.items())) or "none expired",
                          by_tier.get("no block", 0), part.overdue, taken))

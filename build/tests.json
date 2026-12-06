@@ -38401,8 +38401,22 @@
    "name": "b1 a reading that resets beyond a weekly window is no closed window (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_budget.py::test_b1_a_reading_that_resets_beyond_a_weekly_window_is_no_closed_window",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-014",
+   "phase": "review-1206",
+   "name": "f1 a fact without a timer and without a block reaches the worklist by its reason (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f1_a_fact_without_a_timer_and_without_a_block_reaches_the_worklist_by_its_reason",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-015",
+   "phase": "review-1206",
+   "name": "f1 an expired entry is listed as before and a timer or never live reason adds nothing (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f1_an_expired_entry_is_listed_as_before_and_a_timer_or_never_live_reason_adds_nothing",
+   "status": "passing"
   }
  ],
- "total_tests": 5486,
+ "total_tests": 5488,
  "checked": "2026-11-22"
 }
