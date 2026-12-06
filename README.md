@@ -177,6 +177,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 | `awb ledger request --done "..." --start-words "..."` | "Запиши в отчет" in a project session: the side task just finished becomes its own request item with start and end in German time, never counted as that project's work (`awb report --period` lists it in the block Requests, the weekly career feed takes it, the console shows it under Requests) | [architect guide](docs/architect-guide.md) |
 | `awb docs report find`, `draft KB-XXXX --spec FILE`, `list`, `set`, `rework`, `rewrite`, `history` | a proven error of the official TCP documentation as the draft of an issue: only from a fact proven live whose quote still stands on the page, screened for names, codes, tenants and ids; every draft states its category, document type and section and takes the issue form that fits. The owner reviews them on the page Documentation reports of the owner console: he edits in place, changes the category, sends a draft back with a comment for the model, approves or drops it; every version and every action is kept with a diff between versions. A post needs his Publish and a second confirmation |
 | `awb career feed` | the weekly evidence file for a CV: one record per piece of work, each number with the command that counts it, codes and names never in it | [commands](COMMANDS.md) |
+| `awb context profile [--kind project\|side\|runner]` | what a session loads at its start, by source, in bytes and estimated tokens | [context profile](docs/context-profile.md) |
 | `awb gate --selftest` | the commit gate checks itself | [customer data](docs/dmz.md) |
 
 ## The buckets
@@ -204,6 +205,7 @@ time. `tools/bucket_relayout.py` moves the old keys; [docs/bucket-layout.md](doc
 - [docs/owner-guide.md](docs/owner-guide.md): the daily work of the owner, requests, frictions and the hand-over
 - [docs/operations.md](docs/operations.md): the recovery pack, the deploy and the sealed setup
 - [docs/build-queue.md](docs/build-queue.md): how the Workbench builds itself
+- [docs/context-profile.md](docs/context-profile.md): what a session loads at its start, the cuts and the open proposals
 - [INSTALL.md](INSTALL.md): the sealed host, step by step
 - [COMMANDS.md](COMMANDS.md): every command and option, generated from the code
 - [INTERFACES.md](INTERFACES.md): the interface of every module

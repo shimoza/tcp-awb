@@ -1088,6 +1088,7 @@ DELEGATED = {
     "owner": ("tcp.owner", "what waits on the owner in one list: awb owner status [--mail|--json|--write]"),
     "queue": ("workqueue", "open work on the owner side: add, next, done, list and one-time migrate"),
     "ux": ("ux", "counted frictions of the sessions: note TEXT, report [--since DATE]"),
+    "context": ("ctxprofile", "what a session loads at its start, by source: profile [--kind project|side|runner] [--json]"),
     "handover": ("handover", "write a source-only owner hand-over before compaction"),
     "ui": ("tcp.ui", "the UI queue: submit a task, list the runs, a result note when a run ends (owner side)"),
     "lessons": ("lessons", "lesson cards from the project's own transcripts: distill CODE (the work user, in the project; awb close runs it too)"),

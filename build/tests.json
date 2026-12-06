@@ -38380,8 +38380,64 @@
    "name": "career feed records with their fields and stable ids, a status change found by the Status line claim (two feed tests replaced) (career project's answer of 2026-12-05)",
    "run": ".venv/bin/pytest tests/test_career_feed.py",
    "status": "passing"
+  },
+  {
+   "id": "CP-001",
+   "phase": "context-profile",
+   "name": "context profile: the project kind counts the work rules, the template, the skill and two hook answers; the @ import is conditional (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_the_project_kind_counts_the_work_rules_the_template_the_skill_and_two_hook_answers",
+   "status": "passing"
+  },
+  {
+   "id": "CP-002",
+   "phase": "context-profile",
+   "name": "context profile: the runner kind is the home CLAUDE.md and the prompt header (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_the_runner_kind_is_the_home_claude_md_and_the_prompt_header",
+   "status": "passing"
+  },
+  {
+   "id": "CP-003",
+   "phase": "context-profile",
+   "name": "context profile: a skill listing counts one line per skill from the front matter, folded lines joined (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_a_skill_listing_counts_one_line_per_skill_from_the_front_matter",
+   "status": "passing"
+  },
+  {
+   "id": "CP-004",
+   "phase": "context-profile",
+   "name": "context profile: the side kind reads the owner files, the first 200 memory lines, enabled and account plugins (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_the_side_kind_reads_the_owner_files_the_memory_index_and_the_plugins",
+   "status": "passing"
+  },
+  {
+   "id": "CP-005",
+   "phase": "context-profile",
+   "name": "context profile: the table gives shares of the total and keeps conditional rows out of it (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_the_table_gives_shares_of_the_total_and_keeps_conditional_rows_out_of_it",
+   "status": "passing"
+  },
+  {
+   "id": "CP-006",
+   "phase": "context-profile",
+   "name": "context profile: prints sizes and never content (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_the_profile_prints_sizes_and_never_content",
+   "status": "passing"
+  },
+  {
+   "id": "CP-007",
+   "phase": "context-profile",
+   "name": "context profile: json per kind, a bad project code or kind refused (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_the_command_gives_json_per_kind_and_refuses_a_bad_project_code",
+   "status": "passing"
+  },
+  {
+   "id": "CP-008",
+   "phase": "context-profile",
+   "name": "context profile: every kind has rows and a positive total (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_context_profile.py::test_every_kind_has_rows_and_a_positive_total",
+   "status": "passing"
   }
  ],
- "total_tests": 5483,
+ "total_tests": 5491,
  "checked": "2026-11-22"
 }
