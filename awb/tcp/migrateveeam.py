@@ -381,7 +381,7 @@ class RunOptions:
     every: float = 15.0
     boot_trim: bool = True
     egress_word: str | None = None
-    egress_minutes: int = 20
+    egress_minutes: int = 10           # 15 + 50 + 30 + 10 fit the 105 minutes of budget_refusal (L-LAB-7)
     helper_disk_type: str = "SAS"
     target_disk_type: str = "SAS"
     run_label: str | None = None     # the folder of this run under reports/<vm>/ when the script has ${run}
@@ -968,7 +968,8 @@ def main(argv: list[str]) -> int:
     rn.add_argument("--egress-owner-word", default=None, metavar="TEXT",
                     help="the owner's words that open TCP 80, 443 and UDP 123 to 0.0.0.0/0 for the helper's boot "
                          "commands in this run only (a package the image lacks); quote him exactly")
-    rn.add_argument("--egress-minutes", type=int, default=20, help="the egress window, 1 to 60 minutes")
+    rn.add_argument("--egress-minutes", type=int, default=10,
+                    help="the egress window, 1 to 60 minutes (default 10: with the other defaults it fits the run)")
     rn.add_argument("--helper-disk-gb", type=int, default=300,
                     help="the data volume of the helper: the backup files and the restored disks must fit (10 to "
                          "32768)")

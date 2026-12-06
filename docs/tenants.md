@@ -664,7 +664,7 @@ kept.
 The egress of the helper (D2): the helper reaches the platform services only. The run sends a cloud-config before
 the helper script that switches off the boot steps of the image that wait on the internet (`--no-boot-trim` leaves
 it out). When the owner decides that a run needs the internet (a package the helper image lacks), the run takes his
-words: `--egress-owner-word "..." --egress-minutes 20` opens TCP 80, 443 and UDP 123 to 0.0.0.0/0 on
+words: `--egress-owner-word "..." [--egress-minutes N]` (default 10, so the waits of the defaults fit 105 minutes) opens TCP 80, 443 and UDP 123 to 0.0.0.0/0 on
 `migr-helper-sg` for that run, waits for `reports/<vm>/boot.json` and deletes the rules before phase 1. The key
 service refuses such a rule on `migr-helper-sg` without his words (`owner_word` of `labclient.call`), keeps the words
 in the run record and the call log, and deletes the rule itself when the window (1 to 60 minutes) is over; the run

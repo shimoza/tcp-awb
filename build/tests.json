@@ -38534,8 +38534,36 @@
    "name": "the owner page draws the tile and a note per bad channel (alert channel liveness, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_channels.py::test_the_owner_page_draws_the_tile_and_a_note_per_bad_channel",
    "status": "passing"
+  },
+  {
+   "id": "LIM-010",
+   "phase": "limits",
+   "name": "a handed over key service outwaits a cloud call and a run end (guard limits that contradicted their neighbours, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_limit_fixes_1206.py::test_a_handed_over_key_service_outwaits_a_cloud_call_and_a_run_end",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-011",
+   "phase": "limits",
+   "name": "the default waits with an egress window and a target fit the budget (guard limits that contradicted their neighbours, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_limit_fixes_1206.py::test_the_default_waits_with_an_egress_window_and_a_target_fit_the_budget",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-012",
+   "phase": "limits",
+   "name": "the command default of the egress window is the option default (guard limits that contradicted their neighbours, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_limit_fixes_1206.py::test_the_command_default_of_the_egress_window_is_the_option_default",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-013",
+   "phase": "limits",
+   "name": "a longer window still needs shorter phases (guard limits that contradicted their neighbours, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_limit_fixes_1206.py::test_a_longer_window_still_needs_shorter_phases",
+   "status": "passing"
   }
  ],
- "total_tests": 5505,
+ "total_tests": 5509,
  "checked": "2026-11-22"
 }

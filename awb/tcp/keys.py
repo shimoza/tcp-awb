@@ -247,8 +247,11 @@ _USER_DATA_PAIR_RE = re.compile(r'(?i)("[A-Za-z0-9_.:-]*user[_-]?data"\s*:\s*)("
 RANDOM_PASSWORD = "{{random:password}}"
 _RANDOM_SPECIAL = "!@%^-_=+"
 """The special characters a drawn password takes: those both the ECS and the RDS password rules allow."""
-LEAVE_WAIT = 70.0
-"""Seconds a handed-over service waits for its calls in flight (a cloud call takes at most 60) before it exits."""
+LEAVE_WAIT = 200.0
+"""Seconds a handed-over service waits for its calls in flight before it forgets the keys and exits: longer than one
+cloud call (CALL_TIMEOUT, 180) and than the deletes of a lab run end (awb/tcp/labadmin.py END_BUDGET, 150). Until
+2026-12-06 it was 70 ("a cloud call takes at most 60"), so a deploy during `awb lab run end` cleared the keys under its
+deletes (docs/limits.md L-KEYS-2). The successor serves from the hand-over on; only the old process waits."""
 ADMIN_OPS = ("bucket_archive", "bucket_drop_in", "bucket_get", "bucket_list", "bucket_put", "lab_list", "load", "lock",
              "notify", "notify_check", "ping", "reload", "status", "tenant_readonly", "load_alias", "test_login")
 EXCHANGE_METHODS = ("GET", "HEAD", "PUT", "DELETE", "LIST", "COPY", "MONTHS", "OBS", "OWNER_HAS", "TAKE_OWNER", "INBOX_FIND",
