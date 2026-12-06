@@ -587,10 +587,14 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if method in ("PUT", "PATCH"):
         if not absent or not segs or (customer and service != "obs") or (service, segs[-1].lower()) in UPLOADS:
             return []
-        if service != "obs" and _RID_RE.match(segs[-1]):
+        if service not in ("obs", "iam") and _RID_RE.match(segs[-1]):
             # a PUT to a platform id changes what is there: the platform gives the id, a call never chooses it. The
             # read before a rename of a subnet (PUT /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}) answers 404 because
-            # VPC reads a subnet at /v1/{project_id}/subnets/{id} (tcp-qg4v ask 2026-12-05-1: "created 1, kept")
+            # VPC reads a subnet at /v1/{project_id}/subnets/{id} (tcp-qg4v ask 2026-12-05-1: "created 1, kept").
+            # Not IAM: a grant or a membership is made by a PUT that ends in the id of a role or a user that is
+            # there (PUT /v3/domains/{id}/groups/{id}/roles/{id}, PUT /v3/groups/{id}/users/{id}); the read before
+            # it answers 404 while it is not granted, and the end takes it back with the DELETE of the same path
+            # (review of 2026-12-06, L2)
             return []
         return [{"label": _label(service, segs, True), "name": segs[-1][:128],
                  "delete": {"method": "DELETE", "service": service, "path": path, "query": dict(query or {}),

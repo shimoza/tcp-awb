@@ -38310,8 +38310,15 @@
    "name": "an api error with 0 tokens and an open window waits the default hour (live subscription reading, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_an_api_error_with_0_tokens_and_an_open_window_waits_the_default_hour",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-001",
+   "phase": "review-1206",
+   "name": "l2 an iam grant made with put is recorded with the delete that takes it back (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l2_an_iam_grant_made_with_put_is_recorded_with_the_delete_that_takes_it_back",
+   "status": "passing"
   }
  ],
- "total_tests": 5473,
+ "total_tests": 5474,
  "checked": "2026-11-22"
 }
