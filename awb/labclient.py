@@ -1021,7 +1021,7 @@ def _obs_parser(action: str) -> argparse.ArgumentParser:
                         help="the kit bucket of a customer tenant (awb tenant kit, the owner's): objects under kit/ "
                              "or reports/, no lab run needed, nothing deletes them")
     if action in ("put", "get", "fetch", "link"):
-        ap.add_argument("--tenant", default=None, help="test-10491, test-10497, test-10503 or a granted customer "
+        ap.add_argument("--tenant", default=None, help="tcp-10491, tcp-10497, tcp-10503 or a granted customer "
                                                        "tenant in write mode (default: the one open run)")
     return ap
 
@@ -1137,7 +1137,7 @@ def _parser(action: str) -> argparse.ArgumentParser:
         ap.add_argument("--reason", required=True, help="why it stays, one line")
     if action in ("start", "end", "keep", "answer", "clear"):
         ap.add_argument("--tenant", required=action == "start", default=None,
-                        help="test-10491, test-10497, test-10503 or a granted customer tenant in write mode (end: "
+                        help="tcp-10491, tcp-10497, tcp-10503 or a granted customer tenant in write mode (end: "
                              "default the one open run)")
     if action == "start":
         ap.add_argument("--note", default="", help="a short note of what the run tests")

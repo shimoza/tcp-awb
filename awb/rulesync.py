@@ -39,7 +39,8 @@ from pathlib import Path
 
 from awb import codes, config, devnote, safefile
 from awb.projects import (FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, KB_FIRST, LAB_LOGS,
-                          LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LEVEL_2, LEVEL_2_OLD, LEVEL_2_RUN,
+                          LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LAB_RUN_RULE_TEST_HEAD, LEVEL_2,
+                          LEVEL_2_OLD, LEVEL_2_RUN,
                           OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, OWN_OUTPUT_RULE_OLD, PROJECT_LINE, PUT_KEY_RULE,
                           REVIEW_L1, REVIEW_L1_OLD, SCRUB_REPORT_RULE, START_RULE, TIME_RULE)
 
@@ -134,6 +135,8 @@ CLAUDE_CUT = (
      ""),
     # the owner's decision of 2026-11-20: test-10503 is a lab tenant too
     ("- " + PROJECT_LINE + " " + LAB_RUN_RULE_OLD_HEAD, LAB_RUN_RULE_OLD_HEAD, LAB_RUN_RULE_HEAD),
+    # the tenant names of B-097: a session types tcp-NNNNN, test-NNNNN is refused after 2026-12-27
+    ("- " + PROJECT_LINE + " " + LAB_RUN_RULE_TEST_HEAD, LAB_RUN_RULE_TEST_HEAD, LAB_RUN_RULE_HEAD),
 )
 """(line start, old part, new part): task GT takes the review out of the put line of an older project, whatever
 code its naming rule names; the lab run rule of an older project gets test-10503 (2026-11-20)."""

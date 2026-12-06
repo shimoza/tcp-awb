@@ -39164,8 +39164,15 @@
    "name": "kb bench: the login pot asks the client for one answer and reads its cost; the key pot counts against the daily budget of the Ask path",
    "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'login_pot or key_pot'",
    "status": "passing"
+  },
+  {
+   "id": "TN-REST-1",
+   "phase": "tenant-names",
+   "name": "tenant names: the lab run rule and the --tenant help name tcp-NNNNN, and a sync turns either old test-NNNNN line into it",
+   "run": ".venv/bin/pytest tests/test_lab_tenant_10503.py -k 'name_a_session_types or old_names_the_tcp_names'",
+   "status": "passing"
   }
  ],
- "total_tests": 5595,
+ "total_tests": 5596,
  "checked": "2026-11-22"
 }

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from awb import labclient, projects, rulesync
+from awb import labclient, projects, rulesync, tenantname
 from awb.tcp import keys, labadmin, xchg
 
 LAB = "test-10491"
@@ -64,14 +64,28 @@ def test_10503_takes_a_lab_run_and_an_unknown_alias_does_not():
         labadmin._tenant(_svc("%s %s" % (LAB, LAB3), readonly=(LAB3,)), LAB3)
 
 
-def test_the_texts_name_every_lab_tenant():
+def test_the_texts_name_every_lab_tenant_by_the_name_a_session_types():
     helps = [" ".join(p.format_help().split()) for p in (labclient._parser("start"), labclient._parser("end"),
                                                          labclient._obs_parser("put"), labclient._obs_parser("get"))]
     for alias in labadmin.ALLOWED:
-        assert alias in projects.LAB_RUN_RULE
+        typed = tenantname.twin(alias) if alias.startswith("test-") else alias
+        assert typed.startswith("tcp-")
+        assert typed in projects.LAB_RUN_RULE and alias not in projects.LAB_RUN_RULE
         for text in helps:
-            assert alias in text
+            assert typed in text and alias not in text
     assert projects.LAB_RUN_RULE.startswith(projects.LAB_RUN_RULE_HEAD)
+
+
+def test_sync_gives_a_lab_run_rule_of_the_old_names_the_tcp_names(tmp_path):
+    text = projects._claude("tcp-ab2c", "project", projects.NO_CUSTOMER)
+    for head in (projects.LAB_RUN_RULE_TEST_HEAD, projects.LAB_RUN_RULE_OLD_HEAD):
+        old = text.replace(projects.LAB_RUN_RULE_HEAD, head)
+        assert old != text and "test-10491" in old
+        (tmp_path / "CLAUDE.md").write_text(old, encoding="utf-8")
+        assert rulesync.sync_project(tmp_path) == ["CLAUDE.md"]
+        assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == text
+        assert rulesync.sync_project(tmp_path) == []
+    assert "test-1" not in text
 
 
 def test_sync_gives_an_older_lab_run_rule_test_10503(tmp_path):

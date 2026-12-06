@@ -24,8 +24,8 @@ Fixed on 2026-12-06 (8):
   more than 6 h; three transfer tests replaced.
 - L-TEST-2 the 128 KiB argument of `node -e`: the six console page tests feed their program through standard input.
 - L-IMPORT-4 console material processing 120 s to 900 s: the console import waits for the extraction it wraps.
-- L-MISC-1 tenant alias window: `seal/work-claude/CLAUDE.md` names the test tenants tcp-NNNNN; the cut stays. Three
-  doc lines that name test-NNNNN are left for the owner before 2026-12-27.
+- L-MISC-1 tenant alias window: `seal/work-claude/CLAUDE.md` names the test tenants tcp-NNNNN; the cut stays. The
+  lab run rule of the project template, the `--tenant` help and the commands guide name tcp-NNNNN too (2026-12-06).
 
 Left to the owner, with the default (24):
 
