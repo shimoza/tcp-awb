@@ -16,7 +16,9 @@ StateDirectoryMode=0700
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=@VAULT@
+# the cross-check review of the owner page writes the decisions into the shared folder of awb anon crosscheck
+# (2770, seal/setup.sh crosscheck_folder); the dash: the unit starts without it
+ReadWritePaths=@VAULT@ -@SHARED@/crosscheck
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes

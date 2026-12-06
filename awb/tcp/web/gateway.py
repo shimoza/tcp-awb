@@ -929,6 +929,11 @@ OWNER_ROUTES = (
     ('GET', '/api/owner/wipe-review', 'materials_socket', False),
     ('GET', '/api/owner/wipe-review/value', 'materials_socket', True),
     ('POST', '/api/owner/wipe-review/decide', 'materials_socket', False),
+    # the review of the cross-check candidates (awb/tcp/web/crosscheck_review.py): the materials service too; the line
+    # of one candidate goes out on /line alone, with its id in the query string
+    ('GET', '/api/owner/crosscheck', 'materials_socket', False),
+    ('GET', '/api/owner/crosscheck/line', 'materials_socket', True),
+    ('POST', '/api/owner/crosscheck/apply', 'materials_socket', False),
     # the review of the drafts of awb docs report (awb/tcp/web/docs_review.py): the materials service too; one draft
     # is named in the query string
     ('GET', '/api/owner/docs-reports', 'materials_socket', False),

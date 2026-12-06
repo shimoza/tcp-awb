@@ -36,6 +36,13 @@ not logged.
   the decision. No value. A state is candidate, confirmed, pattern or refused.
 - `checked.tsv`: code, file, sha256, day, model.
 - `runs.tsv`: time, model, pot, copies, calls, findings, tokens, USD and how the run ended.
+- `exceptions.tsv`: the standing exceptions, one per refused finding: a digest of its words (sha256 of a fixed
+  prefix and the words with white space and case folded, 32 hex), the day and the id. Never the words.
+- `.lock`: the nightly run and a decision of the owner write one at a time. A run saves after every copy and keeps
+  every decision made meanwhile.
+
+The folder is the work user's with the group, setgid and group-writable (2770, `seal/setup.sh` `crosscheck_folder`),
+so the owner's decisions can write it.
 
 `awb anon crosscheck log` prints the candidates as `XC-0001 candidate person CUST-Q7M4/F-AB2C.md:14 columns 16-28`.
 `awb anon crosscheck status` prints the counts and the last run.
@@ -69,7 +76,9 @@ A run that stops ends with exit 3. Every copy it finished is saved, the rest wai
 
 The owner looks at the line of the copy (`code/file:line`) and decides:
 
-- `awb anon crosscheck refuse XC-0001`: a false alarm. Nothing changes.
+- `awb anon crosscheck refuse XC-0001`: a false alarm. Its words become a standing exception: the next run drops
+  them wherever the model points at them again (another line, another copy, another case or spacing). A refusal of a
+  copy that changed since the finding closes the row without an exception, since the words are not known any more.
 - `awb anon crosscheck confirm XC-0001 [--as person|company|place]`: a real miss. The command reads the words at the
   logged columns from the copy (it must be unchanged since the finding) and registers them as a form through
   the review path of the intake (`candidates.apply`, the write behind a marked line of `awb register review`): a
@@ -81,7 +90,27 @@ The owner looks at the line of the copy (`code/file:line`) and decides:
   (`calibration/redteam/wipe/`) and fixes the rule, as for every other leak of the pack.
 
 `confirm` writes the register, so it is the owner's: refused for the work user and inside an assistant session.
-`refuse`, `log` and `status` carry no value and run anywhere.
+`refuse`, `log` and `status` print no value and run anywhere.
+
+## On the owner console
+
+The section Name review of the owner console (`awb/tcp/web/crosscheck_review.py`, served by the materials service,
+the owner user) does `confirm` and `refuse` by clicks, so no terminal is needed:
+
+- `GET /api/owner/crosscheck`: the open candidates with id, day, code, file, line, columns, kind and model. Also the
+  counts by state and of the exceptions. No words. The tile Name review counts the open candidates beside the rows
+  of the wipe review.
+- `GET /api/owner/crosscheck/line?id=XC-0001`: the line of the copy, cut to 120 characters on each side, with the
+  flagged words apart. The page marks them. Read from the outbox for this answer alone, Cache-Control no-store, never
+  in a file, a log or the owner status. A copy that changed answers 409.
+- `POST /api/owner/crosscheck/apply` `{"confirm": [ids], "refuse": [ids]}`: one checkbox per row, "live customer
+  data". Apply confirms the ticked rows through the confirm path above and refuses every other row the page listed.
+  The answer and the line under the button: n confirmed, m exceptions and every held row with its reason.
+
+The routes are owner routes of the gateway (owner host, owner session, exact origin, same-origin Sec-Fetch-Site and
+X-AWB-CSRF on the POST), as the wipe review. The materials service runs as the owner, so confirm takes the owner's
+path. It refuses confirm when it runs as the work user or inside an assistant session, as the command does. The unit
+may write `<shared>/crosscheck` (`ReadWritePaths=-@SHARED@/crosscheck`).
 
 ## The nightly run
 

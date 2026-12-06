@@ -1667,6 +1667,53 @@ def _schemas() -> dict:
             "refuse": integer(minimum=0),
             "accept": integer(minimum=0),
         }),
+        "CrosscheckRow": obj({
+            "id": string("The id of the finding.", pattern=r"^XC-[0-9]{4,6}$"),
+            "found": string(format="date"),
+            "code": string("The customer code or project code of the folder of the copy in the outbox."),
+            "file": string("The file id or paste name of the copy, like F-AB2C.md."),
+            "line": integer("The line of the copy.", minimum=1),
+            "start": integer("The first column of the flagged words, 1-based.", minimum=1),
+            "end": integer("The last column of the flagged words, inclusive.", minimum=1),
+            "kind": string("What the second model took the words for.",
+                           enum=["person", "company", "place", "mail", "phone", "address", "id", "other"]),
+            "model": string("The model of the run that found it."),
+        }, description="Codes, kinds and numbers only: the words never stand in a row."),
+        "CrosscheckCounts": obj({
+            "candidate": integer(minimum=0), "confirmed": integer(minimum=0), "pattern": integer(minimum=0),
+            "refused": integer(minimum=0),
+            "exceptions": integer("The standing exceptions: refused words the next run drops.", minimum=0),
+        }),
+        "CrosscheckLast": obj({
+            "confirmed": integer(minimum=0), "exceptions": integer(minimum=0), "refused": integer(minimum=0),
+            "held": integer("Rows the confirm path held (copy changed, no customer code, register refused).",
+                            minimum=0),
+        }, description="The counts of the last Apply of this service, kept in memory until the next one."),
+        "CrosscheckReview": obj({
+            "rows": array(ref("CrosscheckRow"), "The open candidates in log order."),
+            "count": integer("The number of open candidates.", minimum=0),
+            "counts": ref("CrosscheckCounts"),
+            "last": {**ref("CrosscheckLast"), "nullable": True},
+        }),
+        "CrosscheckLine": obj({
+            "id": string(pattern=r"^XC-[0-9]{4,6}$"),
+            "before": string("Up to 120 characters of the line before the words, ... when cut."),
+            "words": string("The flagged words as they stand in the copy."),
+            "after": string("Up to 120 characters of the line after the words, ... when cut."),
+        }),
+        "CrosscheckDecision": obj({
+            "confirm": array(string(pattern=r"^XC-[0-9]{4,6}$"), "The rows ticked live customer data: confirmed.",
+                             maxItems=500),
+            "refuse": array(string(pattern=r"^XC-[0-9]{4,6}$"), "Every other row the page listed: refused, its words a "
+                            "standing exception.", maxItems=500),
+        }, required=[], closed=True, description="At least one id; no id on both sides."),
+        "CrosscheckApplied": obj({
+            "confirmed": integer(minimum=0), "exceptions": integer(minimum=0), "refused": integer(minimum=0),
+            "held": integer(minimum=0),
+            "results": array(obj({"id": string(pattern=r"^XC-[0-9]{4,6}$"),
+                                  "outcome": string("The outcome as awb anon crosscheck confirm|refuse prints it: "
+                                                    "codes and fixed words.")})),
+        }),
         "DocsReviewGithub": obj({
             "helper": boolean("true when the GitHub helper of the host answers (awb/tcp/docsgithub.py)."),
             "post": boolean("true when that helper may post; false on a host where it only reads."),
@@ -2586,6 +2633,8 @@ WIPE_ROW = {"id": "WL-0004", "customer": "CUST-Q7M4", "projects": ["tcp-q7m4"], 
             "stamp": "2026-11-29-101500"}
 WIPE_GROUP = {"customer": "CUST-Q7M4", "projects": ["tcp-q7m4"], "stamp": "2026-11-29-101500", "count": 1,
               "rows": ["WL-0004"]}
+XC_ROW = {"id": "XC-0001", "found": "2026-12-06", "code": "CUST-Q7M4", "file": "F-AB2C.md", "line": 14,
+          "start": 16, "end": 28, "kind": "person", "model": "claude-haiku-5-5"}
 OWNER_STALE = "2026-10-08T12:00:00Z"
 OWNER_UNAVAILABLE = "The owner status is not available yet."
 
@@ -2763,6 +2812,51 @@ def _owner_paths() -> dict:
                            "session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish.",
             body=json_body("WipeReviewDecision", {"marked": {"refuse": ["WL-0003"],
                                                              "accept": ["WL-0004", "WL-0005"]}}), post=True)},
+        "/api/owner/crosscheck": {"get": operation(
+            "listCrosscheckReview", "owner", "The open candidates of the cross-check of the anonymisation.", {
+                "200": answer("From the log of awb anon crosscheck, codes and numbers only.", ref("CrosscheckReview"),
+                              {"sample": {"rows": [XC_ROW], "count": 1, "counts": {
+                                  "candidate": 1, "confirmed": 2, "pattern": 0, "refused": 5, "exceptions": 5},
+                                  "last": {"confirmed": 1, "exceptions": 3, "refused": 3, "held": 0}}}),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "503": refusal("The log cannot be read.", "The cross-check log cannot be read."),
+            }, description="Owner host only, through the materials service (the owner user). The answer carries no "
+                           "words; the page fetches the line of each row from /api/owner/crosscheck/line.")},
+        "/api/owner/crosscheck/line": {"get": operation(
+            "getCrosscheckLine", "owner", "The line of the anonymised copy of one open candidate, the flagged words "
+            "apart.", {
+                "200": answer("Read from the copy in the outbox for this answer alone.", ref("CrosscheckLine"),
+                              {"sample": {"id": "XC-0001", "before": "The contact is ", "words": "Wartung",
+                                          "after": " of CUST-Q7M4."}}),
+                "400": refusal("The id is not XC-NNNN.", "Invalid row id."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "404": refusal("No open candidate has this id.", "No such open candidate."),
+                "409": refusal("The copy changed since the finding.", "The copy changed since the finding. The next "
+                               "run finds the words again if they are still there."),
+            }, description="Owner host only. The line is never cached: Cache-Control no-store, the page asks with "
+                           "cache no-store. The service writes it to no file, log, ledger or status.",
+            parameters=[{"name": "id", "in": "query", "required": True, "description": "The finding, XC-NNNN.",
+                         "schema": {"type": "string", "pattern": r"^XC-[0-9]{4,6}$"}}])},
+        "/api/owner/crosscheck/apply": {"post": operation(
+            "applyCrosscheckReview", "owner", "Confirm the rows ticked live customer data, refuse every other "
+            "listed row.", {
+                "200": answer("The decision is done: counts and the outcome of every row.", ref("CrosscheckApplied"),
+                              {"done": {"confirmed": 1, "exceptions": 2, "refused": 2, "held": 0, "results": [
+                                  {"id": "XC-0001", "outcome": "confirmed (person): registered as a form under "
+                                   "CUST-Q7M4; awb import CODE --redo writes the copies again"}]}}),
+                "400": refusal("Not a list of XC-NNNN ids, an id on both sides, an unknown field or no id at all.",
+                               "Invalid decision.", "Invalid request."),
+                "403": refusal("Not through the owner host or the service does not run as the owner.",
+                               "Not allowed."),
+                "409": refusal("A decision runs already.", "A decision runs already. Wait for its result."),
+            }, description="The Apply button of the owner page: confirm holds the rows he ticked, refuse every other "
+                           "row the page listed. A candidate a run added after the page opened is in neither list "
+                           "and waits. Confirm is the path of awb anon crosscheck confirm (a person, company or place "
+                           "becomes a register form, another kind a pattern); refuse makes the words a standing "
+                           "exception (a digest, never the words) that the next run drops. Uses the owner session, "
+                           "exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish.",
+            body=json_body("CrosscheckDecision", {"marked": {"confirm": ["XC-0001"],
+                                                             "refuse": ["XC-0002", "XC-0003"]}}), post=True)},
         "/api/owner/docs-reports": {"get": operation(
             "listDocsReview", "owner", "The drafts of issues for the TCP documentation, each with what it is and "
             "its state.", {

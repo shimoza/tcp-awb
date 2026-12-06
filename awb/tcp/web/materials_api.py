@@ -28,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 from awb import bucket_layout, codes, config, handover, projects, register, intake, check, extract
 from awb.tcp import keys
+from awb.tcp.web import crosscheck_review
 from awb.tcp.web import docs_review
 from awb.tcp.web import wipe_review
 
@@ -428,6 +429,7 @@ class Handler(BaseHTTPRequestHandler):
             if uid!=self.server.web_uid:raise Problem(403,'Not allowed.')
             if url.path in wipe_review.PATHS:return self.wipe(url)
             if url.path in docs_review.PATHS:return self.docs(url)
+            if url.path in crosscheck_review.PATHS:return self.cross(url)
             if not route:raise Problem(404,'Not found.')
             code,action=route.groups()
             if self.command=='GET':
@@ -470,6 +472,27 @@ class Handler(BaseHTTPRequestHandler):
                 if len(raw)!=n:raise Problem(400,'Incomplete request.')
                 return self.reply(202,review.decide(json.loads(raw)))
         except wipe_review.Refused as e:raise Problem(e.status,str(e)) from None
+        raise Problem(405,'Method not allowed.')
+    def cross(self,url):
+        """The review of the cross-check candidates (awb/tcp/web/crosscheck_review.py), owner level only. A line of a
+        copy goes out in the answer of /line alone and is kept nowhere."""
+        if self.headers.get('X-AWB-Level')!='owner':raise Problem(403,'Not allowed.')
+        review=getattr(self.server,'cross_review',None)
+        if review is None:review=self.server.cross_review=crosscheck_review.Review(self.server.store.p)
+        try:
+            if self.command=='GET' and url.path==crosscheck_review.ROWS:return self.reply(200,review.rows())
+            if self.command=='GET' and url.path==crosscheck_review.LINE:
+                q=urllib.parse.parse_qs(url.query,strict_parsing=True,max_num_fields=1)
+                return self.reply(200,review.line((q.get('id') or [''])[0]))
+            if self.command=='POST' and url.path==crosscheck_review.APPLY:
+                lengths=self.headers.get_all('Content-Length',[])
+                if len(lengths)!=1 or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type','').split(';')[0]!='application/json':raise Problem(400,'Invalid request.')
+                n=int(lengths[0])
+                if not 0<n<=crosscheck_review.BODY_MAX:raise Problem(413,'Request is too large.')
+                raw=self.rfile.read(n)
+                if len(raw)!=n:raise Problem(400,'Incomplete request.')
+                return self.reply(200,review.apply(json.loads(raw)))
+        except crosscheck_review.Refused as e:raise Problem(e.status,str(e)) from None
         raise Problem(405,'Method not allowed.')
     def docs(self,url):
         """The review of the drafts of awb docs report (awb/tcp/web/docs_review.py), owner level only."""
