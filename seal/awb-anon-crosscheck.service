@@ -1,0 +1,29 @@
+# The nightly cross-check of the anonymisation (awb/crosscheck.py, docs/pii-crosscheck.md): a second model reads the
+# anonymised copies of the outbox that changed and logs what looks like personal data the name finder missed, as
+# kind and file:line in <shared>/crosscheck/findings.tsv, never a value. The work user runs it: it reads the outbox,
+# holds the client login of the pot login and can read neither the vault nor an original. One run costs at most the
+# two caps below; a run that stops on a cap leaves the rest for the next night. Not installed by seal/setup.sh
+# yet: the steering session installs and enables it with the deploy. A deploy never restarts it.
+[Unit]
+Description=Architect Workbench: a second model checks the anonymised copies for personal data left in them
+
+[Service]
+Type=oneshot
+User=awb
+Group=awb
+Environment=AWB_CONF=/etc/awb/paths.conf
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/local/bin/awb anon crosscheck --max-tokens 200000 --max-usd 1.00
+SuccessExitStatus=3
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+LimitCORE=0
+TimeoutStartSec=3600

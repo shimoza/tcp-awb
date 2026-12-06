@@ -297,6 +297,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("seal/egress/", ()),
     ("seal/awb-egress.timer", ()),
     ("seal/awb-host-watch.timer", ()),
+    ("seal/awb-anon-crosscheck.timer", ()),
     ("seal/build-claude/", ()),
     ("hooks-build/", ()),
     ("seal/web/install.sh", ()),

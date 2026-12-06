@@ -38989,8 +38989,127 @@
    "name": "l7 the eip of a node waits for its node and goes at the next end (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l7_the_eip_of_a_node_waits_for_its_node_and_goes_at_the_next_end",
    "status": "passing"
+  },
+  {
+   "id": "XC-001",
+   "phase": "anon-crosscheck",
+   "name": "a planted name is found and logged by kind and place without its value (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_a_planted_name_is_found_and_logged_by_kind_and_place_without_its_value",
+   "status": "passing"
+  },
+  {
+   "id": "XC-002",
+   "phase": "anon-crosscheck",
+   "name": "a replacement of the filter and words that are not on the line are no finding (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_a_replacement_of_the_filter_and_words_that_are_not_on_the_line_are_no_finding",
+   "status": "passing"
+  },
+  {
+   "id": "XC-003",
+   "phase": "anon-crosscheck",
+   "name": "an unchanged copy is not sent again and a changed one is (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_an_unchanged_copy_is_not_sent_again_and_a_changed_one_is",
+   "status": "passing"
+  },
+  {
+   "id": "XC-004",
+   "phase": "anon-crosscheck",
+   "name": "only copies of the outbox are read and sent (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_only_copies_of_the_outbox_are_read_and_sent",
+   "status": "passing"
+  },
+  {
+   "id": "XC-005",
+   "phase": "anon-crosscheck",
+   "name": "the token cap stops the run before the call that would pass it (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_token_cap_stops_the_run_before_the_call_that_would_pass_it",
+   "status": "passing"
+  },
+  {
+   "id": "XC-006",
+   "phase": "anon-crosscheck",
+   "name": "the cost cap stops the run by the cost the client reports (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_cost_cap_stops_the_run_by_the_cost_the_client_reports",
+   "status": "passing"
+  },
+  {
+   "id": "XC-007",
+   "phase": "anon-crosscheck",
+   "name": "a path that reports no usage counts with the estimate (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_a_path_that_reports_no_usage_counts_with_the_estimate",
+   "status": "passing"
+  },
+  {
+   "id": "XC-008",
+   "phase": "anon-crosscheck",
+   "name": "no model path stops the run and never takes the other pot (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_no_model_path_stops_the_run_and_never_takes_the_other_pot",
+   "status": "passing"
+  },
+  {
+   "id": "XC-009",
+   "phase": "anon-crosscheck",
+   "name": "a long copy goes in parts with its own line numbers (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_a_long_copy_goes_in_parts_with_its_own_line_numbers",
+   "status": "passing"
+  },
+  {
+   "id": "XC-010",
+   "phase": "anon-crosscheck",
+   "name": "confirm registers the missed name as a form and refuse closes a false alarm (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_confirm_registers_the_missed_name_as_a_form_and_refuse_closes_a_false_alarm",
+   "status": "passing"
+  },
+  {
+   "id": "XC-011",
+   "phase": "anon-crosscheck",
+   "name": "confirm refuses a copy that changed and a project without a customer (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_confirm_refuses_a_copy_that_changed_and_a_project_without_a_customer",
+   "status": "passing"
+  },
+  {
+   "id": "XC-012",
+   "phase": "anon-crosscheck",
+   "name": "confirm is the owners and never runs inside an assistant session (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_confirm_is_the_owners_and_never_runs_inside_an_assistant_session",
+   "status": "passing"
+  },
+  {
+   "id": "XC-013",
+   "phase": "anon-crosscheck",
+   "name": "the model is the one of the cheapest class and its pot (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_model_is_the_one_of_the_cheapest_class_and_its_pot",
+   "status": "passing"
+  },
+  {
+   "id": "XC-014",
+   "phase": "anon-crosscheck",
+   "name": "the client path sends one answer call and reads usage and cost (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_client_path_sends_one_answer_call_and_reads_usage_and_cost",
+   "status": "passing"
+  },
+  {
+   "id": "XC-015",
+   "phase": "anon-crosscheck",
+   "name": "the ask path keeps half of the day for the ask page and counts no question (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_ask_path_keeps_half_of_the_day_for_the_ask_page_and_counts_no_question",
+   "status": "passing"
+  },
+  {
+   "id": "XC-016",
+   "phase": "anon-crosscheck",
+   "name": "the nightly unit is in the repository with both caps and nothing installs it (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_nightly_unit_is_in_the_repository_with_both_caps_and_nothing_installs_it",
+   "status": "passing"
+  },
+  {
+   "id": "XC-017",
+   "phase": "anon-crosscheck",
+   "name": "the two documents are there in the house style (awb anon crosscheck)",
+   "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_two_documents_are_there_in_the_house_style",
+   "status": "passing"
   }
  ],
- "total_tests": 5570,
+ "total_tests": 5587,
  "checked": "2026-11-22"
 }

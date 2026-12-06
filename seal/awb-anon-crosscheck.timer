@@ -1,0 +1,11 @@
+[Unit]
+Description=Architect Workbench: cross-check the anonymised copies every night
+
+[Timer]
+OnCalendar=*-*-* 02:40:00 Europe/Berlin
+RandomizedDelaySec=10min
+Persistent=true
+Unit=awb-anon-crosscheck.service
+
+[Install]
+WantedBy=timers.target
