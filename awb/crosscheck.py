@@ -33,14 +33,20 @@ review path of the intake (`candidates.apply`, the same write as a marked line o
 or a place under the customer, a company as a code of its own. The matcher finds a registered form before every
 guessing rule, so the next import and `awb import CODE --redo` wipe it. A finding of another kind (mail, phone,
 address, id, other) is confirmed as `pattern`: no form exists for it, development adds a case to the calibration
-pack (calibration/redteam/wipe/) with invented values of the same shape. `refuse` closes a false alarm.
+pack (calibration/redteam/wipe/) with invented values of the same shape. `refuse` closes a false alarm and makes
+its words a standing exception (`exceptions.tsv`: a digest of the words, the day and the id, never the words), so the
+next run drops them wherever the model points at them again. The owner console does both by clicks
+(awb/tcp/web/crosscheck_review.py); the decisions of the owner and the nightly run of the work user meet under one
+lock (`.lock`) and a run never writes an older state over a decision.
 
 Nothing here prints or stores a value. Exit codes: 0 done, 1 a refused decision, 2 usage or read problem, 3 the cap
 stopped the run or no model path.
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
+import fcntl
 import hashlib
 import json
 import os
@@ -59,9 +65,15 @@ FOLDER = "crosscheck"
 FINDINGS_NAME = "findings.tsv"
 CHECKED_NAME = "checked.tsv"
 RUNS_NAME = "runs.tsv"
+EXCEPTIONS_NAME = "exceptions.tsv"
+LOCK_NAME = ".lock"
 FINDINGS_HEAD = ("id", "found", "code", "file", "line", "start", "end", "kind", "model", "state", "sha", "decided")
 CHECKED_HEAD = ("code", "file", "sha", "checked", "model")
 RUNS_HEAD = ("at", "model", "pot", "files", "parts", "findings", "tokens", "usd", "end")
+EXCEPTIONS_HEAD = ("digest", "added", "from")
+EXCEPTION_SALT = "awb-crosscheck-exception"
+REFUSED_EXCEPTION = "refused: a false alarm, its words are a standing exception from now on"
+REFUSED_PLAIN = "refused: a false alarm; no exception, the copy changed since the finding"
 
 CANDIDATE, CONFIRMED, PATTERN, REFUSED = "candidate", "confirmed", "pattern", "refused"
 KINDS = ("person", "company", "place", "mail", "phone", "address", "id", "other")
@@ -147,7 +159,46 @@ def _rows(path: Path, head: tuple[str, ...]) -> list[list[str]]:
 def _save(p: config.Paths, name: str, head: tuple[str, ...], rows: list[list[str]]) -> None:
     config.make_dir(folder(p), 0o750, shared=True)
     body = "\t".join(head) + "\n" + "".join("\t".join(r) + "\n" for r in rows)
-    safefile.write_atomic(folder(p) / name, body.encode("utf-8"), mode=0o640)
+    # chmod: the owner's service runs with umask 077 and the work user's run must still read what it wrote
+    safefile.write_atomic(folder(p) / name, body.encode("utf-8"), mode=0o640, chmod=True)
+
+
+@contextlib.contextmanager
+def locked(p: config.Paths):
+    """One writer of the state files at a time: the nightly run of the work user and a decision of the owner."""
+    config.make_dir(folder(p), 0o750, shared=True)
+    try:
+        fd = os.open(folder(p) / LOCK_NAME, os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o640)
+    except OSError as err:
+        raise CrossError("the lock of the cross-check cannot be opened (%s)" % type(err).__name__) from None
+    try:
+        try:
+            os.fchmod(fd, 0o640)        # the other user must open it too; refused when it is not ours, fine then
+        except OSError:
+            pass
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _merged(disk: list[list[str]], mine: list[list[str]]) -> list[list[str]]:
+    """The rows of a run with every decision made on disk meanwhile: a decided row of the file wins."""
+    decided = {r[0]: r for r in disk if r[9] != CANDIDATE}
+    out = [decided.get(r[0], r) for r in mine]
+    ids = {r[0] for r in out}
+    return out + [r for r in disk if r[0] not in ids]
+
+
+def digest(words: str) -> str:
+    """The key of a standing exception: a digest of the words as the model would point at them again (white
+    space folded, case folded). The words themselves are never stored."""
+    norm = " ".join(words.split()).casefold()
+    return hashlib.sha256((EXCEPTION_SALT + "\0" + norm).encode("utf-8")).hexdigest()[:32]
+
+
+def exceptions(p: config.Paths) -> set[str]:
+    return {r[0] for r in _rows(folder(p) / EXCEPTIONS_NAME, EXCEPTIONS_HEAD)}
 
 
 def findings(p: config.Paths) -> list[list[str]]:
@@ -444,6 +495,7 @@ class Run:
     skipped: int = 0
     parts: int = 0
     new: int = 0
+    excepted: int = 0
     lost: int = 0
     tokens: int = 0
     usd: float = 0.0
@@ -465,6 +517,7 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
     seen = {(r[0], r[1], r[2]) for r in checked}
     rows = findings(p)
     known = {(r[2], r[3], r[4], r[5], r[6], r[7]) for r in rows}
+    standing = exceptions(p)
     send = sender
     try:
         for c in todo:
@@ -496,7 +549,12 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
                 res.tokens += answer.tokens or cost
                 res.usd += answer.usd or 0.0
                 found, lost = read_answer(answer.text, first, lines)
-                got += found
+                for f in found:
+                    # a standing exception of the owner: words he refused before are never logged again
+                    if digest(lines[f[0] - first][f[1] - 1:f[2]]) in standing:
+                        res.excepted += 1
+                    else:
+                        got.append(f)
                 res.lost += lost
             day = _today()
             n = _next_id(rows)
@@ -513,9 +571,12 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
             checked.append([c.code, c.name, sha, day, res.model])
             seen.add((c.code, c.name, sha))
             res.files += 1
-            # written after every copy: a run that is cut keeps what it paid for
-            _save(p, FINDINGS_NAME, FINDINGS_HEAD, rows)
-            _save(p, CHECKED_NAME, CHECKED_HEAD, checked)
+            # written after every copy: a run that is cut keeps what it paid for; a decision of the owner made
+            # since the run began stays
+            with locked(p):
+                rows = _merged(findings(p), rows)
+                _save(p, FINDINGS_NAME, FINDINGS_HEAD, rows)
+                _save(p, CHECKED_NAME, CHECKED_HEAD, checked)
             say("%s %s: %d parts, %d findings" % (c.code, c.name, len(parts(text)), len(got)))
     except Stopped as err:
         res.end = "stopped: %s" % err
@@ -529,9 +590,10 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
 
 
 def run_line(res: Run) -> str:
-    return ("crosscheck: %d copies read, %d unchanged or unreadable, %d new findings, %d answer lines not laid to the "
-            "text, %d tokens, %.2f USD, model %s (%s), %s"
-            % (res.files, res.skipped, res.new, res.lost, res.tokens, res.usd, res.model, res.pot, res.end))
+    return ("crosscheck: %d copies read, %d unchanged or unreadable, %d new findings, %d dropped as a standing "
+            "exception, %d answer lines not laid to the text, %d tokens, %.2f USD, model %s (%s), %s"
+            % (res.files, res.skipped, res.new, res.excepted, res.lost, res.tokens, res.usd, res.model, res.pot,
+               res.end))
 
 
 # --------------------------------------------------------------------------- the owner's decision
@@ -550,13 +612,29 @@ def status_line(p: config.Paths) -> str:
     count = {s: sum(1 for r in rows if r[9] == s) for s in (CANDIDATE, CONFIRMED, PATTERN, REFUSED)}
     runs = _rows(folder(p) / RUNS_NAME, RUNS_HEAD)
     last = "last run %s, %s" % (runs[-1][0], runs[-1][8]) if runs else "no run yet"
-    return "crosscheck: %d candidates, %d confirmed as a form, %d confirmed as a pattern, %d refused; %s" % (
-        count[CANDIDATE], count[CONFIRMED], count[PATTERN], count[REFUSED], last)
+    return ("crosscheck: %d candidates, %d confirmed as a form, %d confirmed as a pattern, %d refused, %d standing "
+            "exceptions; %s" % (count[CANDIDATE], count[CONFIRMED], count[PATTERN], count[REFUSED],
+                                len(exceptions(p)), last))
 
 
-def _value(p: config.Paths, r: list[str]) -> str:
-    """The words of a finding, read from its copy. Raises CrossError when the copy changed or the columns are gone.
-    The caller never prints it."""
+def counts(p: config.Paths) -> dict:
+    """The counts by state and of the standing exceptions: numbers only."""
+    rows = findings(p)
+    out = {s: sum(1 for r in rows if r[9] == s) for s in (CANDIDATE, CONFIRMED, PATTERN, REFUSED)}
+    out["exceptions"] = len(exceptions(p))
+    return out
+
+
+def owner_may_confirm() -> bool:
+    """confirm writes the register: never the work user, never inside an assistant session."""
+    from awb import vault
+
+    return not (config.is_work_user() or vault.in_assistant_session())
+
+
+def line_of(p: config.Paths, r: list[str]) -> tuple[str, int, int]:
+    """(the line of a finding, start, end) read from its copy. Raises CrossError when the copy changed or the
+    columns are gone. The caller never prints, logs or stores it."""
     data = read_copy(p, r[2], r[3])
     if _sha(data) != r[10]:
         raise CrossError("the copy changed since the finding (a redo or a new import): the next run finds it again "
@@ -565,7 +643,13 @@ def _value(p: config.Paths, r: list[str]) -> str:
     line, start, end = int(r[4]), int(r[5]), int(r[6])
     if not (1 <= line <= len(lines)) or not (1 <= start <= end <= len(lines[line - 1])):
         raise CrossError("the columns are not on that line")
-    return " ".join(lines[line - 1][start - 1:end].split())
+    return lines[line - 1], start, end
+
+
+def _value(p: config.Paths, r: list[str]) -> str:
+    """The words of a finding, read from its copy (line_of). The caller never prints it."""
+    text, start, end = line_of(p, r)
+    return " ".join(text[start - 1:end].split())
 
 
 def decide(p: config.Paths, ids: list[str], accept: bool, as_kind: str | None = None) -> list[tuple[str, str]]:
@@ -573,7 +657,14 @@ def decide(p: config.Paths, ids: list[str], accept: bool, as_kind: str | None = 
     review path of the intake; another kind becomes a pattern for the calibration pack. Returns (id, outcome)."""
     if as_kind is not None and as_kind not in FORM_KINDS:
         raise CrossError("--as is person, company or place")
+    with locked(p):
+        return _decide(p, ids, accept, as_kind)
+
+
+def _decide(p: config.Paths, ids: list[str], accept: bool, as_kind: str | None) -> list[tuple[str, str]]:
     rows = findings(p)
+    excepted = _rows(folder(p) / EXCEPTIONS_NAME, EXCEPTIONS_HEAD)
+    standing = {e[0] for e in excepted}
     by_id = {r[0]: r for r in rows}
     out: list[tuple[str, str]] = []
     for i in ids:
@@ -586,7 +677,15 @@ def decide(p: config.Paths, ids: list[str], accept: bool, as_kind: str | None = 
             continue
         if not accept:
             r[9], r[11] = REFUSED, _today()
-            out.append((i, "refused: a false alarm, nothing changed"))
+            try:
+                key = digest(_value(p, r))
+            except CrossError:
+                out.append((i, REFUSED_PLAIN))
+                continue
+            if key not in standing:
+                standing.add(key)
+                excepted.append([key, _today(), i])
+            out.append((i, REFUSED_EXCEPTION))
             continue
         kind = as_kind or r[7]
         if kind not in FORM_KINDS:
@@ -614,6 +713,7 @@ def decide(p: config.Paths, ids: list[str], accept: bool, as_kind: str | None = 
         r[7], r[9], r[11] = kind, CONFIRMED, _today()
         out.append((i, "confirmed (%s): registered as a form under %s; awb import CODE --redo writes the copies "
                        "again" % (kind, r[2])))
+    _save(p, EXCEPTIONS_NAME, EXCEPTIONS_HEAD, excepted)
     _save(p, FINDINGS_NAME, FINDINGS_HEAD, rows)
     return out
 
@@ -658,7 +758,8 @@ def _parser():
     s.add_argument("ids", nargs="+")
     s.add_argument("--as", dest="as_kind", default=None, choices=sorted(FORM_KINDS),
                    help="the kind to register it as when the model named another")
-    s = sub.add_parser("refuse", help="a finding is a false alarm")
+    s = sub.add_parser("refuse", help="a finding is a false alarm: its words become a standing exception the next "
+                       "run drops (a digest, never the words)")
     s.add_argument("ids", nargs="+")
     return ap
 
@@ -678,9 +779,7 @@ def main(argv: list[str] | None = None) -> int:
             print(status_line(p))
             return EXIT_OK
         if args.cmd in ("confirm", "refuse"):
-            from awb import vault
-
-            if args.cmd == "confirm" and (config.is_work_user() or vault.in_assistant_session()):
+            if args.cmd == "confirm" and not owner_may_confirm():
                 print("held: run awb anon crosscheck confirm %s as the owner in your own terminal"
                       % " ".join(i for i in args.ids if ID_RE.fullmatch(i)), file=sys.stderr)
                 return EXIT_REFUSED
