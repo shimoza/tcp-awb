@@ -55,7 +55,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from awb import config, ledger
+from awb import codes, config, ledger
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -443,7 +443,8 @@ _OTHER_MATERIAL_RE = re.compile(
 _TASK_ID_RE = re.compile(r"(?<![\w-])(?:B|C|D|DR|G|K|Q|R|RT|S|T|UX)-\d{2,4}(?![\w-])")
 """The ids of build tasks, review findings, decisions and questions (B-115, C-42, Q-0022, T-102)."""
 _NOTE_ID_RE = re.compile(r"(?<![\w-])(?:note-[0-9TZ]+-[0-9a-f]{8}(?:\.json)?"
-                         r"|(?:notices/dev/)?\d{4}-\d{2}-\d{2}-(?:[a-z]{3}-[a-z0-9]{4}-)?\d{1,3}\.md)(?![\w-])")
+                         r"|(?:notices/dev/)?\d{4}-\d{2}-\d{2}-(?:(?:%s|%s)-)?\d{1,3}\.md)(?![\w-])"
+                         % (codes.PROJECT, codes.TCP_PROJECT_WIDE))
 """The ids of development notes (awb/devnote.py) and the files of notices/dev/."""
 _HASH_RE = re.compile(r"(?<![\w-])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w-])")
 """A commit hash: 7 to 40 hex digits with a digit and a letter."""
