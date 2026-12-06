@@ -38415,8 +38415,22 @@
    "name": "f1 an expired entry is listed as before and a timer or never live reason adds nothing (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f1_an_expired_entry_is_listed_as_before_and_a_timer_or_never_live_reason_adds_nothing",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-016",
+   "phase": "review-1206",
+   "name": "l4 a scheduled key deletion names the listed key (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_listed.py::test_l4_a_scheduled_key_deletion_names_the_listed_key",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-017",
+   "phase": "review-1206",
+   "name": "l4 the service refuses to schedule a listed key without the flag (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_listed.py::test_l4_the_service_refuses_to_schedule_a_listed_key_without_the_flag",
+   "status": "passing"
   }
  ],
- "total_tests": 5488,
+ "total_tests": 5490,
  "checked": "2026-11-22"
 }

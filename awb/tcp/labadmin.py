@@ -1303,13 +1303,20 @@ def tenant_listed(rows: list[dict], alias: str) -> bool:
     return any(tenantname.mentioned(" ".join(str(v) for v in r.values()), alias) for r in rows)
 
 
+DELETE_POSTS = frozenset({"delete", "batch-delete", "schedule-key-deletion"})
+"""The last path segment of a delete that is sent as a POST with the ids in its body: the guard of the listed
+resources reads them like a DELETE (review of 2026-12-06, L4: a KMS key listed live in RESOURCES.md was scheduled
+for deletion without delete_listed)."""
+
+
 def listed_targets(rows: list[dict], method: str, path: str, body) -> list[dict]:
     """The listed live resources a delete call removes, each as {handle, id, label}: DELETE PATH/ID by its last
-    segment, a batch delete (POST .../delete) by the ids in its body. [] for any other call."""
+    segment, a delete sent as a POST (DELETE_POSTS: the batch delete of servers and of alarms, the scheduled
+    deletion of a KMS key) by the ids in its body. [] for any other call."""
     segs = [s for s in path.strip("/").split("/") if s]
     if method == "DELETE" and segs:
         targets = {segs[-1].lower()}
-    elif method == "POST" and segs and segs[-1].lower() == "delete":
+    elif method == "POST" and segs and segs[-1].lower() in DELETE_POSTS:
         targets = set(re.findall(r"[0-9a-z][0-9a-z-]{7,63}", json.dumps(body).lower())) if body is not None else set()
     else:
         return []
