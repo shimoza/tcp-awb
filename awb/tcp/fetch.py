@@ -12,7 +12,10 @@ text with the code of `awb reveal` and prints the folder. A file that is not a t
 - The folder is `~/awb-fetch/<code>/` (or DIR), mode 700, files mode 600. It is refused inside a git tree and in a
   place a working session reads (the shared side, the knowledge base, a registered project), as `awb reveal` is.
 - A file counts as fetched once it was downloaded (its key, kept in `bucket-pulled.tsv` of the vault beside the
-  files of `awb bucket pull`). `--again` takes every file again; a file of the same name gets a number.
+  files of `awb bucket pull`) and its INDEX.md row says so. A row that says fetched "no" is fetched again whatever
+  the local record says: a put deleted and put again under the same key, or a put whose fetched mark failed (one
+  extra download, never a missed new version). `--again` takes every file again; a file of the same name gets a
+  number.
 - The objects stay in the bucket: `awb xchg clean` in the session deletes them, as before.
 - After the download every put whose INDEX.md row says fetched ARCHIVE_DAYS (30) or more days before today moves to
   `<YYYY-MM>/<code>/_archive/<name>` of the lab bucket, the HTML page beside a
@@ -132,8 +135,11 @@ def download(p: config.Paths, code: str, folder: Path | None, *, again: bool) ->
     objects = listing(code)
     done = set() if again else {k for k, mark in bucket.pulled(p) if mark == MARK}
     keys = [o["key"] for o in objects]
-    # a put fetched before keeps its mark across `awb bucket relayout`: the moved row of INDEX.md says so
-    fresh = [(o, k) for o, k in zip(objects, keys) if k not in done and (again or o.get("fetched", "no") == "no")]
+    # a put fetched before keeps its mark across `awb bucket relayout`: the moved row of INDEX.md says so. A row
+    # that says fetched "no" is fetched whatever the local record says (review of 2026-12-06, G2): a put deleted and
+    # put again under the same key is a new file, and a put whose mark failed is fetched once more
+    fresh = [(o, k) for o, k in zip(objects, keys)
+             if again or (o.get("fetched", "no") == "no" and (k not in done or o.get("row")))]
     result = {"folder": None, "known": len(objects) - len(fresh), "files": [], "unmarked": 0}
     if not fresh:
         return result

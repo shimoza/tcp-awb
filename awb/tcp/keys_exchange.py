@@ -171,8 +171,9 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
         objects = []
         for k, n in lab_puts(ctx, c, project):
             r = rows.get(k, {})
+            # "row": INDEX.md has a row of the key; its fetched "no" then wins over the owner's local record (G2)
             objects.append({"key": k, "size": n, "fetched": r.get("fetched", "no"), "date": r.get("date"),
-                            "kind": r.get("kind") or put_kind(k)})
+                            "kind": r.get("kind") or put_kind(k), "row": bool(r)})
         return {"ok": True, "objects": objects, "in": taken}, None
     if method == "COPY":
         raise XchgError("a file of the lab inbox is taken with op take_lab, which checks it first")

@@ -39283,8 +39283,29 @@
    "name": "board: a red check stays while the passed one is not live or came first",
    "run": ".venv/bin/pytest tests/test_board_superseded_check.py::test_a_red_check_stays_while_the_passed_one_is_not_live_or_came_first",
    "status": "passing"
+  },
+  {
+   "id": "R1206-G2-a-put-deleted-and-put-again-under-the-same-key-is-",
+   "phase": "review1206",
+   "name": "G2: a put deleted and put again under the same key is fetched again",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g2_a_put_deleted_and_put_again_under_the_same_key_is_fetched_again",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G2-a-put-whose-fetched-mark-failed-is-fetched-once-mo",
+   "phase": "review1206",
+   "name": "G2: a put whose fetched mark failed is fetched once more",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g2_a_put_whose_fetched_mark_failed_is_fetched_once_more",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G2-an-old-put-without-a-row-is-still-fetched-once",
+   "phase": "review1206",
+   "name": "G2: an old put without a row is still fetched once",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g2_an_old_put_without_a_row_is_still_fetched_once",
+   "status": "passing"
   }
  ],
- "total_tests": 5612,
+ "total_tests": 5615,
  "checked": "2026-11-22"
 }
