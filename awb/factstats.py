@@ -168,10 +168,8 @@ def load(path: Path | None = None) -> list[Check]:
     """Every well formed line of the history, in the order written; empty when the file is missing."""
     path = Path(path) if path is not None else history_path()
     try:
-        with open(path, "rb") as fh:
-            data = fh.read(MAX_BYTES)
-        text = data.decode("utf-8", "replace")
-    except OSError:
+        text = safefile.read_head(path, MAX_BYTES).decode("utf-8", "replace")
+    except OSError:                     # missing, a link or a named pipe in its place: no history, never a wait
         return []
     out = []
     for raw in text.splitlines():
@@ -340,7 +338,8 @@ def view(entries, checks, today: datetime.date | None = None, *, queue: dict | N
     not_run: dict[str, int] = {}
     for c in checks:
         if c.outcome == "not run":
-            not_run[c.why or "other"] = not_run.get(c.why or "other", 0) + 1
+            why = c.why if c.why in NOT_RUN else not_run_why(c.why)   # a free reason of a hand-written line is no key
+            not_run[why] = not_run.get(why, 0) + 1
     r = rates(entries, checks)
     w = wasted(entries, checks)
     return {"readable": True, "date": today.isoformat(),

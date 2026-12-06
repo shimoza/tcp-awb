@@ -114,3 +114,62 @@ def test_f5_three_confirmations_of_one_day_count_as_one(home):
                       factstats.Check(steady.id, TODAY.isoformat(), "not run", "live", "stock"),
                       factstats.Check(steady.id, TODAY.isoformat(), "confirmed", "live")])
     assert factstats.streak(factstats.by_id(factstats.load())[steady.id]) == 1
+
+
+# --------------------------------------------------------------------------- F4
+
+
+def test_f4_a_named_pipe_or_a_link_in_place_of_a_line_file_is_read_as_empty_and_never_waited_on(home):
+    """<shared>/recheck is group writable for the work user. A named pipe in place of history.tsv made the plain open
+    of the owner's status timer wait for a writer that never comes."""
+    import os
+    import signal
+
+    from awb import factqueue
+
+    fact = add("A VPC keeps its CIDR after creation")
+    factstats.record([factstats.Check(fact.id, TODAY.isoformat(), "confirmed", "live")])
+    recheck.request([(fact.id, TODAY, "release note %s Virtual Private Cloud" % TODAY)])
+    assert len(factstats.load()) == 1 and len(factqueue.requests()) == 1
+    paths = (factstats.history_path(), factqueue.requested_path(), factqueue.refuted_path())
+    real = paths[0].read_bytes()
+
+    def late(*_):
+        raise AssertionError("the read waited on a named pipe")
+
+    signal.signal(signal.SIGALRM, late)
+    signal.alarm(20)
+    try:
+        for path in paths:
+            path.unlink(missing_ok=True)
+            os.mkfifo(path)
+        assert factstats.load() == [] and factqueue.requests() == [] and factqueue.refuted() == {}
+        elsewhere = home.shared / "recheck" / "elsewhere.tsv"
+        elsewhere.write_bytes(real)
+        for path in paths:
+            path.unlink()
+            path.symlink_to(elsewhere)
+        assert factstats.load() == [] and factqueue.requests() == [] and factqueue.refuted() == {}
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+    paths[0].unlink()
+    paths[0].write_bytes(real)
+    assert len(factstats.load()) == 1
+
+
+def test_f4_a_free_reason_of_a_hand_written_line_does_not_blank_the_facts_section(home):
+    """A "not run" line with a free reason became a key of not_run; a key that is no plain word made facts_ok refuse
+    the whole field, and the Facts section of the owner console said "not read yet" for good."""
+    from awb import status_shape
+
+    fact = add("A VPC keeps its CIDR after creation")
+    factstats.record([factstats.Check(fact.id, TODAY.isoformat(), "confirmed", "live")])
+    with open(factstats.history_path(), "a", encoding="utf-8") as fh:
+        fh.write("%s\t%s\tnot run\tlive\tA Reason, With Capitals; and <signs>\t\n" % (fact.id, TODAY))
+        fh.write("%s\t%s\tnot run\tlive\tthe flavor is sold out in eu-de-02\t\n" % (fact.id, TODAY))
+    checks = factstats.load()
+    assert [c.why for c in checks if c.outcome == "not run"][0].startswith("A Reason")
+    view = factstats.view(kb.load(home), checks, TODAY, queue={})
+    assert view["not_run"] == {"other": 1, "stock": 1}
+    assert status_shape.facts_ok(json.loads(json.dumps(view)))

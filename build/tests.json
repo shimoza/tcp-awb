@@ -38443,8 +38443,22 @@
    "name": "f5 three confirmations of one day count as one (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f5_three_confirmations_of_one_day_count_as_one",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-020",
+   "phase": "review-1206",
+   "name": "f4 a named pipe or a link in place of a line file is read as empty and never waited on (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f4_a_named_pipe_or_a_link_in_place_of_a_line_file_is_read_as_empty_and_never_waited_on",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-021",
+   "phase": "review-1206",
+   "name": "f4 a free reason of a hand written line does not blank the facts section (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f4_a_free_reason_of_a_hand_written_line_does_not_blank_the_facts_section",
+   "status": "passing"
   }
  ],
- "total_tests": 5492,
+ "total_tests": 5494,
  "checked": "2026-11-22"
 }
