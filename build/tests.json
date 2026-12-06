@@ -31482,8 +31482,15 @@
   {
    "id": "C26-transfer-events-1128",
    "phase": "winlab",
-   "name": "C-26: a refused get sends no red push, a transfer start older than six hours is not running (one transfer test replaced)",
-   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k \"refused_get or older_than_six_hours_is_not\"",
+   "name": "C-26: a refused get sends no red push, a transfer start older than a day is not running (one transfer test replaced)",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k \"refused_get or older_than_a_day_is_not\"",
+   "status": "passing"
+  },
+  {
+   "id": "L-HOST-1-transfer-day-1206",
+   "phase": "winlab",
+   "name": "L-HOST-1: a live winlab transfer of seven hours still holds the deploy (TRANSFER_HOURS 6 -> 24, two transfer tests replaced)",
+   "run": ".venv/bin/pytest tests/test_deploy_winlab_transfer.py -k \"older_than_a_day or seven_hours\"",
    "status": "passing"
   },
   {
@@ -38991,6 +38998,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5570,
+ "total_tests": 5571,
  "checked": "2026-11-22"
 }

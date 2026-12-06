@@ -2,7 +2,7 @@
 
 On 2026-11-25 a deploy replaced the installed tree under a 7.86 GB `awb winlab get` and killed it. `awb winlab get` and
 `put` now write a start (events kind `transfer`, id MACHINE@PID) and an end, and the root run of `sudo awb deploy`
-reads the events file before the plan: a transfer of the last 6 hours with no end and a live pid refuses the deploy
+reads the events file before the plan: a transfer of the last 24 hours with no end and a live pid refuses the deploy
 (exit 2, nothing changed), `--force` goes on, an ended transfer and a transfer whose pid is gone do not hold it (the
 second says it is stale). Nothing here touches systemd: the root run goes through the fake host of tests/test_deploy.py.
 Every test names the planted fault it must catch.
@@ -101,10 +101,20 @@ def test_a_dead_pid_goes_on_and_says_the_transfer_is_stale(world, board, capsys)
 
 
 @not_as_root
-def test_a_transfer_older_than_six_hours_does_not_hold_it(world, board, capsys):
-    """Planted: a window that is not applied lets a start of last week hold the deploy for a pid that was reused."""
-    started(board, os.getpid(), ago=6 * 60 + 5)
+def test_a_transfer_older_than_a_day_does_not_hold_it(world, board, capsys):
+    """Planted: a window that is not applied lets a start of last week hold the deploy for a pid that was reused.
+    Replaces test_a_transfer_older_than_six_hours_does_not_hold_it: `TRANSFER_HOURS` 6 -> 24 (L-HOST-1 of
+    docs/limits.md, 2026-12-06)."""
+    started(board, os.getpid(), ago=24 * 60 + 5)
     assert deploy(world) == 0, capsys.readouterr()
+
+
+@not_as_root
+def test_a_live_transfer_of_seven_hours_still_holds_it(world, board, capsys):
+    """L-HOST-1: under the 6 h window a deploy cut off a live winlab get that ran longer than 6 h."""
+    started(board, os.getpid(), ago=7 * 60)
+    assert deploy(world) == 2
+    assert capsys.readouterr().err.strip() == "awb deploy: " + HOLD % (CODE, hm(minutes_ago(7 * 60)))
 
 
 @not_as_root
@@ -180,11 +190,12 @@ def test_a_refused_get_sends_no_red_push(writer, tmp_path):
     assert events.running_now(events.read(writer)) == []
 
 
-def test_a_transfer_start_older_than_six_hours_is_not_running(writer):
-    """C-26: a get killed by SIGKILL leaves a start with no end; it showed under "Running now" for weeks."""
+def test_a_transfer_start_older_than_a_day_is_not_running(writer):
+    """C-26: a get killed by SIGKILL leaves a start with no end; it showed under "Running now" for weeks.
+    Replaces test_a_transfer_start_older_than_six_hours_is_not_running: `TRANSFER_HOURS` 6 -> 24 (L-EVENTS-1)."""
     eid = "lab-1@%d" % dead_pid()
-    events.start("transfer", eid, project=CODE, board=writer, now=NOW - dt.timedelta(hours=7))
-    events.start("transfer", "lab-2@1", project=CODE, board=writer, now=NOW - dt.timedelta(hours=5))
+    events.start("transfer", eid, project=CODE, board=writer, now=NOW - dt.timedelta(hours=25))
+    events.start("transfer", "lab-2@1", project=CODE, board=writer, now=NOW - dt.timedelta(hours=23))
     assert [i["id"] for i in events.running_now(events.read(writer), NOW)] == ["lab-2@1"]
 
 

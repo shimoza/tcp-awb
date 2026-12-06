@@ -53,7 +53,7 @@ checked where the commits leave, at the push.
 A running `awb winlab get` or `put` holds the deploy back: a deploy replaces the installed tree under it (one killed a
 7.86 GB get on 2026-11-25). Both write a start and an end to the events file (see "Winlab") and `sudo awb deploy`
 refuses in one line, exit 2 and nothing changed, "a winlab transfer runs for tcp-xxxx since HH:MM; deploy after it ends
-or with --force" while a transfer of the last 6 hours has no end and its process lives. `--force` deploys anyway and
+or with --force" while a transfer of the last 24 hours has no end and its process lives. `--force` deploys anyway and
 cuts the transfer off (the same get again resumes it). A start whose process is gone, a transfer that was killed, is
 stale: the deploy says so and goes on. The dry run and a host without a shared side are not held.
 The deploy installs the commit as a release of its own and restarts only what the change touched, plus every running

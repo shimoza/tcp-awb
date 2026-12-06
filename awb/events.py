@@ -24,7 +24,7 @@ closed (`awb dev answer`, `awb dev close`). A start with the key (kind, id) of a
 
 A winlab transfer (`awb winlab get` and `put`, kind `transfer`, B-105) starts as `MACHINE@PID` with the process id of
 the command and ends with its outcome. One that dies leaves its start: `running_now` shows it and `sudo awb deploy`
-reads it (a start of the last 6 hours whose pid lives holds the deploy back, `deploy.transfer_hold`).
+reads it (a start of the last 24 hours whose pid lives holds the deploy back, `deploy.transfer_hold`).
 
 The readers: `running_now` (open items with their ETA, overdue when the ETA passed) and `ended_since` (ended items
 since a time, with the start when it is known); `awb owner status` prints both first, the owner status file carries
@@ -302,7 +302,7 @@ def _pair(events: list[dict], now: dt.datetime) -> tuple[list[dict], list[dict]]
     return list(opened.values()), ended
 
 
-TRANSFER_HOURS = 6
+TRANSFER_HOURS = 24
 """A winlab transfer start older than this with no end was killed (SIGKILL runs no finally): it is not running
 (C-26; the deploy holds for the same span, awb/deploy.py TRANSFER_HOURS)."""
 

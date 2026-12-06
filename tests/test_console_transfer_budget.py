@@ -38,7 +38,7 @@ def test_a_running_transfer_is_in_now_and_the_pending_deploy_names_the_project_i
     b = board(home)
     events.start("transfer", "lab-1@4242", project=CODE, board=b, now=NOW - dt.timedelta(minutes=25))
     events.start("transfer", "lab-1@4300", project="tcp-k2wd", board=b, now=NOW - dt.timedelta(minutes=10))
-    events.start("transfer", "lab-1@4100", project=CODE, board=b, now=NOW - dt.timedelta(hours=7))    # too old
+    events.start("transfer", "lab-1@4100", project=CODE, board=b, now=NOW - dt.timedelta(hours=25))    # too old
     events.start("transfer", "lab-1@4400", project=CODE, board=b, now=NOW - dt.timedelta(minutes=50))
     events.end("transfer", "lab-1@4400", "ok", project=CODE, board=b, now=NOW - dt.timedelta(minutes=40))
     asked = []
@@ -56,7 +56,7 @@ def test_a_running_transfer_is_in_now_and_the_pending_deploy_names_the_project_i
     assert all(set(i) == {"kind", "id", "state", "start", "end", "note"} for i in now)
     assert sorted(asked) == [4242, 4300]
     # the same rule as the deploy: the span of deploy.open_transfers
-    assert deploy.TRANSFER_HOURS == events.TRANSFER_HOURS == 6
+    assert deploy.TRANSFER_HOURS == events.TRANSFER_HOURS == 24
 
 
 def test_a_stale_transfer_alone_leaves_the_pending_deploy_as_it_was(home, tmp_path):
