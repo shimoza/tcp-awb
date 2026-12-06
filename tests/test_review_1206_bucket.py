@@ -76,3 +76,92 @@ def test_g2_an_old_put_without_a_row_is_still_fetched_once(svc, lab, cust_projec
     into = tmp_path / "fetched"
     assert "1 new file(s)" in run(["fetch", c, "--into", str(into)], capsys)[1]
     assert "0 new file(s)" in run(["fetch", c, "--into", str(into)], capsys)[1]
+
+
+# --------------------------------------------------------------------------- G3
+
+
+class FolderBucket(MemBucket):
+    """MemBucket with the common prefixes of a listing by delimiter, as OBS gives them."""
+
+    def list(self, prefix: str = "", delimiter: str = "", page: int = 1000) -> obs.Listing:
+        found = sorted(k for k in self.objects if k.startswith(prefix))
+        if not delimiter:
+            return super().list(prefix)
+        keys, prefixes = [], []
+        for k in found:
+            rest = k[len(prefix):]
+            if delimiter in rest:
+                p = prefix + rest[:rest.index(delimiter) + 1]
+                if p not in prefixes:
+                    prefixes.append(p)
+            else:
+                keys.append((k, len(self.objects[k]), "etag"))
+        return obs.Listing(keys, prefixes, {k: "2026-12-06T14:00:00.000Z" for k, _, _ in keys})
+
+
+def context(home, c, created: str = ""):
+    settings = dict(xchg.DEFAULTS, bucket_tenant="test-1", max_mb="1")
+    return keys_exchange.Context(
+        settings, lambda alias: object(), lambda bucket, keys_: c, lambda: home,
+        lambda code: SimpleNamespace(code=code, customer="", created=created) if code == CODE else None,
+        lambda subject, message: None)
+
+
+@pytest.fixture
+def now(monkeypatch):
+    t = {"t": NOW}
+    monkeypatch.setattr(keys_exchange, "_now", lambda: t["t"])
+    return t
+
+
+def _take(ctx, c, body: bytes) -> dict:
+    c.objects[xchg.INBOX + "sizing.txt"] = body
+    found = keys_exchange._inbox_files(ctx, "lab")
+    ident = keys_exchange._file_id("lab", found[0]["key"], found[0]["etag"])
+    answer, out = keys_exchange.serve_take_lab(ctx, {"project": CODE, "id": ident})
+    assert answer["state"] == "taken" and out is not None
+    out.unlink()
+    return answer
+
+
+def test_g3_a_lab_take_of_a_name_taken_before_keeps_the_first_original(home, now):
+    c = MemBucket("awb-lab-eu-de")
+    ctx = context(home, c, created="2026-11-02")
+    first = _take(ctx, c, b"Two clusters and one load balancer.\n")
+    second = _take(ctx, c, b"Three clusters and two load balancers.\n")
+    taken = "2026-11/%s/in/" % CODE
+    assert first["stored"] == "sizing.txt" and second["stored"] != "sizing.txt"
+    assert c.objects[taken + "sizing.txt"] == b"Two clusters and one load balancer.\n", "never replaced in silence"
+    assert c.objects[taken + second["stored"]] == b"Three clusters and two load balancers.\n"
+    assert second["name"] == "sizing.txt", "the session keeps its file name"
+
+
+def test_g3_an_owner_take_of_a_name_taken_before_keeps_the_first_original(svc, cust_project, capsys):
+    from tests.test_xchg import _grant
+
+    own = svc._obs_client("awb", None)
+    _grant(capsys, cust_project.code)
+    first = ("Kick-off with %s: migrate the database cluster.\n" % fx.CUSTOMER_FORMS[0]).encode()
+    second = ("Kick-off with %s: migrate the file servers.\n" % fx.CUSTOMER_FORMS[0]).encode()
+    own.objects["inbox/kickoff.txt"] = first
+    code, out, err = run(["inbox", "take", "the text"], capsys)
+    assert code == 0, err
+    own.objects["inbox/kickoff.txt"] = second
+    code, out, err = run(["inbox", "take", "the text"], capsys)
+    if code != 0:                       # the first original in in/ matches the words too: take the inbox file by id
+        ident = next(w for w in err.split() if w.startswith("own-"))
+        code, out, err = run(["inbox", "take", "--id", ident], capsys)
+    assert code == 0, err
+    kept = {k: v for k, v in own.objects.items() if "/%s/in/kickoff" % cust_project.code in k}
+    assert len(kept) == 2 and first in kept.values() and second in kept.values()
+    assert own.objects[next(k for k in kept if k.endswith("/in/kickoff.txt"))] == first
+
+
+def test_g3_free_in_key_gives_the_name_then_the_stamped_one(now):
+    c = MemBucket("awb-lab-eu-de")
+    assert keys_exchange.free_in_key(c, "2026-11/%s/in/" % CODE, "a.pdf") == "2026-11/%s/in/a.pdf" % CODE
+    c.objects["2026-11/%s/in/a.pdf" % CODE] = b"x"
+    c.objects["2026-11/%s/in/a.html" % CODE] = b"x"
+    got = keys_exchange.free_in_key(c, "2026-11/%s/in/" % CODE, "a.pdf")
+    assert got == "2026-11/%s/in/a-2026-12-06-1432.pdf" % CODE

@@ -461,16 +461,24 @@ def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, s
     return base, ext, kind, lang, list(dict.fromkeys(notes))
 
 
-def free_key(c, base: str, ext: str, stamp: str | None = None) -> str:
-    """The first of base.ext, base-<stamp>.ext, base-<stamp>-2.ext ... that is not there yet and whose page (.html)
-    is not there either: a put never overwrites, and a document issued again carries the German stamp
-    (bucket_layout.stamp, `2026-12-05-1815`). Called under _PUT_LOCK."""
+def free_key(c, base: str, ext: str, stamp: str | None = None, page: bool = True) -> str:
+    """The first of base.ext, base-<stamp>.ext, base-<stamp>-2.ext ... that is not there yet and (with `page`, for a
+    put) whose page (.html) is not there either: a put never overwrites, and a document issued again carries the
+    German stamp (bucket_layout.stamp, `2026-12-05-1815`). Called under _PUT_LOCK."""
     stamp = stamp or bucket_layout.stamp(_now())
     stems = [base] + ["%s-%s" % (base, stamp)] + ["%s-%s-%d" % (base, stamp, n) for n in range(2, CLASH_MAX + 1)]
     for stem in stems:
-        if c.head(stem + ext) is None and (ext == ".html" or c.head(stem + ".html") is None):
+        if c.head(stem + ext) is None and (not page or ext == ".html" or c.head(stem + ".html") is None):
             return stem + ext
     raise XchgError("more than %d puts of the same key in one minute" % CLASH_MAX)
+
+
+def free_in_key(c, folder_in: str, name: str) -> str:
+    """The key in `folder_in` (a project's in/) for a taken original `name`: the name itself when no object has it
+    yet, else the name with the German stamp (and -2, -3 ...), as free_key gives a put. A take never replaces an
+    original in silence (review of 2026-12-06, G3). Called under _PUT_LOCK."""
+    stem, ext = os.path.splitext(name)
+    return free_key(c, folder_in + stem, ext, page=False)
 
 
 # INDEX.md beside the date folders (task BK1): one row per put, newest first, rewritten by the key service on every
@@ -929,11 +937,15 @@ def serve_take_lab(ctx: Context, req: dict, caller: str | None = None) -> tuple[
         if problems:
             return {"ok": True, "state": "held", "problems": problems}, None
         opaque = gate.is_opaque(name, local.read_bytes())
-        c.copy(f["key"], lab_folder(ctx, code) + IN + name)
+        with _PUT_LOCK:
+            # a HEAD first: an original of the same name taken before stays, this one gets the stamped name (G3)
+            target = free_in_key(c, lab_folder(ctx, code) + IN, name)
+            c.copy(f["key"], target)
         c.delete(f["key"])
         out = _temp_file(ctx, "awb-xchg-")
         os.replace(local, out)
-        return {"ok": True, "state": "taken", "name": name, "opaque": opaque}, out
+        return {"ok": True, "state": "taken", "name": name, "opaque": opaque,
+                "stored": target.rsplit("/", 1)[-1]}, out
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -1005,8 +1017,10 @@ def serve_take_owner(ctx: Context, req: dict, caller: str | None = None) -> dict
         raise
     os.chmod(dst, 0o600)
     folder, _ = bucket.ensure_folder(c, project)
-    target = folder + IN + name
-    c.copy(src, target)
+    with _PUT_LOCK:
+        # a HEAD first: an original of the same name taken before stays, this one gets the stamped name (G3)
+        target = free_in_key(c, folder + IN, name)
+        c.copy(src, target)
     if c.head(target) is None:
         raise XchgError("the copy into the project's folder did not arrive; the inbox keeps the file")
     c.delete(src)

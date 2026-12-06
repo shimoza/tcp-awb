@@ -39304,8 +39304,29 @@
    "name": "G2: an old put without a row is still fetched once",
    "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g2_an_old_put_without_a_row_is_still_fetched_once",
    "status": "passing"
+  },
+  {
+   "id": "R1206-G3-a-lab-take-of-a-name-taken-before-keeps-the-first-",
+   "phase": "review1206",
+   "name": "G3: a lab take of a name taken before keeps the first original",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g3_a_lab_take_of_a_name_taken_before_keeps_the_first_original",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G3-an-owner-take-of-a-name-taken-before-keeps-the-fir",
+   "phase": "review1206",
+   "name": "G3: an owner take of a name taken before keeps the first original",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g3_an_owner_take_of_a_name_taken_before_keeps_the_first_original",
+   "status": "passing"
+  },
+  {
+   "id": "R1206-G3-free-in-key-gives-the-name-then-the-stamped-one",
+   "phase": "review1206",
+   "name": "G3: free in key gives the name then the stamped one",
+   "run": ".venv/bin/pytest tests/test_review_1206_bucket.py::test_g3_free_in_key_gives_the_name_then_the_stamped_one",
+   "status": "passing"
   }
  ],
- "total_tests": 5615,
+ "total_tests": 5618,
  "checked": "2026-11-22"
 }
