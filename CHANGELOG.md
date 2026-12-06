@@ -72,6 +72,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - TCP Facts keeps a fact on a service the service description marks only "no longer bookable" (WAF Classic since 01.06.2026, still running for existing customers) and adds the note "(Existing installations only: the service description marks NAME as no longer bookable for new orders from DATE.)"; a service no longer available or on the hand-kept list keeps the fact out as before (`dataset.bookable_note`, owner's word 2026-12-02). Tests: `tests/test_dataset_bookable_note.py`.
 
 ### Fixed
+- Lab bucket: under `_archive/` of its project folder a session reads and never deletes; the layout of 2026-12-05 had put the older versions inside the folder a session may delete in (review 2026-12-06, G1).
 - Facts on the owner side: `history.tsv`, `requested.tsv` and `refuted.tsv` are read without waiting and only as regular files (`safefile.read_head`), so a named pipe or a link in their place no longer stops the owner status; a "not run" line with a free reason counts under its kind and no longer blanks the Facts section (review 2026-12-06, F4).
 - Recheck queue: the row of unchanged confirmations counts days, not lines: three confirmations of one day by one session no longer take a fact out of the queue (review 2026-12-06, F5).
 - Recheck queue: a negative (a fact with tried texts) never leaves the queue after three unchanged confirmations, like a short-lived fact: no docs change would bring it back (review 2026-12-06, F3).

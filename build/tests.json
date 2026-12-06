@@ -38457,8 +38457,15 @@
    "name": "f4 a free reason of a hand written line does not blank the facts section (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f4_a_free_reason_of_a_hand_written_line_does_not_blank_the_facts_section",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-022",
+   "phase": "review-1206",
+   "name": "g1 a session reads the archive of its folder and never deletes in it (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_keys.py::test_g1_a_session_reads_the_archive_of_its_folder_and_never_deletes_in_it",
+   "status": "passing"
   }
  ],
- "total_tests": 5494,
+ "total_tests": 5495,
  "checked": "2026-11-22"
 }
