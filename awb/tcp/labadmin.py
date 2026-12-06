@@ -610,6 +610,12 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
             or "OS-AUTH" in segs:
         return []
     data = data if isinstance(data, dict) else {}
+    if family(service) == "dli" and str(data.get("is_success")).lower() == "false":
+        # DLI answers a failed create with status 200 and {"is_success": false, ...}, the queue_name of the request
+        # still in it: nothing was made, so nothing is recorded and the end never deletes a queue of that name that
+        # somebody else owns (review of 2026-12-06, L8). The same for every DLI create (queue, database,
+        # connection): the field is DLI's own verdict
+        return []
 
     def item(label, name, delete):
         return {"label": label, "name": name, "delete": dict(delete, region=region)}
