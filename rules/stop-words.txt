@@ -154,6 +154,8 @@ Peering Connection
 # common English words a test or a title writes in capitals (added 2026-12-06)
 With
 Capitals
+# an invented harmless German term of tests/test_crosscheck_review_console.py (added 2026-12-06)
+Wartungsfenster Nord
 # SQL keywords, written in capitals in statements and error texts
 CREATE
 TABLE
