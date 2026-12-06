@@ -120,3 +120,70 @@ def test_l2_an_iam_grant_made_with_put_is_recorded_with_the_delete_that_takes_it
     # the rename of a subnet stays no create
     assert labadmin.creates("PUT", "vpc", "/v1/%s/vpcs/%s/subnets/%s" % (P_DE, U1, U2), {}, 200, {}, "eu-de",
                             absent=True) == []
+
+
+# --------------------------------------------------------------------------- L3
+
+
+def _aged(svc, days: float, read_days: float | None = None):
+    """The open run with every create `days` old (and last read `read_days` ago)."""
+    from datetime import datetime, timedelta, timezone
+
+    def stamp(d):
+        return (datetime.now(timezone.utc) - timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    p = svc.paths_fn()
+    record = next(r for r in labadmin.load_runs(p) if r.get("state") == "open")
+    for c in record["created"]:
+        c["at"] = stamp(days)
+        if read_days is not None and c.get("read_at"):
+            c["read_at"] = stamp(read_days)
+    labadmin.save(p, record)
+    return p
+
+
+def _states(svc):
+    record = next(r for r in labadmin.load_runs(svc.paths_fn()) if r.get("state") == "open")
+    return {c["label"]: (c["state"], bool(c.get("read_ok"))) for c in record["created"]}
+
+
+def test_l3_the_read_of_a_subnet_goes_to_the_path_vpc_reads_it_at():
+    d = {"method": "DELETE", "service": "vpc", "path": "/v1/%s/vpcs/%s/subnets/%s" % (P_DE, U1, U2)}
+    assert labadmin._read_path(d) == "/v1/%s/subnets/%s" % (P_DE, U2)
+    assert labadmin._read_path(dict(d, path="/v1/%s/vpcs/%s" % (P_DE, U1))) == "/v1/%s/vpcs/%s" % (P_DE, U1)
+
+
+def test_l3_a_status_read_that_answers_404_at_a_path_never_read_before_leaves_the_create_live(session, api):
+    """`awb lab run status` read a create that was live for a day at its delete path and set it to removed on a
+    404. For a kind whose delete path is no read route the 404 says nothing: the create left the list the end
+    deletes and the end reported clean while it ran on."""
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    api.answers["instances"] = (200, {"instance": {"id": U1, "name": "lr-db"}})
+    made = lab_call(svc, uid, "POST", "rds", "/v3/{project_id}/instances", run, body={"name": "lr-db"})
+    assert made["created"] == ["rds instances"], made
+    _aged(svc, 2)
+    api.sent.clear()
+    assert run_op(svc, uid, "status")["runs"][0]["left"][0]["state"] == "live"
+    assert [m for m, *_ in api.sent] == ["GET"]                      # read once, the 404 proved nothing
+    assert _states(svc) == {"rds instances": ("live", False)}
+    # the end still sends its delete
+    api.live.add("/v3/%s/instances/%s" % (P_DE, U1))
+    ended = run_op(svc, uid, "end")
+    assert [r["label"] for r in ended["removed"]] == ["rds instances"] and api.live == set(), ended
+
+
+def test_l3_a_404_after_a_read_that_answered_200_removes_the_create(session, api):
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    api.answers["instances"] = (200, {"instance": {"id": U1, "name": "lr-db"}})
+    lab_call(svc, uid, "POST", "rds", "/v3/{project_id}/instances", run, body={"name": "lr-db"})
+    path = "/v3/%s/instances/%s" % (P_DE, U1)
+    api.live.add(path)
+    _aged(svc, 2)
+    run_op(svc, uid, "status")
+    assert _states(svc) == {"rds instances": ("live", True)}        # the read path answered: it is a read route
+    api.live.discard(path)                                           # deleted in the console
+    _aged(svc, 3, read_days=2)
+    assert run_op(svc, uid, "status")["runs"][0]["left"] == []
+    assert _states(svc)["rds instances"][0] == "removed"

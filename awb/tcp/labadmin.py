@@ -1399,31 +1399,56 @@ def rules_of_group(p, run: dict, group: str) -> list[tuple]:
     return reads
 
 
+READ_ROUTES = frozenset({("vpc", "security-groups"), ("vpc", "security-group-rules")})
+"""(service, kind) whose delete path is known to be a read route as well (GET /v1/{project_id}/security-groups/{id},
+.../security-group-rules/{id}; run 6bq3 of tcp-bytg): a 404 of that read proves the resource gone. For any other
+kind a 404 of the status re-read counts only after the same read answered 200 once (`read_ok`)."""
+
+
+def _read_route_known(d: dict) -> bool:
+    segs = _segs(d.get("path"))
+    return len(segs) >= 2 and (d.get("service"), segs[-2]) in READ_ROUTES
+
+
 def _mark_gone(svc, p, alias: str, login: dict, items: list[tuple], by: str) -> list[tuple]:
     """One read of each (run, n, delete) outside the lock; a create the read proves gone (404, or what _gone counts)
     is set from live or failed to removed with `removed_in` = `by` and the time of the read. Returns the (run, n)
-    marked. A read that fails proves nothing and leaves the record as it is."""
+    marked. A read that fails proves nothing and leaves the record as it is.
+
+    An item of the status re-read carries a fourth value, `read_ok` of its record (review of 2026-12-06, L3): for
+    it a 404 is proof only when the read path is a known read route (READ_ROUTES) or answered 200 at an earlier
+    read. GET of a delete path that is no read route answers 404 while the resource is there (a subnet read at its
+    delete path), and the status would take a live create off the list the end deletes. A read that answers 200
+    and does not prove gone sets `read_ok` on the record."""
     gone: dict[str, set] = {}
-    for rid, n, d in items:
+    seen: dict[str, set] = {}
+    for item in items:
+        rid, n, d = item[:3]
+        strict = len(item) > 3
         if not d.get("service") or not d.get("path"):
             continue
         try:
             signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
-            if _gone(svc, signer, rid, d):
-                gone.setdefault(rid, set()).add(n)
+            is_gone, status = _read_gone(svc, signer, rid, d)
         except (LabAdminError, OSError, ValueError, KeyError, TypeError):
             continue
-    if not gone:
+        if is_gone and (not strict or status != 404 or item[3] or _read_route_known(d)):
+            gone.setdefault(rid, set()).add(n)
+        elif strict and not is_gone and status == 200 and not item[3]:
+            seen.setdefault(rid, set()).add(n)
+    if not gone and not seen:
         return []
     marked = []
     with svc.lab.lock:
         for r in load_runs(p):
-            if r.get("id") not in gone:
+            if r.get("id") not in gone and r.get("id") not in seen:
                 continue
             for c in r.get("created", []):
-                if c.get("n") in gone[r["id"]] and c.get("state") in ("live", "failed"):
+                if c.get("n") in gone.get(r["id"], ()) and c.get("state") in ("live", "failed"):
                     c.update(state="removed", removed_in=by, gone_read=_now())
                     marked.append((r["id"], c.get("n")))
+                elif c.get("n") in seen.get(r["id"], ()):
+                    c["read_ok"] = True
             save(p, r)
     return marked
 
@@ -1445,8 +1470,10 @@ def reread_stale(svc, p, project: str | None) -> list[tuple]:
     """`awb lab run status`: a create listed live for more than a day is read once (GET through the key service with
     the run's own login); one the read proves gone is set to removed (`removed_in` "status read"), so the record
     stops saying live for what the cloud says is gone (a rule deleted with its group, a resource deleted in the
-    console). Each create is read at most once a day, at most STALE_READS per status; a kept create, a tenant
-    that cannot be signed for and a record of unknown age are left alone. Returns the (run, n) marked."""
+    console). A 404 is proof only for a known read route or after the read answered 200 once (`_mark_gone`), so a
+    create whose delete path cannot be read stays live and the end still deletes it. Each create is read at most
+    once a day, at most STALE_READS per status; a kept create, a tenant that cannot be signed for and a record of
+    unknown age are left alone. Returns the (run, n) marked."""
     picked: dict[tuple, list[tuple]] = {}
     count = 0
     with svc.lab.lock:
@@ -1464,7 +1491,8 @@ def reread_stale(svc, p, project: str | None) -> list[tuple]:
                     continue
                 c["read_at"] = _now()
                 touched = True
-                picked.setdefault((r["tenant"], r["project"]), []).append((r["id"], c.get("n"), dict(d)))
+                picked.setdefault((r["tenant"], r["project"]), []).append((r["id"], c.get("n"), dict(d),
+                                                                           bool(c.get("read_ok"))))
                 count += 1
             if touched:
                 save(p, r)
@@ -2069,6 +2097,11 @@ def _read_path(d: dict) -> str:
     path = str(d.get("path") or "")
     if d.get("method") == "POST" and isinstance(servers, list) and servers and isinstance(servers[0], dict):
         return path.rsplit("/", 1)[0] + "/" + str(servers[0].get("id"))
+    segs = _segs(path)
+    if d.get("service") == "vpc" and len(segs) == 6 and segs[0] == "v1" and segs[2] == "vpcs" and segs[4] == "subnets":
+        # VPC deletes a subnet below its VPC and reads it beside the VPCs: GET of the delete path answers 404 for a
+        # subnet that is there (tcp-qg4v ask 2026-12-05-1; review of 2026-12-06, L3)
+        return "/v1/%s/subnets/%s" % (segs[1], segs[5])
     return path
 
 
@@ -2076,6 +2109,11 @@ def _gone(svc, signer, run_id: str, d: dict) -> bool:
     """True when a read of the resource after its delete answers 404, or answers an ECS server in status DELETED
     (the platform still shows a deleted server for a while, tcp-s2z5 2026-11-25); False for any other answer or
     none."""
+    return _read_gone(svc, signer, run_id, d)[0]
+
+
+def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
+    """(`_gone`, the HTTP status of the read; 0 when the read could not be sent)."""
     read = d.get("read") if isinstance(d.get("read"), dict) else None
     if d.get("check") == "kms":
         # describe-key is a POST with the key in its body; a key in pending deletion counts as gone
@@ -2083,25 +2121,25 @@ def _gone(svc, signer, run_id: str, d: dict) -> bool:
             status, _headers, raw, _path = _send(svc, signer, run_id, "POST", d["service"], read["path"], {},
                                                  {"key_id": d["body"]["key_id"]}, {}, None, None, None)
         except (LabAdminError, KeyError, TypeError):
-            return False
-        return status == 404 or (status == 200 and _kms_gone(raw))
+            return False, 0
+        return status == 404 or (status == 200 and _kms_gone(raw)), status
     try:
         status, _headers, raw, _path = _send(svc, signer, run_id, "HEAD" if d["service"] == "obs" else "GET",
                                              d["service"], read["path"] if read else _read_path(d),
                                              (read.get("query") if read else d.get("query")) or {}, None,
                                              dict(d.get("headers") or {}), None, None, None)
     except LabAdminError:
-        return False
+        return False, 0
     if status == 404:
-        return True
+        return True, status
     if status == 200 and d.get("check") == "alarms":
         try:
-            return json.loads(raw or b"{}").get("alarms") == []
+            return json.loads(raw or b"{}").get("alarms") == [], status
         except (ValueError, AttributeError):
-            return False
+            return False, status
     if status == 200 and d.get("check") == "routes":
-        return _routes_gone(raw, d)
-    return status == 200 and d.get("service") == "ecs" and _server_deleted(raw)
+        return _routes_gone(raw, d), status
+    return status == 200 and d.get("service") == "ecs" and _server_deleted(raw), status
 
 
 def _routes_gone(raw: bytes, d: dict) -> bool:

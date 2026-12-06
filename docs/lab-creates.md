@@ -29,7 +29,10 @@ on 2026-12-02.
   before the parent was kept is read once and taken off on 404.
 - `awb lab run status` reads a create listed live for more than a day once (GET through the key service with the
   run's login, at most 20 per status, each at most once a day) and sets it to removed when the read proves it gone
-  (`removed_in` "status read"). A read that answers proves nothing and leaves the record live.
+  (`removed_in` "status read"). A read that answers proves nothing and leaves the record live. A 404 proves gone
+  only for a security group or a rule, or after the same read answered 200 at an earlier status (`read_ok`): the
+  delete path of some kinds is no read route and answers 404 for a resource that is there, so such a create stays
+  live and the end still deletes it.
 - A Kubernetes object sent through the CCE endpoint with the header `X-Cluster-ID` is recorded by its name and deleted
   with the same header. The delete of its cluster by the session takes it off the record.
 - CCE makes the elastic IP of a node itself, so the run never sees its create. Before its deletes the end reads the
