@@ -546,7 +546,7 @@ def test_lr_the_work_rules_carry_the_lab_run_rule_and_sync_adds_it(tmp_path):
     assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == text
     work = (Path(__file__).resolve().parent.parent / "seal" / "work-claude" / "CLAUDE.md").read_text(encoding="utf-8")
     flat = " ".join(work.split())
-    assert "A lab run (test-10491, test-10497) starts only on his word" in flat
+    assert "A lab run (tcp-10491, tcp-10497) starts only on his word" in flat
     assert "awb lab run start, scripts call through awb.labclient, awb lab run end" in flat
     assert "Never ask him for logins." in flat
 
