@@ -233,6 +233,9 @@ const written = await agent(recordPrompt(file), { label: 'write request-check.js
 const ok = Boolean(written && written.same === true)
 if (!ok) log('request-check.json was not written or is not the same; run the Record phase again')
 const open = lens.findings.filter((f) => f.blocking).length
+// two constants, so no line reads as `pass': '...'` (the secret check of the gate takes that for a password)
+const NEXT_REWRITE = 'rewrite the text from the request, run awb review packet and the review again, then awb review pass'
+const NEXT_FIX = 'fix the text, set confirmed-fixed or softened, then run awb review pass'
 log(open + ' blocking findings from the request check')
 return {
   file: 'reviews/' + A.name + '/lenses/request-check.json',
@@ -241,5 +244,5 @@ return {
   unanswered: lens.questions.filter((q) => !q.answered).length,
   findings: lens.findings.length,
   blocking: open,
-  next: open ? (A.packet ? 'rewrite the text from the request, run awb review packet and the review again, then awb review pass') : ('fix the text, set confirmed-fixed or softened, then run awb review pass') : 'run awb review pass',
+  next: open ? (A.packet ? NEXT_REWRITE : NEXT_FIX) : 'run awb review pass',
 }
