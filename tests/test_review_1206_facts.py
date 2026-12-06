@@ -173,3 +173,85 @@ def test_f4_a_free_reason_of_a_hand_written_line_does_not_blank_the_facts_sectio
     view = factstats.view(kb.load(home), checks, TODAY, queue={})
     assert view["not_run"] == {"other": 1, "stock": 1}
     assert status_shape.facts_ok(json.loads(json.dumps(view)))
+
+
+# --------------------------------------------------------------------------- F2
+
+
+def _catalog():
+    from awb import offered
+
+    return offered.Catalog("12.2026", [
+        offered.Service("1", "Virtual Private Cloud", "network", "offered", ["VPC"]),
+        offered.Service("2", "Distributed Message Service", "application", "offered", ["DMS"])], [])
+
+
+def _page(folder, repo, path, title, first):
+    target = folder / repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(":original_name: x.html\n\n.. _x:\n\n%s\n%s\n\n%s\n\nA later paragraph about route tables.\n"
+                      % (title, "=" * len(title), first), encoding="utf-8")
+
+
+def test_f2_a_changed_page_of_a_service_repository_requests_the_live_facts_of_its_topic(home, tmp_path):
+    """A live fact cites its lab run and no page, so of the 1068 facts without a timer one could be reached by a
+    docs change. Now the changed page of the repository of a service requests the live facts that name the service
+    and share its topic."""
+    peering = add("A VPC peering connection routes between two VPCs of one region")
+    flowlog = add("A VPC flow log is written to a log group of LTS")
+    docs = add("The API reference lists a peering connection of a VPC by its id", grade="docs",
+               checked=TODAY.isoformat())
+    other = add("A DMS Kafka instance keeps a peering connection to its network", tags=["dms"])
+    cited = add("A VPC route table takes up to 200 routes")
+    folder = tmp_path / "docs"
+    page = "umn/source/vpc_peering_connection/creating_a_peering_connection.rst"
+    _page(folder, "virtual-private-cloud", page, "Creating a VPC Peering Connection",
+          "A peering connection routes traffic between two VPCs.")
+    entries = kb.load(home)
+    assert not peering.timed and not peering.block
+    changed = {"virtual-private-cloud": [page, "umn/source/_static/images/a.png"], "docsportal": ["doc/x.rst"],
+               "elastic-cloud-server": []}
+    rows, unknown, unread = refresh.docs_service_requests(entries, changed, _catalog(), TODAY, folder,
+                                                          skip={cited.id})
+    assert rows == [(peering.id, TODAY, "docs mirror virtual-private-cloud/%s" % page)]
+    assert unknown == ["docsportal"] and unread == 0
+    assert {flowlog.id, docs.id, other.id, cited.id}.isdisjoint({r[0] for r in rows})
+    # the request brings the fact into the queue and onto the worklist like any docs mirror request
+    assert refresh.docs_requests(entries, changed, {"virtual-private-cloud"}, TODAY) == []     # before: nothing
+    recheck.request([(i, TODAY - datetime.timedelta(days=0), why) for i, _, why in rows])
+    work = {w["id"]: w for w in refresh.worklist(entries, TODAY, refresh.work_reasons(entries, home, TODAY))}
+    assert work[peering.id]["reason"].startswith("docs mirror virtual-private-cloud/")
+
+
+def test_f2_a_repository_that_could_not_be_compared_requests_every_live_fact_of_its_service(home):
+    vpc = add("A VPC keeps its CIDR after creation")
+    dms = add("A DMS Kafka instance has three brokers at least", tags=["dms"])
+    rows, unknown, _ = refresh.docs_service_requests(kb.load(home), {"distributed-message-service-rocketmq": None},
+                                                     _catalog(), TODAY)
+    assert rows == [(dms.id, TODAY, "docs mirror distributed-message-service-rocketmq (every page)")] and not unknown
+    assert vpc.id not in {r[0] for r in rows}
+    assert [s.name for s in refresh.repo_services("identity-access-management-5", _catalog())] == []
+    assert [s.name for s in refresh.repo_services("virtual-private-cloud", _catalog())] == ["Virtual Private Cloud"]
+
+
+def test_f2_the_facts_no_source_can_bring_back_are_counted_for_the_facts_section(home):
+    """A fact without a timer that names no service of the catalogue is reached by no release note and no docs
+    page. It gets no timer; the Facts section counts it as "no source that can change"."""
+    from awb import factqueue, status_shape
+
+    named = add("A VPC keeps its CIDR after creation")
+    orphan = add("A token of the platform is valid for 24 hours", tags=["api"])
+    mirrored = add("A token of the platform carries the roles of its user", tags=["api"],
+                   source="live API call, eu-de; docs mirror: identity/api-ref/token.rst")
+    timed = add("A token of the platform is not accepted after its user is deleted", tags=["api"],
+                tried=["a call with the token after the delete: 401", "a second region with the same token: 401"])
+    entries = kb.load(home)
+    assert [e.id for e in factqueue.no_source(entries, _catalog())] == [orphan.id]
+    assert not orphan.timed and timed.timed and named.id != mirrored.id
+    view = factstats.view(entries, [], TODAY, queue={})
+    assert view["no_source"] == len(factqueue.no_source(entries))
+    assert status_shape.facts_ok(json.loads(json.dumps(view)))
+    old = {k: v for k, v in json.loads(json.dumps(view)).items() if k != "no_source"}
+    assert status_shape.facts_ok(old) and not status_shape.facts_ok(dict(old, no_source="many"))
+    assert any(line.startswith("no source that can change: %d fact(s)" % view["no_source"])
+               for line in factstats.stats_lines(view))

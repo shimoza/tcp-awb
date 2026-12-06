@@ -96,6 +96,26 @@ def requests(path=None) -> list[tuple[str, str, str]]:
     return out
 
 
+_CHANGING_SOURCE_RE = re.compile(r"(?i)\b(?:docs|documentation) mirror\b|service description|leistungsbeschreibung")
+
+
+def no_source(entries, catalog=None) -> list:
+    """The standing facts without a time expiry that no source can bring back to the queue: they name no service of
+    the catalogue, so no release note and no changed page of a docs repository reaches them, and their source cites
+    neither a page of the docs mirror nor the service description. They hold until a project disputes them (the
+    steering decision of 2026-12-06 on finding F2 of the review: shown in the Facts section, no timer)."""
+    from awb import offered
+
+    catalog = catalog or offered.load()
+    out = []
+    for e in entries:
+        if e.is_retired or e.timed or _CHANGING_SOURCE_RE.search(e.source or ""):
+            continue
+        if not any(offered.named_by(s, e.tags, e.statement) for s in catalog.services):
+            out.append(e)
+    return out
+
+
 def request_kind(reason: str) -> str:
     """The kind of a request (REQUEST_KINDS) from its reason, "other" for none of them."""
     return next((k for k in REQUEST_KINDS if reason.startswith(k)), "other")

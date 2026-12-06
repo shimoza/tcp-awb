@@ -38478,8 +38478,29 @@
    "name": "l5 a delete that answers 404 for a resource that is gone ends the record (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l5_a_delete_that_answers_404_for_a_resource_that_is_gone_ends_the_record",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-025",
+   "phase": "review-1206",
+   "name": "f2 a changed page of a service repository requests the live facts of its topic (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f2_a_changed_page_of_a_service_repository_requests_the_live_facts_of_its_topic",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-026",
+   "phase": "review-1206",
+   "name": "f2 a repository that could not be compared requests every live fact of its service (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f2_a_repository_that_could_not_be_compared_requests_every_live_fact_of_its_service",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-027",
+   "phase": "review-1206",
+   "name": "f2 the facts no source can bring back are counted for the facts section (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f2_the_facts_no_source_can_bring_back_are_counted_for_the_facts_section",
+   "status": "passing"
   }
  ],
- "total_tests": 5497,
+ "total_tests": 5500,
  "checked": "2026-11-22"
 }

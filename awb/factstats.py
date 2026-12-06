@@ -342,7 +342,8 @@ def view(entries, checks, today: datetime.date | None = None, *, queue: dict | N
             not_run[why] = not_run.get(why, 0) + 1
     r = rates(entries, checks)
     w = wasted(entries, checks)
-    return {"readable": True, "date": today.isoformat(),
+    from awb import factqueue
+    return {"no_source": len(factqueue.no_source(standing)), "readable": True, "date": today.isoformat(),
             "facts": len(standing), "by_grade": grades,
             "untimed": sum(1 for e in standing if not e.timed),
             "expired": sum(1 for e in standing if e.is_expired(today)),
@@ -370,6 +371,8 @@ def stats_lines(v: dict) -> list[str]:
     out = ["facts: %d standing (%s), %d without a time expiry, %d expired" % (
         v["facts"], ", ".join("%s %d" % kv for kv in sorted(v["by_grade"].items())) or "none", v["untimed"],
         v["expired"]),
+        "no source that can change: %d fact(s) without a time expiry name no service of the catalogue and cite no "
+        "docs page; they hold until a project disputes them" % v.get("no_source", 0),
         "checks in the history: %d (%s)" % (v["checks"], ", ".join("%s %d" % kv for kv in sorted(
             v["outcomes"].items())) or "none")]
     if v["not_run"]:

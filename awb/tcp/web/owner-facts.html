@@ -72,6 +72,7 @@ function show(f){
   var top=((f.rates||{}).service||[])[0];
   tile(box,"Standing",f.facts+" ("+count(f.by_grade)+")");
   tile(box,"No timer",f.untimed+" hold until a reason","ok");
+  if(f.no_source!=null){tile(box,"No source that can change",f.no_source+" of them: no service, no docs page",f.no_source?"warn":"ok");}
   tile(box,"Expired",String(f.expired),f.expired?"warn":"ok");
   tile(box,"Checks",f.checks+(f.checks?" ("+count(f.outcomes)+")":""));
   tile(box,"Highest error rate",top?top.key+" "+pct(top.rate)+" of "+top.checks:"no check yet",top&&top.rate>=0.25?"warn":"ok");

@@ -80,7 +80,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import awb
-from awb import codes, config, jobs, kb, offered, projects
+from awb import codes, config, jobs, kb, offered, projects, safefile
 from awb.tcp import board, dataset, mirror, price, recheck
 
 PARTS = ("mirrors", "release-notes", "prices", "knowledge", "wipe", "projects", "packages", "defaults", "dataset")
@@ -331,6 +331,88 @@ def docs_requests(entries: list[kb.Entry], changed: dict, repos: set[str], today
     return out
 
 
+DOC_STOP = set("""api ref reference umn doc docs source index rst user guide overview introduction static images
+image general common appendix change history faq faqs what how""".split())
+"""Words of a path or a title of the docs that say nothing about the topic of a page."""
+DOC_HEAD = 2048               # bytes read of a changed page for its title
+DOC_PAGES = 5000              # changed pages read per run for their topic; the pages past it are named in the report
+
+
+def repo_services(repo: str, catalog: offered.Catalog) -> list[offered.Service]:
+    """The services of the catalogue a repository of the docs organisation documents, by its name
+    ("elastic-cloud-server"); a name with an addition ("identity-access-management-5",
+    "distributed-message-service-rocketmq") by its longest beginning of two words or more that names a service."""
+    words = [w for w in re.split(r"[-_]+", repo) if w]
+    for n in range(len(words), 1 if len(words) > 1 else 0, -1):
+        found = catalog.find(" ".join(words[:n]))
+        if found:
+            return found
+    return []
+
+
+def page_topic(folder: Path | None, repo: str, path: str, names: set[str]) -> set[str]:
+    """The topic words of a page of the docs mirror: its file name, the folder it lies in and its title, without the
+    words of the service names and the words every docs path carries (DOC_STOP). The body is left out on purpose: on
+    the live base of 2026-12-06 a first paragraph or a table made one page share two words with a quarter of the
+    facts of its service. A page that cannot be read gives the words of its path alone."""
+    text = ""
+    if folder is not None:
+        try:
+            text = safefile.read_head(folder / repo / path, DOC_HEAD).decode("utf-8", "replace")
+        except (OSError, ValueError):
+            text = ""
+    title = next((ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith((":", ".."))
+                  and re.search(r"[A-Za-z0-9]", ln)), "")
+    stem = " ".join(re.sub(r"\.[A-Za-z0-9]+$", "", path).split("/")[-2:])
+    return _words("%s %s" % (re.sub(r"[/_.{}-]+", " ", stem), title[:200])) - names - DOC_STOP
+
+
+def docs_service_requests(entries: list[kb.Entry], changed: dict, catalog: offered.Catalog, today: datetime.date,
+                          folder: Path | None = None, skip: set[str] | None = None
+                          ) -> tuple[list[tuple[str, datetime.date, str]], list[str], int]:
+    """A fact checked live cites its lab run and no page, so a changed page never reached it (finding F2 of the
+    review of 2026-12-06, the steering decision of that day). A changed page of the docs repository of service S
+    requests the live facts that name S and share at least RN_SHARED topic words with the page (page_topic), as a
+    release note does: (id, today, "docs mirror REPO/PATH") once per fact, for the page it shares most words with. A repository
+    whose tree could not be compared (None) requests every live fact that names its service. Returns the requests,
+    the changed repositories that name no service of the catalogue and the pages left unread past DOC_PAGES.
+    `folder` is the docs folder of the mirror, `skip` the ids that have a request already."""
+    live = [e for e in entries if not e.is_retired and e.grade == "live" and e.id not in (skip or set())]
+    best: dict[str, tuple[int, str]] = {}
+    unknown: list[str] = []
+    read = unread = 0
+    for repo in sorted(changed):
+        paths = changed[repo]
+        if paths is not None and not paths:
+            continue
+        found = repo_services(repo, catalog)
+        if not found:
+            unknown.append(repo)
+            continue
+        mine = [(e, _words("%s %s" % (e.statement, " ".join(e.tags)))) for e in live
+                if any(_forms_match(e, s) for s in found)]
+        if not mine:
+            continue
+        if paths is None:
+            for e, _ in mine:
+                best.setdefault(e.id, (0, "docs mirror %s (every page)" % repo))
+            continue
+        names = set().union(*(_words(" ".join(s.forms())) for s in found), _words(repo.replace("-", " ")))
+        for path in sorted(paths):
+            if not _PAGE_RE.fullmatch(path):
+                continue
+            if read >= DOC_PAGES:
+                unread += 1
+                continue
+            read += 1
+            topic = page_topic(folder, repo, path, names)
+            for e, words in mine:
+                shared = len(topic & words)
+                if shared >= RN_SHARED and shared > best.get(e.id, (0, ""))[0]:
+                    best[e.id] = (shared, "docs mirror %s/%s" % (repo, path))
+    return [(i, today, reason) for i, (_, reason) in sorted(best.items())], unknown, unread
+
+
 _SD_SOURCE_RE = re.compile(r"(?i)service description|leistungsbeschreibung")
 
 
@@ -418,6 +500,18 @@ def part_mirrors(base: Path, *, update: bool, job: jobs.Job, p: config.Paths | N
                     % sum(1 for x in changed.values() if x is None) if None in changed.values() else ""))
                 repos = set(mirror.load_manifest(base / mirror.DOCS).get("repos", {}))
                 rows += docs_requests(entries, changed, repos, today)
+                by_service, unknown, unread = docs_service_requests(
+                    entries, changed, offered.load(), today, base / mirror.DOCS, {r[0] for r in rows})
+                rows += by_service
+                part.lines.append("documentation: %d live fact(s) name the service of a changed repository and "
+                                  "share its topic" % len(by_service))
+                if unknown:
+                    part.lines.append("documentation: %d changed repository(ies) name no service of the catalogue: %s"
+                                      % (len(unknown), ", ".join(unknown[:20])))
+                if unread:
+                    part.lines.append("documentation: %d changed page(s) past the first %d were not compared with "
+                                      "the facts" % (unread, DOC_PAGES))
+                    part.overdue += 1
     if p is not None:
         _request(part, rows)
     part.lines += mirror.status(base)
@@ -435,19 +529,8 @@ def rn_state(p: config.Paths) -> Path:
 
 
 def _forms_match(e: kb.Entry, s: offered.Service) -> bool:
-    """True when the tags or the statement of the entry name the service: a tag equals a name or short name, the
-    statement holds the name, or a short name of three letters or more written in capitals as a word."""
-    tags = {offered.key(t) for t in e.tags}
-    statement = " %s " % offered.norm(e.statement)
-    for form in s.forms():
-        if offered.key(form) in tags:
-            return True
-        if form.isupper() and len(form) >= 3:
-            if re.search(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(form), e.statement):
-                return True
-        elif len(form) >= 3 and " %s " % offered.norm(form) in statement:
-            return True
-    return False
+    """True when the tags or the statement of the entry name the service (offered.named_by)."""
+    return offered.named_by(s, e.tags, e.statement)
 
 
 def _stem(w: str) -> str:

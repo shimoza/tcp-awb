@@ -115,6 +115,8 @@ EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept
                 "import_failed", "requests", "docs_reports", "budget", "facts")
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
+FACTS_OPTIONAL = {"no_source"}
+"""Fields a newer writer adds: a status written before them stays valid."""
 FACTS_WORD_RE = re.compile(r"^[a-z0-9][a-z0-9.+_ -]{0,47}$")
 FACTS_ROWS = 200
 BUDGET_KEYS = {"readable", "at", "subscription", "credit", "runner", "fable_credit_usd", "models", "sync", "proposals",
@@ -205,7 +207,10 @@ def facts_ok(view) -> bool:
 
     if view == {"readable": False}:
         return True
-    if not isinstance(view, dict) or set(view) != FACTS_KEYS or view["readable"] is not True:
+    if not isinstance(view, dict) or not FACTS_KEYS <= set(view) <= FACTS_KEYS | FACTS_OPTIONAL \
+            or view["readable"] is not True:
+        return False
+    if not all(count(view[k]) for k in FACTS_OPTIONAL & set(view)):
         return False
     if not (isinstance(view["date"], str) and DAY_RE.match(view["date"])):
         return False
