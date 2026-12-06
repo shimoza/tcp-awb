@@ -39283,8 +39283,43 @@
    "name": "board: a red check stays while the passed one is not live or came first",
    "run": ".venv/bin/pytest tests/test_board_superseded_check.py::test_a_red_check_stays_while_the_passed_one_is_not_live_or_came_first",
    "status": "passing"
+  },
+  {
+   "id": "H1-1206-5612",
+   "phase": "review-1206",
+   "name": "kb customer ids (H1): a fact from a customer tenant with an address or an id is refused",
+   "run": ".venv/bin/pytest tests/test_kb_customer_ids.py::test_a_fact_from_a_customer_tenant_with_an_address_or_an_id_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "H1-1206-5613",
+   "phase": "review-1206",
+   "name": "kb customer ids (H1): the other forms of a customer source count",
+   "run": ".venv/bin/pytest tests/test_kb_customer_ids.py::test_the_other_forms_of_a_customer_source_count",
+   "status": "passing"
+  },
+  {
+   "id": "H1-1206-5614",
+   "phase": "review-1206",
+   "name": "kb customer ids (H1): a test tenant a network with its prefix and a docs source stay free",
+   "run": ".venv/bin/pytest tests/test_kb_customer_ids.py::test_a_test_tenant_a_network_with_its_prefix_and_a_docs_source_stay_free",
+   "status": "passing"
+  },
+  {
+   "id": "H1-1206-5615",
+   "phase": "review-1206",
+   "name": "kb customer ids (H1): a tried text an amend and a recheck are checked too",
+   "run": ".venv/bin/pytest tests/test_kb_customer_ids.py::test_a_tried_text_an_amend_and_a_recheck_are_checked_too",
+   "status": "passing"
+  },
+  {
+   "id": "H1-1206-5616",
+   "phase": "review-1206",
+   "name": "kb customer ids (H1): the test tenants cover the lab tenants",
+   "run": ".venv/bin/pytest tests/test_kb_customer_ids.py::test_the_test_tenants_cover_the_lab_tenants",
+   "status": "passing"
   }
  ],
- "total_tests": 5612,
+ "total_tests": 5617,
  "checked": "2026-11-22"
 }

@@ -29,6 +29,11 @@ billed, cost or fee with a number at most three words after it), a negative stat
 statement whose word overlap with an entry of the same scope is above 0.6 (unless `--force-new`). The statement, the
 source and every tried text are checked. No name, structured data, code, secret or token check runs inside (B-089,
 the owner's word of 2026-11-25): the knowledge base is inside the DMZ and a fact is written and shown as written.
+One narrow exception (H1 of the review of 2026-12-06, the owner's yes the same day): a fact whose source names a
+customer (a CUST code, the words "customer tenant" or a tenant alias that is not a test tenant) is refused when its statement or a tried text
+carries an IPv4 address, a UUID or a 32-character hex id (`customer_id_problems`); the harvest rule says "never a
+resource name, an IP, an ID", and the knowledge base is shown to the session of every customer. The test tenants
+(TEST_TENANTS) stay free.
 
 An entry may end with a check block: a line `--- check`, then `key: value` lines in this order (design F4 of
 2026-10-14): tier (read | write | decision | none), event (an ISO date, optional), calls (read: `GET service
@@ -480,6 +485,43 @@ def _unslugged(source: str) -> str:
     """The source with each web address written out as words: its separators (- _ / . and the rest, and the
     percent codes) become blanks, so a slug like bsi-c5-2020 or it-grundschutz reads as the words it carries."""
     return _SOURCE_ADDRESS_RE.sub(lambda m: " %s " % _SLUG_SEPARATORS_RE.sub(" ", m.group(0)), source or "")
+
+
+TEST_TENANTS = frozenset({"10491", "10497", "10498", "10503"})
+"""The digits of the test tenants (tcp-NNNNN and the old name test-NNNNN): a fact read there may carry an address or
+an id (customer_id_problems). labadmin.ALLOWED is a subset (tests/test_kb_customer_ids.py)."""
+_CUSTOMER_SOURCE_RE = re.compile(r"\bCUST-[A-Z0-9]{4}\b|(?i:\bcustomer(?:'s)? tenant\b)|\b(?:tcp|test)-([0-9]{5,6})\b")
+_CUSTOMER_IDS = (
+    ("an IPv4 address", re.compile(r"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)"
+                                   r"(?![\w.]|/\d)")),
+    ("a UUID", re.compile(r"(?i)(?<![0-9a-f-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f-])")),
+    ("a 32-character id", re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")),
+)
+
+
+def customer_source(source: str) -> bool:
+    """True when the source names a customer: a CUST code, the words "customer tenant", or a tenant alias whose
+    digits are not a test tenant."""
+    for m in _CUSTOMER_SOURCE_RE.finditer(source or ""):
+        if m.group(1) is None or m.group(1) not in TEST_TENANTS:
+            return True
+    return False
+
+
+def customer_id_problems(statement: str, source: str, tried: Sequence[str] = ()) -> list[str]:
+    """H1 of the review of 2026-12-06 (the owner's yes, narrow): a fact from a customer's tenant carries no IPv4
+    address (a network with its prefix, 10.0.0.0/8, is not one), no UUID and no 32-character hex id in its statement
+    or a tried text. The reason names the kind and the field, never the value. Nothing else is checked here (B-089)."""
+    if not customer_source(source):
+        return []
+    out = []
+    for label, text in [("the statement", statement), *[("tried %d" % i, x) for i, x in enumerate(tried, start=1)]]:
+        for kind, rx in _CUSTOMER_IDS:
+            if rx.search(text or ""):
+                out.append("%s carries %s and the source names a customer: a fact from a customer's tenant never "
+                           "carries a resource name, an address or an id (write the behaviour, not the resource)"
+                           % (label, kind))
+    return out
 
 
 def bsi_problems(statement: str, source: str, tried: Sequence[str] = (), path: Path | None = None, *,
@@ -1343,6 +1385,7 @@ def add(statement: str, *, scope: str, tags: Sequence[str], grade: str, cls: str
     reasons += _negative_problems(statement, tried, "--tried")
     if scope == "tcp":
         reasons += bsi_problems(statement, source, tried, tags=tags)
+    reasons += customer_id_problems(statement, source, tried)
 
     folder = root(where)
 
@@ -1449,6 +1492,8 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
         if old.scope == "tcp":
             reasons += bsi_problems(statement, old.source if source is None else source,
                                     old.tried if new_tried is None else new_tried, tags=old.tags)
+        reasons += customer_id_problems(statement, old.source if source is None else source,
+                                        old.tried if new_tried is None else new_tried)
         reasons += _duplicate_problems(near, force_new)
         if reasons:
             raise Refused(reasons, near)
@@ -1496,6 +1541,7 @@ def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), c
         reasons += _negative_problems(old.statement, tried, "--tried of the new check")
         if old.scope == "tcp":
             reasons += bsi_problems(old.statement, source, tried if tried else old.tried, tags=old.tags)
+        reasons += customer_id_problems(old.statement, source, tried if tried else old.tried)
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, grade=grade, source=source,
@@ -1686,6 +1732,7 @@ def merge(keep_id: str, drop_id: str, *, why: str | None = None, source: str | N
         tried = _joined(keep.tried, drop.tried)
         if keep.scope == "tcp":
             reasons += bsi_problems(keep.statement, joined, tried, tags=keep.tags)
+        reasons += customer_id_problems(keep.statement, joined, tried)
         for i, t in enumerate(tried[len(keep.tried):], start=1):
             reasons += text_problems("tried %d of %s" % (i, drop.id), t, reg)
         tags = _joined(keep.tags, drop.tags)
@@ -1745,6 +1792,7 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
         reasons += _negative_problems(old.statement, old.tried, "tried texts of the entry")
         if old.scope == "tcp":
             reasons += bsi_problems(old.statement, source, old.tried, tags=old.tags)
+        reasons += customer_id_problems(old.statement, source, old.tried)
         if reasons:
             raise Refused(reasons)
         return _save(folder, entries, _replace(old, source=source, checked=when,
