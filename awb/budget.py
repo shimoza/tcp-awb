@@ -6,6 +6,8 @@ of 2026-12-05 with the change to D3: the weekly billing reading comes from the h
                                         runner (`runs/budget-decision.json`), as far as the owner rules allow
     awb budget model CLASS              the model id and the pot of a task class (mechanical, build, review,
                                         judgment, ask)
+                                        show, decide and model print a reminder line when a class changed its
+                                        model and that model has no `awb kb bench run` of the last 7 days
     awb budget observe sub --weekly PCT [--model fable=PCT] --reset ISO [--extra on|off]
                                         the subscription reading of the app's usage card (a session in the app)
     awb budget statusline               the client's statusline: reads its JSON on stdin, keeps the weekly window
@@ -215,8 +217,11 @@ def decide(apply: bool = False, now: float | None = None, runs: Path | None = No
         r = st["home"]["request"]
         d["proposals"].append("the home harness asks for shares awb %.2f, home %.2f: awb budget share accept"
                               % (r["awb"], r["home"]))
+    before = _read_json(state_dir() / "decision.json")
+    due = _bench_due(before, d, now)
+    if due:
+        d["bench_due"] = due
     if apply:
-        before = _read_json(state_dir() / "decision.json")
         _write_json(state_dir() / "decision.json", d)
         if mode == "auto":
             a = d["applied"]
@@ -227,6 +232,27 @@ def decide(apply: bool = False, now: float | None = None, runs: Path | None = No
                          "keep_models_on_key": a["keep_models_on_key"], "fable_on_key": a["fable_on_key"]})
         _announce(before, d, now)
     return d
+
+
+def _bench_due(before, d: dict, now: float) -> dict:
+    """{class: model id} of the classes that changed their model with no bench run of that model in the last 7 days
+    (awb/benchruns.py, `awb kb bench run`). A reminder only: it changes nothing of the decision and never raises."""
+    try:
+        from awb import benchruns
+
+        return benchruns.bench_due(before, d, now)
+    except Exception:
+        return {}
+
+
+def bench_reminders(d: dict) -> list[str]:
+    """The reminder lines of a decision, empty when no class waits for a bench run."""
+    try:
+        from awb import benchruns
+
+        return benchruns.reminder_lines(d.get("bench_due"))
+    except Exception:
+        return []
 
 
 def _announce(before, d: dict, now: float) -> None:
@@ -706,6 +732,7 @@ def show_text(d: dict) -> list[str]:
         lines.append("  %-10s %s on the %s" % (k, v["id"], v["pot"]))
     lines += ["proposal: " + p for p in d["proposals"]]
     lines += ["warning: " + w for w in d["warnings"]]
+    lines += ["reminder: " + r for r in bench_reminders(d)]
     return lines
 
 
@@ -793,8 +820,12 @@ def main(argv: list[str] | None = None) -> int:
             if a.apply:
                 print("written: the decision until %s" % d["until"])
         elif a.cmd == "model":
-            mid, pot = core.model_for(current(), a.cls)
+            d = current()
+            mid, pot = core.model_for(d, a.cls)
             print("%s %s" % (mid, pot))
+            for r in bench_reminders({"bench_due": {k: v for k, v in (d.get("bench_due") or {}).items()
+                                                    if k == a.cls}}):
+                print("reminder: " + r, file=sys.stderr)
         elif a.cmd == "observe":
             models = {}
             for m in a.model:

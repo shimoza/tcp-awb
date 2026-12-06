@@ -1026,7 +1026,7 @@ DELEGATED = {
     "check": ("check", "check files for names and structured data"),
     "gate": ("gate", "the commit gate"),
     "vault": ("vault", "the vault: serve, unlock, lock, status, encrypt"),
-    "kb": ("kb", "the knowledge base: add, amend, merge, how, bench, recheck, renew, retire, find, show, scope, "
+    "kb": ("kb", "the knowledge base: add, amend, merge, how, bench, bench run|compare, recheck, renew, retire, find, show, scope, "
            "expired, export, import, review, index, verify, recheck-run, recheck-watch, pattern, purge, dispute, "
            "stats, history, log-check, migrate-expiry"),
     "ledger": ("ledger", "the activity ledger: add, list"),
@@ -1128,6 +1128,11 @@ def _delegate(name: str, argv: list[str]) -> int:
         mod, argv = SimpleNamespace(main=rc.dispute_main), list(argv[1:])
     if name == "kb" and argv[:1] == ["recheck-watch"]:
         mod, argv = importlib.import_module("awb.tcp.recheckwatch"), list(argv[1:])
+    if name == "kb" and argv[:1] == ["bench"] and argv[1:2] and argv[1] in ("run", "compare", "runs", "check",
+                                                                            "candidates"):
+        # the model bench (a question set asked of a model); any other word after bench is a question file of
+        # the find bench of awb/kb.py
+        mod, argv = importlib.import_module("awb.kbbench"), list(argv[1:])
     if name == "kb" and argv[:1] == ["pattern"]:
         # pattern cards of the solution packages: their own module, the core kb never imports it
         mod, argv = importlib.import_module("awb.kbpattern"), list(argv[1:])

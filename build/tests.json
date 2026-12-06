@@ -39115,8 +39115,57 @@
    "name": "the two documents are there in the house style (awb anon crosscheck)",
    "run": ".venv/bin/pytest tests/test_anon_crosscheck.py::test_the_two_documents_are_there_in_the_house_style",
    "status": "passing"
+  },
+  {
+   "id": "KBB-1",
+   "phase": "kb-bench",
+   "name": "kb bench: the program scores a number, a name and yes or no; a right value without the form or the proving fact is partial; a text answer takes the verdict of the judge",
+   "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'scores or judge'",
+   "status": "passing"
+  },
+  {
+   "id": "KBB-2",
+   "phase": "kb-bench",
+   "name": "kb bench: the question set is 20 to 30 reviewed questions, a wrong shape is refused, check names a changed or retired fact and stamp marks it read",
+   "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'set or check'",
+   "status": "passing"
+  },
+  {
+   "id": "KBB-3",
+   "phase": "kb-bench",
+   "name": "kb bench: a run with a stand-in model asks every question with its fact and tells right, partial and wrong with a reason; a stale question costs no call, three failed calls stop it",
+   "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'run'",
+   "status": "passing"
+  },
+  {
+   "id": "KBB-4",
+   "phase": "kb-bench",
+   "name": "kb bench: the cost cap and the call cap stop a run and the questions left are skipped; tokens without a cost count at the guard rate",
+   "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'cap'",
+   "status": "passing"
+  },
+  {
+   "id": "KBB-5",
+   "phase": "kb-bench",
+   "name": "kb bench: compare shows where two runs differ, by model, run id or file; a run is one dated file of the shared side",
+   "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'compare or dated'",
+   "status": "passing"
+  },
+  {
+   "id": "KBB-6",
+   "phase": "kb-bench",
+   "name": "kb bench: a run uses the pot of its class and a closed pot refuses it; the budget prints the reminder when a class changed to a model without a run of the last 7 days and blocks nothing",
+   "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'pot or due or reminder'",
+   "status": "passing"
+  },
+  {
+   "id": "KBB-7",
+   "phase": "kb-bench",
+   "name": "kb bench: the login pot asks the client for one answer and reads its cost; the key pot counts against the daily budget of the Ask path",
+   "run": ".venv/bin/pytest tests/test_kb_bench.py -k 'login_pot or key_pot'",
+   "status": "passing"
   }
  ],
- "total_tests": 5588,
+ "total_tests": 5595,
  "checked": "2026-11-22"
 }
