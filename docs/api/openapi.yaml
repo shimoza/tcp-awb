@@ -4229,6 +4229,11 @@ paths:
                         stamp: "2026-12-02-130400"
                         file: F-ABCD
                         state: failed
+                    import_held:
+                      - project: tcp-q7m4
+                        stamp: "2026-12-02-130400"
+                        file: F-ABCE
+                        state: unsupported
                     grants:
                       readable: true
                       bucket:
@@ -8917,6 +8922,29 @@ components:
               state:
                 type: string
                 description: "The state of the file in the intake report: failed, unreadable or another word."
+            required:
+              - project
+              - stamp
+              - file
+              - state
+        import_held:
+          type: array
+          description: "The failed files a redo does not bring (no reader for the format, an empty file, an image without a text layer or the same failure again after a redo), oldest first, at most 200; for development, with no redo command. Empty for a status file without them."
+          items:
+            type: object
+            properties:
+              project:
+                type: string
+                description: The project code of the import.
+              stamp:
+                type: string
+                description: The stamp of the import.
+              file:
+                type: string
+                description: The file id, F-XXXX.
+              state:
+                type: string
+                description: "The state of the file in the intake report: unsupported, unreadable or failed."
             required:
               - project
               - stamp

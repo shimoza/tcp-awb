@@ -1229,6 +1229,15 @@ def _schemas() -> dict:
             }, required=["project", "stamp", "file", "state"]),
                 "The files whose import failed (no copy written) and that no redo brought yet, oldest first, at "
                 "most 200; their originals are in the vault. Empty for a status file without them."),
+            "import_held": array(obj({
+                "project": string("The project code of the import."),
+                "stamp": string("The stamp of the import."),
+                "file": string("The file id, F-XXXX."),
+                "state": string("The state of the file in the intake report: unsupported, unreadable or failed."),
+            }, required=["project", "stamp", "file", "state"]),
+                "The failed files a redo does not bring (no reader for the format, an empty file, an image without "
+                "a text layer or the same failure again after a redo), oldest first, at most 200; for development, "
+                "with no redo command. Empty for a status file without them."),
             "grants": ref("OwnerGrants"),
             "kept": array(ref("OwnerKept"), "The buckets awb lab run end --keep left, by project and bucket, at "
                                             "most 200; empty for a status file without them."),
@@ -2618,6 +2627,8 @@ def _owner_paths() -> dict:
                 "wipe_learn": {"learned": 12, "waiting": 3, "refused": 1},
                 "import_failed": [{"project": "tcp-q7m4", "stamp": "2026-12-02-130400", "file": "F-ABCD",
                                    "state": "failed"}],
+                "import_held": [{"project": "tcp-q7m4", "stamp": "2026-12-02-130400", "file": "F-ABCE",
+                                 "state": "unsupported"}],
                 "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
                 "winlab_sent": OWNER_WINLAB_SENT, "migration": OWNER_MIGRATION,
                 "host": {"state": "bad", "written": "2026-12-02T13:45:00Z",
