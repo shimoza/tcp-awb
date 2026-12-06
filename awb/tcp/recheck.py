@@ -90,8 +90,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from awb import codes, jobs, kb, safefile, tenantname
-from awb.factqueue import (DUE_DAYS, REFUTED_TSV, REQUEST_KINDS, REQUESTED_TSV,  # noqa: F401
-                           queue_reasons, refuted, refuted_path, request_kind, requested_path, requests)
+from awb.factqueue import (DEMAND_RANK, DUE_DAYS, REFUTED_TSV, REQUEST_KINDS, REQUESTED_TSV,  # noqa: F401
+                           held_on_request, queue_reasons, refuted, refuted_path, request_kind, requested_path, requests)
 
 PROJECT_KEY = "recheck_project"
 """The key of the host file that names the standing service project of the design (kind project, no customer,
@@ -210,6 +210,7 @@ class Pick:
     kinds: dict = field(default_factory=dict)          # id -> the kind of its first reason (queue_reasons)
     never_live: list[kb.Entry] = field(default_factory=list)   # docs or contract, never checked live, nothing else due
     left: list[kb.Entry] = field(default_factory=list)  # confirmed unchanged LEAVE_AFTER times, due by its timer only
+    on_request: list[kb.Entry] = field(default_factory=list)  # its service is on request: waits for a question
 
 
 def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, history_path=None) -> Pick:
@@ -218,8 +219,12 @@ def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, h
     whose only reason is that it was never checked live goes to the list never_live. An entry due by its timer alone
     that was confirmed unchanged factstats.LEAVE_AFTER times in a row leaves the queue (the list left) until a reason
     appears; a short-lived one (price, availability, stock, flavor list, quota) and a negative never leave it (factstats.can_leave). The run is ordered by the error rate of the entry's service and class (factstats.priority), highest
-    first, then by expiry. An id that is not in the knowledge base raises KBError."""
-    from awb import factstats
+    first, then by expiry. An id that is not in the knowledge base raises KBError.
+
+    The demand of the services (awb/demand.py) is a hint on top: the run takes the facts of hot services first
+    (factqueue.DEMAND_RANK before the error rate), and a fact of a service on request goes to the list on_request
+    instead of the run unless a project disputes it or `ids` names it (factqueue.held_on_request)."""
+    from awb import demand as _demand, factstats
 
     today = today or datetime.date.today()
     rows = requests()
@@ -228,6 +233,7 @@ def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, h
     history = factstats.by_id(checks)
     entries = [e for e in kb.load(where) if not e.is_retired]
     table = factstats.rates(entries, checks)
+    classes = _demand.classes()
     queued: list[kb.Entry] = []
     out = Pick()
     for e in entries:
@@ -247,8 +253,12 @@ def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, h
         if kinds == {"never live"}:
             out.never_live.append(e)
             continue
+        if held_on_request(e, why, classes, ids):
+            out.on_request.append(e)
+            continue
         queued.append(e)
-    queued.sort(key=lambda e: (-factstats.priority(e, table), e.expires, e.id))
+    queued.sort(key=lambda e: (DEMAND_RANK.get(classes.get(factstats.service_of(e), ""), 1),
+                               -factstats.priority(e, table), e.expires, e.id))
     if ids:
         for i in ids:
             kb.get(i, where)
@@ -257,6 +267,7 @@ def pick(tier: str, ids=(), *, where=None, today: datetime.date | None = None, h
         queued = [e for e in queued if e.id in set(ids)]
         out.left = [e for e in out.left if e.id in set(ids)]
         out.never_live = [e for e in out.never_live if e.id in set(ids)]
+        out.on_request = [e for e in out.on_request if e.id in set(ids)]
     expired = queued
     for e in expired:
         b = e.block
@@ -343,6 +354,9 @@ def list_lines(p: Pick, paths: dict[str, list[str]] | None = None) -> list[str]:
     if p.left:
         out.append("left the queue, confirmed unchanged %d times: %d (%s)" % (
             _leave_after(), len(p.left), " ".join(e.id for e in p.left)))
+    if p.on_request:
+        out.append("service on request, waits for a dispute or --id (awb kb demand): %d (%s)" % (
+            len(p.on_request), " ".join(e.id for e in p.on_request)))
     return out
 
 
@@ -354,11 +368,14 @@ def _leave_after() -> int:
 
 def reason_counts(p: Pick) -> dict[str, int]:
     """The queue by the kind of its leading reason: the request kinds (dispute, service description, docs mirror,
-    release note), unsettled, timer, never live and left."""
+    release note), unsettled, timer, never live, left and on request."""
     out: dict[str, int] = {}
-    for e in p.run + p.no_block + p.other_tier + p.owner + p.never_live + p.left:
+    held = {e.id for e in p.on_request}
+    for e in p.run + p.no_block + p.other_tier + p.owner + p.never_live + p.left + p.on_request:
         kind = p.kinds.get(e.id, "timer")
-        if kind == "request":
+        if e.id in held:
+            kind = "on request"
+        elif kind == "request":
             kind = request_kind(p.reasons[e.id][0])
         out[kind] = out.get(kind, 0) + 1
     return out
