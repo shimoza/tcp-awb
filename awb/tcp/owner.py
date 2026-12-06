@@ -471,7 +471,17 @@ def collect(p: config.Paths | None = None) -> dict:
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
             "import_failed": import_failed(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
-            "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p)}
+            "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels()}
+
+
+def channels() -> dict:
+    """The liveness of the owner's alert channels (awb/channels.py view); never stops the status."""
+    from awb import channels as ch
+
+    try:
+        return ch.view()
+    except Exception:
+        return {"rows": [], "bad": 0}
 
 
 def host() -> dict:
@@ -727,8 +737,13 @@ def main(argv: list[str] | None = None) -> int:
             from awb.tcp import keys
 
             if a.mail:
+                from awb import channels as ch
+
                 word = ownerwait.mail(send=keys.send_mail)
                 print("awb owner: mail %s" % word)
+                # the delivery check of every day and the test mail of the week (awb/channels.py)
+                for w in ch.weekly():
+                    print("awb owner: channels %s" % w)
                 return 0 if word in ("sent", "empty") else 1
             view = "all" if a.all is not None else "dev" if a.dev else "decisions"
             items, parked = ownerwait.collect(view=view, code=a.all or None, record=True)

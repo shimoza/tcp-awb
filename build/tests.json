@@ -38373,8 +38373,169 @@
    "name": "a one answer run moves nothing (claim heartbeat on write and stop, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_session_heartbeat.py::test_a_one_answer_run_moves_nothing",
    "status": "passing"
+  },
+  {
+   "id": "CHN-001",
+   "phase": "channels",
+   "name": "a recent mail and a confirmed subscription are ok (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_recent_mail_and_a_confirmed_subscription_are_ok",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-002",
+   "phase": "channels",
+   "name": "a week without any sent mail is silent (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_week_without_any_sent_mail_is_silent",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-003",
+   "phase": "channels",
+   "name": "a mail that was never sent is silent once the record is old (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_mail_that_was_never_sent_is_silent_once_the_record_is_old",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-004",
+   "phase": "channels",
+   "name": "the last mail failed is failing with its word (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_last_mail_failed_is_failing_with_its_word",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-005",
+   "phase": "channels",
+   "name": "no confirmed subscription means every mail goes nowhere (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_no_confirmed_subscription_means_every_mail_goes_nowhere",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-006",
+   "phase": "channels",
+   "name": "a delivery check that stopped running is silent (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_delivery_check_that_stopped_running_is_silent",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-007",
+   "phase": "channels",
+   "name": "a deleted or disabled cts alert is failing (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_deleted_or_disabled_cts_alert_is_failing",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-008",
+   "phase": "channels",
+   "name": "a host without a topic has the mail off (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_host_without_a_topic_has_the_mail_off",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-009",
+   "phase": "channels",
+   "name": "a stale or missing host watch is named (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_stale_or_missing_host_watch_is_named",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-010",
+   "phase": "channels",
+   "name": "the console status is silent after five minutes (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_console_status_is_silent_after_five_minutes",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-011",
+   "phase": "channels",
+   "name": "a timer that stopped firing is silent and a failed run failing (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_timer_that_stopped_firing_is_silent_and_a_failed_run_failing",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-012",
+   "phase": "channels",
+   "name": "no systemctl is one unknown row (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_no_systemctl_is_one_unknown_row",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-013",
+   "phase": "channels",
+   "name": "the weekly test goes out only when no mail went out for a week (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_weekly_test_goes_out_only_when_no_mail_went_out_for_a_week",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-014",
+   "phase": "channels",
+   "name": "the weekly run never raises and names an old key service (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_weekly_run_never_raises_and_names_an_old_key_service",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-015",
+   "phase": "channels",
+   "name": "the key service records every notify and holds the test to one a week (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_key_service_records_every_notify_and_holds_the_test_to_one_a_week",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-016",
+   "phase": "channels",
+   "name": "the delivery check records counts and never an endpoint (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_delivery_check_records_counts_and_never_an_endpoint",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-017",
+   "phase": "channels",
+   "name": "the counts read the status of each subscription and the cts listing (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_counts_read_the_status_of_each_subscription_and_the_cts_listing",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-018",
+   "phase": "channels",
+   "name": "a record with a foreign value reads without it (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_a_record_with_a_foreign_value_reads_without_it",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-019",
+   "phase": "channels",
+   "name": "the view is a valid status field and reaches the owner state (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_view_is_a_valid_status_field_and_reaches_the_owner_state",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-020",
+   "phase": "channels",
+   "name": "the owner page shows the channels tile (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_owner_page_shows_the_channels_tile",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-021",
+   "phase": "channels",
+   "name": "the command prints one line per channel and exits 1 on a silent one (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_command_prints_one_line_per_channel_and_exits_1_on_a_silent_one",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-022",
+   "phase": "channels",
+   "name": "the daily mail timer runs the check and the weekly test (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_daily_mail_timer_runs_the_check_and_the_weekly_test",
+   "status": "passing"
+  },
+  {
+   "id": "CHN-023",
+   "phase": "channels",
+   "name": "the owner page draws the tile and a note per bad channel (alert channel liveness, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_channels.py::test_the_owner_page_draws_the_tile_and_a_note_per_bad_channel",
+   "status": "passing"
   }
  ],
- "total_tests": 5482,
+ "total_tests": 5505,
  "checked": "2026-11-22"
 }

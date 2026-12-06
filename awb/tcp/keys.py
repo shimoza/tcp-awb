@@ -250,7 +250,7 @@ _RANDOM_SPECIAL = "!@%^-_=+"
 LEAVE_WAIT = 70.0
 """Seconds a handed-over service waits for its calls in flight (a cloud call takes at most 60) before it exits."""
 ADMIN_OPS = ("bucket_archive", "bucket_drop_in", "bucket_get", "bucket_list", "bucket_put", "lab_list", "load", "lock",
-             "notify", "ping", "reload", "status", "tenant_readonly", "load_alias", "test_login")
+             "notify", "notify_check", "ping", "reload", "status", "tenant_readonly", "load_alias", "test_login")
 EXCHANGE_METHODS = ("GET", "HEAD", "PUT", "DELETE", "LIST", "COPY", "MONTHS", "OBS", "OWNER_HAS", "TAKE_OWNER", "INBOX_FIND",
                     "WEB_READ", "TAKE_LAB", "OWNER_FOLDER", "WEB_PUT_IN", "BUCKET_GET", "BUCKET_LIST", "BUCKET_PUT",
                     "BUCKET_DROP_IN", "LAB_LIST", "FETCHED", "ARCHIVE", "PUTS")
@@ -1203,6 +1203,46 @@ class Service:
             return False
         return True
 
+    def _notify_why(self) -> str:
+        """A fixed word for a notify that sent nothing (awb/channels.py records it)."""
+        if not self.settings.get("notify_topic"):
+            return "no notify topic"
+        alias = self.settings.get("bucket_tenant")
+        if not alias:
+            return "no bucket tenant"
+        if self._lab_keys(alias) is None:
+            return "no lab key of the bucket tenant"
+        return "the topic refused or did not answer"
+
+    def _notify_check(self) -> dict:
+        """The delivery check of the owner's mail (awb/channels.py): the subscriptions of notify_topic counted by
+        status and the CTS alert of a new access key on the bucket tenant, read with its lab key. Counts and fixed
+        words only, never an endpoint or the topic."""
+        from awb import channels
+        from awb.tcp import cloud, tenants
+
+        topic = self.settings.get("notify_topic")
+        alias = self.settings.get("bucket_tenant")
+        if not topic:
+            return {"error": "no notify topic"}
+        keys_ = self._lab_keys(alias) if alias else None
+        if keys_ is None:
+            return {"error": "no lab key of the bucket tenant"}
+        out: dict = {}
+        try:
+            client = cloud.Client(keys_, self.settings.get("region") or "eu-de", endpoint=self.endpoint,
+                                  label=alias, timeout=30.0)
+            r = client.request("GET", "smn", "/v2/{project_id}/notifications/topics/%s/subscriptions" % topic)
+            if not r.ok:
+                return {"error": "the topic answered %d" % r.status}
+            out.update(channels.subscription_counts(r.data))
+            r = client.request("GET", "cts", "/v3/{project_id}/notifications/smn",
+                               query={"notification_name": tenants.ALERT_NAME})
+            out["cts"] = channels.cts_word(r.data, tenants.ALERT_NAME) if r.ok else "unknown"
+        except Exception:
+            out = {"error": "no answer from the cloud"}
+        return out
+
     @staticmethod
     def _send(conn: socket.socket, answer: dict) -> None:
         conn.sendall(json.dumps(answer, ensure_ascii=False).encode("utf-8") + b"\n")
@@ -1300,10 +1340,25 @@ class Service:
         if op == "reload":
             return self._reload()
         if op == "notify":
+            from awb import channels
+
             subject, message = req.get("subject"), req.get("message")
             if not isinstance(subject, str) or not isinstance(message, str) or len(message) > NOTIFY_MAX:
                 return {"ok": False, "error": "notify needs a subject and a message of at most %d" % NOTIFY_MAX}
-            return {"ok": True, "sent": self._notify(subject, message)}
+            if channels.kind_of(subject) == "test":
+                # the weekly test of the mail channel goes out at most once a week, whoever asks (awb/channels.py)
+                why = channels.test_refusal()
+                if why:
+                    return {"ok": False, "error": why}
+            sent = self._notify(subject, message)
+            channels.record_send(subject, bool(sent), "" if sent else self._notify_why())
+            return {"ok": True, "sent": sent}
+        if op == "notify_check":
+            from awb import channels
+
+            answer = self._notify_check()
+            channels.record_check(answer)
+            return {"ok": True, **answer}
         return {"ok": False, "error": "unknown operation"}
 
     def _bucket_refusal(self, req: dict, uid: int, put: bool = False) -> str | None:
