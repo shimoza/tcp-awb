@@ -150,6 +150,10 @@ OpenTofu
 GaussDB
 ModelArts
 Manager
+Peering Connection
+# common English words a test or a title writes in capitals (added 2026-12-06)
+With
+Capitals
 # SQL keywords, written in capitals in statements and error texts
 CREATE
 TABLE
