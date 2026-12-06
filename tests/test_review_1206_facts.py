@@ -91,3 +91,26 @@ def test_f3_a_negative_confirmed_three_times_stays_in_the_queue(home):
     assert factqueue.counts(entries, TODAY, history) == {"timer": 1, "left": 1}
     wasted = {w["id"]: w["left_queue"] for w in factstats.wasted(entries, factstats.load())}
     assert wasted == {negative.id: False, positive.id: True}
+
+
+# --------------------------------------------------------------------------- F5
+
+
+def test_f5_three_confirmations_of_one_day_count_as_one(home):
+    """`awb kb log-check ID --outcome confirmed` three times within a minute gave a streak of three and the fact left
+    the queue."""
+    long_ago = (TODAY - datetime.timedelta(days=800)).isoformat()
+    looped = add("A subnet keeps its gateway address after creation", grade="docs", checked=long_ago)
+    steady = add("A VPC keeps its CIDR after creation", grade="docs", checked=long_ago)
+    _confirmed(looped, (0, 0, 0))
+    _confirmed(steady, (20, 10, 0))
+    history = factstats.by_id(factstats.load())
+    assert factstats.streak(history[looped.id]) == 1 and factstats.streak(history[steady.id]) == 3
+    picked = recheck.pick("all", today=TODAY)
+    assert [e.id for e in picked.left] == [steady.id] and picked.kinds[looped.id] == "timer"
+    # an amended check in between still ends the row, and a day counts once on either side of a not run
+    factstats.record([factstats.Check(steady.id, TODAY.isoformat(), "amended", "live"),
+                      factstats.Check(steady.id, TODAY.isoformat(), "confirmed", "live"),
+                      factstats.Check(steady.id, TODAY.isoformat(), "not run", "live", "stock"),
+                      factstats.Check(steady.id, TODAY.isoformat(), "confirmed", "live")])
+    assert factstats.streak(factstats.by_id(factstats.load())[steady.id]) == 1

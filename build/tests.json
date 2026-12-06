@@ -38436,8 +38436,15 @@
    "name": "f3 a negative confirmed three times stays in the queue (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f3_a_negative_confirmed_three_times_stays_in_the_queue",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-019",
+   "phase": "review-1206",
+   "name": "f5 three confirmations of one day count as one (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f5_three_confirmations_of_one_day_count_as_one",
+   "status": "passing"
   }
  ],
- "total_tests": 5491,
+ "total_tests": 5492,
  "checked": "2026-11-22"
 }

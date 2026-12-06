@@ -206,14 +206,16 @@ def last_decided(checks: list[Check]) -> Check | None:
 
 
 def streak(checks: list[Check]) -> int:
-    """How many decided checks in a row, newest backwards, confirmed the fact unchanged (not run is skipped)."""
-    n = 0
+    """On how many days in a row, newest backwards, a decided check confirmed the fact unchanged (not run is
+    skipped). Two confirmations of one day count once: a loop of one session on one day takes no fact out of the
+    queue (review of 2026-12-06, F5)."""
+    days = set()
     for c in reversed(checks):
         if c.outcome == "confirmed":
-            n += 1
+            days.add(c.date)
         elif c.outcome in ERRORS:
             break
-    return n
+    return len(days)
 
 
 def unsettled(checks: list[Check]) -> Check | None:
