@@ -407,7 +407,7 @@ CREATE INDEX IF NOT EXISTS import_project ON imports(project,created);
             with self.db() as db:row=db.execute("SELECT id FROM imports WHERE state IN ('queued','publishing') ORDER BY rowid LIMIT 1").fetchone()
             if not row:time.sleep(1);continue
             try:
-                subprocess.run([sys.executable,'-m','awb.tcp.web.materials_api','--state',str(self.root),'--process',row['id']],timeout=120,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+                subprocess.run([sys.executable,'-m','awb.tcp.web.materials_api','--state',str(self.root),'--process',row['id']],timeout=900,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
             except Exception:self.update(row['id'],state='failed',message='Processing timed out or stopped. Retry with a smaller supported document.')
             time.sleep(1)
 
