@@ -472,8 +472,8 @@ function cls(node) {return node.className+" "+node.children.map(cls).join(" ");}
 def run_owner_page(answers: dict) -> dict:
     html = OWNER_PAGE.read_text()
     script = re.search(r"<script>(.*?)</script>", html, re.S)[1]
-    result = subprocess.run(["node", "-e", "const INPUT=" + json.dumps({"html": html, "script": script,
-                                                                         "answers": answers}) + ";\n" + OWNER_HARNESS],
+    result = subprocess.run(["node", "-"], input="const INPUT=" + json.dumps({"html": html, "script": script,
+                                                                         "answers": answers}) + ";\n" + OWNER_HARNESS,
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)

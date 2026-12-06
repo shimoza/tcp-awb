@@ -22,7 +22,7 @@ words with ids, short hashes, numbers and times. The six tiles:
 
 An item of Now is {"kind", "id", "state", "start", "end", "note"}: kind task or check (the open build work of
 state.tsv with its start), lab (a window notice of awb winlab in <shared>/notices/ with its end), deploy (a deploy
-that has not finished or main ahead of the live release), transfer (a winlab get or put of the last 6 hours that
+that has not finished or main ahead of the live release), transfer (a winlab get or put of the last 24 hours that
 has no end, from the events file: `running` holds a deploy and the pending deploy says so, `stale` when its process
 is gone). Codes, ids and fixed words only; no free text and no machine name but the lab machine of a transfer. Nothing runs a command: a request reads files, /proc and two sockets and the console data service keeps
 the answer CACHE_SECONDS.

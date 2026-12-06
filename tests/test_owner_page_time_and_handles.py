@@ -73,8 +73,8 @@ def test_the_owner_page_prints_german_time_and_the_handle_the_api_gives(case):
     2026-11-28): the page prints the handle the API gives and builds none from the place of the item."""
     html = PAGE.read_text()
     script = re.search(r"<script>(.*?)</script>", html, re.S)[1]
-    result = subprocess.run(["node", "-e", "const INPUT=" + json.dumps({"case": case, "html": html,
-                             "script": script}) + ";\n" + HARNESS], capture_output=True, text=True, timeout=15)
+    result = subprocess.run(["node", "-"], input="const INPUT=" + json.dumps({"case": case, "html": html,
+                             "script": script}) + ";\n" + HARNESS, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
 
 

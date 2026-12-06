@@ -99,7 +99,7 @@ kept 15 seconds): six tiles for the vault, the key service, the build runner wit
 live release with main and how many commits are not deployed, the free disk and whether awb-web runs the live
 release (its process started after the switch of the last deploy), then what runs now: open build checks and tasks
 with their start, lab windows with their end (from the notices of `awb winlab`, so a window closed early stays
-listed until its end), a winlab transfer of the last 6 hours that has no end (`running` holds the deploy, `stale`
+listed until its end), a winlab transfer of the last 24 hours that has no end (`running` holds the deploy, `stale`
 when its process is gone) and a deploy that runs or waits; a pending deploy held by a transfer says "waits for the
 transfer of tcp-xxxx". The runner tile says "on the API key until HH:MM MEZ" (warn) or "key cap reached until ..."
 (bad) while the build budget is switched, from the open `budget` item of the events file. Codes, ids and fixed

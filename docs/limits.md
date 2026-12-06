@@ -13,27 +13,26 @@ the owner says otherwise).
 
 ## Summary
 
-Fixed on 2026-12-06 (4):
+Fixed on 2026-12-06 (8):
 
 - L-LAB-3 `RECHECK_LIFETIME` 30 min: a write-tier recheck keeps each recipe's own guard (at most 120 min);
   `awb kb recheck-run --cap-minutes N` cuts a run on purpose (53c2e78ed).
 - L-SES-1 `LIVE_MINUTES` 30 min: the claim heartbeat moves on every write and turn end, not only on a prompt (330393c61).
 - L-KEYS-2 `LEAVE_WAIT` 70 s to 200 s: a deploy no longer clears the keys under a running lab run end (1ee8af691).
 - L-LAB-7 migrate-veeam egress default 20 to 10 min: the defaults fit the run's own budget of 105 min (1ee8af691).
+- L-HOST-1 and L-EVENTS-1 `TRANSFER_HOURS` 6 h to 24 h: a deploy no longer cuts off a live winlab transfer of
+  more than 6 h; three transfer tests replaced.
+- L-TEST-2 the 128 KiB argument of `node -e`: the six console page tests feed their program through standard input.
+- L-IMPORT-4 console material processing 120 s to 900 s: the console import waits for the extraction it wraps.
+- L-MISC-1 tenant alias window: `seal/work-claude/CLAUDE.md` names the test tenants tcp-NNNNN; the cut stays. Three
+  doc lines that name test-NNNNN are left for the owner before 2026-12-27.
 
-Left to the owner, with the default (28):
+Left to the owner, with the default (24):
 
-- L-HOST-1 and L-EVENTS-1 `TRANSFER_HOURS` 6 h: a deploy cuts off a live winlab transfer older than 6 h. Default: 24 h,
-  replacing the three tests that pin 6 h on his word.
-- L-TEST-2 the 128 KiB argument of `node -e` in six console tests: the owner page is 1.6 KiB under it. Default:
-  replace those tests on his word with the same checks through standard input.
 - L-LAB-5 `KEYED_RUN_SECONDS` 115 min: one recipe's budget as a bare number, 0 min of slack. Default: keep, tie it to
   the recipe by a test.
 - L-LAB-9 sqlbackup inner timeouts longer than the outer wait. Default: cut them at the next live run of the recipe.
-- L-IMPORT-4 console material processing 120 s around an extraction of up to 600 s. Default: raise to 900 s.
 - L-WEB-2 gateway body deadline 20 s for a 25 MB upload. Default: measure one upload first.
-- L-MISC-1 tenant alias window: test-NNNNN is refused from 2026-12-28. Default: keep the cut; fix the old names in
-  `seal/work-claude/CLAUDE.md:46` and the docs before it.
 - L-BUILD-1 `SUITE_SECONDS` 45 min, a stopgap of Q-0013 (187 suites took 451 to 1243 s). Default: keep, back to 30 min
   when Q-0013 closes.
 - L-BUDGET-5 `key_expiry` 2027-01-31. Default: renew both keys before that day.
@@ -75,7 +74,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | recheckwatch `MAIL_MAX`, ownerwait `MAIL_MAX` vs keys `NOTIFY_MAX` | 4000 / 4000 / 4000 | yes |
 | nowhealth `LAB_SOON` vs winlab `WARN_MINUTES` | 60 / 60 min | yes |
 | board `CHECKS_SHOWN` vs build `CHECKS_SHOWN` | 3 / 3 | yes |
-| deploy `TRANSFER_HOURS` vs events `TRANSFER_HOURS` | 6 / 6 h | yes (both an owner row, see L-HOST-1) |
+| deploy `TRANSFER_HOURS` vs events `TRANSFER_HOURS` | 24 / 24 h | yes (see L-HOST-1) |
 | fplearn `CHECKS_A_MINUTE` vs vault `RATE_LIMIT` | 500 / 600 a minute | by design: 100 a minute left to the owner's prompt hook |
 | tcp_facts_mcp `STALE_DAYS` vs dataset `STALE_DAYS` | 21 / 21 days | yes |
 | gateway `MAX_UPLOAD` vs bucket_layout `MAX_UPLOAD` | 25 / 25 MB | yes |
@@ -205,7 +204,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | Id | Limit | Value | Where | Why it exists | When it fires | Verdict |
 |---|---|---|---|---|---|---|
 | L-TEST-1 | pytest `timeout` | 120 s a test | pyproject.toml:28 | A hang fails after two minutes instead of hours (55b800cc2 2026-10-10). | The test fails; a longer limit sits on the test with its reason. | right |
-| L-TEST-2 | one argument of `node -e` | 128 KiB (Linux `MAX_ARG_STRLEN`) | tests/test_console_now_health.py:475, tests/test_owner_page_running_ended.py:68 and four more | The console tests hand the owner page and its script to node as one JSON argument. | The test fails with "Argument list too long". At 2026-12-06 the page left about 1.6 KiB: the tile Alert channels had to be cut to fit. | owner: the next change of owner.html breaks these tests and they may not be edited to pass. Default: replace them on his word with the same checks fed through standard input, as tests/test_channels.py does |
+| L-TEST-2 | one argument of `node -e` | 128 KiB (Linux `MAX_ARG_STRLEN`) | tests/test_console_now_health.py:475, tests/test_owner_page_running_ended.py:68 and four more (before 2026-12-06) | The console tests hand the owner page and its script to node as one JSON argument. | The test fails with "Argument list too long". At 2026-12-06 the page left about 1.6 KiB: the tile Alert channels had to be cut to fit. | fixed 2026-12-06: the six tests run `node -` with the program on standard input, as tests/test_channels.py does; no argument carries the page |
 
 ## BUDGET
 
@@ -225,7 +224,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 
 | Id | Limit | Value | Where | Why it exists | When it fires | Verdict |
 |---|---|---|---|---|---|---|
-| L-HOST-1 | deploy `TRANSFER_HOURS` | 6 h | awb/deploy.py:130, :2965 | B-105: a deploy killed a 7.86 GB get on 2026-11-25 (b99e3f5e7 2026-11-26). | A transfer older than 6 h is left out of `open_transfers` even when its pid lives, so the deploy goes on and cuts it off with no line. | owner: the age cut drops a live long transfer, but tests/test_deploy_winlab_transfer.py and tests/test_console_transfer_budget.py pin 6 h, so a change replaces three tests. Default: 24 h (the longest winlab window, `MINUTES_MAX`), with those tests replaced on his word |
+| L-HOST-1 | deploy `TRANSFER_HOURS` | 24 h (6 h before 2026-12-06) | awb/deploy.py:130, :2965 | B-105: a deploy killed a 7.86 GB get on 2026-11-25 (b99e3f5e7 2026-11-26). | A transfer older than 6 h is left out of `open_transfers` even when its pid lives, so the deploy goes on and cuts it off with no line. | fixed 2026-12-06: 24 h, the longest winlab window (`MINUTES_MAX`); tests/test_deploy_winlab_transfer.py and tests/test_console_transfer_budget.py pin 24 h |
 | L-HOST-2 | `WAIT_BUILD_TOTAL` | 3600 s | awb/deploy.py:128 | `--wait-build` (65e53a210 2026-10-14). | A default task (90 min clock) can outlast it; the deploy then leaves the build side out and exits 1, it kills nothing. | right |
 | L-HOST-3 | `WAIT_TOTAL`, `UNLOCK_TRIES`, `RUNNER_GRACE` | 20 s, 3, 120 s | awb/deploy.py:139, :142, :126 | T1 one deploy command (444db8c13, 2a4452032). | The deploy reports failed. | right |
 | L-HOST-4 | hostwatch `STALE_MINUTES`, `PLAN_TIMEOUT`, unit, timer | 45 min, 120 s, 300 s, every 15 min | awb/hostwatch.py:58, :62, seal/awb-host-watch.service:30, seal/awb-host-watch.timer:6 | The drift audit (03f738706 2026-12-02). | Three missed runs make the watch stale. | right |
@@ -238,7 +237,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 
 | Id | Limit | Value | Where | Why it exists | When it fires | Verdict |
 |---|---|---|---|---|---|---|
-| L-EVENTS-1 | events `TRANSFER_HOURS` | 6 h | awb/events.py:305 | C-26: a start with no end older than this "was killed" (983d9252d 2026-11-28). | The board and Now call a live transfer older than 6 h ended. | owner: goes with L-HOST-1 (the two must stay equal). Default: 24 h |
+| L-EVENTS-1 | events `TRANSFER_HOURS` | 24 h (6 h before 2026-12-06) | awb/events.py:305 | C-26: a start with no end older than this "was killed" (983d9252d 2026-11-28). | The board and Now call a live transfer older than 6 h ended. | fixed 2026-12-06: 24 h with L-HOST-1 (the two stay equal) |
 | L-EVENTS-2 | `PUSH_HOURS`, `PUSH_MAX` | 24 h, 5 mails a minute | awb/events.py:557, :559 | Q-0014 phase 2 (c2fc0389f). | An older event is never mailed; the rest wait a minute. | right |
 
 ## WINLAB
@@ -261,7 +260,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | L-IMPORT-1 | import --auto unit `TimeoutStartSec`, timer | 3000 s, every 2 min | seal/setup.sh:2049, :2077 | The import of the bucket folders (32579b0c3 2026-10-22). | A pass over all projects is killed at 50 min; a killed intake is marked failed and retried. | owner: default: keep 3000 s |
 | L-IMPORT-2 | `REDO_WAIT` | 1800 s | awb/importcmd.py:378 | A redo waits behind a running import (9a8f71c42). | The redo goes on to its refusal while an import can still run up to 50 min. | owner: default: keep 30 min |
 | L-IMPORT-3 | extract pdf `TIMEOUT`, `DEADLINE`, `MAX_PAGE_CALLS` | 120 s a call, 600 s all pages, 100 | awb/extract/pdf.py:55-60 | Poppler bounds (c0b8a7b49). | Later pages are noted as not read: the file is incomplete. | right |
-| L-IMPORT-4 | materials `--process` timeout | 120 s | awb/tcp/web/materials_api.py:410 | The console's material import (6443dad05 2026-10-04). | "Processing timed out or stopped. Retry with a smaller supported document." | owner: the console upload times out before the extraction it wraps may end. Default: raise to 900 s |
+| L-IMPORT-4 | materials `--process` timeout | 900 s (120 s before 2026-12-06) | awb/tcp/web/materials_api.py:410 | The console's material import (6443dad05 2026-10-04). | "Processing timed out or stopped. Retry with a smaller supported document." | fixed 2026-12-06: 900 s, longer than the extraction of up to 600 s it wraps |
 | L-IMPORT-5 | extractor input bounds | mail 200 attachments, 200 MB each, 200 messages; archive 200 members, 200 MB; office part 64 MB, all 256 MB; depth 3 | awb/extract/mail.py:57-60, awb/extract/archive.py:43-44, awb/extract/office.py:60-61, awb/extract/__init__.py:22 | Review of 2026-09-27 (c0b8a7b49). | The file is marked incomplete. | right |
 | L-IMPORT-6 | images `MAX_IMAGES`, `MAX_IMAGE_BYTES`, `MAX_TOTAL_IMAGE_BYTES`, `PDFIMAGES_TIMEOUT` | 200, 20 MB, 200 MB, 120 s | awb/images.py:38-50 | Review of 2026-09-27 (c0b8a7b49). | Further pictures are counted, not held. | right |
 | L-IMPORT-7 | clean `MAX_LOG_BYTES`, cleanlm `DEFAULT_TIMEOUT` | 200 MB, 120 s | awb/clean.py:139, awb/cleanlm.py:55 | Laptop clean (32579b0c3, 09bb6ed35). | Refused or the local model pass is skipped. | right |
@@ -310,7 +309,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 
 | Id | Limit | Value | Where | Why it exists | When it fires | Verdict |
 |---|---|---|---|---|---|---|
-| L-MISC-1 | tenant alias `WINDOW_DAYS` | 30 days from 2026-11-27: last day 2026-12-27 | awb/tenantname.py:17, rules/tenant-alias-window.txt:4 | B-097 tenant names tcp-NNNNN (265ff20a6 2026-11-27). | From 2026-12-28 a typed `test-NNNNN` is refused by labclient, `awb lab`, `awb cloud call`, recheck, recheck-watch, migrate-veeam and bucket-grant. Names read back from files (`stored`) stay valid. seal/work-claude/CLAUDE.md:46 still names test-10491 and test-10497 and three doc lines name test-NNNNN. | owner: default: keep the cut and rename those lines before 2026-12-27 |
+| L-MISC-1 | tenant alias `WINDOW_DAYS` | 30 days from 2026-11-27: last day 2026-12-27 | awb/tenantname.py:17, rules/tenant-alias-window.txt:4 | B-097 tenant names tcp-NNNNN (265ff20a6 2026-11-27). | From 2026-12-28 a typed `test-NNNNN` is refused by labclient, `awb lab`, `awb cloud call`, recheck, recheck-watch, migrate-veeam and bucket-grant. Names read back from files (`stored`) stay valid. Three doc lines still name test-NNNNN. | fixed 2026-12-06 for seal/work-claude/CLAUDE.md (tcp-10491, tcp-10497, tcp-10503); the cut stays; owner: the doc lines before 2026-12-27 |
 | L-MISC-2 | ledger `MAX_MINUTES` | 6000 min | awb/ledger.py:70 | One request at most (bce40a913). | Refused. | right |
 | L-MISC-3 | devask `NEW_HOURS`, `LATE_DAYS` | 24 h, 3 days | awb/devask.py:24-25 | Q-0007 (f78629328, 9a8f71c42). | Shown, then "development is late". | right |
 | L-MISC-4 | projects `IDLE_DAYS` | 30 days | awb/projects.py:84 | Idle project note in the hooks (c0b8a7b49). | A line. | right |
