@@ -2044,9 +2044,11 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 if c.get("state") in ("live", "failed") and matches_delete(c, method, service, expanded, query, body,
                                                                            extra):
                     c["state"] = "removed"
-                    if status != 404 and _async(data):
+                    if status == 404 or _async(data):
                         # a delete of the session that answered a job (the ECS batch delete) runs in the background
-                        # and proves nothing yet: read now, else the status lists it and the end reads it again
+                        # and proves nothing yet: read now, else the status lists it and the end reads it again.
+                        # So does a 404 (review of 2026-12-06, L5): the call may have gone to another region or
+                        # another project scope than the record, where the id never was
                         c["unproven"] = True
                         doubted.append((run["id"], c.get("n"), dict(c.get("delete") or {})))
                     matched = True
@@ -2061,7 +2063,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 if gone is not None:
                     gone["state"] = "removed"
             doubted += _removed_elsewhere(p, run, method, service, expanded, query, body,
-                                          status == 404 or not _async(data))
+                                          status != 404 and not _async(data))
         removed_listed = listed if listed and (200 <= status < 300 or status == 404) else []
         if removed_listed:
             mark_listed_removed(p, run, removed_listed)
@@ -2216,8 +2218,8 @@ def _resolve_jobs(svc, run: dict, alias: str, login: dict) -> None:
 
 
 def _prove_now(svc, p, alias: str, login: dict, run_id: str, doubt: list[tuple]) -> None:
-    """Right after a delete of the session that answered a job: one read of each create it set to removed, (run, n,
-    delete) each. Gone, the removal is proven; still there (an ECS server deletes in the background), it stays
+    """Right after a delete of the session that answered a job or a 404: one read of each create it set to removed,
+    (run, n, delete) each, in the region of the record. Gone, the removal is proven; still there (an ECS server deletes in the background), it stays
     "unproven", `awb lab run status` lists it and the end of its run reads it again. The reads run outside the lock
     of the runs."""
     proven: dict[str, set] = {}

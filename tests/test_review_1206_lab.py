@@ -187,3 +187,35 @@ def test_l3_a_404_after_a_read_that_answered_200_removes_the_create(session, api
     _aged(svc, 3, read_days=2)
     assert run_op(svc, uid, "status")["runs"][0]["left"] == []
     assert _states(svc)["rds instances"][0] == "removed"
+
+
+# --------------------------------------------------------------------------- L5
+
+
+def test_l5_a_delete_that_answers_404_under_another_project_id_does_not_end_the_record(session, fake):
+    """A script deleted a VPC of the run with the project id of another region in the path: 404, the id never was
+    there. The record said removed, the end sent nothing and reported clean while the VPC stayed."""
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    vpc = lab_call(svc, uid, "POST", "vpc", "/v1/{project_id}/vpcs", run, body={"vpc": {"name": "lr-l5"}})
+    vid = vpc["data"]["vpc"]["id"]
+    real = "/v1/%s/vpcs/%s" % (P_DE, vid)
+    wrong = lab_call(svc, uid, "DELETE", "vpc", "/v1/%s/vpcs/%s" % ("f" * 32, vid), run)
+    assert wrong["status"] == 404 and real in fake.store
+    left = run_op(svc, uid, "status")["runs"][0]["left"]
+    assert [c["label"] for c in left] == ["vpc vpcs"], left             # still listed: the read answered 200
+    ended = run_op(svc, uid, "end")
+    assert ended["ok"] and ended["failed"] == [], ended
+    assert fake.deleted == [real] and real not in fake.store            # the end deleted it and proved it gone
+
+
+def test_l5_a_delete_that_answers_404_for_a_resource_that_is_gone_ends_the_record(session, fake):
+    svc, uid = session
+    run = run_op(svc, uid, "start")["run"]
+    vpc = lab_call(svc, uid, "POST", "vpc", "/v1/{project_id}/vpcs", run, body={"vpc": {"name": "lr-l5"}})
+    real = "/v1/%s/vpcs/%s" % (P_DE, vpc["data"]["vpc"]["id"])
+    fake.store.pop(real)                                                # deleted in the console
+    assert lab_call(svc, uid, "DELETE", "vpc", real, run)["status"] == 404
+    assert run_op(svc, uid, "status")["runs"][0].get("left") in ([], None)
+    ended = run_op(svc, uid, "end")
+    assert ended["ok"] and ended["failed"] == [] and fake.deleted == [], ended
