@@ -2229,3 +2229,15 @@ def test_ih_move_detects_same_size_edit_with_restored_mtime(tmp_path, monkeypatc
     with pytest.raises(OSError):
         intake._move_original(source, destination)
     assert source.read_text() == "after!\n" and not destination.exists()
+
+
+def test_the_public_report_names_the_classes_the_final_check_found(home, monkeypatch):
+    """Classes and counts only (2026-12-06): a withheld file can be fixed without the private report."""
+    f = home.inbox / "leak.txt"
+    f.write_text("vertrag mit %s\n" % FULL, encoding="utf-8")
+    monkeypatch.setattr(intake._Engine, "sanitize", lambda self, text, where: (text, Counter()))
+    monkeypatch.setattr(intake, "selftest", lambda: [])
+    res = intake.run([f], fx.CUSTOMER_CODE, home)
+    public = res.public_report.read_text(encoding="utf-8")
+    assert re.search(r"final check failed \(name [0-9]+[^)]*\), output deleted", public)
+    fx.assert_no_fixture_name(public)

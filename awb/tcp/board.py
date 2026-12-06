@@ -133,7 +133,7 @@ def markdown(board: dict, steps: bool = False) -> str:
                                   s["without_status"]), ""]
     from awb import statusstep
 
-    for k in ("host", "wipe", "build", "recheck", "packages", "imports"):     # each with whose step and command (statusstep)
+    for k in ("host", "wipe", "build", "recheck", "packages", "imports", "imports_held"):     # each with whose step and command (statusstep)
         if board.get(k):
             out += [board[k]] + (statusstep.lines(board[k], "  ") if steps else []) + [""]
     if waits_line(board):
@@ -247,7 +247,7 @@ def page(board: dict) -> str:
                 e(when(board["generated_at"])), STYLE, e(when(board["generated_at"])), s["projects"],
                 len(board.get("parked") or []), s["current"],
                 s["lagging"], s["without_status"],
-                "".join('<p class="lead">%s</p>' % e(board[k]) for k in ("wipe", "build", "recheck", "packages", "imports") if board.get(k))
+                "".join('<p class="lead">%s</p>' % e(board[k]) for k in ("wipe", "build", "recheck", "packages", "imports", "imports_held") if board.get(k))
                 + ('<p class="lead">%s</p>' % e(waits_line(board)) if waits_line(board) else ""), platform, rows,
                 "".join(sections), parked))
 
@@ -302,6 +302,17 @@ def imports_line(p) -> str:
 
     try:
         return importfail.board_line(importfail.all_open(p))
+    except OSError:
+        return ""
+
+
+def imports_held_line(p) -> str:
+    """The line of the failed imports a redo does not bring (awb/importfail.py held_line): for development, no step
+    of the owner; empty when there is none or the outbox cannot be read."""
+    from awb import importfail
+
+    try:
+        return importfail.held_line(importfail.all_open(p))
     except OSError:
         return ""
 
@@ -790,6 +801,7 @@ def main(argv: list[str] | None = None) -> int:
     board["recheck"] = recheck_line(p)
     board["packages"] = packages_line(p)
     board["imports"] = imports_line(p)
+    board["imports_held"] = imports_held_line(p)
     from awb import ownerwaits
 
     board["waits"] = ownerwaits.read_summary(p)

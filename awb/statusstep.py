@@ -29,6 +29,7 @@ _HOST_DEPLOY = re.compile(r"\bthe next deploy repairs: ")
 _HOST_ACCESS = re.compile(r"\bone side wrote and the other cannot read: ")
 _RED_CHECK = re.compile(r"\bcheck (C-[0-9]{3,4}) red\b")
 _IMPORTS = re.compile(r"^imports: [0-9]+ file\(s\) failed, originals in the vault: ")
+_IMPORTS_HELD = re.compile(r"^imports held: [0-9]+ file\(s\) a redo does not bring ")
 _IMPORT = re.compile(r"\b(%s) ([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6})\b" % codes.TCP_PROJECT_WIDE)
 
 
@@ -59,6 +60,9 @@ def of(line: str) -> list[tuple[str, str]]:
         return steps or [(DEVELOPMENT, "sudo awb host watch")]
     if _DELIVERABLES.match(line):
         return [(PROJECT, "awb review status")]
+    if _IMPORTS_HELD.match(line):
+        # awb/importfail.py held_line: no reader, an empty file or the same failure after a redo; the reader first
+        return [(DEVELOPMENT, "a reader or a fix of the check for the states named, then name the redo to the owner")]
     if _IMPORTS.match(line):
         # awb/importfail.py: once the cause is fixed, one command per import runs its failed files again
         return [(OWNER, "awb import %s --redo %s" % pair) for pair in dict.fromkeys(_IMPORT.findall(line))]

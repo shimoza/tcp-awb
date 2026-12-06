@@ -624,6 +624,10 @@ function loadState(){
     /* awb/importfail.py: files whose import failed, no copy; originals in the vault, one redo command per import */
     var bad=s.import_failed||[],redo={},redos=[];
     bad.forEach(function(r){var k=r.project+" --redo "+r.stamp;if(!redo[k]){redo[k]=[];redos.push(k);}redo[k].push(r.file);});
+    /* awb/importfail.py held_line: failed files a redo does not bring (no reader, empty, the same failure again): development */
+    var held=s.import_held||[],hs={};
+    held.forEach(function(r){hs[r.state]=(hs[r.state]||0)+1;});
+    tile(box,"Imports held",held.length?held.length+" file(s) a redo does not bring ("+Object.keys(hs).map(function(k){return k+" "+hs[k];}).join(", ")+"), for development":"none",held.length?"muted":"ok");
     tile(box,"Failed imports",bad.length?bad.length+" file(s), no copy: "+redos.map(function(k){return "awb import "+k+" ("+redo[k].join(", ")+")";}).join("; "):"none",bad.length?"warn":"ok");
     /* the regular check of the host (awb host watch): awb units whose last run failed, files of the seal that differ from the release */
     var h=s.host||{state:"off"},hu=h.units||[],hd=h.drift||[],ha=h.access||[],hn=h.unchecked||[];

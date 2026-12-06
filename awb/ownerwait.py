@@ -798,7 +798,7 @@ def import_failed_items(p: config.Paths, now: datetime.datetime | None = None) -
     except Exception:  # noqa: BLE001  an intake log that cannot be read never stops the owner's list
         return []
     out: list[Item] = []
-    for code, stamp, ids in importfail.by_import(rows):
+    for code, stamp, ids in importfail.by_import(importfail.redo_rows(rows)):
         text = "import %s: %d file(s) failed, no copy (%s); originals in the vault, redo once the cause is fixed" % (
             when.stamp_shown(stamp), len(ids), ", ".join(ids))
         out.append(Item(code, _short(text), WHERE_TERMINAL, importfail.redo_command(code, stamp), source=text))

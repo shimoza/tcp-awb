@@ -140,6 +140,7 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "browser": status.get("browser", {"set": False}),
                      "wipe_learn": status.get("wipe_learn", {"learned": 0, "waiting": 0, "refused": 0}),
                      "import_failed": status.get("import_failed", []),
+                     "import_held": status.get("import_held", []),
                      "grants": status.get("grants", {"readable": True, "bucket": [], "egress": []}),
                      "kept": status.get("kept", []), "lab_runs": status.get("lab_runs", []),
                      "winlab_sent": status.get("winlab_sent", {"readable": True, "rows": [], "refused": [],

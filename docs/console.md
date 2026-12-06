@@ -116,7 +116,7 @@ name check and withheld with its class on a finding. They are read only for now.
 CODE --redo-list` numbers them (number, stamp, files, folder import; `imports` of `GET /api/owner/intake`, at most
 5), so the stamp for `--redo STAMP` needs no terminal; the redo itself stays a command. The tile "Failed imports"
 (`import_failed` of `GET /api/owner/state`: project, stamp, file id, state) names the files whose import failed and
-that no redo brought yet, with the command `awb import CODE --redo STAMP` per import; the originals are in the vault. The owner page lists "Grants and kept": the bucket grants of `awb tenant bucket-grants` (tenant,
+that no redo brought yet, with the command `awb import CODE --redo STAMP` per import; the originals are in the vault. The tile "Imports held" (`import_held`, same shape) counts the failed files a redo does not bring: no reader for the format, an empty file, an image without a text layer or the same failure again after a redo; they are for development and carry no redo command. The owner page lists "Grants and kept": the bucket grants of `awb tenant bucket-grants` (tenant,
 bucket, project, day, his word), the egress grants of `awb egress allow --list` (host, project, last day, an
 expired mark, the reason) and the buckets `awb lab run end --keep` left (project, tenant, region, bucket, date,
 run), then "Lab runs", the open runs of `awb lab run` (project, run, tenant, started, last call, calls, live creates,

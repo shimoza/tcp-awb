@@ -39171,8 +39171,22 @@
    "name": "tenant names: the lab run rule and the --tenant help name tcp-NNNNN, and a sync turns either old test-NNNNN line into it",
    "run": ".venv/bin/pytest tests/test_lab_tenant_10503.py -k 'name_a_session_types or old_names_the_tcp_names'",
    "status": "passing"
+  },
+  {
+   "id": "IMP-HELD-1",
+   "phase": "import-held",
+   "name": "import held: a file without a reader or a failure a redo repeated is held for development; a first failure still asks for its redo; the console carries import_held; an unknown format names its suffix",
+   "run": ".venv/bin/pytest tests/test_import_held.py",
+   "status": "passing"
+  },
+  {
+   "id": "IMP-HELD-2",
+   "phase": "import-held",
+   "name": "import held: the public report names the classes the final check found",
+   "run": ".venv/bin/pytest tests/test_intake.py -k classes_the_final_check_found",
+   "status": "passing"
   }
  ],
- "total_tests": 5596,
+ "total_tests": 5598,
  "checked": "2026-11-22"
 }

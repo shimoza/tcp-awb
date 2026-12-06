@@ -107,12 +107,12 @@ def imports_ok(rows) -> bool:
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
-                   "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed",
+                   "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed", "import_held",
                    "requests", "docs_reports", "budget", "facts", "channels")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed", "requests", "docs_reports", "budget", "facts", "channels")
+                "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels")
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
 FACTS_OPTIONAL = {"no_source"}
@@ -347,15 +347,16 @@ def validate_extras(status: dict) -> None:
     def is_str(rx, v):
         return isinstance(v, str) and bool(rx.match(v))
 
-    failed = status.get("import_failed", [])
-    if not isinstance(failed, list) or len(failed) > LIST_MAX:
-        bad("import_failed")
-    for row in failed:
-        if (not isinstance(row, dict) or set(row) != IMPORT_FAILED_KEYS
-                or not (is_str(PROJECT_CODE_RE, row["project"]) or row["project"] == "tcp-xxxx")
-                or not is_str(IMPORT_STAMP_RE, row["stamp"]) or not is_str(FILE_ID_RE, row["file"])
-                or not is_str(STATE_WORD_RE, row["state"])):
-            bad("import_failed")
+    for field in ("import_failed", "import_held"):
+        failed = status.get(field, [])
+        if not isinstance(failed, list) or len(failed) > LIST_MAX:
+            bad(field)
+        for row in failed:
+            if (not isinstance(row, dict) or set(row) != IMPORT_FAILED_KEYS
+                    or not (is_str(PROJECT_CODE_RE, row["project"]) or row["project"] == "tcp-xxxx")
+                    or not is_str(IMPORT_STAMP_RE, row["stamp"]) or not is_str(FILE_ID_RE, row["file"])
+                    or not is_str(STATE_WORD_RE, row["state"])):
+                bad(field)
 
     def count(v):
         return type(v) is int and 0 <= v <= 10 ** 7

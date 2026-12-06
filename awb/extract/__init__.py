@@ -277,6 +277,17 @@ def _zip_kind(path: Path) -> str:
     return "zip"
 
 
+_SUFFIX_WORD = re.compile(r"\.[a-z0-9]{1,5}")
+
+
+def _suffix_word(path: Path) -> str:
+    """" (.dwg)" for a file of an unknown format: the suffix alone, lower case, at most five letters or digits, so
+    development sees which reader is missing without the file name (2026-12-06, 16 files of tcp-7c7b); "" for any
+    other suffix."""
+    suffix = Path(path).suffix.lower()
+    return " (%s)" % suffix if _SUFFIX_WORD.fullmatch(suffix) else ""
+
+
 def sniff(path: Path) -> str:
     """Name the kind of a file by its content. The file name only refines a decodable text file."""
     path = Path(path)
@@ -368,7 +379,7 @@ def extract(path: Path, depth: int = 0) -> Extraction:
         elif kind == "image":
             result = Extraction(path, kind, "unreadable", notes=[IMAGE_NOTE])
         else:
-            note = OLE_NOTE if _is_ole(_read_head(path)) else "unknown format, no reader"
+            note = OLE_NOTE if _is_ole(_read_head(path)) else "unknown format, no reader" + _suffix_word(path)
             result = Extraction(path, kind, "unsupported", notes=[note])
     except Exception as err:
         return Extraction(path, kind, "failed", notes=["%s while reading" % type(err).__name__])

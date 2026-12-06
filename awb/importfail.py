@@ -35,6 +35,10 @@ REPORT_STAMPED = "intake-report-%s.md"
 FRESH_DAYS = 14
 READ_MAX = 4 * 1024 * 1024
 FAIL_STATES = ("failed", "unreadable")
+NO_READER_STATES = ("unsupported", "unreadable")
+"""States a redo cannot change while the release stays the same: no reader for the format, an empty file or an image
+without a text layer (2026-12-06, tcp-7c7b: 21 files failed the same way after a redo). Development adds the reader
+first; the board names them for development, never as a redo step of the owner."""
 HEADER = ("# Intake log %s\n\n"
           "One row per file of every import, the newest last. A file with no copy has its original in the vault: "
           "`awb import CODE --redo STAMP` runs it again once the cause is fixed. A row with the state duplicate is "
@@ -140,12 +144,13 @@ def _when(stamp: str) -> dt.datetime | None:
 def open_failures(p: config.Paths, cust: str, project: str | None = None, now: dt.datetime | None = None) -> list[dict]:
     """The files of the log whose newest row is a failure (`is_failure`) of the last FRESH_DAYS days, oldest first;
     of `project` alone when given (a row without a project counts for every project of the customer)."""
-    newest: dict[str, dict] = {}
+    history: dict[str, list[dict]] = {}
     for row in read(p, cust):
-        newest[row["file"]] = row
+        history.setdefault(row["file"], []).append(row)
     limit = (now or dt.datetime.now()) - dt.timedelta(days=FRESH_DAYS)
     out = []
-    for row in newest.values():
+    for rows in history.values():
+        row = dict(rows[-1], redo=redo_helps(rows))
         if not is_failure(row["state"], row["copy"], row["original"]):
             continue
         if project and row["project"] not in (project, "-"):
@@ -155,6 +160,29 @@ def open_failures(p: config.Paths, cust: str, project: str | None = None, now: d
             continue
         out.append(row)
     return sorted(out, key=lambda r: (r["stamp"], r["file"]))
+
+
+def redo_helps(rows: list[dict]) -> bool:
+    """True when a redo of the newest row of a file can bring its copy: not a state without a reader
+    (NO_READER_STATES), and not a failure a redo already repeated (the row before it failed with the same state)."""
+    last = rows[-1]
+    if last["state"] in NO_READER_STATES:
+        return False
+    if len(rows) > 1:
+        prev = rows[-2]
+        if is_failure(prev["state"], prev["copy"], prev["original"]) and prev["state"] == last["state"]:
+            return False
+    return True
+
+
+def redo_rows(rows: list[dict]) -> list[dict]:
+    """The open failures a redo of the owner can bring (`redo_helps`)."""
+    return [r for r in rows if r.get("redo", True)]
+
+
+def held_rows(rows: list[dict]) -> list[dict]:
+    """The open failures a redo cannot bring until development changes the reader or the check."""
+    return [r for r in rows if not r.get("redo", True)]
 
 
 def all_open(p: config.Paths, now: dt.datetime | None = None) -> list[dict]:
@@ -193,22 +221,57 @@ def lines(rows: list[dict]) -> list[str]:
     """One line per import with failed files: what failed and the one command that redoes it."""
     from awb import when
 
-    return ["%s: import %s: %d file(s) failed, no copy (%s); the originals are in the vault, once the cause is fixed "
-            "the owner runs %s" % (code, when.stamp_shown(stamp), len(ids), ", ".join(ids), redo_command(code, stamp))
-            for code, stamp, ids in by_import(rows)]
+    out = ["%s: import %s: %d file(s) failed, no copy (%s); the originals are in the vault, once the cause is fixed "
+           "the owner runs %s" % (code, when.stamp_shown(stamp), len(ids), ", ".join(ids), redo_command(code, stamp))
+           for code, stamp, ids in by_import(redo_rows(rows))]
+    out += ["%s: import %s: %d file(s) have no copy (%s) and a redo does not bring it (no reader, empty or the same "
+            "failure again); development fixes the reader or the check first" % (
+                code, when.stamp_shown(stamp), len(ids), ", ".join(ids))
+            for code, stamp, ids in by_import(held_rows(rows))]
+    return out
 
 
 def board_line(rows: list[dict]) -> str:
     """The line "imports:" of the board: "imports: 2 file(s) failed, originals in the vault: tcp-6edq
     2026-12-02-130400 F-ABCD, F-EFGH"; empty when no file is failed. The step under it (awb/statusstep.py) names
     the redo command of each import."""
+    rows = redo_rows(rows)
     if not rows:
         return ""
     return "imports: %d file(s) failed, originals in the vault: %s" % (len(rows), "; ".join(
         "%s %s %s" % (code, stamp, ", ".join(ids)) for code, stamp, ids in by_import(rows)))
 
 
-def console_rows(p: config.Paths, now: dt.datetime | None = None) -> list[dict]:
-    """The field import_failed of the owner status: {project, stamp, file, state} per open failure, at most 200."""
+def held_line(rows: list[dict]) -> str:
+    """The line "imports held:" of the board: the open failures a redo cannot bring (`held_rows`), counted by state,
+    for development: "imports held: 21 file(s) a redo does not bring (unsupported 16, unreadable 5), originals in
+    the vault: tcp-q7m4 F-ABCD, F-EFGH"; empty when there is none. No owner step: development fixes the reader or the
+    check first, then names the redo."""
+    rows = held_rows(rows)
+    if not rows:
+        return ""
+    states: dict[str, int] = {}
+    for r in rows:
+        states[r["state"]] = states.get(r["state"], 0) + 1
+    files: dict[str, list[str]] = {}
+    for r in rows:
+        files.setdefault(project_of(r), []).append(r["file"])
+    return "imports held: %d file(s) a redo does not bring (%s), originals in the vault: %s" % (
+        len(rows), ", ".join("%s %d" % kv for kv in sorted(states.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "; ".join("%s %s" % (code, ", ".join(ids)) for code, ids in files.items()))
+
+
+def _console(rows: list[dict]) -> list[dict]:
     return [{"project": project_of(r), "stamp": r["stamp"], "file": r["file"], "state": r["state"]}
-            for r in all_open(p, now)[:200]]
+            for r in rows[:200]]
+
+
+def console_rows(p: config.Paths, now: dt.datetime | None = None) -> list[dict]:
+    """The field import_failed of the owner status: {project, stamp, file, state} per open failure a redo can bring,
+    at most 200."""
+    return _console(redo_rows(all_open(p, now)))
+
+
+def console_held(p: config.Paths, now: dt.datetime | None = None) -> list[dict]:
+    """The field import_held of the owner status: the open failures a redo cannot bring (`held_rows`), same shape."""
+    return _console(held_rows(all_open(p, now)))

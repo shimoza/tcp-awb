@@ -1469,7 +1469,9 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         fr.state = "failed"
         classes = _report.counts_text(Counter(h.cls for h in hits), raw=True)
         fr.reasons.append("final check found %s, output deleted" % classes)
-        fr.parts[0].public_notes.append("final check failed, output deleted")
+        # classes and counts only (the public report carries codes, classes and counts): what the wipe missed can be
+        # fixed without the private report (2026-12-06, six withheld files of tcp-7c7b named no class)
+        fr.parts[0].public_notes.append("final check failed (%s), output deleted" % classes)
         return
     fr.output = out
 
