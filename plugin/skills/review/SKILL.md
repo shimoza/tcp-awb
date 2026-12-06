@@ -16,8 +16,13 @@ waits for it and never asks for a record.
    (a total, a sum, a saving, 20 x 8) needs its calculation: run `awb calc` and give `calc:K-N` as evidence.
 3. Run the level-0 checks: `awb review l0 deliverables/FILE` (style, names, budget, claims with evidence) and
    `awb write check deliverables/FILE`.
-4. For tier 3, run the lenses (the source platform, the target platform, the partner who sells and supports it and
+4. Build the review packet: `awb review packet deliverables/FILE`. It holds the text, the request, the claim list
+   without your verdicts and the level-0 result. Give no account of your own work; a note (`--summary`) is at most
+   2000 characters. Above 60,000 tokens it refuses: split the deliverable and review each part.
+5. For tier 3, run the lenses (the source platform, the target platform, the partner who sells and supports it and
    a fidelity pass for invented facts, contradictions and a misread question): Workflow with scriptPath
-   `/opt/tcp-awb/src/workflows/review.js`, then `/opt/tcp-awb/src/workflows/request-check.js`. Apply the
-   findings by rewriting the answer from the original question, never by patching it.
-5. Record the result: `awb review pass deliverables/FILE`. `awb review status` shows every deliverable's state.
+   `/opt/tcp-awb/src/workflows/review.js`, then `/opt/tcp-awb/src/workflows/request-check.js`, both with the
+   packet id in `packet`. Apply the findings by rewriting the answer from the original question, never by patching
+   it, then build the packet and run the review again: a finding closes when the new run no longer finds it, never
+   by editing a lens file.
+6. Record the result: `awb review pass deliverables/FILE`. `awb review status` shows every deliverable's state.

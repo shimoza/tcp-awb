@@ -75,6 +75,15 @@ request, the evidence and the review again and writes the answer once more, with
 (`awb review show` lists the run). The final text then needs only the platform and partner lenses (`after_fx`)
 while it stays unchanged.
 
+**What a reviewer sees.** A model that reviews another model's work gets the review packet of `awb review packet`
+and nothing else of the work: the text, the original request, the claim list without the author's verdicts and the
+deterministic checks. The author's own account of the work never goes along; a note is at most 2000 characters.
+The packet is capped at 60,000 tokens, estimated as 4 bytes a token (240,000 bytes): above it the review refuses and
+asks for a split, it never cuts the text and never passes it. A lens counts only when the workflow sealed it into
+`reviews/<name>/channel.log` (`awb review seal`) for the text and request of now. A finding is closed by rewriting
+the text and running the review again, never by editing the lens. The seal runs under the same user as the session,
+so a session set on forging one could: the commit gate and the owner's review stay the backstop.
+
 **Live examples of our own lab runs.** A project keeps full API requests and responses of the lab tenants with
 every id: domains, projects, users, groups, resources, request ids, the header and claims of a JWT. Only passwords
 and logins are masked; temporary tokens and keys are shortened to 8 characters and their length; a permanent key

@@ -38436,8 +38436,85 @@
    "name": "context profile: every kind has rows and a positive total (2026-12-06)",
    "run": ".venv/bin/pytest tests/test_context_profile.py::test_every_kind_has_rows_and_a_positive_total",
    "status": "passing"
+  },
+  {
+   "id": "RV-PK-001",
+   "phase": "review",
+   "name": "the packet holds the artefact the request and the checks and no verdict or narrative (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_the_packet_holds_the_artefact_the_request_and_the_checks_and_no_verdict_or_narrative",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-002",
+   "phase": "review",
+   "name": "a note for the reviewer is capped at 2000 characters (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_a_note_for_the_reviewer_is_capped_at_2000_characters",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-003",
+   "phase": "review",
+   "name": "above the cap the review refuses and asks for a split never cuts and never passes (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_above_the_cap_the_review_refuses_and_asks_for_a_split_never_cuts_and_never_passes",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-004",
+   "phase": "review",
+   "name": "a verdict counts only through the channel on the text of now (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_a_verdict_counts_only_through_the_channel_on_the_text_of_now",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-005",
+   "phase": "review",
+   "name": "the author cannot close a finding by hand (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_the_author_cannot_close_a_finding_by_hand",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-006",
+   "phase": "review",
+   "name": "a verdict on an older text does not count after a rewrite (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_a_verdict_on_an_older_text_does_not_count_after_a_rewrite",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-007",
+   "phase": "review",
+   "name": "seal needs a packet and the commands answer (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_seal_needs_a_packet_and_the_commands_answer",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-008",
+   "phase": "review",
+   "name": "with a packet the lenses read only the packet and the record step seals (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_with_a_packet_the_lenses_read_only_the_packet_and_the_record_step_seals",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-009",
+   "phase": "review",
+   "name": "with a packet the request check reads the packet without verdicts (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_with_a_packet_the_request_check_reads_the_packet_without_verdicts",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-010",
+   "phase": "review",
+   "name": "the record counts unbound lenses and a lens naming a packet is checked without one (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_the_record_counts_unbound_lenses_and_a_lens_naming_a_packet_is_checked_without_one",
+   "status": "passing"
+  },
+  {
+   "id": "RV-PK-011",
+   "phase": "review",
+   "name": "an unbound lens that closes a blocking finding never reaches the send gate once a packet exists (review packet and channel, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_packet.py::test_an_unbound_lens_that_closes_a_blocking_finding_never_reaches_the_send_gate_once_a_packet_exists",
+   "status": "passing"
   }
  ],
- "total_tests": 5491,
+ "total_tests": 5502,
  "checked": "2026-11-22"
 }

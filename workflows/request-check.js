@@ -1,7 +1,7 @@
 export const meta = {
   name: 'awb-request-check',
   description: 'The final gate of a review: one agent reads only the contract, the claim list and the final text and says where each question is answered, what nobody asked for and which claim is stated more firmly than its grade allows; the result goes to reviews/<name>/lenses/request-check.json',
-  whenToUse: 'Last step before awb review pass of a tier 3 deliverable, after every fix and after the cut to the budget. Args: {project: absolute project folder, deliverable: deliverables/<name>, date: "YYYY-MM-DD"}',
+  whenToUse: 'Last step before awb review pass of a tier 3 deliverable, after every fix and after the cut to the budget. Args: {project: absolute project folder, deliverable: deliverables/<name>, date: "YYYY-MM-DD", packet: the id awb review packet printed}',
   phases: [
     { title: 'Request check', detail: 'one agent with the contract, the claim list and the final text, nothing else' },
     { title: 'Record', detail: 'write lenses/request-check.json' },
@@ -49,7 +49,8 @@ function readArgs(raw) {
   const name = deliverable.slice('deliverables/'.length)
   if (!name) fail('args.deliverable names no file')
   const date = typeof a.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : ''
-  return { project, deliverable, name, date }
+  const packet = typeof a.packet === 'string' && /^[0-9a-f]{16}$/.test(a.packet) ? a.packet : ''
+  return { project, deliverable, name, date, packet }
 }
 
 const A = readArgs(args)
@@ -58,6 +59,13 @@ const REVIEW = A.project + '/reviews/' + A.name
 const CONTRACT = REVIEW + '/contract.md'
 const CLAIMS = REVIEW + '/claims.tsv'
 const TARGET = REVIEW + '/lenses/request-check.json'
+// With args.packet the check reads the review packet of `awb review packet` (awb/reviewpacket.py): the request, the
+// claim list without the author's verdicts and the text, capped in size, and the lens carries the packet id.
+const PACKET_DIR = REVIEW + '/packet/'
+const READ_CONTRACT = A.packet ? PACKET_DIR + 'contract.md' : CONTRACT
+const READ_CLAIMS = A.packet ? PACKET_DIR + 'claims.tsv' : CLAIMS
+const READ_TEXT = A.packet ? PACKET_DIR + 'deliverable.txt' : DELIVERABLE
+const CLAIM_COLUMNS = A.packet ? 'id, line, kind, risk, sentence, evidence, grade' : 'id, line, kind, risk, sentence, evidence, grade, verdict'
 
 const RULES = [
   'Rules for this task:',
@@ -139,7 +147,7 @@ const WRITTEN_SCHEMA = {
 function checkPrompt() {
   return [
     'You are the last check before a text leaves. You see only what was asked and what is about to be sent.',
-    'Read the contract ' + CONTRACT + ' (the request as given, the reader, the questions to answer, what is out of scope), the claim list ' + CLAIMS + ' (tab separated: id, line, kind, risk, sentence, evidence, grade, verdict) and the text ' + DELIVERABLE + '.',
+    'Read the contract ' + READ_CONTRACT + ' (the request as given, the reader, the questions to answer, what is out of scope), the claim list ' + READ_CLAIMS + ' (tab separated: ' + CLAIM_COLUMNS + ') and the text ' + READ_TEXT + '.',
     'Answer three things:',
     '1. questions: every question of the section "Questions to answer" and every question the request itself asks. For each say whether the text answers it and on which line.',
     '2. extra: content nobody asked for. A diagram block, a section or a statement that the request and the questions do not call for, a review note or a record of checks inside the text.',
@@ -156,10 +164,11 @@ function recordPrompt(file) {
     'Write one file with the Write tool. Create its folder when it is missing.',
     'The content is everything between the two marker lines, without the marker lines. Change nothing in it.',
     'Then read the file back and check that it is the same text. Return the path and whether it is the same.',
+  ].concat(A.packet ? ['Last, run the command awb review seal ' + DELIVERABLE + ' once: it seals the file into the review channel, and only a sealed file counts.'] : []).concat([
     'path: ' + file.path,
     '----- begin -----',
     file.content + '----- end -----',
-  ].join('\n')
+  ]).join('\n')
 }
 
 function lineOf(x) {
@@ -208,6 +217,7 @@ function toLens(res) {
     deliverable: A.deliverable,
     date: A.date,
     dropped: 0,
+    packet: A.packet || undefined,
     questions: questions,
     findings: findings.map((f, i) => Object.assign({ id: 'request-' + (i + 1), line: 0, claim: '', source: 'the contract and the claim list', outcome: OUTCOME_OPEN, blocking: f.severity === 'blocking' }, f)),
   }
@@ -231,5 +241,5 @@ return {
   unanswered: lens.questions.filter((q) => !q.answered).length,
   findings: lens.findings.length,
   blocking: open,
-  next: open ? 'fix the text, set confirmed-fixed or softened, then run awb review pass' : 'run awb review pass',
+  next: open ? (A.packet ? 'rewrite the text from the request, run awb review packet and the review again, then awb review pass') : ('fix the text, set confirmed-fixed or softened, then run awb review pass') : 'run awb review pass',
 }
