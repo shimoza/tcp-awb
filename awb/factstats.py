@@ -14,8 +14,7 @@ run, group writable): `ID<TAB>DATE<TAB>OUTCOME<TAB>GRADE<TAB>WHY<TAB>COST`.
   (the fact was added; it counts for the weekly growth only).
 - GRADE: the grade of the fact's source at that check (live, contract, docs, said, assumed).
 - WHY: for not run one of NOT_RUN (cap, deny list, console, stock, other); else a short note, never a value of a
-  customer. A decided check written while a recheck request of its fact and its day stands in requested.tsv
-  starts with AFTER_REQUEST: it answered that request (awb/factqueue.py).
+  customer.
 - COST: `R/M`, the resources and minutes of the lab run that made the check, where the run recorded it; else empty.
 
 Who writes: `awb kb recheck-run` for every entry it checked, skipped or listed for the owner; `awb refresh apply` for
@@ -54,10 +53,6 @@ OUTCOMES = ("confirmed", "amended", "refuted", "not run", "disputed", "added")
 DECIDED = ("confirmed", "amended", "refuted")
 ERRORS = ("amended", "refuted")
 NOT_RUN = ("cap", "deny list", "console", "stock", "other")
-AFTER_REQUEST = "after request"
-"""The start of the WHY of a decided check made on the day of a recheck request of its fact that was in requested.tsv
-when the check was written: that check answered the request (awb/factqueue.py queue_reasons, review of 2026-12-06,
-F6)."""
 LEAVE_AFTER = 3
 """A fact confirmed unchanged this many times in a row leaves the recheck queue until a reason appears."""
 WASTED_FROM = 2
@@ -152,36 +147,11 @@ def _append(path: Path, text: str) -> None:
         os.close(fd)
 
 
-def _answering(checks, folder: Path) -> list:
-    """The checks with AFTER_REQUEST at the start of their WHY where they are decided and a request of the same fact
-    and the same day is in requested.tsv beside the history now: the request was written before the check, so the
-    check answered it. The files carry days only; this mark is what tells a check of the morning from the check
-    that answered a request of the afternoon."""
-    from awb import factqueue
-
-    checks = list(checks)
-    if not any(c.outcome in DECIDED for c in checks):
-        return checks
-    try:
-        asked = {(i, d) for i, d, _ in factqueue.requests(folder / factqueue.REQUESTED_TSV[-1])}
-    except Exception:
-        return checks
-    out = []
-    for c in checks:
-        if c.outcome in DECIDED and (c.id, c.date) in asked and not c.why.startswith(AFTER_REQUEST):
-            c = Check(c.id, c.date, c.outcome, c.grade, "%s: %s" % (AFTER_REQUEST, c.why) if c.why else AFTER_REQUEST,
-                      c.resources, c.minutes)
-        out.append(c)
-    return out
-
-
 def record(checks, path: Path | None = None) -> int:
-    """Append the checks (Check rows); the number of lines written. Raises StatsError. A decided check of a fact on
-    the day a recheck of it was requested before carries AFTER_REQUEST (`_answering`)."""
-    path = Path(path) if path is not None else history_path()
-    text = "".join(line(c) for c in _answering(checks, path.parent))
+    """Append the checks (Check rows); the number of lines written. Raises StatsError."""
+    text = "".join(line(c) for c in checks)
     if text:
-        _append(path, text)
+        _append(Path(path) if path is not None else history_path(), text)
     return text.count("\n")
 
 

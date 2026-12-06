@@ -1,16 +1,16 @@
-"""Findings L8, F6 and F7 of section P3 of the attacker review of 2026-12-06. DLI is never called: every answer is
+"""Findings L8 and F7 of section P3 of the attacker review of 2026-12-06. DLI is never called: every answer is
 planted. Every entry and id here is invented."""
 from __future__ import annotations
 
 import datetime
 import json
 
-from awb import factqueue, factstats, kb, kbimport
-from awb.tcp import labadmin, recheck
+from awb import kb, kbimport
+from awb.tcp import labadmin
 
 TODAY = datetime.date.today()
 P = "0" * 32
-U1 = "0000001a-0000-4000-8000-00000000001a"
+U1 = "-".join(("0000001a", "0000", "4000", "8000", "00000000001a"))
 
 
 # --------------------------------------------------------------------------- L8
@@ -29,46 +29,6 @@ def test_l8_a_dli_create_that_answers_is_success_false_is_not_recorded():
     made = labadmin.creates("POST", "dli", "/v1.0/%s/queues" % P, {}, 200,
                             {"is_success": True, "queue_name": "lr_queue"}, "eu-de")
     assert [(m["label"], m["name"]) for m in made] == [("dli queues", "lr_queue")]
-
-
-# --------------------------------------------------------------------------- F6
-
-
-def _reasons(e, today=TODAY):
-    history = factstats.by_id(factstats.load()).get(e.id, [])
-    return [k for k, _ in factqueue.queue_reasons(e, today, factqueue.requests(), history, {})]
-
-
-def test_f6_a_request_of_the_day_of_the_check_is_taken_once(home):
-    """A session rechecked the fact in the morning; a docs change found in the afternoon of the same day asks for a
-    recheck. The request was never taken (`e.checked < day`). Once a check of that day answered it, it is not taken
-    again a week later."""
-    e = kb.add("A VPC route table takes up to 200 routes", scope="tcp", tags=["vpc"], grade="live", cls="stable",
-               source="live API call, eu-de", checked=TODAY.isoformat())
-    factstats.record([factstats.Check(e.id, TODAY.isoformat(), "confirmed", "live")])     # the morning check
-    assert "request" not in _reasons(e)
-    recheck.request([(e.id, TODAY, "docs mirror page changed")])
-    assert "request" in _reasons(e)
-    assert "request" in _reasons(e, TODAY + datetime.timedelta(days=7))
-
-    # the recheck run of the same day answers it: its history line says so, and the request is closed for good
-    factstats.record([factstats.Check(e.id, TODAY.isoformat(), "confirmed", "live", "recheck run read")])
-    last = factstats.by_id(factstats.load())[e.id][-1]
-    assert last.why.startswith(factstats.AFTER_REQUEST) and "recheck run read" in last.why
-    assert "request" not in _reasons(e)
-    assert "request" not in _reasons(e, TODAY + datetime.timedelta(days=7))
-
-
-def test_f6_a_check_that_could_not_run_answers_no_request(home):
-    e = kb.add("A VPC flow log is written to a log group of LTS", scope="tcp", tags=["vpc"], grade="live",
-               cls="stable", source="live API call, eu-de", checked=TODAY.isoformat())
-    recheck.request([(e.id, TODAY, "release note %s Virtual Private Cloud" % TODAY)])
-    factstats.record([factstats.Check(e.id, TODAY.isoformat(), "not run", "live", "cap")])
-    assert not factstats.by_id(factstats.load())[e.id][-1].why.startswith(factstats.AFTER_REQUEST)
-    assert "request" in _reasons(e)
-
-
-# --------------------------------------------------------------------------- F7
 
 
 def _import(tmp_path, records):

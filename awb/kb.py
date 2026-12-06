@@ -490,7 +490,9 @@ def _unslugged(source: str) -> str:
 TEST_TENANTS = frozenset({"10491", "10497", "10498", "10503"})
 """The digits of the test tenants (tcp-NNNNN and the old name test-NNNNN): a fact read there may carry an address or
 an id (customer_id_problems). labadmin.ALLOWED is a subset (tests/test_kb_customer_ids.py)."""
-_CUSTOMER_SOURCE_RE = re.compile(r"\bCUST-[A-Z0-9]{4}\b|(?i:\bcustomer(?:'s)? tenant\b)|\b(?:tcp|test)-([0-9]{5,6})\b")
+_CUSTOMER_SOURCE_RE = re.compile(r"\b%s\b|(?i:\bcustomer(?:'s)? tenant\b)|\b(?:%s|%s)\b"
+                                 % (codes.CUST, codes.TENANT.replace("[0-9]{5,6}", "([0-9]{5,6})"),
+                                    codes.TENANT_OLD.replace("[0-9]{5,6}", "([0-9]{5,6})")))
 _CUSTOMER_IDS = (
     ("an IPv4 address", re.compile(r"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)"
                                    r"(?![\w.]|/\d)")),
@@ -503,7 +505,8 @@ def customer_source(source: str) -> bool:
     """True when the source names a customer: a CUST code, the words "customer tenant", or a tenant alias whose
     digits are not a test tenant."""
     for m in _CUSTOMER_SOURCE_RE.finditer(source or ""):
-        if m.group(1) is None or m.group(1) not in TEST_TENANTS:
+        digits = m.group(1) or m.group(2)
+        if digits is None or digits not in TEST_TENANTS:
             return True
     return False
 
