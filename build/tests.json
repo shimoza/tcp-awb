@@ -38205,8 +38205,113 @@
    "name": "KMS key create is recorded with its delete (lab run record gaps, 2026-12-05)",
    "run": ".venv/bin/pytest \"tests/test_lab_creates_table.py::test_every_create_of_the_table_is_recorded_with_its_delete[KMS key]\"",
    "status": "passing"
+  },
+  {
+   "id": "MB-SUB-001",
+   "phase": "model-budget",
+   "name": "the statusline writes only when the reading changed or is ten minutes old (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_the_statusline_writes_only_when_the_reading_changed_or_is_ten_minutes_old",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-002",
+   "phase": "model-budget",
+   "name": "a failed write is silent and the line still comes (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_a_failed_write_is_silent_and_the_line_still_comes",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-003",
+   "phase": "model-budget",
+   "name": "a statusline without rate limits writes nothing (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_a_statusline_without_rate_limits_writes_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-004",
+   "phase": "model-budget",
+   "name": "install sets the statusline and keeps every other key and the mode (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_install_sets_the_statusline_and_keeps_every_other_key_and_the_mode",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-005",
+   "phase": "model-budget",
+   "name": "install refuses another statusline and a broken file (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_install_refuses_another_statusline_and_a_broken_file",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-006",
+   "phase": "model-budget",
+   "name": "install from the command line writes the home settings (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_install_from_the_command_line_writes_the_home_settings",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-007",
+   "phase": "model-budget",
+   "name": "a weekly limit text writes weekly 100 and keeps the model windows of the same reset (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_a_weekly_limit_text_writes_weekly_100_and_keeps_the_model_windows_of_the_same_reset",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-008",
+   "phase": "model-budget",
+   "name": "no weekly reading without a weekly text a reset or a folder [texts0-1796515200-True] (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest \"tests/test_budget_sub_reading.py::test_no_weekly_reading_without_a_weekly_text_a_reset_or_a_folder[texts0-1796515200-True]\"",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-009",
+   "phase": "model-budget",
+   "name": "no weekly reading without a weekly text a reset or a folder [texts1-None-True] (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest \"tests/test_budget_sub_reading.py::test_no_weekly_reading_without_a_weekly_text_a_reset_or_a_folder[texts1-None-True]\"",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-010",
+   "phase": "model-budget",
+   "name": "no weekly reading without a weekly text a reset or a folder [texts2-1796515200-False] (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest \"tests/test_budget_sub_reading.py::test_no_weekly_reading_without_a_weekly_text_a_reset_or_a_folder[texts2-1796515200-False]\"",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-011",
+   "phase": "model-budget",
+   "name": "no weekly reading without a weekly text a reset or a folder [texts3-1796515200-True] (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest \"tests/test_budget_sub_reading.py::test_no_weekly_reading_without_a_weekly_text_a_reset_or_a_folder[texts3-1796515200-True]\"",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-012",
+   "phase": "model-budget",
+   "name": "closed until is the reset of a closed window that has not passed (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_closed_until_is_the_reset_of_a_closed_window_that_has_not_passed",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-013",
+   "phase": "model-budget",
+   "name": "the runner writes the weekly reading when the login hits the weekly limit (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_the_runner_writes_the_weekly_reading_when_the_login_hits_the_weekly_limit",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-014",
+   "phase": "model-budget",
+   "name": "an api error with 0 tokens on the login holds until the reset of the closed window (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_an_api_error_with_0_tokens_on_the_login_holds_until_the_reset_of_the_closed_window",
+   "status": "passing"
+  },
+  {
+   "id": "MB-SUB-015",
+   "phase": "model-budget",
+   "name": "an api error with 0 tokens and an open window waits the default hour (live subscription reading, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_an_api_error_with_0_tokens_and_an_open_window_waits_the_default_hour",
+   "status": "passing"
   }
  ],
- "total_tests": 5458,
+ "total_tests": 5473,
  "checked": "2026-11-22"
 }

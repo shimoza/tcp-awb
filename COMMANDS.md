@@ -421,7 +421,8 @@ home harness copies. Design: `presentations/model-budget/DESIGN.md` on the owner
 | `awb budget decide [--apply] [--json]` | the decision of now; `--apply` writes it and, with `build_model = auto`, its runner part into `runs/budget-decision.json`: `key` while the credit would lapse unused (opus stays opus, the cap of the decision but never below `key_week_cap_usd`), `login-only` when the credit is nearly used up (a limit hit holds the queue instead of the key). The runner reads it at every pass and ignores it after two hours. The serving runner runs this every minute |
 | `awb budget model CLASS` | the full model id and the pot for a task class: `mechanical` (sonnet), `build` and `review` (opus, the floor), `judgment` (fable from the login while its weekly window is open, else from the credit inside `fable_credit_cap_usd`, else opus), `ask` (the Ask page on its key) |
 | `awb budget observe sub --weekly PCT [--model fable=PCT] --reset ISO [--extra on\|off]` | the reading of the app's usage card, taken by a session in the app; a reading older than 12 hours counts as unknown |
-| `awb budget statusline` | for the client's statusline: reads its JSON on stdin, keeps `rate_limits.seven_day` as the weekly reading (the per-model windows of the last reading stay while the reset is the same) and prints `week 84% · fable closed · credit spend` |
+| `awb budget statusline` | for the client's statusline: reads its JSON on stdin, keeps `rate_limits.seven_day` as the weekly reading (the per-model windows of the last reading stay while the reset is the same) and prints `week 84% · fable closed · credit spend`; it writes `sub.json` only when the percent or the reset changed or the reading is 10 minutes old, and a failure is silent |
+| `awb budget statusline --install` | sets that statusline in the calling user's `~/.claude/settings.json` (every other key and the file mode stay, another statusline is refused). Only an interactive `claude` calls a statusline: the app and the build runner run the client headless, so the runner adds its own reading, weekly 100 % until the reset its weekly limit text names |
 | `awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]` | the manual fallback of the weekly billing reading (the Console billing page): one `--grant` per promotional grant |
 | `awb budget sync` | the shared budget file in the prefix `budget/` of the exchange bucket (rules `bucket`, `bucket_keys` as `pass:ENTRY`, `bucket_region`, `bucket_prefix`): compares `shares.json` with the owner's shares of this host (those `share accept` wrote; the bucket copy is never taken), reads `home.json` and `billing.json` (the home harness's weekly reading, source "home billing reading"; older than 8 days it is stale and switches nothing; an object dated more than 10 minutes ahead or larger than 256 KiB is refused), writes `awb.json` (the Workbench key spend per day, its Fable part, a share request). The serving runner runs it every 30 minutes |
 | `awb budget share propose AWB HOME --why TEXT` | a request for other shares, sent with the next sync |
@@ -3052,7 +3053,8 @@ one line per run: id, state, finish time
 - `--reset RESET`
 - `--extra EXTRA`
 
-### `awb budget statusline`
+### `awb budget statusline [--install]`
+- `--install`
 
 ### `awb budget credit WHAT --grant NAME=USD@EXPIRES [--purchased PURCHASED] [--owner-word OWNER_WORD]`
 - `WHAT`: (one of set)

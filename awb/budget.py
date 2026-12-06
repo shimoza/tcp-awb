@@ -8,8 +8,9 @@ of 2026-12-05 with the change to D3: the weekly billing reading comes from the h
                                         judgment, ask)
     awb budget observe sub --weekly PCT [--model fable=PCT] --reset ISO [--extra on|off]
                                         the subscription reading of the app's usage card (a session in the app)
-    awb budget statusline               the client's statusline: reads its JSON on stdin, keeps the weekly window,
-                                        prints one short line
+    awb budget statusline               the client's statusline: reads its JSON on stdin, keeps the weekly window
+                                        (one small write, only when it changed), prints one short line
+    awb budget statusline --install     sets that statusline in the calling user's ~/.claude/settings.json
     awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]
                                         the manual fallback of the billing reading (the Console billing page)
     awb budget sync                     the shared budget file in the exchange bucket: read home.json and
@@ -279,17 +280,57 @@ def _newer_inputs(d: dict) -> bool:
 # --------------------------------------------------------------------------- readings
 
 def observe_sub(weekly: float, reset: str, models: dict[str, float], extra: bool | None, source: str,
-                now: float | None = None) -> dict:
+                now: float | None = None, where: Path | None = None) -> dict:
+    """The subscription reading into sub.json of `where` (the state folder when None)."""
     now = time.time() if now is None else now
     reading = core.sub_reading({"version": 1, "weekly": weekly, "models": models, "reset": reset,
                                 "read_at": core.iso(now), "source": source, "extra": extra})
-    _write_json(state_dir() / "sub.json", reading)
+    _write_json((where or state_dir()) / "sub.json", reading)
     return reading
+
+
+def _sub_at(where: Path, now: float) -> dict | None:
+    obj = _read_json(where / "sub.json")
+    try:
+        return core.sub_reading(obj, now) if obj is not None else None
+    except core.BudgetError:
+        return None
+
+
+def limit_reading(where: Path, reset: int, now: float) -> dict:
+    """The build runner saw the weekly limit text with its reset on the login: weekly 100 % until that reset. The
+    per-model windows of the last reading stay while its reset is the same. A second source beside the statusline,
+    for the hours no interactive session runs (the app and the runner run the client headless, which never calls a
+    statusline)."""
+    old = _sub_at(where, now)
+    when = core.iso(reset)
+    models = old["models"] if old and old["reset"] == when else {}
+    return observe_sub(100.0, when, models, old["extra"] if old else None, "runner limit", now, where)
+
+
+def closed_until(where: Path, now: float) -> int | None:
+    """The reset of a weekly window the reading of `where` shows closed (at or above core.CLOSED_AT); None when it is
+    open, unknown or already reset. The weekly percent only grows until its reset, so an old reading still holds."""
+    r = _sub_at(where, now)
+    if r is None or r["weekly"] < core.CLOSED_AT:
+        return None
+    try:
+        reset = core.parse_time(r["reset"])
+    except core.BudgetError:
+        return None
+    return reset if reset > now else None
+
+
+STATUSLINE_KEEP = 600
+"""The client calls the statusline after every answer: sub.json is written only when the percent or the reset
+changed or the reading on file is older than this many seconds, so most calls write nothing."""
+STATUSLINE_COMMAND = "/usr/local/bin/awb budget statusline"
 
 
 def statusline(raw: str, now: float | None = None) -> str:
     """The client's statusline JSON: `rate_limits.seven_day.used_percentage` and `.resets_at` become the weekly
-    reading; the per-model windows of the last reading stay while its reset is the same. One short line back."""
+    reading; the per-model windows of the last reading stay while its reset is the same. One short line back; a
+    failure is silent and never stops the line."""
     now = time.time() if now is None else now
     try:
         obj = json.loads(raw or "{}")
@@ -298,8 +339,10 @@ def statusline(raw: str, now: float | None = None) -> str:
         if isinstance(pct, (int, float)) and isinstance(resets, (int, float)) and not isinstance(pct, bool):
             old = _checked("sub.json", lambda o: core.sub_reading(o, now))
             reset = core.iso(resets)
-            models = old["models"] if old and old["reset"] == reset else {}
-            observe_sub(float(pct), reset, models, old["extra"] if old else None, "statusline", now)
+            if not (old and old["reset"] == reset and abs(old["weekly"] - float(pct)) < 0.5
+                    and now - core.parse_time(old["read_at"]) < STATUSLINE_KEEP):
+                models = old["models"] if old and old["reset"] == reset else {}
+                observe_sub(float(pct), reset, models, old["extra"] if old else None, "statusline", now)
     except (ValueError, TypeError, AttributeError, core.BudgetError, OSError):
         pass
     try:
@@ -310,6 +353,37 @@ def statusline(raw: str, now: float | None = None) -> str:
         return "%s%s · credit %s" % (week, fable, c["mode"])
     except Exception:
         return "budget ?"
+
+
+def statusline_install(settings: Path | None = None, command: str = STATUSLINE_COMMAND) -> str:
+    """The statusline of the calling user's client settings (`~/.claude/settings.json`) runs `awb budget statusline`:
+    every other key stays, a statusline that runs another command is refused (never overwritten), the file keeps its
+    mode. Only an interactive client calls a statusline; the app and the runner run the client headless."""
+    path = settings or Path.home() / ".claude" / "settings.json"
+    try:
+        text = path.read_text(encoding="utf-8")
+        mode = path.stat().st_mode & 0o777
+    except FileNotFoundError:
+        text, mode = "{}", 0o600
+    except OSError as err:
+        raise BudgetFailed("the client settings cannot be read (%s)" % type(err).__name__) from None
+    try:
+        obj = json.loads(text or "{}")
+    except ValueError:
+        raise BudgetFailed("the client settings are not JSON; nothing written") from None
+    if not isinstance(obj, dict):
+        raise BudgetFailed("the client settings are not a JSON object; nothing written")
+    have = obj.get("statusLine")
+    if isinstance(have, dict) and have.get("command") == command:
+        return "already set: %s" % path
+    if have is not None:
+        raise BudgetFailed("the client settings have another statusLine; nothing written")
+    obj["statusLine"] = {"type": "command", "command": command, "padding": 0}
+    from awb import safefile
+
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    safefile.write_atomic(path, json.dumps(obj, indent=2, ensure_ascii=False) + "\n", mode=mode, chmod=True)
+    return "written: %s" % path
 
 
 def credit_set(grants: list[str], purchased: float, word: str | None, now: float | None = None) -> dict:
@@ -673,7 +747,8 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--model", action="append", default=[], metavar="NAME=PCT")
     s.add_argument("--reset", required=True)
     s.add_argument("--extra", choices=("on", "off"))
-    sub.add_parser("statusline")
+    s = sub.add_parser("statusline")
+    s.add_argument("--install", action="store_true")
     s = sub.add_parser("credit")
     s.add_argument("what", choices=("set",))
     s.add_argument("--grant", action="append", required=True, metavar="NAME=USD@EXPIRES")
@@ -730,7 +805,7 @@ def main(argv: list[str] | None = None) -> int:
             r = observe_sub(a.weekly, a.reset, models, None if a.extra is None else a.extra == "on", "app usage")
             print("subscription reading: %.0f %% weekly, reset %s" % (r["weekly"], r["reset"]))
         elif a.cmd == "statusline":
-            print(statusline(sys.stdin.read(64 << 10)))
+            print(statusline_install() if a.install else statusline(sys.stdin.read(64 << 10)))
         elif a.cmd == "credit":
             r = credit_set(a.grant, a.purchased, a.owner_word)
             print("billing reading: %s, purchased %.2f" % (", ".join("%s %.2f" % (g["name"], g["remaining_usd"])

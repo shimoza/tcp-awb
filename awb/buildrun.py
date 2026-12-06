@@ -618,12 +618,13 @@ class Runner:
         except Stop as s:
             state = s.state
         if state is not None and state not in ("asked", "stopped: by_owner") and used == "login":
-            found, reset = buildbudget.find_limit([raw, _read(ctx.folder / "agent.err", buildbudget.SCAN_MAX)],
-                                                  h.wall())
+            texts = [raw, _read(ctx.folder / "agent.err", buildbudget.SCAN_MAX)]
+            found, reset = buildbudget.find_limit(texts, h.wall())
             if found:
+                buildbudget.note_weekly(h.budget_dir, texts, reset, h.wall())
                 return self.limit_hit(ctx, reset)
             if buildbudget.empty_api_error(obj):
-                return self.limit_hit(ctx, None)
+                return self.limit_hit(ctx, buildbudget.reading_reset(h.budget_dir, h.wall()))
         if state == "asked":
             clean(h, ctx, "key")
             self._checks_log(ctx)

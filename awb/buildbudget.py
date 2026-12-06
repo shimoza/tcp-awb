@@ -71,6 +71,8 @@ LIMIT_RE = re.compile(
     r"|rate_limit_error.{0,200}\b429\b|\b429\b.{0,200}rate_limit)", re.S)
 """A subscription limit in the client's output: the weekly and the 5-hour form (`You've hit your weekly limit ·
 resets 12am (UTC)`), the older `Claude AI usage limit reached|EPOCH` and a 429 rate_limit answer."""
+WEEKLY_RE = re.compile(r"(?i)hit your weekly limit|weekly limit (?:reached|hit)")
+"""The weekly form of a limit text: the subscription reading of the owner's budget learns it (weekly 100 %)."""
 EPOCH_RE = re.compile(r"(?i)usage limit reached\|(\d{9,11})")
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 RESET_RE = re.compile(
@@ -153,6 +155,41 @@ def empty_api_error(obj: dict | None) -> bool:
         return False
     tokens = [usage.get("input_tokens"), usage.get("output_tokens")]
     return all(isinstance(t, int) and not isinstance(t, bool) and t == 0 for t in tokens)
+
+
+def note_weekly(where: Path | None, texts: list[bytes | str | None], reset: int | None, wall: float) -> bool:
+    """A weekly limit text with its reset: the subscription reading in the owner's budget folder `where` becomes
+    weekly 100 % until that reset (awb.budget.limit_reading). Nothing without a folder, a weekly text or a reset; a
+    failure is silent. True when written."""
+    if where is None or reset is None:
+        return False
+    try:
+        if not any(LIMIT_RE.search(t) and WEEKLY_RE.search(t) for t in _texts(texts)):
+            return False
+        from awb import budget
+
+        budget.limit_reading(where, reset, wall)
+        return True
+    except Exception:
+        return False
+
+
+def reading_reset(where: Path | None, wall: float) -> int | None:
+    """The reset of the weekly window the owner's subscription reading shows closed, else None: the hold of an
+    api_error with 0 tokens, whose result names no reset. Silent."""
+    if where is None:
+        return None
+    try:
+        from awb import budget
+
+        return budget.closed_until(where, wall)
+    except Exception:
+        return None
+
+
+def _texts(texts: list[bytes | str | None]) -> list[str]:
+    return [(raw[:SCAN_MAX].decode("utf-8", "replace") if isinstance(raw, bytes) else raw[:SCAN_MAX])
+            for raw in texts if raw is not None]
 
 
 def fallback_model(model: str, title: str) -> str:

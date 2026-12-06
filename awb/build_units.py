@@ -210,6 +210,10 @@ class Host:
     quiet: bool = False
     pytest_lock: Path | None = None
     """PYTEST_LOCK on the host (from_config); None in the tests and the selftest, which never wait on the host's."""
+    budget_dir: Path | None = None
+    """The owner's budget folder (awb.budget.state_dir, from_config): a weekly limit text writes its reading there and
+    an api_error with 0 tokens holds until the closed window it shows. None in the tests and the selftest, which never
+    touch the owner's readings."""
     working: Path | None = None
     """The owner's working copy `awb build check` takes a branch or commit from; None is the current folder."""
 
@@ -259,7 +263,7 @@ class Host:
             uid = pwd.getpwnam(user).pw_uid
         except KeyError:
             uid = None
-        from awb import buildbudget
+        from awb import budget, buildbudget
 
         mode = conf.get("build_model", "login")
         model = "login" if mode == "auto" else mode
@@ -270,7 +274,8 @@ class Host:
                    model=model, mode=mode, key_cap=buildbudget.cap_of(conf),
                    register=p.register, build_uid=uid, push=conf.get("build_push", "yes") in ("yes", "deployed"),
                    push_deployed=conf.get("build_push", "yes") == "deployed",
-                   push_url=conf.get("build_push_url", PUSH_URL), mail=send_mail, pytest_lock=PYTEST_LOCK)
+                   push_url=conf.get("build_push_url", PUSH_URL), mail=send_mail, pytest_lock=PYTEST_LOCK,
+                   budget_dir=budget.state_dir())
 
 
 def build_root() -> Path:
