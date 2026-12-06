@@ -100,8 +100,8 @@ CLAUDE_FIXES += (("- " + OWN_OUTPUT_RULE_OLD, "- " + OWN_OUTPUT_RULE),)
 """tcp-xjg4 ask 2026-11-30-6: the paste rule says where its command runs."""
 CLAUDE_ADD = (
     ("- Proof goes to evidence/, results to deliverables/, review records to reviews/.",
-     "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM of the project's start>/"
-     "<project code>/).",
+     "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM>/<project code>/, the "
+     "month the project started).",
      "awb xchg put"),
     ("- RESOURCES.md lists what the project uses, with platform ids and codes.",
      "- " + OWN_OUTPUT_RULE,
@@ -172,8 +172,9 @@ LINE_SUBS = (
     ("- Files for him leave with `awb xchg put FILE`", re.compile(r"\(the lab bucket, from-session/<date>/\)"),
      "(the lab bucket, folder <YYYY-MM>/<project code>/)"),
     # tcp-s5i3 ask 2026-12-06-1: the month folder is the month the project started, not the month of the put
-    ("- Files for him leave with `awb xchg put FILE`", re.compile(r"\(the lab bucket, folder <YYYY-MM>/"),
-     "(the lab bucket, folder <YYYY-MM of the project's start>/"),
+    ("- Files for him leave with `awb xchg put FILE`",
+     re.compile(r"\(the lab bucket, folder <YYYY-MM>/((?:%s|<project code>))/\)" % codes.TCP_PROJECT_WIDE),
+     r"(the lab bucket, folder <YYYY-MM>/\1/, the month the project started)"),
 )
 """(line start, pattern, replacement): the one layout of 2026-12-05 (docs/bucket-layout.md). The put line named
 from-session/<date>/ and a deliverable name that began with the project code; it names the project's month folder

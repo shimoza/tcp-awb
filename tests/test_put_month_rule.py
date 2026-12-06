@@ -7,8 +7,8 @@ from awb import projects, rulesync
 
 def test_the_template_and_a_synced_older_line_name_the_start_month(tmp_path):
     text = projects._claude("tcp-ab2c", "project", projects.NO_CUSTOMER)
-    assert "folder <YYYY-MM of the project's start>/tcp-ab2c/" in text
-    old = text.replace("<YYYY-MM of the project's start>", "<YYYY-MM>")
+    assert "folder <YYYY-MM>/tcp-ab2c/, the month the project started)" in text
+    old = text.replace("/tcp-ab2c/, the month the project started)", "/tcp-ab2c/)")
     assert old != text
     (tmp_path / "CLAUDE.md").write_text(old, encoding="utf-8")
     assert rulesync.sync_project(tmp_path) == ["CLAUDE.md"]
