@@ -38310,8 +38310,43 @@
    "name": "an api error with 0 tokens and an open window waits the default hour (live subscription reading, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_an_api_error_with_0_tokens_and_an_open_window_waits_the_default_hour",
    "status": "passing"
+  },
+  {
+   "id": "LIM-001",
+   "phase": "limits",
+   "name": "a recipe longer than thirty minutes is rechecked with its own guard (recheck cap per run, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_recheck_cap.py::test_a_recipe_longer_than_thirty_minutes_is_rechecked_with_its_own_guard",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-002",
+   "phase": "limits",
+   "name": "a cap given to the run still cuts the recipe (recheck cap per run, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_recheck_cap.py::test_a_cap_given_to_the_run_still_cuts_the_recipe",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-003",
+   "phase": "limits",
+   "name": "a short recipe is untouched by a cap above its guard (recheck cap per run, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_recheck_cap.py::test_a_short_recipe_is_untouched_by_a_cap_above_its_guard",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-004",
+   "phase": "limits",
+   "name": "a cap outside one to the ceiling is refused before any call (recheck cap per run, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_recheck_cap.py::test_a_cap_outside_one_to_the_ceiling_is_refused_before_any_call",
+   "status": "passing"
+  },
+  {
+   "id": "LIM-005",
+   "phase": "limits",
+   "name": "the command takes cap minutes (recheck cap per run, 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_recheck_cap.py::test_the_command_takes_cap_minutes",
+   "status": "passing"
   }
  ],
- "total_tests": 5473,
+ "total_tests": 5478,
  "checked": "2026-11-22"
 }

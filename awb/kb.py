@@ -96,7 +96,8 @@ page as a source and what they recommend pass.
     awb kb find [--scope S] [--top N | --all] WORDS...
     awb kb show ID
     awb kb how ID -                          the check block from standard input
-    awb kb recheck-run [--tier read|write] [--id ID]... [--project CODE] [--tenant ALIAS] [--dry-run]
+    awb kb recheck-run [--tier read|write] [--id ID]... [--project CODE] [--tenant ALIAS] [--cap-minutes N]
+                       [--dry-run]
                                              awb/tcp/recheck.py: the expired entries checked by their block
     awb kb recheck-run --try --id ID... [--block FILE] [--out DIR]
                                              the read tier of the named entries now, nothing written back

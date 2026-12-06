@@ -55,8 +55,9 @@ choices, vars or flavor fields of a create body match a line and a run whose par
 the refusal names the line number, never the value. A value that is put together from pieces (`p2s.${size}`) passes
 that reading, so the run judges the expanded vars before its first call and the expanded body of every call before
 the send (`Run._call` stops the run on a hit; review of 2026-10-16, finding R4). `capped` cuts a recipe's lifetime
-to 30 minutes for a recheck run
-(`run(..., cap_minutes=30)`): the guard's lifetime or 30, whichever is less, the time budget shrinking with it.
+to N minutes when a run asks for it (`run(..., cap_minutes=N)`, `awb kb recheck-run --cap-minutes N`): the guard's
+lifetime or N, whichever is less, the time budget shrinking with it. Without it a run keeps the recipe's own guard,
+whose lifetime is at most MAX_LIFETIME.
 
 A recipe whose create bodies name an EVS disk type (`volumetype` or `volume_type`, such as the system disk of a
 server) gets the disk types read with the read key (GET evs /v2/{project_id}/types) after the secrets and before its
@@ -126,7 +127,8 @@ MAX_RESOURCES = 12
 MAX_LIFETIME = 120
 """Minutes: the longest any recipe may keep a resource, whatever its guard says."""
 RECHECK_LIFETIME = 30
-"""Minutes: the cap a recheck run puts on every recipe (`capped`), under MAX_LIFETIME."""
+"""Minutes: the default of `capped` alone. A recheck run cuts a recipe only when it is given --cap-minutes; until
+2026-12-06 it cut every recipe to this and the longer recipes could never be rechecked (docs/limits.md)."""
 DENY_FILE = RECIPES_DIR / "DENY.txt"
 """The flavor deny list, one pattern per line. Always the file of the repository, never of AWB_RECIPES: a recipe
 folder of its own does not bring its own list."""
@@ -299,8 +301,8 @@ def _deny_check(r: dict) -> None:
 
 
 def capped(r: dict, minutes: int = RECHECK_LIFETIME) -> dict:
-    """The recipe with its lifetime cut to `minutes` when its guard allows more (a recheck run caps every recipe at
-    30 minutes): the guard's lifetime becomes the smaller of both, the time budget shrinks so that budget and
+    """The recipe with its lifetime cut to `minutes` when its guard allows more (a run given a cap, such as
+    `awb kb recheck-run --cap-minutes N`): the guard's lifetime becomes the smaller of both, the time budget shrinks so that budget and
     teardown still fit in it. The `awb-expiry` tag and the name follow the cut lifetime. A teardown that alone
     does not fit is refused."""
     guard, budget = r["guard"], r["budget"]
