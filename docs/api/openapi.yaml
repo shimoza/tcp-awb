@@ -5256,6 +5256,371 @@ paths:
           variables:
             owner_host:
               default: owner.example.com
+  /api/owner/crosscheck:
+    get:
+      operationId: listCrosscheckReview
+      tags:
+        - owner
+      summary: The open candidates of the cross-check of the anonymisation.
+      description: "Owner host only, through the materials service (the owner user). The answer carries no words; the page fetches the line of each row from /api/owner/crosscheck/line."
+      responses:
+        "200":
+          description: From the log of awb anon crosscheck, codes and numbers only.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CrosscheckReview"
+              examples:
+                sample:
+                  value:
+                    rows:
+                      - id: XC-0001
+                        found: "2026-12-06"
+                        code: CUST-Q7M4
+                        file: F-AB2C.md
+                        line: 14
+                        start: 16
+                        end: 28
+                        kind: person
+                        model: claude-haiku-5-5
+                    count: 1
+                    counts:
+                      candidate: 1
+                      confirmed: 2
+                      pattern: 0
+                      refused: 5
+                      exceptions: 5
+                    last:
+                      confirmed: 1
+                      exceptions: 3
+                      refused: 3
+                      held: 0
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The log cannot be read.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-cross-check-log-cannot:
+                  value:
+                    error: The cross-check log cannot be read.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/crosscheck/line:
+    get:
+      operationId: getCrosscheckLine
+      tags:
+        - owner
+      summary: The line of the anonymised copy of one open candidate, the flagged words apart.
+      description: "Owner host only. The line is never cached: Cache-Control no-store, the page asks with cache no-store. The service writes it to no file, log, ledger or status."
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The finding, XC-NNNN.
+          schema:
+            type: string
+            pattern: "^XC-[0-9]{4,6}$"
+      responses:
+        "200":
+          description: Read from the copy in the outbox for this answer alone.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CrosscheckLine"
+              examples:
+                sample:
+                  value:
+                    id: XC-0001
+                    before: "The contact is "
+                    words: Wartung
+                    after: " of CUST-Q7M4."
+        "400":
+          description: The id is not XC-NNNN.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-row-id:
+                  value:
+                    error: Invalid row id.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "404":
+          description: No open candidate has this id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                no-such-open-candidate:
+                  value:
+                    error: No such open candidate.
+        "409":
+          description: The copy changed since the finding.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-copy-changed-since-the:
+                  value:
+                    error: The copy changed since the finding. The next run finds the words again if they are still there.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/crosscheck/apply:
+    post:
+      operationId: applyCrosscheckReview
+      tags:
+        - owner
+      summary: Confirm the rows ticked live customer data, refuse every other listed row.
+      description: "The Apply button of the owner page: confirm holds the rows he ticked, refuse every other row the page listed. A candidate a run added after the page opened is in neither list and waits. Confirm is the path of awb anon crosscheck confirm (a person, company or place becomes a register form, another kind a pattern); refuse makes the words a standing exception (a digest, never the words) that the next run drops. Uses the owner session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CrosscheckDecision"
+            examples:
+              marked:
+                value:
+                  confirm:
+                    - XC-0001
+                  refuse:
+                    - XC-0002
+                    - XC-0003
+      responses:
+        "200":
+          description: "The decision is done: counts and the outcome of every row."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CrosscheckApplied"
+              examples:
+                done:
+                  value:
+                    confirmed: 1
+                    exceptions: 2
+                    refused: 2
+                    held: 0
+                    results:
+                      - id: XC-0001
+                        outcome: "confirmed (person): registered as a form under CUST-Q7M4; awb import CODE --redo writes the copies again"
+        "400":
+          description: Not a list of XC-NNNN ids, an id on both sides, an unknown field or no id at all. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-decision:
+                  value:
+                    error: Invalid decision.
+                invalid-request:
+                  value:
+                    error: Invalid request.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "Not through the owner host or the service does not run as the owner. The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: A decision runs already.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-decision-runs-already-wait:
+                  value:
+                    error: A decision runs already. Wait for its result.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
   /api/owner/docs-reports:
     get:
       operationId: listDocsReview
@@ -10668,6 +11033,203 @@ components:
         - started
         - refuse
         - accept
+    CrosscheckRow:
+      type: object
+      description: "Codes, kinds and numbers only: the words never stand in a row."
+      properties:
+        id:
+          type: string
+          description: The id of the finding.
+          pattern: "^XC-[0-9]{4,6}$"
+        found:
+          type: string
+          format: date
+        code:
+          type: string
+          description: The customer code or project code of the folder of the copy in the outbox.
+        file:
+          type: string
+          description: The file id or paste name of the copy, like F-AB2C.md.
+        line:
+          type: integer
+          description: The line of the copy.
+          minimum: 1
+        start:
+          type: integer
+          description: The first column of the flagged words, 1-based.
+          minimum: 1
+        end:
+          type: integer
+          description: The last column of the flagged words, inclusive.
+          minimum: 1
+        kind:
+          type: string
+          description: What the second model took the words for.
+          enum:
+            - person
+            - company
+            - place
+            - mail
+            - phone
+            - address
+            - id
+            - other
+        model:
+          type: string
+          description: The model of the run that found it.
+      required:
+        - id
+        - found
+        - code
+        - file
+        - line
+        - start
+        - end
+        - kind
+        - model
+    CrosscheckCounts:
+      type: object
+      properties:
+        candidate:
+          type: integer
+          minimum: 0
+        confirmed:
+          type: integer
+          minimum: 0
+        pattern:
+          type: integer
+          minimum: 0
+        refused:
+          type: integer
+          minimum: 0
+        exceptions:
+          type: integer
+          description: "The standing exceptions: refused words the next run drops."
+          minimum: 0
+      required:
+        - candidate
+        - confirmed
+        - pattern
+        - refused
+        - exceptions
+    CrosscheckLast:
+      type: object
+      description: The counts of the last Apply of this service, kept in memory until the next one.
+      properties:
+        confirmed:
+          type: integer
+          minimum: 0
+        exceptions:
+          type: integer
+          minimum: 0
+        refused:
+          type: integer
+          minimum: 0
+        held:
+          type: integer
+          description: Rows the confirm path held (copy changed, no customer code, register refused).
+          minimum: 0
+      required:
+        - confirmed
+        - exceptions
+        - refused
+        - held
+    CrosscheckReview:
+      type: object
+      properties:
+        rows:
+          type: array
+          description: The open candidates in log order.
+          items:
+            "$ref": "#/components/schemas/CrosscheckRow"
+        count:
+          type: integer
+          description: The number of open candidates.
+          minimum: 0
+        counts:
+          "$ref": "#/components/schemas/CrosscheckCounts"
+        last:
+          "$ref": "#/components/schemas/CrosscheckLast"
+          nullable: true
+      required:
+        - rows
+        - count
+        - counts
+        - last
+    CrosscheckLine:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^XC-[0-9]{4,6}$"
+        before:
+          type: string
+          description: Up to 120 characters of the line before the words, ... when cut.
+        words:
+          type: string
+          description: The flagged words as they stand in the copy.
+        after:
+          type: string
+          description: Up to 120 characters of the line after the words, ... when cut.
+      required:
+        - id
+        - before
+        - words
+        - after
+    CrosscheckDecision:
+      type: object
+      description: "At least one id; no id on both sides."
+      properties:
+        confirm:
+          type: array
+          description: "The rows ticked live customer data: confirmed."
+          items:
+            type: string
+            pattern: "^XC-[0-9]{4,6}$"
+          maxItems: 500
+        refuse:
+          type: array
+          description: "Every other row the page listed: refused, its words a standing exception."
+          items:
+            type: string
+            pattern: "^XC-[0-9]{4,6}$"
+          maxItems: 500
+      additionalProperties: false
+    CrosscheckApplied:
+      type: object
+      properties:
+        confirmed:
+          type: integer
+          minimum: 0
+        exceptions:
+          type: integer
+          minimum: 0
+        refused:
+          type: integer
+          minimum: 0
+        held:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: "^XC-[0-9]{4,6}$"
+              outcome:
+                type: string
+                description: "The outcome as awb anon crosscheck confirm|refuse prints it: codes and fixed words."
+            required:
+              - id
+              - outcome
+      required:
+        - confirmed
+        - exceptions
+        - refused
+        - held
+        - results
     DocsReviewGithub:
       type: object
       description: What the host can do on GitHub. Without the helper the owner opens the filled form of the repository in his browser and records the address of his issue.

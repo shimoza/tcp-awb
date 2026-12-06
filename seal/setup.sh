@@ -1148,6 +1148,7 @@ step_work_jobs() {
     # of the shared side its setgid bit, so its first run failed until the folder was there (2026-11-07)
     run install -d -o "$WORK_USER" -g "$WORK_GROUP" -m 2750 "$work_home/tcp-shared/platform-status"
     owner_waits_folder
+    crosscheck_folder
     for name in $WORK_JOBS ${OWNER_JOBS:-}; do
         try_run systemctl enable --now "$name.timer"
     done
@@ -1175,6 +1176,13 @@ owner_waits_folder() {
     run install -d -o "$WORK_USER" -g "$WORK_GROUP" -m 2770 "$work_home/tcp-shared/owner-waits"
 }
 
+crosscheck_folder() {
+    # the state of awb anon crosscheck: the nightly run of the work user writes the findings, the owner's decisions
+    # (the console review in the materials service, awb anon crosscheck confirm|refuse) write the states and the
+    # standing exceptions, so the work user's with the group, setgid and group-writable (2770)
+    run install -d -o "$WORK_USER" -g "$WORK_GROUP" -m 2770 "$work_home/tcp-shared/crosscheck"
+}
+
 step_work_units() {
     # the update side of step_work_jobs (task SU): the unit files of WORK_JOBS rendered as in the seal and installed
     # only where their content differs; one daemon-reload when one changed, then each changed timer enabled (and
@@ -1191,6 +1199,7 @@ step_work_units() {
         kb_exec=$KB_COMMIT
     fi
     owner_waits_folder
+    crosscheck_folder
     for name in $WORK_JOBS ${OWNER_JOBS:-}; do
         for kind in service timer; do
             target="$UNITS_DIR/$name.$kind"

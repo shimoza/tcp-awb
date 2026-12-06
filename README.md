@@ -58,8 +58,9 @@ flowchart LR
   stay in the vault, never in this repository. The owner reviews the waiting words on the owner console: he marks
   the real names, one button learns the rest through the pack in one run.
   A second model reads the anonymised copies each night (`awb anon crosscheck`, [docs/pii-crosscheck.md](docs/pii-crosscheck.md)):
-  what still looks like personal data is logged as kind and file:line, never the value, the owner confirms or
-  refuses each finding and a confirmed name becomes a register form. [docs/residual-risk.md](docs/residual-risk.md)
+  what still looks like personal data is logged as kind and file:line, never the value. On the owner console the
+  owner sees each finding in its line, ticks the live customer data and one button confirms those (a confirmed name
+  becomes a register form) and refuses the rest, whose words the cross-check never flags again. [docs/residual-risk.md](docs/residual-risk.md)
   is the note for customers on what remains.
 - **Inside.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
   watch every prompt, every write, every file or shell call, the start and the end of a session and the compaction.

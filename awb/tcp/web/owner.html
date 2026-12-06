@@ -84,6 +84,7 @@ body{margin:0}
 .cc tbody tr:last-child td{border-bottom:0}
 .cc td.mono{white-space:nowrap}
 .cc .mark{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap;background:var(--surface-sunk);color:var(--ink-soft)}
+.cc mark.hit{background:var(--warn-wash);color:var(--ink);font-weight:600;padding:0 2px;border-radius:3px}
 .cc .mark.ok{background:var(--ok-wash);color:var(--ok)}.cc .mark.warn{background:var(--warn-wash);color:var(--warn)}.cc .mark.bad{background:var(--crit-wash);color:var(--crit)}
 .cc .note{padding:0 16px;margin:10px 0;font-size:13px;color:var(--ink-soft)}
 .cc .note:empty{display:none}
@@ -192,6 +193,9 @@ body{margin:0}
 <div class="scroll"><table aria-labelledby="h-wipe"><thead><tr><th>Name, keep wiped</th><th>Id</th><th>Project</th><th>File</th><th>Rule</th><th>Value and line</th></tr></thead><tbody id="wipe"></tbody></table></div>
 <div class="bar"><button type="button" class="btn primary" id="wipe-confirm" disabled>OK: refuse the marked rows, confirm the rest</button></div><p class="note" id="wipe-note" role="status"></p>
 <h3 id="h-wipe-results">Last decision</h3><div class="scroll"><table aria-labelledby="h-wipe-results"><thead><tr><th>Id</th><th>Result</th><th>Why</th></tr></thead><tbody id="wipe-results"></tbody></table></div></section>
+<section class="panel" aria-labelledby="h-xc"><header><h2 id="h-xc">Cross-check</h2><span class="hint" id="xc-hint"></span></header><p class="note muted">What a second model took for personal data left in the anonymised copies (awb anon crosscheck). Each row shows its line of the copy with the flagged words marked. Tick the rows that are live customer data. Apply confirms the ticked rows: a person, company or place becomes a register form the name finder wipes from the next import on, another kind goes to development as a pattern. Every other row of this list is refused and its words become a standing exception the cross-check never flags again. Nothing is decided without the button.</p>
+<div class="scroll"><table aria-labelledby="h-xc"><thead><tr><th>Live customer data</th><th>Id</th><th>Kind</th><th>Code</th><th>File and line</th><th>Line of the copy</th></tr></thead><tbody id="xc"></tbody></table></div>
+<div class="bar"><button type="button" class="btn primary" id="xc-apply" disabled>Apply</button></div><p class="note" id="xc-note" role="status"></p></section>
 <section class="panel" aria-labelledby="h-intake"><header><h2 id="h-intake">Intake</h2></header><div class="scroll"><table><thead><tr><th>Customer</th><th>Waiting for review</th><th>Last report</th></tr></thead><tbody id="intake"></tbody></table></div><p class="note muted">Under a customer: its newest imports as the redo list numbers them. A redo takes the stamp.</p></section>
 </section>
 
@@ -317,7 +321,7 @@ function themeInit(){
   setTheme(now);
 }
 /* ----- the counters of the rail and the first screen, from the answers the sections already fetch ----- */
-var SEEN={state:null,items:null,health:null,tenants:null,projects:null};
+var SEEN={state:null,items:null,health:null,tenants:null,projects:null,cross:null};
 var DOC_WAITS={draft:"waits for your yes",approved:"approved, not posted",publishing:"post outcome not known"};
 function railCount(name,n,dot){
   var c=el("n-"+name),d=el("dot-"+name);
@@ -348,6 +352,8 @@ function paintHome(){
     var blocking=asks.filter(function(x){return x.a.blocks;});
     var q=s?(s.queue||{readable:true,rows:[]}):{readable:true,rows:[]},qStale=(q.rows||[]).filter(function(r){return r.stale;}).length;
     var wl=s?(s.wipe_learn||{}):{},wipeWait=wl.waiting||0;
+    /* the open candidates of the cross-check (awb/tcp/web/crosscheck_review.py) count on the same tile */
+    var xc=SEEN.cross?SEEN.cross.count||0:0,namesWait=wipeWait+xc;
     var b=s?(s.budget||{}):{},bWarn=(b.warnings||[]).length,bAsk=(b.proposals||[]).length;
     var tiles=h?h.health:[],bad=tiles.filter(function(t){return t.state==="bad";}).length,warn=tiles.filter(function(t){return t.state==="warn";}).length;
     if(s&&s.stale){bad+=1;}
@@ -359,7 +365,7 @@ function paintHome(){
     if(s){
       railCount("docsrep",docsWait.length,docsWait.length?"warn":"ok");
       railCount("work",asks.length+(q.rows||[]).length,blocking.length?"crit":!q.readable||qStale?"warn":"ok");
-      railCount("names",wipeWait,wipeWait?"warn":"ok");
+      railCount("names",namesWait,namesWait?"warn":"ok");
       railCount("budget",bWarn+bAsk||"",!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
       railCount("lab",runs.length+grantCount,live?"warn":"idle");
       railCount("requests",req.length,"idle");
@@ -374,7 +380,7 @@ function paintHome(){
     countTile(box,"decisions","Decisions",d?String(items.length):"-",d?(items.length?withDefault+" with a default":"none open"):"not read yet",d&&items.length?"warn":"ok");
     countTile(box,"docsrep","Documentation drafts",s?String(docsWait.length):"-",s?(docs.length?docsWait.length+" of "+docs.length+" wait for you":"no draft"):"not read yet",docsWait.length?"warn":"ok");
     countTile(box,"work","Asks that block",s?String(blocking.length):"-",s?asks.length+" open asks, "+(q.readable?(q.rows||[]).length+" queue rows":"queue not readable"):"not read yet",blocking.length?"crit":!q.readable?"warn":"ok");
-    countTile(box,"names","Name review",s?String(wipeWait):"-",s?(wl.learned||0)+" learned, "+(wl.refused||0)+" refused":"not read yet",wipeWait?"warn":"ok");
+    countTile(box,"names","Name review",s?String(namesWait):"-",s?wipeWait+" wipe, "+xc+" cross-check; "+(wl.learned||0)+" learned, "+(wl.refused||0)+" refused":"not read yet",namesWait?"warn":"ok");
     countTile(box,"budget","Budget",s?String(bWarn+bAsk):"-",!s?"not read yet":!b.readable?"not known":bWarn+" warnings, "+bAsk+" wait on you",!s||!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
     countTile(box,"system","System",h||s?String(bad+warn):"-",h||s?(bad||warn?bad+" red, "+warn+" amber":"all green"):"not read yet",bad?"crit":warn?"warn":"ok");
     if(s){el("home-sub").textContent="Only what needs your word or your eye. Every tile opens its section. As of "+when(s.written)+(s.stale?", older than five minutes":"")+".";}
@@ -814,13 +820,54 @@ function confirmWipe(){
   .catch(function(e){el("wipe-note").textContent=e.message;el("wipe-confirm").disabled=false;});
 }
 el("wipe-confirm").addEventListener("click",confirmWipe);
+/* the review of the cross-check candidates (awb/tcp/web/crosscheck_review.py): the rows carry codes; the line of a
+   row is fetched for it alone when the list is shown and lives in the page only, never in a variable of the script
+   or a store of the browser. Ticked rows are confirmed, every other listed row is refused and becomes an exception. */
+var xcIds=[];
+function xcLine(row,td){
+  return api("/api/owner/crosscheck/line?id="+encodeURIComponent(row.id)).then(function(v){
+    clear(td);td.className="mono";
+    td.appendChild(document.createTextNode(v.before));
+    var m=document.createElement("mark");m.className="hit";m.textContent=v.words;td.appendChild(m);
+    td.appendChild(document.createTextNode(v.after));
+  }).catch(function(e){td.textContent=e.message;td.className="bad";});
+}
+function loadCross(){
+  return api("/api/owner/crosscheck").then(function(d){
+    var rows=d.rows||[],c=d.counts||{};
+    SEEN.cross={count:rows.length};paintHome();
+    el("xc-hint").textContent=rows.length+" open, "+(c.exceptions||0)+" standing exceptions";
+    var body=el("xc");clear(body);xcIds=[];
+    el("xc-apply").disabled=!rows.length;
+    if(!rows.length){empty(body,6,"No candidate waits.");return;}
+    var chain=Promise.resolve();
+    rows.forEach(function(r){
+      xcIds.push(r.id);
+      var tr=document.createElement("tr");var c0=cell(tr,"");var box=document.createElement("input");box.type="checkbox";box.value=r.id;box.style.width="auto";box.setAttribute("aria-label","live customer data in "+r.id);c0.textContent="";c0.appendChild(box);
+      cell(tr,r.id,"mono");cell(tr,r.kind);cell(tr,r.code,"mono");cell(tr,r.file+":"+r.line,"mono");
+      var v=cell(tr,"Loading.","muted");body.appendChild(tr);
+      chain=chain.then(function(){return xcLine(r,v);});
+    });
+  }).catch(function(e){empty(el("xc"),6,"Not available.");el("xc-note").textContent=e.message;});
+}
+function applyCross(){
+  var ticked=Array.prototype.map.call(el("xc").querySelectorAll("input[type=checkbox]:checked"),function(b){return b.value;});
+  var rest=xcIds.filter(function(i){return ticked.indexOf(i)<0;});
+  if(!ticked.length&&!rest.length){return;}
+  el("xc-apply").disabled=true;el("xc-note").textContent="Sending.";
+  api("/api/owner/crosscheck/apply",{method:"POST",body:{confirm:ticked,refuse:rest}}).then(function(a){
+    el("xc-note").textContent=a.confirmed+" confirmed, "+a.exceptions+" exceptions"+(a.held?", "+a.held+" held: "+a.results.filter(function(x){return x.outcome.indexOf("held")===0;}).map(function(x){return x.id+" "+x.outcome;}).join("; "):"")+".";
+    return loadCross();
+  }).catch(function(e){el("xc-note").textContent=e.message;el("xc-apply").disabled=false;});
+}
+el("xc-apply").addEventListener("click",applyCross);
 el("new-project").addEventListener("submit",createProject);
 el("m-upload").addEventListener("submit",uploadFiles);
 el("m-project").addEventListener("change",loadHistory);
 try{themeInit();}catch(e){}
 route(false);
 if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",function(){route(true);});}
-loadState().then(function(){loadHealth();loadDecisions();loadWipe();loadIntake();loadCustomers();loadOptions();loadProjects();loadTenants();});
+loadState().then(function(){loadHealth();loadDecisions();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadTenants();});
 setInterval(function(){loadState();loadHealth();},60000);
 })();
 </script>

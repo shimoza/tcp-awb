@@ -75,16 +75,19 @@ Unreadable or malformed evidence stays unknown, and symlinked input files and di
 
 The owner console (the owner host, `awb/tcp/web/owner.html`) shows one section at a time (the owner's yes of
 2026-12-05). A rail on the left (a bar on top on a phone) lists eleven sections with a count and a state dot each:
-Waits on you, Decisions, Documentation reports, Open work (the asks and the queue), Name review (the wipe review
-and the intake), Projects (new project, materials, customers), System (health, running now, ended today, state),
+Waits on you, Decisions, Documentation reports, Open work (the asks and the queue), Name review (the wipe review,
+the cross-check review and the intake), Projects (new project, materials, customers), System (health, running now, ended today, state),
 Budget, Lab and grants (grants, kept buckets, lab runs, lab sends), Tenants and Requests. The section is kept in the
 address: `#docsrep` opens the documentation reports, `#decisions` the decisions; an old name such as `#asks`,
 `#wipe` or `#health` opens the section it moved into. The first screen, Waits on you, shows only what needs the
 owner: six counter tiles (decisions with how many have a default, documentation drafts that wait, asks that block,
-rows of the name review, budget warnings and proposals, red and amber health tiles), each a link to its section,
+rows of the name review (the wipe review and the open cross-check candidates), budget warnings and proposals, red and amber health tiles), each a link to its section,
 then the drafts that wait (each opens its draft on `/docs`), the asks that block and the decisions per project.
 Light, dark or the system theme is chosen in the rail for the visit; the page keeps nothing in a store of the
-browser. The UI runs of the dormant UI queue are no longer on the page; `GET /api/owner/ui-runs`, `GET
+browser. The cross-check review in Name review lists the open candidates of `awb anon crosscheck` with codes, each
+with its line of the anonymised copy and the flagged words marked (fetched per row through the owner API, never in
+the owner status); the owner ticks "live customer data" and Apply confirms the ticked rows and refuses the rest as
+standing exceptions, then shows "n confirmed, m exceptions" (docs/pii-crosscheck.md). The UI runs of the dormant UI queue are no longer on the page; `GET /api/owner/ui-runs`, `GET
 /api/ui-runs` and `POST /api/owner/publish` stay for the day the queue comes back.
 
 The console is the web side of the same work, behind a sign-in. Before the sign-in a request holds one of 64 slots
