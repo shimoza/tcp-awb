@@ -59,3 +59,35 @@ def test_f1_an_expired_entry_is_listed_as_before_and_a_timer_or_never_live_reaso
     work = refresh.worklist(entries, TODAY, refresh.work_reasons(entries, home, TODAY))
     assert [w["id"] for w in work] == [expired.id] and "reason" not in work[0]
     assert docs.id not in {w["id"] for w in work}                         # never live alone is no work for the agents
+
+
+# --------------------------------------------------------------------------- F3
+
+
+def _confirmed(e, days):
+    factstats.record([factstats.Check(e.id, (TODAY - datetime.timedelta(days=d)).isoformat(), "confirmed", "live")
+                      for d in days])
+
+
+def test_f3_a_negative_confirmed_three_times_stays_in_the_queue(home):
+    """A negative keeps its timer because no docs change would bring it back (kb.untimed). The leave rule took it out
+    of the queue after three confirmations all the same, and then nothing checked it again."""
+    from awb import factqueue
+
+    long_ago = (TODAY - datetime.timedelta(days=800)).isoformat()
+    negative = add("A VPC peering connection does not route to a third VPC", checked=long_ago,
+                   tried=["route to a third VPC over two peerings, eu-de: no path",
+                          "a static route to the far CIDR in the middle VPC: the packet is dropped"])
+    positive = add("A subnet keeps its gateway address after creation", grade="docs", checked=long_ago)
+    assert negative.timed and positive.timed
+    _confirmed(negative, (30, 20, 10))
+    _confirmed(positive, (30, 20, 10))
+    assert not factstats.can_leave(negative) and factstats.can_leave(positive)
+    entries = kb.load(home)
+    picked = recheck.pick("all", today=TODAY)
+    assert [e.id for e in picked.left] == [positive.id]
+    assert picked.kinds[negative.id] == "timer"
+    history = factstats.by_id(factstats.load())
+    assert factqueue.counts(entries, TODAY, history) == {"timer": 1, "left": 1}
+    wasted = {w["id"]: w["left_queue"] for w in factstats.wasted(entries, factstats.load())}
+    assert wasted == {negative.id: False, positive.id: True}

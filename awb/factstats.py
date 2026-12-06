@@ -270,8 +270,11 @@ def priority(e, table: dict[str, list[dict]]) -> float:
 def can_leave(e) -> bool:
     """Whether a fact may leave the queue after LEAVE_AFTER unchanged confirmations: never a short-lived one (price,
     availability, stock, flavor list, quota), which changes without a docs change and keeps its timer (the steering
-    session's word of 2026-12-05)."""
+    session's word of 2026-12-05), and never a negative: no docs page backs it, so no docs change would bring it back
+    (the reason `kb.untimed` keeps its timer; review of 2026-12-06, F3)."""
     from awb import kb
+    if getattr(e, "tried", None):
+        return False
     return not kb.short_kind(e.cls, e.tags, e.statement)
 
 

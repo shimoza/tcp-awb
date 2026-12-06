@@ -38429,8 +38429,15 @@
    "name": "l4 the service refuses to schedule a listed key without the flag (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_listed.py::test_l4_the_service_refuses_to_schedule_a_listed_key_without_the_flag",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-018",
+   "phase": "review-1206",
+   "name": "f3 a negative confirmed three times stays in the queue (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_facts.py::test_f3_a_negative_confirmed_three_times_stays_in_the_queue",
+   "status": "passing"
   }
  ],
- "total_tests": 5490,
+ "total_tests": 5491,
  "checked": "2026-11-22"
 }
