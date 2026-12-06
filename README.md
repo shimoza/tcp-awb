@@ -57,6 +57,10 @@ flowchart LR
   calibration pack shows it opens no leak, a word that could be a name waits for a review, and the learned words
   stay in the vault, never in this repository. The owner reviews the waiting words on the owner console: he marks
   the real names, one button learns the rest through the pack in one run.
+  A second model reads the anonymised copies each night (`awb anon crosscheck`, [docs/pii-crosscheck.md](docs/pii-crosscheck.md)):
+  what still looks like personal data is logged as kind and file:line, never the value, the owner confirms or
+  refuses each finding and a confirmed name becomes a register form. [docs/residual-risk.md](docs/residual-risk.md)
+  is the note for customers on what remains.
 - **Inside.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
   watch every prompt, every write, every file or shell call, the start and the end of a session and the compaction.
   A tool guard keeps a session inside its project and an egress filter refuses every host outside a short list.
@@ -205,6 +209,8 @@ time. `tools/bucket_relayout.py` moves the old keys; [docs/bucket-layout.md](doc
 - [docs/owner-guide.md](docs/owner-guide.md): the daily work of the owner, requests, frictions and the hand-over
 - [docs/operations.md](docs/operations.md): the recovery pack, the deploy, the sealed setup and the alert channels
 - [docs/limits.md](docs/limits.md): every guard limit (time, size, count, rate), why it exists and whether it is still right
+- [docs/pii-crosscheck.md](docs/pii-crosscheck.md): the nightly cross-check of the anonymisation by a second model, its log, its caps and the way from a miss to a rule
+- [docs/residual-risk.md](docs/residual-risk.md): the one-page residual-risk note of the anonymisation for customers (template)
 - [docs/build-queue.md](docs/build-queue.md): how the Workbench builds itself
 - [docs/context-profile.md](docs/context-profile.md): what a session loads at its start, the cuts and the open proposals
 - [INSTALL.md](INSTALL.md): the sealed host, step by step
