@@ -36,8 +36,11 @@ on 2026-12-02.
   nodes of each CCE cluster, node or node pool of the run (`GET /api/v3/projects/{project_id}/clusters/{id}/nodes`,
   `status.publicIP`; a node pool by the annotation `kubernetes.io/node-pool.id`) and the EIPs of the project
   (`GET /v1/{project_id}/publicips`), records each EIP bound to one of those nodes as `vpc publicips` and deletes it
-  like any create (not on a customer tenant). An EIP still bound refuses its delete until its node is gone, so the
-  first end may list it as failed and a second end takes it, as it does for the cluster.
+  like any create (not on a customer tenant). Only an EIP that was made after the run started (`create_time`): one
+  that was there before and was bound to a node, one that a record of any run on the tenant names and one that a
+  live row of RESOURCES.md lists stay, and so does one whose `create_time` cannot be read. An EIP still bound
+  refuses its delete until its node is gone, so the first end may list it as failed and a second end takes it, as
+  it does for the cluster.
 - A KMS key is never deleted at once: the end schedules its deletion (`pending_days` 7, the shortest) and reads it
   with `describe-key`; a key in pending deletion (`key_state` 4) counts as gone. A schedule the session sends itself
   takes a key off the record only when its body names that key.

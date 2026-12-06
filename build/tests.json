@@ -38317,8 +38317,43 @@
    "name": "l2 an iam grant made with put is recorded with the delete that takes it back (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l2_an_iam_grant_made_with_put_is_recorded_with_the_delete_that_takes_it_back",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-002",
+   "phase": "review-1206",
+   "name": "l1 an eip that was there before the run is not deleted with the node it is bound to (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_that_was_there_before_the_run_is_not_deleted_with_the_node_it_is_bound_to",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-003",
+   "phase": "review-1206",
+   "name": "l1 an eip without a readable create time is left alone (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_without_a_readable_create_time_is_left_alone",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-004",
+   "phase": "review-1206",
+   "name": "l1 an eip made during the run is still deleted (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_made_during_the_run_is_still_deleted",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-005",
+   "phase": "review-1206",
+   "name": "l1 an eip a live row of the project lists or another run records is left alone (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_an_eip_a_live_row_of_the_project_lists_or_another_run_records_is_left_alone",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-006",
+   "phase": "review-1206",
+   "name": "l1 the time of an eip reads both forms (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l1_the_time_of_an_eip_reads_both_forms",
+   "status": "passing"
   }
  ],
- "total_tests": 5474,
+ "total_tests": 5479,
  "checked": "2026-11-22"
 }

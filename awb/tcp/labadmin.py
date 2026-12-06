@@ -2264,28 +2264,67 @@ def node_addresses(nodes_answer, kind: str, uid: str) -> set[str]:
     return out
 
 
-def node_eip_records(eips_answer, addresses: set[str], project_id: str, region: str) -> list[dict]:
-    """A record for each EIP of the answer (GET /v1/{project_id}/publicips) whose address is one of `addresses`."""
+EIP_CLOCK_SLACK = 300.0
+"""Seconds the clock of the platform may run behind this host: an EIP made that long before the start of the run
+still counts as made in it."""
+
+
+def _eip_time(value) -> float | None:
+    """The create_time of an EIP (UTC, "2026-12-05 21:10:03", also with T and Z) as an epoch; None when unreadable."""
+    try:
+        text = str(value or "").strip().replace("T", " ")[:19]
+        return datetime.strptime(text, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return None
+
+
+def node_eip_records(eips_answer, addresses: set[str], project_id: str, region: str, since: float | None = None,
+                     taken=()) -> list[dict]:
+    """A record for each EIP of the answer (GET /v1/{project_id}/publicips) whose address is one of `addresses` and
+    that CCE made for a node of the run: with `since` (the start of the run) only an EIP whose create_time is not
+    before it, so an EIP that was there before and was bound to a node (a kept one, one of another project or of a
+    person on the shared tenant) is never deleted by the end; one whose create_time cannot be read is left alone.
+    An id in `taken` (a record of any run on the tenant, a live row of RESOURCES.md) is left alone too (review of
+    2026-12-06, L1)."""
     rows = eips_answer.get("publicips") if isinstance(eips_answer, dict) else None
     out = []
     for e in rows if isinstance(rows, list) else []:
         rid = _plain(e.get("id")) if isinstance(e, dict) else None
-        if rid and e.get("public_ip_address") in addresses:
-            out.append({"state": "live", "label": "vpc publicips", "name": rid, "cce_node_eip": True,
-                        "delete": {"method": "DELETE", "service": "vpc", "region": region,
-                                   "path": "/v1/%s/publicips/%s" % (project_id, rid)}})
+        if not rid or e.get("public_ip_address") not in addresses or rid.lower() in taken:
+            continue
+        if since is not None:
+            made = _eip_time(e.get("create_time"))
+            if made is None or made < since - EIP_CLOCK_SLACK:
+                continue
+        out.append({"state": "live", "label": "vpc publicips", "name": rid, "cce_node_eip": True,
+                    "delete": {"method": "DELETE", "service": "vpc", "region": region,
+                               "path": "/v1/%s/publicips/%s" % (project_id, rid)}})
     return out
 
 
-def _node_eips(svc, run: dict, alias: str, login: dict) -> None:
+def _run_start(run: dict) -> float | None:
+    try:
+        ts = float(run.get("started_ts") or 0)
+    except (TypeError, ValueError):
+        ts = 0.0
+    if ts > 0:
+        return ts
+    age = _age(run.get("started"))
+    return time.time() - age if age is not None else None
+
+
+def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
     """CCE makes the elastic IP of a node by itself, so the run never sees its create (the gap of 2026-12-05). Before
     the deletes, the end reads the nodes of each CCE cluster, node or node pool of the run and the EIPs of the
-    project, and records the EIPs bound to those nodes: the end deletes them and proves them gone like any create.
-    Not on a customer tenant: there the end deletes only what a create of the run named."""
+    project, and records the EIPs bound to those nodes that were made after the run started: the end deletes them
+    and proves them gone like any create. An EIP that was there before the run, one a record of any run on the
+    tenant names and one a live row of the project's RESOURCES.md names stay (node_eip_records). Not on a customer
+    tenant: there the end deletes only what a create of the run named."""
     if _is_customer(svc, alias):
         return
     targets = _cce_targets(run)
-    if not targets:
+    since = _run_start(run)
+    if not targets or since is None:
         return
     region = _regions(svc, alias)[0]
     for c in run.get("created", []):
@@ -2304,6 +2343,10 @@ def _node_eips(svc, run: dict, alias: str, login: dict) -> None:
         if status == 200:
             by_project.setdefault(pid, set()).update(node_addresses(_parse("cce", status, raw)[0], kind, uid))
     known = {(c.get("delete") or {}).get("path") for c in run.get("created", [])}
+    taken = {_row_id(r) for r in listed_rows(svc, run.get("project"))} - {""}
+    for other in load_runs(p) if p is not None else []:
+        if other.get("id") != run.get("id") and tenantname.same(other.get("tenant"), run.get("tenant")):
+            taken |= {entry_id(c).lower() for c in other.get("created", []) if c.get("state") != "removed"}
     made = []
     for pid, addresses in by_project.items():
         if not addresses:
@@ -2314,7 +2357,7 @@ def _node_eips(svc, run: dict, alias: str, login: dict) -> None:
         except LabAdminError:
             continue
         if status == 200:
-            made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region)
+            made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region, since, taken)
                      if m["delete"]["path"] not in known]
     for k, entry in enumerate(made, start=1):
         entry.update(n=len(run.get("created", [])) + k, at=_now())
@@ -2331,7 +2374,7 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
     calls = []
     labobs.end_jobs(svc, run)
     _prove_removed(svc, run, alias, login)
-    _node_eips(svc, run, alias, login)
+    _node_eips(svc, run, alias, login, p)
     for n in range(END_PASSES):
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)
