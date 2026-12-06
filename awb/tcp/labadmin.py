@@ -2360,35 +2360,68 @@ def _run_start(run: dict) -> float | None:
     return time.time() - age if age is not None else None
 
 
+NODE_EIPS_UNREAD = "the elastic IPs CCE made for the nodes of the run could not be read"
+NODE_WAIT = "waits for its CCE node to go: the next end deletes it"
+
+
+def _cce_pending(run: dict) -> bool:
+    """True while a CCE cluster, node or node pool of the run is not removed yet."""
+    return any(c.get("label") in CCE_LABELS and c.get("state") in ("live", "failed") for c in run.get("created", []))
+
+
+def _eips_unread(run: dict, project_id: str, region: str, addresses: set[str]) -> None:
+    """The row "not recorded" of a lookup that failed (review of 2026-12-06, L7): one per project, with the node
+    addresses that are known, so a later end reads the EIPs again. Without it the end went on in silence and
+    reported clean while the node EIPs stayed."""
+    path = "/v1/%s/publicips" % project_id
+    row = next((c for c in run.get("created", []) if c.get("state") == "unrecorded" and c.get("node_eips") is not None
+                and (c.get("delete") or {}).get("path") == path), None)
+    if row is None:
+        row = {"label": "vpc publicips", "name": path, "state": "unrecorded", "node_eips": [],
+               "error": NODE_EIPS_UNREAD, "n": max([int(c.get("n") or 0) for c in run.get("created", [])] or [0]) + 1,
+               "at": _now(), "delete": {"method": "DELETE", "service": "vpc", "region": region, "path": path}}
+        run.setdefault("created", []).append(row)
+    row["node_eips"] = sorted(set(row.get("node_eips") or []) | {a for a in addresses if isinstance(a, str)})[:200]
+
+
 def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
     """CCE makes the elastic IP of a node by itself, so the run never sees its create (the gap of 2026-12-05). Before
     the deletes, the end reads the nodes of each CCE cluster, node or node pool of the run and the EIPs of the
     project, and records the EIPs bound to those nodes that were made after the run started: the end deletes them
     and proves them gone like any create. An EIP that was there before the run, one a record of any run on the
-    tenant names and one a live row of the project's RESOURCES.md names stay (node_eip_records). Not on a customer
-    tenant: there the end deletes only what a create of the run named."""
+    tenant names and one a live row of the project's RESOURCES.md names stay (node_eip_records). A node list or an
+    EIP list that cannot be read leaves a row "not recorded" (`_eips_unread`), which a later end reads again by the
+    addresses it holds. Not on a customer tenant: there the end deletes only what a create of the run named."""
     if _is_customer(svc, alias):
         return
     targets = _cce_targets(run)
     since = _run_start(run)
-    if not targets or since is None:
+    waiting = [c for c in run.get("created", []) if c.get("state") == "unrecorded" and c.get("node_eips")]
+    if (not targets and not waiting) or since is None:
         return
     region = _regions(svc, alias)[0]
     for c in run.get("created", []):
-        if c.get("label") in CCE_LABELS:
+        if c.get("label") in CCE_LABELS or c in waiting:
             region = (c.get("delete") or {}).get("region") or region
             break
     signer = auth(svc, alias, login, region)
     by_project: dict[str, set[str]] = {}
+    unread: set[str] = set()
+    for c in waiting:                           # an earlier end could not read the EIPs: the addresses it knew
+        segs = _segs((c.get("delete") or {}).get("path"))
+        if len(segs) == 3:
+            by_project.setdefault(segs[1], set()).update(c["node_eips"])
     for pid, cid, kind, uid in targets:
         try:
             status, _h, raw, _e = _send(svc, signer, run["id"], "GET", "cce",
                                         "/api/v3/projects/%s/clusters/%s/nodes" % (pid, cid), {}, None, {}, None,
                                         None, None)
         except LabAdminError:
-            continue
+            status = 0
         if status == 200:
             by_project.setdefault(pid, set()).update(node_addresses(_parse("cce", status, raw)[0], kind, uid))
+        elif status != 404:                     # a 404: the cluster is gone and its nodes with it
+            unread.add(pid)
     known = {(c.get("delete") or {}).get("path") for c in run.get("created", [])}
     taken = {_row_id(r) for r in listed_rows(svc, run.get("project"))} - {""}
     for other in load_runs(p) if p is not None else []:
@@ -2402,13 +2435,21 @@ def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
             status, _h, raw, _e = _send(svc, signer, run["id"], "GET", "vpc", "/v1/%s/publicips" % pid, {}, None, {},
                                         None, None, None)
         except LabAdminError:
+            status = 0
+        if status != 200:
+            unread.add(pid)
             continue
-        if status == 200:
-            made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region, since, taken)
-                     if m["delete"]["path"] not in known]
+        made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region, since, taken)
+                 if m["delete"]["path"] not in known]
+        if pid not in unread:                   # read in full now: the row of an earlier end has done its work
+            run["created"] = [c for c in run.get("created", []) if not (
+                c in waiting and (c.get("delete") or {}).get("path") == "/v1/%s/publicips" % pid)]
+    top = max([int(c.get("n") or 0) for c in run.get("created", [])] or [0])
     for k, entry in enumerate(made, start=1):
-        entry.update(n=len(run.get("created", [])) + k, at=_now())
+        entry.update(n=top + k, at=_now())
     run.setdefault("created", []).extend(made)
+    for pid in sorted(unread):
+        _eips_unread(run, pid, region, by_project.get(pid, set()))
 
 
 def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> dict:
@@ -2426,10 +2467,18 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)
         _resolve_jobs(svc, run, alias, login)
-        for c in sorted(leftovers(run), key=lambda c: -int(c.get("n") or 0)):
+        # newest first; the EIP of a CCE node last, after its node (review of 2026-12-06, L7): its delete is
+        # refused while it is bound, and it was sent first and retried only while the time of this end lasted
+        for c in sorted(leftovers(run), key=lambda c: (bool(c.get("cce_node_eip")), -int(c.get("n") or 0))):
             if c.get("state") in ("unrecorded", "left"):
                 continue
             d = c["delete"]
+            if c.get("cce_node_eip") and _cce_pending(run):
+                # the node is still there: nothing is sent, the row stays failed and the next pass or the next end
+                # of the run takes it again
+                c["state"], c["error"] = "failed", NODE_WAIT
+                failed += 1
+                continue
             signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
             if d["method"] == "DELETE" and d["service"] == "vpc" and not _is_customer(svc, alias):
                 _free_route_table(svc, signer, run["id"], d)

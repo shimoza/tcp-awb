@@ -219,3 +219,78 @@ def test_l5_a_delete_that_answers_404_for_a_resource_that_is_gone_ends_the_recor
     assert run_op(svc, uid, "status")["runs"][0].get("left") in ([], None)
     ended = run_op(svc, uid, "end")
     assert ended["ok"] and ended["failed"] == [] and fake.deleted == [], ended
+
+
+# --------------------------------------------------------------------------- L7
+
+
+def _platform(monkeypatch, api, answer):
+    """The stand-in with `answer(method, path)` asked first: a (status, body) of it is sent instead."""
+    def http(method, url, headers, data, timeout=0):
+        path = "/" + url.partition("//")[2].partition("/")[2].partition("?")[0]
+        special = answer(method, path)
+        if special is not None:
+            return special[0], {}, special[1]
+        return api(method, url, headers, data, timeout)
+    monkeypatch.setattr(labadmin, "_http", http)
+    monkeypatch.setattr(labadmin.time, "sleep", lambda s: None)
+
+
+def _node_eip(api, address="80.158.1.2"):
+    api.reads[EIPS] = {"publicips": [{"id": U3, "public_ip_address": address, "create_time": _stamp(0)}]}
+    api.live.add("%s/%s" % (EIPS, U3))
+
+
+def test_l7_an_eip_list_that_cannot_be_read_leaves_a_row_and_the_next_end_reads_it_again(session, api, monkeypatch):
+    """The lookup went on in silence when the EIP list answered an error: the end reported clean and the EIP of the
+    node stayed, billed."""
+    svc, uid = session
+    _cluster_with_a_node(svc, uid, api, "80.158.1.2")
+    _node_eip(api)
+    down = {"on": True}
+    _platform(monkeypatch, api, lambda m, p: (500, b'{"code": "VPC.0101"}') if down["on"] and (m, p) == ("GET", EIPS)
+              else None)
+    ended = run_op(svc, uid, "end")
+    assert [(f["label"], f["error"], f["delete"]) for f in ended["failed"]] == [
+        ("vpc publicips", "not recorded", "DELETE vpc %s" % EIPS)], ended
+    assert "%s/%s" % (EIPS, U3) in api.live                             # nothing was deleted blind
+    down["on"] = False
+    again = run_op(svc, uid, "end")                                     # the row holds the address of the node
+    assert again["ok"] and again["failed"] == [], again
+    assert "%s/%s" % (EIPS, U3) not in api.live
+    assert [(m, p) for m, p, *_ in api.sent if m == "DELETE"][-1] == ("DELETE", "%s/%s" % (EIPS, U3))
+
+
+def test_l7_a_node_list_that_cannot_be_read_leaves_a_row(session, api, monkeypatch):
+    svc, uid = session
+    _cluster_with_a_node(svc, uid, api, "80.158.1.2")
+    _node_eip(api)
+    nodes = "%s/%s/nodes" % (CLUSTERS, U1)
+    _platform(monkeypatch, api, lambda m, p: (503, b"{}") if (m, p) == ("GET", nodes) else None)
+    ended = run_op(svc, uid, "end")
+    assert [(f["label"], f["error"]) for f in ended["failed"]] == [("vpc publicips", "not recorded")], ended
+    assert "%s/%s" % (EIPS, U3) in api.live
+    record = next(r for r in labadmin.load_runs(svc.paths_fn()) if r["id"] == ended["run"])
+    row = next(c for c in record["created"] if c["state"] == "unrecorded")
+    assert row["node_eips"] == [] and row["error"] == labadmin.NODE_EIPS_UNREAD
+
+
+def test_l7_the_eip_of_a_node_waits_for_its_node_and_goes_at_the_next_end(session, api, monkeypatch):
+    """The EIP rows had the highest numbers, so the end sent their delete first, while the EIP was bound, and
+    tried again only while its own time lasted."""
+    svc, uid = session
+    _cluster_with_a_node(svc, uid, api, "80.158.1.2")
+    _node_eip(api)
+    cluster, eip = "%s/%s" % (CLUSTERS, U1), "%s/%s" % (EIPS, U3)
+    stuck = {"on": True}
+    _platform(monkeypatch, api, lambda m, p: (202, b"{}") if stuck["on"] and (m, p) == ("DELETE", cluster) else None)
+    api.sent.clear()
+    ended = run_op(svc, uid, "end")
+    errors = {f["label"]: f["error"] for f in ended["failed"]}
+    assert errors == {"cce clusters": "still there after delete: %s" % U1, "vpc publicips": labadmin.NODE_WAIT}, ended
+    assert ("DELETE", eip) not in [(m, p) for m, p, *_ in api.sent] and eip in api.live
+    stuck["on"] = False
+    again = run_op(svc, uid, "end")
+    assert again["ok"] and again["failed"] == [], again
+    deletes = [p for m, p, *_ in api.sent if m == "DELETE"]
+    assert deletes[-2:] == [cluster, eip] and api.live == set()         # the node first, then its EIP

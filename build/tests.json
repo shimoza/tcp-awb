@@ -38513,8 +38513,29 @@
    "name": "h2 a harvested fact leaves in the dataset and the knowledge base keeps its code (attacker review of 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_review_1206_dataset.py::test_h2_a_harvested_fact_leaves_in_the_dataset_and_the_knowledge_base_keeps_its_code",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-030",
+   "phase": "review-1206",
+   "name": "l7 an eip list that cannot be read leaves a row and the next end reads it again (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l7_an_eip_list_that_cannot_be_read_leaves_a_row_and_the_next_end_reads_it_again",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-031",
+   "phase": "review-1206",
+   "name": "l7 a node list that cannot be read leaves a row (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l7_a_node_list_that_cannot_be_read_leaves_a_row",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-032",
+   "phase": "review-1206",
+   "name": "l7 the eip of a node waits for its node and goes at the next end (attacker review of 2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_review_1206_lab.py::test_l7_the_eip_of_a_node_waits_for_its_node_and_goes_at_the_next_end",
+   "status": "passing"
   }
  ],
- "total_tests": 5502,
+ "total_tests": 5505,
  "checked": "2026-11-22"
 }

@@ -42,8 +42,11 @@ on 2026-12-02.
   like any create (not on a customer tenant). Only an EIP that was made after the run started (`create_time`): one
   that was there before and was bound to a node, one that a record of any run on the tenant names and one that a
   live row of RESOURCES.md lists stay, and so does one whose `create_time` cannot be read. An EIP still bound
-  refuses its delete until its node is gone, so the first end may list it as failed and a second end takes it, as
-  it does for the cluster.
+  refuses its delete until its node is gone, so the end sends its delete last, after the node, and sends nothing
+  while a cluster, node or node pool of the run is still there: the row is then listed as failed ("waits for its
+  CCE node to go") and a later end takes it, as it does for the cluster. A node list or an EIP list that cannot be
+  read leaves a row "not recorded" (`vpc publicips`, the path of the list) instead of a clean report; the row keeps
+  the node addresses it knew and the next end reads the EIPs again by them.
 - A KMS key is never deleted at once: the end schedules its deletion (`pending_days` 7, the shortest) and reads it
   with `describe-key`; a key in pending deletion (`key_state` 4) counts as gone. A schedule the session sends itself
   takes a key off the record only when its body names that key.
