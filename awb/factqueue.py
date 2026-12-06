@@ -27,7 +27,12 @@ def queue_reasons(e: kb.Entry, today: datetime.date, rows: list[tuple[str, str, 
     """Why an entry is in the recheck queue (the owner's word of 2026-12-05: a recheck on a reason, never by a timer
     alone), as (kind, one line), the strongest first:
     - request: a dispute of a project, a changed section of the service description, a changed docs page or a
-      release note (a line of requested.tsv dated up to the next run and after the entry's check);
+      release note (a line of requested.tsv dated up to the next run and not answered by the entry's check). The
+      request, the entry's check and the history carry days, no times. A request dated after the check is taken; one
+      dated the day of the check is taken too (a docs change found in the afternoon of a day a session rechecked the
+      fact in the morning, review of 2026-12-06, F6), unless a decided check of that day carries
+      factstats.AFTER_REQUEST: the history marks a check written while the request of its day stood in
+      requested.tsv, so the check that answered the request is not followed by a second one a week later;
     - unsettled: its last check refuted or amended it (refuted.tsv or the check history): checked until it holds once
       unchanged;
     - timer: its time expiry, for a fact that keeps one (kb.untimed: availability, stock, flavor lists, quotas; every
@@ -36,9 +41,10 @@ def queue_reasons(e: kb.Entry, today: datetime.date, rows: list[tuple[str, str, 
     from awb import factstats
 
     limit = today + datetime.timedelta(days=DUE_DAYS)
+    answered = {c.date for c in history if c.outcome in factstats.DECIDED and c.why.startswith(factstats.AFTER_REQUEST)}
     out = []
     for i, day, reason in sorted(rows, key=lambda r: (request_kind(r[2]) != "dispute", r[1])):
-        if i == e.id and day <= limit.isoformat() and e.checked < day:
+        if i == e.id and day <= limit.isoformat() and (e.checked < day or (e.checked == day and day not in answered)):
             out.append(("request", "%s, requested %s" % (reason, day)))
     last = factstats.unsettled(history)
     if last is not None and last.date >= e.checked:

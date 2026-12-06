@@ -2,7 +2,8 @@
 
 FILE is the facts.jsonl of a release or its zip. Every line is checked as `awb kb add` checks a fact (scope, grade,
 class, tags, the text checks (English, no price; no name check, B-089), a negative needs its tried texts) and written with the id,
-the dates and the source the release carries; the source line starts with `imported: tcp-facts RELEASE`. An id that is
+the dates and the source the release carries (an expiry `none` only where `awb kb add` gives it, else the days of
+the class); the source line starts with `imported: tcp-facts RELEASE`. An id that is
 taken is skipped, with --update only an entry that came from the same dataset and has an older check date is replaced.
 The run needs no vault daemon, no key service, no register and no work user. The near-duplicate check of `add` is left out, since a release holds
 facts that read alike on purpose (one per region or flavor).
@@ -128,6 +129,10 @@ def _entry_of(rec: dict, label: str, today: date, reg, folder_holds: str | None)
     expires = rec.get("expires")
     if not (isinstance(expires, str) and (kb._valid_date(expires) or expires == kb.NEVER)):
         expires = kb.expires_for(checked, cls)
+    elif expires == kb.NEVER:
+        # the rule of `awb kb add` (kb.expiry): only a fact `kb.untimed` names holds without a time expiry; a docs fact,
+        # a negative or a short-lived kind gets the days of its class, as `awb kb verify` asks (review of 2026-12-06, F7)
+        expires = kb.expiry(checked, cls, tag_list, statement, grade, tuple(tried))
     reasons = list(reasons)
     reasons += kb.text_problems("the statement", statement, reg)
     reasons += kb.text_problems("the source", source, reg, language=False)

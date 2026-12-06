@@ -39283,8 +39283,36 @@
    "name": "board: a red check stays while the passed one is not live or came first",
    "run": ".venv/bin/pytest tests/test_board_superseded_check.py::test_a_red_check_stays_while_the_passed_one_is_not_live_or_came_first",
    "status": "passing"
+  },
+  {
+   "id": "RV1206-P3-1",
+   "phase": "review-1206",
+   "name": "l8 a dli create that answers is success false is not recorded (attacker review of 2026-12-06, P3)",
+   "run": ".venv/bin/pytest tests/test_review_1206_p3.py::test_l8_a_dli_create_that_answers_is_success_false_is_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-P3-2",
+   "phase": "review-1206",
+   "name": "f6 a request of the day of the check is taken once (attacker review of 2026-12-06, P3)",
+   "run": ".venv/bin/pytest tests/test_review_1206_p3.py::test_f6_a_request_of_the_day_of_the_check_is_taken_once",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-P3-3",
+   "phase": "review-1206",
+   "name": "f6 a check that could not run answers no request (attacker review of 2026-12-06, P3)",
+   "run": ".venv/bin/pytest tests/test_review_1206_p3.py::test_f6_a_check_that_could_not_run_answers_no_request",
+   "status": "passing"
+  },
+  {
+   "id": "RV1206-P3-4",
+   "phase": "review-1206",
+   "name": "f7 import gives expires none only where kb add would (attacker review of 2026-12-06, P3)",
+   "run": ".venv/bin/pytest tests/test_review_1206_p3.py::test_f7_import_gives_expires_none_only_where_kb_add_would",
+   "status": "passing"
   }
  ],
- "total_tests": 5612,
+ "total_tests": 5616,
  "checked": "2026-11-22"
 }
