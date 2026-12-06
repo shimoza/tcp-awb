@@ -446,6 +446,10 @@ def main(argv: list[str]) -> int:
         return EXIT_ERROR
     p_out: list = []
     code = _codes(args, prog, p_out)
+    if args.to_shared:
+        from awb import demand
+
+        demand.refresh()            # the service demand of the recheck queue, once a day (docs/service-demand.md)
     if code == EXIT_ERROR or not p_out:
         return code
     from awb import reportkpi

@@ -116,19 +116,39 @@ def no_source(entries, catalog=None) -> list:
     return out
 
 
+DEMAND_RANK = {"hot": 0, "warm": 1, "cold": 2, "on-request": 0}
+"""The order of the run by the demand class of the fact's service (awb/demand.py): hot services first; a service
+the demand file does not name ranks as warm. A fact of a service on request reaches the run only by a question (a
+dispute of a project or `--id`): that is demand now, so it ranks with the hot ones."""
+
+
+def held_on_request(e: kb.Entry, why: list[tuple[str, str]], demand: dict[str, str], ids=()) -> bool:
+    """Whether a fact waits for a question instead of a run of our own initiative: its service is on request
+    (awb/demand.py, the owner's word of 2026-12-06), no dispute of a project asks for it and the run does not name
+    it (`--id`, a project's question). A hint: the fact stays in the knowledge base and in the queue's counts, and
+    its leave rules (negatives and short-lived classes never leave) are untouched."""
+    from awb import factstats
+
+    if demand.get(factstats.service_of(e)) != "on-request" or e.id in set(ids):
+        return False
+    return not any(k == "request" and w.startswith("dispute") for k, w in why)
+
+
 def request_kind(reason: str) -> str:
     """The kind of a request (REQUEST_KINDS) from its reason, "other" for none of them."""
     return next((k for k in REQUEST_KINDS if reason.startswith(k)), "other")
 
 
-def counts(entries, today: datetime.date, history: dict, rows=None, refutes=None) -> dict[str, int]:
+def counts(entries, today: datetime.date, history: dict, rows=None, refutes=None, demand=None) -> dict[str, int]:
     """The queue by the kind of its leading reason, as recheck.reason_counts gives it for a pick of every tier: the
-    request kinds, unsettled, timer, never live and left (confirmed unchanged LEAVE_AFTER times, short-lived ones
-    excepted). `history` is factstats.by_id of the check history."""
-    from awb import factstats
+    request kinds, unsettled, timer, never live, left (confirmed unchanged LEAVE_AFTER times, short-lived ones
+    excepted) and on request (held_on_request). `history` is factstats.by_id of the check history, `demand` the
+    classes of awb/demand.py (read from its file when None)."""
+    from awb import demand as _demand, factstats
 
     rows = requests() if rows is None else rows
     refutes = refuted() if refutes is None else refutes
+    demand = _demand.classes() if demand is None else demand
     out: dict[str, int] = {}
     for e in entries:
         if e.is_retired:
@@ -141,6 +161,8 @@ def counts(entries, today: datetime.date, history: dict, rows=None, refutes=None
         if ("timer" in kinds and kinds <= {"timer", "never live"} and factstats.can_leave(e)
                 and factstats.streak(history.get(e.id, [])) >= factstats.LEAVE_AFTER):
             kind = "left"
+        elif kinds != {"never live"} and held_on_request(e, why, demand):
+            kind = "on request"
         elif kind == "request":
             kind = request_kind(why[0][1])
         out[kind] = out.get(kind, 0) + 1

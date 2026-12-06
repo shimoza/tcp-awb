@@ -39185,8 +39185,78 @@
    "name": "import held: the public report names the classes the final check found",
    "run": ".venv/bin/pytest tests/test_intake.py -k classes_the_final_check_found",
    "status": "passing"
+  },
+  {
+   "id": "SD-001",
+   "phase": "service-demand",
+   "name": "service demand: the heatmap counts the ledger tags, the lab run logs and the disputes and daily additions by service and week (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_the_heatmap_counts_each_signal_by_service_and_week",
+   "status": "passing"
+  },
+  {
+   "id": "SD-002",
+   "phase": "service-demand",
+   "name": "service demand: the class of a service follows the written rule: hot, warm, cold, on-request (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_the_class_follows_the_written_rule",
+   "status": "passing"
+  },
+  {
+   "id": "SD-003",
+   "phase": "service-demand",
+   "name": "service demand: a service known only from the knowledge base is listed cold (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_a_service_known_only_from_the_knowledge_base_is_listed_cold",
+   "status": "passing"
+  },
+  {
+   "id": "SD-004",
+   "phase": "service-demand",
+   "name": "service demand: awb kb demand prints the table and the JSON (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_the_command_prints_the_table_and_the_json",
+   "status": "passing"
+  },
+  {
+   "id": "SD-005",
+   "phase": "service-demand",
+   "name": "service demand: the demand file is written once a day and an old one gives no hint (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_refresh_writes_once_a_day_and_an_old_file_gives_no_hint",
+   "status": "passing"
+  },
+  {
+   "id": "SD-006",
+   "phase": "service-demand",
+   "name": "service demand: the hourly work-side report job refreshes the demand (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_the_hourly_work_side_report_job_refreshes_the_demand",
+   "status": "passing"
+  },
+  {
+   "id": "SD-007",
+   "phase": "service-demand",
+   "name": "service demand: a fact of a service on request stays out of a run unless disputed or named (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_a_fact_of_a_service_on_request_stays_out_of_a_run_unless_disputed_or_named",
+   "status": "passing"
+  },
+  {
+   "id": "SD-008",
+   "phase": "service-demand",
+   "name": "service demand: without a demand file nothing is held (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_without_a_demand_file_nothing_is_held",
+   "status": "passing"
+  },
+  {
+   "id": "SD-009",
+   "phase": "service-demand",
+   "name": "service demand: the recheck run takes hot services first (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_the_run_takes_hot_services_first",
+   "status": "passing"
+  },
+  {
+   "id": "SD-010",
+   "phase": "service-demand",
+   "name": "service demand: a negative and a short-lived fact of a service on request keep their leave rules (2026-12-06)",
+   "run": ".venv/bin/pytest tests/test_service_demand.py::test_a_negative_and_a_short_lived_fact_of_a_service_on_request_keep_their_leave_rules",
+   "status": "passing"
   }
  ],
- "total_tests": 5598,
+ "total_tests": 5608,
  "checked": "2026-11-22"
 }
