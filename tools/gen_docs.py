@@ -93,7 +93,7 @@ def _parsers() -> list[tuple[str, str, argparse.ArgumentParser]]:
                 if name not in cli.DELEGATED:
                     found.append((name, helps.get(name, ""), sub))
     for name in cli.DELEGATED:
-        extras = {"kb": [[], ["recheck-run"], ["recheck-watch"], ["pattern"], ["dispute"]],
+        extras = {"kb": [[], ["recheck-run"], ["recheck-watch"], ["pattern"], ["dispute"], ["bench", "run"]],
                   "lab": [[], ["run", "start"], ["run", "keep"], ["run", "end"], ["run", "status"], ["run", "clear"],
                           ["kept", "drop"], ["obs", "put"], ["obs", "get"], ["obs", "status"], ["obs", "abort"],
                           ["obs", "link"], ["obs", "fetch"], ["obs", "hosts"], ["winpass"], ["migrate-veeam"],

@@ -212,6 +212,7 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/state.py": "awb state rotate, run in a working session on its own STATE.md",
     "awb/prtake.py": "awb pr take, run by the owner in his own working copy",
     "awb/ctxprofile.py": "awb context profile, run by the owner or a side session on demand; no service imports it",
+    "awb/kbbench.py": "awb kb bench run|compare, run by the owner or a session on demand; the budget reads the runs through awb/benchruns.py",
     "awb/material.py": "awb material add, run in a working session with the pasted text on standard input",
     "awb/paste.py": "awb paste, run in a working session with a terminal output on standard input",
     "awb/importcmd.py": "awb import, run by the owner in his own terminal",
