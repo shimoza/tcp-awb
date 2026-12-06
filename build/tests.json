@@ -38310,8 +38310,78 @@
    "name": "an api error with 0 tokens and an open window waits the default hour (live subscription reading, 2026-12-06)",
    "run": ".venv/bin/pytest tests/test_budget_sub_reading.py::test_an_api_error_with_0_tokens_and_an_open_window_waits_the_default_hour",
    "status": "passing"
+  },
+  {
+   "id": "CF1205-1",
+   "phase": "career",
+   "name": "the claim of a project is its Status line or a hand-written entry, never commit subjects or a lifecycle line (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_a_claim_is_the_status_line_or_a_hand_written_entry_and_never_commit_subjects",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-2",
+   "phase": "career",
+   "name": "sector and size class come from STATE.md or SCOPE.md and are left out and named once under Needs the owner when not recorded (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_sector_and_size_come_from_the_project_and_are_left_out_when_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-3",
+   "phase": "career",
+   "name": "only customer and partner records keep verify ask, internal records carry no engagement target (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_only_customer_and_partner_records_keep_ask_and_internal_ones_have_no_engagement_target",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-4",
+   "phase": "career",
+   "name": "the tool is one record a week with commits, merged tasks and test definitions, each with its git command (replaces the build queue test) (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_the_tool_is_one_record_a_week_with_commits_merged_tasks_and_tests_each_with_its_command",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-5",
+   "phase": "career",
+   "name": "ids, hashes, package names and the vendor become words, another customer's material never leaves (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_ids_hashes_packages_and_the_vendor_become_words_and_another_customers_material_never_leaves",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-6",
+   "phase": "career",
+   "name": "the exit check stops the file on each new class and names it (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_the_exit_check_stops_the_file_on_each_class_and_names_it",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-7",
+   "phase": "career",
+   "name": "the exit check lets plain work lines pass (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_the_exit_check_lets_plain_work_lines_pass",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-8",
+   "phase": "career",
+   "name": "the dry run writes nothing and prints the counts (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_the_dry_run_writes_nothing_and_prints_the_counts",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-9",
+   "phase": "career",
+   "name": "the draft outcome is the one the stop hook writes (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed_answer.py::test_the_draft_outcome_is_the_one_the_stop_hook_writes",
+   "status": "passing"
+  },
+  {
+   "id": "CF1205-10",
+   "phase": "career",
+   "name": "career feed records with their fields and stable ids, a status change found by the Status line claim (two feed tests replaced) (career project's answer of 2026-12-05)",
+   "run": ".venv/bin/pytest tests/test_career_feed.py",
+   "status": "passing"
   }
  ],
- "total_tests": 5473,
+ "total_tests": 5483,
  "checked": "2026-11-22"
 }

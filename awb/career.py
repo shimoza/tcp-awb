@@ -3,7 +3,7 @@
     awb career add --title T --role R --stack S --outcome O --cv-line L [--tag T]... [--date D]
     awb career update [--since D]
     awb career due
-    awb career feed [--since DATE] [--out FILE]
+    awb career feed [--since DATE] [--out FILE] [--dry-run]
 
 `<shared>/career.jsonl` holds one JSON object per line with the fields of `FIELDS`, appended under an exclusive
 lock like the ledger. A career entry names no customer at all; the texts are kept as written (no name, data,
@@ -25,10 +25,21 @@ it counts from the oldest entry; with no update and no entry nothing is due.
 entry without a project, the newest built release of the public dataset (its STATS.json), the repository (STATS.json
 at its root) and the build queue. A record carries the fields of `RECORD_FIELDS`, its id stays the same from feed to
 feed (`ev-NNN`, the item behind it kept in the state file only). Codes, tenants, addresses, host names and amounts are
-written as words ("a customer", "a project", "a tenant", "an address", "an amount"); the file then passes the exit
-check (`exit_check`: the name check, secrets, keys, tokens, home paths, the blocklist, a code left); a finding stops
-it with the record and the field named (exit 1, nothing written, the state kept). The numbers of a record are never
-summed; a count whose method changed is named as such, never shown as growth. There is no LinkedIn line.
+written as words ("a customer", "a project", "a tenant", "an address", "an amount"), and so are the vendor's name,
+file and fact ids, note and task ids, commit hashes and package names; the file then passes the exit check
+(`exit_check`: the name check, secrets, keys, tokens, home paths, the blocklist, a code left, the vendor's name, an
+internal id, a commit hash, a package name, a line about another customer's material); a finding stops it with the
+record and the field named (exit 1, nothing written, the state kept). The numbers of a record are never summed; a
+count whose method changed is named as such, never shown as growth. There is no LinkedIn line.
+
+The career project's answer of 2026-12-05: a claim is never a list of commit subjects and never a lifecycle line
+(started, parked, deleted a project): a project's claim is the Status line of its STATE.md, else its newest entry
+written by hand, else the record is left out. Sector and size class come from the `Sector:` and `Size class:` lines
+of STATE.md or the `- sector:` and `- size class:` lines of SCOPE.md (never the vault); a customer or partner record
+without them leaves the field out and is named once under "Needs the owner". The build work is one record per week
+(commits, merged tasks and test definitions, each with its git command), never step by step from the ledger; a
+record that is not a customer or partner one carries a command in verify and no target of an engagement (3, 4, 5).
+`--dry-run` builds and checks the feed, writes nothing and prints the counts.
 
 Messages name fields, classes and counts, never a text or a refused value.
 """
@@ -255,15 +266,6 @@ DATASET_REPO = "shimoza/tcp-facts"
 """The public repository of the dataset (awb/tcp/dataset.py GITHUB_REPO)."""
 
 
-def _build_module():
-    """awb.build for the queue record, loaded only when the feed runs: a static import would pull the build modules
-    into every unit that loads the hooks (awb/deploy.py)."""
-    try:
-        return importlib.import_module("awb.build")
-    except Exception:
-        return None
-
-
 def _writing_module():
     try:
         mod = importlib.import_module("awb.writing")
@@ -417,7 +419,38 @@ KIND_ROLE = {"proof": "built", "code": "built", "tooling": "built", "training": 
              "tender": "advised", "inquiry": "advised", "other": "advised"}
 SCOPE_WORDS = {"customer": "customer work", "partner": "partner work", "internal": "internal", "tool": "own tool"}
 RECORD_FIELDS = ("answers", "claim", "status", "period", "numbers", "evidence", "measured", "cv-line", "note", "id",
-                 "verify", "scope", "sector", "role", "changed", "counted-by", "target")
+                 "verify", "scope", "sector", "size", "role", "changed", "counted-by", "target")
+OPTIONAL_FIELDS = frozenset(("sector", "size"))
+"""Left out of a record when nothing is recorded (never "not recorded"); only customer and partner records have them."""
+ENGAGED = frozenset(("customer", "partner"))
+"""The scopes whose verify stays "ask" and whose records carry sector, size class and every target."""
+INTERNAL_TARGETS = frozenset((1, 2))
+"""The targets an internal record can have: a training or a hand-over is internal work too; pricing, security and
+tenders count only as a customer or partner engagement (the career project's answer of 2026-12-05, point 8)."""
+DRAFT_OUTCOME = "drafted at session end from the commits; correct it with awb ledger add when needed"
+"""The outcome of a ledger entry the stop hook drafts from commit subjects (awb/hooks.py DRAFT_OUTCOME)."""
+_DRAFT_RE = re.compile(r"^\S+: \d+ commit\(s\): ")
+_LIFECYCLE_RE = re.compile(r"(?i)^(?:(?:started|closed|parked|unparked|switched|deleted|reopened) (?:a project\b|tcp-|hcs-)"
+                           r"|material added: |closed owner items )")
+"""A lifecycle line of the ledger (a project started, parked, closed or deleted), not a claim about the work."""
+_FRESH_STATUS_RE = re.compile(r"(?i)^the project has started\.?$")
+"""The Status line of a new project (awb/projects.py _state): not a claim."""
+_OTHER_MATERIAL_RE = re.compile(
+    r"(?i)\b(?:another|other|a different|a second|a foreign|someone else's) (?:customer|partner)(?:'s|s'|s)?\b"
+    r"|\b(?:customer|partner)(?:'s)? (?:code|material|file|data|name)s? (?:of|from) (?:another|an other|a different) "
+    r"(?:customer|partner|project)\b")
+"""A line that says the material of another customer was seen: it never leaves (point 6 of the answer)."""
+_TASK_ID_RE = re.compile(r"(?<![\w-])(?:B|C|D|DR|G|K|Q|R|RT|S|T|UX)-\d{2,4}(?![\w-])")
+"""The ids of build tasks, review findings, decisions and questions (B-115, C-42, Q-0022, T-102)."""
+_NOTE_ID_RE = re.compile(r"(?<![\w-])(?:note-[0-9TZ]+-[0-9a-f]{8}(?:\.json)?"
+                         r"|(?:notices/dev/)?\d{4}-\d{2}-\d{2}-(?:[a-z]{3}-[a-z0-9]{4}-)?\d{1,3}\.md)(?![\w-])")
+"""The ids of development notes (awb/devnote.py) and the files of notices/dev/."""
+_HASH_RE = re.compile(r"(?<![\w-])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w-])")
+"""A commit hash: 7 to 40 hex digits with a digit and a letter."""
+_PACKAGE_RE = re.compile(r"(?i)(?<![\w-])(?:huaweicloudsdk\w*|huaweicloud-sdk[\w-]*|python-docx|python-pptx|openpyxl"
+                         r"|reportlab|poppler-utils|[a-z][\w.-]*==\d[\w.]*)(?![\w-])")
+"""Package names: the vendor SDK, the document libraries of the tests and any pinned requirement."""
+VENDOR_FILE = "vendor-names.txt"
 TARGETS = {1: "trainings and workshops", 2: "colleagues delivering with AI and playbooks handed over",
            3: "pricing analyses verified against sources and tooling", 4: "security and compliance engagements",
            5: "tender analyses"}
@@ -465,12 +498,13 @@ class Record:
     note: str
     verify: str
     scope: str
-    sector: str
+    sector: str                    # empty: not recorded, the field is left out
     role: str
     targets: list[int]
     changed_on: str                # the date a status change took place
     id: str = ""
     changed: str = "new"
+    size: str = ""                 # the size class; empty: not recorded, the field is left out
 
     def fields(self) -> list[tuple[str, str]]:
         """(name, value) in the order of RECORD_FIELDS, each value one line."""
@@ -488,12 +522,27 @@ class Record:
             "verify": self.verify,
             "scope": self.scope,
             "sector": self.sector,
+            "size": self.size,
             "role": self.role,
             "changed": self.changed,
             "counted-by": "; ".join("%s: %s" % (n.name, n.counted_by) for n in self.numbers) or "none",
             "target": ", ".join(str(t) for t in self.targets) or "none",
         }
-        return [(k, _one_line(values[k])) for k in RECORD_FIELDS]
+        return [(k, _one_line(values[k])) for k in RECORD_FIELDS
+                if k not in OPTIONAL_FIELDS or _one_line(values[k])]
+
+    def needs_owner(self) -> list[str]:
+        """The fields of a customer or partner record that only the owner can fill."""
+        if self.scope not in ENGAGED:
+            return []
+        return [name for name, value in (("sector", self.sector), ("size class", self.size)) if not value]
+
+    def usable(self) -> bool:
+        """What the career project can use as it stands: a claim that is a sentence, sector and size class on a
+        customer or partner record, a command in verify on every other one."""
+        if not self.claim or _DRAFT_RE.match(self.claim) or _LIFECYCLE_RE.match(self.claim):
+            return False
+        return not self.needs_owner() if self.scope in ENGAGED else self.verify != "ask"
 
     def measured_line(self) -> str:
         if not self.weekly:
@@ -549,7 +598,7 @@ def scrub(text: str) -> str:
     amount "an amount", another structured number "a number". Plain style, one line."""
     from awb import codes, kb, patterns
 
-    text = codes.TENANT_RE.sub("a tenant", masked(ledger.plain(text)))
+    text = codes.TENANT_RE.sub("a tenant", masked(internal_words(ledger.plain(text))))
     for s in sorted(patterns.find_structured(text), key=lambda s: s.start, reverse=True):
         word = {"mail": "a mail address", "url": "an address", "ip": "an address"}.get(s.cls, "a number")
         text = text[:s.start] + word + text[s.end:]
@@ -557,6 +606,47 @@ def scrub(text: str) -> str:
     text = _HOST_RE.sub(lambda m: m.group(0) if m.group(1).lower() in _FILE_SUFFIXES else "an address", text)
     text = kb._PRICE_RE.sub("an amount", text)
     return _one_line(text)
+
+
+def _vendor_re() -> re.Pattern:
+    """The names of rules/vendor-names.txt as whole words, case folded; the longest first."""
+    from awb import patterns
+
+    try:
+        lines = (patterns.RULES_DIR / VENDOR_FILE).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        raise CareerError("exit check: %s cannot be read, the file is not written" % VENDOR_FILE) from None
+    names = sorted({ln.strip() for ln in lines if ln.strip() and not ln.lstrip().startswith("#")}, key=len, reverse=True)
+    if not names:
+        raise CareerError("exit check: %s is empty, the file is not written" % VENDOR_FILE)
+    return re.compile(r"(?i)(?<![\w-])(?:%s)(?![\w-])" % "|".join(re.escape(n).replace(r"\ ", r"\s+") for n in names))
+
+
+def internal_words(text: str) -> str:
+    """Point 6 of the career project's answer: a file id becomes "a file", a fact id "a fact", a development note
+    "a note", a task or finding id "a task", a package name "a package", a commit hash "a commit" and the vendor's
+    name "the vendor". Runs before the codes are masked, so a note file named after a project is still whole."""
+    from awb import codes
+
+    text = codes.OWN_ID_RE.sub(lambda m: "a fact" if m.group(0).startswith("KB-") else "a file", text)
+    text = _NOTE_ID_RE.sub("a note", text)
+    text = _TASK_ID_RE.sub("a task", text)
+    text = _PACKAGE_RE.sub("a package", text)
+    text = _HASH_RE.sub("a commit", text)
+    return _vendor_re().sub("the vendor", text)
+
+
+def internal_classes(text: str) -> list[str]:
+    """The classes of point 6 that a text still holds (the exit check of the feed)."""
+    from awb import codes
+
+    found = []
+    for cls, rx in (("vendor", _vendor_re()), ("internal-id", codes.OWN_ID_RE), ("internal-id", _NOTE_ID_RE),
+                    ("internal-id", _TASK_ID_RE), ("commit", _HASH_RE), ("package", _PACKAGE_RE),
+                    ("other-material", _OTHER_MATERIAL_RE)):
+        if cls not in found and rx.search(text):
+            found.append(cls)
+    return found
 
 
 def _state_line(folder: Path, key: str) -> str:
@@ -568,6 +658,30 @@ def _state_line(folder: Path, key: str) -> str:
     for line in text.splitlines():
         if line.lower().startswith(key.lower() + ":"):
             return " ".join(line[len(key) + 1:].split())
+    return ""
+
+
+def _scope_line(folder: Path, key: str) -> str:
+    """The value of the `- key:` line of the project's SCOPE.md, empty when there is none."""
+    try:
+        text = (folder / "SCOPE.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    for line in text.splitlines():
+        if line.lower().startswith("- %s:" % key.lower()):
+            return " ".join(line[len(key) + 3:].split())
+    return ""
+
+
+def recorded(folder: Path | None, *keys: str) -> str:
+    """Sector or size class as the project records it: the first of `keys` as a `Key:` line of STATE.md, else as a
+    `- key:` line of SCOPE.md. Empty when neither has it; the vault is never read."""
+    if folder is None:
+        return ""
+    for key in keys:
+        value = _state_line(folder, key) or _scope_line(folder, key)
+        if value.strip(" .").lower() not in ("", "none", "not recorded", "unknown", "n/a"):
+            return value
     return ""
 
 
@@ -597,8 +711,34 @@ def _week(day: str) -> str:
     return "%d-W%02d" % (y, w)
 
 
+def _is_claim(text: str) -> bool:
+    """A text that can be a claim: not a list of commit subjects, not a lifecycle line, not empty."""
+    text = text.strip()
+    return bool(text) and not _DRAFT_RE.match(text) and not _LIFECYCLE_RE.match(text)
+
+
+def _claim(entries: list[ledger.Entry], folder: Path | None) -> str:
+    """The claim of an item, scrubbed: the Status line of the project's STATE.md, else the newest entry written by
+    hand. Empty when there is neither, or when it speaks of another customer's material: the record is left out."""
+    status = _state_line(folder, "Status") if folder is not None else ""
+    candidates = [status] if status and not _FRESH_STATUS_RE.match(status) else []
+    candidates += [e.done for e in reversed(entries) if e.outcome != DRAFT_OUTCOME]
+    for text in candidates:
+        if _is_claim(text):
+            claim = scrub(text)
+            return "" if _OTHER_MATERIAL_RE.search(claim) else claim
+    return ""
+
+
+def _ledger_verify(first: str, last: str, count: int) -> str:
+    """The command that proves the count of an internal record on the work side."""
+    return "awb ledger list --from %s --to %s on the work side, %d %s of this item" % (
+        first, last, count, "line" if count == 1 else "lines")
+
+
 def ledger_records(p: config.Paths, since: date | None, day: date) -> list[Record]:
-    """One record per item of the ledger: the entries of one project or one entry without a project."""
+    """One record per item of the ledger: the entries of one project or one entry without a project. An item without
+    a claim and an item of the tool's own build (scope tool: the weekly tool record counts that work) are left out."""
     groups: dict[str, list[ledger.Entry]] = {}
     for e in ledger.load(p, start=since, end=day):
         groups.setdefault(_item_key(e), []).append(e)
@@ -610,15 +750,6 @@ def ledger_records(p: config.Paths, since: date | None, day: date) -> list[Recor
         kinds = [e.kind for e in entries]
         tags = {t for e in entries for t in e.tags}
         folder = folders.get(newest.project) if newest.project != ledger.NONE else None
-        status = ""
-        if folder is not None:
-            words = _state_line(folder, "Status").split()
-            first = words[0].strip(".,;:").lower() if words else ""
-            status = next((s for s in STATUSES if s.lower() == first), "")
-        if not status:
-            told = [e for e in entries if e.kind != "other"]
-            status = KIND_STATUS[told[-1].kind if told else "other"]
-        sector = _state_line(folder, "Sector") if folder is not None else ""
         if any(e.customer != ledger.NONE for e in entries):
             scope = "customer"
         elif any(e.partner != ledger.NONE for e in entries):
@@ -627,9 +758,23 @@ def ledger_records(p: config.Paths, since: date | None, day: date) -> list[Recor
             scope = "tool"
         else:
             scope = "internal"
-        verb = (newest.done.split() or [""])[0].lower()
+        if scope == "tool":
+            continue
+        claim = _claim(entries, folder)
+        if not claim:
+            continue
+        status = ""
+        if folder is not None:
+            words = _state_line(folder, "Status").split()
+            first = words[0].strip(".,;:").lower() if words else ""
+            status = next((s for s in STATUSES if s.lower() == first), "")
+        if not status:
+            told = [e for e in entries if e.kind != "other"]
+            status = KIND_STATUS[told[-1].kind if told else "other"]
+        hand = [e for e in entries if e.outcome != DRAFT_OUTCOME] or [newest]
+        verb = (hand[-1].done.split() or [""])[0].lower()
         role = ("reviewed" if verb.startswith("review") else "led" if verb in ("led", "lead", "leads")
-                else KIND_ROLE[newest.kind])
+                else KIND_ROLE[hand[-1].kind])
         texts = [t for e in entries for t in [e.done, e.outcome] + e.deliverables]
         targets = set()
         if "training" in kinds:
@@ -642,10 +787,14 @@ def ledger_records(p: config.Paths, since: date | None, day: date) -> list[Recor
             targets.add(4)
         if "tender" in kinds or "tender" in tags:
             targets.add(5)
+        if scope not in ENGAGED:
+            targets &= INTERNAL_TARGETS
         first, last = entries[0].date, newest.date
+        note = scrub(hand[-1].outcome) if hand[-1].outcome != DRAFT_OUTCOME else ""
+        engaged = scope in ENGAGED
         out.append(Record(
             key=key,
-            claim=scrub(newest.done),
+            claim=claim,
             status=status,
             period=first if first == last else "%s to %s" % (first, last),
             numbers=[Number("ledger entries", len(entries),
@@ -661,10 +810,11 @@ def ledger_records(p: config.Paths, since: date | None, day: date) -> list[Recor
                                                       if newest.request else ""),
             measured=day.isoformat(),
             weekly=False,
-            note=scrub(newest.outcome),
-            verify="ask",
+            note="" if _OTHER_MATERIAL_RE.search(note) else note,
+            verify="ask" if engaged else _ledger_verify(first, last, len(entries)),
             scope=scope,
-            sector=scrub(sector) if sector else "not recorded",
+            sector=scrub(recorded(folder, "Sector")) if engaged else "",
+            size=scrub(recorded(folder, "Size class", "Size")) if engaged else "",
             role=role,
             targets=sorted(targets),
             changed_on=newest.date,
@@ -718,7 +868,7 @@ def dataset_record(p: config.Paths, day: date) -> Record | None:
         status="production", period=released, numbers=numbers,
         evidence="STATS.json of the release of %s in %s" % (released, DATASET_REPO), measured=released,
         weekly=True, note="", verify=_raw_check(DATASET_REPO, "facts", numbers[0].value), scope="tool",
-        sector="not recorded", role="built", targets=[], changed_on=day.isoformat())
+        sector="", role="built", targets=[], changed_on=day.isoformat())
 
 
 def repository_record(repo: Path | None, day: date) -> Record | None:
@@ -734,33 +884,81 @@ def repository_record(repo: Path | None, day: date) -> Record | None:
         status="production", period=measured, numbers=numbers,
         evidence="STATS.json of %s of %s" % (PUBLIC_REPO, measured), measured=measured, weekly=True, note="",
         verify=_raw_check(PUBLIC_REPO, numbers[0].name.replace(" ", "_"), numbers[0].value), scope="tool",
-        sector="not recorded", role="built", targets=[], changed_on=day.isoformat())
+        sector="", role="built", targets=[], changed_on=day.isoformat())
 
 
-def queue_record(day: date, qdir: Path | None = None, runs: Path | None = None) -> Record | None:
-    """The build queue: its tasks whose last run is done and the others. None without a queue this user can read."""
-    build = _build_module()
-    if build is None:
+TEST_DEF = r"^[[:space:]]*(async[[:space:]]+)?def test_"
+"""A test definition, as STATS.json counts test_functions (a parametrized test counts once)."""
+
+
+def git_dir(repo: Path | None) -> Path | None:
+    """The git history the weekly tool record counts in: `repo` when it is a checkout; for the installed release
+    (REPO_ROOT, no history of its own) main.git of the self-build. None when there is none."""
+    if repo is None:
         return None
+    repo = Path(repo)
+    if (repo / ".git").exists():
+        return repo
+    if repo == REPO_ROOT:
+        main = config.build_root() / "main.git"
+        return main if main.is_dir() else None
+    return None
+
+
+def _git(where: Path, *args: str) -> str | None:
+    import subprocess
+
     try:
-        tasks, _ = build.read_queue(qdir)
-    except OSError:
+        res = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(where), *args], capture_output=True,
+                             text=True, timeout=60, env=dict(os.environ, LC_ALL="C"))
+    except (OSError, subprocess.SubprocessError):
         return None
-    if not tasks:
+    return res.stdout if res.returncode == 0 else None
+
+
+def tool_week_record(repo: Path | None, day: date) -> Record | None:
+    """The build of the Workbench in the ISO week of `day`, one record a week (the career project's answer of
+    2026-12-05, point 4): commits, merged tasks (merge commits) and the test definitions at the head, each with the
+    git command that proves it on a clone of the public repository."""
+    where = git_dir(repo)
+    if where is None:
         return None
-    done = 0
-    for t in tasks:
-        r = build.latest(t.id, runs)
-        done += r is not None and r.state == "done"
-    how = "tasks of build/queue/QUEUE.md whose last run %s (awb build list)"
+    from datetime import timedelta
+
+    monday = day - timedelta(days=day.weekday())
+    window = ("--since=%sT00:00:00Z" % monday.isoformat(),
+              "--until=%sT23:59:59Z" % (monday + timedelta(days=6)).isoformat())
+    numbers: list[Number] = []
+    checks: list[str] = []
+    for name, flag, what in (("commits", "--no-merges", "commits of the week that are not merges"),
+                             ("tasks merged", "--merges", "merge commits of the week, one per task branch merged")):
+        out = _git(where, "rev-list", "--count", flag, *window, "HEAD")
+        if out is None or not out.strip().isdigit():
+            continue
+        command = "git rev-list --count %s %s HEAD" % (flag, " ".join(window))
+        numbers.append(Number(name, int(out.strip()), "%s (%s)" % (what, command)))
+        checks.append("%s, expected %d" % (command, int(out.strip())))
+    out = _git(where, "grep", "-c", "-E", TEST_DEF, "HEAD", "--", "tests/*.py")
+    if out is not None:
+        count = 0
+        for line in out.splitlines():
+            tail = line.rsplit(":", 1)[-1]
+            count += int(tail) if tail.isdigit() else 0
+        command = "git grep -hE '%s' HEAD -- 'tests/*.py' | wc -l" % TEST_DEF
+        numbers.append(Number("test definitions", count, "test definitions at the head of the week, a parametrized "
+                                                         "test once (%s)" % command))
+        checks.append("%s, expected %d" % (command, count))
+    if not numbers:
+        return None
+    week = _week(day.isoformat())
     return Record(
-        key="build-queue", claim="Built the Workbench through a queue of tasks that an assistant builds and a "
-                                 "runner checks with the whole test suite",
-        status="ongoing", period=day.isoformat(),
-        numbers=[Number("tasks done", done, how % "is done"),
-                 Number("tasks not done", len(tasks) - done, how % "is not done or that have no run")],
-        evidence="the build queue and the records of its runner", measured=day.isoformat(), weekly=True, note="",
-        verify="ask", scope="tool", sector="not recorded", role="built", targets=[], changed_on=day.isoformat())
+        key="tool-week:%s" % week,
+        claim="Built the Architect Workbench in the week %s: commits, merged task branches and the test suite as "
+              "counted" % week,
+        status="ongoing", period="%s to %s" % (monday.isoformat(), day.isoformat()), numbers=numbers,
+        evidence="the git history of %s, week %s" % (PUBLIC_REPO, week), measured=day.isoformat(), weekly=False,
+        note="", verify="on a clone of github.com/%s: %s" % (PUBLIC_REPO, "; ".join(checks)), scope="tool", sector="",
+        role="built", targets=[], changed_on=day.isoformat())
 
 
 def _load_state(p: config.Paths) -> dict:
@@ -827,20 +1025,35 @@ def compare(records: list[Record], state: dict) -> list[str]:
 
 def _feed_text(day: date, last: str, changes: list[str], records: list[Record]) -> str:
     out = ["# CV evidence %s" % day.isoformat(), "",
-           "The weekly evidence of the Architect Workbench for the career project, from the ledger, the build queue, "
+           "The weekly evidence of the Architect Workbench for the career project, from the ledger, the git history, "
            "the public dataset release and the repository. One record per item, its id the same in every feed. The "
            "numbers of a record are counted each on its own and never summed.", "",
            "## Changes since the last feed", "",
            "Last feed: %s." % (last or "none, every id is new"), ""]
     out += changes + [""]
+    missing: dict[str, list[str]] = {}
+    for r in records:
+        if r.needs_owner():
+            missing.setdefault(" and ".join(r.needs_owner()), []).append(r.id)
+    if missing:
+        out += ["## Needs the owner", ""]
+        out += ["- %s not recorded: %s" % (what, ", ".join(ids)) for what, ids in sorted(missing.items())] + [""]
     out += [r.text() for r in records]
     return "\n".join(out).rstrip("\n") + "\n"
 
 
+def counts(records: list[Record]) -> dict[str, int]:
+    """The counts of a feed the steering session compares from week to week."""
+    return {"records": len(records), "usable": sum(r.usable() for r in records),
+            "empty sectors": sum("sector" in r.needs_owner() for r in records),
+            "verify ask": sum(r.verify == "ask" for r in records)}
+
+
 def exit_check(items: list[tuple[str, str, str]], reg: Path | None) -> None:
     """The exit check of the feed over (where, field, text): the name check (a registered name), a secret, a private
-    key, a token, a home path, a word of the blocklist, a code left over. Raises FeedStopped at the first finding with
-    the record, the field and the classes, CareerError when the check cannot run."""
+    key, a token, a home path, a word of the blocklist, a code left over, the vendor's name, a file, fact, note or
+    task id, a commit hash, a package name and a line about another customer's material. Raises FeedStopped at the
+    first finding with the record, the field and the classes, CareerError when the check cannot run."""
     from awb import codes
 
     try:
@@ -859,21 +1072,24 @@ def exit_check(items: list[tuple[str, str, str]], reg: Path | None) -> None:
                 found.append(cls)
         if any(codes.count_codes(text)):
             found.append("code")
+        found += internal_classes(text)
         if found:
             raise FeedStopped("the file is not written: %s, field %s: %s" % (where, name, ", ".join(found)))
 
 
 @dataclass
 class Feed:
-    path: Path
+    path: Path | None              # None for a dry run
     records: int
     changes: list[str]
+    counts: dict = field(default_factory=dict)
 
 
 def feed(p: config.Paths | None = None, since=None, out=None, day=None, repo: Path | None = REPO_ROOT,
-         qdir: Path | None = None, runs: Path | None = None) -> Feed:
+         dry: bool = False) -> Feed:
     """Write cv-evidence-DAY.md (default in <shared>/career-feed/, else `out`) and keep the state of this feed for
-    the next one. Raises FeedStopped when the exit check finds something: nothing written, the state as it was."""
+    the next one. Raises FeedStopped when the exit check finds something: nothing written, the state as it was.
+    `dry` builds and checks the same file and writes nothing, the state included."""
     p = p or config.paths()
     run = ledger.parse_date(day) if day is not None else today()
     since_d = ledger.parse_date(since) if since is not None else None
@@ -881,7 +1097,7 @@ def feed(p: config.Paths | None = None, since=None, out=None, day=None, repo: Pa
     records = ledger_records(p, None, run)
     if since_d is not None:
         records = [r for r in records if date.fromisoformat(r.changed_on) >= since_d]
-    records += [r for r in (dataset_record(p, run), repository_record(repo, run), queue_record(run, qdir, runs)) if r]
+    records += [r for r in (dataset_record(p, run), repository_record(repo, run), tool_week_record(repo, run)) if r]
     state = _load_state(p)
     base_day, base_records = _base(state, run.isoformat())
     against = dict(state, records=base_records)
@@ -891,6 +1107,8 @@ def feed(p: config.Paths | None = None, since=None, out=None, day=None, repo: Pa
     items = [("the changes", "text", line) for line in text.split("\n## ev-", 1)[0].splitlines() if line.strip()]
     items += [("record %s" % r.id, k, v) for r in records for k, v in r.fields()]
     exit_check(items, ledger.register_path(p))
+    if dry:
+        return Feed(None, len(records), changes, counts(records))
     target = Path(out) if out is not None else feed_dir(p) / (FEED_NAME % run.isoformat())
     if out is None:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -905,7 +1123,7 @@ def feed(p: config.Paths | None = None, since=None, out=None, day=None, repo: Pa
         old_feed_state_file(p).unlink()      # the state of before the move: its project codes leave the folder
     except FileNotFoundError:
         pass
-    return Feed(target, len(records), changes)
+    return Feed(target, len(records), changes, counts(records))
 
 
 # --------------------------------------------------------------------------- command line
@@ -958,11 +1176,16 @@ def _cmd_due(args, p: config.Paths) -> int:
 
 def _cmd_feed(args, p: config.Paths) -> int:
     try:
-        res = feed(p, since=args.since, out=args.out, repo=REPO_ROOT)
+        res = feed(p, since=args.since, out=args.out, repo=REPO_ROOT, dry=args.dry_run)
     except FeedStopped as err:
         print("awb career feed: %s" % err, file=sys.stderr)
         return EXIT_FINDINGS
-    print("career: feed written to %s, %d records, %d lines of changes" % (res.path, res.records, len(res.changes)))
+    shown = ", ".join("%s %d" % kv for kv in res.counts.items())
+    if res.path is None:
+        print("career: dry run, nothing written: %s, %d lines of changes" % (shown, len(res.changes)))
+        return EXIT_OK
+    print("career: feed written to %s, %d records, %d lines of changes (%s)"
+          % (res.path, res.records, len(res.changes), shown))
     return EXIT_OK
 
 
@@ -993,6 +1216,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="first date of the ledger entries (ISO, default all)")
     s.add_argument("--out", default=None, metavar="FILE",
                    help="where to write the file (default <shared>/%s/%s)" % (FEED_DIR, FEED_NAME % "DATE"))
+    s.add_argument("--dry-run", dest="dry_run", action="store_true",
+                   help="build and check the feed, write nothing (no file, no state) and print the counts")
     s.set_defaults(func=_cmd_feed)
     try:
         args = ap.parse_args(argv)

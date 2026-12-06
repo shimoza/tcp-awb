@@ -68,38 +68,46 @@ def by_claim(recs: dict, word: str) -> tuple[str, dict]:
     raise AssertionError("no record with the word")
 
 
-def test_the_ledger_gives_records_with_every_field_and_stable_ids(planted):
+def test_the_ledger_gives_records_with_their_fields_and_stable_ids(planted):
+    """Replaces test_the_ledger_gives_records_with_every_field_and_stable_ids (the career project's answer of
+    2026-12-05): the claim of a project is the Status line of its STATE.md, sector and size class are left out when
+    nothing is recorded, an internal record proves its count with a command, an internal record carries no target of
+    an engagement and the build week of the tool is no ledger record of its own. The other asserts are the same."""
     res = run_feed(planted, FIRST)
     assert res.path == planted.shared / "career-feed" / "cv-evidence-2026-12-04.md"
     text = res.path.read_text(encoding="utf-8")
     recs = records(text)
-    assert sorted(recs) == ["ev-001", "ev-002", "ev-003", "ev-004"]
+    assert sorted(recs) == ["ev-001", "ev-002", "ev-003"]
     for rid, fields in recs.items():
-        assert [k for k, _ in fields] == list(career.RECORD_FIELDS)
+        names = [k for k, _ in fields]
+        assert names == [k for k in career.RECORD_FIELDS if k in names]
+        assert set(career.RECORD_FIELDS) - set(names) <= career.OPTIONAL_FIELDS
         d = dict(fields)
         assert d["id"] == rid and d["answers"] == "feed"
         assert d["status"] in career.STATUSES and d["scope"] in career.SCOPES and d["role"] in career.ROLES
-        assert all(v.strip() for v in d.values())
+        assert all(v.strip() for v in d.values()) and "not recorded" not in d.values()
         assert d["changed"] == "new"
         assert d["measured"] == "2026-12-04, changes weekly no"
-        assert d["verify"] == "ask"
+        assert d["verify"] == "ask" if d["scope"] in ("customer", "partner") else d["verify"].startswith("awb ")
         assert "ledger entries" in d["counted-by"]
-    lab_id, lab = by_claim(recs, "landing zone")
+    lab_id, lab = by_claim(recs, "waiting on the customer")
     assert lab["status"] == "PoC" and lab["scope"] == "customer" and lab["role"] == "built"
-    assert lab["sector"] == "logistics, 250 to 999 employees"
-    assert lab["claim"] == "Built a landing zone proof in a project for a customer on a tenant"
+    assert lab["sector"] == "logistics, 250 to 999 employees" and "size" not in lab
     assert lab["target"] == "4" and lab["period"] == "2026-11-03"
-    assert lab["cv-line"] == ("Built a landing zone proof in a project for a customer on a tenant (customer work, "
-                              "PoC, 2026-11).")
-    _, price = by_claim(recs, "backup")
-    assert price["status"] == "proposal" and price["sector"] == "not recorded" and price["target"] == "3"
+    assert lab["cv-line"] == "Built: waiting on the customer (customer work, PoC, 2026-11)."
+    price_id, price = by_claim(recs, "backup")
+    assert price["status"] == "proposal" and "sector" not in price and price["target"] == "3"
     assert "10.20.30.40" not in text and "1200" not in text and "an amount" in price["claim"]
     _, training = by_claim(recs, "workshop")
-    assert training["scope"] == "internal" and training["role"] == "trained" and training["target"] == "1, 2, 4"
-    _, week = by_claim(recs, "Build week")
-    assert week["scope"] == "tool" and week["status"] == "ongoing" and week["target"] == "none"
-    assert "- new: ev-001, ev-002, ev-003, ev-004" in changes(text)
+    assert training["scope"] == "internal" and training["role"] == "trained" and training["target"] == "1, 2"
+    assert "sector" not in training and training["verify"] == ("awb ledger list --from 2026-11-17 --to 2026-11-17 "
+                                                               "on the work side, 1 line of this item")
+    assert "Build week" not in text
+    assert "- new: ev-001, ev-002, ev-003" in changes(text)
     assert "Last feed: none" in text
+    needs = text.split("## Needs the owner", 1)[1].split("\n## ev-", 1)[0]
+    assert "- sector and size class not recorded: %s" % price_id in needs
+    assert "- size class not recorded: %s" % lab_id in needs
 
     again = run_feed(planted, SECOND)
     text2 = again.path.read_text(encoding="utf-8")
@@ -109,9 +117,11 @@ def test_the_ledger_gives_records_with_every_field_and_stable_ids(planted):
     assert "- no change" in changes(text2) and "Last feed: 2026-12-04." in text2
 
 
-def test_a_status_change_is_listed_with_its_id_and_changed_is_filled(planted):
+def test_a_status_change_is_listed_with_its_id_and_its_changed_filled(planted):
+    """Replaces test_a_status_change_is_listed_with_its_id_and_changed_is_filled (the career project's answer of
+    2026-12-05): the record of the project is found by its Status line, the claim now. The asserts are the same."""
     first = records(run_feed(planted, FIRST).path.read_text(encoding="utf-8"))
-    lab_id, lab = by_claim(first, "landing zone")
+    lab_id, lab = by_claim(first, "waiting on the customer")
     assert lab["status"] == "PoC"
     ledger.add("tender", "Answered the tender for the landing zone", project=LAB, customer=fixtures.CUSTOMER_CODE,
                tags=["tender"], day="2026-12-08", p=planted)
@@ -194,27 +204,6 @@ def test_the_command_writes_the_file_and_the_state_beside_the_feed_folder(plante
     assert repo["counted-by"].startswith("commits: git rev-list --count")
     assert (planted.shared / "career-state.json").is_file()
     assert not (planted.shared / "career-feed" / "state.json").exists()
-
-
-def test_the_build_queue_gives_one_record_with_done_and_not_done_apart(home, tmp_path):
-    from awb import build
-
-    qdir, runs = tmp_path / "queue", tmp_path / "runs"
-    qdir.mkdir()
-    blocks = []
-    for tid in ("B-901", "B-902", "B-903"):
-        blocks.append("## %s: a task\nmodel: opus\neffort: medium\ndepends: none\npaths: awb/career.py\n"
-                      "tests_replaced: none\ncheck: none\nbudget: 10\nclock: 90\nprompt: build/queue/%s.md\nend: %s\n"
-                      % (tid, tid, tid))
-        (qdir / ("%s.md" % tid)).write_text("the task\n", encoding="utf-8")
-    (qdir / "QUEUE.md").write_text("\n".join(blocks), encoding="utf-8")
-    for tid in ("B-901", "B-902"):
-        build.write_state(build.new_run(tid, runs).folder, "done")
-    text = career.feed(home, day=FIRST, repo=None, qdir=qdir, runs=runs).path.read_text(encoding="utf-8")
-    d = dict(records(text)["ev-001"])
-    assert d["numbers"] == "tasks done 2; tasks not done 1"
-    assert d["status"] == "ongoing" and d["scope"] == "tool" and "awb build list" in d["counted-by"]
-    assert "B-901" not in text
 
 
 def stats(day: str, counted_by: str, commands: int) -> dict:
