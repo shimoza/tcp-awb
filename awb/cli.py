@@ -12,7 +12,8 @@ awb bucket, awb files, awb clean, awb import, awb words, awb rules, awb wipe-lea
 awb dataset, awb english, awb ask, awb inbox, awb xchg, awb howto, awb start, awb fetch, awb paste, awb material, awb keys,
 awb migrate, awb lab, awb tenant, awb api, awb service, awb board, awb web, awb owner, awb ui, awb build, awb pr,
 awb deploy, awb doc, awb docs, awb pdf, awb docx, awb winlab, awb platform-status, awb codex, awb budget, awb exit, awb queue,
-awb open, awb side, awb lessons, awb dev, awb desk, awb version, awb handover, awb cost, awb mcp, awb solutions, awb ux, awb state, awb host.
+awb open, awb side, awb lessons, awb dev, awb desk, awb version, awb handover, awb cost, awb mcp, awb solutions, awb ux, awb state, awb host,
+awb watch, awb context.
 
 Exit codes: 0 ok, 1 findings or a file withheld, 2 usage or error.
 
@@ -1033,7 +1034,7 @@ DELEGATED = {
     "career": ("career", "the career log: add, update, due"),
     "write": ("writing", "check a text against the house style"),
     "voice": ("writing", "learn from a draft and the version that was sent"),
-    "review": ("review", "review a deliverable: init, claims, l0, pass, status, show, calibrate"),
+    "review": ("review", "review a deliverable: init, claims, l0, packet, pass, seal, status, show, calibrate"),
     "state": ("state", "STATE.md kept short: rotate [--keep N] moves the older dated layers to history/ and writes the Pinned block"),
     "calc": ("calc","compute with exact decimals and record it in the project: every total an offer states"),
     "hook": ("hooks", "entry points for the client hooks of working sessions"),
