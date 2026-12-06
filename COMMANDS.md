@@ -2603,7 +2603,7 @@ steps 1 to 14 of one VM in one lab run on a customer tenant in write mode
 - `--phase2-minutes PHASE2_MINUTES`
 - `--no-boot-trim`: send the helper script alone, without BOOT_TRIM
 - `--egress-owner-word TEXT`: the owner's words that open TCP 80, 443 and UDP 123 to 0.0.0.0/0 for the helper's boot commands in this run only (a package the image lacks); quote him exactly
-- `--egress-minutes EGRESS_MINUTES`: the egress window, 1 to 60 minutes
+- `--egress-minutes EGRESS_MINUTES`: the egress window, 1 to 60 minutes (default 10: with the other defaults it fits the run)
 - `--helper-disk-gb HELPER_DISK_GB`: the data volume of the helper: the backup files and the restored disks must fit (10 to 32768)
 - `--helper-disk-type HELPER_DISK_TYPE`: the type of that volume; GPSSD or SSD move a large backup faster than SAS
 - `--target-disk-type TARGET_DISK_TYPE`: the type of the system and data volumes of the target (they are kept)
