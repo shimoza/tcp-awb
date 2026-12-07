@@ -56,3 +56,26 @@ def test_a_first_name_in_prose_and_a_name_in_a_host_still_go():
     assert last.lower() in joined.lower().replace(last, "", 1)   # the host name piece
     assert wiped.count(last) == 1   # the one lone line of a learned name glued to a digit
     assert fx.LABEL_PREFIX not in wiped
+
+
+def test_a_first_name_at_a_line_start_after_a_sentence_line_goes():
+    # follow-up of ask 2026-12-07-tcp-7zmx-1: the end of the line before ("fertig." and its line break) read as a
+    # name glued to an identifier (Jonas.Vrelkam), so a first name opening the next line stayed
+    first = fx.MEETING_FIRSTS[5]
+    text = "Wir sind fertig.\n%s hat die Firewall gebaut.\n" % first
+    (wiped,) = _wiped(text)
+    assert wiped == [first]
+    (wiped,) = _wiped("Okay, done.\n%s, can you share the screen?\n" % first)
+    assert wiped == [first]
+
+
+def test_a_first_name_glued_by_a_dot_stays_a_piece_of_an_identifier():
+    (wiped,) = _wiped("Der Login ist admin.%s fuer die Konsole.\n" % fx.MEETING_FIRSTS[5])
+    assert fx.MEETING_FIRSTS[5] not in wiped
+
+
+def test_a_first_name_after_a_greeting_comma_on_its_own_line_goes():
+    first, second = fx.MEETING_FIRSTS[5], fx.MEETING_FIRSTS[6]
+    text = "Speaker 1\nGood morning, %s.\nSpeaker 2\nMorning, %s. Shall we start?\n" % (first, second)
+    (wiped,) = _wiped(text)
+    assert wiped == [first, second]

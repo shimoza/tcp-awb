@@ -39493,8 +39493,29 @@
    "name": "a first name in prose, a name in a host name and one lone name01 are still wiped",
    "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_first_name_in_prose_and_a_name_in_a_host_still_go",
    "status": "passing"
+  },
+  {
+   "id": "SL1207-5",
+   "phase": "ask",
+   "name": "a first name opening a line after a line ending with a dot is wiped",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_first_name_at_a_line_start_after_a_sentence_line_goes",
+   "status": "passing"
+  },
+  {
+   "id": "SL1207-6",
+   "phase": "ask",
+   "name": "a first name glued by a dot to an identifier stays",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_first_name_glued_by_a_dot_stays_a_piece_of_an_identifier",
+   "status": "passing"
+  },
+  {
+   "id": "SL1207-7",
+   "phase": "ask",
+   "name": "a first name after a greeting comma on a short transcript line is wiped",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_first_name_after_a_greeting_comma_on_its_own_line_goes",
+   "status": "passing"
   }
  ],
- "total_tests": 5642,
+ "total_tests": 5645,
  "checked": "2026-11-22"
 }

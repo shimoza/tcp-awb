@@ -1535,7 +1535,9 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
         if text[m.end():m.end() + 1] == "." and (len(w) <= 3 or w.casefold() in _MONTHS_DAYS
                                                  or text[m.end() + 1:m.end() + 2].strip()):
             continue   # Jan. 2026, Jonas.Vrelkam: a dot that ends no sentence; "Das macht Henrik." ends one
-        glued = re.search(r"([^\W_]+)([-_/.])$", text[max(0, m.start() - 40):m.start()])
+        glued = re.search(r"([^\W_]+)([-_/.])\Z", text[max(0, m.start() - 40):m.start()])
+        # \Z, not $: $ also matches before a line break, and "fertig.\n" before a name that opens the next line is
+        # no identifier (follow-up of ask 2026-12-07-tcp-7zmx-1)
         if glued and _sent_to_after_slash(text, m, glued, w):
             glued = None   # support/NAME: a name sent to (C-40)
         if glued and glued.group(1).casefold() not in _FIRST_NAMES or text[m.end():m.end() + 1] == "_":
