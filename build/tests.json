@@ -39516,6 +39516,20 @@
    "status": "passing"
   },
   {
+   "id": "SL1207-8",
+   "phase": "ask",
+   "name": "a numbered label after thanks or above a role line is never wiped",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_numbered_label_after_thanks_or_above_a_role_line_stays",
+   "status": "passing"
+  },
+  {
+   "id": "SL1207-9",
+   "phase": "ask",
+   "name": "a signer after thanks is still wiped beside numbered labels",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_signer_after_thanks_still_goes_beside_numbered_labels",
+   "status": "passing"
+  },
+  {
    "id": "PY314-1",
    "phase": "python-3.14",
    "name": "jsonlimit: 5000 levels pass, one more is a RecursionError on 3.12 and 3.14 (str, bytes, utf-16, load)",
@@ -39572,6 +39586,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5653,
+ "total_tests": 5655,
  "checked": "2026-11-22"
 }

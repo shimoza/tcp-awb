@@ -20,7 +20,7 @@ from awb.intake.wipe.lexicon import (_CODE_KIND_WORDS, _EXTRA_KNOWN, _FIRST_NAME
 from awb.intake.wipe.lexicon import _dictionary_word, _known_word
 from awb.intake.wipe.lexicon import _TECH_FORMS, _TECH_MULTI, _code_spans, _plain_value, _tech_spans, _technical_value
 from awb.intake.wipe.lexicon import _noun_value
-from awb.intake.wipe.proposed import (PROPOSED_RULES, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
+from awb.intake.wipe.proposed import (PROPOSED_RULES, numbered_label_spans, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
                                       _token_spans, _trim_run, _value_words)
 from awb.intake.wipe.learned import _Learned, _TITLES_EXTRA, _domain_label, _host_labels
 from awb.matcher import Span
@@ -290,9 +290,12 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                     continue
                 found.append((prio, x, y, cls))
     kept: list[tuple[int, int, str, int]] = []
+    labels = numbered_label_spans(text)
     for prio, a, b, cls in sorted(found):
         if not _plausible(text, a, b, cls, PROPOSED_RULES[prio].__name__):
             continue
+        if any(a < lb and b > la for la, lb in labels):
+            continue   # no rule wipes a numbered speaker label, a sign-off or a lone line above it included (F-IXBX)
         if a < b and all(b <= ka or a >= kb for ka, kb, _, _ in kept):
             kept.append((a, b, cls, prio))
     keep_keys = {keep_key(k) for k in state.keep}

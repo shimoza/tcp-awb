@@ -79,3 +79,19 @@ def test_a_first_name_after_a_greeting_comma_on_its_own_line_goes():
     text = "Speaker 1\nGood morning, %s.\nSpeaker 2\nMorning, %s. Shall we start?\n" % (first, second)
     (wiped,) = _wiped(text)
     assert wiped == [first, second]
+
+
+def test_a_numbered_label_after_thanks_or_above_a_role_line_stays():
+    # redo of F-IXBX, ask 2026-12-07-tcp-7zmx-1: "Thank you." and a blank line read as a sign-off, so the label below
+    # it was wiped as the signer; a label above a role line read as a lone name. No rule wipes such a label now.
+    text = "".join("%s%d\n%s\nThank you.\n\n" % (fx.LABEL_PREFIX, i % 4 + 1, BODY[i % 3]) for i in range(8))
+    text += "%s3\nSecurity Architect at the partner\n" % fx.LABEL_PREFIX
+    (wiped,) = _wiped(text)
+    assert wiped == []
+
+
+def test_a_signer_after_thanks_still_goes_beside_numbered_labels():
+    first = fx.MEETING_FIRSTS[5]
+    text = _transcript(fx.LABEL_PREFIX) + "Thank you.\n\n%s\n" % first
+    (wiped,) = _wiped(text)
+    assert wiped == [first]
