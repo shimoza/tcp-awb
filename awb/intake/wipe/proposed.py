@@ -5,6 +5,7 @@ awb/intake/wipe/__init__.py.
 """
 from __future__ import annotations
 
+import functools
 import re
 from collections import Counter
 
@@ -1499,6 +1500,25 @@ def _heading_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
+_NUMBERED_LABEL_RE = re.compile(r"(?m)^[ \t]*(?P<v>[^\W\d_]{2,})(?P<n>\d{1,3})[ \t]*:?[ \t]*"
+                                r"(?:\d{1,2}:\d{2}(?::\d{2})?[ \t]*)?\r?$")
+
+
+@functools.lru_cache(maxsize=16)
+def numbered_label_spans(text: str) -> frozenset[tuple[int, int]]:
+    """The letters of every numbered label on a line of its own (Lea1, User2, Trainee3; a colon or a time after it
+    may follow) whose letters stand on such lines with two different numbers or more: a speaker or an account label of
+    a transcript or a log, no name (ask 2026-12-07-tcp-7zmx-1, four trainees became [person 1]1 .. [person 1]4). A
+    name glued to a digit anywhere else (srv-name-01, a lone name01) is not such a label."""
+    seen: dict[str, set[str]] = {}
+    spans: dict[str, list[tuple[int, int]]] = {}
+    for m in _NUMBERED_LABEL_RE.finditer(text):
+        low = m.group("v").casefold()
+        seen.setdefault(low, set()).add(m.group("n").lstrip("0") or "0")
+        spans.setdefault(low, []).append((m.start("v"), m.end("v")))
+    return frozenset(s for low, nums in seen.items() if len(nums) >= 2 for s in spans[low])
+
+
 def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """A first name of the list standing alone in prose (Markus hat die Firewall gebaut), capitalised, not a word
     of the public corpus and not written in lower case elsewhere in the text."""
@@ -1508,12 +1528,16 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
         w = m.group("v")
         if not w[:1].isupper() or w.isupper() or w.casefold() not in _FIRST_NAMES or blocked.hit(m.start(), m.end()):
             continue
+        if text[m.end():m.end() + 1].isdigit() and (m.start("v"), m.end("v")) in numbered_label_spans(text):
+            continue   # Lea1 .. Lea4 on lines of their own: speaker labels (ask 2026-12-07-tcp-7zmx-1)
         if w.casefold() in _UNIT_WORDS or w.casefold() in _ABBREVIATIONS:
             continue   # Max. Bandbreite is an abbreviation
         if text[m.end():m.end() + 1] == "." and (len(w) <= 3 or w.casefold() in _MONTHS_DAYS
                                                  or text[m.end() + 1:m.end() + 2].strip()):
             continue   # Jan. 2026, Jonas.Vrelkam: a dot that ends no sentence; "Das macht Henrik." ends one
-        glued = re.search(r"([^\W_]+)([-_/.])$", text[max(0, m.start() - 40):m.start()])
+        glued = re.search(r"([^\W_]+)([-_/.])\Z", text[max(0, m.start() - 40):m.start()])
+        # \Z, not $: $ also matches before a line break, and "fertig.\n" before a name that opens the next line is
+        # no identifier (follow-up of ask 2026-12-07-tcp-7zmx-1)
         if glued and _sent_to_after_slash(text, m, glued, w):
             glued = None   # support/NAME: a name sent to (C-40)
         if glued and glued.group(1).casefold() not in _FIRST_NAMES or text[m.end():m.end() + 1] == "_":
@@ -2080,6 +2104,8 @@ def _first_name_in_sentence_candidates(text: str, blocked) -> list[tuple[int, in
         low = w.casefold()
         if w.isupper() or blocked.hit(a, b):
             continue
+        if text[b:b + 1].isdigit() and (a, b) in numbered_label_spans(text):
+            continue   # a numbered speaker label (ask 2026-12-07-tcp-7zmx-1)
         genitive = False
         if low not in _FIRST_NAMES:
             if not (low.endswith("s") and _lower_first(low[:-1]) and not _lower_word(low) and not _known_word(w)

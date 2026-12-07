@@ -12,7 +12,7 @@ from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC
                                      _GERMAN_FUNCTION, _LEGAL_WORDS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _TITLE_WORDS,
                                      _dictionary_word, _known_word, _letters, _person_known)
 from awb.intake.wipe.basic import _ABBREVIATIONS
-from awb.intake.wipe.proposed import _SYSTEM_USERS, _name_shaped
+from awb.intake.wipe.proposed import _SYSTEM_USERS, _name_shaped, numbered_label_spans
 from awb.matcher import GLUE_AFFIXES, Matcher, Span
 
 
@@ -302,6 +302,8 @@ class _Learned:
                             and not _glued_in_a_word(text, a, base, True)):
                         continue
                     b = base
+                if text[b:b + 1].isdigit() and (a, b) in numbered_label_spans(text):
+                    continue   # Name1 .. Name4 on lines of their own: speaker labels (ask 2026-12-07-tcp-7zmx-1)
                 if not taken(a, b):
                     (guarded if self.guarded.get(word) else out).append(
                         Span(a, b, key[0], "L:%s:%s" % (key[0], key[1])))
@@ -329,6 +331,8 @@ class _Learned:
         for short, key in self.short.items():
             # as written and as a word of its own: a hyphen or a digit may follow (NAME-APP01), a letter never
             for m in re.finditer(r"(?<![^\W_])%s(?![^\W\d_])" % re.escape(short), text):
+                if text[m.end():m.end() + 1].isdigit() and (m.start(), m.end()) in numbered_label_spans(text):
+                    continue   # ABC1 .. ABC4 on lines of their own: labels, not the company (ask 2026-12-07-tcp-7zmx-1)
                 if not taken(m.start(), m.end()):
                     out.append(Span(m.start(), m.end(), key[0], "L:%s:%s" % key))
         if guarded:
