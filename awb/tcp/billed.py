@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 from awb import config, projects, vault
 from awb.tcp import tenants
+from awb import pathcheck
 
 BASE = "https://api-enterprise-dashboard.otc-service.com"
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -538,7 +539,7 @@ def main(argv=None):
         bounds = window(period, args.start, args.end) if hourly else None
         root = tenants.root(p)
         cached = sorted(f.name for f in root.iterdir() if tenants._ALIAS_RE.fullmatch(f.name) and f.is_dir()) \
-            if root.is_dir() else []
+            if pathcheck.is_dir(root) else []
         # tcp-NNNNN and test-NNNNN are one tenant (B-097): the name its cache folder has (ask tcp-s2z5-4)
         aliases = [tenants.resolve(args.tenant, cached)] if args.tenant else cached
         reports = []

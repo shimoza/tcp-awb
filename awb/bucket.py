@@ -59,6 +59,7 @@ from awb import codes
 from awb import config, obs
 from awb.bucket_layout import (IN, KEEP, KEEP_TEXT, MONTH, OUT, OWNER_BUCKET, REGION, TEXT_SUFFIXES, folder_of, is_keep,
                                is_result)
+from awb import jsonlimit
 
 PULLED = "bucket-pulled.tsv"
 ORIGINALS = ("pull", "move")
@@ -248,7 +249,7 @@ class KeyServiceClient:
                         return out
                     def constant(value):
                         raise ValueError()
-                    answer = json.loads(head, object_pairs_hook=pairs, parse_constant=constant)
+                    answer = jsonlimit.loads(head, object_pairs_hook=pairs, parse_constant=constant)
                 except (ValueError, UnicodeError, RecursionError):
                     raise BucketError("the key service gave no readable answer") from None
                 if not isinstance(answer, dict) or type(answer.get("ok")) is not bool:

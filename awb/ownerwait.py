@@ -49,6 +49,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from awb import config
+from awb import jsonlimit
 
 WHERE_SESSION = "project session"
 WHERE_TERMINAL = "his terminal"
@@ -211,7 +212,7 @@ def unclear_notices(p: config.Paths, root: Path) -> list[str]:
             found[hashlib.sha256(" ".join(item.split()).encode("utf-8")).hexdigest()[:16]] = item
     mark = p.shared / "sessions" / ("unclear-%s.json" % root.name)
     try:
-        told = set(json.loads(mark.read_text(encoding="utf-8")).get("told", [])) if not mark.is_symlink() else set()
+        told = set(jsonlimit.loads(mark.read_text(encoding="utf-8")).get("told", [])) if not mark.is_symlink() else set()
     except (OSError, ValueError, AttributeError, TypeError):
         told = set()
     new = [h for h in found if h not in told]
@@ -596,7 +597,7 @@ def write_dataset_state(state: dict, path: Path | None = None) -> Path | None:
 
 def _dataset_state(path: Path | None) -> dict:
     try:
-        state = json.loads(_read_text(path or dataset_state_path(), 4096))
+        state = jsonlimit.loads(_read_text(path or dataset_state_path(), 4096))
     except (OSError, ValueError, RecursionError):
         return {}
     return state if isinstance(state, dict) else {}
@@ -838,7 +839,7 @@ def window_in_use(name: str, project: str, now: datetime.datetime | None = None,
         for entry in os.scandir(folder):
             if not entry.name.endswith(".json") or not entry.is_file(follow_symlinks=False):
                 continue
-            record = json.loads(_read_text(Path(entry.path), 65536))
+            record = jsonlimit.loads(_read_text(Path(entry.path), 65536))
             if not isinstance(record, dict) or record.get("machine") != name:
                 continue
             changed = datetime.datetime.fromtimestamp(entry.stat(follow_symlinks=False).st_mtime, datetime.timezone.utc)
@@ -979,7 +980,7 @@ def billed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[
         return []
     for f in folders:
         try:
-            state = json.loads(_read_text(f / "pull-state.json", 4096))
+            state = jsonlimit.loads(_read_text(f / "pull-state.json", 4096))
             if not isinstance(state, dict) or state.get("state") != "failed":
                 continue
             since = datetime.datetime.strptime(state["since"], "%Y-%m-%dT%H:%M:%SZ").replace(

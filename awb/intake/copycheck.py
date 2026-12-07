@@ -23,6 +23,7 @@ import json
 import re
 
 from awb import codes
+from awb import jsonlimit
 
 PREFIX = "copy check: "
 MAX_PARSE = 4_000_000
@@ -49,7 +50,7 @@ def _python_error(text: str) -> int | None:
 
 def _json_error(text: str) -> int | None:
     try:
-        json.loads(text)
+        jsonlimit.loads(text)
     except json.JSONDecodeError as err:
         return err.lineno
     except (ValueError, RecursionError, MemoryError):

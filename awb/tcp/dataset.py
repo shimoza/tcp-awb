@@ -126,6 +126,7 @@ from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, obs, o
 from awb.kbreview import (changes, datasets_dir, latest, read_facts, record_release, released, released_path,  # noqa: F401
                           require_review, review, review_path)
 from awb.tcp import factsflavors, factsmapping, price, recheck
+from awb import jsonlimit
 
 NAME = "TCP Facts"
 SLUG = kbreview.SLUG
@@ -1146,7 +1147,7 @@ def changes_text(day: str, since: str, previous: list[dict], history: str, recor
     old_head, old_rows = {}, []
     for line in history.splitlines():
         if line.strip():
-            row = json.loads(line)
+            row = jsonlimit.loads(line)
             if isinstance(row, dict) and row.get("change") in ("added", "amended", "retired") and row.get("id"):
                 old_rows.append(row)
             elif isinstance(row, dict) and "dataset" in row:
@@ -1196,7 +1197,7 @@ def _released_inputs(fd: int) -> tuple[str, list[dict], str]:
     history = _read_beside(fd, RELEASED_CHANGES)
     if not text.strip():
         return "", [], history
-    head = json.loads(text.splitlines()[0])
+    head = jsonlimit.loads(text.splitlines()[0])
     since = str(head.get("date") or "") if isinstance(head, dict) else ""
     if not kb._valid_date(since):
         raise DatasetError("the record of the last release is malformed")
@@ -1520,7 +1521,7 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
     for region in REGIONS:
         raw = _snapshot(p, region)
         if raw is not None:
-            data = json.loads(raw)
+            data = jsonlimit.loads(raw)
             if not isinstance(data, dict) or not isinstance(data.get("records"), list) or not data["records"]:
                 raise DatasetError("a price snapshot is malformed")
             if any(not isinstance(r, dict) or any(not isinstance(v, (str, int, float, type(None)))
@@ -1703,7 +1704,7 @@ def _tables(root: Path, p: config.Paths, day: str, records: list[dict], snapshot
 
 
 def _changes_said(path: Path, day: str) -> str:
-    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()[1:]]
+    rows = [jsonlimit.loads(x) for x in path.read_text(encoding="utf-8").splitlines()[1:]]
     return ", ".join("%d %s" % (sum(1 for r in rows if r["release"] == day and r["change"] == k), k)
                      for k in ("added", "amended", "retired"))
 
@@ -2285,7 +2286,7 @@ def github_put(p: config.Paths, folder: Path, *, replace: bool = False, clone: P
         _run(["gh", "release", "delete", day, "--repo", GITHUB_REPO, "--yes"], cwd=clone, check=False)
         _run(_git(clone, "push", "-q", "origin", ":refs/tags/" + day), cwd=clone, check=False)   # a tag moves by delete and push, never --force
     _run(_git(clone, "push", "-q", "origin", "refs/tags/" + day), cwd=clone)
-    manifest = json.loads((folder / "MANIFEST.json").read_text(encoding="utf-8"))
+    manifest = jsonlimit.loads((folder / "MANIFEST.json").read_text(encoding="utf-8"))
     if _sha(folder / "HOW-TO.pdf") != manifest["files"]["HOW-TO.pdf"]["sha256"]:
         raise DatasetError("HOW-TO.pdf differs from its sum in MANIFEST.json; run awb dataset build --force")
     mpath = folder.parent / (folder.name + ".mcpb")

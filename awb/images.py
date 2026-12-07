@@ -31,6 +31,7 @@ import zipfile
 from pathlib import Path
 
 from awb import codes, config, safefile
+from awb import pathcheck
 
 QUARANTINE = "quarantine"
 MANIFEST = "manifest.json"
@@ -192,7 +193,7 @@ def held(p: config.Paths, customer: str | None = None) -> list[dict]:
     out: list[dict] = []
     try:
         customers = [customer] if customer else sorted(d.name for d in base.iterdir() if d.is_dir()) \
-            if base.is_dir() else []
+            if pathcheck.is_dir(base) else []
     except OSError:
         raise ImageError("the quarantine cannot be read") from None
     for cust in customers:

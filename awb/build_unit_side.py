@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from awb import build, config
+from awb import jsonlimit
 
 
 # --------------------------------------------------------------------------- the fixed values
@@ -188,7 +189,7 @@ def _login_expiry(data: bytes | None) -> float | None:
     if data is None:
         return None
     try:
-        obj = json.loads(data.decode("utf-8"))
+        obj = jsonlimit.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
     oauth = obj.get("claudeAiOauth") if isinstance(obj, dict) else None
@@ -205,7 +206,7 @@ def _login_account(data: bytes | None) -> str | None:
     """LOGIN_ACCOUNT of a login file in the login's shape, a string with something in it; None otherwise."""
     if _login_expiry(data) is None:
         return None
-    account = json.loads(data.decode("utf-8"))["claudeAiOauth"].get(LOGIN_ACCOUNT)
+    account = jsonlimit.loads(data.decode("utf-8"))["claudeAiOauth"].get(LOGIN_ACCOUNT)
     return account if isinstance(account, str) and account.strip() else None
 
 
@@ -224,8 +225,8 @@ def _login_back(r: Path, home: Path) -> bool:
     account = _login_account(new)
     if account is None or account != _login_account(old):
         return False
-    oauth_old = json.loads(old.decode("utf-8"))["claudeAiOauth"]
-    oauth_new = json.loads(new.decode("utf-8"))["claudeAiOauth"]
+    oauth_old = jsonlimit.loads(old.decode("utf-8"))["claudeAiOauth"]
+    oauth_new = jsonlimit.loads(new.decode("utf-8"))["claudeAiOauth"]
     if any(k in oauth_old and oauth_old[k] != oauth_new.get(k) for k in LOGIN_IDENTITY):
         return False
     if exp_new > exp_old + LOGIN_EXPIRY_STEP_MS:
@@ -235,7 +236,7 @@ def _login_back(r: Path, home: Path) -> bool:
     # K8: only the token fields travel, into the object that is there; a key the task added stays behind
     for k in LOGIN_TOKEN_FIELDS:
         oauth_old[k] = oauth_new[k]
-    merged = json.loads(old.decode("utf-8"))
+    merged = jsonlimit.loads(old.decode("utf-8"))
     merged["claudeAiOauth"] = oauth_old
     new = json.dumps(merged).encode("utf-8")
     d = persistent / os.path.dirname(LOGIN_IN_HOME)

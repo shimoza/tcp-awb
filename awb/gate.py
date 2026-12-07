@@ -104,6 +104,7 @@ from typing import Callable, Iterable, Iterator
 from awb import check, codes, normalize, register, safefile
 from awb.extract import text as extract_text
 from awb.matcher import Matcher, Span
+from awb import pathcheck
 
 CLASSES = ("name", "secret", "private-key", "token", "homepath", "blocklist", "identifier", "opaque", "attribution", "owner-date",
            "too-large", "local-licence")
@@ -2072,7 +2073,7 @@ def in_project(where: Path) -> bool:
         return False
     for c in (d, *d.parents):
         try:
-            if codes.is_project_code(c.name) and (c / "SCOPE.md").is_file():
+            if codes.is_project_code(c.name) and pathcheck.is_file(c / "SCOPE.md"):
                 return True
         except OSError:
             return False

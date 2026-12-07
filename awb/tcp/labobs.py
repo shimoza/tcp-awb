@@ -103,6 +103,7 @@ from urllib.parse import urljoin
 from xml.sax.saxutils import escape
 
 from awb import labruns, tenantname
+from awb import jsonlimit
 
 SETTING = "lab_obs_max_gb"
 DEFAULT_MAX_GB = 200
@@ -302,7 +303,7 @@ def _read_single_link(folder: int, name: str, limit: int, what: str) -> bytes:
 
 def _read_record(folder: int, name: str) -> dict | None:
     raw = _read_single_link(folder, name, MAX_RECORD, "job record")
-    job = json.loads(raw)
+    job = jsonlimit.loads(raw)
     if not isinstance(job, dict) or job.get("id") != name[:-5]:
         return None
     if job.get("action") not in ("put", "get", "fetch") or job.get("state") not in ACTIVE + ENDED:

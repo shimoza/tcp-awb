@@ -33,6 +33,7 @@ import time
 from pathlib import Path
 
 from awb.tcp import board
+from awb import jsonlimit
 
 HOST = "status.otc-service.com"
 EVENTS_PATH = "/v2/events"
@@ -96,7 +97,7 @@ def fetch_json(path: str, getter):
     if status != 200:
         raise PullError("http")
     try:
-        return json.loads(body.decode("utf-8"))
+        return jsonlimit.loads(body.decode("utf-8"))
     except (ValueError, UnicodeDecodeError, RecursionError):
         raise PullError("json") from None
 

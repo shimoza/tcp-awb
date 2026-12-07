@@ -62,6 +62,7 @@ from pathlib import Path
 
 from awb import bucket_layout, codes, config, ledger, ownerwait, projects, status
 from awb.projectfacts import git_dates, mtime_date
+from awb import pathcheck
 
 HEADERS = ("project code", "customer code", "task description", "next step", "whose move", "date of last change")
 """The six column names, in this order and this spelling: the workbook's query reads them."""
@@ -140,7 +141,7 @@ def whose_move(state: str, open_text: str) -> str:
 def _usable(folder: Path) -> bool:
     """True for a real folder (no link), False for none; raises PermissionError for one this user cannot read."""
     try:
-        if not folder.is_dir() or folder.is_symlink():
+        if not pathcheck.is_dir(folder) or folder.is_symlink():
             return False
     except OSError:
         raise PermissionError(folder) from None

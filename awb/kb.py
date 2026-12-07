@@ -140,6 +140,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 from awb import check, codes, config, gate, normalize, offered, patterns, register, safefile
+from awb import jsonlimit
 
 SCOPES = ("tcp", "hcs")
 SCOPE_FILE = "SCOPE"
@@ -2081,7 +2082,7 @@ def load_bench(path: Path) -> list[dict]:
     """A question file: a JSON list of {"question", "accept": [ids]}, or an object that holds it under
     "questions". Raises KBError when it is neither."""
     try:
-        data = json.loads(_read_text(Path(path)))
+        data = jsonlimit.loads(_read_text(Path(path)))
     except (OSError, ValueError, RecursionError) as err:
         raise KBError("the question file cannot be read (%s)" % type(err).__name__) from None
     questions = data.get("questions") if isinstance(data, dict) else data

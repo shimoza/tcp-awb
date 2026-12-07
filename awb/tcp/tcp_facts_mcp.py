@@ -126,6 +126,25 @@ ENV_LIVE, ENV_CHECK_UPDATE = "TCP_FACTS_LIVE", "TCP_FACTS_CHECK_UPDATE"
 _DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 MAX_PRICE_ANSWER = 32 * 1024 * 1024    # --live reads no more of the price API than this
 MAX_LINE = 8 * 1024 * 1024             # a longer line from the client is a parse error
+MAX_NESTING = 5000                     # a message nested deeper is a parse error, on every Python version
+_JSON_STRING = re.compile(r'"(?:[^"\\]+|\\.)*"', re.S)
+_NOT_BRACKET = re.compile(r"[^\[\]{}]+")
+_BRACKET_STEP = {"[": 1, "{": 1, "]": -1, "}": -1}
+
+
+def _too_deep(text: str) -> bool:
+    """True when a message nests arrays and objects deeper than MAX_NESTING (strings left out). Up to Python 3.13 the
+    json decoder refused such a message with RecursionError itself; from 3.14 on it parses about 100000 levels and
+    the code that walks the message would fail outside the parse error instead."""
+    if text.count("[") + text.count("{") <= MAX_NESTING:
+        return False
+    steps = map(_BRACKET_STEP.__getitem__, _NOT_BRACKET.sub("", _JSON_STRING.sub("", text)))
+    depth = 0
+    for step in steps:
+        depth += step
+        if depth > MAX_NESTING:
+            return True
+    return False
 ALIASES_FILE = "aliases.json"          # other names (AWS, Azure, German) of TCP services, written by the build
 CHANGES_FILE = "CHANGES.jsonl"         # the facts added, amended and retired, release by release
 STATS_FILE = "STATS.json"
@@ -1855,7 +1874,10 @@ def serve(ds: Dataset, stdin=None, stdout=None) -> None:
             out = _error(None, PARSE_ERROR, "a line longer than %d bytes" % MAX_LINE)
         else:
             try:
-                msg = json.loads(line.decode("utf-8"))
+                text = line.decode("utf-8")
+                if _too_deep(text):
+                    raise RecursionError("nested deeper than %d levels" % MAX_NESTING)
+                msg = json.loads(text)
             except (ValueError, UnicodeDecodeError, RecursionError):    # nested deeper than the parser goes: not JSON
                 out = _error(None, PARSE_ERROR, "not JSON")
             else:

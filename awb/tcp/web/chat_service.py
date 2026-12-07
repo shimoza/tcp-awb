@@ -19,6 +19,7 @@ from urllib.parse import urlsplit, parse_qs
 from http.server import ThreadingHTTPServer
 from awb import check, codes, config, register, vault, normalize, kb
 from awb.tcp import ask, services
+from awb import pathcheck
 
 CODE = re.compile(codes.TCP_PROJECT_WIDE)
 REQUEST_ID = re.compile(r'[a-f0-9]{32}')
@@ -229,7 +230,7 @@ def budget():
     """The questions and tokens left today. The web service fails closed: an unreadable or malformed usage record
     refuses every new question (ask.budget_left alone reads it as empty)."""
     try:
-        usage = json.loads(ask.USAGE_FILE.read_text()) if ask.USAGE_FILE.exists() else {}
+        usage = json.loads(ask.USAGE_FILE.read_text()) if pathcheck.exists(ask.USAGE_FILE) else {}
         if not isinstance(usage, dict):
             raise ValueError()
         for entry in usage.values():

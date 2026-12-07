@@ -79,6 +79,7 @@ from pathlib import Path
 
 from awb import codes, config, events, safefile
 from awb import when as _when
+from awb import jsonlimit
 
 FILE_NAME = "winlab.json"
 PORT_MIN, PORT_MAX = 1024, 65535
@@ -223,7 +224,7 @@ def _json(data):
                 raise ValueError("duplicate key")
             result[key] = value
         return result
-    return json.loads(data, object_pairs_hook=pairs)
+    return jsonlimit.loads(data, object_pairs_hook=pairs)
 
 
 def _atomic_json(path: Path, data: dict) -> None:
@@ -727,7 +728,7 @@ def sent(path: Path | None = None, sock: str | None = None) -> dict | None:
             if not chunk:
                 break
             buf += chunk
-        answer = json.loads(bytes(buf).split(b"\n", 1)[0])
+        answer = jsonlimit.loads(bytes(buf).split(b"\n", 1)[0])
     except (OSError, ValueError, RecursionError):
         return None
     finally:
@@ -792,7 +793,7 @@ def _owner_broker(request: dict, timeout: float, sock: str | None = None) -> dic
             if not chunk:
                 break
             buf += chunk
-        answer = json.loads(bytes(buf).split(b"\n", 1)[0])
+        answer = jsonlimit.loads(bytes(buf).split(b"\n", 1)[0])
         return answer if isinstance(answer, dict) else None
     except (OSError, ValueError, RecursionError):
         return None

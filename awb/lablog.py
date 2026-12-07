@@ -28,6 +28,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
+from awb import jsonlimit
 
 LIMIT = 2 * 1024 * 1024
 """The size in bytes over which a lab log leaves git."""
@@ -498,7 +499,7 @@ def _block(lines: list[str], start: str) -> list[str]:
 
 def _json_of(lines: list[str]):
     try:
-        return json.loads("\n".join(lines))
+        return jsonlimit.loads("\n".join(lines))
     except (ValueError, RecursionError):
         return None
 

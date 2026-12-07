@@ -76,6 +76,7 @@ from pathlib import Path
 from typing import Callable
 
 from awb import config, egressgrant, safefile
+from awb import jsonlimit
 
 TABLE = "awb_egress"
 MODES = ("count", "enforce")
@@ -546,7 +547,7 @@ def table_state(host: Host) -> dict | None:
     if r.returncode != 0:
         return None
     try:
-        data = json.loads(r.stdout)
+        data = jsonlimit.loads(r.stdout)
     except (ValueError, RecursionError):
         return None
     if not isinstance(data, dict) or not isinstance(data.get("nftables"), list):
@@ -569,7 +570,7 @@ def ask_state(host: Host) -> dict | None:
     if r.returncode != 0:
         return None
     try:
-        data = json.loads(r.stdout)
+        data = jsonlimit.loads(r.stdout)
     except (ValueError, RecursionError):
         return None
     if not isinstance(data, dict) or not isinstance(data.get("nftables"), list):
@@ -651,7 +652,7 @@ def _read_json(path: Path, *, strict: bool = False) -> dict:
     if text is None:
         return {}
     try:
-        data = json.loads(text)
+        data = jsonlimit.loads(text)
     except (ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}

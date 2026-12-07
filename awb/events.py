@@ -56,6 +56,7 @@ from pathlib import Path
 
 from awb import codes
 from awb import when as _when
+from awb import jsonlimit
 
 FILE = "events.jsonl"
 KINDS = ("task", "check", "deploy", "lab", "ask", "labrun", "job", "vault", "keys", "login", "budget",
@@ -257,7 +258,7 @@ def read(board: Path | None = None) -> list[dict]:
         if not line.strip():
             continue
         try:
-            e = json.loads(line.decode("ascii"))
+            e = jsonlimit.loads(line.decode("ascii"))
         except (UnicodeDecodeError, ValueError, RecursionError):
             continue
         if _line_ok(e):
@@ -644,7 +645,7 @@ def read_state(path: Path) -> dict | None:
         st = os.fstat(fd)
         data = None
         if stat.S_ISREG(st.st_mode) and st.st_size <= READ_MAX:
-            data = json.loads(os.read(fd, READ_MAX + 1).decode("utf-8"))
+            data = jsonlimit.loads(os.read(fd, READ_MAX + 1).decode("utf-8"))
     except (OSError, UnicodeError, ValueError, RecursionError):
         data = None
     finally:

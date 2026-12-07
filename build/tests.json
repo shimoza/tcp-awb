@@ -39465,8 +39465,43 @@
    "name": "a publish the topic took is sent",
    "run": ".venv/bin/pytest tests/test_notify_answer.py::test_a_publish_the_topic_took_is_sent",
    "status": "passing"
+  },
+  {
+   "id": "PY314-1",
+   "phase": "python-3.14",
+   "name": "jsonlimit: 5000 levels pass, one more is a RecursionError on 3.12 and 3.14 (str, bytes, utf-16, load)",
+   "run": ".venv/bin/pytest tests/test_jsonlimit.py::test_the_limit_passes_and_one_level_more_is_a_recursion_error",
+   "status": "passing"
+  },
+  {
+   "id": "PY314-2",
+   "phase": "python-3.14",
+   "name": "jsonlimit: brackets in strings and wide documents are no depth",
+   "run": ".venv/bin/pytest tests/test_jsonlimit.py::test_brackets_inside_strings_and_wide_documents_are_not_depth",
+   "status": "passing"
+  },
+  {
+   "id": "PY314-3",
+   "phase": "python-3.14",
+   "name": "jsonlimit: the keyword arguments and the errors of json stay",
+   "run": ".venv/bin/pytest tests/test_jsonlimit.py::test_the_arguments_and_the_errors_of_json_stay",
+   "status": "passing"
+  },
+  {
+   "id": "PY314-4",
+   "phase": "python-3.14",
+   "name": "pathcheck: there and not there answer as pathlib (missing, below a file, a link loop, a NUL byte)",
+   "run": ".venv/bin/pytest tests/test_pathcheck.py::test_there_and_not_there_answer_as_pathlib",
+   "status": "passing"
+  },
+  {
+   "id": "PY314-5",
+   "phase": "python-3.14",
+   "name": "pathcheck: a folder that cannot be searched raises on 3.12 and 3.14 and ends the scope walk",
+   "run": ".venv/bin/pytest tests/test_pathcheck.py::test_a_folder_that_cannot_be_searched_raises_and_ends_the_scope_walk",
+   "status": "passing"
   }
  ],
- "total_tests": 5638,
+ "total_tests": 5643,
  "checked": "2026-11-22"
 }
