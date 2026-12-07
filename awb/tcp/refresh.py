@@ -82,6 +82,7 @@ from pathlib import Path
 import awb
 from awb import codes, config, jobs, kb, offered, projects, safefile
 from awb.tcp import board, dataset, mirror, price, recheck
+from awb import jsonlimit
 
 PARTS = ("mirrors", "release-notes", "prices", "knowledge", "wipe", "projects", "packages", "defaults", "dataset")
 VERDICTS = ("confirmed", "changed", "refuted", "unchecked")
@@ -637,7 +638,7 @@ def _part_release_notes(p: config.Paths, base: Path, out_dir: Path, *, update: b
             part.overdue += 1
     state = rn_state(p)
     try:
-        last = json.loads(_read(state)).get("last", "")
+        last = jsonlimit.loads(_read(state)).get("last", "")
         if not isinstance(last, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", last):
             last = ""
         else:
@@ -1237,7 +1238,7 @@ def _json(text: str):
     def constant(value):
         raise ValueError("invalid JSON constant")
 
-    return json.loads(text, object_pairs_hook=pairs, parse_constant=constant)
+    return jsonlimit.loads(text, object_pairs_hook=pairs, parse_constant=constant)
 
 
 def read_results(path: Path) -> list[dict]:

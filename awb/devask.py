@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from awb import codes, config, events
+from awb import jsonlimit
 
 FOLDER = "notices/dev"
 MAX_BYTES = 128 * 1024
@@ -147,7 +148,7 @@ def read(path: Path, *, text: str | None = None) -> dict:
         line = content.splitlines()[0]
         if not line.startswith("<!-- ") or not line.endswith(" -->"):
             raise ValueError
-        data = json.loads(line[5:-4], object_pairs_hook=_unique_keys)
+        data = jsonlimit.loads(line[5:-4], object_pairs_hook=_unique_keys)
         # Escaped lone surrogates otherwise survive parsing and break later output.
         json.dumps(data, ensure_ascii=False).encode("utf-8")
         if not isinstance(data, dict) or not codes.is_project_code(data.get("project", "")):

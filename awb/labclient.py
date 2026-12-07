@@ -78,6 +78,7 @@ from pathlib import Path
 
 from awb import refusal_lines as _refusal_lines
 from awb import safefile, tenantname
+from awb import jsonlimit
 
 EXIT_OK, EXIT_REFUSED, EXIT_LEFT = 0, 2, 4
 LOG_FOLDER = Path("notes") / "lab-runs"
@@ -558,7 +559,7 @@ def _request_once(obj: dict, root: Path | None = None, fds: tuple[int, ...] = ()
                 raise NotSent("no answer from the key service (%s): send the call again in a few seconds; if it "
                               "stays, the owner checks awb keys status" % type(broken).__name__)
             raise ValueError
-        answer = json.loads(bytes(buf).partition(b"\n")[0], object_pairs_hook=_json_object,
+        answer = jsonlimit.loads(bytes(buf).partition(b"\n")[0], object_pairs_hook=_json_object,
                             parse_constant=_invalid_constant, parse_float=_json_float)
         if not isinstance(answer, dict) or type(answer.get("ok")) is not bool:
             raise ValueError

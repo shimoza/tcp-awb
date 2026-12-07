@@ -259,7 +259,10 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
                     except (OSError, obs.OBSError):
                         notes.append(INDEX_NOT_WRITTEN)     # the put stands: a retry would only put it twice
         finally:
-            shutil.rmtree(scratch, ignore_errors=True)
+            # scrub_put returns no scratch folder (None) since B-089; Python 3.14 raises TypeError on rmtree(None)
+            # even with ignore_errors, 3.12 ignored it
+            if scratch is not None:
+                shutil.rmtree(scratch, ignore_errors=True)
         ident = key.rsplit("/", 1)[-1]
         # the mail names the file by its checked key alone: no text the session chose (finding 18 of the review of
         # 2026-10-10, task BK1)

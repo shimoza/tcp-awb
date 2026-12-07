@@ -56,6 +56,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from awb import codes, config
+from awb import jsonlimit
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -634,7 +635,7 @@ def _load_folder(folder: int, start, end) -> list[Entry]:
             if not line.strip():
                 raise LedgerError("%s: blank line" % where)
             try:
-                obj = json.loads(line, object_pairs_hook=_unique_object)
+                obj = jsonlimit.loads(line, object_pairs_hook=_unique_object)
             except (ValueError, RecursionError):
                 raise LedgerError("%s: not a JSON object" % where) from None
             try:
@@ -829,7 +830,7 @@ def _prompts(path: Path) -> list[tuple[object, str]]:
     out = []
     for line in raw.splitlines():
         try:
-            obj = json.loads(line)
+            obj = jsonlimit.loads(line)
         except ValueError:
             continue
         if (not isinstance(obj, dict) or obj.get("type") != "user" or obj.get("isSidechain")
@@ -926,7 +927,7 @@ def fix_request(started=None, ended=None, minutes=None, inside=None, p: config.P
                         if not lines[n].strip():
                             continue
                         try:
-                            e = _entry_from(json.loads(lines[n], object_pairs_hook=_unique_object))
+                            e = _entry_from(jsonlimit.loads(lines[n], object_pairs_hook=_unique_object))
                         except (ValueError, LedgerError):
                             raise LedgerError("ledger %s line %d cannot be read" % (path.name, n + 1)) from None
                         if not e.request or (inside and e.inside != inside):

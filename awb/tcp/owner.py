@@ -36,6 +36,7 @@ from awb import config, events, ownerwait
 from awb.intake_counts import now_text, read_counts
 from awb.status_shape import DAEMON_STATES, RUN_RE, RUN_STATES, SUMMARY_MAX, TIME_RE, StatusError
 from awb.ownerwait import validate_status as validate
+from awb import jsonlimit
 
 STATUS = Path("/var/lib/awb-owner-status/status.json")
 MAX_RUNS = 20
@@ -153,7 +154,7 @@ FILE_RE = re.compile(r"(?:[\w.~-]*/)+[\w.-]*|\b[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Z
 def _summary_text(folder: Path) -> str | None:
     """Read the complete bounded summary before any display transformation or screening."""
     try:
-        data = json.loads(ownerwait._read_text(folder / "result.json", 65536))
+        data = jsonlimit.loads(ownerwait._read_text(folder / "result.json", 65536))
     except (OSError, ValueError, RecursionError):
         return None
     text = data.get("summary") if isinstance(data, dict) else None
@@ -384,7 +385,7 @@ def _decisions(p: config.Paths, path: Path | None = None) -> tuple[list, int]:
             raw = stream.read(1024 * 1024 + 1)
         if len(raw) > 1024 * 1024:
             raise ValueError("status too large")
-        old = json.loads(raw)
+        old = jsonlimit.loads(raw)
         ownerwait._validate_decisions(old)
         built = old.get("decisions_built")
         if type(built) is int and 0 <= now - built < DECISIONS_EVERY and "decisions" in old:
@@ -412,7 +413,7 @@ def _lists(p: config.Paths, path: Path | None = None) -> tuple[list, dict, int]:
                 raw = stream.read(1024 * 1024 + 1)
             if len(raw) > 1024 * 1024:
                 raise ValueError("status too large")
-            old = json.loads(raw)
+            old = jsonlimit.loads(raw)
             validate_lists(old)
             built = old.get("lists_built")
             if type(built) is int and 0 <= now - built < nowhealth.LISTS_EVERY and "dev_asks" in old \
@@ -434,7 +435,7 @@ def _desk_asks(p: config.Paths, path: Path | None, built: int) -> list[dict]:
         try:
             with ownerwait._regular_file(path) as stream:
                 raw = stream.read(1024 * 1024 + 1)
-            old = json.loads(raw) if len(raw) <= 1024 * 1024 else None
+            old = jsonlimit.loads(raw) if len(raw) <= 1024 * 1024 else None
             validate_lists(old)
             if old.get("lists_built") == built and "desk_asks" in old:
                 return old["desk_asks"]
@@ -462,7 +463,7 @@ def _extras(p: config.Paths, path: Path | None, built: int) -> dict:
         try:
             with ownerwait._regular_file(path) as stream:
                 raw = stream.read(1024 * 1024 + 1)
-            old = json.loads(raw) if len(raw) <= 1024 * 1024 else None
+            old = jsonlimit.loads(raw) if len(raw) <= 1024 * 1024 else None
             validate_extras(old)
             if old.get("lists_built") == built and all(k in old for k in EXTRA_KEYS):
                 return {k: old[k] for k in EXTRA_KEYS}

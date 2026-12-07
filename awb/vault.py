@@ -71,6 +71,7 @@ from awb.handover import (HANDOVER_DEADLINE, RELOAD_CLIENT_TIMEOUT, _adopt, _bin
 from awb.matcher import Matcher
 from awb.vault_client import (MAX_REQUEST, SINCE_FORMAT, VaultError, VaultUnavailable, admin_call, locked_line,
                               since_or_none)
+from awb import jsonlimit
 
 GPG = "gpg"
 S2K_COUNT = 65011712
@@ -763,7 +764,7 @@ class Daemon:
     def _answer(self, line: bytes, admin: bool, uid: int) -> dict:
         allowed = admin or self._allow(uid, len(line))
         try:
-            req = json.loads(line.decode("utf-8"))
+            req = jsonlimit.loads(line.decode("utf-8"))
         except (ValueError, RecursionError):
             req = None
         if not isinstance(req, dict) or not isinstance(req.get("op"), str):

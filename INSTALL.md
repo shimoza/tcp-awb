@@ -10,7 +10,7 @@ Two users share one host. You are the owner. You keep the register of customer n
 
 ## What you need
 
-- A host or VM with Ubuntu 24.04 (Python 3.12). The seal needs systemd, `sudo` and a file system that keeps `chattr +i` (ext4, xfs or btrfs).
+- A host or VM with Ubuntu 24.04 (Python 3.12) or Ubuntu 26.04 (Python 3.14). On 26.04 `sudo` is sudo-rs; the seal's one sudoers line works with it. The seal needs systemd, `sudo` and a file system that keeps `chattr +i` (ext4, xfs or btrfs).
 - A user with `sudo` who becomes the owner. Do not use root as the owner: `setup.sh` refuses it.
 - `git`, `gpg`, `python3` with `venv` and the poppler tools (`pdftotext`, `pdfinfo`, `pdfimages`, `pdfdetach`).
 - The tools `setup.sh` calls: `useradd`, `gpasswd`, `runuser`, `mount`, `mountpoint`, `fallocate`, `losetup`, `chattr`, `lsattr`, `mkfs.ext4`, `cmp` and `nft` (the egress filter). A stock Ubuntu server has them.

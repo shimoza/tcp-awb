@@ -43,6 +43,7 @@ from awb.projects import (FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT
                           LEVEL_2_OLD, LEVEL_2_RUN,
                           OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, OWN_OUTPUT_RULE_OLD, PROJECT_LINE, PUT_KEY_RULE,
                           REVIEW_L1, REVIEW_L1_OLD, SCRUB_REPORT_RULE, START_RULE, TIME_RULE)
+from awb import jsonlimit
 
 CLAUDE_FIXES = (
     # T6 (2026-10-27): the FX line named /opt/tcp-awb/workflows, a path no release creates
@@ -428,7 +429,7 @@ def _unique_object(pairs):
 def _read_mark(path: Path) -> dict:
     try:
         with _regular(path) as fh:
-            data = json.loads(_read_text(fh), object_pairs_hook=_unique_object)
+            data = jsonlimit.loads(_read_text(fh), object_pairs_hook=_unique_object)
     except (OSError, ValueError, RecursionError):
         return {}
     pending = [(data, 0)]

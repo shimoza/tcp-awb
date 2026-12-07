@@ -15,6 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from awb import codes, config
+from awb import jsonlimit
 
 MAX_REQUEST = 4 * 1024 * 1024
 """Largest request line the daemon reads (bytes, without the line end)."""
@@ -120,7 +121,7 @@ def _request(sock: Path, obj: dict, *, timeout: float | None = None, limit: int 
     finally:
         s.close()
     try:
-        answer = json.loads(bytes(buf[:buf.index(b"\n")]).decode("utf-8"))
+        answer = jsonlimit.loads(bytes(buf[:buf.index(b"\n")]).decode("utf-8"))
     except (ValueError, RecursionError):
         raise VaultUnavailable("the vault daemon answered in an unexpected form") from None
     if not isinstance(answer, dict) or not isinstance(answer.get("ok"), bool):

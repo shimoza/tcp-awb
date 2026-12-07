@@ -154,6 +154,8 @@ that `awb egress status`, `awb seal check` and `awb deploy status` read; never t
    is a root owned wrapper of three lines that runs `/opt/tcp-awb/venv/bin/python3 -I -m awb`: `-I` ignores the
    invoking user's site folder, `PYTHONPATH` and the working folder, so no package planted there is loaded ahead
    of the installed code. The `AWB_*` variables are not `PYTHON*` variables and still apply.
+   A venv made with another python3 than the system's (a release upgrade, Ubuntu 24.04 python3.12 to 26.04
+   python3.14) is made again with `python3 -m venv --clear`; the build side's suite venv likewise.
 6. Writes `/etc/awb/paths.conf` with the owner, the shared side, the vault, the projects root, the knowledge base,
    the check socket, the egress mode (`egress = count`, or the line it finds) and the build user and its folder
    (`build_user`, `build_root`). `/etc/awb` is root:awb 751, `paths.conf` and `blocklist.txt` 640 root:awb: the owner,
@@ -172,7 +174,7 @@ that `awb egress status`, `awb seal check` and `awb deploy status` read; never t
    enables `awb-egress.timer`.
 8. Copies the owner's `~/.ssh/authorized_keys` to `/etc/ssh/authorized_keys/awb` (root, 644) and writes the sshd
    drop-in `/etc/ssh/sshd_config.d/awb-work-user.conf`, which points the work user alone at that file
-   (`AuthorizedKeysFile /etc/ssh/authorized_keys/%u` in a match block for the user `awb`). A second drop-in `10-awb-pq.conf` offers the hybrid key exchange `sntrup761x25519-sha512@openssh.com` first (PQ audit 2026-12-03). `sshd -t` checks the
+   (`AuthorizedKeysFile /etc/ssh/authorized_keys/%u` in a match block for the user `awb`). A second drop-in `10-awb-pq.conf` offers the hybrid key exchange first (PQ audit 2026-12-03): `mlkem768x25519-sha256` where `ssh -Q kex` lists it (OpenSSH 10.2 of Ubuntu 26.04), then `sntrup761x25519-sha512@openssh.com` (OpenSSH 9.6 of Ubuntu 24.04), `curve25519-sha256@libssh.org` and `diffie-hellman-group-exchange-sha256` as the fallback. `sshd -t` checks the
    configuration before the reload; when it refuses, the drop-in is removed again and the setup stops. The old copy
    `<work-home>/.ssh/authorized_keys` goes. The owner's own ssh stays as it is. A hijacked session of the work user
    can no longer add a key of its own (F2 G3).

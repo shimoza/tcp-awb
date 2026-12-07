@@ -73,6 +73,7 @@ from pathlib import Path
 from awb import codes, config, projects, tenantname
 from awb.tcp import billed, projecttags, tenantcost, tenants
 from awb.tcp import tcp_facts_mcp as _base
+from awb import jsonlimit
 
 ArgError, RpcError, ToolError = _base.ArgError, _base.RpcError, _base.ToolError
 
@@ -337,7 +338,7 @@ def _project_ids(scope: Scope, alias: str, code: str, data: dict) -> set[str]:
 def _cost(scope: Scope) -> dict | None:
     """cost.json as `awb tenant cost` wrote it last, None when it was never written."""
     try:
-        data = json.loads(tenants._read_regular(tenantcost.cost_path(scope.p)))
+        data = jsonlimit.loads(tenants._read_regular(tenantcost.cost_path(scope.p)))
     except FileNotFoundError:
         return None
     except (OSError, ValueError, tenants.TenantError):
@@ -980,7 +981,7 @@ def serve(scope: Scope, stdin=None, stdout=None) -> None:
             out = _base._error(None, _base.PARSE_ERROR, "a line longer than %d bytes" % _base.MAX_LINE)
         else:
             try:
-                msg = json.loads(line.decode("utf-8"))
+                msg = jsonlimit.loads(line.decode("utf-8"))
             except (ValueError, UnicodeDecodeError, RecursionError):
                 out = _base._error(None, _base.PARSE_ERROR, "not JSON")
             else:

@@ -89,6 +89,7 @@ from typing import Callable
 
 from awb import calc, config, jobs, offered, xlsxlite
 from awb.tcp import price, pricepool
+from awb import jsonlimit
 
 LANGS = ("en", "de")
 REGIONS = price.SNAPSHOT_REGIONS
@@ -483,7 +484,7 @@ def _parse_json(text: str, problems: list[str]) -> tuple[dict, list[tuple[str, i
         return out
 
     try:
-        data = json.loads(text, parse_float=number, parse_int=number, parse_constant=number, object_pairs_hook=pairs)
+        data = jsonlimit.loads(text, parse_float=number, parse_int=number, parse_constant=number, object_pairs_hook=pairs)
     except (ValueError, DecimalException, RecursionError):
         problems.append("the file is not valid JSON")
         return {}, []

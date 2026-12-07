@@ -41,6 +41,7 @@ import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from awb import pathcheck
 
 
 @dataclass(frozen=True)
@@ -343,7 +344,9 @@ def scope_root(start: Path, *, depth: int | None = None, strict: bool = False) -
         if depth is not None and n > depth:
             break
         try:
-            if (folder / "SCOPE.md").is_file():
+            # Path.is_file() answers False for a folder that cannot be searched from Python 3.14 on; pathcheck
+            # raises for it as 3.12 did, so such a folder still ends the walk
+            if (folder / "SCOPE.md").is_file() or pathcheck.is_file(folder / "SCOPE.md"):
                 return folder
         except OSError:
             if strict:

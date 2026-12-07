@@ -74,6 +74,7 @@ from pathlib import Path
 
 from awb import codes, labruns, labsecrets, tenantname
 from awb.tcp import projecttags
+from awb import jsonlimit
 
 SETTING = "lab_admin"
 ALLOWED = ("test-10491", "test-10497", "test-10503")
@@ -160,7 +161,7 @@ def error_code(raw: bytes) -> str | None:
     """The error code of a JSON error answer ({"error": {"error_code": ...}}, {"error_code": ...}, {"code": ...}),
     only when it reads like TMS.0003; never its message."""
     try:
-        data = json.loads(raw[:65536]) if raw else None
+        data = jsonlimit.loads(raw[:65536]) if raw else None
     except (ValueError, RecursionError):
         return None
     for d in (data.get("error") if isinstance(data, dict) else None, data):
@@ -360,7 +361,7 @@ def fetch_token(login: dict, region: str, scope: str, endpoint: str | None = Non
                                  {"Content-Type": "application/json;charset=utf8"}, data, timeout=30.0)
     data = None
     try:
-        parsed = json.loads(raw) if raw else {}
+        parsed = jsonlimit.loads(raw) if raw else {}
     except ValueError:
         parsed = {}
     parsed = parsed if isinstance(parsed, dict) else {}
@@ -559,7 +560,7 @@ def kms_delete(project_id: str, key_id: str, service: str = "kms") -> dict:
 
 def _kms_gone(raw: bytes) -> bool:
     try:
-        info = json.loads(raw or b"{}").get("key_info")
+        info = jsonlimit.loads(raw or b"{}").get("key_info")
     except (ValueError, AttributeError):
         return False
     return isinstance(info, dict) and str(info.get("key_state")) == KMS_PENDING_STATE
@@ -837,7 +838,7 @@ def _one(key, value: str, temporary: bool) -> str:
     if not counts:
         return value
     try:
-        got = json.loads(text)
+        got = jsonlimit.loads(text)
         return got[str(key)] if isinstance(got.get(str(key)), str) else labsecrets.SECRET
     except (ValueError, AttributeError, KeyError):
         return labsecrets.SECRET
@@ -862,7 +863,7 @@ def shorten_answer(answer: dict, login: dict, held: list[str], drawn: list[str] 
         value = login.get(part)
         if isinstance(value, str) and len(value) >= 3:
             text = re.sub(r"(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_-])" % re.escape(json.dumps(value)[1:-1]), mark, text)
-    answer = json.loads(text)
+    answer = jsonlimit.loads(text)
     temporary = bool(labsecrets._TEMP_HINT_RE.search(text))
     if labsecrets.shorten(text)[1]:
         answer = _walk(answer, temporary)
@@ -1021,7 +1022,7 @@ class _Auth:
         if status == 401:
             raise LabAdminError(STALE_LOGIN_LINE)
         try:
-            cred = (json.loads(raw) or {}).get("credential")
+            cred = (jsonlimit.loads(raw) or {}).get("credential")
         except (ValueError, AttributeError):
             cred = None
         if status != 201 or not isinstance(cred, dict) or not all(isinstance(cred.get(k), str) and cred.get(k)
@@ -1073,7 +1074,7 @@ class _KeyAuth:
             hdrs = sign.sign("GET", url, {"Content-Type": "application/json"}, b"", self.pair["ak"], self.pair["sk"])
             status, _h, raw = _http("GET", url, hdrs, None, timeout=30.0)
             try:
-                rows = (json.loads(raw) or {}).get("projects") if raw else None
+                rows = (jsonlimit.loads(raw) or {}).get("projects") if raw else None
             except (ValueError, AttributeError):
                 rows = None
             found = [p.get("id") for p in rows or [] if isinstance(p, dict) and p.get("name") == scope
@@ -1117,7 +1118,7 @@ def _held_project(svc, region: str, held_cred, scope: str) -> str:
                      held_cred[0], held_cred[1])
     status, _h, raw = _http("GET", url, hdrs, None, timeout=30.0)
     try:
-        rows = (json.loads(raw) or {}).get("projects") if raw else None
+        rows = (jsonlimit.loads(raw) or {}).get("projects") if raw else None
     except (ValueError, AttributeError):
         rows = None
     found = [p.get("id") for p in rows or [] if isinstance(p, dict) and p.get("name") == scope
@@ -1214,7 +1215,7 @@ def _parse(service: str, status: int, raw: bytes) -> tuple[object, str, bool]:
     if not raw:
         return None, "", False
     try:
-        return json.loads(raw), "", False
+        return jsonlimit.loads(raw), "", False
     except ValueError:
         pass
     if service == "obs":
@@ -2149,7 +2150,7 @@ def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
         return True, status
     if status == 200 and d.get("check") == "alarms":
         try:
-            return json.loads(raw or b"{}").get("alarms") == [], status
+            return jsonlimit.loads(raw or b"{}").get("alarms") == [], status
         except (ValueError, AttributeError):
             return False, status
     if status == 200 and d.get("check") == "routes":
@@ -2160,7 +2161,7 @@ def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
 def _routes_gone(raw: bytes, d: dict) -> bool:
     """True when the route table of the answer holds none of the destinations the recorded PUT takes out."""
     try:
-        routes = json.loads(raw or b"{}")["routetable"]["routes"]
+        routes = jsonlimit.loads(raw or b"{}")["routetable"]["routes"]
         want = {r["destination"] for r in d["body"]["routetable"]["routes"]["del"]}
     except (ValueError, KeyError, TypeError):
         return False
@@ -2175,7 +2176,7 @@ def _free_route_table(svc, signer, run_id: str, d: dict) -> None:
         return
     try:
         status, _h, raw, _e = _send(svc, signer, run_id, "GET", "vpc", d["path"], {}, None, {}, None, None, None)
-        rows = json.loads(raw or b"{}")["routetable"].get("subnets") if status == 200 else None
+        rows = jsonlimit.loads(raw or b"{}")["routetable"].get("subnets") if status == 200 else None
         ids = [r.get("id") for r in rows or [] if isinstance(r, dict) and isinstance(r.get("id"), str)
                and _RID_RE.match(r["id"])]
         if ids:
@@ -2266,7 +2267,7 @@ def _prove_removed(svc, run: dict, alias: str, login: dict) -> None:
 def _server_deleted(raw: bytes) -> bool:
     """True when the answer is one ECS server in status DELETED."""
     try:
-        server = json.loads(raw or b"{}").get("server")
+        server = jsonlimit.loads(raw or b"{}").get("server")
     except (ValueError, AttributeError):
         return False
     return isinstance(server, dict) and str(server.get("status") or "").upper() == "DELETED"

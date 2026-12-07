@@ -86,6 +86,7 @@ and ignored.
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import importlib
 import json
@@ -104,6 +105,7 @@ from functools import wraps
 from pathlib import Path
 
 from awb import codes, config, safefile
+from awb import jsonlimit
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -279,7 +281,7 @@ def _json_file(path: Path):
         return result
 
     try:
-        return json.loads(_file_text(path), object_pairs_hook=unique)
+        return jsonlimit.loads(_file_text(path), object_pairs_hook=unique)
     except RecursionError:
         raise ValueError("JSON nesting is too deep") from None
 
@@ -2146,7 +2148,7 @@ def _load_fingerprint(path: Path) -> dict | None:
 def _parse_fingerprint(raw: bytes) -> dict | None:
     """_load_fingerprint of bytes already read (the gate hashes and parses the same bytes, K16)."""
     try:
-        data = json.loads(raw.decode("utf-8"))
+        data = jsonlimit.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
     if not isinstance(data, dict) or data.get("version") != FINGERPRINT_VERSION or not isinstance(data.get("salt"), str):
@@ -2247,7 +2249,7 @@ def _request_lens_for(folder: Path, rel: str) -> bool:
                 raw = fh.read(_LENS_MAX_BYTES + 1)
             if len(raw) > _LENS_MAX_BYTES:
                 continue
-            data = json.loads(raw.decode("utf-8"))
+            data = jsonlimit.loads(raw.decode("utf-8"))
         except (OSError, UnicodeDecodeError, ValueError):
             continue
         if not isinstance(data, dict) or data.get("kind") != REQUEST_KIND or not isinstance(data.get("findings"), list):
@@ -2364,10 +2366,14 @@ def _judge(project, f, snap, digest, for_customer, register_path, workbench, nam
         except OSError:
             return SEND_REFUSE, "the projects folder cannot be read, nothing leaves unchecked"
         for d in folders:
+            # os.stat, not Path.is_dir(): from Python 3.14 on is_dir() answers False for a folder the owner cannot
+            # look into (EACCES) instead of raising, and such a folder must count as a project
             try:
-                if (d / DELIVERABLES).is_dir():
+                if stat.S_ISDIR(os.stat(d / DELIVERABLES).st_mode):
                     found.add(Path(os.path.realpath(d)))
-            except OSError:        # a folder the owner cannot look into: a project all the same
+            except OSError as e:   # a folder the owner cannot look into: a project all the same
+                if e.errno in (errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP):
+                    continue        # the errors is_dir() answered False for up to 3.13
                 if codes.is_project_code(d.name):
                     found.add(Path(os.path.realpath(d)))
         others = sorted(d for d in found if d != project)

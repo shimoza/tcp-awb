@@ -50,6 +50,7 @@ from pathlib import Path
 
 from awb import codes
 from awb import config
+from awb import jsonlimit
 
 STATE = Path("/var/lib/awb-host-watch/state.json")
 STATE_ENV = "AWB_HOST_WATCH"            # another file for the tests
@@ -427,7 +428,7 @@ def load(path: Path | None = None) -> dict | None:
     try:
         with os.fdopen(fd, "rb") as fh:
             raw = fh.read(STATE_MAX + 1)
-        return validate(json.loads(raw)) if len(raw) <= STATE_MAX else None
+        return validate(jsonlimit.loads(raw)) if len(raw) <= STATE_MAX else None
     except (OSError, ValueError, TypeError, RecursionError):
         return None
 

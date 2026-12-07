@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from awb import config
+from awb import jsonlimit
 
 
 # --------------------------------------------------------------------------- the fixed values
@@ -155,8 +156,8 @@ def _guard_hooks() -> bool:
     """Every hook of the release's managed settings is in the installed managed file, and each of them runs the
     installed command (INSTALLED_AWB, an executable file)."""
     try:
-        want = _hook_entries(json.loads(_read_file(Path(MANAGED_SOURCE))))
-        have = _hook_entries(json.loads(_read_file(Path(MANAGED_FILE))))
+        want = _hook_entries(jsonlimit.loads(_read_file(Path(MANAGED_SOURCE))))
+        have = _hook_entries(jsonlimit.loads(_read_file(Path(MANAGED_FILE))))
     except (OSError, ValueError, RecursionError):
         return False
     if not want or have is None or not want <= have:
@@ -315,7 +316,7 @@ def keys_call(obj: dict, sock: Path | None = None, timeout: float = RECEIPT_TIME
                 buf.extend(part)
                 if len(buf) > 65536:
                     raise ValueError("oversized reply")
-        answer = json.loads(buf.decode("utf-8"), object_pairs_hook=unique_object)
+        answer = jsonlimit.loads(buf.decode("utf-8"), object_pairs_hook=unique_object)
         if not isinstance(answer, dict):
             raise ValueError("no object")
     except OSError:

@@ -57,6 +57,7 @@ import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from awb import jsonlimit
 
 SIDE_DIR = ".side"
 RESULT = "SIDE-RESULT.md"
@@ -469,7 +470,7 @@ def _caller() -> str:
 def _state(p: dict[str, Path]) -> tuple[str, dict]:
     root = p["base"].parent
     try:
-        meta = json.loads(_read(root, p["state"]))
+        meta = jsonlimit.loads(_read(root, p["state"]))
         if not isinstance(meta, dict):
             return "lost", {}
     except (OSError, ValueError, SideError, RecursionError):
@@ -483,7 +484,7 @@ def _state(p: dict[str, Path]) -> tuple[str, dict]:
                 return "stopped", meta
             if rc != 0:
                 return "failed", meta
-            out = json.loads(_read(root, p["out"]))
+            out = jsonlimit.loads(_read(root, p["out"]))
         except (OSError, ValueError, SideError, RecursionError):
             return "failed", meta
         turns = out.get("num_turns") if isinstance(out, dict) else None
@@ -587,7 +588,7 @@ def _failure_reason(root: Path, p: dict[str, Path]) -> str:
             continue
         if key == "out":
             try:
-                answer = json.loads(text or "{}")
+                answer = jsonlimit.loads(text or "{}")
             except ValueError:
                 answer = {}
             if not isinstance(answer, dict):
@@ -747,7 +748,7 @@ def _conversation(root: Path, p: dict[str, Path]) -> str | None:
     """The id of the side session's conversation: from the client's answer, else its newest transcript in the
     client's folder of the worktree; None when neither is there."""
     try:
-        answer = json.loads(_read(root, p["out"], MAX_RESULT)) if os.path.lexists(p["out"]) else {}
+        answer = jsonlimit.loads(_read(root, p["out"], MAX_RESULT)) if os.path.lexists(p["out"]) else {}
     except (OSError, ValueError, SideError, RecursionError):
         answer = {}
     sid = answer.get("session_id") if isinstance(answer, dict) else None

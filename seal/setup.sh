@@ -206,6 +206,30 @@ esac
 
 # --------------------------------------------------------------------------- the venv of the suite
 
+# venv_minor DIR: the python minor version (3.12) the venv in DIR was made with, from its pyvenv.cfg; empty when DIR
+# holds no venv or the file names none. system_minor: the one of the system's python3, read from the name its link
+# resolves to (/usr/bin/python3 -> python3.12) and never by running it, so a dry run runs nothing; empty when python3
+# is no link to a pythonX.Y
+venv_minor() {
+    sed -n 's/^version[[:space:]]*=[[:space:]]*\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' "$1/pyvenv.cfg" 2>/dev/null | head -n 1
+}
+system_minor() {
+    local py
+    py=$(command -v python3 2>/dev/null) || return 0
+    readlink -f -- "$py" 2>/dev/null | sed -n 's|.*/python\([0-9][0-9]*\.[0-9][0-9]*\)$|\1|p'
+}
+
+# venv_stale DIR: true when DIR holds a venv of another python3 than the system's. A release upgrade (Ubuntu 24.04
+# python3.12 to 26.04 python3.14) leaves such a venv behind: its links point at an interpreter that is gone and its
+# site folder is one the new interpreter never reads. A fresh host has no venv and is never stale
+venv_stale() {
+    local had now
+    had=$(venv_minor "$1")
+    [ -n "$had" ] || return 1
+    now=$(system_minor)
+    [ -n "$now" ] && [ "$had" != "$now" ]
+}
+
 # suite_venv DIR: the venv the whole suite runs with from a read-only export of the tree (presentations/self-build,
 # SB0): python3 -m venv --system-site-packages and the test extras of pyproject.toml, nothing else. The package
 # itself is never installed: the suite imports it from the tree it runs in, by the interpreter's absolute path with
@@ -233,7 +257,11 @@ with open(sys.argv[1], "rb") as f:
     print(" ".join(tomllib.load(f)["project"]["optional-dependencies"]["test"]))' "$here/pyproject.toml") ||
         die "the test extras of pyproject.toml could not be read"
     printf '# the venv of the suite in %s: the system packages and the test extras, not the package\n' "$dir"
-    if { [ -z "$build_host" ] && [ -e "$dir/bin/python" ]; } || [ "$build_host" = present ]; then
+    if [ -z "$build_host" ] && venv_stale "$dir"; then
+        printf '+ python3 -m venv --clear --system-site-packages %s  # made with python %s, python3 is %s\n' "$dir" \
+            "$(venv_minor "$dir")" "$(system_minor)"
+        [ "$dry_run" -eq 1 ] || python3 -m venv --clear --system-site-packages "$dir"
+    elif { [ -z "$build_host" ] && [ -e "$dir/bin/python" ]; } || [ "$build_host" = present ]; then
         printf '= python3 -m venv --system-site-packages %s  # already there\n' "$dir"
     else
         printf '+ python3 -m venv --system-site-packages %s\n' "$dir"
@@ -773,6 +801,11 @@ step_code() {
     else
         archive_release
     fi
+    if venv_stale "$OPT/venv"; then
+        info "the venv was made with python $(venv_minor "$OPT/venv") and python3 is $(system_minor) now (a release"
+        info "upgrade): it is made again, its one line awb.pth follows below"
+        run python3 -m venv --clear --system-site-packages "$OPT/venv"
+    fi
     run_unless_present "$OPT/venv/bin/python" python3 -m venv --system-site-packages "$OPT/venv"
     site=$(site_dir)
     info "the venv finds the package through one line, $OPT/src: written first, the editable install removed last"
@@ -1077,6 +1110,12 @@ step_kb_hooks() {
 step_ssh() {
     local keys="$owner_home/.ssh/authorized_keys" target="$SSH_KEYS_DIR/$WORK_USER"
     local pq_dropin pq_kex="sntrup761x25519-sha512@openssh.com,curve25519-sha256@libssh.org,diffie-hellman-group-exchange-sha256"
+    # the ML-KEM hybrid goes first where this OpenSSH has it (`ssh -Q kex` lists it from OpenSSH 9.9 on, Ubuntu 26.04
+    # has 10.2); OpenSSH 9.6 of Ubuntu 24.04 keeps the sntrup hybrid first. The client and sshd come from one source
+    # package, so the client's list is the server's
+    if ssh -Q kex 2>/dev/null | grep -qx "mlkem768x25519-sha256"; then
+        pq_kex="mlkem768x25519-sha256,$pq_kex"
+    fi
     pq_dropin="$(dirname "$SSHD_DROPIN")/${SSHD_PQ_NAME:-10-awb-pq.conf}"
     info "the owner's ssh keys open the work user too, from a root owned file (F2 G3): sshd reads the work user's"
     info "keys from $target alone, so a session of the work user cannot add a key of its own. The owner's ssh"

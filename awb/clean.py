@@ -123,6 +123,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from awb import cleanlogs, codes, laptop
+from awb import jsonlimit
 
 EXIT_OK, EXIT_HELD, EXIT_ERROR = 0, 1, 2
 KINDS = ("docs", "logs")
@@ -642,7 +643,7 @@ def _update_git(repo: Path, run=subprocess.run) -> None:
 def _update_https(rules: Path, fetch=_fetch, *, dir_fd: int | None = None) -> str | None:
     """Returns the sha of the tree the lists were checked against, when the answer names it."""
     try:
-        tree = json.loads(fetch(TREE_URL).decode("utf-8"))
+        tree = jsonlimit.loads(fetch(TREE_URL).decode("utf-8"))
     except (ValueError, UnicodeError, RecursionError):
         raise CleanError("the public repository tree is not valid JSON") from None
     if (not isinstance(tree, dict) or tree.get("truncated", False) is not False

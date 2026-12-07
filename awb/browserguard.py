@@ -230,7 +230,7 @@ def browser_url(url: str):
         elif "." not in host or host == "localhost" or host.endswith(".localhost"):
             return None             # a name of the laptop or of the network it sits in (a VPN search domain)
         host, uhost = _host_forms(host)
-    path = re.split(r"[?#]", tail, 1)[0].replace("\\", "/")
+    path = re.split(r"[?#]", tail, maxsplit=1)[0].replace("\\", "/")
     out = []
     for seg in _unquote_all(path).lower().replace("\\", "/").split("/"):
         if seg in ("", "."):

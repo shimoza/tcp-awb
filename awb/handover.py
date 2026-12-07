@@ -12,7 +12,6 @@ in build/HANDOVER.md and per-session compaction receipts. It does not alter the 
 """
 from __future__ import annotations
 
-import ctypes
 import datetime as dt
 import fcntl
 import hashlib
@@ -31,6 +30,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from awb.vault_client import VaultError
+from awb import jsonlimit
 
 MAX_SOCKET_PATH = 100
 HANDOVER_DEADLINE = 45.0
@@ -208,6 +208,11 @@ MAX_PAIR_LINE = 4 * 1024 * 1024
 def no_dump() -> bool:
     """prctl(PR_SET_DUMPABLE, 0): /proc/<pid> and ptrace are closed to the owner's other processes (D-T2c). The
     flag resets on exec, so every daemon sets it at its own start. False when the call failed."""
+    # ctypes is imported here, not at the top: with libffi 3.5 (Ubuntu 26.04) the import keeps libffi.so open as a
+    # descriptor, and a daemon that imports this module must hold only the descriptors it was handed (the pair and
+    # the two sockets) until it serves
+    import ctypes
+
     try:
         return ctypes.CDLL(None, use_errno=True).prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) == 0
     except (OSError, AttributeError):
@@ -277,7 +282,7 @@ class _Pair:
         line = bytes(self.buf[:nl])
         del self.buf[:nl + 1]
         try:
-            obj = json.loads(line.decode("utf-8"))
+            obj = jsonlimit.loads(line.decode("utf-8"))
         except (ValueError, RecursionError):
             return None
         return obj if isinstance(obj, dict) else None
@@ -647,7 +652,9 @@ def start_line(folder: Path | str) -> str:
         return ""
     target = root / HANDOVER
     try:
-        if (root / "build").is_symlink() or target.is_symlink() or not target.is_file():
+        # an explicit stat, not is_file(): from Python 3.14 on is_file() no longer goes through Path.stat, and the
+        # file may go between the check and the read of its time on either version
+        if (root / "build").is_symlink() or target.is_symlink() or not stat.S_ISREG(target.stat().st_mode):
             return ""
         from awb import when
 
@@ -671,7 +678,7 @@ def compaction(folder: Path | str, session_id, *, prompt: bool = False) -> str:
             path = marks / (hashlib.sha256(session_id.encode()).hexdigest() + ".json")
             try:
                 raw = _read_text(path.name, dir_fd=marks_fd, limit=4096)
-                state = json.loads(raw) if raw is not None else {"count": 0, "shown": False}
+                state = jsonlimit.loads(raw) if raw is not None else {"count": 0, "shown": False}
             except (ValueError, RecursionError):
                 raise HandoverError("invalid compaction receipt") from None
             if (not isinstance(state, dict) or set(state) != {"count", "shown"}

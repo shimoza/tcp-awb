@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from awb import codes, grants, patterns, projects
+from awb import jsonlimit
 
 
 @dataclass(frozen=True)
@@ -105,7 +106,7 @@ def grant(p, row) -> Check:
     try:
         path = grants.path(p)
         with _directory(path.parent) as parent:
-            recorded = json.loads(_read(parent, path.name, _FILE_LIMIT).decode("utf-8"),
+            recorded = jsonlimit.loads(_read(parent, path.name, _FILE_LIMIT).decode("utf-8"),
                                   object_pairs_hook=_unique_object)
         if not isinstance(recorded, dict):
             raise ValueError()
