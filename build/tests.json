@@ -39514,8 +39514,29 @@
    "name": "a first name after a greeting comma on a short transcript line is wiped",
    "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_first_name_after_a_greeting_comma_on_its_own_line_goes",
    "status": "passing"
+  },
+  {
+   "id": "GN1207-1",
+   "phase": "ask",
+   "name": "an unlisted first name after a greeting and a comma is wiped, also after a time stamp or a short word",
+   "run": ".venv/bin/pytest tests/test_wipe_greeting_name.py::test_an_unlisted_name_after_a_greeting_goes",
+   "status": "passing"
+  },
+  {
+   "id": "GN1207-2",
+   "phase": "ask",
+   "name": "a known word, a technical word, an addressee, a code or an acronym after a greeting stays",
+   "run": ".venv/bin/pytest tests/test_wipe_greeting_name.py::test_a_known_word_or_an_addressee_after_a_greeting_stays",
+   "status": "passing"
+  },
+  {
+   "id": "GN1207-3",
+   "phase": "ask",
+   "name": "a greeting before a sentence takes no word of the sentence",
+   "run": ".venv/bin/pytest tests/test_wipe_greeting_name.py::test_a_greeting_before_a_sentence_takes_no_word_of_it",
+   "status": "passing"
   }
  ],
- "total_tests": 5645,
+ "total_tests": 5648,
  "checked": "2026-11-22"
 }

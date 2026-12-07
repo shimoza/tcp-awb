@@ -60,7 +60,7 @@ OUTCOMES = ("learned", "waiting", "refused")
 
 STRONG_RULES = frozenset((
     "salutation", "sign-off", "mail header", "reply line", "speaker label", "postal address",
-    "title before spaced letters", "title", "vocative", "initial", "initials", "calendar common name", "by-line",
+    "title before spaced letters", "title", "vocative", "name after a greeting", "initial", "initials", "calendar common name", "by-line",
     "lone first name", "login or handle", "first name in a host name or account of a code host", "login of a person",
     "names over two lines", "spaced letters", "Firma word or Russian legal form", "legal form",
     "legal form after lower-case words", "company label", "lone line before a company or role line",

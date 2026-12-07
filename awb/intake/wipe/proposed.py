@@ -2039,6 +2039,33 @@ def _vocative_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
+_GREETED_RE = re.compile(
+    r"(?i)(?<![^\W_])(?:good[ \t]+(?:morning|afternoon|evening|day)|morning|hello|hallo|hi|hey|moin|servus|"
+    r"guten[ \t]+(?:morgen|tag|abend)|grüß[ \t]+dich|welcome|willkommen|bye|tschüss|ciao|cheers|"
+    r"(?:many[ \t]+)?thanks(?:[ \t]+a[ \t]+lot)?|thank[ \t]+you(?:[ \t]+(?:very[ \t]+much|so[ \t]+much))?|"
+    r"(?:vielen[ \t]+)?dank|danke(?:[ \t]+(?:schön|sehr))?|привет|спасибо)"
+    r"[ \t]*,[ \t]*(?-i:(?P<v>[A-ZÄÖÜА-ЯЁ][^\W\d_]{2,}))(?=[ \t]*(?:[.!?,]|$))", re.MULTILINE)
+
+
+def _greeted_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """"Good morning, NAME." anywhere in a line (after a time stamp, a speaker label or a short word too): one
+    capitalised word right after a greeting or thanks and a comma, that ends the clause, is the person spoken to,
+    also a first name no list holds (after the redo of ask 2026-12-07-tcp-7zmx-1). Never a known word, a word of the
+    dictionary, vendor or technical lists, a generic addressee (Team, everyone, zusammen), a code or an acronym."""
+    out = []
+    for m in _GREETED_RE.finditer(text):
+        v = m.group("v")
+        a, b = m.start("v"), m.end("v")
+        low = v.casefold()
+        if blocked.hit(a, b) or v.isupper() or codes.is_code(v) or codes.is_project_code(v):
+            continue
+        if low not in _FIRST_NAMES and (_person_known(v) or _known_word(v) or _dictionary_word(v) or _generic_word(v)
+                                        or low in _VENDOR_WORDS or low in _LOWER_TECH or low in _GREETING_WORDS):
+            continue
+        out.append((a, b, "person"))
+    return out
+
+
 def _particle_candidates_known(text: str, blocked) -> list[tuple[int, int, str]]:
     """First von Last of the intake, not when the first word is a known word that is no first name (Freigabe von X)
     or the last word is a known word (Peter von Siemens stays a limit)."""
@@ -2445,6 +2472,7 @@ PROPOSED_RULES = (
     _particle_candidates_known,
     _von_unknown_candidates,
     _vocative_candidates,
+    _greeted_name_candidates,
     _initial_candidates_known,
     _initials_candidates,
     _cn_candidates,
