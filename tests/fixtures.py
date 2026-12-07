@@ -152,6 +152,10 @@ SERVICE_COMPANY_FORM = " ".join((MEETING_BRANDS[1], "IT"))
 # ask 2026-12-07-tcp-7zmx-1: the speaker labels of a training transcript, three letters and a digit on a line of their
 # own (Lea1 .. Lea4); the letters are a first name of rules/first-names.txt and name nobody
 LABEL_PREFIX = "Lea"
+
+# the person greeted in a transcript (Good morning, NAME.): an invented first name that rules/first-names.txt does not
+# hold, so only the place after the greeting makes it a name
+GREETED_FIRST = "Brovik"
 SERVICE_COMPANY_CODE = "ORG-PZ2A"
 
 # the self-test's own customer (awb/planted.py carries the same strings): its short form inside a company shape must
