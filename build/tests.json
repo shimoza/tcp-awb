@@ -39465,8 +39465,36 @@
    "name": "a publish the topic took is sent",
    "run": ".venv/bin/pytest tests/test_notify_answer.py::test_a_publish_the_topic_took_is_sent",
    "status": "passing"
+  },
+  {
+   "id": "SL1207-1",
+   "phase": "ask",
+   "name": "numbered speaker labels whose letters are a first name of the list stay",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_numbered_labels_of_a_first_name_stay",
+   "status": "passing"
+  },
+  {
+   "id": "SL1207-2",
+   "phase": "ask",
+   "name": "numbered speaker labels with a colon and a longer first name stay",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_numbered_labels_with_a_colon_or_a_longer_first_name_stay",
+   "status": "passing"
+  },
+  {
+   "id": "SL1207-3",
+   "phase": "ask",
+   "name": "numbered labels of a learned surname or a wiped company's abbreviation stay",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_numbered_labels_of_a_learned_surname_or_a_company_short_stay",
+   "status": "passing"
+  },
+  {
+   "id": "SL1207-4",
+   "phase": "ask",
+   "name": "a first name in prose, a name in a host name and one lone name01 are still wiped",
+   "run": ".venv/bin/pytest tests/test_wipe_speaker_labels.py::test_a_first_name_in_prose_and_a_name_in_a_host_still_go",
+   "status": "passing"
   }
  ],
- "total_tests": 5638,
+ "total_tests": 5642,
  "checked": "2026-11-22"
 }
