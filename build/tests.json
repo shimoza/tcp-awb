@@ -39451,8 +39451,22 @@
    "name": "f7 import gives expires none only where kb add would (attacker review of 2026-12-06, P3)",
    "run": ".venv/bin/pytest tests/test_review_1206_p3.py::test_f7_import_gives_expires_none_only_where_kb_add_would",
    "status": "passing"
+  },
+  {
+   "id": "NT1207-1",
+   "phase": "channels",
+   "name": "a publish the topic refused (400, 403, 404, 500) is no owner mail sent",
+   "run": ".venv/bin/pytest tests/test_notify_answer.py::test_a_publish_the_topic_refused_is_not_sent",
+   "status": "passing"
+  },
+  {
+   "id": "NT1207-2",
+   "phase": "channels",
+   "name": "a publish the topic took is sent",
+   "run": ".venv/bin/pytest tests/test_notify_answer.py::test_a_publish_the_topic_took_is_sent",
+   "status": "passing"
   }
  ],
- "total_tests": 5636,
+ "total_tests": 5638,
  "checked": "2026-11-22"
 }

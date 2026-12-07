@@ -1200,11 +1200,11 @@ class Service:
         try:
             client = cloud.Client(keys_, self.settings.get("region") or "eu-de", endpoint=self.endpoint,
                                   label=alias, timeout=30.0)
-            client.request("POST", "smn", "/v2/{project_id}/notifications/topics/%s/publish" % topic,
-                           body={"subject": subject[:100], "message": message})
+            r = client.request("POST", "smn", "/v2/{project_id}/notifications/topics/%s/publish" % topic,
+                               body={"subject": subject[:100], "message": message})
         except Exception:
             return False
-        return True
+        return bool(r.ok)            # a refused publish (403) is no mail sent (2026-12-07)
 
     def _notify_why(self) -> str:
         """A fixed word for a notify that sent nothing (awb/channels.py records it)."""
