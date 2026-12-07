@@ -70,7 +70,7 @@ def test_a_first_name_at_a_line_start_after_a_sentence_line_goes():
 
 
 def test_a_first_name_glued_by_a_dot_stays_a_piece_of_an_identifier():
-    (wiped,) = _wiped("Der Login ist admin.%s fuer die Konsole.\n" % fx.MEETING_FIRSTS[5])
+    (wiped,) = _wiped("the login is admin.%s for the console.\n" % fx.MEETING_FIRSTS[5])
     assert fx.MEETING_FIRSTS[5] not in wiped
 
 
