@@ -39612,8 +39612,64 @@
    "name": "the release notes split the amended facts like the changelog",
    "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_release_notes_split_the_amended_facts_like_the_changelog",
    "status": "passing"
+  },
+  {
+   "id": "BR1208-1",
+   "phase": "model-budget",
+   "name": "budget reading: credit set keeps the organisation limit and marks a browser reading",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_credit_set_keeps_the_organisation_limit_and_marks_a_browser_reading",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-2",
+   "phase": "model-budget",
+   "name": "budget reading: the account reading keeps the parts not given and refuses a bad shape",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_the_account_reading_keeps_the_parts_not_given_and_refuses_a_bad_shape",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-3",
+   "phase": "model-budget",
+   "name": "budget reading: observe account from the command line needs one part",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_observe_account_from_the_command_line_needs_one_part",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-4",
+   "phase": "model-budget",
+   "name": "budget reading: a grant that lapses unused and the organisation limit are warned",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_a_grant_that_lapses_unused_and_the_organisation_limit_are_warned",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-5",
+   "phase": "model-budget",
+   "name": "budget reading: a reading older than 24 hours is said and its numbers stay",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_a_reading_older_than_24_hours_is_said_and_its_numbers_stay",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-6",
+   "phase": "model-budget",
+   "name": "budget reading: the console field with the account passes the status shape and an older one too",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_the_console_field_with_the_account_passes_the_status_shape_and_an_older_one_too",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-7",
+   "phase": "model-budget",
+   "name": "budget reading: the prompt hook line comes once per session and day from nine berlin",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_the_prompt_hook_line_comes_once_per_session_and_day_from_nine_berlin",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-8",
+   "phase": "model-budget",
+   "name": "budget reading: rules show names who decides",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_rules_show_names_who_decides",
+   "status": "passing"
   }
  ],
- "total_tests": 5659,
+ "total_tests": 5667,
  "checked": "2026-11-22"
 }

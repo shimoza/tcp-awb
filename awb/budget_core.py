@@ -70,6 +70,8 @@ RULE_DEFAULTS: dict[str, object] = {
     "key_min_usd": 20.0,
     "key_warn_days": 3.0,
     "key_expiry_warn_days": 30.0,
+    "credit_lapse_warn_days": 14.0,
+    "org_warn_percent": 85.0,
     "share_awb_usd": 200.0,
     "share_home_usd": 26.0,
     "bucket": "",
@@ -245,7 +247,8 @@ def _model_name(name) -> str:
 
 def billing_reading(obj, now: float | None = None) -> dict:
     """The shape of budget/billing.json (HOME-HARNESS-PROMPT.md) or of `awb budget credit set`: purchased_usd,
-    grants with name, remaining_usd, granted_usd, expires and granted_on, read_at, source. Numbers and grant names
+    grants with name, remaining_usd, granted_usd, expires and granted_on, read_at, source, optional org (the
+    organisation monthly limit: limit_usd, spent_usd, resets as a day). Numbers and grant names
     only."""
     if not isinstance(obj, dict) or obj.get("version") != VERSION or obj.get("kind") != "billing-reading":
         raise BudgetError("the billing reading has the wrong shape")
@@ -270,6 +273,12 @@ def billing_reading(obj, now: float | None = None) -> dict:
                "purchased_usd": _num(obj.get("purchased_usd", 0.0), 0, 100000), "grants": out}
     if "promo_total_usd" in obj:
         reading["promo_total_usd"] = _num(obj["promo_total_usd"], 0, 1000000)
+    org = obj.get("org")
+    if org is not None:
+        if not isinstance(org, dict) or not (isinstance(org.get("resets"), str) and DAY_RE.match(org["resets"])):
+            raise BudgetError("the organisation limit of the billing reading has the wrong shape")
+        reading["org"] = {"limit_usd": _num(org.get("limit_usd"), 0, 1000000),
+                          "spent_usd": _num(org.get("spent_usd"), 0, 1000000), "resets": org["resets"]}
     return reading
 
 

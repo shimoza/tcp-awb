@@ -121,6 +121,8 @@ FACTS_WORD_RE = re.compile(r"^[a-z0-9][a-z0-9.+_ -]{0,47}$")
 FACTS_ROWS = 200
 BUDGET_KEYS = {"readable", "at", "subscription", "credit", "runner", "fable_credit_usd", "models", "sync", "proposals",
                "warnings"}
+BUDGET_OPTIONAL = {"account"}
+"""Fields a newer writer adds (the claude.ai account reading, 2026-12-08): a status written before them stays valid."""
 DOCS_REPORT_KEYS = {"id", "state", "repo", "kb", "checked", "title", "url", "drafted", "file"}
 DOCS_REPORT_ID_RE = re.compile(r"^DR-[0-9]{4}$")                                                   # awb.tcp.docsreport.ID_RE
 DOCS_REPORT_REPO_RE = re.compile(r"^opentelekomcloud-docs/[a-z0-9][a-z0-9._-]{0,99}$")
@@ -189,7 +191,7 @@ def budget_ok(view) -> bool:
 
     if view == {"readable": False}:
         return True
-    return (isinstance(view, dict) and set(view) == BUDGET_KEYS and view["readable"] is True
+    return (isinstance(view, dict) and BUDGET_KEYS <= set(view) <= BUDGET_KEYS | BUDGET_OPTIONAL and view["readable"] is True
             and isinstance(view["proposals"], list) and isinstance(view["warnings"], list) and plain(view, 0))
 
 

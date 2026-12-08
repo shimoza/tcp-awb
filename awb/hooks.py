@@ -822,7 +822,7 @@ def _rules_notice(data: dict, extra: str | None = None) -> None:
         return
     texts = [t for t in (extra, _rules_text(data), _kb_text(data), _dev_requests(data),
                          _desk_requests(data), _handover_notice(data), _lessons_notice(data),
-                         _unclear_notice(data), _docs_rework(data)) if t]
+                         _unclear_notice(data), _docs_rework(data), _budget_notice(data)) if t]
     said = "\n".join(texts)
     if said:
         # over the inline limit the knowledge block (a lead) goes last and a long list of notes is folded
@@ -860,6 +860,14 @@ def _dev_requests(data: dict) -> str:
         return "\n".join(devask.notices(config.paths(), _session_folder(data), data.get("session_id")))
     except (OSError, ValueError, devask.AskError):
         return ""
+
+
+def _budget_notice(data: dict) -> str:
+    """The daily browser reading of the model budget is due (awb/budget.py reading_notice): once per session and
+    day from 09:00 Europe/Berlin, owner sessions in a repository checkout only."""
+    from awb import budget
+
+    return budget.reading_notice(_session_folder(data), data.get("session_id"))
 
 
 def _docs_rework(data: dict) -> str:

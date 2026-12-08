@@ -252,6 +252,11 @@ def array(items: dict, description: str = "", **extra) -> dict:
     return s
 
 
+def _nullable_obj(properties: dict, nullable: bool = True, description: str = "") -> dict:
+    """An answer object that may be null."""
+    return {**obj(properties, description=description), "nullable": nullable}
+
+
 def obj(properties: dict, required: list | None = None, description: str = "", closed: bool = False) -> dict:
     """An object. Every property is required unless `required` names fewer. A request is closed: the backend
     refuses fields it does not know. An answer stays open, so a new field is an additive change."""
@@ -1363,6 +1368,11 @@ def _schemas() -> dict:
                 "awb_left": number("USD of the Workbench share left.", nullable=True),
                 "home_left": number("USD of the home harness share left.", nullable=True),
                 "share": obj({"awb": number(), "home": number()}, description="The shares the owner confirmed."),
+                "org": _nullable_obj({"limit_usd": number("The organisation monthly spend limit."),
+                            "spent_usd": number("Spent this month at the reading."),
+                            "resets": string("The day the month's spend resets (UTC).", format="date")},
+                           nullable=True, description="The Console Spend limits page at the reading; null when not "
+                                                      "read. Only the owner changes the limit."),
             }, required=["mode"]),
             "runner": obj({
                 "build_mode": string("build_model of the host file."),
@@ -1376,6 +1386,28 @@ def _schemas() -> dict:
                           description="Per task class the model id and the pot."),
             "sync": obj({"at": string("The last sync of the shared file.", nullable=True, format="date-time"),
                          "ok": _typed("boolean", "Whether it worked; null when it never ran.", True, {})}),
+            "account": obj({
+                "read_at": string("When the claude.ai account reading was taken.", nullable=True, format="date-time"),
+                "source": string("browser, screenshot or app.", nullable=True),
+                "currency": string("The currency of the account numbers.", nullable=True),
+                "usage_credits": _nullable_obj({"balance": number("Usage credits left."),
+                                      "cap": number("The monthly cap.", nullable=True),
+                                      "spent": number("Spent of the cap this month.", nullable=True),
+                                      "on": _typed("boolean", "Whether they are switched on; null unknown.", True, {}),
+                                      "auto_reload": _typed("boolean", "Auto-reload; null unknown.", True, {})},
+                                     nullable=True, description="The usage credits of the claude.ai account."),
+                "fable_resets": _nullable_obj({"count": integer("Free Fable resets available."),
+                                     "expires": string("When they expire.", nullable=True, format="date-time")},
+                                    nullable=True, description="Only the owner uses a reset."),
+                "cloud_credit": _nullable_obj({"balance": number("Credit left for cloud sessions."),
+                                     "expires": string("When it lapses.", nullable=True, format="date-time")},
+                                    nullable=True, description="The credit of Claude cloud sessions; null not read."),
+                "reading_hours": number("Age in hours of the older of the Console and the account reading; null "
+                                        "when one is missing.", nullable=True),
+                "reading_due": boolean("true when the daily browser reading is older than 24 h or incomplete: the "
+                                       "numbers stay with their date.")},
+                description="The claude.ai account numbers and the age of the daily browser reading; missing in a "
+                            "status written before 2026-12-08."),
             "proposals": array(string(), "What waits on the owner's word, with its rule or command."),
             "warnings": array(string(), "Low balance, a lapsing grant, an expiring key, a stale reading."),
         }, required=["readable"], description="The model budget (awb budget): the subscription and the API credit, "

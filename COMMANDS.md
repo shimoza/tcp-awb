@@ -425,12 +425,13 @@ home harness copies. Design: `presentations/model-budget/DESIGN.md` on the owner
 | `awb budget observe sub --weekly PCT [--model fable=PCT] --reset ISO [--extra on\|off]` | the reading of the app's usage card, taken by a session in the app; a reading older than 12 hours counts as unknown |
 | `awb budget statusline` | for the client's statusline: reads its JSON on stdin, keeps `rate_limits.seven_day` as the weekly reading (the per-model windows of the last reading stay while the reset is the same) and prints `week 84% · fable closed · credit spend`; it writes `sub.json` only when the percent or the reset changed or the reading is 10 minutes old, and a failure is silent |
 | `awb budget statusline --install` | sets that statusline in the calling user's `~/.claude/settings.json` (every other key and the file mode stay, another statusline is refused). Only an interactive `claude` calls a statusline: the app and the build runner run the client headless, so the runner adds its own reading, weekly 100 % until the reset its weekly limit text names |
-| `awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]` | the manual fallback of the weekly billing reading (the Console billing page): one `--grant` per promotional grant |
+| `awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--org-limit USD --org-spent USD --org-reset DAY] [--browser] [--owner-word TEXT]` | the Console reading: one `--grant` per promotional grant (Billing) and the organisation monthly limit with its use this month and its reset day (Spend limits). `--browser` marks the daily reading in the owner's Chrome (source "browser reading"). A later home reading without the limit keeps the limit of this one. `show` warns when the month's use (the reading plus the key spend since) reaches `org_warn_percent` (85) of the limit, and when a grant lapses within `credit_lapse_warn_days` (14) with more left than the 7-day pace will use |
+| `awb budget observe account [--usage-credits EUR --usage-credits-cap EUR --usage-credits-spent EUR --usage-credits-on on\|off --auto-reload on\|off] [--fable-resets N --fable-resets-expire ISO] [--cloud-credit EUR --cloud-credit-expire ISO] [--currency EUR\|USD] [--source browser\|screenshot\|app]` | the claude.ai account numbers no other reading carries: the usage credits (balance, monthly cap, on or off, auto-reload), the free Fable resets (count, expiry) and the credit of cloud sessions. A part not given stays as last read. `show`, the console tile and the portal show them with their date; when the Console or the account reading is older than 24 h `show` says the daily browser reading is due and the prompt hook of an owner session in the repository says it once a day from 09:00 MEZ (`presentations/model-budget/BROWSER-READING.md`); the numbers stay |
 | `awb budget sync` | the shared budget file in the prefix `budget/` of the exchange bucket (rules `bucket`, `bucket_keys` as `pass:ENTRY`, `bucket_region`, `bucket_prefix`): compares `shares.json` with the owner's shares of this host (those `share accept` wrote; the bucket copy is never taken), reads `home.json` and `billing.json` (the home harness's weekly reading, source "home billing reading"; older than 8 days it is stale and switches nothing; an object dated more than 10 minutes ahead or larger than 256 KiB is refused), writes `awb.json` (the Workbench key spend per day, its Fable part, a share request). The serving runner runs it every 30 minutes |
 | `awb budget share propose AWB HOME --why TEXT` | a request for other shares, sent with the next sync |
 | `awb budget share accept AWB HOME --owner-word TEXT` | the owner's confirmed shares: `shares.json` in the bucket and `shares-owner.json` in the state folder, the only shares the Workbench uses, with the policy version `CORE_VERSION` of `awb/budget_core.py` (sync names a shares.json confirmed under another version; an edit of the file alone changes nothing) |
 | `awb budget keys` | the keys in use by name and use (awb-ask, awb-build, the home harness), their expiry from the rules, the estimated balance and the warnings; never a key value |
-| `awb budget rules [show]` / `sudo awb budget rules set NAME VALUE` | the owner rules with their defaults; one rule changed with a dated backup of the file. The file and its backup stay root's with group awb and 640. Under sudo every other `awb budget` command runs as the owner who called sudo. Never automatic in any rule: the organisation spend limit, extra usage, a key and the shares |
+| `awb budget rules [show]` / `sudo awb budget rules set NAME VALUE` | the owner rules with their defaults; one rule changed with a dated backup of the file. The file and its backup stay root's with group awb and 640. Under sudo every other `awb budget` command runs as the owner who called sudo. Never automatic in any rule: the organisation spend limit, extra usage, a key and the shares. `rules show` ends with who decides: the steering session alone (the runner on login or key, Fable or Opus per task, the weekly key cap inside the organisation limit, the lapse and limit warnings, the daily reading), only the owner (the organisation limit, buying credit, auto-reload, usage credits on or off, a key on or off, a free Fable reset, the shares) |
 
 ## Public documentation (inside a project)
 
@@ -3152,20 +3153,36 @@ one line per run: id, state, finish time
 ### `awb budget model CLS`
 - `CLS`: (one of mechanical, build, review, judgment, ask)
 
-### `awb budget observe WHAT --weekly WEEKLY [--model NAME=PCT] --reset RESET [--extra EXTRA]`
-- `WHAT`: (one of sub)
+### `awb budget observe WHAT [--weekly WEEKLY] [--model NAME=PCT] [--reset RESET] [--extra EXTRA] [--usage-credits USAGE_CREDITS] [--usage-credits-cap USAGE_CREDITS_CAP] [--usage-credits-spent USAGE_CREDITS_SPENT] [--usage-credits-on USAGE_CREDITS_ON] [--auto-reload AUTO_RELOAD] [--fable-resets FABLE_RESETS] [--fable-resets-expire FABLE_RESETS_EXPIRE] [--cloud-credit CLOUD_CREDIT] [--cloud-credit-expire CLOUD_CREDIT_EXPIRE] [--currency CURRENCY] [--source SOURCE] [--owner-word OWNER_WORD]`
+- `WHAT`: (one of sub, account)
 - `--weekly WEEKLY`
 - `--model NAME=PCT`
 - `--reset RESET`
 - `--extra EXTRA`
+- `--usage-credits USAGE_CREDITS`
+- `--usage-credits-cap USAGE_CREDITS_CAP`
+- `--usage-credits-spent USAGE_CREDITS_SPENT`
+- `--usage-credits-on USAGE_CREDITS_ON`
+- `--auto-reload AUTO_RELOAD`
+- `--fable-resets FABLE_RESETS`
+- `--fable-resets-expire FABLE_RESETS_EXPIRE`
+- `--cloud-credit CLOUD_CREDIT`
+- `--cloud-credit-expire CLOUD_CREDIT_EXPIRE`
+- `--currency CURRENCY`
+- `--source SOURCE`
+- `--owner-word OWNER_WORD`
 
 ### `awb budget statusline [--install]`
 - `--install`
 
-### `awb budget credit WHAT --grant NAME=USD@EXPIRES [--purchased PURCHASED] [--owner-word OWNER_WORD]`
+### `awb budget credit WHAT --grant NAME=USD@EXPIRES [--purchased PURCHASED] [--org-limit ORG_LIMIT] [--org-spent ORG_SPENT] [--org-reset DAY] [--browser] [--owner-word OWNER_WORD]`
 - `WHAT`: (one of set)
 - `--grant NAME=USD@EXPIRES`
 - `--purchased PURCHASED`
+- `--org-limit ORG_LIMIT`
+- `--org-spent ORG_SPENT`
+- `--org-reset DAY`
+- `--browser`
 - `--owner-word OWNER_WORD`
 
 ### `awb budget sync`

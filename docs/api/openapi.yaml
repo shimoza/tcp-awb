@@ -9878,6 +9878,25 @@ components:
               required:
                 - awb
                 - home
+            org:
+              type: object
+              description: "The Console Spend limits page at the reading; null when not read. Only the owner changes the limit."
+              properties:
+                limit_usd:
+                  type: number
+                  description: The organisation monthly spend limit.
+                spent_usd:
+                  type: number
+                  description: Spent this month at the reading.
+                resets:
+                  type: string
+                  description: The day the month's spend resets (UTC).
+                  format: date
+              required:
+                - limit_usd
+                - spent_usd
+                - resets
+              nullable: true
           required:
             - mode
         runner:
@@ -9982,6 +10001,111 @@ components:
           required:
             - at
             - ok
+        account:
+          type: object
+          description: "The claude.ai account numbers and the age of the daily browser reading; missing in a status written before 2026-12-08."
+          properties:
+            read_at:
+              type:
+                - string
+                - "null"
+              description: When the claude.ai account reading was taken.
+              format: date-time
+            source:
+              type:
+                - string
+                - "null"
+              description: browser, screenshot or app.
+            currency:
+              type:
+                - string
+                - "null"
+              description: The currency of the account numbers.
+            usage_credits:
+              type: object
+              description: The usage credits of the claude.ai account.
+              properties:
+                balance:
+                  type: number
+                  description: Usage credits left.
+                cap:
+                  type:
+                    - number
+                    - "null"
+                  description: The monthly cap.
+                spent:
+                  type:
+                    - number
+                    - "null"
+                  description: Spent of the cap this month.
+                "on":
+                  type:
+                    - boolean
+                    - "null"
+                  description: "Whether they are switched on; null unknown."
+                auto_reload:
+                  type:
+                    - boolean
+                    - "null"
+                  description: "Auto-reload; null unknown."
+              required:
+                - balance
+                - cap
+                - spent
+                - "on"
+                - auto_reload
+              nullable: true
+            fable_resets:
+              type: object
+              description: Only the owner uses a reset.
+              properties:
+                count:
+                  type: integer
+                  description: Free Fable resets available.
+                expires:
+                  type:
+                    - string
+                    - "null"
+                  description: When they expire.
+                  format: date-time
+              required:
+                - count
+                - expires
+              nullable: true
+            cloud_credit:
+              type: object
+              description: "The credit of Claude cloud sessions; null not read."
+              properties:
+                balance:
+                  type: number
+                  description: Credit left for cloud sessions.
+                expires:
+                  type:
+                    - string
+                    - "null"
+                  description: When it lapses.
+                  format: date-time
+              required:
+                - balance
+                - expires
+              nullable: true
+            reading_hours:
+              type:
+                - number
+                - "null"
+              description: "Age in hours of the older of the Console and the account reading; null when one is missing."
+            reading_due:
+              type: boolean
+              description: "true when the daily browser reading is older than 24 h or incomplete: the numbers stay with their date."
+          required:
+            - read_at
+            - source
+            - currency
+            - usage_credits
+            - fable_resets
+            - cloud_credit
+            - reading_hours
+            - reading_due
         proposals:
           type: array
           description: What waits on the owner's word, with its rule or command.

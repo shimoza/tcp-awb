@@ -13,8 +13,16 @@ of 2026-12-05 with the change to D3: the weekly billing reading comes from the h
     awb budget statusline               the client's statusline: reads its JSON on stdin, keeps the weekly window
                                         (one small write, only when it changed), prints one short line
     awb budget statusline --install     sets that statusline in the calling user's ~/.claude/settings.json
-    awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--owner-word TEXT]
-                                        the manual fallback of the billing reading (the Console billing page)
+    awb budget credit set --grant "NAME=USD@EXPIRES" ... [--purchased USD] [--org-limit USD --org-spent USD
+                          --org-reset DAY] [--browser] [--owner-word TEXT]
+                                        the Console reading: Billing (grants, purchased) and Spend limits (the
+                                        organisation monthly limit, its use, its reset); --browser for the daily
+                                        reading in the owner's Chrome (BROWSER-READING.md)
+    awb budget observe account [--usage-credits EUR --usage-credits-cap EUR --usage-credits-spent EUR
+                          --usage-credits-on on|off --auto-reload on|off] [--fable-resets N --fable-resets-expire ISO]
+                          [--cloud-credit EUR] [--currency EUR] [--source browser|screenshot|app] [--owner-word TEXT]
+                                        the claude.ai account numbers no other reading carries: usage credits,
+                                        free Fable resets, the cloud session credit (account.json)
     awb budget sync                     the shared budget file in the exchange bucket: read home.json and
                                         billing.json, compare shares.json with the owner's shares of this host
                                         (never taken from the bucket), write awb.json; an object dated more than
@@ -54,7 +62,7 @@ OWNER_SHARES = "shares-owner.json"
 """The shares `awb budget share accept` wrote on this host: the only shares the Workbench trusts. The copy in the
 bucket is compared with it and never taken (attacker review 2026-12-05, P1-2: the bucket pair is shared with the home
 side, which could write "by": "owner" with any numbers or a confirmed_at in 2099)."""
-FILES = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "decision.json", "request.json")
+FILES = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "decision.json", "request.json", "account.json")
 SHARED = ("shares.json", "home.json", "billing.json", "awb.json")
 """The four objects under the prefix of the exchange bucket; the Workbench writes awb.json and, on the owner's
 command, shares.json, never home.json or billing.json."""
@@ -213,6 +221,7 @@ def decide(apply: bool = False, now: float | None = None, runs: Path | None = No
         d["warnings"].append("the home harness has not reported its spend")
     elif d["home_stale"]:
         d["warnings"].append("the home harness has not reported for %d days" % core.SIDE_STALE_DAYS)
+    d["warnings"].extend(_watch_warnings(st, d, load_rules(), now))
     if st["home"] and st["home"].get("request"):
         r = st["home"]["request"]
         d["proposals"].append("the home harness asks for shares awb %.2f, home %.2f: awb budget share accept"
@@ -273,7 +282,7 @@ def _announce(before, d: dict, now: float) -> None:
         pass
 
 
-INPUTS = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "request.json")
+INPUTS = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "request.json", "account.json")
 """The readings a decision is made of: one written after the decision makes it old."""
 
 
@@ -413,8 +422,11 @@ def statusline_install(settings: Path | None = None, command: str = STATUSLINE_C
     return "written: %s" % path
 
 
-def credit_set(grants: list[str], purchased: float, word: str | None, now: float | None = None) -> dict:
-    """`NAME=USD@EXPIRES` per grant (EXPIRES an ISO time with its offset or a day); the manual billing reading."""
+def credit_set(grants: list[str], purchased: float, word: str | None, now: float | None = None,
+               org: dict | None = None, browser: bool = False) -> dict:
+    """`NAME=USD@EXPIRES` per grant (EXPIRES an ISO time with its offset or a day); the Console reading. `org` is
+    {"limit_usd", "spent_usd", "resets": DAY} of the Spend limits page; `browser` marks the daily reading in the
+    owner's Chrome (presentations/model-budget/BROWSER-READING.md)."""
     now = time.time() if now is None else now
     rows = []
     for g in grants:
@@ -422,11 +434,158 @@ def credit_set(grants: list[str], purchased: float, word: str | None, now: float
         if not m:
             raise BudgetFailed("a grant is NAME=USD@EXPIRES, for example 'API credit (Max)=96.58@2026-12-20T01:00+01:00'")
         rows.append({"name": m.group(1).strip(), "remaining_usd": float(m.group(2)), "expires": m.group(3)})
-    source = "owner's word" if word else "owner command"
-    reading = core.billing_reading({"version": 1, "side": "awb", "kind": "billing-reading", "read_at": core.iso(now),
-                                    "source": source, "purchased_usd": purchased, "grants": rows})
+    source = BROWSER_SOURCE if browser else "owner's word" if word else "owner command"
+    obj = {"version": 1, "side": "awb", "kind": "billing-reading", "read_at": core.iso(now), "source": source,
+           "purchased_usd": purchased, "grants": rows}
+    if org is not None:
+        obj["org"] = org
+    reading = core.billing_reading(obj)
     _write_json(state_dir() / "billing.json", reading)
     return reading
+
+
+BROWSER_SOURCE = "browser reading"
+READING_HOURS = 24
+"""The daily browser reading (BROWSER-READING.md) is due when the newest Console or account reading is older than
+this; the numbers of the last reading stay and are shown with their date."""
+READING_HOUR_BERLIN = 9
+"""The reading is asked for from 09:00 Europe/Berlin on (the owner's day)."""
+SOURCES = ("browser", "screenshot", "app")
+CURRENCIES = ("EUR", "USD")
+
+
+def account_reading(obj, now: float | None = None) -> dict:
+    """account.json: the claude.ai account numbers of the Settings, Usage page that no other reading carries. Every
+    part is optional; a part is a dict of numbers and on/off words only."""
+    if not isinstance(obj, dict) or obj.get("version") != 1:
+        raise core.BudgetError("the account reading has the wrong shape")
+    cur = obj.get("currency", "EUR")
+    if cur not in CURRENCIES:
+        raise core.BudgetError("the account reading has the wrong currency")
+    out = {"version": 1, "read_at": core.iso(core.past_time(obj.get("read_at"), now)),
+           "source": core._text(obj.get("source", ""), 40), "currency": cur,
+           "usage_credits": None, "fable_resets": None, "cloud_credit": None}
+    uc = obj.get("usage_credits")
+    if uc is not None:
+        if not isinstance(uc, dict) or any(uc.get(k) not in (True, False, None) for k in ("on", "auto_reload")):
+            raise core.BudgetError("the usage credits of the account reading have the wrong shape")
+        out["usage_credits"] = {
+            "balance": core._num(uc.get("balance"), 0, 100000),
+            "cap": None if uc.get("cap") is None else core._num(uc["cap"], 0, 100000),
+            "spent": None if uc.get("spent") is None else core._num(uc["spent"], 0, 100000),
+            "on": uc.get("on"), "auto_reload": uc.get("auto_reload")}
+    fr = obj.get("fable_resets")
+    if fr is not None:
+        if not isinstance(fr, dict) or not isinstance(fr.get("count"), int) or isinstance(fr["count"], bool) \
+                or not 0 <= fr["count"] <= 50:
+            raise core.BudgetError("the Fable resets of the account reading have the wrong shape")
+        out["fable_resets"] = {"count": fr["count"],
+                               "expires": None if fr.get("expires") is None else core.iso(core.parse_time(fr["expires"]))}
+    cc = obj.get("cloud_credit")
+    if cc is not None:
+        if not isinstance(cc, dict):
+            raise core.BudgetError("the cloud credit of the account reading has the wrong shape")
+        out["cloud_credit"] = {"balance": core._num(cc.get("balance"), 0, 100000),
+                               "expires": None if cc.get("expires") is None else core.iso(core.parse_time(cc["expires"]))}
+    return out
+
+
+def account_set(usage_credits: dict | None = None, fable_resets: dict | None = None, cloud_credit: dict | None = None,
+                currency: str = "EUR", source: str = "browser", now: float | None = None) -> dict:
+    """`awb budget observe account`: the parts given replace those of the last reading, the others stay with it."""
+    now = time.time() if now is None else now
+    if source not in SOURCES:
+        raise BudgetFailed("--source is one of %s" % ", ".join(SOURCES))
+    old = _checked("account.json", lambda o: account_reading(o, now)) or {}
+    obj = {"version": 1, "read_at": core.iso(now), "source": source, "currency": currency,
+           "usage_credits": usage_credits if usage_credits is not None else old.get("usage_credits"),
+           "fable_resets": fable_resets if fable_resets is not None else old.get("fable_resets"),
+           "cloud_credit": cloud_credit if cloud_credit is not None else old.get("cloud_credit")}
+    if all(obj[k] is None for k in ("usage_credits", "fable_resets", "cloud_credit")):
+        raise BudgetFailed("observe account needs at least one of the usage credits, the Fable resets or the cloud credit")
+    reading = account_reading(obj, now)
+    _write_json(state_dir() / "account.json", reading)
+    return reading
+
+
+def reading_age(now: float) -> dict:
+    """The age of the readings the daily browser reading renews: {"console": ISO|None, "account": ISO|None,
+    "hours": float|None (of the older one), "due": bool}."""
+    billing = _checked("billing.json", lambda o: core.billing_reading(o, now))
+    account = _checked("account.json", lambda o: account_reading(o, now))
+    ats = [core.parse_time(r["read_at"]) for r in (billing, account) if r]
+    hours = round((now - min(ats)) / 3600, 1) if len(ats) == 2 else None
+    return {"console": billing["read_at"] if billing else None, "account": account["read_at"] if account else None,
+            "hours": hours, "due": hours is None or hours > READING_HOURS}
+
+
+def _watch_warnings(st: dict, d: dict, rules: dict, now: float) -> list[str]:
+    """The warnings of the daily watch (the steering session's own decisions, DESIGN.md section 13): a grant that
+    lapses within credit_lapse_warn_days with more left than the 7-day pace will use, the organisation monthly limit
+    at org_warn_percent, a Console or account reading older than READING_HOURS. Never raises."""
+    out = []
+    try:
+        est = d.get("estimate") or {"grants": []}
+        pace = st["awb"]["week_usd"] / 7
+        for g in est["grants"]:
+            days = (core.parse_time(g["expires"]) - now) / core.DAY
+            left = g["estimate_usd"]
+            if 3 < days <= rules["credit_lapse_warn_days"] and left >= 1 and pace * days < left:
+                out.append("%s: about %.2f USD lapse on %s (in %.0f days); at the 7-day pace %.2f of it is used"
+                           % (g["name"], left, g["expires"][:10], days, pace * days))
+        org = (st.get("billing") or {}).get("org")
+        if org and org["limit_usd"] > 0:
+            since = core.spent_since(st["awb"]["spent"], core.parse_time(st["billing"]["read_at"]))
+            used = org["spent_usd"] + since
+            if used >= org["limit_usd"] * rules["org_warn_percent"] / 100:
+                out.append("the organisation monthly limit is at about %.0f %% (%.2f of %.2f USD, resets %s): "
+                           "only the owner raises it" % (100 * used / org["limit_usd"], used, org["limit_usd"],
+                                                         org["resets"]))
+        age = reading_age(now)
+        if age["due"]:
+            out.append("the daily browser reading is due (%s): the numbers of the last reading stay"
+                       % ("last Console %s, account %s" % (age["console"] or "never", age["account"] or "never")))
+    except Exception:
+        pass
+    return out
+
+
+def reading_notice(cwd: str, session_id, now: float | None = None) -> str:
+    """One line for the steering session's prompt hook (awb/hooks.py): from 09:00 Europe/Berlin, when the daily
+    browser reading is older than READING_HOURS, once per session and day. Only an owner session in a checkout of
+    this repository sees it; it never raises and reads nothing but the state folder."""
+    try:
+        from awb import config
+
+        if config.is_work_user() or config.is_build_user() or not isinstance(session_id, str) or not session_id:
+            return ""
+        root = Path(cwd).resolve()
+        if not any((r / ".git").exists() and (r / "awb/budget.py").is_file() for r in (root, *root.parents)):
+            return ""
+        now = time.time() if now is None else now
+        from zoneinfo import ZoneInfo
+
+        local = dt.datetime.fromtimestamp(now, ZoneInfo("Europe/Berlin"))
+        if local.hour < READING_HOUR_BERLIN:
+            return ""
+        age = reading_age(now)
+        if not age["due"]:
+            return ""
+        mark = state_dir() / "notice-seen.json"
+        seen = _read_json(mark)
+        seen = seen if isinstance(seen, dict) else {}
+        key = hashlib.sha256(session_id.encode()).hexdigest()[:16]
+        day = local.date().isoformat()
+        if seen.get(key) == day:
+            return ""
+        seen = {k: v for k, v in seen.items() if v == day}
+        seen[key] = day
+        _write_json(mark, seen)
+        return ("budget: the daily browser reading is due (last Console %s, account %s): read the pages of "
+                "presentations/model-budget/BROWSER-READING.md and record them" % (
+                    age["console"] or "never", age["account"] or "never"))
+    except Exception:
+        return ""
 
 
 # --------------------------------------------------------------------------- the shared file
@@ -538,6 +697,8 @@ def sync(now: float | None = None, client=None, runs: Path | None = None) -> lis
             reading["source"] = "home billing reading"
             local = _checked("billing.json", lambda o: core.billing_reading(o, now))
             if local is None or core.parse_time(reading["read_at"]) >= core.parse_time(local["read_at"]):
+                if local and "org" in local and "org" not in reading:
+                    reading["org"] = local["org"]       # the home harness reads Billing only, not Spend limits
                 _write_json(state_dir() / "billing.json", reading)
             stale = now - core.parse_time(reading["read_at"]) > core.BILLING_STALE_DAYS * core.DAY
             lines.append("billing.json: read %s%s" % (reading["read_at"], ", stale" if stale else ""))
@@ -694,13 +855,22 @@ def view(now: float | None = None) -> dict:
                    "grants": [{"name": g["name"], "remaining_usd": g["remaining_usd"],
                                "estimate_usd": g["estimate_usd"], "expires": g["expires"]} for g in est["grants"]],
                    "purchased_usd": est["purchased_usd"], "awb_left": c["awb_left"], "home_left": c["home_left"],
-                   "share": c["share"]},
+                   "share": c["share"], "org": (billing or {}).get("org")},
         "runner": {"build_mode": d["build_mode"], "pot": d["applied"]["runner_pot"],
                    "key_cap_usd": d["applied"]["key_cap_usd"]},
         "fable_credit_usd": d["fable_credit_usd"],
         "models": {k: {"id": v["id"], "pot": v["pot"]} for k, v in d["models"].items()},
-        "sync": _sync_view(),
+        "sync": _sync_view(), "account": _account_view(now),
         "proposals": d["proposals"][:10], "warnings": d["warnings"][:10]}
+
+
+def _account_view(now: float) -> dict:
+    """The claude.ai account reading and the age of the daily browser reading, for the console tile."""
+    a = _checked("account.json", lambda o: account_reading(o, now)) or {}
+    age = reading_age(now)
+    return {"read_at": a.get("read_at"), "source": a.get("source"), "currency": a.get("currency"),
+            "usage_credits": a.get("usage_credits"), "fable_resets": a.get("fable_resets"),
+            "cloud_credit": a.get("cloud_credit"), "reading_hours": age["hours"], "reading_due": age["due"]}
 
 
 def _sync_view() -> dict:
@@ -708,6 +878,55 @@ def _sync_view() -> dict:
     if not isinstance(last, dict) or not isinstance(last.get("at"), str):
         return {"at": None, "ok": None}
     return {"at": last["at"], "ok": bool(last.get("ok"))}
+
+
+def account_lines(now: float) -> list[str]:
+    """The organisation limit, the claude.ai account numbers and the age of the daily browser reading."""
+    out = []
+    billing = _checked("billing.json", lambda o: core.billing_reading(o, now))
+    org = (billing or {}).get("org")
+    if org:
+        out.append("organisation limit: %.2f of %.2f USD spent this month (read %s), resets %s" % (
+            org["spent_usd"], org["limit_usd"], billing["read_at"], org["resets"]))
+    else:
+        out.append("organisation limit: no reading")
+    a = _checked("account.json", lambda o: account_reading(o, now))
+    if a is None:
+        out.append("claude.ai account: no reading")
+    else:
+        cur, onoff = a["currency"], (lambda v: "unknown" if v is None else "on" if v else "off")
+        out.append("claude.ai account (read %s, %s):" % (a["read_at"], a["source"]))
+        uc = a["usage_credits"]
+        if uc:
+            out.append("  usage credits %.2f %s, %s, monthly cap %s%s, auto-reload %s" % (
+                uc["balance"], cur, onoff(uc["on"]), "-" if uc["cap"] is None else "%.2f %s" % (uc["cap"], cur),
+                "" if uc["spent"] is None else " (%.2f spent)" % uc["spent"], onoff(uc["auto_reload"])))
+        fr = a["fable_resets"]
+        if fr:
+            out.append("  free Fable resets: %d%s (only the owner uses one)" % (
+                fr["count"], "" if not fr["expires"] else ", expire " + fr["expires"]))
+        cc = a["cloud_credit"]
+        out.append("  cloud session credit: " + ("no reading" if not cc else "%.2f %s%s" % (
+            cc["balance"], cur, "" if not cc["expires"] else " until " + cc["expires"])))
+    age = reading_age(now)
+    out.append("daily browser reading: %s" % ("never" if age["console"] is None and age["account"] is None else
+               "Console %s, account %s%s" % (age["console"] or "never", age["account"] or "never",
+                                             ", due (older than %d h): the numbers above are of that date"
+                                             % READING_HOURS if age["due"] else "")))
+    return out
+
+
+DECISIONS_TEXT = """\
+# Who decides (presentations/model-budget/DESIGN.md section 13)
+# the steering session alone, written in the chat in one line each:
+#   the runner on login or key (build_model inside the owner rules and the weekly key cap)
+#   Fable or Opus per task (the model table, Fable from the credit inside fable_credit_cap_usd)
+#   the weekly key cap inside auto_key_cap_max_usd and the organisation monthly limit
+#   a warning before a grant lapses (credit_lapse_warn_days) or the organisation limit nears (org_warn_percent)
+#   the daily browser reading (BROWSER-READING.md)
+# only the owner: the organisation monthly limit, buying credit, auto-reload, usage credits on or off,
+#   enabling or disabling a key, using a free Fable reset, the shares
+"""
 
 
 def show_text(d: dict) -> list[str]:
@@ -730,6 +949,7 @@ def show_text(d: dict) -> list[str]:
     lines.append("Fable from the credit: %.2f USD" % d["fable_credit_usd"])
     for k, v in d["models"].items():
         lines.append("  %-10s %s on the %s" % (k, v["id"], v["pot"]))
+    lines += account_lines(time.time())
     lines += ["proposal: " + p for p in d["proposals"]]
     lines += ["warning: " + w for w in d["warnings"]]
     lines += ["reminder: " + r for r in bench_reminders(d)]
@@ -770,17 +990,33 @@ def _parser() -> argparse.ArgumentParser:
     s = sub.add_parser("model")
     s.add_argument("cls", choices=core.CLASSES)
     s = sub.add_parser("observe")
-    s.add_argument("what", choices=("sub",))
-    s.add_argument("--weekly", type=float, required=True)
+    s.add_argument("what", choices=("sub", "account"))
+    s.add_argument("--weekly", type=float)
     s.add_argument("--model", action="append", default=[], metavar="NAME=PCT")
-    s.add_argument("--reset", required=True)
+    s.add_argument("--reset")
     s.add_argument("--extra", choices=("on", "off"))
+    s.add_argument("--usage-credits", type=float)
+    s.add_argument("--usage-credits-cap", type=float)
+    s.add_argument("--usage-credits-spent", type=float)
+    s.add_argument("--usage-credits-on", choices=("on", "off"))
+    s.add_argument("--auto-reload", choices=("on", "off"))
+    s.add_argument("--fable-resets", type=int)
+    s.add_argument("--fable-resets-expire")
+    s.add_argument("--cloud-credit", type=float)
+    s.add_argument("--cloud-credit-expire")
+    s.add_argument("--currency", choices=CURRENCIES, default="EUR")
+    s.add_argument("--source", choices=SOURCES, default="browser")
+    s.add_argument("--owner-word")
     s = sub.add_parser("statusline")
     s.add_argument("--install", action="store_true")
     s = sub.add_parser("credit")
     s.add_argument("what", choices=("set",))
     s.add_argument("--grant", action="append", required=True, metavar="NAME=USD@EXPIRES")
     s.add_argument("--purchased", type=float, default=0.0)
+    s.add_argument("--org-limit", type=float)
+    s.add_argument("--org-spent", type=float)
+    s.add_argument("--org-reset", metavar="DAY")
+    s.add_argument("--browser", action="store_true")
     s.add_argument("--owner-word")
     sub.add_parser("sync")
     s = sub.add_parser("share")
@@ -826,7 +1062,18 @@ def main(argv: list[str] | None = None) -> int:
             for r in bench_reminders({"bench_due": {k: v for k, v in (d.get("bench_due") or {}).items()
                                                     if k == a.cls}}):
                 print("reminder: " + r, file=sys.stderr)
+        elif a.cmd == "observe" and a.what == "account":
+            onoff = lambda v: None if v is None else v == "on"  # noqa: E731
+            uc = None if a.usage_credits is None else {
+                "balance": a.usage_credits, "cap": a.usage_credits_cap, "spent": a.usage_credits_spent,
+                "on": onoff(a.usage_credits_on), "auto_reload": onoff(a.auto_reload)}
+            fr = None if a.fable_resets is None else {"count": a.fable_resets, "expires": a.fable_resets_expire}
+            cc = None if a.cloud_credit is None else {"balance": a.cloud_credit, "expires": a.cloud_credit_expire}
+            account_set(uc, fr, cc, a.currency, a.source)
+            print("\n".join(account_lines(time.time())[1:-1]))
         elif a.cmd == "observe":
+            if a.weekly is None or a.reset is None:
+                raise BudgetFailed("observe sub needs --weekly and --reset")
             models = {}
             for m in a.model:
                 name, _, pct = m.partition("=")
@@ -839,7 +1086,12 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "statusline":
             print(statusline_install() if a.install else statusline(sys.stdin.read(64 << 10)))
         elif a.cmd == "credit":
-            r = credit_set(a.grant, a.purchased, a.owner_word)
+            org = None
+            if any(v is not None for v in (a.org_limit, a.org_spent, a.org_reset)):
+                if None in (a.org_limit, a.org_spent, a.org_reset):
+                    raise BudgetFailed("the organisation limit needs --org-limit, --org-spent and --org-reset")
+                org = {"limit_usd": a.org_limit, "spent_usd": a.org_spent, "resets": a.org_reset}
+            r = credit_set(a.grant, a.purchased, a.owner_word, org=org, browser=a.browser)
             print("billing reading: %s, purchased %.2f" % (", ".join("%s %.2f" % (g["name"], g["remaining_usd"])
                                                                    for g in r["grants"]), r["purchased_usd"]))
         elif a.cmd == "sync":
@@ -867,7 +1119,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("warning: " + w)
         elif a.cmd == "rules":
             if a.what == "show":
-                sys.stdout.write(core.rules_text(load_rules()))
+                sys.stdout.write(core.rules_text(load_rules()) + DECISIONS_TEXT)
             else:
                 if not a.name or a.value is None:
                     raise BudgetFailed("rules set NAME VALUE")
