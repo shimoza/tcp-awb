@@ -136,7 +136,11 @@ client is one line that says why and what to do; for a one-word answer of the ca
 lab client and `awb cloud call` print that line. A create of a dedicated load balancer answered `ELB.8950` (a subnet that went ACTIVE seconds ago) is
 sent again by `labclient.call`, four times 20 seconds apart. After each delete the end reads the resource again and only a 404 counts as removed: one
 that still answers is "still there after delete", and an IAM project, which the platform keeps, is named as left
-behind. Every call needs the open run of its project and tenant. The
+behind. After the delete of an RDS instance the end reads the RDS recycle bin of the project once
+(`GET /v3/{project_id}/recycle-instances?offset=0&limit=50`): an instance there is reported as "in the RDS recycle
+bin until DATE" (its retained_until, 7 days by default), next to removed, failed and kept, and its RESOURCES.md row
+is set to deleted with the note "in recycle bin until DATE"; a recycle bin that cannot be read leaves removed with the
+note "the recycle bin could not be read". The end never purges the recycle bin. Every call needs the open run of its project and tenant. The
 key service takes the token itself (domain scoped for iam, project scoped for the other services, a temporary key
 for obs; `scope="domain"` gives a GET to eps a domain token made for that call and never kept, any other method or
 service with it is refused; eu-nl is closed on the test tenants by the owner's rule), answers in full and never hands over the password, the login or a whole token: tokens, temporary keys and

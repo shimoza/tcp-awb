@@ -23,6 +23,8 @@ skips it and reports it as kept, `awb owner status` shows it, and this client wr
 (KEEP_NOTE). A PUT, PATCH or tag action on an existing resource records nothing, so the end never undoes it. A delete
 of a resource listed live in RESOURCES.md needs `call(..., delete_listed=True)`; when it answers 2xx or 404 the key
 service records it as removed in the run and this client sets its row in RESOURCES.md to deleted (mark_deleted).
+The end names an RDS instance its delete left in the RDS recycle bin "in the RDS recycle bin until DATE" (B-119)
+and sets a row with its id to deleted with the note "in recycle bin until DATE".
 
 A script of the project imports this module with the installed Workbench's python:
 
@@ -661,6 +663,8 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
 
 
 DELETED_NOTE = "deleted in lab run %s"
+RECYCLE_NOTE = "in recycle bin until %s"
+"""The note of a row whose RDS instance the end of a run left in the RDS recycle bin (B-119), with the day."""
 
 
 @_boundary
@@ -668,8 +672,21 @@ DELETED_NOTE = "deleted in lab run %s"
 def mark_deleted(root: Path, run: str, gone: list[dict]) -> list[str]:
     """Set the state of the RESOURCES.md rows of the listed resources a delete of the run removed (the key service
     names their handle and id) to deleted; the handles of the rows it changed. A row is found by its handle or its
-    id, compared without case; other rows and lines stay as they are."""
+    id, compared without case; other rows and lines stay as they are. A resource with `until` (an RDS instance in
+    the recycle bin, B-119) gets RECYCLE_NOTE in its note as well."""
+    return _mark_deleted(root, run, gone)
+
+
+def _mark_deleted(root: Path, run: str, gone: list[dict]) -> list[str]:
     _identifier(run, "run")
+    until = {}
+    for g in gone:
+        day = str(g.get("until") or "")
+        if re.fullmatch(r"[A-Za-z0-9 -]{1,20}", day):
+            for key in ("handle", "id"):
+                v = str(g.get(key) or "").strip().lower()
+                if v:
+                    until[v] = day
     want = set()
     for g in gone:
         for key in ("handle", "id"):
@@ -708,8 +725,10 @@ def mark_deleted(root: Path, run: str, gone: list[dict]) -> list[str]:
             if "note" in head:
                 n = head.index("note")
                 note = cells[n].strip()
+                day = next((until[k] for k in sorted(keys_) if k in until), None)
                 cells[n] = " %s " % ("; ".join(x for x in (note if note not in ("", "-") else "",
-                                                          DELETED_NOTE % run) if x))
+                                                          DELETED_NOTE % run,
+                                                          RECYCLE_NOTE % day if day else "") if x))
             out.append("|" + "|".join(cells) + "|" + line[len(body):])
             marked.append(plain[head.index("handle")] if "handle" in head else plain[0])
         if marked:
@@ -1301,22 +1320,32 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
     if not answer.get("ok"):
         raise LabClientError(_service_error(answer))
     run = _identifier(answer["run"], "run")
-    for key in ("failed", "removed", "kept"):
+    for key in ("failed", "removed", "kept", "recycled"):
         rows = answer.get(key, [])
         if not isinstance(rows, list) or any(not isinstance(row, dict) or
                                             not isinstance(row.get("label"), str) for row in rows):
             raise LabClientError("the key service gave invalid resource rows for the kept creates: RESOURCES.md was not "
                                  "changed, tell development (awb dev ask)")
     failed = answer.get("failed") or []
+    recycled = answer.get("recycled") or []
     if root is not None:
         lines = ["## %s end of run %s" % (_stamp(), run)]
         lines += ["owner's word: \"%s\"" % _safe_text(owner_word)] if owner_word is not None else []
         lines += ["delete %s %s %s: %s (%s)" % (c["method"], c["service"], c["path"], c["status"], c["label"])
                   for c in answer.get("calls") or []]
         lines += ["kept %s %s: %s" % (c["label"], c["id"], c.get("reason") or "-") for c in answer.get("kept") or []]
-        lines += ["created %d, removed %d, failed %d, kept %d" % (answer.get("created", 0),
-                                                                   len(answer.get("removed") or []), len(failed),
-                                                                   len(answer.get("kept") or []))]
+        lines += ["removed %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), _safe_text(c["note"]))
+                  for c in answer.get("removed") or [] if isinstance(c.get("note"), str)]
+        lines += ["%s %s %s" % (c["label"], _safe_text(str(c.get("name") or "-")), _recycle_words(c))
+                  for c in recycled]
+        if recycled:
+            marked = _mark_deleted(root, run, [{"id": c.get("id"), "until": c.get("until")} for c in recycled])
+            lines += ["row %s in RESOURCES.md set to deleted, in recycle bin" % ", ".join(marked)
+                      if marked else "no row in RESOURCES.md matched the recycled ones"]
+        lines += ["created %d, removed %d, failed %d, kept %d%s" % (answer.get("created", 0),
+                                                                     len(answer.get("removed") or []), len(failed),
+                                                                     len(answer.get("kept") or []),
+                                                                     _recycle_count(recycled))]
         log(root, run, lines)
         from awb import lablog
 
@@ -1329,19 +1358,31 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
                 except FileNotFoundError:
                     pass
     _event("red" if failed else "ok", run, project)
-    _print("run %s ended on %s: created %d, removed %d, failed %d, kept %d" % (
+    _print("run %s ended on %s: created %d, removed %d, failed %d, kept %d%s" % (
         run, tenant, answer.get("created", 0), len(answer.get("removed") or []), len(failed),
-        len(answer.get("kept") or [])))
+        len(answer.get("kept") or []), _recycle_count(recycled)))
     for c in answer.get("kept") or []:
         _print("  kept     %s %s: %s" % (c["label"], c["id"], c.get("reason") or "-"))
     for c in answer.get("removed") or []:
-        _print("  removed  %s %s" % (c["label"], c.get("name") or ""))
+        _print("  removed  %s %s%s" % (c["label"], c.get("name") or "", " (%s)" % _safe_text(c["note"])
+                                       if isinstance(c.get("note"), str) else ""))
+    for c in recycled:
+        _print("  recycled %s %s: %s" % (c["label"], c.get("name") or "", _recycle_words(c)))
     for c in failed:
         _print("  failed   %s %s: %s (%s)" % (c["label"], c.get("name") or "", _display_error(c.get("error")), c.get("delete")))
     if failed:
         _print("awb lab run end --tenant %s tries the failed ones again; the owner sees them in awb owner status"
               % tenant)
     return EXIT_LEFT if failed else EXIT_OK
+
+
+def _recycle_words(c: dict) -> str:
+    """The end word of an RDS instance the end left in the recycle bin (B-119)."""
+    return "in the RDS recycle bin until %s" % _safe_text(str(c.get("until") or "an unknown date"))
+
+
+def _recycle_count(recycled: list) -> str:
+    return ", in the RDS recycle bin %d" % len(recycled) if recycled else ""
 
 
 @_boundary

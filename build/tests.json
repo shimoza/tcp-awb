@@ -39822,8 +39822,57 @@
    "name": "the page draws the questions and the contract names the field",
    "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_page_draws_the_questions_and_the_contract_names_the_field",
    "status": "passing"
+  },
+  {
+   "id": "B119-1",
+   "phase": "lab-rds-recycle",
+   "name": "an instance in the recycle list is reported with its date",
+   "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_an_instance_in_the_recycle_list_is_reported_with_its_date",
+   "status": "passing"
+  },
+  {
+   "id": "B119-2",
+   "phase": "lab-rds-recycle",
+   "name": "an instance not in the recycle list is plain removed",
+   "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_an_instance_not_in_the_recycle_list_is_plain_removed",
+   "status": "passing"
+  },
+  {
+   "id": "B119-3",
+   "phase": "lab-rds-recycle",
+   "name": "a failed recycle read leaves removed with a note",
+   "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_a_failed_recycle_read_leaves_removed_with_a_note",
+   "status": "passing"
+  },
+  {
+   "id": "B119-4",
+   "phase": "lab-rds-recycle",
+   "name": "a delete of another service reads no recycle bin",
+   "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_a_delete_of_another_service_reads_no_recycle_bin",
+   "status": "passing"
+  },
+  {
+   "id": "B119-5",
+   "phase": "lab-rds-recycle",
+   "name": "the client names the recycle bin and writes the row note",
+   "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_the_client_names_the_recycle_bin_and_writes_the_row_note",
+   "status": "passing"
+  },
+  {
+   "id": "B119-6",
+   "phase": "lab-rds-recycle",
+   "name": "the client shows the note of an unread recycle bin",
+   "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_the_client_shows_the_note_of_an_unread_recycle_bin",
+   "status": "passing"
+  },
+  {
+   "id": "B119-7",
+   "phase": "lab-rds-recycle",
+   "name": "mark deleted without until keeps the plain note",
+   "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_mark_deleted_without_until_keeps_the_plain_note",
+   "status": "passing"
   }
  ],
- "total_tests": 5689,
+ "total_tests": 5696,
  "checked": "2026-11-22"
 }

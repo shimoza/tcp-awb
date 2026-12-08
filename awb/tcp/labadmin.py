@@ -37,7 +37,9 @@ run records it in `listed_removed`, the end reports it as removed and a kept cre
 A PUT, PATCH or tag action on an existing resource records nothing, so the end never undoes it.
 `end` runs the deletes that are left in reverse order (at most END_PASSES passes with a pause while some fail and
 the time allows), reports created, removed and failed and closes the run; a second `end` tries the failed ones
-again. A run open for more than OLD_AFTER seconds or ended with failed deletes shows in `awb owner status` (and the
+again. After the delete of an RDS instance it reads the recycle bin of the project once (B-119): an instance there is
+recorded and reported as recycled with the day of its retained_until, never as removed and never as live; a recycle
+bin that cannot be read leaves removed with that note. The end never purges the recycle bin. A run open for more than OLD_AFTER seconds or ended with failed deletes shows in `awb owner status` (and the
 08:00 mail). The records are kept by awb/labruns.py.
 
 A large file goes to or from OBS in a run through the op `lab_obs` (task LO, awb/tcp/labobs.py), a job of the key
@@ -2283,6 +2285,57 @@ def _still_there(c: dict) -> str:
     return "still there after delete: %s" % entry_id(c)
 
 
+RECYCLE_PATH = "/v3/%s/recycle-instances"
+RECYCLE_QUERY = {"offset": "0", "limit": "50"}
+"""The RDS recycle bin of a project (the second gone read of an RDS teardown in awb/tcp/lab.py, with its first page
+of 50). The end reads it once after the delete of an RDS instance and never purges it."""
+RECYCLE_UNREAD = "the recycle bin could not be read"
+RECYCLE_UNKNOWN = "an unknown date"
+
+
+def _rds_instance(d: dict) -> tuple[str, str] | None:
+    """(project id, instance id) of a recorded DELETE /v3/{project_id}/instances/{id} of RDS, None otherwise."""
+    segs = _segs(d.get("path"))
+    if d.get("service") != "rds" or d.get("method") != "DELETE" or len(segs) != 4 or segs[0] != "v3" \
+            or segs[2] != "instances":
+        return None
+    return segs[1], segs[3]
+
+
+def _until(value) -> str:
+    """The day of retained_until (YYYY-MM-DD), from its text or from seconds or milliseconds since 1970."""
+    if isinstance(value, str) and re.match(r"^\d{4}-\d{2}-\d{2}", value):
+        return value[:10]
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+        try:
+            return time.strftime("%Y-%m-%d", time.gmtime(value / 1000.0 if value > 1e11 else float(value)))
+        except (OverflowError, OSError, ValueError):
+            pass
+    return RECYCLE_UNKNOWN
+
+
+def _recycled(svc, signer, run_id: str, d: dict) -> tuple[bool, str | None]:
+    """After the delete of an RDS instance: one read of the recycle bin of its project (B-119: TCP keeps a deleted
+    instance there for its retention period, 7 days by default). (True, the day of retained_until) when the list
+    holds the instance; (True, None) when it does not; (False, None) when the list could not be read."""
+    pid, rid = _rds_instance(d)
+    try:
+        status, _h, raw, _e = _send(svc, signer, run_id, "GET", "rds", RECYCLE_PATH % pid, dict(RECYCLE_QUERY),
+                                    None, {}, None, None, None)
+    except LabAdminError:
+        return False, None
+    if status != 200:
+        return False, None
+    try:
+        rows = jsonlimit.loads(raw or b"{}").get("instances")
+    except (ValueError, AttributeError):
+        return False, None
+    if not isinstance(rows, list):
+        return False, None
+    row = next((r for r in rows if isinstance(r, dict) and str(r.get("id") or "") == rid), None)
+    return True, (_until(row.get("retained_until")) if row is not None else None)
+
+
 CCE_LABELS = ("cce clusters", "cce nodes", "cce nodepools")
 _POOL_KEY = "kubernetes.io/node-pool.id"
 
@@ -2518,6 +2571,14 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
                               "label": c["label"]})
                 continue
             c["state"] = "removed" if ok else "failed"
+            if ok and _rds_instance(d):
+                # B-119: a deleted RDS instance stays in the recycle bin; the end says so and never purges it
+                read, until = _recycled(svc, signer, run["id"], d)
+                c.pop("note", None)
+                if until:
+                    c["state"], c["recycle_until"] = "recycled", until
+                elif not read:
+                    c["note"] = RECYCLE_UNREAD
             if not ok:
                 failed += 1
                 data, _t, _c = _parse(d["service"], status, raw)
@@ -2836,8 +2897,13 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
         sum(1 for c in created if c["state"] == "removed"), len(created)), project)
     answer = {"ok": True, "run": run["id"], "tenant": alias, "project": project,
               "created": len(created) if created_before is None else created_before,
-              "removed": [{"label": c["label"], "name": c.get("name")} for c in created if c["state"] == "removed"]
+              "removed": [dict({"label": c["label"], "name": c.get("name")},
+                               **({"note": c["note"]} if c.get("note") else {}))
+                          for c in created if c["state"] == "removed"]
               + [{"label": g["label"], "name": g["handle"]} for g in run.get("listed_removed", [])],
+              "recycled": [{"label": c["label"], "name": c.get("name"), "id": entry_id(c),
+                            "until": c.get("recycle_until")}
+                           for c in created if c["state"] == "recycled"],
               "failed": [{"label": c["label"], "name": c.get("name"),
                           "error": "not recorded" if c["state"] == "unrecorded" else c.get("error"),
                           "delete": "%s %s %s" % (c["delete"]["method"], c["delete"]["service"], c["delete"]["path"])}

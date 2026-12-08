@@ -65,7 +65,9 @@ The end deletes newest first, in up to six passes with a pause while a delete fa
 one it lives in (the last column). After each delete that answers 2xx the end reads the resource again: only a 404
 (or an empty list for a v2 alarm, a table without the routes) counts as removed. A resource that still answers is
 listed as "still there after delete" and a second `awb lab run end` takes it up; a CCE cluster needs minutes, so its
-first end usually lists it and the network under it.
+first end usually lists it and the network under it. After the delete of an RDS instance the end reads the RDS
+recycle bin of its project once: an instance there is reported as "in the RDS recycle bin until DATE" and never as
+removed or live (B-119).
 
 Before the delete of a route table of the run the end disassociates its subnets (not on a customer tenant). On a
 customer tenant a server delete keeps its elastic IP and its data disks.
