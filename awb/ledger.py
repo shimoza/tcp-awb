@@ -2,6 +2,7 @@
 
     awb ledger add --kind K --done TEXT [--project C] [--customer C] [--partner C] [--tag T]... [--outcome TEXT]
                    [--deliverable P]... [--open TEXT]... [--date D]
+                   [--qtype T [--services S,S] [--facts KB-XXXX]... [--gap TEXT]]     with --kind inquiry
     awb ledger list [--from D] [--to D]
     awb ledger request --done TEXT --started HH:MM|--start-words TEXT|--minutes N [--ended HH:MM] [--inside C]
                        [--tag T]... [--kind K] [--outcome TEXT] [--deliverable P]... [--date D]
@@ -38,6 +39,12 @@ every request is one line of its own. The start is given (--started HH:MM), take
 request again when the owner corrects them. An entry without the five fields is an ordinary entry, so every older
 week file stays valid.
 
+Questions. An inquiry entry (kind inquiry) of a customer or partner question carries four more fields,
+`INQUIRY_FIELDS`: qtype (the type of the question, one of `QTYPES`), services (the service keys it was about, as
+`awb kb demand` knows them), facts (the ids of the facts that answered it) and gap (one short line what no fact
+covered, empty when the facts covered it; a text like the others, kept as written). `awb kb questions`
+(awb/inquiries.py) reads them. An entry without the four fields is an ordinary entry.
+
 Messages name fields, counts, week files and line numbers. They never carry a text.
 """
 from __future__ import annotations
@@ -66,6 +73,14 @@ KINDS = ("proof", "inquiry", "pricing", "tender", "training", "tooling", "code",
 FIELDS = ("date", "project", "customer", "partner", "tags", "kind", "done", "outcome", "deliverables", "open")
 REQUEST_FIELDS = ("request", "inside", "start", "end", "minutes")
 """The fields of a request entry (awb ledger request), on top of FIELDS; an ordinary entry has none of them."""
+INQUIRY_FIELDS = ("qtype", "services", "facts", "gap")
+"""The fields of a customer or partner question (awb ledger add --kind inquiry --qtype), on top of FIELDS."""
+QTYPES = ("offered", "limit", "flavor-sizing", "price", "migration-path", "mapping", "api-behaviour", "how-to",
+          "compliance", "other")
+"""The types of a question; awb/inquiries.py reports by them."""
+MAX_FACTS = 30
+"""Fact ids of one inquiry at most."""
+MAX_SERVICES = 12
 REQUEST_KIND = "inquiry"
 """The kind of a request when the session gives none."""
 MAX_MINUTES = 100 * 60
@@ -124,9 +139,13 @@ class Entry:
     start: str = ""
     end: str = ""
     minutes: int = 0
+    qtype: str = ""
+    services: list[str] = field(default_factory=list)
+    facts: list[str] = field(default_factory=list)
+    gap: str = ""
 
     def as_dict(self) -> dict:
-        keys = FIELDS + (REQUEST_FIELDS if self.request else ())
+        keys = FIELDS + (REQUEST_FIELDS if self.request else ()) + (INQUIRY_FIELDS if self.qtype else ())
         return {k: (list(getattr(self, k)) if isinstance(getattr(self, k), list) else getattr(self, k))
                 for k in keys}
 
@@ -420,14 +439,44 @@ def span_text(e: "Entry") -> str:
     return "%s to %s %s" % (a.strftime("%H:%M"), tail, when.word(b))
 
 
+def clean_inquiry(kind: str, qtype, services=(), facts=(), gap="") -> dict:
+    """The four fields of a question, empty without a qtype. Service keys are the tags `awb kb demand` counts as a
+    service, fact ids have the form KB-XXXX, the gap is one line (`none` is no gap)."""
+    from awb import demand
+
+    if qtype in (None, ""):
+        if services or facts or gap not in (None, ""):
+            raise LedgerError("services, facts and gap belong to an inquiry with a qtype")
+        return {}
+    if kind != "inquiry":
+        raise LedgerError("a qtype belongs to the kind inquiry")
+    if qtype not in QTYPES:
+        raise LedgerError("qtype must be one of %s" % ", ".join(QTYPES))
+    for name, values, most in (("services", services, MAX_SERVICES), ("facts", facts, MAX_FACTS)):
+        if isinstance(values, str) or not all(isinstance(v, str) for v in values):
+            raise LedgerError("%s must be a list of texts" % name)
+        if len(values) > most:
+            raise LedgerError("at most %d %s" % (most, name))
+    svc = list(dict.fromkeys(services))
+    if any(demand.service(s) != s for s in svc):
+        raise LedgerError("a service must be a service key of awb kb demand (lower case, a tag that names a service)")
+    ids = list(dict.fromkeys(facts))
+    if not all(re.fullmatch(codes.KB, i) for i in ids):
+        raise LedgerError("a fact must be an id of the knowledge base (KB-XXXX)")
+    gap = clean_text(gap or "", "gap", limit=MAX_ITEM)
+    return {"qtype": qtype, "services": svc, "facts": ids, "gap": "" if gap.lower() == NONE else gap}
+
+
 def make_entry(*, kind: str, done: str, project=None, customer=None, partner=None, tags=(), outcome="",
                deliverables=(), open_items=(), day=None, known_tags: list[str] | None = None,
-               request: bool = False, inside=None, start=None, end=None, minutes=None) -> Entry:
+               request: bool = False, inside=None, start=None, end=None, minutes=None,
+               qtype=None, services=(), facts=(), gap="") -> Entry:
     """A validated entry. Shapes only. A request (`request` true) has no project, customer or partner of its own:
     `inside` names the host project, `start` and `end` when it happened; its date is the German day of the start
     and its minutes follow from the two (a stored `minutes` must match them)."""
     if kind not in KINDS:
         raise LedgerError("kind must be one of %s" % ", ".join(KINDS))
+    question = clean_inquiry(kind, qtype, services, facts, gap)
     extra = {}
     if request is True:
         if NONE != clean_code(project, "project"):
@@ -470,7 +519,7 @@ def make_entry(*, kind: str, done: str, project=None, customer=None, partner=Non
         outcome=clean_text(outcome, "outcome"),
         deliverables=clean_items(deliverables, "deliverable"),
         open=clean_items(open_items, "open item"),
-        **extra,
+        **extra, **question,
     )
 
 
@@ -550,13 +599,14 @@ def append_line(path: Path, obj: dict, mode: int = 0o640) -> None:
 
 def add(kind: str, done: str, *, project=None, customer=None, partner=None, tags=(), outcome="",
         deliverables=(), open_items=(), day=None, p: config.Paths | None = None, request: bool = False,
-        inside=None, start=None, end=None) -> Entry:
+        inside=None, start=None, end=None, qtype=None, services=(), facts=(), gap="") -> Entry:
     """Validate and append one entry to the week file of its date. Returns the entry. Raises LedgerError on a
     wrong shape."""
     p = p or config.paths()
     e = make_entry(kind=kind, done=done, project=project, customer=customer, partner=partner, tags=tags,
                    outcome=outcome, deliverables=deliverables, open_items=open_items, day=day,
-                   known_tags=load_tags(), request=request, inside=inside, start=start, end=end)
+                   known_tags=load_tags(), request=request, inside=inside, start=start, end=end,
+                   qtype=qtype, services=services, facts=facts, gap=gap)
     append_line(week_file(p, e.date), e.as_dict())
     return e
 
@@ -566,7 +616,9 @@ def _entry_from(obj, known_tags=None) -> Entry:
         raise LedgerError("not a JSON object")
     keys = set(obj)
     is_request = bool(keys & set(REQUEST_FIELDS))
-    expected = set(FIELDS) | (set(REQUEST_FIELDS) if is_request else set())
+    is_question = bool(keys & set(INQUIRY_FIELDS))
+    expected = set(FIELDS) | (set(REQUEST_FIELDS) if is_request else set()) | (
+        set(INQUIRY_FIELDS) if is_question else set())
     if keys != expected:
         missing = len(expected - keys)
         extra = len(keys - expected)
@@ -580,12 +632,19 @@ def _entry_from(obj, known_tags=None) -> Entry:
     for name in ("tags", "deliverables", "open"):
         if not isinstance(obj[name], list):
             raise LedgerError("%s must be a list" % name)
+    question = {}
+    if is_question:
+        if (not isinstance(obj["qtype"], str) or not obj["qtype"] or not isinstance(obj["gap"], str)
+                or not isinstance(obj["services"], list) or not isinstance(obj["facts"], list)):
+            raise LedgerError("qtype and gap must be text, services and facts lists")
+        question = {k: obj[k] for k in INQUIRY_FIELDS}
     return make_entry(kind=obj["kind"], done=obj["done"], project=obj["project"], customer=obj["customer"],
                       partner=obj["partner"], tags=obj["tags"], outcome=obj["outcome"],
                       deliverables=obj["deliverables"], open_items=obj["open"], day=obj["date"],
                       known_tags=known_tags, request=is_request,
                       inside=obj["inside"] if is_request else None, start=obj["start"] if is_request else None,
-                      end=obj["end"] if is_request else None, minutes=obj["minutes"] if is_request else None)
+                      end=obj["end"] if is_request else None, minutes=obj["minutes"] if is_request else None,
+                      **question)
 
 
 def load(p: config.Paths | None = None, start=None, end=None) -> list[Entry]:
@@ -942,7 +1001,8 @@ def fix_request(started=None, ended=None, minutes=None, inside=None, p: config.P
                             raise LedgerError("the start must stay in the week of the request")
                         e = make_entry(kind=e.kind, done=e.done, tags=e.tags, outcome=e.outcome,
                                        deliverables=e.deliverables, open_items=e.open, request=True,
-                                       inside=e.inside, start=start, end=end)
+                                       inside=e.inside, start=start, end=end, qtype=e.qtype or None,
+                                       services=e.services, facts=e.facts, gap=e.gap)
                         lines[n] = json.dumps(e.as_dict(), ensure_ascii=False)
                         new = "\n".join(lines).encode("utf-8")
                         os.pwrite(fd, new, 0)
@@ -978,12 +1038,22 @@ def _range_args(ap) -> None:
     ap.add_argument("--to", dest="end", type=iso_date, default=None, metavar="D", help="last date (ISO)")
 
 
+def _split(values) -> list[str]:
+    """`a,b` and repeated options as one list."""
+    return [x for v in values for x in v.replace(",", " ").split()]
+
+
 def _cmd_add(args, p: config.Paths) -> int:
     e = add(args.kind, args.done, project=args.project, customer=args.customer, partner=args.partner,
             tags=args.tag, outcome=args.outcome, deliverables=args.deliverable, open_items=args.open,
-            day=args.date, p=p)
+            day=args.date, p=p, qtype=args.qtype,
+            services=_split(args.services), facts=_split(args.facts),
+            gap=args.gap)
     print("ledger: added one entry to %s (%s, project %s, customer %s, partner %s)"
           % (week_name(e.date), e.kind, e.project, e.customer, e.partner))
+    if e.qtype:
+        print("ledger: question of type %s, %d service(s), %d fact(s), %s"
+              % (e.qtype, len(e.services), len(e.facts), "a gap" if e.gap else "no gap"))
     return EXIT_OK
 
 
@@ -1042,6 +1112,11 @@ def _cmd_list(args, p: config.Paths) -> int:
             print("    %s" % request_mark(e))
         if e.outcome:
             print("    outcome: %s" % e.outcome)
+        if e.qtype:
+            print("    question: %s, services %s, facts %s" % (e.qtype, ",".join(e.services) or NONE,
+                                                             ",".join(e.facts) or NONE))
+            if e.gap:
+                print("    gap: %s" % e.gap)
         for d in e.deliverables:
             print("    deliverable: %s" % d)
         for o in e.open:
@@ -1107,6 +1182,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--deliverable", action="append", default=[], metavar="P", help="a deliverable path")
     s.add_argument("--open", action="append", default=[], metavar="TEXT", help="an open item")
     s.add_argument("--date", type=iso_date, default=None, metavar="D", help="the date (ISO, default today)")
+    s.add_argument("--qtype", choices=QTYPES, default=None,
+                   help="with --kind inquiry: the type of the customer or partner question")
+    s.add_argument("--services", action="append", default=[], metavar="S,S",
+                   help="the services the question was about (service keys as awb kb demand shows them)")
+    s.add_argument("--facts", action="append", default=[], metavar="KB-XXXX",
+                   help="a fact that answered the question (repeat for more)")
+    s.add_argument("--gap", default="", metavar="TEXT",
+                   help="none, or one short line what no fact covered")
     s.set_defaults(func=_cmd_add)
     s = sub.add_parser("list", help="list entries")
     _range_args(s)

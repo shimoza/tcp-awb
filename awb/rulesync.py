@@ -38,7 +38,7 @@ from functools import wraps
 from pathlib import Path
 
 from awb import codes, config, devnote, safefile
-from awb.projects import (FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, KB_FIRST, LAB_LOGS,
+from awb.projects import (FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, INQUIRY_RULE, KB_FIRST, LAB_LOGS,
                           LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LAB_RUN_RULE_TEST_HEAD, LEVEL_2,
                           LEVEL_2_OLD, LEVEL_2_RUN,
                           OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, OWN_OUTPUT_RULE_OLD, PROJECT_LINE, PUT_KEY_RULE,
@@ -127,11 +127,12 @@ CLAUDE_ADD += (("- " + OWN_OUTPUT_RULE, LAB_LOGS, "Logs of our own lab runs"),)
 CLAUDE_APPEND = (("- Files for him leave with `awb xchg put FILE`", "--kind WORD", PUT_KEY_RULE),
                  ("- Files for him leave with `awb xchg put FILE`", "MEZ or MESZ", TIME_RULE),
                  ("- Files from him come through the bucket inboxes", "awb dev ask", SCRUB_REPORT_RULE),
+                 ("- " + START_RULE, "--qtype", INQUIRY_RULE),
                  ("- " + START_RULE, OPEN_COMMAND_RULE, OPEN_COMMAND_RULE))
 """(line start, marker, text): the text goes at the end of the line unless the line carries the marker. Task BK1
 (2026-11-06): the kind word and the language of a put join the put line (the template holds 30 lines at most).
 His rule of 2026-11-27: the scrub report rule joins the inbox line. His word of 2026-12-02: the German time rule
-ends the put line, after the kind rule."""
+ends the put line, after the kind rule. The owner's wish of 2026-12-08: the inquiry rule ends the start line."""
 CLAUDE_CUT = (
     ("- Files for him leave with `awb xchg put FILE`", ", after the name check and, for a customer project, the review",
      ""),

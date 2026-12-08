@@ -2899,10 +2899,11 @@ def _parser():
     s.add_argument("--date", default=None, help="the dataset of that date (default: the newest)")
     s.set_defaults(func=_cmd_review)
 
-    from awb import demand, factstats
+    from awb import demand, factstats, inquiries
 
     factstats.add_parsers(sub)
     demand.add_parsers(sub)
+    inquiries.add_parsers(sub)
 
     s = sub.add_parser("migrate-expiry", help="drop the time expiry of the facts that hold until a reason; the "
                                               "short-lived ones (prices, availability, stock, flavor lists, quotas) keep it")

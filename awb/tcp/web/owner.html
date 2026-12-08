@@ -235,6 +235,8 @@ body{margin:0}
 <section class="panel" aria-labelledby="h-state"><header><h2 id="h-state">State</h2></header><div class="stiles" id="state"><p class="muted">Loading.</p></div><p class="note" id="state-note" role="status"></p></section>
 <section class="panel" aria-labelledby="h-facts"><header><h2 id="h-facts">Facts</h2><a class="btn" href="/facts">Open the facts</a></header><div class="stiles" id="facts"></div></section>
 <section class="panel" aria-labelledby="h-demand"><header><h2 id="h-demand">Service demand</h2><span class="hint" id="demand-hint"></span></header><div class="stiles" id="demand-tiles"></div><div class="scroll"><table class="heat" aria-labelledby="h-demand"><thead id="demand-head"></thead><tbody id="demand"></tbody></table></div><p class="note muted">How often each service was needed per ISO week: ledger tags, lab calls and fact checks (awb kb demand). Hot: a signal in at least 3 of the last 4 weeks, kept in very good shape. Warm: a signal in the last 8 weeks. Cold: none in 8 weeks, not refreshed ahead of demand. On request: costly to run live (MRS, DLI), run only for a concrete partner question. Read only.</p></section>
+<section class="panel" aria-labelledby="h-questions"><header><h2 id="h-questions">Customer questions</h2><span class="hint" id="questions-hint"></span></header><div class="stiles" id="questions-tiles"></div><div class="scroll"><table aria-labelledby="h-questions"><thead><tr><th>Type</th><th>Service</th><th>Asked</th><th>Answered by facts</th><th>Gaps</th></tr></thead><tbody id="questions"></tbody></table></div>
+<h3 id="h-question-gaps">Gaps</h3><div class="scroll"><table aria-labelledby="h-question-gaps"><thead><tr><th>Date</th><th>Project</th><th>Type</th><th>Services</th><th>What no fact covered</th></tr></thead><tbody id="question-gaps"></tbody></table></div><p class="note" id="questions-note" role="status"></p><p class="note muted">What customers and partners asked in the projects in the last 8 weeks (awb kb questions): each project session writes one ledger entry per question with its type, the facts that answered it or the gap. A miss is a new task whose prompt found fewer than 2 facts. A candidate for the MCP server is a type or service with 3 or more gaps and misses. Read only.</p></section>
 </section>
 
 <section class="view" id="v-budget" aria-labelledby="t-budget" hidden>
@@ -298,6 +300,19 @@ function api(path,opts){
     return r.json().then(function(data){if(!r.ok){throw new Error(data.error||("The request was refused ("+r.status+")."));}return data;});
   });
 }
+/* awb/inquiries.py: the customer and partner questions by type and service, the gaps and the candidates for the MCP server */
+function showQuestions(q){var tb=el("questions-tiles"),body=el("questions"),gb=el("question-gaps");clear(tb);clear(body);clear(gb);el("questions-note").textContent="";
+  if(!q.readable){tile(tb,"Customer questions","the ledger could not be read","muted");el("questions-hint").textContent="";return;}
+  el("questions-hint").textContent="since "+q.since+", built "+q.today;
+  var pct=q.inquiries?Math.round(100*q.answered/q.inquiries)+"%":"-";
+  tile(tb,"Questions",q.inquiries+" recorded","");tile(tb,"Answered by facts",q.answered+" ("+pct+")",q.inquiries&&q.answered*2<q.inquiries?"warn":"ok");
+  tile(tb,"Gaps",(q.gaps||[]).length+" listed",(q.gaps||[]).length?"warn":"muted");tile(tb,"Misses",q.misses+" new tasks with fewer than 2 facts",q.misses?"":"muted");
+  tile(tb,"Candidates for the MCP server",(q.candidates||[]).length?(q.candidates||[]).map(function(c){return c.key+" ("+c.gaps+" gaps, "+c.misses+" misses)";}).join(", "):"none yet",(q.candidates||[]).length?"warn":"muted");
+  if(!(q.cells||[]).length){empty(body,5,"No question recorded yet (awb ledger add --kind inquiry --qtype).");}
+  (q.cells||[]).forEach(function(r){var tr=document.createElement("tr");cell(tr,r.qtype);cell(tr,r.service,"mono");cell(tr,String(r.asked));cell(tr,String(r.answered));cell(tr,String(r.gaps));body.appendChild(tr);});
+  if(!(q.gaps||[]).length){empty(gb,5,"No gap recorded.");}
+  (q.gaps||[]).forEach(function(g){var tr=document.createElement("tr");cell(tr,g.date);cell(tr,g.project,"mono");cell(tr,g.qtype);cell(tr,g.services.join(", ")||"none","mono");cell(tr,g.gap);gb.appendChild(tr);});
+  el("questions-note").textContent=(q.miss_services||[]).length?"Misses by service: "+q.miss_services.map(function(m){return m.service+" "+m.count;}).join(", ")+".":"";}
 /* awb/demand.py: the service demand heatmap, one row per service, one cell per ISO week, the class as a mark */
 function showDemand(d){var tb=el("demand-tiles"),hd=el("demand-head"),body=el("demand");clear(tb);clear(hd);clear(body);
   if(!d.readable){tile(tb,"Service demand","not written yet or older than eight days (awb kb demand --write)","muted");el("demand-hint").textContent="";return;}
@@ -639,7 +654,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");showDemand(s.demand||{});var box=el("state");clear(box);
+    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");showDemand(s.demand||{});showQuestions(s.questions||{});var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");

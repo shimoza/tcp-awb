@@ -356,6 +356,36 @@ def demand(p: config.Paths | None = None) -> dict:
         return dict(DEMAND_NONE)
 
 
+QUESTIONS_NONE = {"readable": False}
+QUESTIONS_ROWS = 120
+QUESTIONS_GAPS = 50
+QUESTIONS_SERVICES = 60
+GAP_NOT_SHOWN = "(not shown here: unusual characters; awb kb questions prints it)"
+
+
+def questions(p: config.Paths | None = None, today=None) -> dict:
+    """The customer and partner questions of the projects (awb/inquiries.py, awb kb questions): the inquiries of the
+    ledger by type and service with the count answered by facts, the gaps as written, the new tasks the facts missed
+    per service and the candidates for the TCP Facts MCP server. Read from the ledger and <shared>/kb-misses each
+    time, like the requests; a ledger that cannot be read gives {"readable": false}; never stops the status."""
+    import datetime as _dt
+
+    from awb import inquiries as _q
+
+    try:
+        v = _q.gather(today or _dt.date.today(), _q.WEEKS, p or config.paths())
+        if v["unreadable"]["ledger"]:
+            return dict(QUESTIONS_NONE)
+        gaps = [dict(g, gap=g["gap"] if g["gap"].isprintable() else GAP_NOT_SHOWN)
+                for g in v["gaps"][:QUESTIONS_GAPS]]
+        return {"readable": True, "today": v["today"], "since": v["since"], "weeks": v["weeks"],
+                "inquiries": v["inquiries"], "answered": v["answered"], "misses": v["misses"],
+                "cells": v["cells"][:QUESTIONS_ROWS], "gaps": gaps,
+                "miss_services": v["miss_services"][:QUESTIONS_SERVICES], "candidates": v["candidates"]}
+    except Exception:
+        return dict(QUESTIONS_NONE)
+
+
 def career_feed(p: config.Paths) -> dict:
     from awb.tcp import ownerextra
 
@@ -514,7 +544,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "import_failed": import_failed(p), "import_held": import_held(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
             "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels(),
-            "demand": demand(p)}
+            "demand": demand(p), "questions": questions(p)}
 
 
 def channels() -> dict:
