@@ -39726,6 +39726,13 @@
    "status": "passing"
   },
   {
+   "id": "IMP-HELD-7",
+   "phase": "import-held",
+   "name": "import held: a binary base64 block in a data literal of a code copy stays as written, the literal stays data and the final check passes",
+   "run": ".venv/bin/pytest tests/test_intake_no_text.py -k test_a_binary_base64_block_in_a_data_literal_of_code_stays_and_the_literal_stays_data",
+   "status": "passing"
+  },
+  {
    "id": "IQ1208-1",
    "phase": "inquiry-capture",
    "name": "an inquiry keeps its type services facts and gap and an old entry stays valid",
@@ -39873,6 +39880,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5696,
+ "total_tests": 5697,
  "checked": "2026-11-22"
 }

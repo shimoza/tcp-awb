@@ -168,3 +168,26 @@ def test_a_mail_text_with_a_base64_picture_is_copied_with_the_placeholder_and_th
     fx.assert_no_fixture_name(copy, "the copy")
     assert "[decoded base64: Minutes by %s of %s.]" % (fx.PERSON_CODE, fx.CUSTOMER_CODE) in copy
     assert "%s sends the network plan" % fx.PERSON_CODE in copy
+
+
+def test_a_binary_base64_block_in_a_data_literal_of_code_stays_and_the_literal_stays_data(home):
+    # the redo 2026-12-08-120333 of tcp-7c7b: six Python files failed with "final check failed (unknown 1)". A data
+    # literal is wiped without the candidate rules (a key, a token: awb/extract/text.py literal_pieces); the
+    # placeholder of a larger binary block reads as words, so the copy held a prose literal and the final check ran
+    # the candidate rules on what the wipe had read as data. A data literal now keeps its binary block as written.
+    raw = bytes((x * 151 + 89) % 256 for x in range(150))
+    blob = base64.b64encode(raw).decode("ascii")
+    assert text_mod.expand_encoded(blob)[2] == 1              # large enough for a placeholder in prose
+    word = fx.MEETING_LASTS[7]
+    source = 'import os\n\nHEADER = "Owner:%s;%s"\n\n\ndef note():\n    """Plan of %s."""\n    return HEADER\n' % (
+        word, blob, PERSON)
+    (home.inbox / "accounts.py").write_text(source, encoding="utf-8")
+    res = intake.run([home.inbox / "accounts.py"], "new", home)
+    (fid, state), = res.states.items()
+    assert state == "ok", res.public_report.read_text(encoding="utf-8")
+    (out,) = res.outputs
+    copy = out.read_text(encoding="utf-8")
+    assert 'HEADER = "Owner:%s;%s"' % (word, blob) in copy    # the data literal as written, the file still runs
+    assert text_mod.BINARY_PLACEHOLDER % len(raw) not in copy
+    fx.assert_no_fixture_name(copy, "the copy")
+    assert '"""Plan of %s."""' % fx.PERSON_CODE in copy
