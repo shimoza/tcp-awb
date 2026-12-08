@@ -153,7 +153,7 @@ def test_a_task_the_facts_cover_and_another_scope_leave_no_line(home, register_p
 
 
 def test_a_miss_is_bounded_and_never_stops_the_prompt(home, register_path, monkeypatch):
-    assert inquiries.record_miss(home, "A Name Inc", ["rds", "Some Name", "migration"], 1, DAY) is True
+    assert inquiries.record_miss(home, "not a code", ["rds", "not a key", "migration"], 1, DAY) is True
     (row,) = miss_lines(home)
     assert row == {"date": DAY.isoformat(), "project": "none", "services": ["rds"], "found": 1}
     monkeypatch.setattr(inquiries, "MISS_FILE_MAX", 10)
