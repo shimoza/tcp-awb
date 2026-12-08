@@ -260,6 +260,10 @@ def render_public(run: Run) -> str:
     unread = [f.file_id for f in run.files if f.state in ("unreadable", "unsupported")]
     if unread:
         lines += ["Not read as text, review the original in the vault: %s." % ", ".join(unread), ""]
+    # a font or an empty file holds no text by its nature: final, nothing to review and nothing to redo
+    blank = [f.file_id for f in run.files if f.state == "no text"]
+    if blank:
+        lines += ["No text to read (a font or an empty file), no copy needed: %s." % ", ".join(blank), ""]
     paths = [f for f in run.files if f.public_path]
     if paths:
         lines += ["## Paths", "", "The path of each file below the folder of the import, wiped like its content.", "",

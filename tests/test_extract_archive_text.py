@@ -217,11 +217,12 @@ def test_csv_becomes_a_markdown_table(tmp_path):
     assert "| kunde | %s |" % CUSTOMER in ex.text.splitlines()
 
 
-def test_empty_file_is_unreadable(tmp_path):
+def test_empty_file_holds_no_text(tmp_path):
+    # spec change 2026-12-08 (tcp-7c7b): an empty file is final with the state "no text", no longer "unreadable"
     path = tmp_path / "leer.txt"
     path.write_bytes(b"")
     ex = extract(path)
-    assert ex.state == "unreadable"
+    assert ex.state == "no text"
     assert ex.text == ""
 
 

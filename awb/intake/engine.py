@@ -13,7 +13,7 @@ from collections import Counter
 
 from awb import codes, normalize, patterns, register
 from awb import report as _report
-from awb.extract.text import encoded_texts, expand_base64_blocks
+from awb.extract.text import encoded_texts, expand_encoded
 from awb.intake import wipe
 from awb.matcher import Matcher, Span
 
@@ -389,8 +389,9 @@ class _Engine:
             return text, counts
         # an encoded block that decodes to text is replaced by that text first, so nothing encoded slips past;
         # bidi overrides and tag characters go, whether or not a hit follows: a viewer would render a reversed
-        # or hidden text that no check saw
-        text, _ = expand_base64_blocks(text)
+        # or hidden text that no check saw; a larger block that decodes to binary (an embedded picture or font) is a
+        # placeholder, its random printable strings would read as unknown words in the final check
+        text, _, _ = expand_encoded(text)
         text = normalize.strip_invisible(text)
         for nth in range(MAX_PASSES):
             n = normalize.normalize(text)

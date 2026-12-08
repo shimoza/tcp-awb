@@ -417,31 +417,61 @@ def encoded_texts(text: str, depth: int = 3, more: list | None = None) -> list[s
     return [decoded for _, decoded in encoded_blocks(text, depth, more)]
 
 
-def expand_base64_blocks(text: str) -> tuple[str, int]:
-    """`text` with every base64 or hex block that decodes to text replaced by the decoded text.
+BINARY_PLACEHOLDER = "[base64 binary block, %d bytes, not copied]"
+MIN_BINARY_PLACEHOLDER = 96
+"""Decoded bytes from which an inline base64 block that decodes to binary is not copied (a MIME style block of two
+lines or more always is): an embedded picture or font carries random printable strings that the final check read as
+unknown words (2026-12-08, six files of tcp-7c7b). A shorter run (a key, a hash, a token) stays as it is."""
 
-    The output must never carry an encoded name that detection cannot see, so the decoded text takes
-    the place of the block and is sanitised like any other text. Binary blocks stay as they are.
-    Returns the new text and the number of blocks replaced.
-    """
+
+def _binary_placeholder(multiline: bool, kind: str, block: str) -> str | None:
+    """The placeholder of a binary base64 block that is not copied, None for a block that stays."""
+    if kind != "base64" or is_id(block):
+        return None
+    raw = _base64_bytes(block)
+    if not raw or (not multiline and len(raw) < MIN_BINARY_PLACEHOLDER):
+        return None
+    return BINARY_PLACEHOLDER % len(raw)
+
+
+def expand_encoded(text: str, placeholders: bool = True) -> tuple[str, int, int]:
+    """`text` with every base64 or hex block that decodes to text replaced by the decoded text and every larger
+    base64 block that decodes to binary replaced by a placeholder (`BINARY_PLACEHOLDER`); the numbers of both.
+
+    The output must never carry an encoded name that detection cannot see, so the decoded text takes the place of
+    the block and is sanitised like any other text. The sanitiser of the intake (awb/intake/engine.py) runs it on
+    every text it writes, so a binary block never reaches the copy; the printable strings of it still reach
+    detection through `encoded_texts` of the source."""
     pieces: list[str] = []
     last = 0
     n = 0
-    for start, end, result, multiline, kind, _ in _decoded_blocks(text, ("base64", "hex")):
+    binary = 0
+    for start, end, result, multiline, kind, block in _decoded_blocks(text, ("base64", "hex")):
         if result is None:
-            continue
-        n += 1
-        if multiline:
-            replacement = "[decoded %s block %d]\n%s\n[end of block %d]" % (kind, n, result.strip("\n"), n)
+            replacement = _binary_placeholder(multiline, kind, block) if placeholders else None
+            if replacement is None:
+                continue
+            binary += 1
         else:
-            replacement = "[decoded %s: %s]" % (kind, re.sub(r"\s+", " ", result).strip())
+            n += 1
+            if multiline:
+                replacement = "[decoded %s block %d]\n%s\n[end of block %d]" % (kind, n, result.strip("\n"), n)
+            else:
+                replacement = "[decoded %s: %s]" % (kind, re.sub(r"\s+", " ", result).strip())
         pieces.append(text[last:start])
         pieces.append(replacement)
         last = end
-    if not n:
-        return text, 0
+    if not n and not binary:
+        return text, 0, 0
     pieces.append(text[last:])
-    return "".join(pieces), n
+    return "".join(pieces), n, binary
+
+
+def expand_base64_blocks(text: str) -> tuple[str, int]:
+    """`text` with every base64 or hex block that decodes to text replaced by the decoded text (`expand_encoded`
+    without placeholders: a binary block stays for the reader); the new text and the number of blocks replaced."""
+    out, n, _ = expand_encoded(text, placeholders=False)
+    return out, n
 
 
 # --------------------------------------------------------------------------- csv

@@ -55,12 +55,18 @@ def make_temp_dir(prefix: str) -> Path:
 
 IMAGE_NOTE = "image, no text layer, review the original"
 OLE_NOTE = "ole compound file (msg, doc, xls or ppt): no reader, convert to a modern format"
+FONT_NOTE = "font, no text to read"
+EMPTY_NOTE = "empty file, nothing to read"
+NO_TEXT = "no text"
+"""The state of a file that holds no text by its nature (a font, an empty file): final, nothing is missing, no reader
+and no redo can bring a copy (2026-12-08, tcp-7c7b: 16 web fonts and 3 empty files were held for development)."""
+FONT_SUFFIXES = (".woff", ".woff2", ".ttf", ".otf", ".eot", ".ttc")
 
 OFFICE_KINDS = ("docx", "xlsx", "pptx", "odt", "ods", "odp")
 TEXT_KINDS = ("text", "html", "csv", "json", "svg")
 ARCHIVE_KINDS = ("zip", "tar")
 MAIL_KINDS = ("eml", "mbox")
-KINDS = TEXT_KINDS + OFFICE_KINDS + ("pdf",) + MAIL_KINDS + ("msg",) + ARCHIVE_KINDS + ("image", "unknown")
+KINDS = TEXT_KINDS + OFFICE_KINDS + ("pdf",) + MAIL_KINDS + ("msg",) + ARCHIVE_KINDS + ("image", "font", "unknown")
 
 _SNIFF_BYTES = 65536
 
@@ -112,6 +118,16 @@ def _read_head(path: Path) -> bytes:
 
 def _is_ole(head: bytes) -> bool:
     return head.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")
+
+
+def _is_font(head: bytes) -> bool:
+    """A web or desktop font by its magic: woff, woff2, OpenType (OTTO), a font collection (ttcf) and TrueType
+    (00 01 00 00 or "true", only with the four letter tag of its first table record at byte 12)."""
+    if head.startswith((b"wOFF", b"wOF2", b"OTTO", b"ttcf")):
+        return True
+    if head.startswith((b"\x00\x01\x00\x00", b"true")) and len(head) >= 16:
+        return all(32 <= b < 127 for b in head[12:16]) and head[12:16].strip() != b""
+    return False
 
 
 def _is_image(head: bytes) -> bool:
@@ -301,12 +317,17 @@ def sniff(path: Path) -> str:
         return "msg" if path.suffix.lower() == ".msg" else "unknown"
     if _is_image(head):
         return "image"
+    if _is_font(head):
+        return "font"
     if head.startswith((b"\x1f\x8b", b"BZh", b"\xfd7zXZ\x00")):
         return "tar"
     if _is_tar(head, path):
         return "tar"
     if _looks_text(head):
         return _text_kind(head, path)
+    # an embedded OpenType font (eot) has no magic at its start: its suffix names it once it is no text
+    if path.suffix.lower() in FONT_SUFFIXES:
+        return "font"
     return "unknown"
 
 
@@ -350,7 +371,7 @@ def extract(path: Path, depth: int = 0) -> Extraction:
         if not path.is_file():
             return Extraction(path, "unknown", "failed", notes=["not a regular file"])
         if os.path.getsize(path) == 0:
-            return Extraction(path, "text", "unreadable", notes=["empty file"])
+            return Extraction(path, "text", NO_TEXT, notes=[EMPTY_NOTE])
         kind = sniff(path)
     except Exception as err:
         return Extraction(path, "unknown", "failed", notes=["%s while sniffing" % type(err).__name__])
@@ -378,6 +399,8 @@ def extract(path: Path, depth: int = 0) -> Extraction:
             result = Extraction(path, kind, "unsupported", notes=[OLE_NOTE])
         elif kind == "image":
             result = Extraction(path, kind, "unreadable", notes=[IMAGE_NOTE])
+        elif kind == "font":
+            result = Extraction(path, kind, NO_TEXT, notes=[FONT_NOTE])
         else:
             note = OLE_NOTE if _is_ole(_read_head(path)) else "unknown format, no reader" + _suffix_word(path)
             result = Extraction(path, kind, "unsupported", notes=[note])
@@ -412,6 +435,9 @@ __all__ = [
     "MAX_ARCHIVE_DEPTH",
     "IMAGE_NOTE",
     "OLE_NOTE",
+    "FONT_NOTE",
+    "EMPTY_NOTE",
+    "NO_TEXT",
     "OFFICE_KINDS",
     "TEXT_KINDS",
     "ARCHIVE_KINDS",

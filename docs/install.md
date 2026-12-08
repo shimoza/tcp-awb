@@ -173,7 +173,9 @@ unreadable, no copy) moves into the vault all the same and is counted apart in t
 brings its copy: `intake-log.md` in the outbox keeps one row per file of every import, and `awb owner status`, `awb
 board show`, the owner console and the project's sessions name the file id and the one command, `awb import CODE
 --redo STAMP`. Putting the same file into `in/` again after the cause is fixed does the same: its file id runs again
-from the vault. Two files need two names: a file put under the name of another replaces it in the bucket.
+from the vault. A font or an empty file has the state `no text` (final, no failure, no redo) and an image without a
+text layer stays `unreadable` for the owner's review of the original; a larger base64 block that decodes to binary
+(an embedded picture or font) is `[base64 binary block, N bytes, not copied]` in the copy. Two files need two names: a file put under the name of another replaces it in the bucket.
 
 Every import copy, also with `--trusted` and `--redo`, has its home paths replaced by `[path]` and its blocklist words by `[withheld]`, so the commit gate accepts the copies; the import ends with the gate's check on them: `N copies, gate clean` or the classes left.
 
