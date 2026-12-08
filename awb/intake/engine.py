@@ -390,8 +390,11 @@ class _Engine:
         # an encoded block that decodes to text is replaced by that text first, so nothing encoded slips past;
         # bidi overrides and tag characters go, whether or not a hit follows: a viewer would render a reversed
         # or hidden text that no check saw; a larger block that decodes to binary (an embedded picture or font) is a
-        # placeholder, its random printable strings would read as unknown words in the final check
-        text, _, _ = expand_encoded(text)
+        # placeholder, its random printable strings would read as unknown words in the final check; a data literal of
+        # code (`data`) keeps it as written: the placeholder reads as words, the copy would hold a prose literal and
+        # the final check would run the candidate rules on what was wiped as data (tcp-7c7b 2026-12-08, six files
+        # failed with "unknown 1"); the candidate rules never read a data literal, and the file still runs
+        text, _, _ = expand_encoded(text, placeholders=not data)
         text = normalize.strip_invisible(text)
         for nth in range(MAX_PASSES):
             n = normalize.normalize(text)
