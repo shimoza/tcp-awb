@@ -1405,7 +1405,15 @@ def _schemas() -> dict:
                 "reading_hours": number("Age in hours of the older of the Console and the account reading; null "
                                         "when one is missing.", nullable=True),
                 "reading_due": boolean("true when the daily browser reading is older than 24 h or incomplete: the "
-                                       "numbers stay with their date.")},
+                                       "numbers stay with their date."),
+                "failures": array(obj({
+                    "page": string("console, account or usage.", enum=["console", "account", "usage"]),
+                    "at": string("When the reading failed.", format="date-time"),
+                    "reason": string("One line why: no browser, a login page, a number not found, a timeout."),
+                    "state": string("open: no reading since; fallback: the numbers come from another source.",
+                                    enum=["open", "fallback"]),
+                    "source": string("The source of the last reading of that page.", nullable=True)}),
+                    "Readings that could not be taken, until a reading of that page replaces them.")},
                 description="The claude.ai account numbers and the age of the daily browser reading; missing in a "
                             "status written before 2026-12-08."),
             "proposals": array(string(), "What waits on the owner's word, with its rule or command."),

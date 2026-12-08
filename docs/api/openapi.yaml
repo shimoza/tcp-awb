@@ -10097,6 +10097,43 @@ components:
             reading_due:
               type: boolean
               description: "true when the daily browser reading is older than 24 h or incomplete: the numbers stay with their date."
+            failures:
+              type: array
+              description: Readings that could not be taken, until a reading of that page replaces them.
+              items:
+                type: object
+                properties:
+                  page:
+                    type: string
+                    description: console, account or usage.
+                    enum:
+                      - console
+                      - account
+                      - usage
+                  at:
+                    type: string
+                    description: When the reading failed.
+                    format: date-time
+                  reason:
+                    type: string
+                    description: "One line why: no browser, a login page, a number not found, a timeout."
+                  state:
+                    type: string
+                    description: "open: no reading since; fallback: the numbers come from another source."
+                    enum:
+                      - open
+                      - fallback
+                  source:
+                    type:
+                      - string
+                      - "null"
+                    description: The source of the last reading of that page.
+                required:
+                  - page
+                  - at
+                  - reason
+                  - state
+                  - source
           required:
             - read_at
             - source
@@ -10106,6 +10143,7 @@ components:
             - cloud_credit
             - reading_hours
             - reading_due
+            - failures
         proposals:
           type: array
           description: What waits on the owner's word, with its rule or command.

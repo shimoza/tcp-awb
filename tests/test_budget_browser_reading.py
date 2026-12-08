@@ -140,3 +140,70 @@ def test_rules_show_names_who_decides(host, capsys):
     assert "credit_lapse_warn_days = 14" in out and "org_warn_percent = 85" in out
     assert "# only the owner: the organisation monthly limit, buying credit, auto-reload" in out
     assert "using a free Fable reset" in out
+
+
+# --------------------------------------------------------------------------- a reading that failed (owner's word 2026-12-08)
+
+def test_a_failed_reading_is_a_warning_in_show_the_view_and_the_status_shape_until_a_reading_replaces_it(host):
+    budget.credit_set(GRANTS, 4.98, "w", NOW, org=ORG, browser=True)
+    account()
+    f = budget.reading_failed("console", "browser not connected", NOW + 3600)
+    assert f == {"at": core.iso(NOW + 3600), "reason": "browser not connected"}
+    d = budget.decide(False, NOW + 3700, host["runs"])
+    line = [w for w in d["warnings"] if w.startswith("the console reading failed at")]
+    assert line and "browser not connected" in line[0] and "last good reading is " + core.iso(NOW) in line[0]
+    assert any(x.startswith("warning: the console reading failed") for x in budget.show_text(d))
+    v = budget.view(NOW + 3700)
+    assert v["account"]["failures"] == [{"page": "console", "at": core.iso(NOW + 3600),
+                                         "reason": "browser not connected", "state": "open",
+                                         "source": "browser reading"}]
+    assert status_shape.budget_ok(v)
+    # a new browser reading replaces it: no warning, the file forgets it
+    budget.credit_set(GRANTS, 4.98, "w", NOW + 7200, org=ORG, browser=True)
+    d = budget.decide(False, NOW + 7300, host["runs"])
+    assert not any("reading failed" in w for w in d["warnings"])
+    assert json.loads((host["state"] / "failures.json").read_text()) == {}
+
+
+def test_a_reading_from_a_fallback_source_names_that_source_and_the_failure(host):
+    account()
+    budget.reading_failed("account", "the extension refuses claude.ai Settings", NOW + 60)
+    later = budget.account_set(None, {"count": 1, "expires": None}, None, "EUR", "screenshot", NOW + 120)
+    assert later["source"] == "screenshot"
+    lines = budget.failure_lines(NOW + 180)
+    assert lines == ["the account reading failed at %s (the extension refuses claude.ai Settings); the numbers come "
+                     "from the fallback screenshot of %s" % (core.iso(NOW + 60), core.iso(NOW + 120))]
+    assert budget.view(NOW + 180)["account"]["failures"][0]["state"] == "fallback"
+
+
+def test_reading_failed_from_the_command_line_refuses_an_unknown_page_and_a_bad_reason(host, capsys):
+    assert budget.main(["reading-failed", "usage", "--reason", "timeout after 30 s"]) == 0
+    assert "failed reading recorded: usage" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        budget.main(["reading-failed", "bank", "--reason", "x"])
+    assert budget.main(["reading-failed", "console", "--reason", "line one\x00"]) == 2
+    with pytest.raises(budget.BudgetFailed):
+        budget.reading_failed("console", "x" * 201, NOW)
+    # a broken failures file is read as no failures, never raises
+    (host["state"] / "failures.json").write_text("{not json", encoding="utf-8")
+    assert budget.failure_rows(NOW) == []
+
+
+def test_the_prompt_hook_names_a_new_failure_again_the_same_day(host, tmp_path, monkeypatch):
+    from awb import config
+
+    monkeypatch.setattr(config, "is_work_user", lambda: False)
+    monkeypatch.setattr(config, "is_build_user", lambda: False)
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "awb").mkdir()
+    (repo / "awb" / "budget.py").write_text("", encoding="utf-8")
+    budget.credit_set(GRANTS, 4.98, "w", NOW, org=ORG, browser=True)
+    account()
+    assert budget.reading_notice(str(repo), "s1", NOW + 60) == ""
+    budget.reading_failed("console", "a login page", NOW + 120)
+    line = budget.reading_notice(str(repo), "s1", NOW + 180)
+    assert "the console reading failed" in line and "a login page" in line and "every status reply" in line
+    assert budget.reading_notice(str(repo), "s1", NOW + 240) == ""
+    budget.reading_failed("usage", "timeout", NOW + 300)
+    assert "the usage reading failed" in budget.reading_notice(str(repo), "s1", NOW + 360)

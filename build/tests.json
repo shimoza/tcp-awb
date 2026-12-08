@@ -39668,8 +39668,36 @@
    "name": "budget reading: rules show names who decides",
    "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_rules_show_names_who_decides",
    "status": "passing"
+  },
+  {
+   "id": "BR1208-9",
+   "phase": "model-budget",
+   "name": "budget reading: a failed reading is a warning in show the view and the status shape until a reading replaces it",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_a_failed_reading_is_a_warning_in_show_the_view_and_the_status_shape_until_a_reading_replaces_it",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-10",
+   "phase": "model-budget",
+   "name": "budget reading: a reading from a fallback source names that source and the failure",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_a_reading_from_a_fallback_source_names_that_source_and_the_failure",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-11",
+   "phase": "model-budget",
+   "name": "budget reading: reading failed from the command line refuses an unknown page and a bad reason",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_reading_failed_from_the_command_line_refuses_an_unknown_page_and_a_bad_reason",
+   "status": "passing"
+  },
+  {
+   "id": "BR1208-12",
+   "phase": "model-budget",
+   "name": "budget reading: the prompt hook names a new failure again the same day",
+   "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_the_prompt_hook_names_a_new_failure_again_the_same_day",
+   "status": "passing"
   }
  ],
- "total_tests": 5667,
+ "total_tests": 5671,
  "checked": "2026-11-22"
 }

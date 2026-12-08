@@ -23,6 +23,10 @@ of 2026-12-05 with the change to D3: the weekly billing reading comes from the h
                           [--cloud-credit EUR] [--currency EUR] [--source browser|screenshot|app] [--owner-word TEXT]
                                         the claude.ai account numbers no other reading carries: usage credits,
                                         free Fable resets, the cloud session credit (account.json)
+    awb budget reading-failed console|account|usage --reason TEXT
+                                        a reading that could not be taken (no browser, a login page, a number not
+                                        found, a timeout): a warning until a reading of that page replaces it; a
+                                        reading from another source names that fallback
     awb budget sync                     the shared budget file in the exchange bucket: read home.json and
                                         billing.json, compare shares.json with the owner's shares of this host
                                         (never taken from the bucket), write awb.json; an object dated more than
@@ -62,7 +66,8 @@ OWNER_SHARES = "shares-owner.json"
 """The shares `awb budget share accept` wrote on this host: the only shares the Workbench trusts. The copy in the
 bucket is compared with it and never taken (attacker review 2026-12-05, P1-2: the bucket pair is shared with the home
 side, which could write "by": "owner" with any numbers or a confirmed_at in 2099)."""
-FILES = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "decision.json", "request.json", "account.json")
+FILES = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "decision.json", "request.json", "account.json",
+         "failures.json")
 SHARED = ("shares.json", "home.json", "billing.json", "awb.json")
 """The four objects under the prefix of the exchange bucket; the Workbench writes awb.json and, on the owner's
 command, shares.json, never home.json or billing.json."""
@@ -282,7 +287,7 @@ def _announce(before, d: dict, now: float) -> None:
         pass
 
 
-INPUTS = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "request.json", "account.json")
+INPUTS = ("sub.json", "billing.json", OWNER_SHARES, "home.json", "request.json", "account.json", "failures.json")
 """The readings a decision is made of: one written after the decision makes it old."""
 
 
@@ -508,6 +513,80 @@ def account_set(usage_credits: dict | None = None, fable_resets: dict | None = N
     return reading
 
 
+PAGES = {"console": "billing.json", "account": "account.json", "usage": "sub.json"}
+"""The readings a daily reading takes and the file each lands in: console (Billing and Spend limits), account
+(claude.ai Settings, Usage), usage (the app's usage card)."""
+BROWSER_SOURCES = {"console": (BROWSER_SOURCE,), "account": ("browser",), "usage": ("app usage", "statusline")}
+"""The source of a reading that counts as the way the daily reading meant to take it; any other is a fallback."""
+FAIL_REASON_RE = re.compile(r"^[A-Za-z0-9 ,.;:()%/_'+-]{1,200}$")
+
+
+def reading_failed(page: str, reason: str, now: float | None = None) -> dict:
+    """`awb budget reading-failed PAGE --reason TEXT`: a reading that could not be taken (the browser not connected,
+    a login page, a number not found, a timeout, a page the tool refuses). It stays a warning in show, the console
+    tile and the steering status until a reading of that page taken after it replaces it; a reading from a fallback
+    source keeps a line that names that source (the owner's word of 2026-12-08: every failure reaches him)."""
+    now = time.time() if now is None else now
+    if page not in PAGES:
+        raise BudgetFailed("the page is one of %s" % ", ".join(PAGES))
+    reason = " ".join((reason or "").split())
+    if not FAIL_REASON_RE.match(reason):
+        raise BudgetFailed("--reason is one plain line of at most 200 characters")
+    failures = _failures()
+    failures[page] = {"at": core.iso(now), "reason": reason}
+    _write_json(state_dir() / "failures.json", failures)
+    return failures[page]
+
+
+def _failures() -> dict:
+    obj = _read_json(state_dir() / "failures.json")
+    out = {}
+    if isinstance(obj, dict):
+        for page, f in obj.items():
+            if page in PAGES and isinstance(f, dict) and isinstance(f.get("reason"), str) \
+                    and FAIL_REASON_RE.match(f["reason"]):
+                try:
+                    out[page] = {"at": core.iso(core.parse_time(f.get("at"))), "reason": f["reason"]}
+                except core.BudgetError:
+                    continue
+    return out
+
+
+def failure_rows(now: float) -> list[dict]:
+    """Per failed page: {page, at, reason, state, source, read_at}. state: open (no reading after it), fallback (a
+    reading after it from another source), cleared (a reading after it the way the daily reading takes it; such a
+    failure is dropped from the file)."""
+    readers = {"console": lambda o: core.billing_reading(o, now), "account": lambda o: account_reading(o, now),
+               "usage": lambda o: core.sub_reading(o, now)}
+    rows, keep = [], {}
+    for page, f in sorted(_failures().items()):
+        r = _checked(PAGES[page], readers[page])
+        after = r is not None and core.parse_time(r["read_at"]) > core.parse_time(f["at"])
+        if after and r["source"] in BROWSER_SOURCES[page]:
+            continue
+        keep[page] = f
+        rows.append({"page": page, "at": f["at"], "reason": f["reason"], "state": "fallback" if after else "open",
+                     "source": r["source"] if r else None, "read_at": r["read_at"] if r else None})
+    if keep != _failures():
+        try:
+            _write_json(state_dir() / "failures.json", keep)
+        except OSError:
+            pass
+    return rows
+
+
+def failure_lines(now: float) -> list[str]:
+    out = []
+    for f in failure_rows(now):
+        if f["state"] == "open":
+            out.append("the %s reading failed at %s: %s; the last good reading is %s" % (
+                f["page"], f["at"], f["reason"], f["read_at"] or "none"))
+        else:
+            out.append("the %s reading failed at %s (%s); the numbers come from the fallback %s of %s" % (
+                f["page"], f["at"], f["reason"], f["source"] or "?", f["read_at"]))
+    return out
+
+
 def reading_age(now: float) -> dict:
     """The age of the readings the daily browser reading renews: {"console": ISO|None, "account": ISO|None,
     "hours": float|None (of the older one), "due": bool}."""
@@ -541,6 +620,7 @@ def _watch_warnings(st: dict, d: dict, rules: dict, now: float) -> list[str]:
                 out.append("the organisation monthly limit is at about %.0f %% (%.2f of %.2f USD, resets %s): "
                            "only the owner raises it" % (100 * used / org["limit_usd"], used, org["limit_usd"],
                                                          org["resets"]))
+        out.extend(failure_lines(now))
         age = reading_age(now)
         if age["due"]:
             out.append("the daily browser reading is due (%s): the numbers of the last reading stay"
@@ -569,21 +649,27 @@ def reading_notice(cwd: str, session_id, now: float | None = None) -> str:
         if local.hour < READING_HOUR_BERLIN:
             return ""
         age = reading_age(now)
-        if not age["due"]:
+        failed = failure_lines(now)
+        if not age["due"] and not failed:
             return ""
         mark = state_dir() / "notice-seen.json"
         seen = _read_json(mark)
         seen = seen if isinstance(seen, dict) else {}
         key = hashlib.sha256(session_id.encode()).hexdigest()[:16]
         day = local.date().isoformat()
-        if seen.get(key) == day:
+        # a new failure is said again the same day: the mark holds the day and the failures it told
+        told = day + " " + hashlib.sha256("\n".join(failed).encode()).hexdigest()[:12]
+        if seen.get(key) == told:
             return ""
-        seen = {k: v for k, v in seen.items() if v == day}
-        seen[key] = day
+        seen = {k: v for k, v in seen.items() if str(v).startswith(day)}
+        seen[key] = told
         _write_json(mark, seen)
-        return ("budget: the daily browser reading is due (last Console %s, account %s): read the pages of "
-                "presentations/model-budget/BROWSER-READING.md and record them" % (
-                    age["console"] or "never", age["account"] or "never"))
+        lines = ["budget: " + f + " (name it in every status reply until a reading replaces it)" for f in failed]
+        if age["due"]:
+            lines.append("budget: the daily browser reading is due (last Console %s, account %s): read the pages of "
+                         "presentations/model-budget/BROWSER-READING.md and record them" % (
+                             age["console"] or "never", age["account"] or "never"))
+        return "\n".join(lines)
     except Exception:
         return ""
 
@@ -870,7 +956,8 @@ def _account_view(now: float) -> dict:
     age = reading_age(now)
     return {"read_at": a.get("read_at"), "source": a.get("source"), "currency": a.get("currency"),
             "usage_credits": a.get("usage_credits"), "fable_resets": a.get("fable_resets"),
-            "cloud_credit": a.get("cloud_credit"), "reading_hours": age["hours"], "reading_due": age["due"]}
+            "cloud_credit": a.get("cloud_credit"), "reading_hours": age["hours"], "reading_due": age["due"],
+            "failures": [{k: f[k] for k in ("page", "at", "reason", "state", "source")} for f in failure_rows(now)]}
 
 
 def _sync_view() -> dict:
@@ -1018,6 +1105,9 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--org-reset", metavar="DAY")
     s.add_argument("--browser", action="store_true")
     s.add_argument("--owner-word")
+    s = sub.add_parser("reading-failed")
+    s.add_argument("page", choices=tuple(PAGES))
+    s.add_argument("--reason", required=True)
     sub.add_parser("sync")
     s = sub.add_parser("share")
     s.add_argument("what", choices=("propose", "accept"))
@@ -1094,6 +1184,10 @@ def main(argv: list[str] | None = None) -> int:
             r = credit_set(a.grant, a.purchased, a.owner_word, org=org, browser=a.browser)
             print("billing reading: %s, purchased %.2f" % (", ".join("%s %.2f" % (g["name"], g["remaining_usd"])
                                                                    for g in r["grants"]), r["purchased_usd"]))
+        elif a.cmd == "reading-failed":
+            f = reading_failed(a.page, a.reason)
+            print("failed reading recorded: %s at %s; it stays a warning until a reading of %s replaces it"
+                  % (a.page, f["at"], a.page))
         elif a.cmd == "sync":
             print("\n".join(sync()))
         elif a.cmd == "share":

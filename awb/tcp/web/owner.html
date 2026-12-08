@@ -547,7 +547,8 @@ function showBudget(s){
     if(cr.purchased_usd!=null){var p=document.createElement("tr");cell(p,"Purchased");cell(p,cr.purchased_usd.toFixed(2)+" USD","mono");cell(p,"-");cell(p,cr.source?cr.source+", read "+when(cr.read_at):"");body.appendChild(p);}
     if(cr.share){var h=document.createElement("tr");cell(h,"Shares");cell(h,(cr.awb_left!=null?cr.awb_left.toFixed(2):"-")+" / "+(cr.home_left!=null?cr.home_left.toFixed(2):"-")+" USD","mono");cell(h,"-");cell(h,"left of Workbench "+cr.share.awb+" and home "+cr.share.home+(b.sync&&b.sync.at?"; last sync "+when(b.sync.at)+(b.sync.ok?"":" failed"):"; never synced"));body.appendChild(h);}
     var ac=b.account||{},cu=ac.currency||"EUR",row=function(a1,a2,a3,a4){var r=document.createElement("tr");cell(r,a1);cell(r,a2,"mono");cell(r,a3);cell(r,a4);body.appendChild(r);};
-    tile(box,"Daily reading",ac.reading_hours==null?"incomplete":Math.round(ac.reading_hours)+" h old",ac.reading_due?"warn":"ok");
+    var fl=ac.failures||[];
+    tile(box,"Daily reading",fl.length?fl.length+" failed":ac.reading_hours==null?"incomplete":Math.round(ac.reading_hours)+" h old",fl.length?"bad":ac.reading_due?"warn":"ok");
     if(cr.org){row("Organisation limit",cr.org.spent_usd.toFixed(2)+" / "+cr.org.limit_usd.toFixed(2)+" USD",cr.org.resets,"spent this month at the reading; only you change the limit");}
     if(ac.usage_credits){var uc=ac.usage_credits;row("Usage credits (claude.ai)",uc.balance.toFixed(2)+" "+cu,"-",(uc.on===true?"on":uc.on===false?"off":"on/off unknown")+(uc.cap!=null?", monthly cap "+uc.cap.toFixed(2)+" "+cu:"")+(uc.auto_reload===false?", auto-reload off":uc.auto_reload===true?", auto-reload on":"")+(ac.read_at?"; read "+when(ac.read_at):""));}
     if(ac.fable_resets){row("Free Fable resets",String(ac.fable_resets.count),ac.fable_resets.expires?when(ac.fable_resets.expires):"-","only you use one");}
