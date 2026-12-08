@@ -39175,7 +39175,7 @@
   {
    "id": "IMP-HELD-1",
    "phase": "import-held",
-   "name": "import held: a file without a reader or a failure a redo repeated is held for development; a first failure still asks for its redo; the console carries import_held; an unknown format names its suffix",
+   "name": "import held: a file without a reader or a failure a redo repeated is held for development, an image without a text layer is not (2026-12-08); a first failure still asks for its redo; the console carries import_held; an unknown format names its suffix",
    "run": ".venv/bin/pytest tests/test_import_held.py",
    "status": "passing"
   },
@@ -39696,8 +39696,36 @@
    "name": "budget reading: the prompt hook names a new failure again the same day",
    "run": ".venv/bin/pytest tests/test_budget_browser_reading.py::test_the_prompt_hook_names_a_new_failure_again_the_same_day",
    "status": "passing"
+  },
+  {
+   "id": "IMP-HELD-3",
+   "phase": "import-held",
+   "name": "import held: fonts by magic and by suffix are kind font with the state no text; an empty file holds no text",
+   "run": ".venv/bin/pytest tests/test_intake_no_text.py -k 'test_fonts_by_magic_and_by_suffix_are_kind_font_with_nothing_to_read or test_an_empty_file_holds_no_text_and_says_so'",
+   "status": "passing"
+  },
+  {
+   "id": "IMP-HELD-4",
+   "phase": "import-held",
+   "name": "import held: no text is no failure, an image without a text layer is for the owner's review and not for development",
+   "run": ".venv/bin/pytest tests/test_intake_no_text.py -k 'test_no_text_is_no_failure_and_an_image_is_for_review_not_for_development'",
+   "status": "passing"
+  },
+  {
+   "id": "IMP-HELD-5",
+   "phase": "import-held",
+   "name": "import held: an intake of a font, an empty file and an image keeps each state in the log and the public report",
+   "run": ".venv/bin/pytest tests/test_intake_no_text.py -k 'test_an_intake_of_a_font_an_empty_file_and_an_image_keeps_each_state_visible or test_the_public_report_names_files_with_no_text'",
+   "status": "passing"
+  },
+  {
+   "id": "IMP-HELD-6",
+   "phase": "import-held",
+   "name": "import held: a base64 block that decodes to binary is a placeholder in the copy, a short one stays, the names in the prose and in a decoded text block are wiped",
+   "run": ".venv/bin/pytest tests/test_intake_no_text.py -k 'test_a_binary_base64_block_is_a_placeholder_and_a_short_one_stays or test_a_mail_text_with_a_base64_picture'",
+   "status": "passing"
   }
  ],
- "total_tests": 5671,
+ "total_tests": 5675,
  "checked": "2026-11-22"
 }

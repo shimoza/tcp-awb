@@ -36,9 +36,16 @@ FRESH_DAYS = 14
 READ_MAX = 4 * 1024 * 1024
 FAIL_STATES = ("failed", "unreadable")
 NO_READER_STATES = ("unsupported", "unreadable")
-"""States a redo cannot change while the release stays the same: no reader for the format, an empty file or an image
-without a text layer (2026-12-06, tcp-7c7b: 21 files failed the same way after a redo). Development adds the reader
-first; the board names them for development, never as a redo step of the owner."""
+"""States a redo cannot change while the release stays the same: no reader for the format or an image without a
+text layer (2026-12-06, tcp-7c7b: 21 files failed the same way after a redo). The board names them for development,
+never as a redo step of the owner; `REVIEW_STATES` of them leave that line too."""
+NOTHING_STATES = ("no text",)
+"""States of a file that holds no text by its nature (a font, an empty file; awb/extract NO_TEXT): final and no
+failure at all, so neither a redo step of the owner nor a line for development (2026-12-08, tcp-7c7b). The intake log
+and the public report still show the state."""
+REVIEW_STATES = ("unreadable",)
+"""States that no reader brings because the original has no text layer (an image, a drawn pdf): the owner reviews the
+original in the vault (the public report says so); not held for development (2026-12-08, tcp-7c7b)."""
 HEADER = ("# Intake log %s\n\n"
           "One row per file of every import, the newest last. A file with no copy has its original in the vault: "
           "`awb import CODE --redo STAMP` runs it again once the cause is fixed. A row with the state duplicate is "
@@ -71,7 +78,10 @@ def rows_of(files, check_failed) -> list[tuple[str, str, str, str, str]]:
 
 def is_failure(state: str, copy: str, original: str) -> bool:
     """A file that the project did not get and that a redo can bring: no copy (or a failed or unreadable one),
-    original in the vault. A withheld file (the final check) stays in the inbox and is not one."""
+    original in the vault. A withheld file (the final check) stays in the inbox and is not one, nor is a file that holds
+    no text by its nature (`NOTHING_STATES`)."""
+    if state in NOTHING_STATES:
+        return False
     return original == "vault" and copy != "withheld" and (copy == "no" or state in FAIL_STATES)
 
 
@@ -181,8 +191,14 @@ def redo_rows(rows: list[dict]) -> list[dict]:
 
 
 def held_rows(rows: list[dict]) -> list[dict]:
-    """The open failures a redo cannot bring until development changes the reader or the check."""
-    return [r for r in rows if not r.get("redo", True)]
+    """The open failures a redo cannot bring until development changes the reader or the check; a file without a
+    text layer (`REVIEW_STATES`) is the owner's review, not development's (`review_rows`)."""
+    return [r for r in rows if not r.get("redo", True) and r["state"] not in REVIEW_STATES]
+
+
+def review_rows(rows: list[dict]) -> list[dict]:
+    """The open failures whose original has no text layer: the owner reviews the original in the vault."""
+    return [r for r in rows if not r.get("redo", True) and r["state"] in REVIEW_STATES]
 
 
 def all_open(p: config.Paths, now: dt.datetime | None = None) -> list[dict]:
@@ -224,10 +240,13 @@ def lines(rows: list[dict]) -> list[str]:
     out = ["%s: import %s: %d file(s) failed, no copy (%s); the originals are in the vault, once the cause is fixed "
            "the owner runs %s" % (code, when.stamp_shown(stamp), len(ids), ", ".join(ids), redo_command(code, stamp))
            for code, stamp, ids in by_import(redo_rows(rows))]
-    out += ["%s: import %s: %d file(s) have no copy (%s) and a redo does not bring it (no reader, empty or the same "
+    out += ["%s: import %s: %d file(s) have no copy (%s) and a redo does not bring it (no reader or the same "
             "failure again); development fixes the reader or the check first" % (
                 code, when.stamp_shown(stamp), len(ids), ", ".join(ids))
             for code, stamp, ids in by_import(held_rows(rows))]
+    out += ["%s: import %s: %d file(s) have no text layer (%s); review the original in the vault, no redo and no "
+            "reader brings a copy" % (code, when.stamp_shown(stamp), len(ids), ", ".join(ids))
+            for code, stamp, ids in by_import(review_rows(rows))]
     return out
 
 
@@ -244,7 +263,7 @@ def board_line(rows: list[dict]) -> str:
 
 def held_line(rows: list[dict]) -> str:
     """The line "imports held:" of the board: the open failures a redo cannot bring (`held_rows`), counted by state,
-    for development: "imports held: 21 file(s) a redo does not bring (unsupported 16, unreadable 5), originals in
+    for development: "imports held: 21 file(s) a redo does not bring (unsupported 16, failed 5), originals in
     the vault: tcp-q7m4 F-ABCD, F-EFGH"; empty when there is none. No owner step: development fixes the reader or the
     check first, then names the redo."""
     rows = held_rows(rows)

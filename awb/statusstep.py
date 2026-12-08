@@ -61,7 +61,7 @@ def of(line: str) -> list[tuple[str, str]]:
     if _DELIVERABLES.match(line):
         return [(PROJECT, "awb review status")]
     if _IMPORTS_HELD.match(line):
-        # awb/importfail.py held_line: no reader, an empty file or the same failure after a redo; the reader first
+        # awb/importfail.py held_line: no reader or the same failure after a redo; the reader first
         return [(DEVELOPMENT, "a reader or a fix of the check for the states named, then name the redo to the owner")]
     if _IMPORTS.match(line):
         # awb/importfail.py: once the cause is fixed, one command per import runs its failed files again

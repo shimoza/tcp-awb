@@ -35,11 +35,13 @@ def test_a_file_without_a_reader_is_held_for_development_and_no_redo_is_asked(ho
     assert [r["redo"] for r in rows] == [False, False]
     assert board.imports_line(home) == "" and ownerwait.import_failed_items(home) == []
     held = board.imports_held_line(home)
-    assert held == ("imports held: 2 file(s) a redo does not bring (unreadable 1, unsupported 1), originals in the "
-                    "vault: %s F-ABCD, F-ABCE" % project.code)
+    # spec change 2026-12-08 (tcp-7c7b): an image without a text layer is the owner's review of the original, no
+    # longer held for development (tests/test_intake_no_text.py)
+    assert held == ("imports held: 1 file(s) a redo does not bring (unsupported 1), originals in the "
+                    "vault: %s F-ABCD" % project.code)
     assert [who for who, _ in statusstep.of(held)] == [statusstep.DEVELOPMENT]
     assert owner.import_failed(home) == []
-    assert [r["file"] for r in owner.import_held(home)] == ["F-ABCD", "F-ABCE"]
+    assert [r["file"] for r in owner.import_held(home)] == ["F-ABCD"]
 
 
 def test_a_failure_a_redo_repeated_is_held_and_a_first_failure_still_asks_for_its_redo(home, project):
