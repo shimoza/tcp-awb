@@ -4141,7 +4141,7 @@ paths:
       tags:
         - owner
       summary: The vault, the key service, the release and the page, with the csrf of the owner session.
-      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs (the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; demand: the service demand heatmap (awb kb demand), read only; a change of a rule or a share stays a command of the owner."
+      description: "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ (awb dev ask) and queue.tsv (awb queue) at most every five minutes and lets each title, what and next through the name check; a text with a finding is withheld with its class. Read only: closing an ask and archiving a row stay commands of a session or a terminal. running and ended (Q-0014): the items of the events file, a lock of the vault or the key service and a lapsed login of the build user among them as items that run until they are gone. winlab_sent: what the lab broker recorded of the commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs (the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; demand: the service demand heatmap (awb kb demand), read only; questions: the customer and partner questions with the fact gaps (awb kb questions), read only; a change of a rule or a share stays a command of the owner."
       responses:
         "200":
           description: From the status file of the owner's timer.
@@ -4509,6 +4509,42 @@ paths:
                           cells:
                             - 0
                             - 0
+                    questions:
+                      readable: true
+                      today: "2026-12-08"
+                      since: "2026-10-19"
+                      weeks: 8
+                      inquiries: 4
+                      answered: 1
+                      misses: 3
+                      cells:
+                        - qtype: how-to
+                          service: rds
+                          asked: 3
+                          answered: 1
+                          gaps: 2
+                        - qtype: limit
+                          service: obs
+                          asked: 1
+                          answered: 0
+                          gaps: 1
+                      gaps:
+                        - date: "2026-12-07"
+                          project: tcp-q7m4
+                          qtype: how-to
+                          services:
+                            - rds
+                          gap: no fact on a backup of one database to a bucket
+                      miss_services:
+                        - service: rds
+                          count: 2
+                        - service: none
+                          count: 1
+                      candidates:
+                        - kind: service
+                          key: rds
+                          gaps: 2
+                          misses: 2
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -9372,6 +9408,8 @@ components:
           "$ref": "#/components/schemas/OwnerChannels"
         demand:
           "$ref": "#/components/schemas/OwnerDemand"
+        questions:
+          "$ref": "#/components/schemas/OwnerQuestions"
       required:
         - vault
         - keys
@@ -9674,6 +9712,124 @@ components:
               - total
               - last
               - cells
+      required:
+        - readable
+    OwnerQuestions:
+      type: object
+      description: "What customers and partners ask in the projects (awb kb questions): the inquiries of the ledger by type and service, the share the facts answered, the gaps, the new tasks the facts missed and the candidates for the TCP Facts MCP server. Codes, keys, counts and the gap lines."
+      properties:
+        readable:
+          type: boolean
+          description: "false when the owner's timer could not read the ledger; then nothing else."
+        today:
+          type: string
+          description: The day the report was built.
+        since:
+          type: string
+          description: The first day read (the Monday eight weeks back).
+        weeks:
+          type: integer
+          description: The weeks read.
+        inquiries:
+          type: integer
+          description: Ledger entries of kind inquiry with a question type.
+        answered:
+          type: integer
+          description: Those that name facts and no gap.
+        misses:
+          type: integer
+          description: New tasks of a project session that found fewer than two facts.
+        cells:
+          type: array
+          description: Most asked first, at most 120.
+          items:
+            type: object
+            properties:
+              qtype:
+                type: string
+                description: The question type (awb ledger add --qtype).
+              service:
+                type: string
+                description: The service key, or none.
+              asked:
+                type: integer
+              answered:
+                type: integer
+              gaps:
+                type: integer
+            required:
+              - qtype
+              - service
+              - asked
+              - answered
+              - gaps
+        gaps:
+          type: array
+          description: Newest first, at most 50.
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                description: The day.
+              project:
+                type: string
+                description: The project code or none.
+              qtype:
+                type: string
+                description: The question type.
+              services:
+                type: array
+                items:
+                  type: string
+                  description: A service key.
+              gap:
+                type: string
+                description: What no fact covered, one line as written.
+            required:
+              - date
+              - project
+              - qtype
+              - services
+              - gap
+        miss_services:
+          type: array
+          description: Misses per service, most first.
+          items:
+            type: object
+            properties:
+              service:
+                type: string
+                description: The service key, or none.
+              count:
+                type: integer
+            required:
+              - service
+              - count
+        candidates:
+          type: array
+          description: A question type or service with three or more gaps and misses together, the most first, at most 10.
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                description: qtype or service.
+                enum:
+                  - qtype
+                  - service
+              key:
+                type: string
+                description: The question type or the service key.
+              gaps:
+                type: integer
+              misses:
+                type: integer
+            required:
+              - kind
+              - key
+              - gaps
+              - misses
       required:
         - readable
     OwnerRequests:

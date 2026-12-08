@@ -24,6 +24,11 @@ DESIGN 8) whose words match the prompt, as leads and never as facts: the cards o
 are left out, as are those past their best-before, retired or screened out. A project that cannot be told by its
 folder name gets no lessons.
 
+A new task that finds fewer than inquiries.MISS_BELOW facts leaves one line in `<shared>/kb-misses/YYYY-Www.jsonl`
+(awb/inquiries.py record_miss, 2026-12-08): the date, the project code, the service keys it could tell (the tags of
+SCOPE.md and the words of the prompt that are service keys of rules/tags.txt) and the count. Never the prompt or
+its words. `awb kb questions` counts the lines per service. TCP scope only, best effort.
+
 What a session was told lives in the session mark of awb/rulesync.py under the key "kb": the time of the last
 prompt and the ids told.
 """
@@ -170,6 +175,29 @@ def block(p: config.Paths, session_id: str | None, root: Path | None, prompt: st
         return None
 
 
+def _scope_tags(root: Path) -> str:
+    try:
+        text = (Path(root) / "SCOPE.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return ""
+    return " ".join(line[len("- tags:"):] for line in text.splitlines() if line.startswith("- tags:"))
+
+
+def _miss(p, root, prompt: str, scope: str, count: int) -> None:
+    """Record a new task the facts did not cover (awb/inquiries.py): service keys and a count, never the prompt."""
+    try:
+        from awb import inquiries
+
+        if scope != "tcp" or count >= inquiries.MISS_BELOW:
+            return
+        known = inquiries.known_services()
+        services = inquiries.services_in(prompt[:_MAX_QUERY], known)
+        services += [s for s in inquiries.services_in(_scope_tags(root), known) if s not in services]
+        inquiries.record_miss(p, Path(root).name, services, count)
+    except Exception:
+        return
+
+
 def _block(p, session_id, root, prompt, scope, now, where) -> str | None:
     from awb import rulesync
 
@@ -189,6 +217,7 @@ def _block(p, session_id, root, prompt, scope, now, where) -> str | None:
             count, facts = closest(prompt, root, scope, where if where is not None else p, p.register)
         except Exception:
             count, facts = 0, []
+        _miss(p, root, prompt, scope, count)
         try:
             leads = lessons(prompt, root, where if where is not None else p, p)
         except Exception:

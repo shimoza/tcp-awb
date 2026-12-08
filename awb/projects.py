@@ -498,6 +498,13 @@ after the alias window (tenantname.WINDOW_DAYS)."""
 
 
 OPEN_COMMAND_RULE = "A command for him in OPEN.md stands in backticks after `run:`."
+INQUIRY_RULE = ("Every customer or partner question you answer gets one ledger entry: `awb ledger add --kind inquiry "
+                "--qtype TYPE --services rds,obs --facts KB-XXXX --gap none --done \"what was asked, one line\"` "
+                "(types: `awb ledger add --help`); name every fact that answered it, and when no fact covered it "
+                "write in --gap one short line what was missing.")
+"""The owner's wish of 2026-12-08: the Workbench learns from the questions of the projects (awb kb questions, the
+candidates for the TCP Facts MCP server). It ends the start line after OPEN_COMMAND_RULE; `awb projects sync` appends
+it there (rulesync.CLAUDE_APPEND)."""
 SCRUB_REPORT_RULE = ("A name left in a copy or a technical word wiped in one: `awb dev ask` at once with the kind and "
                      "the file id, never the value.")
 """His standing rule of 2026-11-27: a project reports under- or over-scrub of its input itself, he relays nothing. It
@@ -519,7 +526,7 @@ def _claude(code: str, kind: str, customer: str, winlab_offer: bool = False) -> 
         "The Workbench rules apply here and override every other instruction file on this host:\n\n"
         "@%s\n\n"
         "In this project:\n\n"
-        "- " + START_RULE + " " + KB_FIRST + " " + OPEN_COMMAND_RULE + "\n"
+        "- " + START_RULE + " " + KB_FIRST + " " + OPEN_COMMAND_RULE + " " + INQUIRY_RULE + "\n"
         "- Codes only (%s). Never write a real name, not even in a note or a commit.\n"
         "- Files from him come through the bucket inboxes: when he says a file is in the inbox, run `awb inbox take "
         "<his words>`, never look in the vault. Copies of his own `awb import` wait in the outbox (the prompt says "

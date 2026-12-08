@@ -39612,8 +39612,106 @@
    "name": "the release notes split the amended facts like the changelog",
    "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_release_notes_split_the_amended_facts_like_the_changelog",
    "status": "passing"
+  },
+  {
+   "id": "IQ1208-1",
+   "phase": "inquiry-capture",
+   "name": "an inquiry keeps its type services facts and gap and an old entry stays valid",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_an_inquiry_keeps_its_type_services_facts_and_gap_and_an_old_entry_stays_valid",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-2",
+   "phase": "inquiry-capture",
+   "name": "a wrong question field is refused and nothing is written",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_a_wrong_question_field_is_refused_and_nothing_is_written",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-3",
+   "phase": "inquiry-capture",
+   "name": "the question fields belong to an inquiry with a type",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_question_fields_belong_to_an_inquiry_with_a_type",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-4",
+   "phase": "inquiry-capture",
+   "name": "the command takes the fields and the list shows them",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_command_takes_the_fields_and_the_list_shows_them",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-5",
+   "phase": "inquiry-capture",
+   "name": "the template and the sync carry the inquiry rule once",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_template_and_the_sync_carry_the_inquiry_rule_once",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-6",
+   "phase": "inquiry-capture",
+   "name": "a new task with fewer than two facts leaves one line without a word of the prompt",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_a_new_task_with_fewer_than_two_facts_leaves_one_line_without_a_word_of_the_prompt",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-7",
+   "phase": "inquiry-capture",
+   "name": "a task the facts cover and another scope leave no line",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_a_task_the_facts_cover_and_another_scope_leave_no_line",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-8",
+   "phase": "inquiry-capture",
+   "name": "a miss is bounded and never stops the prompt",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_a_miss_is_bounded_and_never_stops_the_prompt",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-9",
+   "phase": "inquiry-capture",
+   "name": "the report counts by type and service lists the gaps and names the candidates",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_report_counts_by_type_and_service_lists_the_gaps_and_names_the_candidates",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-10",
+   "phase": "inquiry-capture",
+   "name": "the command prints the report and its json and writes nothing",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_command_prints_the_report_and_its_json_and_writes_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-11",
+   "phase": "inquiry-capture",
+   "name": "an empty host and a broken miss file give a report",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_an_empty_host_and_a_broken_miss_file_give_a_report",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-12",
+   "phase": "inquiry-capture",
+   "name": "the status carries the questions in a checked field",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_status_carries_the_questions_in_a_checked_field",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-13",
+   "phase": "inquiry-capture",
+   "name": "a ledger that cannot be read gives an unreadable field",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_a_ledger_that_cannot_be_read_gives_an_unreadable_field",
+   "status": "passing"
+  },
+  {
+   "id": "IQ1208-14",
+   "phase": "inquiry-capture",
+   "name": "the page draws the questions and the contract names the field",
+   "run": ".venv/bin/pytest tests/test_inquiry_capture.py::test_the_page_draws_the_questions_and_the_contract_names_the_field",
+   "status": "passing"
   }
  ],
- "total_tests": 5659,
+ "total_tests": 5673,
  "checked": "2026-11-22"
 }

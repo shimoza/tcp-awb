@@ -1252,6 +1252,7 @@ def _schemas() -> dict:
             "facts": ref("OwnerFacts"),
             "channels": ref("OwnerChannels"),
             "demand": ref("OwnerDemand"),
+            "questions": ref("OwnerQuestions"),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
         "OwnerFacts": obj({
             "readable": boolean("false when the owner's timer could not read the knowledge base or the check history; "
@@ -1312,6 +1313,36 @@ def _schemas() -> dict:
                                               "lab calls and fact checks per ISO week, and the class the recheck "
                                               "queue reads (a cold or on-request service is not refreshed ahead of "
                                               "demand). Service keys, weeks and counts only."),
+        "OwnerQuestions": obj({
+            "readable": boolean("false when the owner's timer could not read the ledger; then nothing else."),
+            "today": string("The day the report was built."),
+            "since": string("The first day read (the Monday eight weeks back)."),
+            "weeks": integer("The weeks read."),
+            "inquiries": integer("Ledger entries of kind inquiry with a question type."),
+            "answered": integer("Those that name facts and no gap."),
+            "misses": integer("New tasks of a project session that found fewer than two facts."),
+            "cells": array(obj({
+                "qtype": string("The question type (awb ledger add --qtype)."),
+                "service": string("The service key, or none."),
+                "asked": integer(), "answered": integer(), "gaps": integer(),
+            }, required=["qtype", "service", "asked", "answered", "gaps"]), "Most asked first, at most 120."),
+            "gaps": array(obj({
+                "date": string("The day."), "project": string("The project code or none."),
+                "qtype": string("The question type."), "services": array(string("A service key.")),
+                "gap": string("What no fact covered, one line as written."),
+            }, required=["date", "project", "qtype", "services", "gap"]), "Newest first, at most 50."),
+            "miss_services": array(obj({"service": string("The service key, or none."), "count": integer()},
+                                       required=["service", "count"]), "Misses per service, most first."),
+            "candidates": array(obj({
+                "kind": string("qtype or service.", enum=["qtype", "service"]),
+                "key": string("The question type or the service key."),
+                "gaps": integer(), "misses": integer(),
+            }, required=["kind", "key", "gaps", "misses"]),
+                "A question type or service with three or more gaps and misses together, the most first, at most 10."),
+        }, required=["readable"], description="What customers and partners ask in the projects (awb kb questions): "
+                                              "the inquiries of the ledger by type and service, the share the facts "
+                                              "answered, the gaps, the new tasks the facts missed and the candidates "
+                                              "for the TCP Facts MCP server. Codes, keys, counts and the gap lines."),
         "OwnerRequests": obj({
             "readable": boolean("false when the owner's timer could not read the ledger."),
             "since": string("The first day of the rows (30 days back); null for a status file without them.",
@@ -2751,7 +2782,15 @@ def _owner_paths() -> dict:
                            "services": [{"service": "ecs", "class": "hot", "total": 43, "last": "2026-W49",
                                          "cells": [12, 31]},
                                         {"service": "mrs", "class": "on-request", "total": 0, "last": "",
-                                         "cells": [0, 0]}]}},
+                                         "cells": [0, 0]}]},
+                "questions": {"readable": True, "today": "2026-12-08", "since": "2026-10-19", "weeks": 8,
+                              "inquiries": 4, "answered": 1, "misses": 3,
+                              "cells": [{"qtype": "how-to", "service": "rds", "asked": 3, "answered": 1, "gaps": 2},
+                                        {"qtype": "limit", "service": "obs", "asked": 1, "answered": 0, "gaps": 1}],
+                              "gaps": [{"date": "2026-12-07", "project": "tcp-q7m4", "qtype": "how-to",
+                                        "services": ["rds"], "gap": "no fact on a backup of one database to a bucket"}],
+                              "miss_services": [{"service": "rds", "count": 2}, {"service": "none", "count": 1}],
+                              "candidates": [{"kind": "service", "key": "rds", "gaps": 2, "misses": 2}]}},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -2763,7 +2802,7 @@ def _owner_paths() -> dict:
             "commands and puts to the lab machines and the last refusals of its exit check (awb winlab). requests: the "
             "request items of the ledger of the last 30 days (awb ledger request), the texts as written. docs_reports: "
             "the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs "
-            "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; demand: the service demand heatmap (awb kb demand), read only; "
+            "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; demand: the service demand heatmap (awb kb demand), read only; questions: the customer and partner questions with the fact gaps (awb kb questions), read only; "
             "a change of a rule or a share stays a command of the owner.")},
         "/api/owner/ui-runs": {"get": owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [

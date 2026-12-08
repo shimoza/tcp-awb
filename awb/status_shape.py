@@ -108,11 +108,12 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed", "import_held",
-                   "requests", "docs_reports", "budget", "facts", "channels", "demand")
+                   "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels", "demand")
+                "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels", "demand",
+                "questions")
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
 FACTS_OPTIONAL = {"no_source"}
@@ -232,6 +233,60 @@ def demand_ok(view) -> bool:
                 or not (isinstance(r["last"], str) and (r["last"] == "" or DEMAND_WEEK_RE.match(r["last"])))
                 or not isinstance(r["cells"], list) or len(r["cells"]) != len(weeks)
                 or not all(count(c) for c in r["cells"])):
+            return False
+    return True
+
+
+QUESTION_TYPES = ("offered", "limit", "flavor-sizing", "price", "migration-path", "mapping", "api-behaviour", "how-to",
+                  "compliance", "other")                                                           # awb.ledger.QTYPES
+QUESTIONS_KEYS = {"readable", "today", "since", "weeks", "inquiries", "answered", "misses", "cells", "gaps",
+                  "miss_services", "candidates"}
+QUESTIONS_GAP_MAX = 500                                                                            # awb.ledger.MAX_ITEM
+
+
+def questions_ok(view) -> bool:
+    """The optional status field `questions` (awb/tcp/owner.py questions): the customer and partner questions of the
+    ledger by type and service, the gaps as written (one line each), the misses per service and the candidates for
+    the MCP server; `{"readable": false}` when the ledger could not be read."""
+    def count(v):
+        return type(v) is int and 0 <= v <= 10 ** 7
+
+    def service(v):
+        return isinstance(v, str) and (v == "none" or DEMAND_SERVICE_RE.match(v))
+
+    if view == {"readable": False}:
+        return True
+    if not isinstance(view, dict) or set(view) != QUESTIONS_KEYS or view["readable"] is not True:
+        return False
+    if not all(isinstance(view[k], str) and DAY_RE.match(view[k]) for k in ("today", "since")):
+        return False
+    if not all(count(view[k]) for k in ("weeks", "inquiries", "answered", "misses")):
+        return False
+    for key, most in (("cells", 200), ("gaps", 50), ("miss_services", 200), ("candidates", 20)):
+        if not isinstance(view[key], list) or len(view[key]) > most or not all(isinstance(r, dict) for r in view[key]):
+            return False
+    for r in view["cells"]:
+        if (set(r) != {"qtype", "service", "asked", "answered", "gaps"} or r["qtype"] not in QUESTION_TYPES
+                or not service(r["service"]) or not all(count(r[k]) for k in ("asked", "answered", "gaps"))):
+            return False
+    for r in view["gaps"]:
+        if (set(r) != {"date", "project", "qtype", "services", "gap"}
+                or not (isinstance(r["date"], str) and DAY_RE.match(r["date"]))
+                or not (r["project"] == "none" or (isinstance(r["project"], str)
+                                                   and PROJECT_CODE_RE.match(r["project"])))
+                or r["qtype"] not in QUESTION_TYPES
+                or not isinstance(r["services"], list) or len(r["services"]) > 12
+                or not all(service(s) for s in r["services"])
+                or not (isinstance(r["gap"], str) and 0 < len(r["gap"]) <= QUESTIONS_GAP_MAX
+                        and r["gap"].isprintable())):
+            return False
+    for r in view["miss_services"]:
+        if set(r) != {"service", "count"} or not service(r["service"]) or not count(r["count"]):
+            return False
+    for r in view["candidates"]:
+        if (set(r) != {"kind", "key", "gaps", "misses"} or r["kind"] not in ("qtype", "service")
+                or not (r["key"] in QUESTION_TYPES if r["kind"] == "qtype" else service(r["key"]))
+                or not count(r["gaps"]) or not count(r["misses"])):
             return False
     return True
 
@@ -454,6 +509,8 @@ def validate_extras(status: dict) -> None:
         bad("facts")
     if "demand" in status and not demand_ok(status["demand"]):
         bad("demand")
+    if "questions" in status and not questions_ok(status["questions"]):
+        bad("questions")
     if "channels" in status:
         from awb import channels
 
