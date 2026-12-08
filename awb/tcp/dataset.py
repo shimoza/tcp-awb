@@ -442,7 +442,7 @@ MCP_CLIENTS = [
           "an offer). A prompt is a text for your assistant; the server runs no model."),
     ("p", "Resources, to attach a whole file instead of single hits: services.md, every topics/<topic>.md, %s, "
           "%s and the three tables." % ("STATS.json", CHANGES_FILE)),
-    ("p", "Tables: %s (one row per flavor and region with vCPU, RAM, family, GPU, check date and source), %s (one "
+    ("p", "Tables: %s (one row per ECS flavor and region with vCPU, RAM, family, GPU, check date and source; flavors of RDS and the other database services are not in it), %s (one "
           "row per service and region, offered yes or no) and %s (one row per AWS or Azure service with the TCP "
           "service or none, a fit grade of same, close, partly or none, the gap and the fact ids). A row is "
           "written only with a source or a checked fact behind it, and the four table tools answer from the rows "
@@ -822,6 +822,12 @@ def whats_new(previous: list[dict], records: list[dict], services: list[offered.
     added, amended, retired = changes(previous, records)
     text = "## What is new since %s\n\n%d facts added, %d amended (same id, changed statement or source), %d retired." \
            % (since, len(added), len(amended), len(retired))
+    worded = {now["id"] for _old, now in changes(previous, records, CHANGE_FIELDS)[1]}
+    if worded != {now["id"] for _old, now in amended}:
+        # CHANGES.jsonl and tcp_facts_changes count a changed statement or grade, a new source alone is no row there
+        # (release 2026-12-07 said 191 amended, the server 19)
+        text += " The changelog (%s, tcp_facts_changes) counts %d amended: a changed statement or grade." \
+                % (CHANGES_FILE, len(worded))
     areas = sorted({area_of(r["statement"]) for r in added} - {""})
     if areas:
         text += "\n\nRequirement areas of the added facts: %s." % "; ".join(areas)

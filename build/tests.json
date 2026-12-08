@@ -39584,8 +39584,36 @@
    "name": "a greeting before a sentence takes no word of the sentence",
    "run": ".venv/bin/pytest tests/test_wipe_greeting_name.py::test_a_greeting_before_a_sentence_takes_no_word_of_it",
    "status": "passing"
+  },
+  {
+   "id": "PG1208-1",
+   "phase": "ask",
+   "name": "the service is read from an ecs flavor or a database word",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_service_is_read_from_an_ecs_flavor_or_a_database_word",
+   "status": "passing"
+  },
+  {
+   "id": "PG1208-2",
+   "phase": "ask",
+   "name": "the example query of the tool gives rows without a service",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_example_query_of_the_tool_gives_rows_without_a_service",
+   "status": "passing"
+  },
+  {
+   "id": "PG1208-3",
+   "phase": "ask",
+   "name": "the tool texts say the flavor table is ecs only and the service can be read",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_tool_texts_say_the_flavor_table_is_ecs_only_and_the_service_can_be_read",
+   "status": "passing"
+  },
+  {
+   "id": "PG1208-4",
+   "phase": "ask",
+   "name": "the release notes split the amended facts like the changelog",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_release_notes_split_the_amended_facts_like_the_changelog",
+   "status": "passing"
   }
  ],
- "total_tests": 5655,
+ "total_tests": 5659,
  "checked": "2026-11-22"
 }

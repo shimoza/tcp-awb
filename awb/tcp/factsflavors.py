@@ -1,7 +1,7 @@
 """Flavors and availability of T Cloud Public (TCP) as tables for the TCP Facts dataset (item 12 of the design
 note of 2026-12-04): a statement cannot be compared, a table row can.
 
-    flavors.jsonl        one row per flavor and region: vCPU, RAM, family, GPU, the zones, the check date, the source
+    flavors.jsonl        one row per ECS flavor and region (no database flavors): vCPU, RAM, family, GPU, the zones, the check date, the source
     availability.jsonl   one row per service and region: offered yes or no, the check date, the source, the fact ids
 
 The build part (`build_flavors`, `build_availability`, `write_tables`) takes what the dataset build already holds:
