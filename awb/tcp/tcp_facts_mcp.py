@@ -1093,17 +1093,20 @@ def price_find(ds: Dataset, query: str, region: str = "eu-de", service: str | No
     if not ds.live:
         out.update(count=0, rows=[], note=LIVE_ONLY)
         return out
-    guessed = "" if service else service_of(terms)
-    if not service and not guessed:
-        out.update(count=0, rows=[], note="give the service short name (such as ecs, evs, rds) for a live price")
+    if not service:
+        # no request without a service (the request goes to one service of the price API), but the hint names the
+        # one the words of the query point to, so the example of the description works on the second call
+        guessed = service_of(terms)
+        out.update(count=0, rows=[], note="give the service short name (such as ecs, evs, rds) for a live price"
+                   + ("; for this query: service %s" % guessed if guessed else ""))
+        if guessed:
+            out["service_hint"] = guessed
         return out
-    got = _live(ds, service or guessed, region, terms)
+    got = _live(ds, service, region, terms)
     if got is None:
         out.update(count=0, rows=[], note="the public price API gave no usable answer; try again later")
         return out
     out.update(got)
-    if guessed:
-        out["service_taken"] = "%s, from the words of the query; give service to ask another one" % guessed
     if not got["rows"]:
         out["note"] = "no price row matches; try a flavor (s3.large.2) or a product word"
     return out
@@ -1460,8 +1463,9 @@ TOOLS = [
     {"name": "tcp_price_find", "title": "Find a TCP price",
      "annotations": dict(READ_ONLY, title="Find a TCP price"),
      "description": "Live TCP prices from the public price API. The dataset holds no price list: without --live "
-                    "the tool answers that prices are live only and how to turn --live on; with --live it takes the "
-                    "service short name, or reads it from an ECS flavor (ecs) or a database word (rds). Every word of the query "
+                    "the tool answers that prices are live only and how to turn --live on; with --live it needs the "
+                    "service short name; without one it names the service the query points to (an ECS flavor is ecs, "
+                    "a database word rds) in service_hint. Every word of the query "
                     "must appear in the row (id, service, product, flavor or OS). Up to 20 rows, prices per unit in "
                     "EUR net: payg, reserved_* per month, reserved_upfront_*. Every row carries its fetch time and "
                     "the address of the price API: give a price with that time.",

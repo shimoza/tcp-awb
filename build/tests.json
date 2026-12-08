@@ -39595,8 +39595,8 @@
   {
    "id": "PG1208-2",
    "phase": "ask",
-   "name": "the example query of the tool gives rows without a service",
-   "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_example_query_of_the_tool_gives_rows_without_a_service",
+   "name": "the example query of the tool names its service without a request",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_price_guess.py::test_the_example_query_of_the_tool_names_its_service_without_a_request",
    "status": "passing"
   },
   {

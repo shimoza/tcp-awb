@@ -2,8 +2,6 @@
 changelog (the partner check of the 2026-12-07 release, 2026-12-08)."""
 from __future__ import annotations
 
-import json
-
 from awb.tcp import dataset
 from awb.tcp import tcp_facts_mcp as server
 from tests.test_dataset import _orderable
@@ -19,34 +17,20 @@ def test_the_service_is_read_from_an_ecs_flavor_or_a_database_word():
     assert server.service_of([]) == ""
 
 
-def test_the_example_query_of_the_tool_gives_rows_without_a_service(built):
+def test_the_example_query_of_the_tool_names_its_service_without_a_request(built):
     ds = server.Dataset(built[0], live=True)
-    rows = [dict(id="OTC_ECS_S3L2", productId="Elastic Cloud Server", productName="s3.large.2 linux",
-                 opiFlavour="s3.large.2", osUnit="Linux", vCpu="2", ram="4 GiB", unit="h", currency="EUR",
-                 priceAmount="0.052000 EUR", productIdParameter="ecs", region="eu-de")]
     asked = []
-
-    class Reply:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def read(self, n=-1):
-            return json.dumps({"response": {"code": "Success", "result": {"ecs": rows}}}).encode()
-
     import urllib.request
     old = urllib.request.urlopen
-    urllib.request.urlopen = lambda url, timeout=None: asked.append(url) or Reply()
+    urllib.request.urlopen = lambda url, timeout=None: asked.append(url)
     try:
         got = server.price_find(ds, "s3.large.2 linux")
-        assert got["count"] == 1 and got["service_taken"].startswith("ecs,")
-        assert "sn=ecs" in asked[0]
-        named = server.price_find(ds, "s3.large.2 linux", "eu-de", "ecs")
-        assert "service_taken" not in named
+        assert got["count"] == 0 and got["service_hint"] == "ecs" and "for this query: service ecs" in got["note"]
+        db = server.price_find(ds, "rds mssql x1.2xlarge.32")
+        assert db["service_hint"] == "rds"
         vague = server.price_find(ds, "standard storage")
-        assert vague["count"] == 0 and "service short name" in vague["note"] and len(asked) == 2
+        assert "service_hint" not in vague and "service short name" in vague["note"]
+        assert asked == []                                  # no service, no request
     finally:
         urllib.request.urlopen = old
 
@@ -54,7 +38,7 @@ def test_the_example_query_of_the_tool_gives_rows_without_a_service(built):
 def test_the_tool_texts_say_the_flavor_table_is_ecs_only_and_the_service_can_be_read():
     tools = {t["name"]: t for t in server.TOOLS}
     assert "ECS server flavors" in tools["tcp_flavor_find"]["description"]
-    assert "reads it from an ECS flavor" in tools["tcp_price_find"]["description"]
+    assert "service_hint" in tools["tcp_price_find"]["description"]
 
 
 def test_the_release_notes_split_the_amended_facts_like_the_changelog():
