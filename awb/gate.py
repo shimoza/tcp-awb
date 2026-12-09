@@ -296,6 +296,48 @@ def _prose_value(raw: str, after: str) -> tuple[int, int] | None:
     return 0, len(v)
 
 
+_SCRIPT_CALL_RE = re.compile(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\(\\?")
+"""A call as the value of a key-like field, cut at the escaped quote of a JSON string: pm.environment.get(\\ of
+const ak = pm.environment.get(\\"ak\\")."""
+_SCRIPT_ROOTS = ("pm.", "postman.", "pm[", "process.env", "request.", "response.", "responseBody", "jsonData.",
+                 "environment.", "globals.", "CryptoJS.", "JSON.", "insomnia.", "bru.", "req.", "res.")
+"""The objects of an API test script (Postman, Insomnia, Bruno) a value reads from: never a literal."""
+_PROSE_FIELD_RE = re.compile(r"""[ \t]*["']?(?:description|summary|notes?|comments?)["']?[ \t]*[:=][ \t]*""",
+                             re.I)
+"""A line that opens the value of a prose field (a Postman or OpenAPI description, a summary, a note)."""
+_SECRET_SHAPE_RE = re.compile(r"(?=.*[A-Za-z])(?=.*[\d\W_])[^\s]{6,}")
+
+
+def script_read(value: str) -> bool:
+    """The value of a key-like field is a script that reads it: a call (pm.environment.get(...), a JSON string cut at
+    its escaped quote) or a member of an API test script (pm.response.json().token, process.env.TOKEN). It holds
+    no secret; the literal of a script (const sk = \\"...\\") is no read."""
+    v = value.strip()
+    return bool(_SCRIPT_CALL_RE.fullmatch(v) or v.startswith(_SCRIPT_ROOTS))
+
+
+def prose_field(text: str, pos: int) -> bool:
+    """`pos` stands in the value of a prose field on its line: a description (Postman, OpenAPI), a summary, a note or
+    a comment."""
+    start = text.rfind("\n", 0, pos) + 1
+    m = _PROSE_FIELD_RE.match(text, start)
+    return bool(m) and m.end() <= pos
+
+
+def secret_shape(value: str) -> bool:
+    """A literal that looks like a secret: six characters or more, letters with a digit or a symbol among them
+    (Qx7v-Lm2T, Summer2026!), or twelve letters or more in mixed case. A word (OPNsense), an identifier of words
+    (rdr_pass, cloud-init) and a placeholder have no secret shape."""
+    v = value.strip().strip("\"'.,;:!?)(")
+    if not v or _is_placeholder_or_reference(v, False):
+        return False
+    if re.fullmatch(r"[^\W\d_]+(?:[-_.][^\W\d_]+)*", v):
+        # letters alone: a secret only when long and in mixed case (a random key of letters), never OPNsense
+        return len(v) >= 12 and any(c.islower() for c in v) and any(c.isupper() for c in v[1:]) and "_" not in v \
+            and "-" not in v and "." not in v
+    return bool(_SECRET_SHAPE_RE.fullmatch(v))
+
+
 def prose_password_spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of every password given in prose after a password word: "the password for the admin is X",
     "Passwort lautet X", "Kennwort: X", a Russian "parol X", also in quotes or backticks. The value is one token
@@ -313,6 +355,9 @@ def prose_password_spans(text: str) -> list[tuple[int, int]]:
             if sep is None:
                 continue
             found = _prose_value(sep.group("value"), text[sep.end():sep.end() + 8])
+            if found is not None and prose_field(text, m.start()) and not secret_shape(
+                    sep.group("value")[found[0]:found[1]]):
+                break      # a description is prose: a plain word after the password word stays (tcp-x7k2 2026-12-09)
             if found is not None:
                 out.append((sep.start("value") + found[0], sep.start("value") + found[1]))
                 break
@@ -657,6 +702,10 @@ def _detect_secret_all(text: str) -> list[int]:
     for key, value, start, quoted in _assignments(text):
         if not quoted and _PROSE_PS_CALL_RE.fullmatch(value):
             continue           # a PowerShell call or variable as the value (tcp-renz)
+        if not quoted and script_read(value):
+            continue           # const ak = pm.environment.get(\"ak\"): a script reads the key (tcp-x7k2)
+        if prose_field(text, start) and not secret_shape(value):
+            continue           # a description or a note is prose: a literal of secret shape only
         if _key_is_secret(key) and _keyed_secret_value(value, quoted):
             out.add(start)
     for rx, min_len, min_ent in _SECRET_SHAPES:

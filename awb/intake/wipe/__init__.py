@@ -24,8 +24,11 @@ neither knows: strings shaped like the name of a person, a company or a place. I
                            the account of a code-host address
 
 A technical word is never a candidate of any class (`_technical_word`): an acronym of up to four capitals or its
-plural (VMs, IPs, ECSs), a hyphen compound in lower case (pre-shared-key) and a word of the section intake-seed of
-rules/allowed-terms.txt.
+plural (VMs, IPs, ECSs), a hyphen compound in lower case (pre-shared-key), a word of the section intake-seed of
+rules/allowed-terms.txt and a product word of the rules files with an English or German ending (EIPs, EIP's,
+Gateways: `_product_inflection`). Such a product form is never learned and is cut off the ends of a name value
+(`_trim_product_words`); Max or Min before a product word, a number or a quantity noun is a maximum, no person
+(`_quantity_abbreviation`, dev ask 2026-12-09-tcp-x7k2-1).
 
 The numbers count per class within one import run and restart with the next one: they tell two persons of one mail
 chain apart and link nothing across imports. `collect` gives the spans of a text with their class and the rule that

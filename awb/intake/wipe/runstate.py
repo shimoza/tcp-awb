@@ -17,7 +17,7 @@ from awb.intake.wipe.lexicon import (_CODE_KIND_WORDS, _EXTRA_KNOWN, _FIRST_NAME
                                      _GERMAN_FUNCTION, _GERMAN_KNOWN, _PARTICLE_WORDS, _PRODUCT_LABEL_RE,
                                      _generic_local, _generic_word, _german_noun_run, _known_word, _letters,
                                      _ORG_OPENERS)
-from awb.intake.wipe.lexicon import _dictionary_word, _known_word
+from awb.intake.wipe.lexicon import _dictionary_word, _known_word, _trim_product_words
 from awb.intake.wipe.lexicon import _TECH_FORMS, _TECH_MULTI, _code_spans, _plain_value, _tech_spans, _technical_value
 from awb.intake.wipe.lexicon import _NAME_WORDS, _noun_value
 from awb.intake.wipe.proposed import (PROPOSED_RULES, numbered_label_spans, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
@@ -312,6 +312,14 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
         rule_name = PROPOSED_RULES[prio].__name__
         if not value:
             continue
+        if cls != "company" and " " in value and not _strong_name(rule_name, value):
+            trimmed = _trim_product_words(text, a, b)
+            if trimmed is None:
+                _spare(state, value, rule_name, SPARED_TECHNICAL)
+                continue   # - Max EIPs: 20 is a quota, no speaker
+            if trimmed != (a, b):
+                a, b = trimmed
+                value = re.sub(r"\s+", " ", text[a:b]).strip()
         if keep_key(value) in keep_keys:
             _spare(state, value, rule_name, SPARED_KEEP)
             continue

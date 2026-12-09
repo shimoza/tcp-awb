@@ -10,7 +10,8 @@ from awb import codes, patterns, register
 from awb.intake.wipe import _REPORT_WORDS, skeleton
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_ADJ,
                                      _GERMAN_FUNCTION, _LEGAL_WORDS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _TITLE_WORDS,
-                                     _NAME_WORDS, _dictionary_word, _known_word, _letters, _person_known)
+                                     _NAME_WORDS, _dictionary_word, _known_word, _letters, _person_known,
+                                     _product_term)
 from awb.intake.wipe.basic import _ABBREVIATIONS
 from awb.intake.wipe.proposed import _SYSTEM_USERS, _name_shaped, numbered_label_spans
 from awb.matcher import GLUE_AFFIXES, Matcher, Span
@@ -145,6 +146,9 @@ class _Learned:
                     continue
                 if _dictionary_word(low):
                     continue   # a word of the German or English lists or a product or vendor name is never learned (B-090)
+                if _product_term(part) or _product_term(raw):
+                    continue   # EIPs, EIP's, Gateways: a product word in the plural or with a case ending is never
+                    # learned from a value it stands in (- Max EIPs: 20 read as a speaker label, tcp-x7k2 2026-12-09)
                 if low in _TITLE_WORDS or low in _PARTICLE_WORDS or low in _NEUTRAL_LABELS or low in _GENERIC_ADDRESSEES:
                     continue
                 if low in _REPORT_WORDS or low in _runstate._RUN_EXEMPT or low in _GERMAN_FUNCTION:

@@ -17,6 +17,7 @@ from awb.intake.wipe.basic import (_ABBREVIATIONS, _ADJECTIVE_ENDINGS, _COMPANY_
                                    _SPACED_RE, _STOP_SINGLES, _TOKEN_RE, _WORD_RE, _company_candidates,
                                    _initial_candidates, _inverted_candidates, _label_candidates, _particle_candidates,
                                    _run_candidates, _spaced_candidates, _title_candidates)
+from awb.intake.wipe.lexicon import _quantity_abbreviation
 from awb.intake.wipe.lexicon import _GERMAN_ADJ, _GERMAN_KNOWN, _NAME_WORDS, _ORG_WORDS, _VENDOR_WORDS
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_FUNCTION,
                                      _LEGAL_WORDS, _MONTHS_DAYS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _ROLE_WORDS,
@@ -1532,6 +1533,8 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
             continue   # Lea1 .. Lea4 on lines of their own: speaker labels (ask 2026-12-07-tcp-7zmx-1)
         if w.casefold() in _UNIT_WORDS or w.casefold() in _ABBREVIATIONS:
             continue   # Max. Bandbreite is an abbreviation
+        if _quantity_abbreviation(text, m.start("v"), m.end("v")):
+            continue   # Max size 1000 Mbit/s, Max EIPs: maximum (tcp-x7k2 2026-12-09)
         if text[m.end():m.end() + 1] == "." and (len(w) <= 3 or w.casefold() in _MONTHS_DAYS
                                                  or text[m.end() + 1:m.end() + 2].strip()):
             continue   # Jan. 2026, Jonas.Vrelkam: a dot that ends no sentence; "Das macht Henrik." ends one
