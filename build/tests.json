@@ -39878,8 +39878,15 @@
    "name": "mark deleted without until keeps the plain note",
    "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_mark_deleted_without_until_keeps_the_plain_note",
    "status": "passing"
+  },
+  {
+   "id": "ST-1",
+   "phase": "write-source-trace",
+   "name": "writing: source-trace blocks in mail and doc, reported in chat, reviews/ and STATE.md exempt, no hit on near misses",
+   "run": ".venv/bin/pytest tests/test_source_trace.py",
+   "status": "passing"
   }
  ],
- "total_tests": 5697,
+ "total_tests": 5698,
  "checked": "2026-11-22"
 }

@@ -762,7 +762,11 @@ reported only in mode chat (`CHAT_SOFT`): `bold-lead` (a paragraph that opens wi
 or a full stop), `invented-label` (a quoted capitalised coinage next to option, approach, variant and the like),
 `weakness` (admissions and hedges: to be honest, I am not sure, sorry for, hopefully, ehrlich gesagt), `sales-tone`
 (game changer, state-of-the-art, perfect fit, peace of mind) and `draft-history` (previous draft, updated version,
-based on your feedback, I have shortened the text). `commitment` and `earlier-mail` know a few German forms and
+based on your feedback, I have shortened the text). `source-trace` (tcp-bqxi, 2026-12-08) joined them: a fact or
+file id (KB-XXXX, F-XXXX), a facts release or version (tcp-facts-DATE, fact version, release N of the knowledge
+base, grade live, level V3), a check date of a source (checked, read or verified on DATE, as of the fact check,
+geprüft am DATE, проверено DATE; not after was, were, wurde: "the behaviour was checked on DATE" is the
+evidence line of a docs issue) and "(source: ...)"; `check_file` drops it for a file under reviews/ and STATE.md. `commitment` and `earlier-mail` know a few German forms and
 guarantee, rest assured, you can count on. The jargon (gotchas, quirk, pilot light, whole trick) joined
 `rules/banned-words.txt` and `rules/banned-phrases.txt`. Reported: `extra-section`, one tell at the first such
 heading that names every heading the request did not ask for: with `--request FILE` a heading that shares no

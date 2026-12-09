@@ -30,9 +30,19 @@ Blocking classes:
                      lines on what was not tested, verified or proven (also nicht geprüft, не проверено)
     sales-tone       praise instead of a fact (game changer, state-of-the-art, perfect fit, peace of mind)
     draft-history    the history of the draft (previous draft, updated version, based on your feedback)
+    source-trace     the trace of a source (tcp-bqxi, the owner's word of 2026-12-08): a fact or file id (KB-Q7M4,
+                     F-Q7M4, F-Q7M4.1, the shapes of awb/codes.py, capitals only), a facts release or version
+                     (tcp-facts-DATE, facts release, fact version, release N of the knowledge base, the stamps
+                     grade live and level V3 of awb kb), a check date (checked, read, verified, retrieved, accessed
+                     or looked up on DATE, as of the fact check, geprüft am DATE, проверено DATE) and a note
+                     "(source: ...)", "(Quelle: ...)". A date alone in a sentence is no trace, nor is a check written as
+                     an event after was, were, been, wurde ("the behaviour was checked on DATE in a live test",
+                     the evidence line of a docs issue). `check_file` drops the class for a file under a
+                     reviews/ folder and for STATE.md: sources belong there
 
-The last five and bold-lead-list are reported, not blocking, in mode chat (CHAT_SOFT). They come from the work
-profile of 2026-10: what he struck out most in drafts. So does the reported `extra-section`: one tell at the first
+The last six and bold-lead-list are reported, not blocking, in mode chat (CHAT_SOFT). All but source-trace come
+from the work profile of 2026-10: what he struck out most in drafts.
+So does the reported `extra-section`: one tell at the first
 section the request did not ask for, its hint names every such heading (with the request: a heading that shares no
 content word with it; without: a heading of EXTRA_HEADINGS such as Background or Next steps; the title never).
 
@@ -122,7 +132,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from awb import config
+from awb import codes, config
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -141,10 +151,11 @@ VOICE_FILE = "voice.txt"
 
 BLOCKING = ("em-dash", "comma-and-or", "banned-word", "banned-phrase", "commitment",
             "earlier-mail", "vendor-name", "certification", "bold-lead-list", "bold-lead",
-            "invented-label", "weakness", "sales-tone", "draft-history")
+            "invented-label", "weakness", "sales-tone", "draft-history", "source-trace")
 REPORTED = ("list-of-three", "sentence-length", "fragment", "comma-splice", "verdict-heading", "connector",
             "extra-section")
-CHAT_SOFT = ("bold-lead-list", "bold-lead", "invented-label", "weakness", "sales-tone", "draft-history")
+CHAT_SOFT = ("bold-lead-list", "bold-lead", "invented-label", "weakness", "sales-tone", "draft-history",
+             "source-trace")
 """Blocking in mode mail and doc, reported only in mode chat: a chat answer is for him, not a draft for others."""
 CLASSES = BLOCKING + REPORTED
 
@@ -385,6 +396,65 @@ DRAFT_HISTORY = (
     ("changed", r"I(?:\s+have|['\u2019]ve)?\s+%s\s+(?:the|this|my)\s+%s" % (_CHANGED, _VERSION_WORDS)),
     ("Entwurf", r"(?i:(?:vorherigen|letzten|ersten|neuen|\u00fcberarbeiteten)\s+Entwurf)"),
 )
+# the trace of a source: a text for customers and meetings carries the fact, never the id, release or check date of
+# its source; sources stay in reviews/ and STATE.md (tcp-bqxi, the owner's word of 2026-12-08). A date is ISO,
+# dotted (8.12.2026) or written out (8 December 2026, December 8, 2026, 8. Dezember 2026, 8 декабря 2026).
+_MONTHS = ("(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?"
+           "|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Januar|Februar|M\u00e4rz|Mai|Juni|Juli|Oktober|Dezember"
+           "|\u044f\u043d\u0432\u0430\u0440\u044f|\u0444\u0435\u0432\u0440\u0430\u043b\u044f"
+           "|\u043c\u0430\u0440\u0442\u0430|\u0430\u043f\u0440\u0435\u043b\u044f|\u043c\u0430\u044f"
+           "|\u0438\u044e\u043d\u044f|\u0438\u044e\u043b\u044f|\u0430\u0432\u0433\u0443\u0441\u0442\u0430"
+           "|\u0441\u0435\u043d\u0442\u044f\u0431\u0440\u044f|\u043e\u043a\u0442\u044f\u0431\u0440\u044f"
+           "|\u043d\u043e\u044f\u0431\u0440\u044f|\u0434\u0435\u043a\u0430\u0431\u0440\u044f)")
+_DATE = (r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{2,4}|\d{1,2}\.?\s+%s\s+\d{4}|%s\s+\d{1,2},?\s+\d{4})"
+         % (_MONTHS, _MONTHS))
+_FACT_SOURCE = r"(?:facts?|TCP[\s-]+Facts|KB|knowledge\s+base|Fakten|fact\s+base)"
+SOURCE_TRACE = (
+    # the ids the knowledge base and the intake give: KB-Q7M4, F-Q7M4, F-Q7M4.1 (awb/codes.py), capitals only
+    ("KB", r"(?<![\w-])%s(?![\w-])" % codes.KB),
+    ("F", r"(?<![\w-])%s(?![\w-])" % codes.FILE_ID),
+    # a release of the facts dataset (awb/tcp/dataset.py: tcp-facts-<date>) and a version or release of the facts
+    ("release", r"(?i:tcp-facts-\d{4}-\d{2}-\d{2}(?:\.[a-z]+)*)"),
+    ("release", r"(?i:%s\s+(?:release|version|dataset)s?)" % _FACT_SOURCE),
+    ("release", r"(?i:(?:release|version)\s+v?\d[\w.-]*\s+of\s+(?:the\s+)?%s)" % _FACT_SOURCE),
+    ("release", r"(?i:Faktenversion|Fakten-Release|Faktenstand)"),
+    ("release", r"(?i:\u0432\u0435\u0440\u0441\w*\s+\u0444\u0430\u043a\u0442\u043e\u0432"
+                r"|\u0440\u0435\u043b\u0438\u0437\w*\s+\u0444\u0430\u043a\u0442\u043e\u0432)"),
+    # the stamps `awb kb` prints beside a fact: grade live, level V3
+    ("grade", r"(?i:grade)\s+(?:live|contract|docs|said|assumed)"),
+    ("level", r"(?i:level)\s+V[0-4]"),
+    # when the source was read: checked on DATE, read 2026-12-08, geprüft am DATE, проверено DATE
+    ("checked", r"(?i:(?:last\s+)?(?:read|checked|verified|retrieved|accessed|looked\s+up|rechecked)"
+                r"(?:\s+on|\s+at|:)?)\s+%s" % _DATE),
+    ("checked", r"(?i:as\s+of\s+(?:the\s+|our\s+)?(?:last\s+|latest\s+)?(?:%s\s+)?(?:fact\s+)?check)"
+                % _FACT_SOURCE),
+    ("checked", r"(?i:(?:gepr\u00fcft|gelesen|verifiziert|abgerufen|best\u00e4tigt)(?:\s+am|\s+zum)?)\s+%s" % _DATE),
+    ("checked", r"(?i:(?:\u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d[\u043e\u0430]?|"
+                r"\u043f\u0440\u043e\u0447\u0438\u0442\u0430\u043d[\u043e\u0430]?)"
+                r"(?:\s+\u043d\u0430)?)\s+%s" % _DATE),
+    # a source note in brackets: (source: ...), (Quelle: ...), (источник: ...)
+    ("source", r"(?<=\()\s*(?i:sources?|Quellen?|\u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\w*)\s*:"),
+)
+_REPORTED_CHECK_RE = re.compile(
+    r"(?<!\w)(?:was|were|is|are|been|be|wurde|wurden|ist|sind|worden"
+    r"|\u0431\u044b\u043b\u043e|\u0431\u044b\u043b|\u0431\u044b\u043b\u0430|\u0431\u044b\u043b\u0438)\s+$",
+    re.IGNORECASE)
+"""An auxiliary right before a check date: "the behaviour was checked on DATE in a live test" reports the check as
+an event of the text (the evidence line of a docs issue, awb/tcp/docsreport.py), it is no note on a source."""
+
+
+_CHECK_DATE_RE = re.compile(r"(?:last\s+)?(?:read|checked|verified|retrieved|accessed|looked|rechecked|gepr\u00fcft"
+                            r"|gelesen|verifiziert|abgerufen|best\u00e4tigt|\u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d"
+                            r"|\u043f\u0440\u043e\u0447\u0438\u0442\u0430\u043d)", re.IGNORECASE)
+
+
+def _reported_check(text: str, m) -> bool:
+    """True for a check date written as an event of the sentence (see _REPORTED_CHECK_RE)."""
+    if not _CHECK_DATE_RE.match(m.group(0)):
+        return False
+    return bool(_REPORTED_CHECK_RE.search(text[max(0, m.start() - 24):m.start()]))
+
+
 _LABEL_WORDS = ("option|options|approach|plan|pattern|model|variant|path|track|setup|strategy|design|scenario|route"
                 "|playbook|Option|Variante|Ansatz|Modell")
 _QUOTED_LABEL = r"[\"\u201c\u201e\u00ab]\s*[A-Z][\w-]*(?:\s+[A-Z][\w-]*){0,3}\s*[\"\u201d\u201c\u00bb]"
@@ -464,6 +534,7 @@ class _Compiled:
     sales: tuple | None = None
     history: tuple | None = None
     labels: tuple | None = None
+    traces: tuple | None = None
 
 
 _COMPILED: dict = {}
@@ -490,6 +561,7 @@ def _compiled(rules: Rules, rules_dir: Path | None = None) -> _Compiled:
         sales=_named([(_label_word(p), _phrase_source(p)) for p in SALES_TONE], ci),
         history=_named(DRAFT_HISTORY, ci),
         labels=_named(INVENTED_LABEL),
+        traces=_named(SOURCE_TRACE),
     )
     _COMPILED[key] = (rules, comp)
     return comp
@@ -709,6 +781,7 @@ def _prose_hits(text: str, mode: str, scope: str, comp: _Compiled) -> list[_Hit]
     if scope == "tcp":
         hits += _find(text, comp.vendors, "vendor-name")
     hits += _find(text, comp.certifications, "certification")
+    hits += _find(text, comp.traces, "source-trace", skip=_reported_check)
     return _merge(hits)
 
 
@@ -737,6 +810,9 @@ def _hint(cls: str, label: str = "") -> str:
         return "a vendor name in TCP prose (rules/%s): keep literal identifiers in code" % VENDORS_FILE
     if cls == "certification":
         return 'a certification claim with "%s": state it only with a source' % label
+    if cls == "source-trace":
+        return ('a source trace (%s): give what holds, without its id, release or check date; sources stay in '
+                'reviews/ and STATE.md' % label)
     return label
 
 
@@ -1377,6 +1453,12 @@ def read_text(path: Path) -> str:
     return text
 
 
+def source_exempt(path: Path) -> bool:
+    """True for a file where sources belong: one under a `reviews/` folder, or STATE.md."""
+    path = Path(path)
+    return path.name == "STATE.md" or "reviews" in path.parts[:-1]
+
+
 def check_file(path: Path, mode: str = "doc", scope: str = "tcp",
                request: Path | None = None) -> tuple[list[Tell], dict]:
     """(tells, metrics) of a file, the tells of its name first (line 0). `request` is a file with the request
@@ -1385,7 +1467,13 @@ def check_file(path: Path, mode: str = "doc", scope: str = "tcp",
     path = Path(path)
     asked = read_text(Path(request)) if request is not None else None
     tells, metrics = check_text(read_text(path), mode, scope, request=asked)
-    named = check_name(path.name, mode, scope)
+    if source_exempt(path):
+        kept = [t for t in tells if t.cls != "source-trace"]
+        metrics["blocking"] -= sum(1 for t in tells if t.blocking and t.cls == "source-trace")
+        metrics["reported"] -= sum(1 for t in tells if not t.blocking and t.cls == "source-trace")
+        tells = kept
+    named = [t for t in check_name(path.name, mode, scope)
+             if not (t.cls == "source-trace" and source_exempt(path))]
     if named:
         metrics["blocking"] += sum(1 for t in named if t.blocking)
     return named + tells, metrics

@@ -84,6 +84,7 @@ CASES = [
     ("weakness", "To be honest, the quota is tight.", "doc", "honest"),
     ("sales-tone", "The cluster is a game changer for the team.", "doc", "changer"),
     ("draft-history", "Compared to the previous draft the quota is lower.", "doc", "draft"),
+    ("source-trace", "The quota is 50 volumes per project (KB-Q7M4).", "doc", None),
 ]
 
 
