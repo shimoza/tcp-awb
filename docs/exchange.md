@@ -31,8 +31,9 @@ project's customer. The key service checks every file of the lab inbox before th
 
 Results go back with `awb xchg put` into the project's own folder. A put never refuses a file for its review, a
 name or structured data: a secret is replaced with [secret] in the copy, by the session and again by the key
-service and the put says `review: none` or `review: passed DATE`. A Markdown file arrives as md and as HTML to paste into a mail; the output ends with the line saying where both are (Total Commander, the lab bucket and the folder). A mail tells you about each file. `awb
-fetch tcp-xxxx` in your own terminal downloads what is new into `~/awb-fetch/tcp-xxxx/` with the names back. Then
+service and the put says `review: none` or `review: passed DATE`. A Markdown file arrives as md in `src/` and as HTML at the top of the folder to paste into a mail; the output ends with the line saying where the HTML is (Total Commander, the lab bucket and the folder). A mail tells you about each file. `awb
+fetch tcp-xxxx` in your own terminal downloads what is new at the top of the folder into `~/awb-fetch/tcp-xxxx/` with
+the names back (`--all` takes `src/` too). Then
 it archives every put you fetched 30 days or more ago (see "The archive without a plan" in [install.md](install.md#the-archive-without-a-plan)); `--no-archive` skips
 that.
 
@@ -41,7 +42,10 @@ key service builds it: `<YYYY-MM>/<code>/<words>[-de|-ru].<ext>`, for example `2
 month is the one the project was created. The words are the stem of `--as NAME` (at most 40 characters of a-z, 0-9
 and -), else the kind word of `--kind` (`doc` without it); `-de` or `-ru` follows when `--lang` or the text says German
 or Russian. A put whose name is taken (the document issued again) gets the German minute at the end,
-`offer-de-2026-12-05-1815.md`, then `-2`, `-3`, and never overwrites. No name check runs on the key (B-089). Keys of
+`offer-de-2026-12-05-1815.md`, then `-2`, `-3`, and never overwrites. No name check runs on the key (B-089).
+What you send or open lies at the top; Markdown, Russian reading copies and evidence go to `src/` of the folder and an
+older issue of a name moves to `_archive/` three days after a newer one was put ("Front and src" in
+[bucket-layout.md](bucket-layout.md)). Keys of
 the older forms (`<code>/from-session/<date>/<kind>/...` and `<date>/put-<hex>`) stay valid for `awb xchg list`,
 `awb fetch` and `awb xchg clean` until `tools/bucket_relayout.py` moves them. `<YYYY-MM>/<code>/INDEX.md` lists every
 put, newest first: date, time (German time), key, kind, language, size, review (`none` or `passed DATE`) and fetched

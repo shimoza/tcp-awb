@@ -6,11 +6,12 @@
     awb inbox take --outbox                                           the copies of this project's own awb import
                                                                       from <shared>/outbox/ into input/
     awb inbox list                                                    both inboxes: id, kind, size, time
-    awb xchg put FILE [--kind WORD] [--lang XX] [--as NAME]       a result into <YYYY-MM>/<code>/
-                  [--image --reason TEXT]                         <words>[-de|-ru].<ext> (the stem of --as, else the
-                                                                  kind word; a re-issue gets the German minute)
+    awb xchg put FILE [--kind WORD] [--lang XX] [--as NAME]       a result into <YYYY-MM>/<code>/[src/]
+                  [--front|--src]                                 <words>[-de|-ru].<ext> (the stem of --as, else the
+                  [--image --reason TEXT]                         kind word; a re-issue gets the German minute;
+                                                                  Markdown, -ru and evidence go to src/)
                   [--internal-image]                              owner only: an HTML or Markdown file with an image
-    awb xchg list                                                 what this project put: kind and key
+    awb xchg list                                                 what this project put: the top first, then src/
     awb xchg clean CODE [--older-than DATE] --dry-run|--go        delete what this project put, rows in RESOURCES.md
     awb xchg clean CODE --key KEY [--key KEY ...] --dry-run|--go  only these puts (the key as awb xchg list shows it,
                                                                   full or relative to the project's folder)
@@ -48,13 +49,19 @@ when a session puts a file and when a take holds one.
 The key of a put follows the one layout of both buckets (docs/bucket-layout.md, 2026-12-05) and the key service
 alone builds it: `<YYYY-MM>/<code>/<words>[-de|-ru].<ext>`, the month the project was created, the words the stem of
 --as NAME when NAME is a plain name, else the kind word of --kind (doc without it); -de or -ru when the language of
---lang or the guess of awb/review.py is German or Russian; the plain extension. A key already taken (the document
+--lang or the guess of awb/review.py is German or Russian; the plain extension. What he sends or opens lies at the
+top; every Markdown file, every Russian file and text evidence (json, txt, log, csv, yaml, scripts, a file without a
+suffix) go to `src/` of the folder (bucket_layout.place_of, 2026-12-09; --front or --src overrides it), and the HTML
+page of a Markdown put lies at the top under the same stem. A key already taken (the document
 issued again) gets the German stamp before the extension, `-2026-12-05-1815`, then -2, -3. An --as NAME that is no
 plain name gives the kind and one line that never names it. No name check runs on the --as name or on the key
 (B-089: an object name is inside). Keys of the old forms `<code>/from-session/<date>/<kind>/<code>-<kind>-<rest>`
 and `<code>/from-session/<date>/put-<hex>` stay valid for list, fetch and clean until `awb bucket relayout` moves
 them. `<YYYY-MM>/<code>/INDEX.md` lists every put (date, time, key, kind, lang, size, review,
 fetched), newest first; the service rewrites it on every put, on a delete and when `awb fetch` marks a key fetched.
+At every put and every `awb xchg list` the older issues of a name move to `<YYYY-MM>/<code>/_archive/` once a newer
+issue of the name is three days old (the owner's yes of 2026-12-09), a Markdown with its page; INDEX.md drops their
+rows and records each move in its table "Moved to _archive/". `clean --key` of a Markdown or its page deletes both.
 
 The service side (`serve_obs`, `serve_take_lab`, `serve_take_owner`, `serve_owner_has`; awb/tcp/keys_exchange.py
 since F1 step 7, still reached through this module) runs inside the key service and is refused everything outside
@@ -867,7 +874,8 @@ def inbox_list() -> list[str]:
 
 
 def put(path: Path, as_name: str | None = None, image: bool = False, reason: str | None = None,
-        kind_word: str | None = None, lang: str | None = None, mirror_image: bool = False) -> str:
+        kind_word: str | None = None, lang: str | None = None, mirror_image: bool = False,
+        place: str | None = None) -> str:
     from awb import putcopy
 
     if mirror_image and (config.is_work_user() or os.environ.get("CLAUDECODE")
@@ -913,7 +921,8 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
         secrets = putcopy.scrub(snapshot, copy)
         # task BK1: no key in the request; the key service builds the readable key from these
         req = {"op": "obs", "method": "PUT", "project": code, "name": name, "review": line}
-        req.update({k: v for k, v in (("kind", kind_word), ("lang", lang), ("as", as_name)) if v is not None})
+        req.update({k: v for k, v in (("kind", kind_word), ("lang", lang), ("as", as_name), ("place", place))
+                    if v is not None})
         if image:
             req.update(image=True, reason=reason)
         a = _ok(_call(req, upload=copy))
@@ -930,10 +939,16 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
     lines = ["put: %s as %s (%d bytes); the owner gets a mail" % (shown, key, a.get("size", 0))]
     lines += ["put: %s" % n for n in notes]
     page = a.get("page")
-    if isinstance(page, str) and put_key_ok(page, code):
+    page = page if isinstance(page, str) and put_key_ok(page, code) else None
+    if page:
         lines.append("put: the same text as HTML as %s (open it, select all, paste into the mail)" % page)
+    archived = int(a.get("archived") or 0)
+    if archived:
+        lines.append("put: %d file(s) of older issues moved to _archive/ (a newer issue of the name is %d days old)"
+                     % (archived, bucket_layout.ISSUE_DAYS))
     print(putcopy.put_line(line, secrets), file=sys.stderr)      # beside the lines of the objects
-    lines.append(get_it_line(a.get("bucket"), key))
+    # the HTML first: it is what he opens and pastes into the mail (2026-12-09)
+    lines.append(get_it_line(a.get("bucket"), page or key))
     return "\n".join(lines)
 
 
@@ -965,28 +980,67 @@ def _log_image(root: Path, ident: str, reason: str) -> None:
         raise XchgError("the image log cannot be updated safely") from None
 
 
-def puts(code: str) -> list[dict]:
+def puts(code: str, tidy: bool = False, answer: dict | None = None) -> list[dict]:
     """Every put of `code` in both layouts as {"key", "size"} (the op PUTS of the key service): the files at the top
-    of `<YYYY-MM>/<code>/` and, until the move, the old keys under `<code>/from-session/`. INDEX.md and in/ are the
-    key service's and the take's, never listed."""
-    a = _ok(_call({"op": "obs", "method": "PUTS", "project": code}))
+    of `<YYYY-MM>/<code>/` and in its `src/` and, until the move, the old keys under `<code>/from-session/`.
+    INDEX.md, in/ and _archive/ are the key service's, the take's and the archive's, never listed. With `tidy` the
+    service first moves the older issues of a name to _archive/ (`awb xchg list`); `answer` takes its counts."""
+    req = {"op": "obs", "method": "PUTS", "project": code}
+    if tidy:
+        req["tidy"] = True
+    a = _ok(_call(req))
+    if answer is not None:
+        answer.update({k: int(a.get(k) or 0) for k in ("archived", "archive_failed")})
     return [o for o in a.get("objects", []) if isinstance(o.get("key"), str)
             and (o["key"].startswith("%s/%s" % (code, FROM)) or put_key_ok(o["key"], code))]
 
 
+def in_src(key: str) -> bool:
+    """A put that lies in src/ of its project folder (2026-12-09): `<YYYY-MM>/<code>/src/<name>`."""
+    parts = key.split("/")
+    return len(parts) == 4 and parts[2] + "/" == bucket_layout.SRC
+
+
 def put_list() -> list[str]:
     """What the project put: the kind (its INDEX.md row, the kind folder of a key of task BK1, - for an older key),
-    the key and its size, newest day first. INDEX.md is the key service's own and not listed."""
+    the key and its size; what he sends first, then src/, then the keys of the old layout, each newest day first.
+    INDEX.md is the key service's own and not listed. The list first moves the older issues of a name to _archive/
+    (`puts` with tidy)."""
     _, code, _ = _project()
-    objs = sorted(puts(code), key=lambda o: (put_day(o) or "", o["key"]), reverse=True)
-    return ["%-12s %s  %d bytes" % (o.get("kind") or "-", o["key"], o["size"]) for o in objs]
+    counts: dict = {}
+    objs = sorted(puts(code, tidy=True, answer=counts), key=lambda o: (put_day(o) or "", o["key"]), reverse=True)
+    old = [o for o in objs if o["key"].startswith("%s/" % code)]
+    objs = [o for o in objs if o not in old and not in_src(o["key"])] + [o for o in objs if in_src(o["key"])] + old
+    lines = ["%-12s %s  %d bytes" % (o.get("kind") or "-", o["key"], o["size"]) for o in objs]
+    if counts.get("archived"):
+        lines.append("moved %d file(s) of older issues to _archive/ (a newer issue of the name is %d days old)"
+                     % (counts["archived"], bucket_layout.ISSUE_DAYS))
+    if counts.get("archive_failed"):
+        lines.append("%d move(s) to _archive/ failed; the files stay where they are" % counts["archive_failed"])
+    return lines
+
+
+def _pair_of(o: dict, objs: list[dict]) -> list[dict]:
+    """The other half of a Markdown put and its HTML page among `objs`: the same stem, .md beside .html, at the top
+    or in src/ of the same folder (or beside it in the old layout)."""
+    stem, ext = os.path.splitext(o["key"])
+    if ext not in (".md", ".html"):
+        return []
+    want = ".html" if ext == ".md" else ".md"
+
+    def home(key: str) -> str:
+        return key.replace("/" + bucket_layout.SRC, "/", 1) if in_src(key) else key
+
+    return [p for p in objs if p is not o and os.path.splitext(p["key"])[1] == want
+            and home(os.path.splitext(p["key"])[0]) == home(stem)]
 
 
 def _named_puts(code: str, objs: list[dict], keys: list[str]) -> list[dict]:
     """The puts of `objs` that `keys` name, each key full (`2026-10/<code>/notes.md`) or relative to the project's
-    folder (`notes.md`, `from-session/2026-10-01/a.md` of the old layout). A key that names no put of this project
-    (another project's, one it never put, INDEX.md, in/) refuses the whole call in one line, so nothing is deleted."""
-    own = re.compile(r"(?:\d{4}-\d{2}/)?%s" % re.escape(code))
+    folder (`notes.md`, also for `src/notes.md`, or `src/notes.md`, `from-session/2026-10-01/a.md` of the old
+    layout). A key that names no put of this project (another project's, one it never put, INDEX.md, in/) refuses
+    the whole call in one line, so nothing is deleted."""
+    own = re.compile(r"(?:\d{4}-\d{2}/)?%s(?:/%s)?" % (re.escape(code), re.escape(bucket_layout.SRC.rstrip("/"))))
     picked, refused = [], []
     for key in keys:
         hits = [o for o in objs if o["key"] == key or (o["key"].endswith("/" + key) and
@@ -1021,7 +1075,10 @@ def clean(code: str, older_than: str | None = None, go: bool = False, keys: list
     picked = []
     objs = puts(code)
     if keys:
-        objs = _named_puts(code, objs, keys)
+        named = _named_puts(code, objs, keys)
+        # a Markdown and its HTML page are one letter: --key of either deletes both (2026-12-09)
+        objs = named + [p for o in named for p in _pair_of(o, objs) if p not in named]
+        objs = [o for n, o in enumerate(objs) if o not in objs[:n]]
     for o in objs:
         if older_than is not None:
             day = put_day(o)
@@ -1176,6 +1233,11 @@ def main_xchg(argv: list[str] | None = None) -> int:
                     help="the kind word of the key and its folder: offer, mapping, sizing (default doc)")
     pt.add_argument("--lang", default=None, metavar="XX",
                     help="the language of the key, de, en, ru (default: read from the text)")
+    where = pt.add_mutually_exclusive_group()
+    where.add_argument("--front", dest="place", action="store_const", const=bucket_layout.FRONT,
+                       help="at the top of the folder whatever the suffix (a script that is the deliverable)")
+    where.add_argument("--src", dest="place", action="store_const", const=bucket_layout.SOURCE,
+                       help="into src/ whatever the suffix")
     sub.add_parser("list", help="what this project put: kind and key")
     cl = sub.add_parser("clean", help="delete what this project put")
     cl.add_argument("code")
@@ -1198,7 +1260,8 @@ def main_xchg(argv: list[str] | None = None) -> int:
         return refused
     try:
         if args.command == "put":
-            print(put(Path(args.file), args.as_name, args.image, args.reason, args.kind_word, args.lang, args.mirror_image))
+            print(put(Path(args.file), args.as_name, args.image, args.reason, args.kind_word, args.lang,
+                      args.mirror_image, args.place))
         elif args.command == "clean":
             for line in clean(args.code, args.older_than, args.go, args.keys):
                 print(line)

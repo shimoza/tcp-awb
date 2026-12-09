@@ -220,6 +220,7 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/importdupes.py": "the content hashes of awb import (repeated files), run with awb import and its timer",
     "awb/cleanfetch.py": "awb clean fetch, run on the owner's laptop",
     "awb/relayout.py": "tools/bucket_relayout.py, the one move of both buckets to one layout, run by hand on the host",
+    "awb/srcmove.py": "tools/bucket_src_archive.py, the one move of the lab bucket into src/ and _archive/, run by hand on the host",
     "awb/cleanserve.py": "awb clean serve, the local page of the owner's laptop",
     "awb/cleanreport.py": "awb clean report, run on the owner's laptop",
     "awb/reportbook.py": "the fingerprint of the report workbook, read by awb clean on the laptop and awb import",

@@ -2,8 +2,9 @@
 service (`awb/tcp/keys_exchange.py`), the exchange (`awb/tcp/xchg.py`) and the materials service of the console.
 
 One layout for both buckets (the owner's yes of 2026-12-05, docs/bucket-layout.md): one working folder per
-project, `<YYYY-MM>/<project-code>/`, the month the project was created. Results lie flat in it; `in/` is the one
-subfolder, for the owner's originals before the intake; `_archive/` keeps older versions. Files that belong to no
+project, `<YYYY-MM>/<project-code>/`, the month the project was created. Results lie flat in it, what the owner sends
+or opens at the top and the source and working copies in `src/` (`place_of`, 2026-12-09); `in/` holds the owner's
+originals before the intake; `_archive/` keeps older versions and older issues of a name. Files that belong to no
 project lie under `shared/` (`shared/inbox/`, `shared/images/`). The older forms (`out/` of the owner bucket,
 `<code>/from-session/<date>/<kind>/` and `inbox/` of the lab bucket) are still read while `awb bucket relayout`
 moves them. The gateway imports no module of awb and keeps its own copy of `MAX_UPLOAD`; tests/test_bucket_layout.py
@@ -11,6 +12,8 @@ holds the two equal. Standard library only, no setting and no call: `awb/bucket.
 the bucket.
 """
 from __future__ import annotations
+
+import re
 
 IN = "in/"
 OUT = "out/"
@@ -23,6 +26,16 @@ OLD_INBOX = "inbox/"
 INBOXES = (SHARED_INBOX, OLD_INBOX)
 """Every inbox prefix a reader looks at, the new one first."""
 ARCHIVE = "_archive"
+SRC = "src/"
+"""Source and working copies of a project folder (PROPOSAL of 2026-12-09, accepted): every Markdown file, every
+Russian reading copy and the text evidence. What the owner sends or opens lies at the top (`place_of`)."""
+SRC_SUFFIXES = frozenset((".md", ".markdown", ".json", ".txt", ".log", ".csv", ".tsv", ".yaml", ".yml", ".ps1",
+                          ".sh", ".tf", ".pem", ""))
+"""The suffixes that go to src/ whatever the language: Markdown, text evidence and scripts, a file without one."""
+FRONT, SOURCE = "front", "src"
+ISSUE_DAYS = 3
+"""An older issue of a name moves to _archive/ once a newer issue of the name is this many days old (the owner's
+yes of 2026-12-09: two letters of the same kind he has not sent yet stay side by side)."""
 LAB_INDEX = "INDEX.md"
 """The list of what a project put, beside its files in the lab bucket (written by the key service)."""
 KEEP = ".keep"
@@ -162,14 +175,40 @@ def stamped(name: str, t=None) -> str:
     return "%s-%s%s" % (stem, stamp(t), ext)
 
 
+_ISSUE_RE = re.compile(r"^(.+?)-(\d{4}-\d{2}-\d{2}-\d{4})(?:-\d{1,2})?$")
+
+
+def issue_of(stem: str) -> tuple[str, str | None]:
+    """(the words of a name without its issue stamp, the stamp `2026-12-05-1815` or None): `reply-de-2026-12-05-1815-2`
+    gives `reply-de` and `2026-12-05-1815`, `reply-de` gives itself and None."""
+    m = _ISSUE_RE.match(stem or "")
+    return (m.group(1), m.group(2)) if m else (stem, None)
+
+
+def place_of(name: str, lang: str | None = None) -> str:
+    """FRONT or SOURCE for a file `name` of a project folder, by its suffix and its language alone (never the
+    session's choice): every Markdown file, text evidence, a script, a file without a suffix and every Russian file
+    (`lang` ru or a name whose words end with -ru) go to src/; the HTML page, pdf, docx, xlsx, pptx, pictures and
+    every other deliverable stay at the top."""
+    import os
+
+    stem, ext = os.path.splitext(name or "")
+    words = issue_of(stem)[0]
+    if ext.lower() in SRC_SUFFIXES or lang == "ru" or words == "ru" or words.endswith("-ru"):
+        return SOURCE
+    return FRONT
+
+
 def is_result(folder: str, key: str) -> bool:
-    """A result of a project folder: a file at its top, or one of out/ of the old layout. Never in/, _archive/, a
-    .keep, the lab INDEX.md or a folder mark."""
+    """A result of a project folder: a file at its top or in its src/, or one of out/ of the old layout. Never in/,
+    _archive/, a .keep, the lab INDEX.md or a folder mark."""
     if not key.startswith(folder) or key.endswith("/"):
         return False
     rest = key[len(folder):]
     if rest.startswith(OUT):
         rest = rest[len(OUT):]
+    elif rest.startswith(SRC):
+        rest = rest[len(SRC):]
     return bool(rest) and "/" not in rest and rest not in (KEEP, LAB_INDEX)
 
 

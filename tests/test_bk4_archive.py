@@ -129,11 +129,12 @@ def two_fetched(project, lab, clock, capsys, into) -> tuple[str, str]:
     """A Markdown put fetched on NOW and a csv put fetched one day later; the clock stands at NOW + 30 days."""
     c = project.code
     put([str(write(project, "notes.md", NOTES)), "--kind", "offer"], capsys)
-    fetch(c, into, capsys)
+    fetch(c, into, capsys, "--all")
     clock["t"] = NOW + DAY
     put([str(write(project, "sizes.csv", "a,b\n")), "--kind", "sizing"], capsys)
-    fetch(c, into, capsys)
-    old, new = folder(c) + "offer.md", folder(c) + "sizing.csv"        # the layout of 2026-12-05
+    fetch(c, into, capsys, "--all")
+    # the layout of 2026-12-05 with src/ of 2026-12-09: the md and the csv in src/, the page of the md at the top
+    old, new = folder(c) + "src/offer.md", folder(c) + "src/sizing.csv"
     assert [r[2] for r in rows(lab, c)] == [new, old] and [r[-1] for r in rows(lab, c)] == ["2026-10-02",
                                                                                            "2026-10-01"]
     clock["t"] = NOW + 30 * DAY
@@ -144,12 +145,13 @@ def test_bk4_fetch_archives_a_put_fetched_30_days_ago_and_keeps_one_fetched_29_d
                                                                                         capsys, clock, tmp_path):
     c = cust_project.code
     old, new = two_fetched(cust_project, lab, clock, capsys, tmp_path / "f")
-    body, page = lab.objects[old], lab.objects[old[:-3] + ".html"]
+    body, page = lab.objects[old], lab.objects[folder(c) + "offer.html"]
     out = fetch(c, tmp_path / "f", capsys)
     assert "archived 1 put(s) fetched 30 days or more ago" in out
     target = folder(c) + "_archive/offer.md"
     assert lab.objects[target] == body and old not in lab.objects
-    assert lab.objects[target[:-3] + ".html"] == page and old[:-3] + ".html" not in lab.objects, "the page goes along"
+    assert lab.objects[target[:-3] + ".html"] == page and folder(c) + "offer.html" not in lab.objects, \
+        "the page goes along"
     assert puts(lab, c) == [new], "the put fetched 29 days ago stays"
     # INDEX.md drops the row of the moved put and keeps the other as it was
     assert rows(lab, c) == [["2026-10-02", "09:15", new, "sizing", "en", "4", "none", "2026-10-02"]]
@@ -185,7 +187,7 @@ def test_bk4_a_failed_copy_or_a_size_or_md5_mismatch_leaves_the_source_and_is_co
     assert "archived 0 put(s) fetched 30 days or more ago, 1 move(s) failed" in out
     assert lab.objects[old] == body, "the source stays"
     assert [r[2] for r in rows(lab, c)] == [new, old], "its row stays in INDEX.md"
-    assert old[:-3] + ".html" in lab.objects, "the page stays with its put"
+    assert folder(c) + "offer.html" in lab.objects, "the page stays with its put"
 
 
 def test_bk4_the_archive_op_is_the_owners_alone_on_a_german_clock(svc, lab, cust_project, capsys, clock, tmp_path):

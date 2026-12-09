@@ -66,7 +66,7 @@ _ALIAS_RE = re.compile("^" + codes.NOT_A_PROJECT + r"[a-z][a-z0-9-]{1,30}$")
 _FOLDER = r"(%s)/(%s)/" % (bucket_layout.MONTH, codes.TCP_PROJECT_WIDE)
 # the layout of 2026-12-05 (docs/bucket-layout.md): a result lies at the top of the project folder; out/ of the old
 # layout is read the same until `awb bucket relayout` moved it
-_OWNER_LAYOUT_RE = re.compile("^%s(?:(?:in|out|%s)/|[^/]+$)" % (_FOLDER, filesplan.ARCHIVE))
+_OWNER_LAYOUT_RE = re.compile("^%s(?:(?:in|out|src|%s)/|[^/]+$)" % (_FOLDER, filesplan.ARCHIVE))
 _OWNER_MOVE_RE = re.compile(r"^%s(?:in/|out/)?([^/]+)$" % _FOLDER)
 _OWNER_OUT_RE = re.compile(r"^%s(?:out/)?([^/_.][^/]*)$" % _FOLDER)
 _OWNER_DELETE_RE = re.compile(r"^%s(?:(in|out)/.|[^/_.][^/]*$)" % _FOLDER)

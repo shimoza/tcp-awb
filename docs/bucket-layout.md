@@ -7,9 +7,10 @@ the files of a project are in one place in both.
 
 ```
 <YYYY-MM>/<project-code>/            the month the project was created
-    <results, flat>                  every file for the owner, side by side
-    in/                              the owner's originals before the intake (the only subfolder)
-    _archive/                        older versions and puts fetched 30 days ago
+    <results, flat>                  what the owner sends or opens: HTML, pdf, docx, xlsx, pptx, pictures
+    src/                             lab bucket: Markdown, Russian reading copies, evidence and scripts
+    in/                              the owner's originals before the intake
+    _archive/                        older issues of a name, old put-<hex> names, puts fetched 30 days ago
     INDEX.md                         lab bucket only: what the project put, written by the key service
 shared/inbox/                        files that belong to no project yet (both buckets)
 shared/images/                       vendor images for lab runs (lab bucket)
@@ -24,6 +25,31 @@ The month is the one the project started (the created date of its row) and never
 keeps the one folder of the project the bucket already holds; only the first write of such a project names the month
 of that day. A take into `in/` never replaces an original of the same name: the later one gets the German time at the
 end, as a document issued again does.
+
+## Front and src
+
+Decided by the owner on 2026-12-09. He mostly fetches the HTML letter, so the top of a project folder of the lab
+bucket holds what he sends or opens and `src/` the rest. `awb xchg put` files each put by its suffix and language
+alone (`bucket_layout.place_of`), never by the session's choice:
+
+- At the top: `.html`, `.pdf`, `.docx`, `.xlsx`, `.pptx`, pictures and every other deliverable, when the document is
+  not Russian.
+- In `src/`: every `.md`, every Russian file (`-ru` or `--lang ru`), text evidence and scripts (`.json`, `.txt`,
+  `.log`, `.csv`, `.tsv`, `.yaml`, `.ps1`, `.sh`, `.tf`, `.pem`) and a file without a suffix.
+- The HTML page of a Markdown put lies at the top under the same stem as its source in `src/`; the page of a Russian
+  Markdown lies beside it in `src/`. A name is free only when it is free at the top and in `src/`.
+- `--front` or `--src` on a put overrides the rule for the rare case (a script that is the deliverable).
+- `INDEX.md` stays at the top of the folder.
+
+When a name has more than one issue, every issue older than the newest issue put three days ago or more moves to
+`_archive/`, a Markdown with its page. Two letters of the same kind he has not sent yet stay side by side for three
+days. The key service does it at the next put or `awb xchg list` of the project: copy, size and md5 compared, then
+the source deleted. INDEX.md drops the rows of the moved keys and lists each move in its table "Moved to _archive/".
+A move that fails leaves the file and its row and is counted. A first issue without an INDEX.md row counts as the
+oldest of its name.
+
+`awb xchg list` shows the top first, then `src/`. `awb xchg clean --key` of a Markdown or of its page deletes both.
+`awb fetch` takes the top, `--all` takes `src/` too, `_archive/` never; a page fetched marks the row of its Markdown.
 
 ## File names
 
@@ -40,9 +66,17 @@ language suffix, then the stamp when the name is taken. `awb bucket put CODE FIL
 
 Every time in a name and in stored metadata (INDEX.md) is German time, Europe/Berlin, not UTC.
 
-## The move
+## The moves
 
-`python tools/bucket_relayout.py --dry-run` prints the plan old key -> new key and the counts per bucket.
+The one-off move into `src/` and `_archive/` of 2026-12-09, lab bucket only:
+`python tools/bucket_src_archive.py --dry-run [--project CODE]` prints each move (`src`, `hex`, `issue`) and the
+counts. `--go` copies each object, compares size and etag (a multipart source by size and three samples), writes the
+mapping to `presentations/bucket-layout/src-archive-<stamp>.tsv`, rewrites INDEX.md (rows renamed to `src/`, rows of
+archived keys moved to its table "Moved to _archive/") and only then deletes the old keys. A copy that differs keeps
+its source and its row. A second run finds nothing to move. `in/`, `src/`, `_archive/`, `shared/`, `datasets/`,
+`reports/` and the owner bucket stay as they are.
+
+The move of 2026-12-05: `python tools/bucket_relayout.py --dry-run` prints the plan old key -> new key and the counts per bucket.
 `--go` copies each object, compares size and etag, writes the mapping to `presentations/bucket-layout/mapping-<stamp>.tsv`
 and only then deletes the old keys. It uses the lab key pair of the test tenant (its `lab` entry in the password store, `LAB_ALIAS` of awb/relayout.py) and stops when a bucket
 refuses it. Until the move, every reader takes the old paths too (`out/`, `<code>/from-session/`, `inbox/`).

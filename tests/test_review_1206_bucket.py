@@ -39,19 +39,19 @@ def test_g2_a_put_deleted_and_put_again_under_the_same_key_is_fetched_again(svc,
                                                                          tmp_path, owner_terminal):
     c = cust_project.code
     put([str(write(cust_project, "sizes.csv", "first,1\n")), "--kind", "sizing"], capsys)
-    key = folder(c) + "sizing.csv"
+    key = folder(c) + "src/sizing.csv"         # a csv lies in src/ (2026-12-09), which fetch takes with --all
     into = tmp_path / "fetched"
-    code, out, err = run(["fetch", c, "--into", str(into)], capsys)
+    code, out, err = run(["fetch", c, "--all", "--into", str(into)], capsys)
     assert code == 0 and "1 new file(s)" in out, err
     code, out, err = run(["xchg", "clean", c, "--go"], capsys)
     assert code == 0 and key not in lab.objects, err
     put([str(write(cust_project, "sizes.csv", "second,2\n")), "--kind", "sizing"], capsys)
     assert key in lab.objects and rows(lab, c)[0][2] == key and rows(lab, c)[0][-1] == "no"
-    code, out, err = run(["fetch", c, "--into", str(into)], capsys)
+    code, out, err = run(["fetch", c, "--all", "--into", str(into)], capsys)
     assert code == 0 and "1 new file(s)" in out, err
     assert any(f.read_text(encoding="utf-8") == "second,2\n" for f in into.iterdir()), "the new version is here"
     assert rows(lab, c)[0][-1] != "no"
-    code, out, _ = run(["fetch", c, "--into", str(into)], capsys)
+    code, out, _ = run(["fetch", c, "--all", "--into", str(into)], capsys)
     assert code == 0 and "0 new file(s)" in out, "a row marked fetched is not taken again"
 
 
@@ -60,12 +60,12 @@ def test_g2_a_put_whose_fetched_mark_failed_is_fetched_once_more(svc, lab, cust_
     c = cust_project.code
     put([str(write(cust_project, "sizes.csv", "a,b\n")), "--kind", "sizing"], capsys)
     into = tmp_path / "fetched"
-    assert run(["fetch", c, "--into", str(into)], capsys)[0] == 0
+    assert run(["fetch", c, "--all", "--into", str(into)], capsys)[0] == 0
     # the mark did not arrive: the row says "no" although the local record knows the key
     text = lab.objects[index(c)].decode("utf-8")
     lab.objects[index(c)] = text.replace("| none | %s |" % rows(lab, c)[0][-1], "| none | no |").encode("utf-8")
     assert rows(lab, c)[0][-1] == "no"
-    code, out, err = run(["fetch", c, "--into", str(into)], capsys)
+    code, out, err = run(["fetch", c, "--all", "--into", str(into)], capsys)
     assert code == 0 and "1 new file(s)" in out, err
 
 

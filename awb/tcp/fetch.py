@@ -1,6 +1,6 @@
 """`awb fetch CODE`: what a project put for the owner, in one folder, with the names back (owner side, P12 of F3).
 
-    awb fetch CODE [--again] [--into DIR] [--no-archive]
+    awb fetch CODE [--again] [--all] [--into DIR] [--no-archive]
 
 A session puts a result with `awb xchg put` into `<YYYY-MM>/<code>/<name>` (older puts: `<code>/from-session/...`) of the lab
 bucket (`<date>/put-<hex>` before task BK1) and the owner gets one mail per file. A file is written under the name
@@ -16,6 +16,8 @@ text with the code of `awb reveal` and prints the folder. A file that is not a t
   the local record says: a put deleted and put again under the same key, or a put whose fetched mark failed (one
   extra download, never a missed new version). `--again` takes every file again; a file of the same name gets a
   number.
+- It takes the top of the folder, what he sends or opens; `src/` (Markdown, Russian copies, evidence, 2026-12-09)
+  only with `--all`. `_archive/` never.
 - The objects stay in the bucket: `awb xchg clean` in the session deletes them, as before.
 - After the download every put whose INDEX.md row says fetched ARCHIVE_DAYS (30) or more days before today moves to
   `<YYYY-MM>/<code>/_archive/<name>` of the lab bucket, the HTML page beside a
@@ -82,12 +84,13 @@ def prepare(p: config.Paths, folder: Path) -> Path:
     return folder
 
 
-def listing(code: str) -> list[dict]:
+def listing(code: str, every: bool = False) -> list[dict]:
     """What the project put: {"key": its object key, "size": n} for each put of both layouts (`xchg.puts`: the top
-    of `<YYYY-MM>/<code>/` and the old `<code>/from-session/`; INDEX.md, in/ and any other object are left out)."""
+    of `<YYYY-MM>/<code>/` and the old `<code>/from-session/`; INDEX.md, in/, _archive/ and any other object are left
+    out). Its src/ (Markdown, Russian copies, evidence) only with `every` (--all)."""
     from awb.tcp import xchg
 
-    return [o for o in xchg.puts(code) if xchg.put_key_ok(o["key"], code)]
+    return [o for o in xchg.puts(code) if xchg.put_key_ok(o["key"], code) and (every or not xchg.in_src(o["key"]))]
 
 
 def archive(code: str) -> dict:
@@ -107,7 +110,7 @@ def archive(code: str) -> dict:
 
 
 def fetch(p: config.Paths, code: str, folder: Path | None = None, *, again: bool = False,
-          archive_old: bool = True) -> dict:
+          archive_old: bool = True, every: bool = False) -> dict:
     """Download the new puts of `code` into `folder` and reveal the texts, then archive the puts fetched
     ARCHIVE_DAYS or more days ago (not with `archive_old` False). Returns the folder, the count fetched before, one
     (id, what) per file (what is the count of codes replaced or None for a file kept as it came) and the archive
@@ -122,17 +125,17 @@ def fetch(p: config.Paths, code: str, folder: Path | None = None, *, again: bool
 
     if askkind.refuses_material(p, code):
         raise FetchError(askkind.MATERIAL_LINE % code)
-    result = download(p, code, folder, again=again)
+    result = download(p, code, folder, again=again, every=every)
     result["archive"] = archive(code) if archive_old else None
     return result
 
 
-def download(p: config.Paths, code: str, folder: Path | None, *, again: bool) -> dict:
-    """The download part of `fetch`: the new puts into the folder, each marked fetched."""
+def download(p: config.Paths, code: str, folder: Path | None, *, again: bool, every: bool = False) -> dict:
+    """The download part of `fetch`: the new puts into the folder, each marked fetched (src/ only with `every`)."""
     from awb import bucket, reveal
     from awb.tcp import xchg
 
-    objects = listing(code)
+    objects = listing(code, every)
     done = set() if again else {k for k, mark in bucket.pulled(p) if mark == MARK}
     keys = [o["key"] for o in objects]
     # a put fetched before keeps its mark across `awb bucket relayout`: the moved row of INDEX.md says so. A row
@@ -174,8 +177,8 @@ def download(p: config.Paths, code: str, folder: Path | None, *, again: bool) ->
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`awb fetch CODE [--again] [--into DIR] [--no-archive]`. Exit 0 done (also when nothing is new or a move of the
-    archive failed), 2 refused or an error."""
+    """`awb fetch CODE [--again] [--all] [--into DIR] [--no-archive]`. Exit 0 done (also when nothing is new or a
+    move of the archive failed), 2 refused or an error."""
     from awb import filesplan, obs, projects, register, reveal
     from awb.cli import SafeParser
     from awb.tcp import xchg
@@ -186,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--again", action="store_true", help="take every file again, also those fetched before")
     ap.add_argument("--into", type=Path, default=None, metavar="DIR",
                     help="the folder (default ~/%s/CODE/), outside every git tree" % FETCH_DIR)
+    ap.add_argument("--all", dest="every", action="store_true",
+                    help="also src/ of the folder: the Markdown, the Russian copies and the evidence")
     ap.add_argument("--no-archive", action="store_true",
                     help="leave the puts fetched %d days or more ago where they are" % filesplan.ARCHIVE_DAYS)
     try:
@@ -193,7 +198,8 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else 2
     try:
-        r = fetch(config.paths(), args.code, args.into, again=args.again, archive_old=not args.no_archive)
+        r = fetch(config.paths(), args.code, args.into, again=args.again, archive_old=not args.no_archive,
+                  every=args.every)
     except (FetchError, xchg.XchgError, reveal.RevealError, register.RegisterError, projects.ProjectError,
             obs.OBSError) as err:
         print("awb fetch: %s" % err, file=sys.stderr)

@@ -194,10 +194,14 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 
 Both buckets, the lab bucket `awb-lab-eu-de` and the owner bucket `awb`, have one layout (the owner's word of
 2026-12-05): `<YYYY-MM>/<project-code>/` with the results flat in it, `in/` for the owner's originals before the
-intake and `_archive/` for older versions; files of no project lie in `shared/inbox/` and `shared/images/`. A name is
+intake and `_archive/` for older versions; files of no project lie in `shared/inbox/` and `shared/images/`. In the
+lab bucket what the owner sends or opens (the HTML letter, pdf, docx, xlsx) lies at the top of the folder and the
+Markdown, Russian reading copies and evidence in `src/`; an older issue of a name moves to `_archive/` three days
+after a newer one was put (2026-12-09). A name is
 lowercase words by meaning joined by hyphens, `-de` or `-ru` for a German or Russian document and, when the
 document is issued again, the German time at the end: `migration-plan-de-2026-12-05-1815.md`. Every time is German
-time. `tools/bucket_relayout.py` moves the old keys; [docs/bucket-layout.md](docs/bucket-layout.md) has the details.
+time. `tools/bucket_relayout.py` and `tools/bucket_src_archive.py` move the old keys;
+[docs/bucket-layout.md](docs/bucket-layout.md) has the details.
 
 ## Documentation
 

@@ -96,7 +96,8 @@ def allowed_prefix(prefix: str, project: str | None, folder: str | None = None) 
         return True
     if not (project and _CODE_RE.match(project)):
         return False
-    if folder is not None and own_folder(prefix, project, folder) and prefix in (folder, folder + IN):
+    if folder is not None and own_folder(prefix, project, folder) and prefix in (folder, folder + IN,
+                                                                                folder + bucket_layout.SRC):
         return True
     return prefix in ("%s/%s" % (project, IN), "%s/%s" % (project, FROM))
 
@@ -125,17 +126,28 @@ def lab_folder(ctx: "Context", project: str) -> str:
 
 def lab_puts(ctx: "Context", c, project: str) -> list[tuple[str, int]]:
     """(key, size) of every put of `project` in both layouts: the files of the form put_form "flat" at the top of
-    its folder, and every object under the old `<code>/from-session/` (older names too, as the old listing gave
-    them). INDEX.md and in/ are left out; `awb fetch` takes the keys of put_key_ok alone."""
-    out = []
-    folder, old = lab_folder(ctx, project), "%s/%s" % (project, FROM)
-    for k, size, _ in c.list(folder, "/").objects:
-        if put_form(k, project) == "flat":
-            out.append((k, size))
-    for k, size, _ in c.list(old).objects:
-        if not k.endswith("/") and k != old + INDEX:
-            out.append((k, size))
+    its folder and in its src/, and every object under the old `<code>/from-session/` (older names too, as the old
+    listing gave them). INDEX.md, in/ and _archive/ are left out; `awb fetch` takes the keys of put_key_ok alone."""
+    return [(k, size) for k, size, _ in _flat_listing(c, lab_folder(ctx, project), project)] + \
+        _old_puts(c, project)
+
+
+def _flat_listing(c, folder: str, project: str) -> list[tuple[str, int, str]]:
+    """(key, size, LastModified) of the puts of the layout of 2026-12-05 in `folder`: its top, then its src/, each
+    key once."""
+    out, seen = [], set()
+    for prefix in (folder, folder + bucket_layout.SRC):
+        lst = c.list(prefix, "/")
+        for k, size, _ in lst.objects:
+            if k not in seen and put_form(k, project) == "flat":
+                seen.add(k)
+                out.append((k, size, (getattr(lst, "modified", None) or {}).get(k, "")))
     return out
+
+
+def _old_puts(c, project: str) -> list[tuple[str, int]]:
+    old = "%s/%s" % (project, FROM)
+    return [(k, size) for k, size, _ in c.list(old).objects if not k.endswith("/") and k != old + INDEX]
 
 
 CALLER_LINE = ("refused: the exchange works for %s (the project of this folder's key token) and never for the code "
@@ -175,6 +187,11 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
         # top of <YYYY-MM>/<code>/, older ones still under <code>/from-session/ until the move)
         if not (isinstance(project, str) and _CODE_RE.match(project)):
             raise XchgError("a listing of puts names the project")
+        moved = None
+        if req.get("tidy"):
+            # awb xchg list: the older issues of a name whose newer issue is ISSUE_DAYS old go to _archive/ first
+            with _PUT_LOCK:
+                moved = archive_issues(ctx, c, project)
         taken = sum(1 for prefix in (lab_folder(ctx, project) + IN, "%s/%s" % (project, IN))
                     for k, _, _ in c.list(prefix).objects if not k.endswith("/"))
         rows = {r["key"]: r for r in read_index(ctx, c, project)}
@@ -184,7 +201,10 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
             # "row": INDEX.md has a row of the key; its fetched "no" then wins over the owner's local record (G2)
             objects.append({"key": k, "size": n, "fetched": r.get("fetched", "no"), "date": r.get("date"),
                             "kind": r.get("kind") or put_kind(k), "row": bool(r)})
-        return {"ok": True, "objects": objects, "in": taken}, None
+        answer = {"ok": True, "objects": objects, "in": taken}
+        if moved is not None:
+            answer.update(archived=moved["archived"], archive_failed=moved["failed"])
+        return answer, None
     if method == "COPY":
         raise XchgError("a file of the lab inbox is taken with op take_lab, which checks it first")
     key = req.get("key")
@@ -195,7 +215,9 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
         with _PUT_LOCK:
             rows, marked = read_index(ctx, c, project), False
             for r in rows:
-                if r["key"] == key and r["fetched"] == "no":
+                # the HTML page fetched marks the row of its Markdown (2026-12-09: the md lies in src/, which a plain
+                # fetch leaves alone)
+                if (r["key"] == key or _page_of(r["key"], rows, project) == key) and r["fetched"] == "no":
                     r["fetched"], marked = _now().date().isoformat(), True
             if marked:
                 write_index(c, project, rows, ctx)
@@ -231,7 +253,7 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
             raise XchgError("a put needs its bytes")
         # every put of a session: the key of put_key_ok and the picture rules (task GT, B-089)
         authorise_put(ctx, req)
-        notes, built = [], key is None
+        notes, built, moved = [], key is None, None
         if built:
             # task BK1: the key service builds the readable key
             base, ext, kind, lang, notes = put_key_parts(ctx, req, body_path)
@@ -258,6 +280,9 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
                         index_put(ctx, c, project, key, kind, lang, size, req.get("review"))
                     except (OSError, obs.OBSError):
                         notes.append(INDEX_NOT_WRITTEN)     # the put stands: a retry would only put it twice
+                    # the older issues of every name whose newer issue is ISSUE_DAYS old go to _archive/; a move
+                    # that fails is counted and never fails the put
+                    moved = archive_issues(ctx, c, project)
         finally:
             # scrub_put returns no scratch folder (None) since B-089; Python 3.14 raises TypeError on rmtree(None)
             # even with ignore_errors, 3.12 ignored it
@@ -272,6 +297,8 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
             answer["page"] = page
         if notes:
             answer["notes"] = notes
+        if moved is not None:
+            answer.update(archived=moved["archived"], archive_failed=moved["failed"])
         answer["bucket"] = str(ctx.settings.get("lab_bucket") or "")
         return answer, None
     h = c.head(key)
@@ -301,7 +328,8 @@ def _temp_file(ctx: Context, prefix: str) -> Path:
 def put_page(c, key: str, name, body_path: Path, project: str, title_ok: bool = True) -> str | None:
     """A Markdown deliverable goes out as md and HTML (task DN, 2026-10-27): after the put of the judged bytes the
     service writes the HTML page of the same bytes beside it under the same stem with .html (`put-<hex>.html`, since
-    task BK1 `<code>-<kind>-<rest>.html`), rendered by bucket.md_to_html. The
+    task BK1 `<code>-<kind>-<rest>.html`), rendered by bucket.md_to_html. Since 2026-12-09 the Markdown lies in src/
+    and its page at the top of the folder (a Russian page in src/ beside it, `page_key`). The
     page is made from the bytes the checks judged and from nothing else. None for any other file and for bytes that
     are not UTF-8 text. With `title_ok` false the name gives no title (the stem of the key stands in for it)."""
     from awb import bucket
@@ -311,8 +339,8 @@ def put_page(c, key: str, name, body_path: Path, project: str, title_ok: bool = 
     named = isinstance(name, str) and os.path.splitext(name)[1].lower() in bucket.PAGE_SUFFIXES
     if not (ext == ".md" or (ext == "" and named)):
         return None
-    page = key.rsplit("/", 1)[0] + "/" + stem + ".html"
-    if not put_key_ok(page, project):
+    page = page_key(key, project)
+    if page is None or not put_key_ok(page, project):
         return None
     try:
         text = body_path.read_text(encoding="utf-8")
@@ -397,12 +425,15 @@ _FLAT_NAME_RE = re.compile(bucket_layout.NAME_RE)
 
 
 def put_form(key: str, project: str) -> str | None:
-    """"flat" for a put of the layout of 2026-12-05 (`<YYYY-MM>/<code>/<name>`, a name of bucket_layout.NAME_RE),
+    """"flat" for a put of the layout of 2026-12-05 (`<YYYY-MM>/<code>/<name>` or, since 2026-12-09,
+    `<YYYY-MM>/<code>/src/<name>`, a name of bucket_layout.NAME_RE),
     "readable" for one of task BK1 (`<code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>]`), "hex" for the
     oldest (`<code>/from-session/<date>/put-<hex>[.<ext>]`), None for anything else."""
     if not (isinstance(key, str) and isinstance(project, str) and _CODE_RE.fullmatch(project)):
         return None
     parts = key.split("/")
+    if len(parts) == 4 and parts[2] + "/" == bucket_layout.SRC:
+        parts = parts[:2] + parts[3:]           # src/ of the folder (2026-12-09): the same names
     if len(parts) == 3 and own_folder(key, project) and len(parts[2]) <= bucket_layout.NAME_MAX \
             and _FLAT_NAME_RE.fullmatch(parts[2]):
         return "flat"
@@ -414,7 +445,8 @@ def put_form(key: str, project: str) -> str | None:
 
 
 def put_key_ok(key: str, project: str) -> bool:
-    """A put of a session lands at <YYYY-MM>/<code>/<name> (the layout of 2026-12-05); put before it, at
+    """A put of a session lands at <YYYY-MM>/<code>/<name> or <YYYY-MM>/<code>/src/<name> (the layout of 2026-12-05
+    with src/ of 2026-12-09); put before it, at
     <code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>] (task BK1) or <code>/from-session/<date>/put-<hex>
     [.<ext>]; nowhere else."""
     return put_form(key, project) is not None
@@ -442,6 +474,8 @@ def authorise_put(ctx: Context, req: dict) -> None:
             raise XchgError("--lang takes two letters a-z")
         if as_name is not None and not isinstance(as_name, str):
             raise XchgError("--as takes a file name")
+        if req.get("place") not in (None, bucket_layout.FRONT, bucket_layout.SOURCE):
+            raise XchgError("--front or --src, not both")
         return
     if not (allowed_key(key, "PUT", project) and put_form(key, project) == "hex"):
         raise XchgError("a put goes to the key the key service builds (<YYYY-MM>/<code>/<name>)")
@@ -449,7 +483,8 @@ def authorise_put(ctx: Context, req: dict) -> None:
 
 def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, str, str, list[str]]:
     """(the key without its extension, the extension, the kind, the language, the lines for the session) of a new
-    put, in the layout of 2026-12-05: `<YYYY-MM>/<code>/<words>[-de|-ru]`. The words are the stem of an --as name
+    put, in the layout of 2026-12-05: `<YYYY-MM>/<code>/[src/]<words>[-de|-ru]` (src/ by bucket_layout.place_of or
+    the session's --front or --src). The words are the stem of an --as name
     when it is a plain name, else the kind (the session's word or doc); -de or -ru when the language (its two letters
     or the guess of awb/review.py on the received bytes) is German or Russian. A key already taken gets the German
     stamp (free_key). An --as name that is no plain name gives the kind and a line that never names it. No name check
@@ -470,20 +505,54 @@ def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, s
             words = stem
         else:
             notes.append(AS_NOT_USED)
-    base = lab_folder(ctx, project) + bucket_layout.with_lang(words, lang)
+    words = bucket_layout.with_lang(words, lang)
+    # what he sends or opens at the top, Markdown, Russian copies and evidence in src/ (2026-12-09); --front or
+    # --src of the session overrides the rule for the rare case
+    place = req.get("place") or bucket_layout.place_of(words + ext, lang)
+    base = lab_folder(ctx, project) + (bucket_layout.SRC if place == bucket_layout.SOURCE else "") + words
     return base, ext, kind, lang, list(dict.fromkeys(notes))
 
 
 def free_key(c, base: str, ext: str, stamp: str | None = None, page: bool = True) -> str:
     """The first of base.ext, base-<stamp>.ext, base-<stamp>-2.ext ... that is not there yet and (with `page`, for a
     put) whose page (.html) is not there either: a put never overwrites, and a document issued again carries the
-    German stamp (bucket_layout.stamp, `2026-12-05-1815`). Called under _PUT_LOCK."""
+    German stamp (bucket_layout.stamp, `2026-12-05-1815`). A put checks the stem at the top and in src/ of its
+    folder, so a Markdown in src/ and its page at the top share one name. Called under _PUT_LOCK."""
     stamp = stamp or bucket_layout.stamp(_now())
-    stems = [base] + ["%s-%s" % (base, stamp)] + ["%s-%s-%d" % (base, stamp, n) for n in range(2, CLASH_MAX + 1)]
-    for stem in stems:
-        if c.head(stem + ext) is None and (not page or ext == ".html" or c.head(stem + ".html") is None):
-            return stem + ext
+    twin = _twin_base(base) if page else None
+    for tail in [""] + ["-%s" % stamp] + ["-%s-%d" % (stamp, n) for n in range(2, CLASH_MAX + 1)]:
+        stems = [b + tail for b in (base, twin) if b is not None]
+        if all(c.head(stem + ext) is None and (not page or ext == ".html" or c.head(stem + ".html") is None)
+               for stem in stems):
+            return base + tail + ext
     raise XchgError("more than %d puts of the same key in one minute" % CLASH_MAX)
+
+
+def _twin_base(base: str) -> str | None:
+    """The same stem in the other place of a project folder: `<M>/<code>/src/<w>` for `<M>/<code>/<w>` and back;
+    None for any other base (in/, _archive/, the old layout)."""
+    if not isinstance(base, str) or not _MONTH_FOLDER_RE.match(base):
+        return None
+    parts = base.split("/")
+    if len(parts) == 4 and parts[2] + "/" == bucket_layout.SRC:
+        return "/".join(parts[:2] + parts[3:])
+    if len(parts) == 3:
+        return "/".join(parts[:2]) + "/" + bucket_layout.SRC + parts[2]
+    return None
+
+
+def page_key(key: str, project: str) -> str | None:
+    """The key of the HTML page of a Markdown put `key`: beside it in the old layout; in the layout of 2026-12-05 at
+    the place bucket_layout.place_of gives the page (the top, src/ for a Russian one). None for a key of no put."""
+    form = put_form(key, project)
+    if form is None:
+        return None
+    stem = os.path.splitext(key.rsplit("/", 1)[-1])[0]
+    if form != "flat":
+        return key.rsplit("/", 1)[0] + "/" + stem + ".html"
+    name = stem + ".html"
+    return own_folder(key, project) + (bucket_layout.SRC if bucket_layout.place_of(name) == bucket_layout.SOURCE
+                                       else "") + name
 
 
 def free_in_key(c, folder_in: str, name: str) -> str:
@@ -529,22 +598,50 @@ def read_index(ctx: Context, c, project: str) -> list[dict]:
 
 
 def _read_index_at(ctx: Context, c, project: str, key: str) -> list[dict]:
+    text = _index_text(ctx, c, key)
+    return index_rows(text, project) if text is not None else []
+
+
+def _index_text(ctx: Context, c, key: str) -> str | None:
+    """The text of the INDEX.md at `key`, None when there is none or it is larger than INDEX_MAX."""
     h = c.head(key)
     try:
         length = int(h.get("Content-Length", 0) or 0) if h is not None else -1
     except (TypeError, ValueError):
         length = -1                         # a length that is no number reads as no INDEX.md
     if not 0 <= length <= INDEX_MAX:
-        return []
+        return None
     name = _temp_file(ctx, "awb-index-")
     try:
         c.get(key, name)
         if name.stat().st_size > INDEX_MAX:
-            return []                       # grew past the limit after the head: never read in full
-        text = name.read_text(encoding="utf-8", errors="replace")
+            return None                     # grew past the limit after the head: never read in full
+        return name.read_text(encoding="utf-8", errors="replace")
     finally:
         name.unlink(missing_ok=True)
-    return index_rows(text, project)
+
+
+MOVED_COLUMNS = ("date", "time", "key", "archived as")
+MOVED_MAX = 1000
+"""The most rows of the table of older issues moved to _archive/ that INDEX.md keeps (newest first)."""
+_MOVED_ROW_RE = re.compile(r"\| (\d{4}-\d{2}-\d{2}) \| (\d{2}:\d{2}) \| ([^|\s]+) \| ([^|\s]+) \|")
+
+
+def moved_rows(text: str, project: str) -> list[dict]:
+    """The rows of the table "Moved to _archive/" of an INDEX.md of `project`: an older issue of a name the key
+    service moved (`archive_issues`), its old key a put of the project and its new key in the project's _archive/."""
+    out = []
+    for line in (text or "").splitlines():
+        m = _MOVED_ROW_RE.fullmatch(line.strip())
+        if m and put_form(m.group(3), project) == "flat" and own_folder(m.group(4), project) \
+                and m.group(4).startswith(own_folder(m.group(4), project) + bucket_layout.ARCHIVE + "/"):
+            out.append(dict(zip(("date", "time", "key", "target"), m.groups())))
+    return out
+
+
+def read_moved(ctx: Context, c, project: str) -> list[dict]:
+    """The moved rows of INDEX.md in the project's folder (the layout of 2026-12-05 only)."""
+    return moved_rows(_index_text(ctx, c, index_keys(ctx, project)[0]) or "", project)
 
 
 def index_rows(text: str, project: str) -> list[dict]:
@@ -559,11 +656,34 @@ def index_rows(text: str, project: str) -> list[dict]:
     return rows
 
 
-def write_index(c, project: str, rows: list[dict], ctx: Context | None = None) -> None:
+def index_text(project: str, rows: list[dict], moved: list[dict] | None = None) -> str:
+    """The text of INDEX.md of `project`: the rows newest first and, below them, the table of the older issues moved
+    to _archive/ (also the one-off move of tools/bucket_src_archive.py)."""
+    rows = sorted(rows, key=lambda r: (r["date"], r["time"], r["key"]), reverse=True)
+    lines = ["# What %s put" % project, "",
+             "Written by the key service on every put, delete and fetch. Newest first; the key is the object key in "
+             "this bucket. Date and time are German time (Europe/Berlin).", "",
+             "| " + " | ".join(INDEX_COLUMNS) + " |", "|" + "---|" * len(INDEX_COLUMNS)]
+    lines += ["| " + " | ".join(str(r[col]) for col in INDEX_COLUMNS) + " |" for r in rows]
+    if moved:
+        moved = sorted(moved, key=lambda r: (r["date"], r["time"], r["key"]), reverse=True)[:MOVED_MAX]
+        lines += ["", "## Moved to _archive/", "",
+                  "Older issues of a name, moved once a newer issue was %d days old, and old put-<hex> names. Newest "
+                  "first." % bucket_layout.ISSUE_DAYS, "",
+                  "| " + " | ".join(MOVED_COLUMNS) + " |", "|" + "---|" * len(MOVED_COLUMNS)]
+        lines += ["| %s | %s | %s | %s |" % (r["date"], r["time"], r["key"], r["target"]) for r in moved]
+    return "\n".join(lines) + "\n"
+
+
+def write_index(c, project: str, rows: list[dict], ctx: Context | None = None,
+                moved: list[dict] | None = None) -> None:
     """INDEX.md in the project's folder from `rows`, newest first; with no row left it is deleted. The old INDEX.md
     under from-session/ goes once its rows are written into the new one (read_index reads both). Without `ctx` (no
-    month to know) it is the INDEX.md of the old layout, as before 2026-12-05."""
+    month to know) it is the INDEX.md of the old layout, as before 2026-12-05. Below the rows a second table records
+    the older issues moved to _archive/ (`archive_issues`): `moved` gives it, else the one INDEX.md holds is kept."""
     key = index_key(project)
+    if ctx is not None and moved is None:
+        moved = read_moved(ctx, c, project)
     if ctx is not None:
         new, old = index_keys(ctx, project)
         # a project whose puts are all of the old layout keeps its old INDEX.md until the move carries it over
@@ -575,13 +695,7 @@ def write_index(c, project: str, rows: list[dict], ctx: Context | None = None) -
         if c.head(key) is not None:
             c.delete(key)
         return
-    rows = sorted(rows, key=lambda r: (r["date"], r["time"], r["key"]), reverse=True)
-    lines = ["# What %s put" % project, "",
-             "Written by the key service on every put, delete and fetch. Newest first; the key is the object key in "
-             "this bucket. Date and time are German time (Europe/Berlin).", "",
-             "| " + " | ".join(INDEX_COLUMNS) + " |", "|" + "---|" * len(INDEX_COLUMNS)]
-    lines += ["| " + " | ".join(str(r[col]) for col in INDEX_COLUMNS) + " |" for r in rows]
-    c.put_bytes(key, ("\n".join(lines) + "\n").encode("utf-8"), "text/markdown")
+    c.put_bytes(key, index_text(project, rows, moved).encode("utf-8"), "text/markdown")
 
 
 def index_put(ctx: Context, c, project: str, key: str, kind: str, lang: str, size: int, review) -> None:
@@ -622,11 +736,11 @@ def _archive_target(c, key: str, project: str, folder: str) -> str:
     return free_key(c, stem, ext, bucket_layout.stamp(_now()))
 
 
-def _page_of(key: str, rows: list[dict]) -> str | None:
-    """The HTML page put_page wrote beside a Markdown put (a .md key or one without an extension), unless it has a
-    row of its own."""
+def _page_of(key: str, rows: list[dict], project: str | None = None) -> str | None:
+    """The HTML page put_page wrote for a Markdown put (a .md key or one without an extension; `page_key`), unless it
+    has a row of its own."""
     stem, ext = os.path.splitext(key)
-    page = stem + ".html"
+    page = (page_key(key, project) if project else None) or stem + ".html"
     if ext not in (".md", "") or page == key or any(r["key"] == page for r in rows):
         return None
     return page
@@ -665,7 +779,7 @@ def archive_fetched(ctx: Context, c, project: str) -> dict:
                 keep.append(r)
                 continue
             archived += 1
-            page = _page_of(r["key"], rows)
+            page = _page_of(r["key"], rows, project)
             try:
                 if page is None or c.head(page) is None:
                     continue
@@ -678,6 +792,101 @@ def archive_fetched(ctx: Context, c, project: str) -> dict:
         if len(keep) != len(rows):
             write_index(c, project, keep, ctx)
     return {"ok": True, "archived": archived, "failed": len(failures), "failures": failures}
+
+
+def _issue_time(stamp: str | None, row: dict | None, project_tz):
+    """The German time of one issue: its INDEX.md row, else the stamp of its name, else None (a first issue put
+    before INDEX.md knew it: older than every stamped issue of its name, as free_key gives the plain name first)."""
+    for text, fmt in (((row or {}).get("date", "") + " " + (row or {}).get("time", ""), "%Y-%m-%d %H:%M"),
+                      (stamp or "", "%Y-%m-%d-%H%M")):
+        try:
+            return datetime.datetime.strptime(text.strip(), fmt).replace(tzinfo=project_tz)
+        except ValueError:
+            continue
+    return None
+
+
+def issue_moves(keys: list[str], rows: list[dict], now: datetime.datetime, project: str) -> list[list[str]]:
+    """The older issues to move, each a list of keys that go together: from the puts `keys` of the layout of
+    2026-12-05 (top and src/), the issues of one name (the words of the name without its stamp, bucket_layout.issue_of,
+    and its suffix; a Markdown and its HTML page are one issue), oldest first; every issue older than the newest
+    issue put ISSUE_DAYS or more before `now` goes. An issue whose time is unknown counts as the oldest and never as
+    the newer one. Pure: no call."""
+    from awb import when
+
+    tz = when.zone()
+    by_key = {r["key"]: r for r in rows}
+    units: dict[tuple[str, str], list[str]] = {}
+    for k in keys:
+        if put_form(k, project) != "flat":
+            continue
+        stem, ext = os.path.splitext(k.rsplit("/", 1)[-1])
+        cls = "page" if ext in (".md", ".html", "") else ext
+        units.setdefault((stem, cls), []).append(k)
+    names: dict[tuple[str, str], list[tuple]] = {}
+    for (stem, cls), files in units.items():
+        words, stamp = bucket_layout.issue_of(stem)
+        times = [t for t in (_issue_time(stamp, by_key.get(f), tz) for f in files) if t is not None]
+        t = min(times) if times else None
+        names.setdefault((words, cls), []).append((t, stamp or "", sorted(files)))
+    cutoff = now.astimezone(tz) - datetime.timedelta(days=bucket_layout.ISSUE_DAYS)
+    out = []
+    for issues in names.values():
+        if len(issues) < 2:
+            continue
+        floor = datetime.datetime.min.replace(tzinfo=tz)
+        issues.sort(key=lambda i: (i[0] or floor, i[1]))
+        settled = [n for n, (t, _, _) in enumerate(issues) if t is not None and t <= cutoff]
+        if settled:
+            out += [files for _, _, files in issues[:settled[-1]]]
+    return out
+
+
+def archive_issues(ctx: Context, c, project: str) -> dict:
+    """The older issues of every name of `project` (`issue_moves`) go to `_archive/` of its folder, a Markdown with
+    its HTML page: copy, size and md5 compared, then the source deleted (filestidy.move_object). INDEX.md drops the
+    rows of the moved keys and records each move in its table "Moved to _archive/". Idempotent: a moved issue is no
+    longer listed. A failed move leaves the source and its row and is counted; it never stops the put or the list.
+    Called under _PUT_LOCK."""
+    from awb import filestidy, when
+
+    folder = lab_folder(ctx, project)
+    try:
+        listed = [k for k, _, _ in _flat_listing(c, folder, project)]
+        rows = read_index(ctx, c, project)
+        groups = issue_moves(listed, rows, _now(), project)
+    except Exception as err:             # a listing that fails never fails the put
+        return {"archived": 0, "failed": 1, "failures": ["the listing failed (%s)" % type(err).__name__]}
+    if not groups:
+        return {"archived": 0, "failed": 0, "failures": []}
+    now = when.local(_now())
+    moved, failures, gone = [], [], set()
+    for files in groups:
+        # the key with an INDEX.md row names the target; its twin takes the same stem
+        files = sorted(files, key=lambda f: (not any(r["key"] == f for r in rows), f))
+        target_stem = None
+        for f in files:
+            try:
+                if target_stem is None:
+                    target = _archive_target(c, f, project, folder)
+                    target_stem = os.path.splitext(target)[0]
+                else:
+                    target = target_stem + os.path.splitext(f)[1]
+                result, reason = filestidy.move_object(c, f, target)
+            except Exception as err:
+                result, reason = filestidy.FAILED, "a call failed (%s); the source stays" % type(err).__name__
+            if result != filestidy.OK:
+                failures.append("%s: %s" % (f, reason))
+                continue
+            gone.add(f)
+            moved.append({"date": now.date().isoformat(), "time": now.strftime("%H:%M"), "key": f, "target": target})
+    if moved:
+        try:
+            write_index(c, project, [r for r in rows if r["key"] not in gone], ctx,
+                        moved=read_moved(ctx, c, project) + moved)
+        except Exception as err:
+            failures.append("INDEX.md not rewritten (%s)" % type(err).__name__)
+    return {"archived": len(moved), "failed": len(failures), "failures": failures}
 
 
 def put_problems(ctx: Context, req: dict, body_path: Path, ident: str | None = None) -> list[str]:
