@@ -140,7 +140,9 @@ behind. After the delete of an RDS instance the end reads the RDS recycle bin of
 (`GET /v3/{project_id}/recycle-instances?offset=0&limit=50`): an instance there is reported as "in the RDS recycle
 bin until DATE" (its retained_until, 7 days by default), next to removed, failed and kept, and its RESOURCES.md row
 is set to deleted with the note "in recycle bin until DATE"; a recycle bin that cannot be read leaves removed with the
-note "the recycle bin could not be read". The end never purges the recycle bin. Every call needs the open run of its project and tenant. The
+note "the recycle bin could not be read". The end never purges the recycle bin. A PUT, PATCH or tag call on a
+resource that was there before the run is no create: the end never deletes it and reports it as "changed N (not
+removed by the end, existed before)". Every call needs the open run of its project and tenant. The
 key service takes the token itself (domain scoped for iam, project scoped for the other services, a temporary key
 for obs; `scope="domain"` gives a GET to eps a domain token made for that call and never kept, any other method or
 service with it is refused; eu-nl is closed on the test tenants by the owner's rule), answers in full and never hands over the password, the login or a whole token: tokens, temporary keys and

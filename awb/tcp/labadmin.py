@@ -34,7 +34,9 @@ group). A kept create keeps its record in the state kept with its reason; `end` 
 and `awb owner status` shows it for labruns.KEPT_DAYS days. A delete of a resource listed live in RESOURCES.md (DELETE of
 its id, or its id in a batch delete) is refused unless the call says `delete_listed`; when it answers 2xx or 404 the
 run records it in `listed_removed`, the end reports it as removed and a kept create with that id is set to removed.
-A PUT, PATCH or tag action on an existing resource records nothing, so the end never undoes it.
+A PUT, PATCH or tag action on an existing resource is no create: the run records it in `changed` (one row per
+resource, none for a resource the run made), the end never undoes it and reports it as changed, not removed by the
+end, existed before (dev ask 2026-12-05-tcp-qg4v-1).
 `end` runs the deletes that are left in reverse order (at most END_PASSES passes with a pause while some fail and
 the time allows), reports created, removed and failed and closes the run; a second `end` tries the failed ones
 again. After the delete of an RDS instance it reads the recycle bin of the project once (B-119): an instance there is
@@ -737,6 +739,46 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
         return [{"label": _label(service, segs, False), "name": base[:128], "state": "unrecorded",
                  "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     return []
+
+
+def change(method: str, service: str, path: str, status: int, absent: bool = False) -> dict | None:
+    """The resource that a call of the run changed and did not make (dev ask 2026-12-05-tcp-qg4v-1: a rename of a
+    subnet was counted as created and kept), or None. A 2xx PUT or PATCH that `creates` did not record changes the
+    resource at its path when the read before it found it, or when the path ends in a platform id (which only the
+    platform gives); a 2xx POST to the tags of one resource (POST .../cloudservers/{id}/tags/action) changes that
+    resource. A PUT to a free path whose read answered 404 is no change: on a customer tenant it may be a create.
+    Only a POST that answers a new id, or the create step of a recipe, makes a resource. The end never undoes a
+    change and lists it as changed, not removed by the end, existed before."""
+    if not 200 <= status < 300:
+        return None
+    segs = _segs(path)
+    if method in ("PUT", "PATCH") and segs:
+        if absent and not _RID_RE.match(segs[-1]):
+            return None
+        own = segs[:-1] if (service, segs[-1].lower()) in UPLOADS else segs
+    elif method == "POST" and "tags" in [s.lower() for s in segs]:
+        own = segs[:[s.lower() for s in segs].index("tags")]
+        if len(own) < 3 or not _RID_RE.match(own[-1]):
+            return None
+    else:
+        return None
+    return {"label": _label(service, own, True) if service != "obs" else _label(service, own, False),
+            "name": own[-1][:128], "service": service, "path": "/" + "/".join(own), "method": method}
+
+
+def made_by_run(run: dict, service: str, path: str) -> bool:
+    """True when the resource at `path` (or the one above it) is one the run made: it did not exist before the run."""
+    segs = _kinds(path)
+    for c in run.get("created", []):
+        d = c.get("delete") or {}
+        if d.get("service") != service:
+            continue
+        rid = entry_id(c)
+        if _RID_RE.match(rid) and rid in _segs(path):
+            return True
+        if d.get("path") and (segs == _kinds(d["path"]) or under(path, d["path"]) or same_resource(path, d["path"])):
+            return True
+    return False
 
 
 _RID_RE = re.compile(r"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F-]{36})$")
@@ -2024,6 +2066,16 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
             made = [m for m in made if m["delete"].get("check") == "routes" or not any(
                 c.get("state") in ("live", "failed", "kept") and (c.get("delete") or {}).get("service") == service
                 and under(m["delete"]["path"], (c.get("delete") or {}).get("path")) for c in run.get("created", []))]
+        changed = change(method, service, expanded, status, absent) if not made else None
+        if changed is not None and made_by_run(run, service, changed["path"]):
+            changed = None          # a change of what the run made: the end removes the resource itself
+        if changed is not None:
+            rows = run.setdefault("changed", [])
+            same = next((c for c in rows if c.get("service") == service and c.get("path") == changed["path"]), None)
+            if same is None:
+                rows.append(dict(changed, calls=1, at=_now()))
+            else:
+                same["calls"] = int(same.get("calls") or 0) + 1
         n = len(run.get("created", []))
         kept = []
         parent = rule_parent(method, service, path, body)
@@ -2091,6 +2143,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
               "data": keys.without_user_data(data, keys.user_data_note),
               "text": keys.text_without_user_data(text, keys.user_data_note), "cut": cut,
               "path": expanded, "created": [m["label"] for m in made]}
+    if changed is not None:
+        answer["changed"] = [changed["label"]]
     if tagged:
         answer["tagged"] = tagged
     if egress_word:
@@ -2908,6 +2962,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                           "error": "not recorded" if c["state"] == "unrecorded" else c.get("error"),
                           "delete": "%s %s %s" % (c["delete"]["method"], c["delete"]["service"], c["delete"]["path"])}
                          for c in created if c["state"] in ("failed", "left", "unrecorded")],
+              "changed": [{"label": c["label"], "name": c.get("name")} for c in run.get("changed", [])],
               "kept": [{"label": c["label"], "id": entry_id(c), "reason": c.get("reason")}
                        for c in created if c["state"] == "kept"]
               + [{"label": k["kind"], "id": k["name"], "reason": "in the kept list of %s" % project}

@@ -39878,8 +39878,50 @@
    "name": "mark deleted without until keeps the plain note",
    "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_mark_deleted_without_until_keeps_the_plain_note",
    "status": "passing"
+  },
+  {
+   "id": "LCH-1",
+   "phase": "lab-changed",
+   "name": "a subnet rename is changed 1 created 0 kept 0",
+   "run": ".venv/bin/pytest tests/test_lab_changed.py::test_a_subnet_rename_is_changed_1_created_0_kept_0",
+   "status": "passing"
+  },
+  {
+   "id": "LCH-2",
+   "phase": "lab-changed",
+   "name": "a post and its delete still give created 1 removed 1",
+   "run": ".venv/bin/pytest tests/test_lab_changed.py::test_a_post_and_its_delete_still_give_created_1_removed_1",
+   "status": "passing"
+  },
+  {
+   "id": "LCH-3",
+   "phase": "lab-changed",
+   "name": "a post without its delete still gives kept 1",
+   "run": ".venv/bin/pytest tests/test_lab_changed.py::test_a_post_without_its_delete_still_gives_kept_1",
+   "status": "passing"
+  },
+  {
+   "id": "LCH-4",
+   "phase": "lab-changed",
+   "name": "a server put and a tag call are changed and a put on what the run made is not",
+   "run": ".venv/bin/pytest tests/test_lab_changed.py::test_a_server_put_and_a_tag_call_are_changed_and_a_put_on_what_the_run_made_is_not",
+   "status": "passing"
+  },
+  {
+   "id": "LCH-5",
+   "phase": "lab-changed",
+   "name": "change reads the verb and the path",
+   "run": ".venv/bin/pytest tests/test_lab_changed.py::test_change_reads_the_verb_and_the_path",
+   "status": "passing"
+  },
+  {
+   "id": "LCH-6",
+   "phase": "lab-changed",
+   "name": "the client says changed not removed by the end existed before",
+   "run": ".venv/bin/pytest tests/test_lab_changed.py::test_the_client_says_changed_not_removed_by_the_end_existed_before",
+   "status": "passing"
   }
  ],
- "total_tests": 5697,
+ "total_tests": 5703,
  "checked": "2026-11-22"
 }

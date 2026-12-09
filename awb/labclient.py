@@ -1320,7 +1320,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
     if not answer.get("ok"):
         raise LabClientError(_service_error(answer))
     run = _identifier(answer["run"], "run")
-    for key in ("failed", "removed", "kept", "recycled"):
+    for key in ("failed", "removed", "kept", "recycled", "changed"):
         rows = answer.get(key, [])
         if not isinstance(rows, list) or any(not isinstance(row, dict) or
                                             not isinstance(row.get("label"), str) for row in rows):
@@ -1328,6 +1328,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
                                  "changed, tell development (awb dev ask)")
     failed = answer.get("failed") or []
     recycled = answer.get("recycled") or []
+    changed = answer.get("changed") or []
     if root is not None:
         lines = ["## %s end of run %s" % (_stamp(), run)]
         lines += ["owner's word: \"%s\"" % _safe_text(owner_word)] if owner_word is not None else []
@@ -1338,14 +1339,16 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
                   for c in answer.get("removed") or [] if isinstance(c.get("note"), str)]
         lines += ["%s %s %s" % (c["label"], _safe_text(str(c.get("name") or "-")), _recycle_words(c))
                   for c in recycled]
+        lines += ["changed %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), CHANGED_WORDS)
+                  for c in changed]
         if recycled:
             marked = _mark_deleted(root, run, [{"id": c.get("id"), "until": c.get("until")} for c in recycled])
             lines += ["row %s in RESOURCES.md set to deleted, in recycle bin" % ", ".join(marked)
                       if marked else "no row in RESOURCES.md matched the recycled ones"]
-        lines += ["created %d, removed %d, failed %d, kept %d%s" % (answer.get("created", 0),
-                                                                     len(answer.get("removed") or []), len(failed),
-                                                                     len(answer.get("kept") or []),
-                                                                     _recycle_count(recycled))]
+        lines += ["created %d, removed %d, failed %d, kept %d%s%s" % (answer.get("created", 0),
+                                                                       len(answer.get("removed") or []), len(failed),
+                                                                       len(answer.get("kept") or []),
+                                                                       _recycle_count(recycled), _changed_count(changed))]
         log(root, run, lines)
         from awb import lablog
 
@@ -1358,9 +1361,9 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
                 except FileNotFoundError:
                     pass
     _event("red" if failed else "ok", run, project)
-    _print("run %s ended on %s: created %d, removed %d, failed %d, kept %d%s" % (
+    _print("run %s ended on %s: created %d, removed %d, failed %d, kept %d%s%s" % (
         run, tenant, answer.get("created", 0), len(answer.get("removed") or []), len(failed),
-        len(answer.get("kept") or []), _recycle_count(recycled)))
+        len(answer.get("kept") or []), _recycle_count(recycled), _changed_count(changed)))
     for c in answer.get("kept") or []:
         _print("  kept     %s %s: %s" % (c["label"], c["id"], c.get("reason") or "-"))
     for c in answer.get("removed") or []:
@@ -1368,6 +1371,8 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
                                        if isinstance(c.get("note"), str) else ""))
     for c in recycled:
         _print("  recycled %s %s: %s" % (c["label"], c.get("name") or "", _recycle_words(c)))
+    for c in changed:
+        _print("  changed  %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "")), CHANGED_WORDS))
     for c in failed:
         _print("  failed   %s %s: %s (%s)" % (c["label"], c.get("name") or "", _display_error(c.get("error")), c.get("delete")))
     if failed:
@@ -1383,6 +1388,15 @@ def _recycle_words(c: dict) -> str:
 
 def _recycle_count(recycled: list) -> str:
     return ", in the RDS recycle bin %d" % len(recycled) if recycled else ""
+
+
+CHANGED_WORDS = "not removed by the end, existed before"
+"""What the end says of a resource the run changed and did not make (a rename by PUT, a tag call; dev ask
+2026-12-05-tcp-qg4v-1): it is no create, it is never kept and the end never deletes it."""
+
+
+def _changed_count(changed: list) -> str:
+    return ", changed %d (%s)" % (len(changed), CHANGED_WORDS) if changed else ""
 
 
 @_boundary

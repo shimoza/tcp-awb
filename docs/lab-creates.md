@@ -69,6 +69,11 @@ first end usually lists it and the network under it. After the delete of an RDS 
 recycle bin of its project once: an instance there is reported as "in the RDS recycle bin until DATE" and never as
 removed or live (B-119).
 
+A PUT, PATCH or tag call (`POST .../cloudservers/{id}/tags/action`) on a resource that was there before the run is
+no create (dev ask 2026-12-05-tcp-qg4v-1). The run records it as changed, one row per resource, and the end never
+deletes it: it reports "changed N (not removed by the end, existed before)" after created, removed, failed and kept.
+A change of a resource the run made is not listed, since the end removes that resource itself.
+
 Before the delete of a route table of the run the end disassociates its subnets (not on a customer tenant). On a
 customer tenant a server delete keeps its elastic IP and its data disks.
 
