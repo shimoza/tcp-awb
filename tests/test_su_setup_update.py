@@ -17,13 +17,16 @@ def test_su_the_update_path_writes_the_extract_sudoers_and_calls_the_work_unit_s
     """Replaces test_su_the_update_path_calls_the_work_unit_step_after_the_units (tcp-6edq asks 2026-12-02-5 and -6:
     the sudoers line of the pdf unit stayed in its form of 2026-10-19 while K20 of 2026-10-23 changed the unit, so
     every PDF of an owner-side import failed with "sudo refused"): update_steps runs step_extract_user (in an
-    update the sudoers line alone, no user) after step_conf, so a deploy writes the sudoers line of the code it installs. Kept: step_work_units right after
+    update the sudoers line alone, no user) after step_conf, so a deploy writes the sudoers line of the code it installs.
+    step_tf_user follows it for the same reason (the sudoers line of the Terraform unit, dev ask
+    2026-12-09-tcp-bqxi-7). Kept: step_work_units right after
     step_units; its dry run plans an install of each of the six units where it differs, one daemon-reload and an
     enable --now and a try-restart of each timer where it changed; no service is enabled or started, cron.deny and
     the crontab stay out. --units-only leaves it out."""
     text = SETUP.read_text(encoding="utf-8")
     assert re.search(r"^update_steps\(\) \{\n(    #.*\n)?    if \[ \"\$units_only\" -eq 1 \]; then\n        step_units\n"
-                     r"        return 0\n    fi\n    step_code\n    step_conf\n    step_extract_user\n    step_units\n"
+                     r"        return 0\n    fi\n    step_code\n    step_conf\n    step_extract_user\n"
+                     r"    step_tf_user\n    step_units\n"
                      r"    step_work_units\n"
                      r"    step_egress\n    step_needrestart\n    step_holds\n    step_kb_hooks\n    step_client\n"
                      r"    step_managed\n    step_build\n    step_mirrors\n\}", text, re.M)
