@@ -45,6 +45,14 @@ _FOLDER_RE = re.compile(r"^(%s)/(%s)/" % (bucket_layout.MONTH, codes.TCP_PROJECT
 _HEX_RE = re.compile(r"^put-[0-9a-f]{12}(?:-|\.|$)")
 
 
+def _kx():
+    """The key service's rules of the lab bucket (awb/tcp/keys_exchange.py), loaded by name: the core imports none of
+    the platform package (deploy.DYNAMIC), as filesplan._platform does."""
+    import importlib
+
+    return importlib.import_module("awb.tcp.keys_exchange")
+
+
 class MoveError(Exception):
     """The run stops. The message names the bucket, a count or a reason."""
 
@@ -97,7 +105,7 @@ def plan_lab(listing: list, rows_of: dict[str, list[dict]], now: _dt.datetime,
              only: str | None = None) -> Plan:
     """The plan for the lab bucket from its listing [(key, size, etag, modified)] and the INDEX.md rows of each
     project (`rows_of`, code -> rows as keys_exchange.index_rows reads them). Pure: no call."""
-    from awb.tcp import keys_exchange as kx
+    kx = _kx()
 
     plan = Plan()
     taken = {k for k, *_ in listing}
@@ -155,7 +163,7 @@ def plan_lab(listing: list, rows_of: dict[str, list[dict]], now: _dt.datetime,
 def new_index(text: str, code: str, done: dict[str, Move], now: _dt.datetime) -> str:
     """INDEX.md of `code` after the move: the rows of keys moved to src/ renamed, the rows of keys moved to _archive/
     dropped and recorded in its table "Moved to _archive/", every other row as it was."""
-    from awb.tcp import keys_exchange as kx
+    kx = _kx()
 
     t = when.local(now)
     rows, moved = [], kx.moved_rows(text, code)
@@ -238,7 +246,7 @@ def run(c: obs.Client, plan: Plan, out_dir: Path, now: _dt.datetime, say=print) 
 
 
 def _rows_of(c: obs.Client, listing: list, only: str | None) -> dict[str, list[dict]]:
-    from awb.tcp import keys_exchange as kx
+    kx = _kx()
 
     out = {}
     for folder, code in _projects(listing).items():
