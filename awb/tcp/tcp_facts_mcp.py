@@ -34,8 +34,8 @@ variables (HTTPS_PROXY, HTTP_PROXY, NO_PROXY).
 Tools: tcp_facts_search (the checked facts), tcp_fact_get (one fact by its id, with everything the dataset holds on
 it), tcp_service_check (offered or not, by the service description, with the facts behind the service),
 tcp_facts_changes (the facts added, amended and retired since a date, from CHANGES.jsonl), tcp_flavor_find (the
-flavors that pass filters on vCPU, RAM, family, GPU, region and zone, from flavors.jsonl), tcp_flavor_compare (two
-flavors side by side), tcp_availability (is a service offered in a region, from availability.jsonl),
+ECS or RDS flavors that pass filters on vCPU, RAM, family, engine, GPU, region and the state in a zone, from
+flavors.jsonl), tcp_flavor_compare (two flavors of one service side by side), tcp_availability (is a service offered in a region, from availability.jsonl),
 tcp_service_map (the TCP service for a service of AWS or Azure with a fit grade and the gap, from mapping.jsonl),
 tcp_conflicts (the open conflicts: two facts that say different things, the newest link first), tcp_price_find (live prices from the public price API, only with --live; the dataset holds no price list) and
 tcp_calculate (exact arithmetic with hours).
@@ -43,7 +43,8 @@ tcp_calculate (exact arithmetic with hours).
 Tables (server 1.5): flavors.jsonl, availability.jsonl and mapping.jsonl hold rows the build wrote only with a
 source or a fact behind them. The four table tools answer from these rows alone: a flavor, a region or a service
 without a row is "unknown", never a guess. A flavor row from the price list shows that the flavor is priced, not
-that it can be ordered. A mapping row is a judgement with a fit (same, close, partly, none), a gap and the facts
+that it can be ordered; a zone state (normal, sellout: sold out, abandon: not offered) comes only from a captured
+flavor list of the ECS or RDS API and carries the day of that capture. A mapping row is a judgement with a fit (same, close, partly, none), a gap and the facts
 that back it. Every row comes with the citation lines of its facts. A dataset built before the tables answers that
 it holds none.
 
@@ -886,24 +887,49 @@ def _q_key(text) -> str:
     return "".join(out)
 
 
-FLAVOR_FILTERS = ("flavor", "family", "region", "az", "vcpu", "vcpu_min", "vcpu_max", "ram_gib", "ram_gib_min",
-                  "ram_gib_max", "gpu", "limit")
+FLAVOR_FILTERS = ("service", "flavor", "family", "engine", "region", "az", "az_state", "vcpu", "vcpu_min", "vcpu_max",
+                  "ram_gib", "ram_gib_min", "ram_gib_max", "gpu", "limit")
+FLAVOR_SERVICES_Q = ("ecs", "rds")
+FLAVOR_STATES = ("normal", "sellout", "abandon", "any")
+FLAVOR_ENGINES = {"mysql": "mysql", "postgresql": "postgresql", "postgres": "postgresql", "pg": "postgresql",
+                  "sqlserver": "sqlserver", "sql server": "sqlserver", "mssql": "sqlserver"}
 FLAVOR_CAVEAT = ("A row with basis price list shows that the flavor is priced, not that it can be ordered; a zone "
-                 "state normal is a catalog state, not a stock guarantee. Name the check date of a row.")
-FLAVOR_COMPARED = ("family", "vcpu", "ram_gib", "gpu", "category", "region", "az", "basis", "checked")
+                 "state (normal, sellout: sold out, abandon: not offered) is the catalog state on the day az_captured "
+                 "names, not a stock guarantee. Name the check date of a row.")
+FLAVOR_COMPARED = ("service", "engine", "versions", "family", "vcpu", "ram_gib", "gpu", "category", "region", "az",
+                   "basis", "checked")
+
+
+def _q_service(value) -> str:
+    """The service filter: ecs (the default) or rds; a row without one is an ECS row (a table before 2026-12-09)."""
+    service = str(value or "ecs").strip().lower()
+    if service not in FLAVOR_SERVICES_Q:
+        raise ValueError("service is one of %s" % ", ".join(FLAVOR_SERVICES_Q))
+    return service
 
 
 def flavor_find(rows: list, filters: dict | None = None) -> dict:
     """The flavor rows that pass every filter, smallest first.
 
-    Filters: flavor (the name, a * at the end matches a prefix), family, region, az (a zone a row holds a state
-    for), vcpu, vcpu_min, vcpu_max, ram_gib, ram_gib_min, ram_gib_max, gpu (true: any GPU, false: none, a text: part
-    of the GPU field) and limit (default 50). A filter on a number leaves out the rows that do not carry it. An
-    unknown filter is an error, so a typo never widens a search."""
+    Filters: service (ecs by default or rds), flavor (the name, a * at the end matches a prefix), family, engine
+    (an RDS engine: mysql, postgresql or sqlserver), region, az (a zone), az_state (normal, sellout, abandon or any),
+    vcpu, vcpu_min, vcpu_max, ram_gib, ram_gib_min, ram_gib_max, gpu (true: any GPU, false: none, a text: part of the
+    GPU field) and limit (default 50). With az a row passes when its captured state in that zone is az_state
+    (default normal: it can be ordered there); az_state alone keeps the rows with a zone in that state; any takes a
+    captured state of every kind. A filter on a number leaves out the rows that do not carry it. An unknown filter
+    is an error, so a typo never widens a search."""
     filters = dict(filters or {})
     unknown = sorted(set(filters) - set(FLAVOR_FILTERS))
     if unknown:
         raise ValueError("unknown filter: %s; the filters are %s" % (", ".join(unknown), ", ".join(FLAVOR_FILTERS)))
+    service = _q_service(filters.get("service"))
+    state = str(filters.get("az_state") or "").strip().lower()
+    if state and state not in FLAVOR_STATES:
+        raise ValueError("az_state is one of %s" % ", ".join(FLAVOR_STATES))
+    engine = str(filters.get("engine") or "").strip().lower()
+    if engine and engine not in FLAVOR_ENGINES:
+        raise ValueError("engine is one of mysql, postgresql, sqlserver")
+    engine = FLAVOR_ENGINES.get(engine, "")
 
     def num(name):
         v = filters.get(name)
@@ -925,15 +951,22 @@ def flavor_find(rows: list, filters: dict | None = None) -> dict:
     zone = str(filters.get("az") or "").strip().lower()
     gpu = filters.get("gpu")
     bounds = {k: num(k) for k in ("vcpu", "vcpu_min", "vcpu_max", "ram_gib", "ram_gib_min", "ram_gib_max")}
+    if zone and not state:
+        state = "normal"
     hits = []
     for r in rows:
+        if (r.get("service") or "ecs") != service:
+            continue
+        if engine and r.get("engine") != engine:
+            continue
         if name and not (r["flavor"].startswith(name[:-1]) if name.endswith("*") else r["flavor"] == name):
             continue
         if family and r["family"] != family:
             continue
         if region and r["region"] != region:
             continue
-        if zone and zone not in [z["az"] for z in r.get("az") or []]:
+        states = [z["state"] for z in r.get("az") or [] if not zone or z["az"] == zone]
+        if state and not (states if state == "any" else state in states):
             continue
         if gpu is True and not r.get("gpu"):
             continue
@@ -958,15 +991,19 @@ def flavor_find(rows: list, filters: dict | None = None) -> dict:
     return {"count": len(hits), "shown": min(len(hits), limit), "rows": hits[:limit], "note": FLAVOR_CAVEAT}
 
 
-def flavor_compare(rows: list, a: str, b: str, region: str | None = None) -> dict:
-    """Two flavors side by side. Without a region the first region that holds both is taken. The answer names the
-    fields that differ with both values, the fields that are the same and both rows with their sources and facts;
-    a flavor without a row is said so and nothing is guessed for it."""
+def flavor_compare(rows: list, a: str, b: str, region: str | None = None, service: str | None = None) -> dict:
+    """Two flavors of one service (ecs by default or rds) side by side. Without a region the first region that
+    holds both is taken. The answer names the fields that differ with both values, the fields that are the same and
+    both rows with their sources and facts; a flavor without a row is said so and nothing is guessed for it."""
     a, b = str(a or "").strip().lower(), str(b or "").strip().lower()
     wanted = str(region or "").strip().lower()
-    by = {}
+    service = _q_service(service)
+    by, elsewhere = {}, {}
     for r in rows:
-        by.setdefault(r["flavor"], {})[r["region"]] = r
+        if (r.get("service") or "ecs") == service:
+            by.setdefault(r["flavor"], {})[r["region"]] = r
+        else:
+            elsewhere[r["flavor"]] = r.get("service") or "ecs"
     regions_a, regions_b = by.get(a, {}), by.get(b, {})
     if wanted:
         used = wanted
@@ -978,8 +1015,10 @@ def flavor_compare(rows: list, a: str, b: str, region: str | None = None) -> dic
     out = {"a": row_a, "b": row_b, "region": used, "differences": {}, "same": [], "note": FLAVOR_CAVEAT}
     missing = [n for n, r in ((a, row_a), (b, row_b)) if r is None]
     if missing:
-        out["note"] = "no row for %s%s; nothing is compared. %s" % (
-            " and ".join(missing), " in %s" % used if used else "", FLAVOR_CAVEAT)
+        other = ["%s is a flavor of service %s, ask with that service" % (n, elsewhere[n])
+                 for n in missing if n in elsewhere and n not in by]
+        out["note"] = "no row for %s%s%s; nothing is compared. %s" % (
+            " and ".join(missing), " in %s" % used if used else "", "".join("; " + x for x in other), FLAVOR_CAVEAT)
         return out
     if not used:
         out["note"] = "the two flavors have no row in one common region: the rows are of %s and %s. %s" % (
@@ -1141,11 +1180,14 @@ def table_flavor_find(ds: Dataset, args: dict) -> dict:
     return _closing(out, shown)
 
 
-def table_flavor_compare(ds: Dataset, a: str, b: str, region: str | None = None) -> dict:
+def table_flavor_compare(ds: Dataset, a: str, b: str, region: str | None = None, service: str | None = None) -> dict:
     rows = ds.table(FLAVORS_FILE)
     if rows is None:
         return {"a": None, "b": None, "differences": {}, "same": [], "note": NO_TABLE % FLAVORS_FILE}
-    out = flavor_compare(rows, a, b, region)
+    try:
+        out = flavor_compare(rows, a, b, region, service)
+    except ValueError as err:
+        raise ArgError(str(err)) from None
     out["a"], out["b"] = _row(ds, out["a"]), _row(ds, out["b"])
     return _closing(out, [out["a"], out["b"]])
 
@@ -1516,18 +1558,28 @@ TOOLS = [
          "required": ["since"], "additionalProperties": False}},
     {"name": "tcp_flavor_find", "title": "Find TCP flavors",
      "annotations": dict(READ_ONLY, title="Find TCP flavors"),
-     "description": "The ECS server flavors of TCP (no database flavors) that pass filters, from the flavor table of the dataset, the "
-                    "smallest first: vCPU, RAM in GiB, family, GPU, region and availability zone. Up to 20 rows, "
-                    "each with its check date, where the size comes from (basis) and the citation lines of the "
-                    "facts that name the flavor. A row from the price list shows that the flavor is priced, not "
-                    "that it can be ordered. No row is no statement.",
+     "description": "The ECS server flavors (service ecs, the default) or the RDS database flavors (service rds, "
+                    "with engine and versions) of TCP that pass filters, from the flavor table of the dataset, the "
+                    "smallest first: vCPU, RAM in GiB, family, GPU, region and the state per availability zone "
+                    "(normal, sellout: sold out, abandon: not offered) with the day it was captured (az_captured). "
+                    "Up to 20 rows, each with its check date, where the size comes from (basis) and the citation "
+                    "lines of the facts that name the flavor. A row from the price list shows that the flavor is "
+                    "priced, not that it can be ordered. No row is no statement.",
      "inputSchema": {"type": "object", "properties": {
+         "service": {"type": "string", "enum": ["ecs", "rds"], "description": "ecs (default): the server "
+                     "flavors; rds: the flavors of RDS for MySQL, PostgreSQL and SQL Server"},
          "flavor": {"type": "string", "maxLength": 60, "description": "a flavor name such as s3.large.2; a * at the "
                     "end matches a prefix, such as c9.*"},
          "family": {"type": "string", "maxLength": 20, "description": "a flavor family, such as s3, c9 or m7n"},
+         "engine": {"type": "string", "enum": ["mysql", "postgresql", "sqlserver"], "description": "with service "
+                    "rds: only the flavors of this engine"},
          "region": {"type": "string", "enum": list(REGIONS), "description": "only rows of this region"},
-         "az": {"type": "string", "maxLength": 20, "description": "only flavors with a captured state in this "
-                "availability zone, such as eu-de-01"},
+         "az": {"type": "string", "maxLength": 20, "description": "only flavors whose captured state in this "
+                "availability zone (such as eu-de-01) is az_state, by default normal: orderable there on the "
+                "capture day"},
+         "az_state": {"type": "string", "enum": ["normal", "sellout", "abandon", "any"], "description": "the "
+                      "state the zone filter asks for: normal, sellout (sold out), abandon (not offered) or any; "
+                      "without az, the rows with a zone in that state"},
          "vcpu": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "exactly this many vCPUs"},
          "vcpu_min": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "at least this many vCPUs"},
          "vcpu_max": {"type": "integer", "minimum": 1, "maximum": 2048, "description": "at most this many vCPUs"},
@@ -1544,12 +1596,15 @@ TOOLS = [
          "additionalProperties": False}},
     {"name": "tcp_flavor_compare", "title": "Compare two TCP flavors",
      "annotations": dict(READ_ONLY, title="Compare two TCP flavors"),
-     "description": "Two flavors side by side from the flavor table: the fields that differ with both values "
-                    "(family, vCPU, RAM, GPU, zones, check date), the fields that are the same and both rows with "
-                    "their sources. A flavor without a row is said so and nothing is guessed for it.",
+     "description": "Two flavors of one service (ECS or RDS) side by side from the flavor table: the fields that "
+                    "differ with both values (family, engine, versions, vCPU, RAM, GPU, zone states, check date), "
+                    "the fields that are the same and both rows with their sources. A flavor without a row is said "
+                    "so and nothing is guessed for it.",
      "inputSchema": {"type": "object", "properties": {
-         "a": {"type": "string", "maxLength": 60, "description": "the first flavor, such as s3.large.2"},
-         "b": {"type": "string", "maxLength": 60, "description": "the second flavor, such as c9.large.2"},
+         "a": {"type": "string", "maxLength": 80, "description": "the first flavor, such as s3.large.2"},
+         "b": {"type": "string", "maxLength": 80, "description": "the second flavor, such as c9.large.2"},
+         "service": {"type": "string", "enum": ["ecs", "rds"], "description": "ecs (default) or rds: the table "
+                     "part both flavors are read from"},
          "region": {"type": "string", "enum": list(REGIONS), "description": "compare the rows of this region "
                     "(default: the first region that holds both)"}},
          "required": ["a", "b"], "additionalProperties": False}},
@@ -1681,7 +1736,7 @@ def call_tool(ds: Dataset, name, args, arg_errors_are_results: bool = False) -> 
         elif name == "tcp_flavor_find":
             payload = table_flavor_find(ds, args)
         elif name == "tcp_flavor_compare":
-            payload = table_flavor_compare(ds, args["a"], args["b"], args.get("region"))
+            payload = table_flavor_compare(ds, args["a"], args["b"], args.get("region"), args.get("service"))
         elif name == "tcp_availability":
             payload = table_availability(ds, args["service"], args.get("region"))
         elif name == "tcp_service_map":
@@ -1845,8 +1900,8 @@ def resources(ds: Dataset) -> list[dict]:
         "releases), each with the command that counts it again." % day, "application/json")
     add(CHANGES_FILE, "Changelog of the TCP facts", "The facts added, amended and retired, release by release, one "
         "JSON object per line; an amended and a retired fact with the old statement.", "application/x-ndjson")
-    add(FLAVORS_FILE, "TCP flavors as a table", "One row per flavor and region with vCPU, RAM, family, GPU, check "
-        "date, source and fact ids, one JSON object per line. A price list row is priced, not proven orderable. "
+    add(FLAVORS_FILE, "TCP flavors as a table", "One row per ECS or RDS flavor and region with vCPU, RAM, family, "
+        "GPU, zone states, check date, source and fact ids, one JSON object per line. A price list row is priced, not proven orderable. "
         "TCP Facts of %s." % day, "application/x-ndjson")
     add(AVAILABILITY_FILE, "TCP services by region", "One row per service and region: offered yes or no with the "
         "check date, the source and fact ids, one JSON object per line. Region * is the platform as a whole. No "

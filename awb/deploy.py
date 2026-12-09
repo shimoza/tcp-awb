@@ -267,6 +267,8 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/tcp/tcp_facts_mcp.py": "the MCP server of the dataset, copied into every build and run by its recipient",
     "awb/tcp/factsflavors.py": ("the flavor and availability tables of the dataset, built inside awb dataset build "
                                 "(loaded by awb/tcp/dataset.py only, so the same owner runs and timer)"),
+    "awb/tcp/flavorcapture.py": ("awb dataset flavors, the capture of the ECS and RDS flavor lists through the key "
+                                 "service, run by the owner, his timer awb-dataset-weekly or a working session"),
     "awb/tcp/factsmapping.py": ("the AWS and Azure service mapping of the dataset, built inside awb dataset build "
                                 "(loaded by awb/tcp/dataset.py only, so the same owner runs and timer)"),
     "awb/tcp/web/contract.py": "awb api write|check, writes and checks docs/api/openapi.yaml",

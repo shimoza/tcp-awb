@@ -40529,8 +40529,92 @@
    "name": "terraform unit: winlab bootstrap names the host by name never by address",
    "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_winlab_bootstrap_names_the_host_by_name_never_by_address",
    "status": "passing"
+  },
+  {
+   "id": "B121-1",
+   "phase": "facts-flavors-zones",
+   "name": "the capture reads only with get and the read role and files both lists",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_the_capture_reads_only_with_get_and_the_read_role_and_files_both_lists",
+   "status": "passing"
+  },
+  {
+   "id": "B121-2",
+   "phase": "facts-flavors-zones",
+   "name": "a part that does not answer 2xx writes nothing of it and the other part is kept",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_a_part_that_does_not_answer_2xx_writes_nothing_of_it_and_the_other_part_is_kept",
+   "status": "passing"
+  },
+  {
+   "id": "B121-3",
+   "phase": "facts-flavors-zones",
+   "name": "the command takes the tenant of the host file and says what it wrote",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_the_command_takes_the_tenant_of_the_host_file_and_says_what_it_wrote",
+   "status": "passing"
+  },
+  {
+   "id": "B121-4",
+   "phase": "facts-flavors-zones",
+   "name": "the weekly capture never stops the publish",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_the_weekly_capture_never_stops_the_publish",
+   "status": "passing"
+  },
+  {
+   "id": "B121-5",
+   "phase": "facts-flavors-zones",
+   "name": "ecs rows carry the state per zone and the day of the capture",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_ecs_rows_carry_the_state_per_zone_and_the_day_of_the_capture",
+   "status": "passing"
+  },
+  {
+   "id": "B121-6",
+   "phase": "facts-flavors-zones",
+   "name": "rds rows carry engine versions size and the worse state of two versions",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_rds_rows_carry_engine_versions_size_and_the_worse_state_of_two_versions",
+   "status": "passing"
+  },
+  {
+   "id": "B121-7",
+   "phase": "facts-flavors-zones",
+   "name": "an rds capture of the wrong shape or region is refused",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_an_rds_capture_of_the_wrong_shape_or_region_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "B121-8",
+   "phase": "facts-flavors-zones",
+   "name": "find keeps ecs by default and answers the rds questions",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_find_keeps_ecs_by_default_and_answers_the_rds_questions",
+   "status": "passing"
+  },
+  {
+   "id": "B121-9",
+   "phase": "facts-flavors-zones",
+   "name": "the zone filter reads the state",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_the_zone_filter_reads_the_state",
+   "status": "passing"
+  },
+  {
+   "id": "B121-10",
+   "phase": "facts-flavors-zones",
+   "name": "compare reads one service and points at the other",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_compare_reads_one_service_and_points_at_the_other",
+   "status": "passing"
+  },
+  {
+   "id": "B121-11",
+   "phase": "facts-flavors-zones",
+   "name": "the server carries the same query part",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_the_server_carries_the_same_query_part",
+   "status": "passing"
+  },
+  {
+   "id": "B121-12",
+   "phase": "facts-flavors-zones",
+   "name": "a build takes both captures and the tools answer by service and zone",
+   "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_a_build_takes_both_captures_and_the_tools_answer_by_service_and_zone",
+   "status": "passing"
   }
  ],
- "total_tests": 5790,
+ "total_tests": 5802,
  "checked": "2026-11-22"
 }

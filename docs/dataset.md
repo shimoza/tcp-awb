@@ -154,10 +154,13 @@ to 2024-11-05. Its tools carry a title and read-only annotations. It has eleven 
 - `tcp_facts_changes`: the facts added, amended and retired in the releases after a date (`since`), from
   `CHANGES.jsonl`, the newest first, at most 50 with the counts of all, filtered by `change` or `tag`; an amended
   and a retired fact carry the old statement, and a date before the changelog began is said, never guessed
-- `tcp_flavor_find`: the flavors of `flavors.jsonl` by name (a `*` at the end is a prefix), family, region,
-  availability zone, vCPU, RAM in GiB (each exact or as a range), GPU (yes, no or a model text), at most 20 with the
+- `tcp_flavor_find`: the flavors of `flavors.jsonl` of one service (`ecs` by default or `rds` with `engine`
+  mysql, postgresql or sqlserver) by name (a `*` at the end is a prefix), family, region, availability zone and its
+  state (`az` with `az_state` normal, sellout, abandon or any; `az` alone asks for normal, orderable on the day of
+  the capture), vCPU, RAM in GiB (each exact or as a range), GPU (yes, no or a model text), at most 20 with the
   count of all. A row from the price list shows that the flavor is priced in the region, not that it can be ordered
-- `tcp_flavor_compare`: two flavors side by side, with an optional region, and the fields in which they differ
+- `tcp_flavor_compare`: two flavors of one service (`ecs` or `rds`) side by side with an optional region and the
+  fields in which they differ; a flavor of the other service is named as such
 - `tcp_availability`: is a service offered in a region, from `availability.jsonl`: yes or no only from a row with
   its source, check date and facts, otherwise `unknown`. A name of AWS or Azure or a German term is led to the TCP
   service through `aliases.json` and the answer says so
@@ -287,10 +290,14 @@ and the public repository), prints their counts and what was left out and why, a
 that cannot be built (a row without a source, a hand-kept line that does not read) refuses the whole build. `awb
 dataset put --github` refuses a folder built before 1.5, because it has no tables: build again first.
 
-- `awb/tcp/factsflavors.py` makes `flavors.jsonl` (flavor, family, vCPU, RAM, GPU, region, zone states, check date,
-  source, fact ids) and `availability.jsonl` (service, region, offered yes or no, check date, source, fact ids). A
-  row without a live source or a fact is not written. A price list row shows that a flavor is priced, not that it
-  can be ordered. Zone states come only from a captured flavor list. A region row says yes only with price records
+- `awb/tcp/factsflavors.py` makes `flavors.jsonl` (flavor, service `ecs` or `rds`, family, vCPU, RAM, GPU, region,
+  zone states with `az_captured`, check date, source, fact ids; an RDS row also engine, versions and instance mode)
+  and `availability.jsonl` (service, region, offered yes or no, check date, source, fact ids). A row without a live
+  source or a fact is not written. A price list row shows that a flavor is priced, not that it can be ordered. Zone
+  states come only from a captured flavor list (`awb dataset flavors`, `awb/tcp/flavorcapture.py`): normal, sellout
+  (sold out) and abandon (not offered); a zone the ECS zone field does not name takes the state of the whole
+  flavor. An RDS row comes only from a captured RDS flavor list; when two versions give a zone two states it keeps
+  the worse one and when they give two sizes it is left out. A region row says yes only with price records
   of that region or a hand-kept row of `rules/facts-availability.tsv` whose facts name the service and the region.
 - `awb/tcp/factsmapping.py` makes `mapping.jsonl` from `rules/facts-mapping.tsv`: one row per AWS or Azure service
   with the TCP service or none, a fit (same, close, partly, none), a note, the gap and the fact ids. The build

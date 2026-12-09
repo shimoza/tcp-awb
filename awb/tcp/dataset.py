@@ -13,6 +13,11 @@ files any assistant reads, built in one command so that a fresh copy appears wit
                                                           root of the public repository, tags the date and makes
                                                           a release of it; --github-only does that without the
                                                           bucket and does not call the key service
+    awb dataset flavors [--tenant A] [--region R] [--date D]
+                                                          the ECS and RDS flavor lists of each region with their
+                                                          zone states, read through the key service (GET only)
+                                                          into <shared>/flavors/tcp/ for the next build
+                                                          (awb/tcp/flavorcapture.py); the weekly run takes it first
     awb dataset weekly                                    build, kb review and put --github in one run, the owner's
                                                           timer awb-dataset-weekly.timer every Monday 06:00 UTC (task
                                                           KS); a failure stops the run and shows in awb owner status
@@ -129,7 +134,7 @@ from pathlib import Path
 from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, obs, offered, pdf, register
 from awb.kbreview import (changes, datasets_dir, latest, read_facts, record_release, released, released_path,  # noqa: F401
                           require_review, review, review_path)
-from awb.tcp import factsflavors, factsmapping, price, recheck
+from awb.tcp import factsflavors, factsmapping, flavorcapture, price, recheck
 from awb import jsonlimit
 
 NAME = "TCP Facts"
@@ -448,7 +453,10 @@ MCP_CLIENTS = [
           "an offer). A prompt is a text for your assistant; the server runs no model."),
     ("p", "Resources, to attach a whole file instead of single hits: services.md, every topics/<topic>.md, %s, "
           "%s and the three tables." % ("STATS.json", CHANGES_FILE)),
-    ("p", "Tables: %s (one row per ECS flavor and region with vCPU, RAM, family, GPU, check date and source; flavors of RDS and the other database services are not in it), %s (one "
+    ("p", "Tables: %s (one row per flavor and region, service ecs for the server flavors and rds for the "
+          "flavors of RDS for MySQL, PostgreSQL and SQL Server with engine and versions: vCPU, RAM, family, GPU, "
+          "the state per availability zone (normal, sellout: sold out, abandon: not offered) with the day of its "
+          "capture, check date and source; the other database services are not in it), %s (one "
           "row per service and region, offered yes or no) and %s (one row per AWS or Azure service with the TCP "
           "service or none, a fit grade of same, close, partly or none, the gap and the fact ids). A row is "
           "written only with a source or a checked fact behind it, and the four table tools answer from the rows "
@@ -1726,13 +1734,16 @@ def _tables(root: Path, p: config.Paths, day: str, records: list[dict], snapshot
             catalog: offered.Catalog) -> tuple[dict[str, int], list[str]]:
     """flavors.jsonl, availability.jsonl and mapping.jsonl of a build (server 1.5): (file name -> rows, the lines
     of the build report). The tables come from the public facts of this build, the price snapshots (names, sizes
-    and the GPU text of a flavor, never a price), the service description check, the newest captured flavor list
-    of each region under <shared>/flavors/tcp/ when there is one and the hand-kept rows of rules/. A table that
+    and the GPU text of a flavor, never a price), the service description check, the newest captured ECS and RDS
+    flavor lists of each region under <shared>/flavors/tcp/ when there are some (`awb dataset flavors`) and the
+    hand-kept rows of rules/. A table that
     fails its own check refuses the build."""
     try:
         captures = {region: factsflavors.latest_capture(p.shared, region) for region in REGIONS}
+        rds = {region: factsflavors.latest_rds_capture(p.shared, region) for region in REGIONS}
         tables = factsflavors.build_tables(records, snapshots, catalog, day,
-                                           captures={r: c for r, c in captures.items() if c}, regions=REGIONS)
+                                           captures={r: c for r, c in captures.items() if c}, regions=REGIONS,
+                                           rds_captures={r: c for r, c in rds.items() if c})
         mapping = factsmapping.build_mapping(records, catalog, day, tables.availability, tables.flavors)
     except (factsflavors.TablesError, factsmapping.MappingError) as err:
         raise DatasetError("the tables were not built (%s); the folder was removed" % err) from None
@@ -2386,6 +2397,8 @@ def weekly(p: config.Paths, *, today: datetime.date | None = None, state: Path |
         print("awb dataset: the weekly publish is the owner's; the work user may not review or publish",
               file=sys.stderr)
         return 2
+    for line in flavorcapture.weekly_lines(p, today or datetime.date.today()):
+        print("awb dataset flavors: " + line)
     step = "build"
     try:
         built = build(p, today=today, force=True)
@@ -2446,6 +2459,11 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--github-only", action="store_true",
                    help="only commit, tag and release it in github.com/%s, without the bucket" % GITHUB_REPO)
     sub.add_parser("weekly", help="build, review and put --github in one run, the owner's weekly timer (task KS)")
+    f = sub.add_parser("flavors", help="capture the ECS and RDS flavor lists with their zone states, read-only")
+    f.add_argument("--tenant", default=None, help="the tenant alias (default: recheck_tenant of the host file)")
+    f.add_argument("--region", action="append", choices=list(REGIONS), default=None,
+                   help="a region to capture (default: both); repeat for more")
+    f.add_argument("--date", default=None, help="the day the capture is filed under (default: today)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
@@ -2456,6 +2474,8 @@ def main(argv: list[str] | None = None) -> int:
     p = config.paths()
     if args.command == "weekly":
         return weekly(p)
+    if args.command == "flavors":
+        return flavorcapture.command(p, args.tenant, tuple(args.region or REGIONS), args.date)
     try:
         if args.date is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
             raise DatasetError("the date reads YYYY-MM-DD")

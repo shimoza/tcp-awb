@@ -1,13 +1,15 @@
 """Flavors and availability of T Cloud Public (TCP) as tables for the TCP Facts dataset (item 12 of the design
 note of 2026-12-04): a statement cannot be compared, a table row can.
 
-    flavors.jsonl        one row per ECS flavor and region (no database flavors): vCPU, RAM, family, GPU, the zones, the check date, the source
+    flavors.jsonl        one row per ECS flavor and region and one per RDS flavor, engine and region (service ecs or
+                         rds): vCPU, RAM, family, GPU, the zone states with their capture date, the check date, the
+                         source; an RDS row also the engine, its versions and the instance mode
     availability.jsonl   one row per service and region: offered yes or no, the check date, the source, the fact ids
 
 The build part (`build_flavors`, `build_availability`, `write_tables`) takes what the dataset build already holds:
 the public fact records (id, statement, source, grade, level, checked, negative), the price listings per region
 (`awb.tcp.price.Record`) and the service catalogue (`awb.offered.Catalog`). It reads no file but the hand-kept
-regional rows (`rules/facts-availability.tsv`) and an optional capture of the ECS flavor list.
+regional rows (`rules/facts-availability.tsv`) and the optional captures of the ECS and the RDS flavor lists.
 
 Every row names where it comes from. A row is written only when a live source (a price listing, a captured flavor
 list), the service description or a fact that is in the dataset stands behind it; what was left out and why is
@@ -17,8 +19,16 @@ counted (`Tables.left`). The rules, each with the fact it rests on:
   sit under several service names of the price API (KB-3KHR); only those names are read. A price record does not
   show that a flavor can be ordered (KB-XELM), so such a row says `basis: price list` and nothing about stock.
 - The state of a flavor per availability zone comes only from a captured flavor list (`cond:operation:az`, the
-  authoritative field, KB-GSI6, KB-25LL): a statement in prose is never parsed into a state. Facts that name a
+  authoritative field, KB-GSI6, KB-25LL): a statement in prose is never parsed into a state. A zone of the region
+  that field does not name takes the state of the whole flavor (`cond:operation:status`), when the capture lists
+  the zones of the region. The states are normal, sellout (sold out) and abandon (not offered); obsolete reads as
+  abandon and promotion as normal. `az_captured` is the day of the capture the states come from. Facts that name a
   flavor together with a zone are listed per zone in `az_facts` for the reader to open.
+- An RDS row comes only from a captured RDS flavor list (GET /v3/{project_id}/flavors/{database_name} for each
+  version of the engine): the spec code is the flavor, vCPU and RAM as the API gives them, the versions that list
+  it and the zone states of `az_status` (unsupported reads as abandon). When two versions give one zone two states
+  the row keeps the worse one, so a row never says normal where one version does not; when they give different
+  sizes the row is left out.
 - Two sources that give one flavor different vCPU or RAM leave no row (counted as "specs differ").
 - A fact is attached to the rows of the regions it names; a fact that names no region is attached to every row of
   the flavor. A flavor only facts name gets a row with `basis: named in facts`, from a fact that names this one
@@ -33,10 +43,13 @@ The query part (`flavor_find`, `flavor_compare`, `availability`, between the two
 rows as a list of dicts, imports nothing from the Workbench and can be copied into the single-file MCP server as
 it stands (a test runs the block on its own).
 
-The capture of a flavor list is `{"region": R, "captured": "YYYY-MM-DD", "flavors": [...]}` with the flavors as the
-ECS API returns them (GET /v1/{project_id}/cloudservers/flavors); `latest_capture` reads the newest one of a region
-from `<shared>/flavors/tcp/<region>/<date>.json`. No command takes a capture yet: the weekly recheck run is the
-place for it.
+The capture of a flavor list is `{"region": R, "captured": "YYYY-MM-DD", "flavors": [...], "zones": [...]}` with the
+flavors as the ECS API returns them (GET /v1/{project_id}/cloudservers/flavors) and the zones of the region (GET
+/v2.1/{project_id}/os-availability-zone, optional); `latest_capture` reads the newest one of a region from
+`<shared>/flavors/tcp/<region>/<date>.json`. The capture of the RDS flavors is `{"region": R, "captured": D,
+"service": "rds", "engines": [{"engine": "MySQL", "version": "8.0", "flavors": [...]}]}`, read by
+`latest_rds_capture` from `<shared>/flavors/tcp/rds/<region>/<date>.json`. `awb dataset flavors`
+(awb/tcp/flavorcapture.py) takes both through the key service, read-only; the weekly publish runs it before its build.
 
 This module belongs to one platform and sits below the neutral core (T-88).
 """
@@ -62,7 +75,16 @@ ECS_NAMES = ("ecsflex", "ecsnoc", "memo", "lms", "gpu")
 ECS_NAMES_FACT = "KB-3KHR"
 PRICE_CAVEAT_FACT = "KB-XELM"
 ZONE_FIELD = "cond:operation:az"
+STATUS_FIELD = "cond:operation:status"
 ZONE_STATES = ("normal", "sellout", "abandon")
+# the other words of the ECS and RDS APIs for a state, read as one of the three
+STATE_WORDS = {"normal": "normal", "sellout": "sellout", "abandon": "abandon", "obsolete": "abandon",
+               "promotion": "normal", "unsupported": "abandon"}
+RDS = "rds"
+RDS_ENGINES = ("MySQL", "PostgreSQL", "SQLServer")      # the database names of the RDS API
+_SPEC_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,80}")
+_FAMILY_RE = re.compile(r"[a-z]{1,3}[0-9][a-z0-9]{0,3}")
+_VERSION_RE = re.compile(r"[0-9][0-9A-Za-z._ -]{0,30}")
 
 # family, size word, ratio: s3.medium.1, m9.144xlarge.8 and the short forms of the price API (c4ne.16xl.2,
 # x1.2slarge.2). The size word keeps a version number such as v1.30.14 from reading as a flavor.
@@ -93,11 +115,12 @@ class Tables:
         for r in self.flavors:
             by_basis[r["basis"]] = by_basis.get(r["basis"], 0) + 1
         zones = sum(1 for r in self.flavors if r["az"])
+        rds = sum(1 for r in self.flavors if r.get("service") == RDS)
         yes = sum(1 for r in self.availability if r["offered"] == "yes" and r["region"] != ANY_REGION)
         no = sum(1 for r in self.availability if r["offered"] == "no")
         out = ["flavors: %d rows (%s), %d with zone states, %d with facts"
                % (len(self.flavors), ", ".join("%s %d" % kv for kv in sorted(by_basis.items())) or "none", zones,
-                  sum(1 for r in self.flavors if r["facts"])),
+                  sum(1 for r in self.flavors if r["facts"])) + (", %d of RDS" % rds if rds else ""),
                "availability: %d rows, %d yes in a region, %d no, %d of the platform as a whole"
                % (len(self.availability), yes, no,
                   sum(1 for r in self.availability if r["region"] == ANY_REGION and r["offered"] == "yes")),
@@ -208,13 +231,19 @@ def _price_flavors(records, left: dict, notes: list[str], region: str) -> dict[s
     return found
 
 
-def parse_zones(value) -> list[dict]:
+def parse_zones(value, zones=(), status=None) -> list[dict]:
     """`eu-de-01(normal),eu-de-03(sellout)` as [{"az": ..., "state": ...}]; a state the platform does not use is
-    left out."""
+    left out. A zone of `zones` the value does not name takes `status`, the state of the whole flavor, when it
+    reads."""
     out = []
     for zone, state in _ZONE_RE.findall(str(value or "")):
-        if state in ZONE_STATES and zone not in [z["az"] for z in out]:
-            out.append({"az": zone, "state": state})
+        if state in STATE_WORDS and zone not in [z["az"] for z in out]:
+            out.append({"az": zone, "state": STATE_WORDS[state]})
+    whole = STATE_WORDS.get(str(status or "").strip().lower())
+    if whole:
+        for zone in zones:
+            if zone not in [z["az"] for z in out]:
+                out.append({"az": zone, "state": whole})
     return sorted(out, key=lambda z: z["az"])
 
 
@@ -227,13 +256,36 @@ def load_capture(path: Path) -> dict:
     if (not isinstance(data, dict) or not isinstance(data.get("flavors"), list)
             or not _DAY_RE.fullmatch(str(data.get("captured") or ""))
             or not _REGION_IN_TEXT.fullmatch(str(data.get("region") or ""))
-            or not all(isinstance(f, dict) for f in data["flavors"])):
+            or not all(isinstance(f, dict) for f in data["flavors"])
+            or not isinstance(data.get("zones", []), list)
+            or not all(isinstance(z, str) and _ZONE_RE.fullmatch(z + "(normal)") for z in data.get("zones", []))):
         raise TablesError("a flavor capture is malformed")
+    return data
+
+
+def load_rds_capture(path: Path) -> dict:
+    """A captured RDS flavor list, checked for its shape."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise TablesError("an RDS flavor capture cannot be read") from None
+    if (not isinstance(data, dict) or data.get("service") != RDS or not isinstance(data.get("engines"), list)
+            or not _DAY_RE.fullmatch(str(data.get("captured") or ""))
+            or not _REGION_IN_TEXT.fullmatch(str(data.get("region") or ""))
+            or not all(isinstance(e, dict) and e.get("engine") in RDS_ENGINES
+                       and _VERSION_RE.fullmatch(str(e.get("version") or ""))
+                       and isinstance(e.get("flavors"), list) and all(isinstance(f, dict) for f in e["flavors"])
+                       for e in data["engines"])):
+        raise TablesError("an RDS flavor capture is malformed")
     return data
 
 
 def capture_dir(shared: Path) -> Path:
     return Path(shared) / "flavors" / "tcp"
+
+
+def rds_capture_dir(shared: Path) -> Path:
+    return capture_dir(shared) / RDS
 
 
 def latest_capture(shared: Path, region: str) -> dict | None:
@@ -242,12 +294,19 @@ def latest_capture(shared: Path, region: str) -> dict | None:
     return load_capture(files[-1]) if files else None
 
 
+def latest_rds_capture(shared: Path, region: str) -> dict | None:
+    """The newest RDS capture of a region under <shared>/flavors/tcp/rds/<region>/, None when there is none."""
+    files = sorted((rds_capture_dir(shared) / region).glob("????-??-??.json"))
+    return load_rds_capture(files[-1]) if files else None
+
+
 def _capture_flavors(capture: dict | None, region: str) -> dict[str, dict]:
     found: dict[str, dict] = {}
     if not capture:
         return found
     if capture.get("region") != region:
         raise TablesError("a flavor capture is of another region")
+    zones = [z for z in capture.get("zones") or [] if z.startswith(region + "-")]
     for f in capture["flavors"]:
         name = str(f.get("name") or "").strip()
         if not _FLAVOR_RE.fullmatch(name):
@@ -255,7 +314,7 @@ def _capture_flavors(capture: dict | None, region: str) -> dict[str, dict]:
         ram = _number(f.get("ram"))
         specs = f.get("os_extra_specs") if isinstance(f.get("os_extra_specs"), dict) else {}
         found[name] = {"vcpu": _number(f.get("vcpus")), "ram": ram / 1024 if ram is not None else None,
-                       "az": parse_zones(specs.get(ZONE_FIELD))}
+                       "az": parse_zones(specs.get(ZONE_FIELD), zones, specs.get(STATUS_FIELD))}
     return found
 
 
@@ -324,7 +383,8 @@ def build_flavors(records: list[dict], snapshots: dict, captures: dict | None = 
                         sources.append("the size as %s states it" % i)
                         break
                 sources.append("facts that name the flavor in %s" % region)
-            row = {"row": flavor_row_key(name, region), "flavor": name, "family": name.split(".", 1)[0],
+            row = {"row": flavor_row_key(name, region), "flavor": name, "service": "ecs",
+                   "family": name.split(".", 1)[0], "az_captured": capture_day if c else "",
                    "vcpu": _plain(vcpu), "ram_gib": _plain(ram), "gpu": (p or {}).get("gpu", ""),
                    "category": (p or {}).get("category", ""), "region": region, "az": (c or {}).get("az", []),
                    "az_facts": {z: sorted(v) for z, v in sorted(az_facts.items())}, "checked": checked,
@@ -332,6 +392,80 @@ def build_flavors(records: list[dict], snapshots: dict, captures: dict | None = 
                    "recheck_due": basis == "named in facts" and _due(ids, by_id)}
             rows.append(row)
     rows.sort(key=lambda r: (r["region"], r["family"], r["vcpu"] or 0, r["ram_gib"] or 0, r["flavor"]))
+    return rows, left, notes
+
+
+_WORSE = {"normal": 0, "sellout": 1, "abandon": 2}
+
+
+def _version_key(version: str) -> tuple:
+    return tuple(int(x) for x in re.findall(r"[0-9]+", version))
+
+
+def rds_row_key(engine: str, spec: str, region: str) -> str:
+    return "F:rds:%s:%s:%s" % (engine, spec, region)
+
+
+def build_rds_flavors(captures: dict | None,
+                      regions: tuple[str, ...] = REGIONS) -> tuple[list[dict], dict[str, int], list[str]]:
+    """(rows, left, notes): one row per RDS flavor (spec code), engine and region from `captures`, region -> a
+    capture (`load_rds_capture`). A flavor whose versions give it different sizes is left out; a zone two versions
+    give two states keeps the worse one."""
+    left = {"RDS flavor without a spec code, vCPU or RAM": 0, "RDS specs differ between versions": 0}
+    notes: list[str] = []
+    rows: list[dict] = []
+    for region in regions:
+        capture = (captures or {}).get(region)
+        if not capture:
+            continue
+        if capture.get("region") != region:
+            raise TablesError("an RDS flavor capture is of another region")
+        day = str(capture["captured"])
+        found: dict[tuple[str, str], dict] = {}
+        bad: set[tuple[str, str]] = set()
+        for block in capture["engines"]:
+            engine, version = block["engine"].lower(), str(block["version"]).strip()
+            for f in block["flavors"]:
+                spec = str(f.get("spec_code") or "").strip().lower()
+                vcpu, ram = _number(f.get("vcpus")), _number(f.get("ram"))
+                if not _SPEC_RE.fullmatch(spec) or vcpu is None or ram is None:
+                    left["RDS flavor without a spec code, vCPU or RAM"] += 1
+                    continue
+                states = f.get("az_status") if isinstance(f.get("az_status"), dict) else {}
+                zones = {z: STATE_WORDS[str(s).lower()] for z, s in states.items()
+                         if isinstance(z, str) and z.startswith(region + "-") and _ZONE_RE.fullmatch(z + "(normal)")
+                         and str(s).lower() in STATE_WORDS}
+                key = (engine, spec)
+                old = found.get(key)
+                if old is None:
+                    found[key] = {"vcpu": vcpu, "ram": ram, "versions": [version], "zones": zones,
+                                  "mode": str(f.get("instance_mode") or "").strip().lower()}
+                    continue
+                if (old["vcpu"], old["ram"]) != (vcpu, ram):
+                    bad.add(key)
+                    continue
+                if version not in old["versions"]:
+                    old["versions"].append(version)
+                for z, s in zones.items():
+                    if z not in old["zones"] or _WORSE[s] > _WORSE[old["zones"][z]]:
+                        old["zones"][z] = s
+        for key in sorted(bad):
+            del found[key]
+            left["RDS specs differ between versions"] += 1
+            notes.append("RDS flavor %s of %s in %s: the versions disagree on vCPU or RAM, no row"
+                         % (key[1], key[0], region))
+        for (engine, spec), v in found.items():
+            versions = sorted(v["versions"], key=_version_key)
+            rows.append({"row": rds_row_key(engine, spec, region), "flavor": spec, "service": RDS, "engine": engine,
+                         "versions": versions, "instance_mode": v["mode"],
+                         "family": next((x for x in spec.split(".") if _FAMILY_RE.fullmatch(x)), ""),
+                         "vcpu": _plain(v["vcpu"]), "ram_gib": _plain(v["ram"]), "gpu": "", "category": "",
+                         "region": region, "az": [{"az": z, "state": s} for z, s in sorted(v["zones"].items())],
+                         "az_captured": day, "az_facts": {}, "checked": day, "basis": "flavor list",
+                         "source": "flavor list of the RDS API in %s for %s %s, captured %s"
+                                   % (region, engine, ", ".join(versions), day),
+                         "facts": [], "recheck_due": False})
+    rows.sort(key=lambda r: (r["region"], r["engine"], r["vcpu"] or 0, r["ram_gib"] or 0, r["flavor"]))
     return rows, left, notes
 
 
@@ -518,10 +652,13 @@ def build_availability(records: list[dict], snapshots: dict, catalog: offered.Ca
 
 def build_tables(records: list[dict], snapshots: dict, catalog: offered.Catalog, day: str, *,
                  captures: dict | None = None, curated: list[dict] | None = None,
-                 regions: tuple[str, ...] = REGIONS) -> Tables:
-    """Both tables from what the dataset build holds. `curated` None reads the file of the repository."""
+                 regions: tuple[str, ...] = REGIONS, rds_captures: dict | None = None) -> Tables:
+    """Both tables from what the dataset build holds. `curated` None reads the file of the repository;
+    `rds_captures` is region -> an RDS capture (`load_rds_capture`)."""
     _prove()
     flavors, left_f, notes_f = build_flavors(records, snapshots, captures, regions)
+    rds, left_r, notes_r = build_rds_flavors(rds_captures, regions)
+    flavors, left_f, notes_f = flavors + rds, {**left_f, **left_r}, notes_f + notes_r
     rows, left_a, notes_a = build_availability(records, snapshots, catalog, day,
                                                read_curated() if curated is None else curated, regions)
     by_id = {r["id"] for r in records}
@@ -541,8 +678,10 @@ def write_tables(root: Path, tables: Tables, day: str) -> list[Path]:
     out = []
     for name, rows, what in (
             (FLAVORS_FILE, tables.flavors,
-             "One row per flavor and region. basis says where the size comes from; a price list row does not show "
-             "that the flavor can be ordered; az holds zone states only from a captured flavor list."),
+             "One row per flavor and region, service ecs or rds (an RDS row per engine too, with its versions). "
+             "basis says where the size comes from; a price list row does not show that the flavor can be ordered; "
+             "az holds zone states (normal, sellout: sold out, abandon: not offered) only from a captured flavor "
+             "list, az_captured the day of that capture."),
             (AVAILABILITY_FILE, tables.availability,
              "One row per service and region. Region * is the platform as a whole by the service description; a "
              "region row says yes only with a proof for that region. No row is no statement.")):
@@ -597,24 +736,49 @@ def _q_key(text) -> str:
     return "".join(out)
 
 
-FLAVOR_FILTERS = ("flavor", "family", "region", "az", "vcpu", "vcpu_min", "vcpu_max", "ram_gib", "ram_gib_min",
-                  "ram_gib_max", "gpu", "limit")
+FLAVOR_FILTERS = ("service", "flavor", "family", "engine", "region", "az", "az_state", "vcpu", "vcpu_min", "vcpu_max",
+                  "ram_gib", "ram_gib_min", "ram_gib_max", "gpu", "limit")
+FLAVOR_SERVICES_Q = ("ecs", "rds")
+FLAVOR_STATES = ("normal", "sellout", "abandon", "any")
+FLAVOR_ENGINES = {"mysql": "mysql", "postgresql": "postgresql", "postgres": "postgresql", "pg": "postgresql",
+                  "sqlserver": "sqlserver", "sql server": "sqlserver", "mssql": "sqlserver"}
 FLAVOR_CAVEAT = ("A row with basis price list shows that the flavor is priced, not that it can be ordered; a zone "
-                 "state normal is a catalog state, not a stock guarantee. Name the check date of a row.")
-FLAVOR_COMPARED = ("family", "vcpu", "ram_gib", "gpu", "category", "region", "az", "basis", "checked")
+                 "state (normal, sellout: sold out, abandon: not offered) is the catalog state on the day az_captured "
+                 "names, not a stock guarantee. Name the check date of a row.")
+FLAVOR_COMPARED = ("service", "engine", "versions", "family", "vcpu", "ram_gib", "gpu", "category", "region", "az",
+                   "basis", "checked")
+
+
+def _q_service(value) -> str:
+    """The service filter: ecs (the default) or rds; a row without one is an ECS row (a table before 2026-12-09)."""
+    service = str(value or "ecs").strip().lower()
+    if service not in FLAVOR_SERVICES_Q:
+        raise ValueError("service is one of %s" % ", ".join(FLAVOR_SERVICES_Q))
+    return service
 
 
 def flavor_find(rows: list, filters: dict | None = None) -> dict:
     """The flavor rows that pass every filter, smallest first.
 
-    Filters: flavor (the name, a * at the end matches a prefix), family, region, az (a zone a row holds a state
-    for), vcpu, vcpu_min, vcpu_max, ram_gib, ram_gib_min, ram_gib_max, gpu (true: any GPU, false: none, a text: part
-    of the GPU field) and limit (default 50). A filter on a number leaves out the rows that do not carry it. An
-    unknown filter is an error, so a typo never widens a search."""
+    Filters: service (ecs by default or rds), flavor (the name, a * at the end matches a prefix), family, engine
+    (an RDS engine: mysql, postgresql or sqlserver), region, az (a zone), az_state (normal, sellout, abandon or any),
+    vcpu, vcpu_min, vcpu_max, ram_gib, ram_gib_min, ram_gib_max, gpu (true: any GPU, false: none, a text: part of the
+    GPU field) and limit (default 50). With az a row passes when its captured state in that zone is az_state
+    (default normal: it can be ordered there); az_state alone keeps the rows with a zone in that state; any takes a
+    captured state of every kind. A filter on a number leaves out the rows that do not carry it. An unknown filter
+    is an error, so a typo never widens a search."""
     filters = dict(filters or {})
     unknown = sorted(set(filters) - set(FLAVOR_FILTERS))
     if unknown:
         raise ValueError("unknown filter: %s; the filters are %s" % (", ".join(unknown), ", ".join(FLAVOR_FILTERS)))
+    service = _q_service(filters.get("service"))
+    state = str(filters.get("az_state") or "").strip().lower()
+    if state and state not in FLAVOR_STATES:
+        raise ValueError("az_state is one of %s" % ", ".join(FLAVOR_STATES))
+    engine = str(filters.get("engine") or "").strip().lower()
+    if engine and engine not in FLAVOR_ENGINES:
+        raise ValueError("engine is one of mysql, postgresql, sqlserver")
+    engine = FLAVOR_ENGINES.get(engine, "")
 
     def num(name):
         v = filters.get(name)
@@ -636,15 +800,22 @@ def flavor_find(rows: list, filters: dict | None = None) -> dict:
     zone = str(filters.get("az") or "").strip().lower()
     gpu = filters.get("gpu")
     bounds = {k: num(k) for k in ("vcpu", "vcpu_min", "vcpu_max", "ram_gib", "ram_gib_min", "ram_gib_max")}
+    if zone and not state:
+        state = "normal"
     hits = []
     for r in rows:
+        if (r.get("service") or "ecs") != service:
+            continue
+        if engine and r.get("engine") != engine:
+            continue
         if name and not (r["flavor"].startswith(name[:-1]) if name.endswith("*") else r["flavor"] == name):
             continue
         if family and r["family"] != family:
             continue
         if region and r["region"] != region:
             continue
-        if zone and zone not in [z["az"] for z in r.get("az") or []]:
+        states = [z["state"] for z in r.get("az") or [] if not zone or z["az"] == zone]
+        if state and not (states if state == "any" else state in states):
             continue
         if gpu is True and not r.get("gpu"):
             continue
@@ -669,15 +840,19 @@ def flavor_find(rows: list, filters: dict | None = None) -> dict:
     return {"count": len(hits), "shown": min(len(hits), limit), "rows": hits[:limit], "note": FLAVOR_CAVEAT}
 
 
-def flavor_compare(rows: list, a: str, b: str, region: str | None = None) -> dict:
-    """Two flavors side by side. Without a region the first region that holds both is taken. The answer names the
-    fields that differ with both values, the fields that are the same and both rows with their sources and facts;
-    a flavor without a row is said so and nothing is guessed for it."""
+def flavor_compare(rows: list, a: str, b: str, region: str | None = None, service: str | None = None) -> dict:
+    """Two flavors of one service (ecs by default or rds) side by side. Without a region the first region that
+    holds both is taken. The answer names the fields that differ with both values, the fields that are the same and
+    both rows with their sources and facts; a flavor without a row is said so and nothing is guessed for it."""
     a, b = str(a or "").strip().lower(), str(b or "").strip().lower()
     wanted = str(region or "").strip().lower()
-    by = {}
+    service = _q_service(service)
+    by, elsewhere = {}, {}
     for r in rows:
-        by.setdefault(r["flavor"], {})[r["region"]] = r
+        if (r.get("service") or "ecs") == service:
+            by.setdefault(r["flavor"], {})[r["region"]] = r
+        else:
+            elsewhere[r["flavor"]] = r.get("service") or "ecs"
     regions_a, regions_b = by.get(a, {}), by.get(b, {})
     if wanted:
         used = wanted
@@ -689,8 +864,10 @@ def flavor_compare(rows: list, a: str, b: str, region: str | None = None) -> dic
     out = {"a": row_a, "b": row_b, "region": used, "differences": {}, "same": [], "note": FLAVOR_CAVEAT}
     missing = [n for n, r in ((a, row_a), (b, row_b)) if r is None]
     if missing:
-        out["note"] = "no row for %s%s; nothing is compared. %s" % (
-            " and ".join(missing), " in %s" % used if used else "", FLAVOR_CAVEAT)
+        other = ["%s is a flavor of service %s, ask with that service" % (n, elsewhere[n])
+                 for n in missing if n in elsewhere and n not in by]
+        out["note"] = "no row for %s%s%s; nothing is compared. %s" % (
+            " and ".join(missing), " in %s" % used if used else "", "".join("; " + x for x in other), FLAVOR_CAVEAT)
         return out
     if not used:
         out["note"] = "the two flavors have no row in one common region: the rows are of %s and %s. %s" % (
