@@ -322,6 +322,57 @@ def test_bk1_a_fetched_mark_is_the_owners_alone(svc, lab, lab_project, capsys):
     assert a["ok"] and rows(lab, c)[0][-1] == DAY
 
 
+def _three_puts(lab, project, capsys) -> list[str]:
+    """notes.md (its put writes notes.html beside it) and sizing.csv: three put objects."""
+    for name in ("notes.md", "sizing.csv"):
+        put([str(write(project, name, "a\n")), "--as", name], capsys)
+    keys_ = puts(lab, project.code)
+    assert keys_ == [folder(project.code) + k for k in ("notes.html", "notes.md", "sizing.csv")]
+    return keys_
+
+
+def test_clean_key_deletes_only_the_named_puts_and_drops_their_rows(svc, lab, lab_project, capsys):
+    """Dev request 2026-12-08-tcp-7zmx-2: two superseded puts go, the others stay."""
+    c = lab_project.code
+    all_ = _three_puts(lab, lab_project, capsys)
+    gone = [folder(c) + "notes.md", folder(c) + "notes.html"]
+    res = Path(lab_project.path) / "RESOURCES.md"
+    code, out, err = run(["xchg", "clean", c, "--key", "notes.md", "--key", gone[1], "--go"], capsys)
+    assert code == 0, err
+    assert [l for l in out.splitlines() if l.startswith("deleted ")] == ["deleted %s" % k for k in gone]
+    assert puts(lab, c) == [k for k in all_ if k not in gone]
+    assert [r[2] for r in rows(lab, c)] == [folder(c) + "sizing.csv"]
+    assert sum("| deleted |" in l for l in res.read_text().splitlines()) == 2
+
+
+@pytest.mark.parametrize("key", ["2026-10/tcp-zzzz/notes.md", "tcp-zzzz/from-session/2026-10-01/a.md",
+                                 "never.md", "INDEX.md", "in/notes.md", "../tcp-zzzz/notes.md"])
+def test_clean_key_refuses_a_key_this_project_never_put_and_deletes_nothing(svc, lab, lab_project, capsys, key):
+    c = lab_project.code
+    _three_puts(lab, lab_project, capsys)
+    lab.objects["2026-10/tcp-zzzz/notes.md"] = b"x"
+    lab.objects["tcp-zzzz/from-session/2026-10-01/a.md"] = b"x"
+    before = dict(lab.objects)
+    res = Path(lab_project.path) / "RESOURCES.md"
+    text = res.read_text()
+    code, out, err = run(["xchg", "clean", c, "--key", "notes.md", "--key", key, "--go"], capsys)
+    assert code == 1 and "deleted" not in out
+    assert len(err.strip().splitlines()) == 1 and key in err and "nothing deleted" in err
+    assert lab.objects == before and res.read_text() == text
+
+
+def test_clean_key_dry_run_deletes_nothing(svc, lab, lab_project, capsys):
+    c = lab_project.code
+    _three_puts(lab, lab_project, capsys)
+    before = dict(lab.objects)
+    code, out, err = run(["xchg", "clean", c, "--key", "notes.md", "--dry-run"], capsys)
+    assert code == 0, err
+    assert out.splitlines()[0] == "would delete %snotes.md (2 bytes)" % folder(c) and out.count("would delete") == 1
+    assert lab.objects == before
+    code, _, err = run(["xchg", "clean", c, "--key", "notes.md", "--older-than", DAY, "--go"], capsys)
+    assert code == 1 and lab.objects == before
+
+
 def test_bk1_clean_drops_the_deleted_rows_and_the_last_one_takes_index_md(svc, lab, lab_project, capsys, clock):
     c = lab_project.code
     clock["t"] = NOW - datetime.timedelta(days=2)

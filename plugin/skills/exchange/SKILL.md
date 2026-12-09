@@ -17,4 +17,4 @@ The owner drops files into an inbox in the OBS console and describes one in his 
    review commands propose one. Results go out with `awb xchg put FILE` into `<YYYY-MM>/<code>/` of the lab bucket (name by meaning, `-de`/`-ru`); say its `get it:` line. Codes only
    for customers; logs of our own lab runs keep their ids. An image only with `--image --reason "what it shows, checked for names"`, a
    console image never. A put never waits for a review and replaces only secrets.
-5. `awb xchg list` shows what you put; `awb inbox list` shows the lab inbox.
+5. `awb xchg list` shows what you put; `awb inbox list` shows the lab inbox. `awb xchg clean CODE --key KEY [--key KEY ...] --dry-run|--go` deletes single puts (the key as the list shows it, or relative to the project's folder, `notes.md`); without `--key` it deletes everything you put.

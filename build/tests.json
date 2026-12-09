@@ -39878,8 +39878,29 @@
    "name": "mark deleted without until keeps the plain note",
    "run": ".venv/bin/pytest tests/test_lab_rds_recycle.py::test_mark_deleted_without_until_keeps_the_plain_note",
    "status": "passing"
+  },
+  {
+   "id": "xchg-key-1",
+   "phase": "xchg-clean-key",
+   "name": "xchg clean --key deletes only the named puts and drops their INDEX.md rows",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_clean_key_deletes_only_the_named_puts_and_drops_their_rows",
+   "status": "passing"
+  },
+  {
+   "id": "xchg-key-2",
+   "phase": "xchg-clean-key",
+   "name": "xchg clean --key refuses a foreign key or one never put and deletes nothing",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_clean_key_refuses_a_key_this_project_never_put_and_deletes_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "xchg-key-3",
+   "phase": "xchg-clean-key",
+   "name": "xchg clean --key --dry-run deletes nothing",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_clean_key_dry_run_deletes_nothing",
+   "status": "passing"
   }
  ],
- "total_tests": 5697,
+ "total_tests": 5700,
  "checked": "2026-11-22"
 }
