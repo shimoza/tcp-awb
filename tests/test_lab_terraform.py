@@ -24,6 +24,9 @@ from tests.test_lr_lab_runs import LAB, P_DE, PROJECT, fake, svc  # noqa: F401
 
 VERSION = "1.37.15"
 BINARY = b"invented provider binary\n"
+PACKAGE = {"README.md": b"# invented readme\n", "LICENSE": b"invented license\n",
+           "CHANGELOG.md": b"## invented changes\n"}
+"""The other files of the mirror's zip: terraform init unpacks them beside the binary (ask 2026-12-09-tcp-bqxi-6)."""
 VPC = "%08x-1111-4111-8111-%012x" % (0x7f1, 0x7f1)
 SUBNET = "%08x-2222-4222-8222-%012x" % (0x7f2, 0x7f2)
 TAGS = {"awb-project": PROJECT, "awb-expiry": "2026-12-31"}
@@ -96,6 +99,8 @@ def project(svc, fake, tmp_path, monkeypatch):  # noqa: F811
     prov = tf / ".terraform" / "providers" / labterraform.PROVIDER / VERSION / "linux_amd64"
     prov.mkdir(parents=True)
     (prov / ("terraform-provider-opentelekomcloud_v%s" % VERSION)).write_bytes(BINARY)
+    for name, data in PACKAGE.items():
+        (prov / name).write_bytes(data)
     (folder / "SCOPE.md").write_text("# %s\n\n- code: %s\n" % (PROJECT, PROJECT), encoding="utf-8")
     (tf / ".terraform.lock.hcl").write_text('provider "%s" {\n  version = "%s"\n}\n' % (labterraform.PROVIDER, VERSION),
                                             encoding="utf-8")
@@ -107,6 +112,8 @@ def project(svc, fake, tmp_path, monkeypatch):  # noqa: F811
     with zipfile.ZipFile(mirror / labterraform.PROVIDER / (
             "terraform-provider-opentelekomcloud_%s_linux_amd64.zip" % VERSION), "w") as z:
         z.writestr("terraform-provider-opentelekomcloud_v%s" % VERSION, BINARY)
+        for name, data in PACKAGE.items():
+            z.writestr(name, data)
     script = tmp_path / "bin" / "terraform"
     script.parent.mkdir()
     script.write_text(FAKE_TERRAFORM, encoding="utf-8")
@@ -178,7 +185,7 @@ def test_tf_a_plan_without_the_tags_is_never_applied(project, capsys):
 
 @pytest.mark.parametrize("change,word", [
     (_resource("opentelekomcloud_vpc_v1", "other-lz"), "does not carry"),
-    (_resource("opentelekomcloud_kms_key_v1", "%s-key" % PROJECT), "cannot delete type"),
+    (_resource("opentelekomcloud_rds_instance_v3", "%s-db" % PROJECT), "cannot delete type"),
     (_resource("opentelekomcloud_vpc_v1", "%s-lz" % PROJECT, "a" * 32, actions=("delete",)), "did not record"),
     (dict(_resource("opentelekomcloud_vpc_v1", "%s-lz" % PROJECT), importing={"id": "x"}), "an import"),
 ])
@@ -259,3 +266,147 @@ def test_tf_the_service_records_and_refuses_outside_a_run(project, svc):  # noqa
     answer = svc._call_socket({"op": "lab_run", "action": "credential", "tenant": LAB, "project": PROJECT,
                                "run": "run-20261209-120000-abcd"}, os.getuid(), caller=PROJECT)
     assert not answer["ok"] and "no open lab run" in answer["error"]
+
+
+# ---------------------------------------------------------------- ask 2026-12-09-tcp-bqxi-6: the whole package
+
+
+def test_tf_the_folder_check_takes_the_whole_package_of_the_mirror(project, fake, capsys):
+    folder, tf = project
+    prov = next((tf / ".terraform" / "providers").rglob("README.md")).parent
+    assert labterraform.check_dir(tf, folder) == []                 # a plain terraform init from the mirror passes
+    (prov / "LICENSE").unlink()
+    assert labterraform.check_dir(tf, folder) == []                 # a file of the zip the folder lacks runs nothing
+    (prov / "README.md").write_bytes(b"# changed\n")
+    assert "README.md is not the one of the mirror" in " ".join(labterraform.check_dir(tf, folder))
+    (prov / "README.md").write_bytes(PACKAGE["README.md"])
+    (prov / "helper.so").write_bytes(b"not of the zip\n")
+    assert "helper.so is not in the mirror's package" in " ".join(labterraform.check_dir(tf, folder))
+    (prov / "helper.so").unlink()
+    (prov / ("terraform-provider-opentelekomcloud_v%s" % VERSION)).unlink()
+    assert "the provider binary of" in " ".join(labterraform.check_dir(tf, folder))
+
+
+# ---------------------------------------------------------------- ask 2026-12-09-tcp-bqxi-5: more types
+
+
+ER = "%08x-3333-4333-8333-%012x" % (0x7f3, 0x7f3)
+RT = "%08x-4444-4444-8444-%012x" % (0x7f4, 0x7f4)
+ATT = "%08x-5555-4555-8555-%012x" % (0x7f5, 0x7f5)
+GROUP = "%032x" % 0x7f6
+ROLE = "%032x" % 0x7f7
+KEY = "%08x-6666-4666-8666-%012x" % (0x7f8, 0x7f8)
+EP = "%08x-7777-4777-8777-%012x" % (0x7f9, 0x7f9)
+NEW_TYPES = [
+    ("opentelekomcloud_er_instance_v3", ER, {}, "DELETE", "er", "/v3/{project_id}/enterprise-router/instances/%s" % ER),
+    ("opentelekomcloud_er_route_table_v3", RT, {"instance_id": ER}, "DELETE", "er",
+     "/v3/{project_id}/enterprise-router/%s/route-tables/%s" % (ER, RT)),
+    ("opentelekomcloud_er_vpc_attachment_v3", ATT, {"instance_id": ER}, "DELETE", "er",
+     "/v3/{project_id}/enterprise-router/%s/vpc-attachments/%s" % (ER, ATT)),
+    ("opentelekomcloud_er_association_v3", "%s/%s" % (RT, ATT),
+     {"instance_id": ER, "route_table_id": RT, "attachment_id": ATT}, "POST", "er",
+     "/v3/{project_id}/enterprise-router/%s/route-tables/%s/disassociate" % (ER, RT)),
+    ("opentelekomcloud_er_propagation_v3", "%s/%s" % (RT, ATT),
+     {"instance_id": ER, "route_table_id": RT, "attachment_id": ATT}, "POST", "er",
+     "/v3/{project_id}/enterprise-router/%s/route-tables/%s/disable-propagations" % (ER, RT)),
+    ("opentelekomcloud_er_static_route_v3", "a" * 32, {"route_table_id": RT}, "DELETE", "er",
+     "/v3/{project_id}/enterprise-router/route-tables/%s/static-routes/%s" % (RT, "a" * 32)),
+    ("opentelekomcloud_identity_group_v3", GROUP, {}, "DELETE", "iam", "/v3/groups/%s" % GROUP),
+    ("opentelekomcloud_identity_role_assignment_v3", "%s/%s/%s" % ("d" * 32, GROUP, ROLE),
+     {"group_id": GROUP, "role_id": ROLE}, "DELETE", "iam",
+     "/v3/domains/{domain_id}/groups/%s/roles/%s" % (GROUP, ROLE)),
+    ("opentelekomcloud_identity_role_assignment_v3", "%s/%s/%s" % (P_DE, GROUP, ROLE),
+     {"group_id": GROUP, "role_id": ROLE, "project_id": P_DE}, "DELETE", "iam",
+     "/v3/projects/%s/groups/%s/roles/%s" % (P_DE, GROUP, ROLE)),
+    ("opentelekomcloud_identity_agency_v3", "b" * 32, {}, "DELETE", "iam", "/v3.0/OS-AGENCY/agencies/%s" % ("b" * 32)),
+    ("opentelekomcloud_kms_key_v1", KEY, {}, "POST", "kms", "/v1.0/{project_id}/kms/schedule-key-deletion"),
+    ("opentelekomcloud_cts_tracker_v3", "system", {"tracker_name": "system"}, "DELETE", "cts",
+     "/v3/{project_id}/trackers"),
+    ("opentelekomcloud_enterprise_project_v1", EP, {}, "POST", "eps", "/v1.0/enterprise-projects/%s/action" % EP),
+    ("opentelekomcloud_enterprise_vpn_gateway_v5", "c" * 32, {}, "DELETE", "vpn",
+     "/v5/{project_id}/vpn-gateways/%s" % ("c" * 32)),
+    ("opentelekomcloud_enterprise_vpn_customer_gateway_v5", "e" * 32, {}, "DELETE", "vpn",
+     "/v5/{project_id}/customer-gateways/%s" % ("e" * 32)),
+    ("opentelekomcloud_enterprise_vpn_connection_v5", "f" * 32, {}, "DELETE", "vpn",
+     "/v5/{project_id}/vpn-connection/%s" % ("f" * 32)),
+]
+
+
+@pytest.mark.parametrize("rtype,rid,attrs,method,service,path", NEW_TYPES)
+def test_tf_the_landing_zone_types_get_their_end_action(rtype, rid, attrs, method, service, path):
+    e = labtf.entry({"type": rtype, "id": rid, "address": "%s.x" % rtype, "attrs": attrs}, "eu-de", "terraform/x")
+    assert e["state"] == "live" and rtype in labtf.TF_DELETES
+    assert (e["delete"]["method"], e["delete"]["service"], e["delete"]["path"]) == (method, service, path)
+    labtf._rows({"resources": [{"type": rtype, "id": rid, "address": "%s.x" % rtype, "attrs": attrs}]})
+
+
+def test_tf_the_end_actions_name_what_they_undo_and_what_the_owner_keeps():
+    def one(rtype, rid, attrs=None):
+        return labtf.entry({"type": rtype, "id": rid, "address": "a.b", "attrs": attrs or {}}, "eu-de", "x")
+
+    assoc = one("opentelekomcloud_er_association_v3", "%s/%s" % (RT, ATT),
+                {"instance_id": ER, "route_table_id": RT, "attachment_id": ATT})
+    assert assoc["delete"]["body"] == {"attachment_id": ATT} and assoc["delete"]["check"] == "absent"
+    assert assoc["delete"]["read"]["path"].endswith("/route-tables/%s/associations" % RT)
+    no_att = one("opentelekomcloud_er_association_v3", "%s/%s" % (RT, ATT), {"instance_id": ER, "route_table_id": RT})
+    assert no_att["state"] == "unrecorded"
+    tracker = one("opentelekomcloud_cts_tracker_v3", "system", {"tracker_name": "system"})
+    assert tracker["delete"]["query"] == {"tracker_name": "system", "tracker_type": "system"}
+    key = one("opentelekomcloud_kms_key_v1", KEY)
+    assert key["delete"]["body"]["key_id"] == KEY and key["delete"]["check"] == "kms"
+    assert key["kept_if"] == "done" and "owner's word of 2026-12-09" in key["kept_word"]
+    ep = one("opentelekomcloud_enterprise_project_v1", EP)
+    assert ep["delete"]["body"] == {"action": "disable"} and ep["delete"]["scope"] == "domain"
+    assert ep["kept_if"] == "done" and "disabled" in ep["kept_word"]
+    worm = one("opentelekomcloud_obs_bucket", "%s-worm" % PROJECT, {"worm": "true"})
+    assert worm["kept_if"] == "failed" and "WORM" in worm["kept_word"]
+    assert "kept_word" not in one("opentelekomcloud_obs_bucket", "%s-logs" % PROJECT)
+    assert labterraform._attrs({"worm_policy": [{"years": 1}], "bucket": "x"}) == {"bucket": "x", "worm": "true"}
+    plan = _plan(_resource("opentelekomcloud_cts_tracker_v3", "system", tags=None))
+    assert labterraform.plan_check(plan, PROJECT, [], sorted(labtf.TF_DELETES)) == []
+
+
+def test_tf_the_end_keeps_the_key_the_project_and_the_worm_bucket_by_the_owners_word(project, fake, capsys,
+                                                                                     monkeypatch):
+    from awb.tcp import labadmin
+
+    folder, tf = project
+    bucket = "%s-worm" % PROJECT
+    rows = [("opentelekomcloud_kms_key_v1.k", "opentelekomcloud_kms_key_v1", KEY, None),
+            ("opentelekomcloud_enterprise_project_v1.ep", "opentelekomcloud_enterprise_project_v1", EP, None),
+            ("opentelekomcloud_obs_bucket.worm", "opentelekomcloud_obs_bucket", bucket,
+             {"bucket": bucket, "worm_policy": [{"days": 1}]}),
+            ("opentelekomcloud_er_instance_v3.er", "opentelekomcloud_er_instance_v3", ER, None)]
+    (tf / "plan.json").write_text(json.dumps(_plan(
+        _resource("opentelekomcloud_kms_key_v1", "%s-key" % PROJECT),
+        _resource("opentelekomcloud_enterprise_project_v1", "%s-ep" % PROJECT, tags=None),
+        _resource("opentelekomcloud_obs_bucket", "%s-worm" % PROJECT, extra={"bucket": bucket}),
+        _resource("opentelekomcloud_er_instance_v3", "%s-er" % PROJECT))), encoding="utf-8")
+    (tf / "state.json").write_text(json.dumps(_state(*rows)), encoding="utf-8")
+    (tf / "fail.json").write_text(json.dumps({"destroy": True}), encoding="utf-8")
+    er_path = "/v3/%s/enterprise-router/instances/%s" % (P_DE, ER)
+    fake.store[er_path] = {"id": ER}
+    real = labadmin._read_gone
+    reads = []
+
+    def read_gone(svc, signer, run_id, d):
+        reads.append(d.get("check"))
+        if d.get("check") in ("kms", "eps"):
+            return True, 200                    # the key pending deletion, the project disabled
+        if d.get("service") == "obs":
+            return False, 200                   # the WORM bucket answers: its locked objects keep it
+        return real(svc, signer, run_id, d)
+
+    monkeypatch.setattr(labadmin, "_read_gone", read_gone)
+    assert labclient.run_main(["start", "--tenant", LAB]) == 0
+    assert labclient.run_main(["terraform", "apply", "terraform/landing-zone"]) == 0
+    capsys.readouterr()
+    assert labclient.run_main(["end"]) == 0
+    out = capsys.readouterr().out
+    assert "failed 0, kept 3" in out and "removed 1" in out
+    assert "kept     terraform kms keys %s: pending deletion, kept by the owner's word of 2026-12-09" % KEY in out
+    assert "kept     terraform eps enterprise-projects %s: disabled, kept by the owner's word" % EP in out
+    assert "kept     terraform obs bucket %s: a WORM bucket, kept by the owner's word" % bucket in out
+    assert er_path in fake.deleted and "kms" in reads and "eps" in reads
+    log = _log(folder)
+    assert "kept terraform kms keys %s: pending deletion, kept by the owner's word of 2026-12-09" % KEY in log

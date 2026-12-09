@@ -156,6 +156,30 @@ type outside this table is refused before the apply; development adds the type h
 | `opentelekomcloud_dns_zone_v2` | terraform dns zones | `DELETE dns /v2/zones/{id}` |
 | `opentelekomcloud_lts_group_v2` | terraform lts groups | `DELETE lts /v2/{project_id}/groups/{id}` |
 | `opentelekomcloud_smn_topic_v2` | terraform smn topics | `DELETE smn /v2/{project_id}/notifications/topics/{id}` |
+| `opentelekomcloud_er_instance_v3` | terraform er instances | `DELETE er /v3/{project_id}/enterprise-router/instances/{id}` |
+| `opentelekomcloud_er_route_table_v3` | terraform er route-tables | `DELETE er /v3/{project_id}/enterprise-router/{instance_id}/route-tables/{id}` |
+| `opentelekomcloud_er_vpc_attachment_v3` | terraform er vpc-attachments | `DELETE er /v3/{project_id}/enterprise-router/{instance_id}/vpc-attachments/{id}` |
+| `opentelekomcloud_er_association_v3` | terraform er associations | `POST er .../{instance_id}/route-tables/{route_table_id}/disassociate` with the attachment; gone when the associations of the table no longer name it |
+| `opentelekomcloud_er_propagation_v3` | terraform er propagations | `POST er .../{instance_id}/route-tables/{route_table_id}/disable-propagations` with the attachment; gone when the propagations no longer name it |
+| `opentelekomcloud_er_static_route_v3` | terraform er static-routes | `DELETE er /v3/{project_id}/enterprise-router/route-tables/{route_table_id}/static-routes/{id}` |
+| `opentelekomcloud_identity_group_v3` | terraform iam groups | `DELETE iam /v3/groups/{id}` (domain level) |
+| `opentelekomcloud_identity_role_assignment_v3` | terraform iam role-assignments | `DELETE iam /v3/domains/{domain_id}/groups/{group_id}/roles/{role_id}`, or `/v3/projects/{project_id}/...` for a project grant |
+| `opentelekomcloud_identity_agency_v3` | terraform iam agencies | `DELETE iam /v3.0/OS-AGENCY/agencies/{id}` |
+| `opentelekomcloud_kms_key_v1` | terraform kms keys | `POST kms /v1.0/{project_id}/kms/schedule-key-deletion`; the key pending deletion is kept by the owner's word |
+| `opentelekomcloud_cts_tracker_v3` | terraform cts trackers | `DELETE cts /v3/{project_id}/trackers?tracker_name=system`: the owner allows the system tracker to be taken over and deleted; its name needs no project code |
+| `opentelekomcloud_enterprise_project_v1` | terraform eps enterprise-projects | `POST eps /v1.0/enterprise-projects/{id}/action` disable (an enterprise project cannot be deleted); the disabled project is kept by the owner's word |
+| `opentelekomcloud_enterprise_vpn_gateway_v5` | terraform vpn vpn-gateways | `DELETE vpn /v5/{project_id}/vpn-gateways/{id}` |
+| `opentelekomcloud_enterprise_vpn_customer_gateway_v5` | terraform vpn customer-gateways | `DELETE vpn /v5/{project_id}/customer-gateways/{id}` |
+| `opentelekomcloud_enterprise_vpn_connection_v5` | terraform vpn vpn-connections | `DELETE vpn /v5/{project_id}/vpn-connection/{id}` |
+
+Kept by the owner's word of 2026-12-09 (`labtf.TF_KEPT`): an enterprise project, a WORM bucket and a KMS key pending
+deletion may stay after the run. The end sends their action, reads them and sets them to kept with the reason, so
+the end and the run evidence list them as kept by the owner's word and never as leftovers: a key whose read shows it
+pending deletion, a project whose read shows it disabled, a WORM bucket (`worm_policy` in the state) whose delete did
+not take. A read that answers 404 counts as removed. A `terraform destroy` leaves these records to the end.
+
+The folder check compares every file `terraform init` unpacked from the mirror (the binary, README.md, LICENSE,
+CHANGELOG.md) with the file of the same name in the mirror's zip; a file that is not in the zip is refused.
 
 A resource that left the state after `awb lab run terraform destroy` is set to removed and read once: a read that
 still answers leaves it unproven, `awb lab run status` lists it and the end deletes it.

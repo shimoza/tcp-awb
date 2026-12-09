@@ -1611,6 +1611,9 @@ def entry_id(c: dict) -> str:
         return str(servers[0]["id"])
     if d.get("check") == "kms":
         return str(d["body"].get("key_id") or c.get("name") or "")
+    if d.get("rid"):
+        # a Terraform create whose end is an action (labtf.entry): the id it names, not the last segment
+        return str(d["rid"])
     return str(d.get("path") or "").rstrip("/").rsplit("/", 1)[-1] or str(c.get("name") or "")
 
 
@@ -2290,11 +2293,16 @@ def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
         status, _headers, raw, _path = _send(svc, signer, run_id, "HEAD" if d["service"] == "obs" else "GET",
                                              d["service"], read["path"] if read else _read_path(d),
                                              (read.get("query") if read else d.get("query")) or {}, None,
-                                             dict(d.get("headers") or {}), None, None, None)
+                                             dict(d.get("headers") or {}), d.get("scope"), None, None)
     except LabAdminError:
         return False, 0
     if status == 404:
         return True, status
+    if status == 200 and d.get("check") == "absent":
+        # a list read (the associations of an ER route table, the trackers of CTS): gone when no value names it
+        return _absent(raw, str(d.get("absent") or "")), status
+    if status == 200 and d.get("check") == "eps":
+        return _eps_disabled(raw), status
     if status == 200 and d.get("check") == "alarms":
         try:
             return jsonlimit.loads(raw or b"{}").get("alarms") == [], status
@@ -2303,6 +2311,36 @@ def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
     if status == 200 and d.get("check") == "routes":
         return _routes_gone(raw, d), status
     return status == 200 and d.get("service") == "ecs" and _server_deleted(raw), status
+
+
+def _absent(raw: bytes, token: str) -> bool:
+    """True when no string value of the JSON answer equals `token` (an empty token is never absent)."""
+    try:
+        data = jsonlimit.loads(raw or b"{}")
+    except (ValueError, RecursionError):
+        return False
+    todo = [data]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, dict):
+            todo.extend(x.values())
+        elif isinstance(x, list):
+            todo.extend(x)
+        elif isinstance(x, str) and x == token:
+            return False
+    return bool(token)
+
+
+EPS_DISABLED = "2"
+"""status of a disabled enterprise project (GET /v1.0/enterprise-projects/{id})."""
+
+
+def _eps_disabled(raw: bytes) -> bool:
+    try:
+        ep = jsonlimit.loads(raw or b"{}").get("enterprise_project")
+    except (ValueError, AttributeError):
+        return False
+    return isinstance(ep, dict) and str(ep.get("status")) == EPS_DISABLED
 
 
 def _routes_gone(raw: bytes, d: dict) -> bool:
@@ -2695,7 +2733,7 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
             try:
                 status, _h, raw, _e = _send(svc, signer, run["id"], d["method"], d["service"], d["path"],
                                             d.get("query") or {}, d.get("body"), dict(d.get("headers") or {}),
-                                            None, None, None)
+                                            d.get("scope"), None, None)
             except LabAdminError as err:
                 if str(err).startswith("HTTP 401") and str(err).endswith(STALE_LOGIN_LINE.partition("; ")[2]):
                     c["state"], c["error"] = "failed", str(err)
@@ -2703,6 +2741,23 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
                         save(p, run)
                     raise
                 status, raw = 0, str(err).encode()
+            if c.get("kept_word"):
+                # the owner's word of 2026-12-09 (labtf.TF_KEPT): a key pending deletion, a disabled enterprise
+                # project or a WORM bucket stays, named kept with its reason; a read that answers 404 is removed
+                gone, rstatus = _read_gone(svc, signer, run["id"], d)
+                if rstatus == 404:
+                    c["state"] = "removed"
+                    c.pop("error", None)
+                elif gone == (c.get("kept_if") == "done"):
+                    mark_kept(c, c["kept_word"])
+                    c.pop("error", None)
+                else:
+                    c["state"], c["error"] = "failed", ("HTTP %d" % status if not 200 <= status < 300
+                                                        else _still_there(c))
+                    failed += 1
+                calls.append({"method": d["method"], "service": d["service"], "path": d["path"], "status": status,
+                              "label": c["label"]})
+                continue
             ok = 200 <= status < 300 or status == 404
             if ok and c.get("keyed"):
                 # ask 2026-11-30-tcp-xjg4-2: the keyed server this end deleted no longer counts as not identified

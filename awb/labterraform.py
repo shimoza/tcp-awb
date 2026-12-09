@@ -143,21 +143,27 @@ def _lock_providers(folder: Path) -> list[str]:
     return re.findall(r'(?m)^\s*provider\s+"([^"]+)"\s*\{', text)
 
 
-def _mirror_binary(version: str) -> str | None:
-    """The SHA-256 of the provider binary in the mirror's zip of `version`, None when the mirror has none."""
+def _mirror_package(version: str) -> dict[str, str] | None:
+    """{file name: SHA-256} of every file in the mirror's zip of `version` (the provider binary, README.md, LICENSE,
+    CHANGELOG.md), None when the mirror has no such zip or it holds no provider binary. `terraform init` from the
+    mirror unpacks the whole zip and the h1 hash of the lock file covers all of it (ask 2026-12-09-tcp-bqxi-6)."""
     name = "terraform-provider-opentelekomcloud_%s_linux_amd64.zip" % version
+    out: dict[str, str] = {}
     try:
         with zipfile.ZipFile(MIRROR / PROVIDER / name) as z:
-            members = [m for m in z.namelist() if m.startswith("terraform-provider-opentelekomcloud")]
-            if len(members) != 1:
-                return None
-            h = hashlib.sha256()
-            with z.open(members[0]) as fh:
-                for chunk in iter(lambda: fh.read(1 << 20), b""):
-                    h.update(chunk)
-            return h.hexdigest()
+            for member in z.infolist():
+                if member.is_dir():
+                    continue
+                h = hashlib.sha256()
+                with z.open(member) as fh:
+                    for chunk in iter(lambda: fh.read(1 << 20), b""):
+                        h.update(chunk)
+                out[member.filename] = h.hexdigest()
     except (OSError, zipfile.BadZipFile, KeyError):
         return None
+    if sum(1 for n in out if n.startswith("terraform-provider-opentelekomcloud")) != 1:
+        return None
+    return out
 
 
 def _sha256(path: Path) -> str:
@@ -170,11 +176,14 @@ def _sha256(path: Path) -> str:
 
 def _installed(folder: Path) -> list[str]:
     """Refusals of the providers installed under DIR/.terraform/providers: only the OpenTelekomCloud provider, each
-    binary a regular file equal to the one of the mirror."""
+    file a regular file equal to the file of the same name in the mirror's zip (the binary, README.md, LICENSE,
+    CHANGELOG.md), and the binary there."""
     out = []
     base = folder / ".terraform" / "providers"
     if not base.is_dir():
         return ["DIR has no installed provider: run terraform init there first"]
+    packages: dict[str, dict[str, str] | None] = {}
+    seen: dict[str, set] = {}
     for dirpath, dirs, files in os.walk(base, followlinks=False):
         here = Path(dirpath)
         for d in dirs:
@@ -191,9 +200,20 @@ def _installed(folder: Path) -> list[str]:
             if path.is_symlink() or not path.is_file():
                 out.append("the provider binary %s is no regular file" % rel)
                 continue
-            want = _mirror_binary(version)
-            if want is None or _sha256(path) != want:
-                out.append("the provider binary %s is not the one of the mirror %s" % (rel, MIRROR))
+            if version not in packages:
+                packages[version] = _mirror_package(version)
+            package = packages[version]
+            want = package.get(parts[5]) if package else None
+            if want is None:
+                out.append("the provider file %s is not in the mirror's package %s" % (rel, MIRROR))
+            elif _sha256(path) != want:
+                out.append("the provider file %s is not the one of the mirror %s" % (rel, MIRROR))
+            else:
+                seen.setdefault("/".join(parts[:5]), set()).add(parts[5])
+    for where, names in sorted(seen.items()):
+        # every file must be one of the zip; a README the folder lacks changes nothing that runs
+        if not any(n.startswith("terraform-provider-opentelekomcloud") for n in names):
+            out.append("the provider binary of %s is missing: run terraform init there again" % where)
     return out
 
 
@@ -250,12 +270,18 @@ def _walk_config(module: dict, out: list[str], prefix: str = "") -> None:
             _walk_config(call["module"], out, "%smodule.%s." % (prefix, name))
 
 
+NAME_FREE = ("opentelekomcloud_cts_tracker_v3",)
+"""Types whose name the platform fixes (the CTS tracker is always "system"): the plan takes no project code in it."""
+
+
 def _named(after: dict, rtype: str, project: str) -> str | None:
     """The refusal of a create's name: a bucket starts with the project code and a dash, any other name holds it."""
     if rtype in ("opentelekomcloud_obs_bucket",):
         name = after.get("bucket")
         return None if isinstance(name, str) and name.startswith(project + "-") else \
             "a bucket name starts with %s-" % project
+    if rtype in NAME_FREE:
+        return None
     name = after.get("name")
     if isinstance(name, str) and project not in name:
         return "its name does not carry %s" % project
@@ -310,6 +336,18 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
     return list(dict.fromkeys(out))
 
 
+STATE_ATTRS = ("vpc_id", "bucket", "instance_id", "route_table_id", "attachment_id", "group_id", "role_id",
+               "domain_id", "project_id", "tracker_name")
+"""The attributes of a state row a delete of the key service needs (labtf.TF_DELETES)."""
+
+
+def _attrs(values: dict) -> dict:
+    out = {k: values[k] for k in STATE_ATTRS if isinstance(values.get(k), str) and values[k]}
+    if values.get("worm_policy") or values.get("object_lock_enabled") is True:
+        out["worm"] = "true"      # a WORM bucket: the owner's word of 2026-12-09 lets it stay (labtf.TF_KEPT)
+    return out
+
+
 def state_rows(state: dict) -> list[dict]:
     """The managed resources of `terraform show -json` (the state): type, address, id and the attributes a delete
     needs."""
@@ -324,7 +362,7 @@ def state_rows(state: dict) -> list[dict]:
             if not isinstance(rid, str) or not rid:
                 continue
             out.append({"type": str(r.get("type")), "address": str(r.get("address")), "id": rid,
-                        "attrs": {k: values[k] for k in ("vpc_id", "bucket") if isinstance(values.get(k), str)}})
+                        "attrs": _attrs(values)})
         for child in module.get("child_modules") or []:
             if isinstance(child, dict):
                 walk(child)

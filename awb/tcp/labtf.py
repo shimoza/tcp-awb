@@ -33,6 +33,9 @@ CRED_MIN = 900
 TF_DIR_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}(?:/[A-Za-z0-9_.-]{1,64}){0,7}$")
 TF_ADDRESS_RE = re.compile(r"^[A-Za-z0-9_.\[\]\"-]{1,300}$")
 TF_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
+TF_ROW_ID_RE = re.compile(r"^[A-Za-z0-9_.:/-]{1,256}$")
+"""The id of a state row: a composite id of the provider (an IAM role assignment) holds a slash. Only a value of
+TF_ID_RE is put into a path."""
 MAX_RESOURCES = 500
 
 TF_DELETES: dict[str, tuple[str, str, str, str]] = {
@@ -62,10 +65,60 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
     "opentelekomcloud_dns_zone_v2": ("dns zones", "dns", "DELETE", "/v2/zones/{id}"),
     "opentelekomcloud_lts_group_v2": ("lts groups", "lts", "DELETE", "/v2/{project_id}/groups/{id}"),
     "opentelekomcloud_smn_topic_v2": ("smn topics", "smn", "DELETE", "/v2/{project_id}/notifications/topics/{id}"),
+    # Enterprise Router (ask 2026-12-09-tcp-bqxi-5): an association and a propagation are undone by a POST on their
+    # route table and proven gone when its list no longer names the attachment
+    "opentelekomcloud_er_instance_v3": ("er instances", "er", "DELETE",
+                                        "/v3/{project_id}/enterprise-router/instances/{id}"),
+    "opentelekomcloud_er_route_table_v3": ("er route-tables", "er", "DELETE",
+                                           "/v3/{project_id}/enterprise-router/{instance_id}/route-tables/{id}"),
+    "opentelekomcloud_er_vpc_attachment_v3": ("er vpc-attachments", "er", "DELETE",
+                                              "/v3/{project_id}/enterprise-router/{instance_id}/vpc-attachments/{id}"),
+    "opentelekomcloud_er_association_v3": ("er associations", "er", "POST",
+                                           "/v3/{project_id}/enterprise-router/{instance_id}/route-tables/"
+                                           "{route_table_id}/disassociate"),
+    "opentelekomcloud_er_propagation_v3": ("er propagations", "er", "POST",
+                                           "/v3/{project_id}/enterprise-router/{instance_id}/route-tables/"
+                                           "{route_table_id}/disable-propagations"),
+    "opentelekomcloud_er_static_route_v3": ("er static-routes", "er", "DELETE",
+                                            "/v3/{project_id}/enterprise-router/route-tables/{route_table_id}/"
+                                            "static-routes/{id}"),
+    # IAM at domain level: the key service signs iam with a domain token and fills {domain_id}
+    "opentelekomcloud_identity_group_v3": ("iam groups", "iam", "DELETE", "/v3/groups/{id}"),
+    "opentelekomcloud_identity_role_assignment_v3": ("iam role-assignments", "iam", "DELETE",
+                                                     "/v3/domains/{domain_id}/groups/{group_id}/roles/{role_id}"),
+    "opentelekomcloud_identity_agency_v3": ("iam agencies", "iam", "DELETE", "/v3.0/OS-AGENCY/agencies/{id}"),
+    # the end schedules the deletion of a key; pending, it is kept by the owner's word (TF_KEPT)
+    "opentelekomcloud_kms_key_v1": ("kms keys", "kms", "POST", "/v1.0/{project_id}/kms/schedule-key-deletion"),
+    # the system tracker of the tenant: the owner allows it to be taken over and deleted
+    "opentelekomcloud_cts_tracker_v3": ("cts trackers", "cts", "DELETE", "/v3/{project_id}/trackers"),
+    # an enterprise project cannot be deleted: the end disables it and keeps it (TF_KEPT)
+    "opentelekomcloud_enterprise_project_v1": ("eps enterprise-projects", "eps", "POST",
+                                               "/v1.0/enterprise-projects/{id}/action"),
+    "opentelekomcloud_enterprise_vpn_gateway_v5": ("vpn vpn-gateways", "vpn", "DELETE",
+                                                   "/v5/{project_id}/vpn-gateways/{id}"),
+    "opentelekomcloud_enterprise_vpn_customer_gateway_v5": ("vpn customer-gateways", "vpn", "DELETE",
+                                                            "/v5/{project_id}/customer-gateways/{id}"),
+    "opentelekomcloud_enterprise_vpn_connection_v5": ("vpn vpn-connections", "vpn", "DELETE",
+                                                      "/v5/{project_id}/vpn-connection/{id}"),
 }
 """The resource types of the OpenTelekomCloud provider a Terraform run of a lab run may make, with the REST delete
 the end of the run sends for what Terraform left (docs/lab-creates.md, section Terraform). The client refuses a plan
 that makes any other type: development adds it here with its delete first."""
+
+
+OWNER_WORD_KEPT = "the owner's word of 2026-12-09"
+TF_KEPT: dict[str, tuple[str, str]] = {
+    # type: (when the end keeps it, the reason the evidence names); "done": the end action took (the read shows the
+    # key pending deletion, the project disabled); "failed": the delete did not take (a WORM bucket with locked
+    # objects). A read that answers 404 still counts as removed.
+    "opentelekomcloud_kms_key_v1": ("done", "pending deletion, kept by %s" % OWNER_WORD_KEPT),
+    "opentelekomcloud_enterprise_project_v1": ("done", "disabled, kept by %s (an enterprise project cannot be "
+                                                       "deleted)" % OWNER_WORD_KEPT),
+    "worm bucket": ("failed", "a WORM bucket, kept by %s" % OWNER_WORD_KEPT),
+}
+"""What the end may leave behind by the owner's word of 2026-12-09 (ask 2026-12-09-tcp-bqxi-5): enterprise projects,
+the WORM bucket and a KMS key pending deletion. The end sets them to kept with this reason, so the evidence names
+them as kept by the owner's word and not as leftovers."""
 
 
 def _refused(msg: str):
@@ -118,7 +171,7 @@ def _fill(template: str, row: dict) -> str | None:
     attrs = row.get("attrs") if isinstance(row.get("attrs"), dict) else {}
     out = template
     for key in re.findall(r"\{([a-z_]+)\}", template):
-        if key == "project_id":
+        if key == "project_id" or (key == "domain_id" and not row.get("attrs", {}).get("domain_id")):
             continue
         value = row.get("id") if key == "id" else attrs.get(key)
         if not isinstance(value, str) or not TF_ID_RE.match(value):
@@ -140,9 +193,38 @@ def entry(row: dict, region: str, folder: str) -> dict:
                                                       "path": "/" + rtype, "region": region})
     label, service, method, _t = known
     delete = {"method": method, "service": service, "path": path, "region": region}
+    attrs = row.get("attrs") if isinstance(row.get("attrs"), dict) else {}
     if rtype == "opentelekomcloud_ecs_instance_v1":
         delete["body"] = {"servers": [{"id": rid}], "delete_publicip": True, "delete_volume": True}
-    return dict(base, label="terraform %s" % label, state="live", delete=delete)
+    elif rtype in ("opentelekomcloud_er_association_v3", "opentelekomcloud_er_propagation_v3"):
+        att = attrs.get("attachment_id")
+        if not isinstance(att, str) or not TF_ID_RE.match(att):
+            return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
+                                                          "path": "/" + rtype, "region": region})
+        listing = "associations" if rtype.endswith("association_v3") else "propagations"
+        delete.update(body={"attachment_id": att}, check="absent", absent=att, rid=att,
+                      read={"path": path.rsplit("/", 1)[0] + "/" + listing})
+    elif rtype == "opentelekomcloud_identity_role_assignment_v3" and attrs.get("project_id"):
+        delete["path"] = _fill("/v3/projects/{scope}/groups/{group_id}/roles/{role_id}",
+                               dict(row, attrs=dict(attrs, scope=attrs["project_id"])))
+        if delete["path"] is None:
+            return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
+                                                          "path": "/" + rtype, "region": region})
+    elif rtype == "opentelekomcloud_kms_key_v1":
+        delete = dict(labadmin.kms_delete("{project_id}", rid), region=region)
+    elif rtype == "opentelekomcloud_cts_tracker_v3":
+        name = attrs.get("tracker_name") or rid
+        delete.update(query={"tracker_name": name, "tracker_type": "system"}, check="absent", absent=name,
+                      rid=name, read={"path": path, "query": {"tracker_name": name}})
+    elif rtype == "opentelekomcloud_enterprise_project_v1":
+        delete.update(body={"action": "disable"}, scope="domain", check="eps", rid=rid,
+                      read={"path": path.rsplit("/", 1)[0]})
+    out = dict(base, label="terraform %s" % label, state="live", delete=delete)
+    kept = TF_KEPT.get("worm bucket" if rtype == "opentelekomcloud_obs_bucket" and attrs.get("worm") == "true"
+                       else rtype)
+    if kept:
+        out.update(kept_if=kept[0], kept_word=kept[1])
+    return out
 
 
 def _rows(req: dict) -> list[dict]:
@@ -153,7 +235,7 @@ def _rows(req: dict) -> list[dict]:
     for r in rows:
         if not isinstance(r, dict) or not isinstance(r.get("type"), str) or not re.match(r"^[a-z0-9_]{1,80}$",
                                                                                          r["type"]) \
-                or not isinstance(r.get("id"), str) or not TF_ID_RE.match(r["id"]) \
+                or not isinstance(r.get("id"), str) or not TF_ROW_ID_RE.match(r["id"]) \
                 or not isinstance(r.get("address"), str) or not TF_ADDRESS_RE.match(r["address"]):
             raise _refused("refused: a resource row has type, address and id of the state in their plain form")
         attrs = r.get("attrs") if isinstance(r.get("attrs"), dict) else {}
@@ -191,7 +273,9 @@ def report(svc, req: dict, uid: int, caller) -> dict:
             added.append(e)
         for c in run.get("created", []):
             if c.get("tf_dir") == folder and c.get("tf_id") and c["tf_id"] not in now_ids \
-                    and c.get("state") in ("live", "failed", "unrecorded"):
+                    and c.get("state") in ("live", "failed", "unrecorded") and not c.get("kept_word"):
+                # a key or an enterprise project the owner's word keeps stays live: the end takes its action, reads
+                # it and names it kept
                 was = c["state"]
                 c["state"] = "removed"
                 c["removed_in"] = "terraform destroy"
