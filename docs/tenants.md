@@ -215,7 +215,8 @@ of files and output and keeps its life short; it does not hide the environment o
 user.
 
 Before a credential is asked for, the folder must pass: the lock file names the OpenTelekomCloud provider only, the
-installed provider binary is the one of the mirror (SHA-256), a provider block sets only `region`, `alias`,
+installed provider package is the one of the mirror (each file, the binary, README.md, LICENSE and CHANGELOG.md,
+equal by SHA-256 to the file of the same name in the mirror's zip), a provider block sets only `region`, `alias`,
 `project_name`, `tenant_name` or `max_retries` (no `auth_url`, key, token or endpoint) and there is no `.tf.json`.
 Before an apply the plan must pass: only resources and data sources of the OpenTelekomCloud provider, no provisioner
 and no import, every create of a type the end can delete (the Terraform table of [lab-creates.md](lab-creates.md))
@@ -224,7 +225,9 @@ code (a bucket starts with `<code>-`), and an update or delete only of a resourc
 plan that fails is never applied; the findings are printed and logged. After an apply (also a failed one) the client
 reads the state and the run records each managed resource with its REST delete; `notes/lab-runs/<run>.terraform` keeps
 the folder. `awb lab run end` asks the key service whether the end is held, runs the destroy of each such folder, and
-then the end of the key service deletes what Terraform left and proves every create gone with a read (404).
+then the end of the key service deletes what Terraform left and proves every create gone with a read (404). By the
+owner's word of 2026-12-09 a KMS key pending deletion, a disabled enterprise project and a WORM bucket stay: the end
+names them kept with that reason, never as leftovers.
 
 A Windows server made with `key_name` in a run has an Administrator password only the key pair opens. `awb lab winpass
 SERVER --key FILE` hands the private key to the key service, which reads the encrypted password from ECS, opens it with

@@ -40398,6 +40398,34 @@
    "status": "passing"
   },
   {
+   "id": "TF1209-09",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the folder check takes the whole package of the mirror",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_folder_check_takes_the_whole_package_of_the_mirror",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-10",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the landing zone types get their end action",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_landing_zone_types_get_their_end_action",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-11",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the end actions name what they undo and what the owner keeps",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_end_actions_name_what_they_undo_and_what_the_owner_keeps",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-12",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the end keeps the key the project and the worm bucket by the owners word",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_end_keeps_the_key_the_project_and_the_worm_bucket_by_the_owners_word",
+   "status": "passing"
+  },
+  {
    "id": "LO1209-01",
    "phase": "lab-listed-old",
    "name": "listed old: without listing the old bucket stays refused",
@@ -40440,6 +40468,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5777,
+ "total_tests": 5781,
  "checked": "2026-11-22"
 }
