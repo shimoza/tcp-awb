@@ -38,7 +38,7 @@ Two sockets, one JSON object per line and one answer per connection:
 
     admin  <vault>/keys-admin.sock, mode 600, the owner only     ping, status, load, lock, reload, notify,
                                                                 bucket_list, bucket_get, bucket_put,
-                                                                bucket_archive, lab_list
+                                                                bucket_archive, lab_list, lab_input_put
     call   /run/awb-keys/cloud.sock, mode 660, group awb         ping, tenants, call, projects, doc_get,
                                                                 lab_run, lab_call, lab_obs
 
@@ -252,7 +252,8 @@ LEAVE_WAIT = 200.0
 cloud call (CALL_TIMEOUT, 180) and than the deletes of a lab run end (awb/tcp/labadmin.py END_BUDGET, 150). Until
 2026-12-06 it was 70 ("a cloud call takes at most 60"), so a deploy during `awb lab run end` cleared the keys under its
 deletes (docs/limits.md L-KEYS-2). The successor serves from the hand-over on; only the old process waits."""
-ADMIN_OPS = ("bucket_archive", "bucket_drop_in", "bucket_get", "bucket_list", "bucket_put", "lab_list", "load", "lock",
+ADMIN_OPS = ("bucket_archive", "bucket_drop_in", "bucket_get", "bucket_list", "bucket_put", "lab_input_put", "lab_list",
+             "load", "lock",
              "notify", "notify_check", "ping", "reload", "status", "tenant_readonly", "load_alias", "test_login")
 EXCHANGE_METHODS = ("GET", "HEAD", "PUT", "DELETE", "LIST", "COPY", "MONTHS", "OBS", "OWNER_HAS", "TAKE_OWNER", "INBOX_FIND",
                     "WEB_READ", "TAKE_LAB", "OWNER_FOLDER", "WEB_PUT_IN", "BUCKET_GET", "BUCKET_LIST", "BUCKET_PUT",
@@ -1259,6 +1260,8 @@ class Service:
         op = req.get("op")
         if op in ("bucket_list", "bucket_get", "bucket_put", "bucket_drop_in", "bucket_archive", "lab_list"):
             return self._bucket(op, req, uid, upload)
+        if op == "lab_input_put":
+            return self._input_copy(req, uid)
         if op == "ping":
             return {"ok": True, "ops": list(ADMIN_OPS), "release": handover.release_path()}
         if op == "status":
@@ -1389,6 +1392,22 @@ class Service:
                   self.settings.get("region") or "eu-de", "ok" if answer.get("ok") else str(answer.get("kind") or "refused"),
                   "-")
         return (answer, stream) if stream is not None else answer
+
+    def _input_copy(self, req: dict, uid: int) -> dict:
+        """`lab_input_put`: the sanitised copy of one file of an intake of the owner's processes into input/ of the
+        project's folder of the lab bucket (keys_exchange.put_input_copy reads it from the outbox itself)."""
+        from awb.tcp import keys_exchange
+
+        if not self.tenants:
+            return {"ok": False, "kind": "locked", "error": "the key service is locked: the owner runs awb keys unlock"}
+        try:
+            answer = keys_exchange.serve_input_copy(self._xchg(), req)
+        except Exception as err:
+            answer = {"ok": False, "error": "the input copy failed (%s)" % type(err).__name__}
+        self._log(uid, self.settings.get("bucket_tenant") or "-", "lab", "PUT", "lab_input_put",
+                  self.settings.get("region") or "eu-de", "ok" if answer.get("ok") else str(answer.get("kind") or "refused"),
+                  "-")
+        return answer
 
     def _reload(self) -> dict:
         """Hand the service to a new process of the installed code (design 8.4): the same order as the vault

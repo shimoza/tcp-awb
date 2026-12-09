@@ -169,7 +169,7 @@ def new_index(text: str, code: str, done: dict[str, Move], now: _dt.datetime) ->
     for m in done.values():
         if m.why != "src" and m.old not in have:
             moved.append({"date": t.date().isoformat(), "time": t.strftime("%H:%M"), "key": m.old, "target": m.new})
-    return kx.index_text(code, rows, moved)
+    return kx.index_text(code, rows, moved, kx.input_rows(text, code))
 
 
 def run(c: obs.Client, plan: Plan, out_dir: Path, now: _dt.datetime, say=print) -> dict[str, int]:

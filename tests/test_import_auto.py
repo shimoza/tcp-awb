@@ -38,15 +38,22 @@ def own():
 
 
 @pytest.fixture
-def svc(home, own, tmp_path, monkeypatch):
+def lab():
+    """The lab bucket: every intake puts its sanitised copies into input/ there (2026-12-09)."""
+    with FakeOBS("awb-lab", AK, SK) as o:
+        yield o
+
+
+@pytest.fixture
+def svc(home, own, lab, tmp_path, monkeypatch):
     with short_dir() as d:
         s = keys.Service(d / "admin.sock", d / "call.sock", log_dir=tmp_path / "log",
-                         obs_endpoints={own.bucket: own.endpoint})
+                         obs_endpoints={own.bucket: own.endpoint, lab.bucket: lab.endpoint})
         s.start()
         monkeypatch.setenv(keys.ADMIN_SOCKET_ENV, str(s.admin_path))
         monkeypatch.setenv(keys.CALL_SOCKET_ENV, str(s.call_path))
         keys.unlock(s.admin_path, sorted(STORE), reader=STORE.get,
-                    settings={"bucket_tenant": "test-1", "lab_bucket": "awb-lab", "owner_bucket": own.bucket,
+                    settings={"bucket_tenant": "test-1", "lab_bucket": lab.bucket, "owner_bucket": own.bucket,
                               "max_mb": "1"})
         try:
             yield s

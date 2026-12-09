@@ -32,6 +32,13 @@ Russian reading copy and the text evidence. What the owner sends or opens lies a
 SRC_SUFFIXES = frozenset((".md", ".markdown", ".json", ".txt", ".log", ".csv", ".tsv", ".yaml", ".yml", ".ps1",
                           ".sh", ".tf", ".pem", ""))
 """The suffixes that go to src/ whatever the language: Markdown, text evidence and scripts, a file without one."""
+INPUT = "input/"
+"""The sanitised copies of the intake in a project folder of the lab bucket (the owner's yes of 2026-12-09): each
+copy the intake wrote for the project, under `<YYYY-MM-DD>-<words>.md` (`input_name`), put by the key service alone
+after every intake (awb/tcp/keys_exchange.py `put_input_copy`). Never an original and never a held file. No result:
+`is_result` leaves it out, `awb fetch` never takes it, a session reads it and never deletes it."""
+INPUT_WORDS_MAX = 40
+"""The most characters of the words of an input copy's name."""
 FRONT, SOURCE = "front", "src"
 ISSUE_DAYS = 3
 """An older issue of a name moves to _archive/ once a newer issue of the name is this many days old (the owner's
@@ -201,10 +208,12 @@ def place_of(name: str, lang: str | None = None) -> str:
 
 def is_result(folder: str, key: str) -> bool:
     """A result of a project folder: a file at its top or in its src/, or one of out/ of the old layout. Never in/,
-    _archive/, a .keep, the lab INDEX.md or a folder mark."""
+    input/ (the sanitised copies of the intake), _archive/, a .keep, the lab INDEX.md or a folder mark."""
     if not key.startswith(folder) or key.endswith("/"):
         return False
     rest = key[len(folder):]
+    if rest.startswith((IN, INPUT)):
+        return False
     if rest.startswith(OUT):
         rest = rest[len(OUT):]
     elif rest.startswith(SRC):
@@ -218,3 +227,73 @@ def inbox_rel(key: str) -> str | None:
         if key.startswith(prefix):
             return key[len(prefix):]
     return None
+
+
+# --------------------------------------------------------------------------- input/ (sanitised copies of the intake)
+
+KIND_WORDS = {"docx": "document", "odt": "document", "pdf": "document", "html": "page", "xlsx": "sheet",
+              "ods": "sheet", "csv": "table", "pptx": "slides", "odp": "slides", "eml": "mail", "mbox": "mails",
+              "msg": "mail", "text": "notes", "json": "data", "svg": "drawing", "zip": "archive", "tar": "archive",
+              "image": "picture"}
+"""The words of an input copy whose content gives no title: by the kind the intake read (awb/extract KINDS)."""
+_GENERIC_RE = re.compile(r"^(?:slide|sheet|page|table|part|section|tab|f)(?: ?\d+)?$")
+_TOKEN_RE = re.compile(r"\[[^\]\n]{0,40}\]|<[^>\n]{0,80}>|\bF-[A-Z0-9]{4}(?:\.\d+)*\b")
+_REPLY_WORDS = frozenset(("re", "aw", "fw", "fwd", "wg", "sv"))
+_LOOSE_WORDS = frozenset(("a", "an", "the", "and", "or", "of", "for", "with", "to", "on", "in", "at", "by", "from",
+                          "und", "oder", "mit", "fuer", "von", "der", "die", "das", "zu", "im", "am"))
+_HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
+_SUBJECT_RE = re.compile(r"^subject:\s*(.+)$", re.IGNORECASE)
+_META_RE = re.compile(r"^- (file id|kind|path|state|notes): ?(.*)$")
+_HEADER_LINE_RE = re.compile(r"^[A-Za-z][A-Za-z -]{0,20}:\s")
+
+
+def _title_words(line: str) -> str:
+    """The plain words of one title line: wipe tokens ([person 1]), angle brackets and file ids left out; empty for a
+    generic heading (Slide 2, Sheet1) or a line of no letter."""
+    words = plain_words(_TOKEN_RE.sub(" ", line), INPUT_WORDS_MAX).split("-")
+    while words and words[0] in _REPLY_WORDS:
+        words = words[1:]
+    while words and words[-1] in _LOOSE_WORDS:
+        words = words[:-1]
+    words = "-".join(words)
+    if not words or not re.search(r"[a-z]", words) or _GENERIC_RE.fullmatch(words.replace("-", " ")):
+        return ""
+    return words
+
+
+def input_words(text: str, kind: str | None = None) -> str:
+    """The words of the name of an input copy, from its content and never from the owner's file name: the subject of
+    a mail, else the first heading of the copy's body, else its first short line that reads as a title (at most 60
+    characters, no sentence, no header or list line), else the words of its kind (`KIND_WORDS`, `copy` when unknown).
+    Plain words (`plain_words`), at most INPUT_WORDS_MAX characters. `text` is the copy as the intake wrote it: its
+    `# F-XXXX` line and its list of file id, kind, path, state and notes come first and are no title."""
+    lines = (text or "").splitlines()
+    body, i = [], 0
+    while i < len(lines) and (not lines[i].strip() or lines[i].startswith("# F-") or _META_RE.match(lines[i])):
+        m = _META_RE.match(lines[i])
+        if m and m.group(1) == "kind" and not kind:
+            kind = m.group(2).strip()
+        i += 1
+    body = [x.strip() for x in lines[i:]]
+    for line in body[:40]:
+        m = _SUBJECT_RE.match(line)
+        if m and _title_words(m.group(1)):
+            return _title_words(m.group(1))
+    for line in body:
+        m = _HEADING_RE.match(line)
+        if m and _title_words(m.group(1)):
+            return _title_words(m.group(1))
+    for line in body[:20]:
+        if not line:
+            continue
+        if len(line) <= 60 and not line.endswith((".", ":", ",", ";", "?", "!")) and not _HEADER_LINE_RE.match(line) \
+                and not line.startswith(("|", "-", "*", ">", "+", "`", "{", "[", "<")) and _title_words(line):
+            return _title_words(line)
+        break
+    return KIND_WORDS.get((kind or "").strip().lower(), "copy")
+
+
+def input_name(date: str, text: str, kind: str | None = None) -> str:
+    """`2026-12-09-call-notes.md`: the German date of the import (`YYYY-MM-DD`) and the words of the copy
+    (`input_words`). A name taken in input/ gets the German minute at the end, as a put does (the key service)."""
+    return "%s-%s.md" % (date, input_words(text, kind))
