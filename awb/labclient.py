@@ -222,6 +222,7 @@ def _display_error(value) -> str:
             r"HTTP [1-5][0-9]{2}(?: [A-Z][A-Za-z]{1,11}\.[0-9]{1,8}| [A-Z][a-z]+(?:[A-Z][a-z]+){1,5})?|not recorded|"
             r"not recorded: an item made during the run carries no project tag or name|"
             r"not recorded: more items of the run than not recorded creates|"
+            r"not recorded: the cluster of the object is not known|"
             r"still there after delete: [A-Za-z0-9_.:-]{1,128}|"
             r"the platform keeps an IAM project after delete: [A-Za-z0-9_.:-]{1,128} is left behind", value):
         return value

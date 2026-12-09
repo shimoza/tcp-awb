@@ -71,6 +71,15 @@ on 2026-12-02.
   list or a page of a longer list (`count`, `total` above the rows): the row stays. Not on a customer tenant, not for
   a create sent with `keep=` and not for the row of node EIPs. A row of an earlier run is settled by its next `awb
   lab run end`.
+- The Workbench's own resources are never an item of a run: the SMN topic `notify_topic` of keys.conf (`awb-alerts`,
+  the owner's mail) is skipped in the class list and never deleted, and the note of a row it settles names it "not
+  the run's (Workbench topic)" (tcp-bj3o).
+- A Kubernetes object whose answer names no usable name is "not recorded" and keeps the cluster it was sent to
+  (`X-Cluster-ID`). The object lives inside its cluster, so after its deletes the end reads the clusters of the
+  project once (`GET /api/v3/projects/{project_id}/clusters`): a row whose cluster the full list does not hold, or
+  whose cluster answers 404, is closed as "gone (its CCE cluster is gone)" with that read. A row recorded before
+  2026-12-02 kept no cluster: it is closed only when every cluster of the list was made after the object, else it
+  stays as "the cluster of the object is not known" (tcp-xjg4). Nothing inside a cluster is read or deleted for it.
 - A POST that acts on a resource that is there (a segment `action`, `actions` or `operation`, as in `POST rds
   /v3/{project_id}/instances/{id}/action/startup`, or `startup`, `restart`, `resize` and the like right below a
   resource id) is no create. The run records it as an action, one row per path, and the end lists it as "an action of

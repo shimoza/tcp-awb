@@ -40683,8 +40683,50 @@
    "name": "lab settle: the next end of an ended run settles its old rows",
    "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_the_next_end_of_an_ended_run_settles_its_old_rows",
    "status": "passing"
+  },
+  {
+   "id": "LS1209-11",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an object whose answer names nothing keeps its cluster on the row",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_object_whose_answer_names_nothing_keeps_its_cluster_on_the_row",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-12",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an object of the runs cluster is gone once the cluster is gone",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_object_of_the_runs_cluster_is_gone_once_the_cluster_is_gone",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-13",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an object of a cluster that is still there stays",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_object_of_a_cluster_that_is_still_there_stays",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-14",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an object without its cluster stays while an older cluster may hold it",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_object_without_its_cluster_stays_while_an_older_cluster_may_hold_it",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-15",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an object without its cluster is gone when every cluster now is younger",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_object_without_its_cluster_is_gone_when_every_cluster_now_is_younger",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-16",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: the workbench topic is never the runs item and never deleted",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_the_workbench_topic_is_never_the_runs_item_and_never_deleted",
+   "status": "passing"
   }
  ],
- "total_tests": 5812,
+ "total_tests": 5818,
  "checked": "2026-11-22"
 }

@@ -658,6 +658,14 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
         if _job(data):
             return [_job_entry("evs", base, _job(data), region, customer)]
     meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else None
+    cluster = _header(headers, CLUSTER_HEADER) if service == "cce" else None
+    if cluster is not None and _RID_RE.match(cluster) and not (meta is not None and isinstance(meta.get("name"), str)
+                                                              and re.match(r"^[A-Za-z0-9_.:-]{1,128}$", meta["name"])):
+        # dev ask 2026-12-09: a Kubernetes object whose answer names no usable name is "not recorded" and keeps the
+        # cluster it was sent to, so the end settles it once that cluster is gone (`_settle_cluster_objects`)
+        return [{"label": "cce %s" % last[:40], "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": "cce", "path": base, "region": region,
+                            "headers": {"X-Cluster-ID": cluster}}}]
     if service == "cce" and meta is not None:
         # ask 2026-11-30-tcp-xjg4-3: CCE answers the Kubernetes shape, the id under metadata. A cluster, a node or a
         # node pool is deleted by metadata.uid; an object sent with X-Cluster-ID by its name, with the same header
@@ -2255,6 +2263,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 gone = next((c for c in run.get("created", []) if c.get("state") == "unrecorded"
                              and (c.get("delete") or {}).get("service") == service
                              and (c.get("delete") or {}).get("region") == region
+                             and _header((c.get("delete") or {}).get("headers"), CLUSTER_HEADER)
+                             == _header(extra, CLUSTER_HEADER)
                              and _segs(expanded)[:-1] == _segs((c.get("delete") or {}).get("path"))), None)
                 if gone is not None:
                     gone["state"] = "removed"
@@ -2480,7 +2490,8 @@ def _class_list(c: dict) -> tuple[str, str, str] | None:
     d = c.get("delete") or {}
     service, path = d.get("service"), str(d.get("path") or "")
     segs = _segs(path)
-    if d.get("method") != "POST" or not isinstance(service, str) or not segs or "{" in path or d.get("headers"):
+    if d.get("method") != "POST" or not isinstance(service, str) or not segs or "{" in path or d.get("headers") \
+            or _k8s_object(c):
         return None
     if service == "ims" and "/" + "/".join(segs) in IMS_JOB_PATHS:
         return service, IMS_LIST, d.get("region") or ""
@@ -2657,6 +2668,7 @@ def _settle_unrecorded(svc, run: dict, alias: str, login: dict, p) -> None:
             taken |= {entry_id(c).lower() for c in other.get("created", []) if c.get("state") != "removed"}
     for k in load_kept(p, run.get("project")) if p is not None else []:
         taken |= {entry_id(c).lower() for c in k.get("deletes") or [] if isinstance(c, dict)}
+    workbench = workbench_items(svc)
     for (service, path, region), group in groups.items():
         region = region or _regions(svc, alias)[0]
         signer = auth(svc, alias, login, region)
@@ -2668,10 +2680,13 @@ def _settle_unrecorded(svc, run: dict, alias: str, login: dict, p) -> None:
         if items is None:
             continue
         read = "GET %s %s answered 200 with %d item%s" % (service, path, len(items), "" if len(items) == 1 else "s")
-        ours, doubt = [], False
+        ours, doubt, own = [], False, []
         for row in items:
             rid = _item_id(row)
             if rid is None or rid.lower() in taken:
+                continue
+            if rid in workbench:
+                own.append(_item_name(row) if NAME_RE.match(_item_name(row)) else rid)
                 continue
             verdict = item_of_run(row, run.get("project") or "", since, until)
             if verdict == "ours":
@@ -2691,9 +2706,103 @@ def _settle_unrecorded(svc, run: dict, alias: str, login: dict, p) -> None:
                          delete=delete, found={"id": rid, "read": read, "at": _now()})
                 taken.add(rid.lower())
             else:
-                c.update(state="removed", note="%s: %s" % (SETTLE_GONE, read),
-                         settled={"read": read, "at": _now()})
+                note = "%s: %s" % (SETTLE_GONE, read)
+                if own:
+                    note += "; %s: %s" % (WORKBENCH_ITEM, ", ".join(own))
+                c.update(state="removed", note=note, settled={"read": read, "at": _now()})
                 c.pop("error", None)
+
+
+WORKBENCH_ITEM = "not the run's (Workbench topic)"
+"""What the end says of an item of a class list that is the Workbench's own (dev ask 2026-12-09, tcp-bj3o): the
+SMN topic of the owner's mail. It is never the run's and never deleted."""
+
+
+def workbench_items(svc) -> set[str]:
+    """The ids of the resources the key service itself owns on a tenant and knows by its settings: the SMN topic
+    `notify_topic` of keys.conf (awb-alerts, the owner's mail). A class list row with such an id is never an item of
+    a run."""
+    topic = (getattr(svc, "settings", None) or {}).get("notify_topic")
+    return {topic} if isinstance(topic, str) and topic else set()
+
+
+CLUSTER_GONE = "gone (its CCE cluster is gone)"
+"""The end word of a Kubernetes object row whose cluster is proven gone: the object went with it."""
+CLUSTER_UNKNOWN = "not recorded: the cluster of the object is not known"
+"""A Kubernetes object row recorded without its cluster (before 2026-12-02 the row kept no X-Cluster-ID) while a
+cluster that may hold it is still there: nothing proves it gone, the row stays."""
+CLUSTER_LIST = "/api/v3/projects/{project_id}/clusters"
+
+
+def _k8s_object(c: dict) -> bool:
+    """True for a row of a Kubernetes object sent through the CCE endpoint (/api/v1/..., /apis/...), not the CCE
+    API of clusters, nodes and node pools (/api/v3/projects/...)."""
+    d = c.get("delete") or {}
+    segs = _segs(d.get("path"))
+    return family(str(d.get("service") or "")) == "cce" and bool(segs) and segs[0] in ("api", "apis") \
+        and segs[:2] != ["api", "v3"]
+
+
+def _settle_cluster_objects(svc, run: dict, alias: str, login: dict) -> bool:
+    """Dev ask 2026-12-09 (tcp-xjg4): a "not recorded" Kubernetes object lives inside its cluster, so it is gone
+    once that cluster is gone. After its deletes the end reads the clusters of the project once per region:
+
+    - a row that keeps its cluster (X-Cluster-ID): gone when the full list does not hold that cluster or a GET of the
+      cluster answers 404;
+    - a row without its cluster (recorded before 2026-12-02): gone only when every cluster the list holds was made
+      after the object (none of them can hold it, and the ones that could are gone); else it stays with
+      CLUSTER_UNKNOWN.
+
+    A list that cannot be read leaves every row. Nothing is deleted here and no object inside a cluster is read.
+    Not on a customer tenant. True when a row changed."""
+    rows = [c for c in run.get("created", []) if c.get("state") == "unrecorded" and _k8s_object(c)]
+    if not rows or _is_customer(svc, alias):
+        return False
+    changed = False
+    by_region: dict[str, list[dict]] = {}
+    for c in rows:
+        by_region.setdefault((c.get("delete") or {}).get("region") or _regions(svc, alias)[0], []).append(c)
+    for region, group in by_region.items():
+        signer = auth(svc, alias, login, region)
+        try:
+            status, _h, raw, expanded = _send(svc, signer, run["id"], "GET", "cce", CLUSTER_LIST, {}, None, {}, None,
+                                              None, None)
+        except LabAdminError:
+            continue
+        items = _list_items(_parse("cce", status, raw)[0]) if status == 200 else None
+        if items is None:
+            continue
+        uids = {_item_id(r) for r in items} - {None}
+        made = [_item_made(r) for r in items]
+        read = "GET cce %s answered 200 with %d cluster%s" % (expanded, len(items), "" if len(items) == 1 else "s")
+        for c in group:
+            cluster = _header((c.get("delete") or {}).get("headers"), CLUSTER_HEADER)
+            note = None
+            if cluster is not None:
+                if cluster not in uids:
+                    note = "%s: %s, %s not among them" % (CLUSTER_GONE, read, cluster)
+                else:
+                    try:
+                        st = _send(svc, signer, run["id"], "GET", "cce", "%s/%s" % (expanded, cluster), {}, None, {},
+                                   None, None, None)[0]
+                    except LabAdminError:
+                        st = 0
+                    if st == 404:
+                        note = "%s: GET cce %s/%s answered 404" % (CLUSTER_GONE, expanded, cluster)
+            else:
+                age = _age(c.get("at"))
+                at = time.time() - age if age is not None else None
+                if at is not None and all(m is not None and m > at + SETTLE_CLOCK_SLACK for m in made):
+                    note = "%s: %s, each made after the object" % (CLUSTER_GONE, read)
+            if note is None:
+                if cluster is None and c.get("doubt") != CLUSTER_UNKNOWN:
+                    c["doubt"] = CLUSTER_UNKNOWN
+                    changed = True
+                continue
+            c.pop("doubt", None)
+            c.update(state="removed", note=note, settled={"read": note.split(": ", 1)[1], "at": _now()})
+            changed = True
+    return changed
 
 
 def _prove_now(svc, p, alias: str, login: dict, run_id: str, doubt: list[tuple]) -> None:
@@ -3085,6 +3194,8 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
         if not failed or n == END_PASSES - 1 or time.monotonic() + END_PAUSE > deadline:
             break
         time.sleep(END_PAUSE)
+    if _settle_cluster_objects(svc, run, alias, login) and persist:
+        save(p, run)
     return {"calls": calls}
 
 

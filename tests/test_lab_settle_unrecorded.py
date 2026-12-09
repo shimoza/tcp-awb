@@ -198,3 +198,98 @@ def test_the_next_end_of_an_ended_run_settles_its_old_rows(session, api):
     assert second["run"] == run and second["failed"] == [], second
     assert [r for r in run_op(svc_, uid, "status")["runs"] if r["run"] == run] == []
     assert _deletes(api) == []
+
+
+# --------------------------------------------------------------------------- 4: objects inside a cluster (tcp-xjg4)
+
+K8S_OBJECTS = "/api/v1/namespaces/default/configmaps"
+
+
+def test_an_object_whose_answer_names_nothing_keeps_its_cluster_on_the_row():
+    made = labadmin.creates("POST", "cce", K8S_OBJECTS, {}, 201, {"kind": "ConfigMap"}, "eu-de", headers={"X-Cluster-ID": U1})
+    assert [(m["label"], m["state"], m["delete"]["headers"]) for m in made] == [
+        ("cce configmaps", "unrecorded", {"X-Cluster-ID": U1})], made
+
+
+def test_an_object_of_the_runs_cluster_is_gone_once_the_cluster_is_gone(session, api):
+    svc_, uid = session
+    run = run_op(svc_, uid, "start")["run"]
+    api.answers["clusters"] = (201, {"metadata": {"uid": U1, "name": "%s-lr" % PROJECT}, "spec": {}, "status": {}})
+    lab_call(svc_, uid, "POST", "cce", "/api/v3/projects/{project_id}/clusters", run, body={})
+    api.answers["configmaps"] = (201, {"kind": "ConfigMap"})
+    lab_call(svc_, uid, "POST", "cce", K8S_OBJECTS, run, body={}, headers={"X-Cluster-ID": U1})
+    ours, foreign = "%s/%s" % (CLUSTERS, U1), "%s/%s" % (CLUSTERS, U2)
+    api.live |= {ours, foreign}
+    api.reads[CLUSTERS] = {"items": [{"metadata": {"uid": U2, "name": "cce-cc", "creationTimestamp": LONG_AGO}}]}
+    api.sent.clear()
+    ended = run_op(svc_, uid, "end")
+    assert ended["failed"] == [], ended
+    gone = next(c for c in ended["removed"] if c["label"] == "cce configmaps")
+    assert gone["note"].startswith(labadmin.CLUSTER_GONE) and U1 in gone["note"], gone
+    assert _deletes(api) == [ours] and foreign in api.live
+    assert not [p for m, p, *_r in api.sent if p.startswith("/api/v1")]
+
+
+def test_an_object_of_a_cluster_that_is_still_there_stays(session, api):
+    svc_, uid = session
+    run = run_op(svc_, uid, "start")["run"]
+    api.answers["configmaps"] = (201, {"kind": "ConfigMap"})
+    lab_call(svc_, uid, "POST", "cce", K8S_OBJECTS, run, body={}, headers={"X-Cluster-ID": U2})
+    api.live.add("%s/%s" % (CLUSTERS, U2))
+    api.reads[CLUSTERS] = {"items": [{"metadata": {"uid": U2, "name": "cce-cc", "creationTimestamp": LONG_AGO}}]}
+    ended = run_op(svc_, uid, "end")
+    assert [(c["label"], c["error"]) for c in ended["failed"]] == [("cce configmaps", "not recorded")], ended
+    assert _deletes(api) == []
+
+
+def _legacy_object_row(svc_, uid, at="2026-12-01T10:00:00Z"):
+    """A row of before 2026-12-02: the object create kept no X-Cluster-ID."""
+    run = run_op(svc_, uid, "start")["run"]
+    p = svc_.paths_fn()
+    with svc_.lab.lock:
+        rec = next(r for r in labruns.load_runs(p) if r["id"] == run)
+        rec["created"].append({"label": "cce configmaps", "name": K8S_OBJECTS, "state": "unrecorded", "n": 1, "at": at,
+                               "delete": {"method": "POST", "service": "cce", "region": "eu-de", "path": K8S_OBJECTS}})
+        labadmin.save(p, rec)
+    return run
+
+
+def test_an_object_without_its_cluster_stays_while_an_older_cluster_may_hold_it(session, api):
+    """tcp-xjg4: the colleague's cluster is older than the object, so the object may be in it: the row stays and
+    no call reaches the inside of a cluster."""
+    svc_, uid = session
+    _legacy_object_row(svc_, uid)
+    api.reads[CLUSTERS] = {"items": [{"metadata": {"uid": U2, "name": "cce-cc", "creationTimestamp": LONG_AGO}}]}
+    ended = run_op(svc_, uid, "end")
+    assert [(c["label"], c["error"]) for c in ended["failed"]] == [("cce configmaps", labadmin.CLUSTER_UNKNOWN)], ended
+    assert _deletes(api) == [] and not [p for m, p, *_r in api.sent if p.startswith("/api/v1")]
+
+
+def test_an_object_without_its_cluster_is_gone_when_every_cluster_now_is_younger(session, api):
+    svc_, uid = session
+    _legacy_object_row(svc_, uid)
+    api.reads[CLUSTERS] = {"items": [{"metadata": {"uid": U2, "name": "cce-cc", "creationTimestamp": _now_text()}}]}
+    ended = run_op(svc_, uid, "end")
+    assert ended["failed"] == [] and ended["removed"][0]["note"].startswith(labadmin.CLUSTER_GONE), ended
+    assert _deletes(api) == []
+
+
+# --------------------------------------------------------------------------- 5: the Workbench's own topic (tcp-bj3o)
+
+
+def test_the_workbench_topic_is_never_the_runs_item_and_never_deleted(session, api):
+    svc_, uid = session
+    own = "urn:smn:eu-de:%s:awb-alerts" % P_DE
+    topics = "/v2/%s/notifications/topics" % P_DE
+    run = run_op(svc_, uid, "start")["run"]
+    api.answers["topics"] = (201, {"request_id": "r" * 32})
+    lab_call(svc_, uid, "POST", "smn", "/v2/{project_id}/notifications/topics", run, body={"name": "x"})
+    api.reads[topics] = {"topics": [{"topic_urn": own, "name": "awb-alerts", "create_time": _now_text()}]}
+    api.live.add("%s/%s" % (topics, own))
+    first = run_op(svc_, uid, "end")                     # without the setting the topic is not proven: it stays
+    assert [c["error"] for c in first["failed"]] == [labadmin.SETTLE_DOUBT], first
+    svc_.settings = dict(svc_.settings or {}, notify_topic=own)
+    second = run_op(svc_, uid, "end")
+    assert second["failed"] == [], second
+    assert second["removed"][0]["note"].endswith("%s: awb-alerts" % labadmin.WORKBENCH_ITEM), second
+    assert _deletes(api) == [] and "%s/%s" % (topics, own) in api.live
