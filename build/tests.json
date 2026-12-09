@@ -40242,8 +40242,78 @@
    "name": "name words: first name in prose next to one product still goes",
    "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_first_name_in_prose_next_to_one_product_still_goes",
    "status": "passing"
+  },
+  {
+   "id": "DF1209-01",
+   "phase": "import-dry-failed",
+   "name": "dry failed: a failed file the current intake passes shows ok",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_a_failed_file_the_current_intake_passes_shows_ok",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-02",
+   "phase": "import-dry-failed",
+   "name": "dry failed: a still failing file shows its state and the class of the final check",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_a_still_failing_file_shows_its_state_and_the_class_of_the_final_check",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-03",
+   "phase": "import-dry-failed",
+   "name": "dry failed: nothing is written outside the dry report",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_nothing_is_written_outside_the_dry_report",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-04",
+   "phase": "import-dry-failed",
+   "name": "dry failed: no value appears in the report or the reader",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_no_value_appears_in_the_report_or_the_reader",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-05",
+   "phase": "import-dry-failed",
+   "name": "dry failed: an old failure is skipped unless named",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_an_old_failure_is_skipped_unless_named",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-06",
+   "phase": "import-dry-failed",
+   "name": "dry failed: the dry run is the owners job",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_the_dry_run_is_the_owners_job",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-07",
+   "phase": "import-dry-failed",
+   "name": "dry failed: the wish of a deploy is run by the timer once",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_the_wish_of_a_deploy_is_run_by_the_timer_once",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-08",
+   "phase": "import-dry-failed",
+   "name": "dry failed: the options are checked",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_the_options_are_checked",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-09",
+   "phase": "import-dry-failed",
+   "name": "dry failed: the deploy wishes it when the intake the readers or the rules change",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_the_deploy_wishes_it_when_the_intake_the_readers_or_the_rules_change",
+   "status": "passing"
+  },
+  {
+   "id": "DF1209-10",
+   "phase": "import-dry-failed",
+   "name": "dry failed: the deploy step runs as the owner after a good deploy",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_the_deploy_step_runs_as_the_owner_after_a_good_deploy",
+   "status": "passing"
   }
  ],
- "total_tests": 5749,
+ "total_tests": 5759,
  "checked": "2026-11-22"
 }

@@ -806,13 +806,15 @@ def _failed_lines(p, code: str, own: set[str]) -> list[str]:
 SAME = "same"
 """What `_take_copy` returns for a copy of a redo whose bytes input/ holds already."""
 
-_REPORT_RE = re.compile(r"intake-report(?:-before-[0-9a-z-]{1,40}|-\d{4}-\d{2}-\d{2}-\d{6})?\.md|intake-log\.md")
+_REPORT_RE = re.compile(r"intake-report(?:-before-[0-9a-z-]{1,40}|-\d{4}-\d{2}-\d{2}-\d{6})?\.md|intake-log\.md"
+                        r"|dry-failed-\d{4}-\d{2}-\d{2}-\d{6}\.md")
 
 
 def is_report(name: str) -> bool:
     """The public intake report, the earlier ones a redo keeps (intake-report-before-STAMP.md), the report of each
-    import (intake-report-STAMP.md) and the intake log (intake-log.md, awb/importfail.py): reports, never a
-    copy, so the take neither counts nor takes them."""
+    import (intake-report-STAMP.md), the intake log (intake-log.md, awb/importfail.py) and the dry run of failed
+    imports (dry-failed-STAMP.md, awb/dryfailed.py): reports, never a copy, so the take neither counts nor takes
+    them."""
     return bool(_REPORT_RE.fullmatch(name))
 
 

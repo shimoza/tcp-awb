@@ -1476,7 +1476,8 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
     if hits:
         check_failed.add(fr.file_id)
         fr.state = "failed"
-        classes = _report.counts_text(Counter(h.cls for h in hits), raw=True)
+        fr.check_classes = Counter(h.cls for h in hits)
+        classes = _report.counts_text(fr.check_classes, raw=True)
         fr.reasons.append("final check found %s, output deleted" % classes)
         # classes and counts only (the public report carries codes, classes and counts): what the wipe missed can be
         # fixed without the private report (2026-12-06, six withheld files of tcp-7c7b named no class)

@@ -103,7 +103,30 @@ def _log(p: config.Paths, line: str) -> None:
 
 
 def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
-    """One run over every active project. Returns 0, or 2 when the bucket could not be read or a project failed."""
+    """One run over every active project, then the dry run of failed imports a deploy wished (awb/dryfailed.py).
+    Returns 0, or 2 when the bucket could not be read or a project failed."""
+    from awb import vault
+
+    code = _run(p, client, now)
+    if not (config.is_work_user() or vault.in_assistant_session()):
+        _dry_after(p, now)
+    return code
+
+
+def _dry_after(p: config.Paths, now: datetime | None) -> None:
+    """The dry run a deploy wished, once, with one line in the log; never fails the timer's run."""
+    from awb import dryfailed
+
+    stamp = (now or datetime.now()).strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        line = dryfailed.run_wanted(p)
+    except Exception as err:  # noqa: BLE001  the imports of the run stand, the wish stays for the next run
+        line = "dry run after deploy: failed (%s), the wish stays for the next run" % type(err).__name__
+    if line:
+        _log(p, "%s %s" % (stamp, line))
+
+
+def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
     from awb import askkind, bucket, clean, importcmd, intake, obs, projects, register, vault
 
     stamp = (now or datetime.now()).strftime("%Y-%m-%dT%H:%M:%S")
