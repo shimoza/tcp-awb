@@ -32,8 +32,8 @@ TRACES = [
     ("verified", "The quota is 20 per region, verified December 8, 2026."),
     ("as of the fact check", "As of the fact check the limit is 50."),
     ("source note", "The limit is 50 (source: the API reference)."),
-    ("quelle", "Das Limit ist 50 (Quelle: API-Referenz)."),
-    ("gepruft am", "Das Limit ist 50, geprüft am 08.12.2026."),
+    ("quelle", "das Limit ist 50 (Quelle: siehe die Referenz)."),
+    ("gepruft am", "das Limit ist 50, geprüft am 08.12.2026."),
     ("provereno", "Лимит 50, проверено "
                   "8 декабря 2026."),
 ]
@@ -84,10 +84,10 @@ NEAR_MISSES = [
     "The source of the traffic is the second subnet.",
     "The customer checked the plan with the team.",
     "See https://docs.example/KB-Q7M4 for the page.",
-    "Die Migration startet am 15.12.2026.",
+    "die Migration startet am 15.12.2026.",
     # a check written as an event of the sentence, the evidence line of a docs issue (awb/tcp/docsreport.py)
     "The behaviour was checked on 2026-12-05 in a live test.",
-    "Die Funktion wurde gepr\u00fcft am 08.12.2026 im Labor.",
+    "die Funktion wurde gepr\u00fcft am 08.12.2026 im Labor.",
 ]
 
 
