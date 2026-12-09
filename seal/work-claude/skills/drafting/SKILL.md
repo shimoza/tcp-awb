@@ -37,7 +37,10 @@ answers for it, so the customer comes to him directly. In a list of names he sta
 I or we in a draft; no check or prompt changes it.
 
 - Answer in the first line. The result or the ask comes first, the reasons after it.
-- Facts and numbers instead of reassurance: region, flavor, error code, price with its date and source.
+- Facts and numbers instead of reassurance: region, flavor, error code, price with its date.
+- No trace of a source in a text for others: no `KB-XXXX` or `F-XXXX` id, no release or version of the facts,
+  no `checked on DATE` note and no `(source: ...)`. The sources stay in reviews/ and STATE.md. `awb write check`
+  blocks such a line in a mail or a document.
 - No commitment in his name. Say what is true now, not what he will do.
 - Never a line that a step still lacks a test, a check or a proof. Never the state of an internal run either. The
   text says what to do and what holds; what is open goes to him in chat and into STATE.md. `awb write check`

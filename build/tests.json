@@ -39920,8 +39920,15 @@
    "name": "the client says changed not removed by the end existed before",
    "run": ".venv/bin/pytest tests/test_lab_changed.py::test_the_client_says_changed_not_removed_by_the_end_existed_before",
    "status": "passing"
+  },
+  {
+   "id": "ST-1",
+   "phase": "write-source-trace",
+   "name": "writing: source-trace blocks in mail and doc, reported in chat, reviews/ and STATE.md exempt, no hit on near misses",
+   "run": ".venv/bin/pytest tests/test_source_trace.py",
+   "status": "passing"
   }
  ],
- "total_tests": 5703,
+ "total_tests": 5704,
  "checked": "2026-11-22"
 }
