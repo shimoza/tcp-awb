@@ -171,6 +171,27 @@ bytes differ from the live page, the deploy publishes it through the same checks
 new board field the page does not show is a red test. `sudo awb web publish FILE` (a page of your own) and `sudo awb
 web publish --rollback [NAME]` (back to a backup) stay for you; the next deploy that changes the page replaces either.
 
+## Project requests of readers
+
+A reader of the portal cannot create a project: creation and the customer list live on the owner host (T9 step 2),
+and the main host answers them with 404. The portal asks the gateway once at load (`GET /api/project-requests`,
+`can_create` and `can_request`) and so never shows "+ New project" there. A reader sees "Request a project"
+instead: the goal (required), notes for the owner and the type of work, no customer field and a hint never to type
+a customer or person name. The goal and the notes pass the name and secret check of the project creation service
+before anything is stored; a refusal names what it found (a name or a secret), never the value. Per login: 5
+requests a day, 10 open at once, 20 submissions an hour with the refused ones counted. "My project requests" on the
+Projects page shows each request with its state: open, created with its code (a link) or declined with the reason.
+
+The gateway keeps the requests in `project-requests.json` of its state folder (`/var/lib/awb-web`). The owner page
+lists them under Projects, Project requests. Create fills New project with the goal of the request: choose the
+customer and press Create. It is the same creation as New project, and the request reads `created tcp-xxxx`. The
+code joins the project list of the requesting login at once, so a reader with a list (G10) opens it without
+`awb web user projects`; `users.json` is not changed. Decline takes an optional short reason, checked like the
+reader's text, which the reader sees. In the terminal: `sudo awb web requests list [--all]`, `sudo awb web requests
+create ID [--kind query|project] [--tag TAG]` (a project without a customer, spawned as the work user like
+`awb start`; a project for a customer is created on the owner page) and `sudo awb web requests decline ID
+[--reason TEXT]`.
+
 ## Console how-tos
 
 A how-to for the TCP console starts from the private console reference and never from memory. `awb howto draft

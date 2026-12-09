@@ -8,6 +8,7 @@
     awb web status
     sudo awb web user add|reset|remove LOGIN, sudo awb web user list    (awb/tcp/web/users.py)
     sudo awb web host HOST
+    sudo awb web requests list|create ID|decline ID    (the project requests of the readers, requests_cli.py)
 
 `publish` takes the page a run of the UI queue produced: the applied source for a run in state completed, the
 run's workspace candidate for a candidate-only run in state ready, both only when the run's validation.txt starts
@@ -644,6 +645,14 @@ def _parser():
                    help="with projects: the project codes the login may open (tcp-xxxx); none for every project")
     u.add_argument("--level", choices=("reader", "owner"), default=None,
                    help="with add: reader (the default) or owner (also a TOTP code for the owner host)")
+    r = sub.add_parser("requests", help="the project requests of the readers: list, create ID (a project without "
+                                        "a customer), decline ID (sudo)")
+    r.add_argument("action", choices=("list", "create", "decline"))
+    r.add_argument("id", nargs="?", metavar="ID")
+    r.add_argument("--all", action="store_true", help="with list: the decided requests too")
+    r.add_argument("--kind", choices=("query", "project"), default=None, help="with create: else the kind asked for")
+    r.add_argument("--tag", action="append", default=[], help="with create: a tag of rules/tags.txt")
+    r.add_argument("--reason", default=None, help="with decline: a short reason the reader sees, without names")
     return ap
 
 
@@ -677,6 +686,15 @@ def main(argv: list[str] | None = None, host: Host | None = None) -> int:
             try:
                 return users.main(a, host.environ, host.geteuid, _say)
             except users.Refused as err:
+                raise Refused(str(err)) from None
+        if a.cmd == "requests":
+            from awb.tcp.web import requests_cli
+
+            if (a.action == "list") != (a.id is None):
+                raise Refused("give ID with create and decline, none with list")
+            try:
+                return requests_cli.main(a, host.environ, host.geteuid, _say)
+            except requests_cli.Refused as err:
                 raise Refused(str(err)) from None
         return _status(a, host)
     except Refused as err:

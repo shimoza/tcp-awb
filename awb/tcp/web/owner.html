@@ -223,6 +223,9 @@ body{margin:0}
 <h3 id="h-m-history">In the project</h3><div class="scroll"><table aria-labelledby="h-m-history"><thead><tr><th>Id</th><th>Type</th><th>State</th><th>Imported</th></tr></thead><tbody id="m-history"></tbody></table></div>
 <p class="note" id="m-note" role="status"></p></section>
 </div>
+<section class="panel" aria-labelledby="h-requests"><header><h2 id="h-requests">Project requests</h2><span class="hint" id="rq-hint"></span></header>
+<p class="note muted">What readers of the portal asked for (a reader cannot create a project). Create fills New project with the goal of the request: choose the customer there and press Create; the requesting login may open the new code at once. Decline takes an optional short reason the reader sees, without names. Same in the terminal: awb web requests list, create ID or decline ID.</p>
+<div class="scroll"><table aria-labelledby="h-requests"><thead><tr><th>Id</th><th>Sent</th><th>Login</th><th>Kind</th><th>Goal and notes</th><th>State</th><th>Action</th></tr></thead><tbody id="requests"></tbody></table></div><p class="note" id="rq-note" role="status"></p></section>
 <section class="panel" aria-labelledby="h-customers"><header><h2 id="h-customers">Customers</h2><span class="hint">New customers are registered in your own terminal.</span></header><div class="scroll"><table><thead><tr><th>Code</th><th>State</th><th>Projects</th></tr></thead><tbody id="customers"></tbody></table></div></section>
 </section>
 
@@ -800,11 +803,58 @@ function uploadFiles(ev){
   .catch(function(e){el("m-note").textContent=done+" of "+files.length+" file(s) sent. "+e.message;})
   .then(function(){el("m-send").disabled=false;});
 }
+/* the project requests of the readers: Create runs New project below with the goal of the request, Decline marks it */
+var fromRequest=null;   /* {id, login, rid}: New project creates this request's project; the rid stays for a retry */
+function loadRequests(){
+  return api("/api/owner/project-requests").then(function(d){
+    var body=el("requests");clear(body);el("rq-hint").textContent=d.open+" open";
+    if(!d.requests.length){empty(body,7,"No requests.");return;}
+    d.requests.forEach(function(r){
+      var tr=document.createElement("tr");cell(tr,r.id,"mono");cell(tr,when(r.created));cell(tr,r.login,"mono");cell(tr,r.kind);
+      cell(tr,r.goal+(r.notes?" | notes: "+r.notes:""));
+      cell(tr,r.state==="created"?"created "+r.code:r.state==="declined"?"declined"+(r.reason?": "+r.reason:""):"open",r.state==="open"?"warn":"");
+      var act=cell(tr,"");act.textContent="";
+      if(r.state==="open"){
+        var c=document.createElement("button");c.type="button";c.textContent="Create project";
+        c.addEventListener("click",function(){takeRequest(r);});act.appendChild(c);
+        var reason=document.createElement("input");reason.type="text";reason.maxLength=200;reason.placeholder="Reason (optional, no names)";reason.setAttribute("aria-label","Reason for "+r.id);
+        var x=document.createElement("button");x.type="button";x.textContent="Decline";
+        x.addEventListener("click",function(){declineRequest(r,reason.value.trim(),x);});act.appendChild(reason);act.appendChild(x);
+      }
+      body.appendChild(tr);
+    });
+  }).catch(function(e){empty(el("requests"),7,"Not available.");el("rq-note").textContent=e.message;});
+}
+function takeRequest(r){
+  if(!fromRequest||fromRequest.id!==r.id){fromRequest={id:r.id,login:r.login,rid:rid()};}
+  el("np-goal").value=r.goal;el("np-goal").readOnly=true;
+  var kind=el("np-kind");if(Array.prototype.some.call(kind.options,function(o){return o.value===r.kind;})){kind.value=r.kind;}
+  el("np-note").textContent="From request "+r.id+" of "+r.login+": choose the customer and press Create. Clear the goal field's request with Escape.";
+  el("np-customer").focus();
+}
+function dropRequest(){if(!fromRequest){return;}fromRequest=null;el("np-goal").readOnly=false;el("np-goal").value="";el("np-note").textContent="";}
+function declineRequest(r,reason,button){
+  button.disabled=true;el("rq-note").textContent="Declining "+r.id+".";
+  api("/api/owner/project-requests/decline",{method:"POST",body:{id:r.id,reason:reason}}).then(function(){
+    if(fromRequest&&fromRequest.id===r.id){dropRequest();}
+    el("rq-note").textContent="Declined "+r.id+"; "+r.login+" sees it in the portal.";return loadRequests();
+  }).catch(function(e){el("rq-note").textContent=e.message;button.disabled=false;});
+}
 function createProject(ev){
   ev.preventDefault();
   var tags=Array.prototype.map.call(el("np-tags").selectedOptions,function(o){return o.value;});
-  var body={request_id:rid(),kind:el("np-kind").value,goal:el("np-goal").value.trim(),customer:el("np-customer").value,tags:tags};
+  var req=fromRequest;
+  var body={request_id:req?req.rid:rid(),kind:el("np-kind").value,goal:el("np-goal").value.trim(),customer:el("np-customer").value,tags:tags};
   el("np-note").textContent="Creating.";
+  if(req){
+    delete body.goal;body.id=req.id;
+    api("/api/owner/project-requests/create",{method:"POST",body:body}).then(function(d){
+      fromRequest=null;el("np-goal").readOnly=false;el("np-goal").value="";
+      el("np-note").textContent="Created "+d.code+" from "+req.id+"; "+req.login+" may open it now"+(d.warning?". "+d.warning:".");
+      loadProjects();loadRequests();
+    }).catch(function(e){el("np-note").textContent=e.message;});
+    return;
+  }
   api("/api/projects",{method:"POST",body:body}).then(function(d){
     el("np-note").textContent="Created "+d.code+(d.warning?". "+d.warning:".");el("np-goal").value="";loadProjects();
   }).catch(function(e){el("np-note").textContent=e.message;});
@@ -908,12 +958,13 @@ function applyCross(){
 }
 el("xc-apply").addEventListener("click",applyCross);
 el("new-project").addEventListener("submit",createProject);
+el("np-goal").addEventListener("keydown",function(e){if(e.key==="Escape"){dropRequest();}});
 el("m-upload").addEventListener("submit",uploadFiles);
 el("m-project").addEventListener("change",loadHistory);
 try{themeInit();}catch(e){}
 route(false);
 if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",function(){route(true);});}
-loadState().then(function(){loadHealth();loadDecisions();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadTenants();});
+loadState().then(function(){loadHealth();loadDecisions();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadRequests();loadTenants();});
 setInterval(function(){loadState();loadHealth();},60000);
 })();
 </script>

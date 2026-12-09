@@ -1705,6 +1705,78 @@ def _schemas() -> dict:
             "published": boolean("Always true."),
             "backup": string("The name the page before was kept under; null when there was none.", nullable=True),
         }),
+        "ProjectRequestNew": obj({
+            "goal": string("What the project should find out or build. No customer or person name: the name and "
+                           "secret check refuses one.", minLength=1, maxLength=500),
+            "notes": string("Notes for the owner, optional.", maxLength=1000),
+            "kind": string("The kind asked for; project when left out.", enum=["query", "project"]),
+        }, required=["goal"], closed=True, description="A reader's request for a project. There is no customer field: "
+           "the owner chooses the customer when he creates the project."),
+        "ProjectRequestCheck": {**obj({
+            "found": string("name or secret for the first text the one text screen refuses, null when all pass.",
+                            nullable=True, enum=["name", "secret", None]),
+        }, description="The answer of POST /internal/text-check of the project creation socket, which the gateway "
+           "alone calls (no route of the site). A body that is not {texts: [1 to 4 strings]} is refused with 400 and "
+           "the text in x-awb-texts."), "x-awb-texts": ["Invalid text check."]},
+        "ProjectRequest": obj({
+            "id": string("The id of the request.", pattern=r"^R-[a-z2-7]{6}$"),
+            "created": string("When it was sent, UTC.", format="date-time"),
+            "goal": string("The goal as sent."),
+            "notes": string("The notes as sent; empty when none."),
+            "kind": string("The kind asked for.", enum=["query", "project"]),
+            "state": string("open, created (the code is in code) or declined (the reason, if any, in reason).",
+                            enum=["open", "created", "declined"]),
+            "code": ref("ProjectCode"),
+            "reason": string("The owner's reason of a decline."),
+            "decided": string("When the owner decided it, UTC.", format="date-time"),
+        }, required=["id", "created", "goal", "notes", "kind", "state"]),
+        "OwnerProjectRequest": obj({
+            "id": string("The id of the request.", pattern=r"^R-[a-z2-7]{6}$"),
+            "login": string("The login of the reader who sent it."),
+            "created": string("When it was sent, UTC.", format="date-time"),
+            "goal": string("The goal as sent."),
+            "notes": string("The notes as sent; empty when none."),
+            "kind": string("The kind asked for.", enum=["query", "project"]),
+            "state": string("open, created or declined.", enum=["open", "created", "declined"]),
+            "code": ref("ProjectCode"),
+            "reason": string("The reason of a decline."),
+            "decided": string("When it was decided, UTC.", format="date-time"),
+        }, required=["id", "login", "created", "goal", "notes", "kind", "state"]),
+        "ProjectRequestList": obj({
+            "requests": array(ref("ProjectRequest"), "The requests of this login, the newest first."),
+            "can_create": boolean("Whether this page may create a project: always false on the main host, where "
+                                  "creation is not served (T9 step 2). The portal shows New project only when true."),
+            "can_request": boolean("Whether this login may send a request: false for the single login of "
+                                   "auth.json, which is no personal login."),
+            "kinds": array(string(enum=["query", "project"]), "The kinds a request may ask for."),
+        }),
+        "ProjectRequestSent": obj({
+            "request": ref("ProjectRequest"),
+            "message": string("The confirmation the portal shows."),
+        }),
+        "OwnerProjectRequestList": obj({
+            "requests": array(ref("OwnerProjectRequest"), "Every request kept, the newest first."),
+            "open": integer("The open ones.", minimum=0),
+            "kinds": array(string(enum=["query", "project"]), "The kinds of a request."),
+        }),
+        "OwnerProjectRequestCreate": obj({
+            "id": string("The request.", pattern=r"^R-[a-z2-7]{6}$"),
+            "request_id": string("The request id of the creation, as POST /api/projects takes it; the same one "
+                                 "again after a broken connection.", pattern=REQUEST_ID),
+            "customer": ref("CustomerOrNone"),
+            "kind": string("The kind; the kind asked for when left out.", enum=["query", "project"]),
+            "tags": array(string(), "Tags of GET /api/project-options.", maxItems=20),
+        }, required=["id", "request_id"], closed=True, description="The goal is the request's own, never sent "
+           "again."),
+        "OwnerProjectRequestDecline": obj({
+            "id": string("The request.", pattern=r"^R-[a-z2-7]{6}$"),
+            "reason": string("A short reason the reader sees, one line, without names.", maxLength=200),
+        }, required=["id"], closed=True),
+        "OwnerProjectRequestDone": obj({
+            "request": ref("OwnerProjectRequest"),
+            "code": ref("ProjectCode"),
+            "warning": string("The warning of the creation, as POST /api/projects gives it."),
+        }, required=["request"]),
         "TakeDefaultRequest": obj({
             "code": ref("ProjectCode"),
             "item": integer("Zero-based index into the project's OPEN.md owner items, in owner status --all CODE "
@@ -3128,6 +3200,115 @@ def _owner_paths() -> dict:
     }
 
 
+def _request_paths() -> dict:
+    """A reader asks for a project; the owner creates it or declines it on the owner host (2026-12-09)."""
+    sent = {"id": "R-abcdef", "created": "2026-12-09T09:30:00Z", "goal": "Size a three-tier web shop on CCE for "
+            "CUST-Q7M4", "notes": "", "kind": "project", "state": "open"}
+    created = {**sent, "state": "created", "code": "tcp-k2wd", "decided": "2026-12-09T10:02:00Z"}
+    declined = {**sent, "id": "R-bcdefg", "state": "declined", "reason": "Covered by tcp-q7m4.",
+                "decided": "2026-12-09T10:05:00Z"}
+    owner = {**sent, "login": "reader1"}
+    shared = (
+        "The gateway answers these routes itself: it keeps the requests in project-requests.json of its state folder "
+        "(/var/lib/awb-web), written whole and atomically under a lock file, at most 500 rows (the oldest decided "
+        "ones go first). A created request is also the grant: its code joins the project list of the requesting "
+        "login (G10), as awb web user projects would. awb web requests list|create ID|decline ID does the same "
+        "from the owner's terminal.")
+    return {
+        "/api/project-requests": {
+            "get": operation("listProjectRequests", "projects", "The project requests of this login.", {
+                "200": answer("The requests and what the page may offer.", ref("ProjectRequestList"), {
+                    "two": {"requests": [created, declined], "can_create": False, "can_request": True,
+                            "kinds": ["query", "project"]},
+                    "none": {"requests": [], "can_create": False, "can_request": True,
+                             "kinds": ["query", "project"]}}),
+                "503": refusal("The request file cannot be read.", "The request list cannot be read right now."),
+            }, description="The portal asks this once at load and decides from can_create whether it shows New "
+                           "project (never on the main host) and from can_request whether it shows Request a "
+                           "project. " + shared, state="repository"),
+            "post": operation("sendProjectRequest", "projects", "Ask the owner for a project.", {
+                "201": answer("Stored as open.", ref("ProjectRequestSent"), {"sent": {
+                    "request": sent, "message": "Request R-abcdef is sent. The owner decides it; its state shows "
+                                                "here."}}),
+                "400": refusal("A field is missing, too long or of the wrong type, or the name and secret check "
+                               "refused a text (the answer names the kind, never the value).",
+                               "Enter the goal.", "The goal is at most 500 characters long.",
+                               "The notes is at most 1000 characters long.", "The goal must be text.",
+                               "The goal has a control character.", "The kind is query or project.",
+                               "A request has a goal, notes and a kind, nothing else.", "Invalid request.",
+                               "The text contains a name, an address or another protected value. Write codes "
+                               "(CUST-XXXX, tcp-xxxx), never a customer or person name.",
+                               "The text contains a password, a key or a token. Leave it out."),
+                "403": refusal("The single login of auth.json sends no request, or another site sent it.",
+                               "A project request needs a personal login. Ask the owner for one.",
+                               "Cross-site requests are not allowed."),
+                "429": refusal("A limit of this login: 20 submissions an hour (refused ones count), 5 requests a "
+                               "day, 10 open requests.", "Too many tries. Try again in an hour.",
+                               "At most 5 requests a day. Try again tomorrow.",
+                               "You have 10 open requests. Wait until the owner decides them."),
+                "503": refusal("The name check cannot run, or the request file cannot be read or is full: nothing "
+                               "was saved.", "The name check cannot run right now, so nothing was saved. Try "
+                               "again later.", "The request list cannot be read right now.",
+                               "The request list is full. Ask the owner to decide the open requests."),
+            }, description="Same origin only. The goal and the notes go through the one text screen of the project "
+                           "creation service (POST /internal/text-check of /run/awb-project-create.sock, the gateway "
+                           "alone calls it; the schema ProjectRequestCheck). " + shared,
+                body=json_body("ProjectRequestNew", {"first": {"goal": "Size a three-tier web shop on CCE for "
+                                                                       "CUST-Q7M4", "kind": "project"}}),
+                post=True, state="repository"),
+        },
+        "/api/owner/project-requests": {
+            "get": operation("listOwnerProjectRequests", "owner", "Every project request of the readers.", {
+                "200": answer("The requests with their logins.", ref("OwnerProjectRequestList"), {
+                    "one": {"requests": [owner], "open": 1, "kinds": ["query", "project"]}}),
+                "503": refusal("The request file cannot be read.", "The request list cannot be read right now."),
+            }, description=shared),
+        },
+        "/api/owner/project-requests/create": {
+            "post": operation("createRequestedProject", "owner", "Create the project of an open request.", {
+                "201": answer("Created; the request reads created with its code and the login may open it.",
+                              ref("OwnerProjectRequestDone"), {"created": {
+                                  "request": {**owner, "state": "created", "code": "tcp-k2wd",
+                                              "decided": "2026-12-09T10:02:00Z"}, "code": "tcp-k2wd"}}),
+                "400": refusal("The body or a field is not valid; the creation's own refusals come as they are.",
+                               "A request id reads R-xxxxxx.", "Unsupported form fields.", "Invalid request.",
+                               "Select a valid customer or Internal project."),
+                "404": refusal("No such request.", "No such request."),
+                "409": refusal("The request is decided already or being created right now.",
+                               "This request is decided already.", "This request is being created right now."),
+                "502": refusal("The creation service gave no usable answer; the same request_id again is safe.",
+                               "The project service did not answer. Press Create again: the same submission is "
+                               "checked and never made twice.", "The project was not created."),
+                "503": refusal("The request file cannot be read or written.",
+                               "The request list cannot be read right now."),
+            }, description="The same creation as POST /api/projects (the project creation socket, its journal by "
+                           "request_id), with the goal of the request. " + shared,
+                body=json_body("OwnerProjectRequestCreate", {"first": {"id": "R-abcdef", "request_id": "f" * 32,
+                                                                        "customer": "CUST-Q7M4"}}), post=True),
+        },
+        "/api/owner/project-requests/decline": {
+            "post": operation("declineProjectRequest", "owner", "Decline an open request.", {
+                "200": answer("Declined; the reader sees the state and the reason.", ref("OwnerProjectRequestDone"),
+                              {"declined": {"request": {**owner, "state": "declined", "reason": "Covered by "
+                                                        "tcp-q7m4.", "decided": "2026-12-09T10:05:00Z"}}}),
+                "400": refusal("The body is not valid or the name and secret check refused the reason.",
+                               "A request id reads R-xxxxxx.", "A decline has an id and a reason, nothing else.",
+                               "The reason is at most 200 characters long.", "Invalid request.",
+                               "The text contains a name, an address or another protected value. Write codes "
+                               "(CUST-XXXX, tcp-xxxx), never a customer or person name."),
+                "404": refusal("No such request.", "No such request."),
+                "409": refusal("The request is decided already.", "This request is decided already."),
+                "503": refusal("The name check cannot run or the request file cannot be read or written.",
+                               "The name check cannot run right now, so nothing was saved. Try again later.",
+                               "The request list cannot be read right now."),
+            }, description=shared,
+                body=json_body("OwnerProjectRequestDecline", {"first": {"id": "R-abcdef",
+                                                                         "reason": "Covered by tcp-q7m4."}}),
+                post=True),
+        },
+    }
+
+
 def _owner_only(paths: dict) -> None:
     """The operations of the owner host: its server, the owner session, repository state, the owner host's refusal
     of a request from another origin (every method) and its own refusals on a POST."""
@@ -3156,7 +3337,7 @@ def build() -> dict:
     paths: dict = {}
     for part in (_session_paths, _page_paths, _project_paths, _customer_paths, _tenant_paths, _reference_paths,
                  _material_paths,
-                 _chat_paths, _ask_api_paths, _owner_paths):
+                 _chat_paths, _ask_api_paths, _owner_paths, _request_paths):
         paths.update(part())
     _owner_only(paths)
     # the owner view of the tenants refuses exactly as the reader view: one answer, kept as one object

@@ -7114,6 +7114,736 @@ paths:
           variables:
             owner_host:
               default: owner.example.com
+  /api/project-requests:
+    get:
+      operationId: listProjectRequests
+      tags:
+        - projects
+      summary: The project requests of this login.
+      description: "The portal asks this once at load and decides from can_create whether it shows New project (never on the main host) and from can_request whether it shows Request a project. The gateway answers these routes itself: it keeps the requests in project-requests.json of its state folder (/var/lib/awb-web), written whole and atomically under a lock file, at most 500 rows (the oldest decided ones go first). A created request is also the grant: its code joins the project list of the requesting login (G10), as awb web user projects would. awb web requests list|create ID|decline ID does the same from the owner's terminal."
+      responses:
+        "200":
+          description: The requests and what the page may offer.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ProjectRequestList"
+              examples:
+                two:
+                  value:
+                    requests:
+                      - id: R-abcdef
+                        created: "2026-12-09T09:30:00Z"
+                        goal: Size a three-tier web shop on CCE for CUST-Q7M4
+                        notes: ""
+                        kind: project
+                        state: created
+                        code: tcp-k2wd
+                        decided: "2026-12-09T10:02:00Z"
+                      - id: R-bcdefg
+                        created: "2026-12-09T09:30:00Z"
+                        goal: Size a three-tier web shop on CCE for CUST-Q7M4
+                        notes: ""
+                        kind: project
+                        state: declined
+                        reason: Covered by tcp-q7m4.
+                        decided: "2026-12-09T10:05:00Z"
+                    can_create: false
+                    can_request: true
+                    kinds:
+                      - query
+                      - project
+                none:
+                  value:
+                    requests: []
+                    can_create: false
+                    can_request: true
+                    kinds:
+                      - query
+                      - project
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The request file cannot be read.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-request-list-cannot-be:
+                  value:
+                    error: The request list cannot be read right now.
+      x-awb-state: repository
+    post:
+      operationId: sendProjectRequest
+      tags:
+        - projects
+      summary: Ask the owner for a project.
+      description: "Same origin only. The goal and the notes go through the one text screen of the project creation service (POST /internal/text-check of /run/awb-project-create.sock, the gateway alone calls it; the schema ProjectRequestCheck). The gateway answers these routes itself: it keeps the requests in project-requests.json of its state folder (/var/lib/awb-web), written whole and atomically under a lock file, at most 500 rows (the oldest decided ones go first). A created request is also the grant: its code joins the project list of the requesting login (G10), as awb web user projects would. awb web requests list|create ID|decline ID does the same from the owner's terminal."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ProjectRequestNew"
+            examples:
+              first:
+                value:
+                  goal: Size a three-tier web shop on CCE for CUST-Q7M4
+                  kind: project
+      responses:
+        "201":
+          description: Stored as open.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ProjectRequestSent"
+              examples:
+                sent:
+                  value:
+                    request:
+                      id: R-abcdef
+                      created: "2026-12-09T09:30:00Z"
+                      goal: Size a three-tier web shop on CCE for CUST-Q7M4
+                      notes: ""
+                      kind: project
+                      state: open
+                    message: "Request R-abcdef is sent. The owner decides it; its state shows here."
+        "400":
+          description: A field is missing, too long or of the wrong type, or the name and secret check refused a text (the answer names the kind, never the value). The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                enter-the-goal:
+                  value:
+                    error: Enter the goal.
+                the-goal-is-at-most:
+                  value:
+                    error: The goal is at most 500 characters long.
+                the-notes-is-at-most:
+                  value:
+                    error: The notes is at most 1000 characters long.
+                the-goal-must-be-text:
+                  value:
+                    error: The goal must be text.
+                the-goal-has-a-control:
+                  value:
+                    error: The goal has a control character.
+                the-kind-is-query-or:
+                  value:
+                    error: The kind is query or project.
+                a-request-has-a-goal:
+                  value:
+                    error: A request has a goal, notes and a kind, nothing else.
+                invalid-request:
+                  value:
+                    error: Invalid request.
+                the-text-contains-a-name:
+                  value:
+                    error: The text contains a name, an address or another protected value. Write codes (CUST-XXXX, tcp-xxxx), never a customer or person name.
+                the-text-contains-a-password:
+                  value:
+                    error: The text contains a password, a key or a token. Leave it out.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: The single login of auth.json sends no request, or another site sent it. The gateway refused a request from another site.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-project-request-needs-a:
+                  value:
+                    error: A project request needs a personal login. Ask the owner for one.
+                cross-site-requests-are-not:
+                  value:
+                    error: Cross-site requests are not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "429":
+          description: "A limit of this login: 20 submissions an hour (refused ones count), 5 requests a day, 10 open requests."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                too-many-tries-try-again:
+                  value:
+                    error: Too many tries. Try again in an hour.
+                at-most-5-requests-a:
+                  value:
+                    error: At most 5 requests a day. Try again tomorrow.
+                you-have-10-open-requests:
+                  value:
+                    error: You have 10 open requests. Wait until the owner decides them.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The name check cannot run, or the request file cannot be read or is full: nothing was saved."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-name-check-cannot-run:
+                  value:
+                    error: The name check cannot run right now, so nothing was saved. Try again later.
+                the-request-list-cannot-be:
+                  value:
+                    error: The request list cannot be read right now.
+                the-request-list-is-full:
+                  value:
+                    error: The request list is full. Ask the owner to decide the open requests.
+      x-awb-state: repository
+  /api/owner/project-requests:
+    get:
+      operationId: listOwnerProjectRequests
+      tags:
+        - owner
+      summary: Every project request of the readers.
+      description: "The gateway answers these routes itself: it keeps the requests in project-requests.json of its state folder (/var/lib/awb-web), written whole and atomically under a lock file, at most 500 rows (the oldest decided ones go first). A created request is also the grant: its code joins the project list of the requesting login (G10), as awb web user projects would. awb web requests list|create ID|decline ID does the same from the owner's terminal."
+      responses:
+        "200":
+          description: The requests with their logins.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OwnerProjectRequestList"
+              examples:
+                one:
+                  value:
+                    requests:
+                      - id: R-abcdef
+                        created: "2026-12-09T09:30:00Z"
+                        goal: Size a three-tier web shop on CCE for CUST-Q7M4
+                        notes: ""
+                        kind: project
+                        state: open
+                        login: reader1
+                    open: 1
+                    kinds:
+                      - query
+                      - project
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The request file cannot be read.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-request-list-cannot-be:
+                  value:
+                    error: The request list cannot be read right now.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/project-requests/create:
+    post:
+      operationId: createRequestedProject
+      tags:
+        - owner
+      summary: Create the project of an open request.
+      description: "The same creation as POST /api/projects (the project creation socket, its journal by request_id), with the goal of the request. The gateway answers these routes itself: it keeps the requests in project-requests.json of its state folder (/var/lib/awb-web), written whole and atomically under a lock file, at most 500 rows (the oldest decided ones go first). A created request is also the grant: its code joins the project list of the requesting login (G10), as awb web user projects would. awb web requests list|create ID|decline ID does the same from the owner's terminal."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/OwnerProjectRequestCreate"
+            examples:
+              first:
+                value:
+                  id: R-abcdef
+                  request_id: ffffffffffffffffffffffffffffffff
+                  customer: CUST-Q7M4
+      responses:
+        "201":
+          description: "Created; the request reads created with its code and the login may open it."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OwnerProjectRequestDone"
+              examples:
+                created:
+                  value:
+                    request:
+                      id: R-abcdef
+                      created: "2026-12-09T09:30:00Z"
+                      goal: Size a three-tier web shop on CCE for CUST-Q7M4
+                      notes: ""
+                      kind: project
+                      state: created
+                      login: reader1
+                      code: tcp-k2wd
+                      decided: "2026-12-09T10:02:00Z"
+                    code: tcp-k2wd
+        "400":
+          description: "The body or a field is not valid; the creation's own refusals come as they are. The gateway refused the request."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-request-id-reads-r:
+                  value:
+                    error: A request id reads R-xxxxxx.
+                unsupported-form-fields:
+                  value:
+                    error: Unsupported form fields.
+                invalid-request:
+                  value:
+                    error: Invalid request.
+                select-a-valid-customer-or:
+                  value:
+                    error: Select a valid customer or Internal project.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "404":
+          description: No such request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                no-such-request:
+                  value:
+                    error: No such request.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: The request is decided already or being created right now.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-request-is-decided-already:
+                  value:
+                    error: This request is decided already.
+                this-request-is-being-created:
+                  value:
+                    error: This request is being created right now.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "502":
+          description: "The creation service gave no usable answer; the same request_id again is safe. The backend did not answer, or its answer was too large."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-project-service-did-not:
+                  value:
+                    error: "The project service did not answer. Press Create again: the same submission is checked and never made twice."
+                the-project-was-not-created:
+                  value:
+                    error: The project was not created.
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The request file cannot be read or written.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-request-list-cannot-be:
+                  value:
+                    error: The request list cannot be read right now.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/project-requests/decline:
+    post:
+      operationId: declineProjectRequest
+      tags:
+        - owner
+      summary: Decline an open request.
+      description: "The gateway answers these routes itself: it keeps the requests in project-requests.json of its state folder (/var/lib/awb-web), written whole and atomically under a lock file, at most 500 rows (the oldest decided ones go first). A created request is also the grant: its code joins the project list of the requesting login (G10), as awb web user projects would. awb web requests list|create ID|decline ID does the same from the owner's terminal."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/OwnerProjectRequestDecline"
+            examples:
+              first:
+                value:
+                  id: R-abcdef
+                  reason: Covered by tcp-q7m4.
+      responses:
+        "200":
+          description: "Declined; the reader sees the state and the reason."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OwnerProjectRequestDone"
+              examples:
+                declined:
+                  value:
+                    request:
+                      id: R-abcdef
+                      created: "2026-12-09T09:30:00Z"
+                      goal: Size a three-tier web shop on CCE for CUST-Q7M4
+                      notes: ""
+                      kind: project
+                      state: declined
+                      login: reader1
+                      reason: Covered by tcp-q7m4.
+                      decided: "2026-12-09T10:05:00Z"
+        "400":
+          description: The body is not valid or the name and secret check refused the reason. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-request-id-reads-r:
+                  value:
+                    error: A request id reads R-xxxxxx.
+                a-decline-has-an-id:
+                  value:
+                    error: A decline has an id and a reason, nothing else.
+                the-reason-is-at-most:
+                  value:
+                    error: The reason is at most 200 characters long.
+                invalid-request:
+                  value:
+                    error: Invalid request.
+                the-text-contains-a-name:
+                  value:
+                    error: The text contains a name, an address or another protected value. Write codes (CUST-XXXX, tcp-xxxx), never a customer or person name.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "404":
+          description: No such request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                no-such-request:
+                  value:
+                    error: No such request.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: The request is decided already.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-request-is-decided-already:
+                  value:
+                    error: This request is decided already.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The name check cannot run or the request file cannot be read or written.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-name-check-cannot-run:
+                  value:
+                    error: The name check cannot run right now, so nothing was saved. Try again later.
+                the-request-list-cannot-be:
+                  value:
+                    error: The request list cannot be read right now.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
 components:
   securitySchemes:
     session:
@@ -11235,6 +11965,259 @@ components:
       required:
         - published
         - backup
+    ProjectRequestNew:
+      type: object
+      description: "A reader's request for a project. There is no customer field: the owner chooses the customer when he creates the project."
+      properties:
+        goal:
+          type: string
+          description: "What the project should find out or build. No customer or person name: the name and secret check refuses one."
+          minLength: 1
+          maxLength: 500
+        notes:
+          type: string
+          description: Notes for the owner, optional.
+          maxLength: 1000
+        kind:
+          type: string
+          description: "The kind asked for; project when left out."
+          enum:
+            - query
+            - project
+      required:
+        - goal
+      additionalProperties: false
+    ProjectRequestCheck:
+      type: object
+      description: "The answer of POST /internal/text-check of the project creation socket, which the gateway alone calls (no route of the site). A body that is not {texts: [1 to 4 strings]} is refused with 400 and the text in x-awb-texts."
+      properties:
+        found:
+          type:
+            - string
+            - "null"
+          description: name or secret for the first text the one text screen refuses, null when all pass.
+          enum:
+            - name
+            - secret
+            - null
+      required:
+        - found
+      x-awb-texts:
+        - Invalid text check.
+    ProjectRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the request.
+          pattern: "^R-[a-z2-7]{6}$"
+        created:
+          type: string
+          description: When it was sent, UTC.
+          format: date-time
+        goal:
+          type: string
+          description: The goal as sent.
+        notes:
+          type: string
+          description: "The notes as sent; empty when none."
+        kind:
+          type: string
+          description: The kind asked for.
+          enum:
+            - query
+            - project
+        state:
+          type: string
+          description: open, created (the code is in code) or declined (the reason, if any, in reason).
+          enum:
+            - open
+            - created
+            - declined
+        code:
+          "$ref": "#/components/schemas/ProjectCode"
+        reason:
+          type: string
+          description: The owner's reason of a decline.
+        decided:
+          type: string
+          description: When the owner decided it, UTC.
+          format: date-time
+      required:
+        - id
+        - created
+        - goal
+        - notes
+        - kind
+        - state
+    OwnerProjectRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the request.
+          pattern: "^R-[a-z2-7]{6}$"
+        login:
+          type: string
+          description: The login of the reader who sent it.
+        created:
+          type: string
+          description: When it was sent, UTC.
+          format: date-time
+        goal:
+          type: string
+          description: The goal as sent.
+        notes:
+          type: string
+          description: "The notes as sent; empty when none."
+        kind:
+          type: string
+          description: The kind asked for.
+          enum:
+            - query
+            - project
+        state:
+          type: string
+          description: open, created or declined.
+          enum:
+            - open
+            - created
+            - declined
+        code:
+          "$ref": "#/components/schemas/ProjectCode"
+        reason:
+          type: string
+          description: The reason of a decline.
+        decided:
+          type: string
+          description: When it was decided, UTC.
+          format: date-time
+      required:
+        - id
+        - login
+        - created
+        - goal
+        - notes
+        - kind
+        - state
+    ProjectRequestList:
+      type: object
+      properties:
+        requests:
+          type: array
+          description: The requests of this login, the newest first.
+          items:
+            "$ref": "#/components/schemas/ProjectRequest"
+        can_create:
+          type: boolean
+          description: "Whether this page may create a project: always false on the main host, where creation is not served (T9 step 2). The portal shows New project only when true."
+        can_request:
+          type: boolean
+          description: "Whether this login may send a request: false for the single login of auth.json, which is no personal login."
+        kinds:
+          type: array
+          description: The kinds a request may ask for.
+          items:
+            type: string
+            enum:
+              - query
+              - project
+      required:
+        - requests
+        - can_create
+        - can_request
+        - kinds
+    ProjectRequestSent:
+      type: object
+      properties:
+        request:
+          "$ref": "#/components/schemas/ProjectRequest"
+        message:
+          type: string
+          description: The confirmation the portal shows.
+      required:
+        - request
+        - message
+    OwnerProjectRequestList:
+      type: object
+      properties:
+        requests:
+          type: array
+          description: Every request kept, the newest first.
+          items:
+            "$ref": "#/components/schemas/OwnerProjectRequest"
+        open:
+          type: integer
+          description: The open ones.
+          minimum: 0
+        kinds:
+          type: array
+          description: The kinds of a request.
+          items:
+            type: string
+            enum:
+              - query
+              - project
+      required:
+        - requests
+        - open
+        - kinds
+    OwnerProjectRequestCreate:
+      type: object
+      description: The goal is the request's own, never sent again.
+      properties:
+        id:
+          type: string
+          description: The request.
+          pattern: "^R-[a-z2-7]{6}$"
+        request_id:
+          type: string
+          description: "The request id of the creation, as POST /api/projects takes it; the same one again after a broken connection."
+          pattern: "^[a-f0-9]{32}$"
+        customer:
+          "$ref": "#/components/schemas/CustomerOrNone"
+        kind:
+          type: string
+          description: "The kind; the kind asked for when left out."
+          enum:
+            - query
+            - project
+        tags:
+          type: array
+          description: Tags of GET /api/project-options.
+          items:
+            type: string
+          maxItems: 20
+      required:
+        - id
+        - request_id
+      additionalProperties: false
+    OwnerProjectRequestDecline:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The request.
+          pattern: "^R-[a-z2-7]{6}$"
+        reason:
+          type: string
+          description: A short reason the reader sees, one line, without names.
+          maxLength: 200
+      required:
+        - id
+      additionalProperties: false
+    OwnerProjectRequestDone:
+      type: object
+      properties:
+        request:
+          "$ref": "#/components/schemas/OwnerProjectRequest"
+        code:
+          "$ref": "#/components/schemas/ProjectCode"
+        warning:
+          type: string
+          description: The warning of the creation, as POST /api/projects gives it.
+      required:
+        - request
     TakeDefaultRequest:
       type: object
       description: "Additional fields are ignored; no request text enters the note."

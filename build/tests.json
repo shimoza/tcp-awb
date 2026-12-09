@@ -40039,8 +40039,204 @@
    "name": "the tool answers over stdio read only",
    "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_the_tool_answers_over_stdio_read_only",
    "status": "passing"
+  },
+  {
+   "id": "reader-request-1",
+   "phase": "reader-project-request",
+   "name": "project requests: a reader gets no create route and the page never offers new project",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_a_reader_gets_no_create_route_and_the_page_never_offers_new_project",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-2",
+   "phase": "reader-project-request",
+   "name": "project requests: a request is stored with who when and state open",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_a_request_is_stored_with_who_when_and_state_open",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-3",
+   "phase": "reader-project-request",
+   "name": "project requests: bad fields are refused with a plain reason",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_bad_fields_are_refused_with_a_plain_reason",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-4",
+   "phase": "reader-project-request",
+   "name": "project requests: a name or a secret is refused and nothing is saved",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_a_name_or_a_secret_is_refused_and_nothing_is_saved",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-5",
+   "phase": "reader-project-request",
+   "name": "project requests: the check of the creation service finds names and secrets",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_the_check_of_the_creation_service_finds_names_and_secrets",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-6",
+   "phase": "reader-project-request",
+   "name": "project requests: the text check route answers the web user alone",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_the_text_check_route_answers_the_web_user_alone",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-7",
+   "phase": "reader-project-request",
+   "name": "project requests: the limits of one login",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_the_limits_of_one_login",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-8",
+   "phase": "reader-project-request",
+   "name": "project requests: a reader sees only the own requests",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_a_reader_sees_only_the_own_requests",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-9",
+   "phase": "reader-project-request",
+   "name": "project requests: a reader cannot call the owner actions",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_a_reader_cannot_call_the_owner_actions",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-10",
+   "phase": "reader-project-request",
+   "name": "project requests: owner create runs the creation and grants the reader",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_owner_create_runs_the_creation_and_grants_the_reader",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-11",
+   "phase": "reader-project-request",
+   "name": "project requests: a refused creation leaves the request open",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_a_refused_creation_leaves_the_request_open",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-12",
+   "phase": "reader-project-request",
+   "name": "project requests: owner decline with a checked reason",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_owner_decline_with_a_checked_reason",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-13",
+   "phase": "reader-project-request",
+   "name": "project requests: the owner page lists the requests with create and decline",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_the_owner_page_lists_the_requests_with_create_and_decline",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-14",
+   "phase": "reader-project-request",
+   "name": "project requests: cli list create and decline",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_cli_list_create_and_decline",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-15",
+   "phase": "reader-project-request",
+   "name": "project requests: cli refuses the host file without sudo",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_cli_refuses_the_host_file_without_sudo",
+   "status": "passing"
+  },
+  {
+   "id": "reader-request-16",
+   "phase": "reader-project-request",
+   "name": "project requests: the gateway reaches the check of the creation service on its socket",
+   "run": ".venv/bin/pytest tests/test_project_requests.py::test_the_gateway_reaches_the_check_of_the_creation_service_on_its_socket",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-1",
+   "phase": "intake-name-words",
+   "name": "name words: name words list is loaded and holds no first name",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_name_words_list_is_loaded_and_holds_no_first_name",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-2",
+   "phase": "intake-name-words",
+   "name": "name words: lower case verb after can is no person and teaches no form",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_lower_case_verb_after_can_is_no_person_and_teaches_no_form",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-3",
+   "phase": "intake-name-words",
+   "name": "name words: lower case person in the same place still goes everywhere",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_lower_case_person_in_the_same_place_still_goes_everywhere",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-4",
+   "phase": "intake-name-words",
+   "name": "name words: surname that is a verb is matched capitalised only",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_surname_that_is_a_verb_is_matched_capitalised_only",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-5",
+   "phase": "intake-name-words",
+   "name": "name words: table header word that is also a name stays",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_table_header_word_that_is_also_a_name_stays",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-6",
+   "phase": "intake-name-words",
+   "name": "name words: invented surname in the same header cell still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_invented_surname_in_the_same_header_cell_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-7",
+   "phase": "intake-name-words",
+   "name": "name words: plural of a listed mixed case abbreviation is technical",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_plural_of_a_listed_mixed_case_abbreviation_is_technical",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-8",
+   "phase": "intake-name-words",
+   "name": "name words: plural of an unknown mixed case word still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_plural_of_an_unknown_mixed_case_word_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-9",
+   "phase": "intake-name-words",
+   "name": "name words: first name as an item of a product list stays",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_first_name_as_an_item_of_a_product_list_stays",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-10",
+   "phase": "intake-name-words",
+   "name": "name words: person with surname in the same product list slot still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_person_with_surname_in_the_same_product_list_slot_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-11",
+   "phase": "intake-name-words",
+   "name": "name words: list of first names still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_list_of_first_names_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-12",
+   "phase": "intake-name-words",
+   "name": "name words: first name in prose next to one product still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_first_name_in_prose_next_to_one_product_still_goes",
+   "status": "passing"
   }
  ],
- "total_tests": 5720,
+ "total_tests": 5748,
  "checked": "2026-11-22"
 }

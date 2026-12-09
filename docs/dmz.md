@@ -16,7 +16,12 @@ customer data out of the model as far as it can:
   2026-11-25): IP addresses, host names, web addresses (the platform's endpoints included), hashes, UUIDs and tenant,
   domain or project numbers arrive as written, never a finding and never a token, so that a technical handover (Terraform,
   a Postman collection) stays usable. A technical word is never a name: `VMs`, `IPs`, `ECSs`, `VPCs`, `SGs`, an acronym
-  or its plural, a hyphen compound in lower case such as `pre-shared-key` and the words of `rules/allowed-terms.txt`.
+  or its plural, a hyphen compound in lower case such as `pre-shared-key`, the words of `rules/allowed-terms.txt` and
+  the plural of a mixed-case abbreviation or product that `rules/stop-words.txt` or `rules/tech-terms.txt` holds
+  (`TaurusDBs`). A plain English word that is also a name or a place (`rules/name-words.txt`: amend, born, care) is a
+  word in lower case, a learned form of one matches only capitalised where it stands as a name, and capitalised alone
+  at the start of a line, a table cell or a sentence it is no candidate. A first name that is a whole item of a comma
+  list of at least five products (Hive, Presto, ClickHouse, NAME, Impala) is a product (ask 2026-12-08-tcp-7zmx-1).
   A word of the German or English lists (`rules/known-words-de.txt`, `rules/known-words.txt`, `rules/common-words.txt`
   and, where it is built, the local German list `/etc/awb/rules-local/de-words.txt`) and a product or vendor name (`rules/vendor-names.txt`, `rules/source-platforms.txt`, `rules/tech-terms.txt`) is
   never a learned form and a guessed name matches whole words only: a letter of any script, a digit or a hyphen next to

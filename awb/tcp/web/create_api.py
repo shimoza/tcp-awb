@@ -34,6 +34,10 @@ DEFAULT_DOWN = 'The owner action could not finish.'
 REQUEST = re.compile(r'[a-f0-9]{32}')
 CUSTOMER = re.compile(codes.CUST)
 WEB_REGISTER_OFF = "New customers are registered on the owner's terminal, not in the console."
+TEXT_CHECK = '/internal/text-check'
+"""The name and secret check of a reader's project request (gateway.REQUEST_CHECK): the gateway alone calls it."""
+TEXT_CHECK_TEXTS = 4
+TEXT_CHECK_MAX = 2000
 
 
 class Problem(Exception):
@@ -57,6 +61,22 @@ def customer_issued(paths, code):
     issued it, by its folder in the outbox (register add opens it), the rule awb spawn keeps on the work side."""
     path = paths.outbox / code
     return bool(CUSTOMER.fullmatch(code or '')) and path.is_dir() and not path.is_symlink()
+
+
+def text_check(paths, texts):
+    """{'found': None}, or 'secret' or 'name' for the first text the one text screen refuses (a registered name or
+    structured data, or a password, key or token). Never a value. Raises what the name check raises when it cannot
+    run (CheckUnavailable is a RegisterError): nothing is saved then. The check of a reader's project request and
+    of the owner's decline reason (gateway.REQUEST_CHECK, awb web requests)."""
+    from awb import check
+    names = check.checker(paths.register)
+    for text in texts:
+        found = set(check.screen(text, names).found)
+        if found & set(check.SECRET_CLASSES):
+            return {'found': 'secret'}
+        if found:
+            return {'found': 'name'}
+    return {'found': None}
 
 
 class Journal:
@@ -224,6 +244,9 @@ class ProjectStore:
 
     def options(self):
         return {'kinds': list(projects.PROJECT_KINDS), 'tags': projects.known_tags()}
+
+    def text_check(self, texts):
+        return text_check(self.p, texts)
 
     def take_default(self, code: str, item: int) -> tuple[int, dict, str]:
         """Index the same OPEN.md items as owner status --all CODE, never request text.
@@ -422,6 +445,24 @@ class Handler(BaseHTTPRequestHandler):
             if uid != self.server.web_uid:
                 raise Problem(403, 'Not allowed.')
             store = self.server.store
+            if self.server.mode == 'projects' and self.path == TEXT_CHECK and self.command == 'POST':
+                try:
+                    lengths = self.headers.get_all('Content-Length', [])
+                    if len(lengths) != 1 or self.headers.get('Transfer-Encoding') or \
+                            self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+                        raise ValueError
+                    length = int(lengths[0])
+                    if not 0 < length <= 16384:
+                        raise ValueError
+                    raw = self.rfile.read(length)
+                    self.drained = True
+                    texts = json.loads(raw).get('texts') if len(raw) == length else None
+                    if not isinstance(texts, list) or not 0 < len(texts) <= TEXT_CHECK_TEXTS or \
+                            any(not isinstance(t, str) or len(t) > TEXT_CHECK_MAX for t in texts):
+                        raise ValueError
+                except (ValueError, UnicodeError, AttributeError):
+                    raise Problem(400, 'Invalid text check.') from None
+                return self.reply(200, store.text_check(texts))
             if self.command == 'GET':
                 status_route = re.fullmatch(r'/api/(customer|project)-operations/([a-f0-9]{32})', self.path)
                 if status_route and status_route[1] + 's' == self.server.mode:
