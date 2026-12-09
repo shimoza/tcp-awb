@@ -12,7 +12,7 @@
 # the specific language governing permissions and limitations under the License.
 #
 # The facts this server reads (facts.jsonl, services.md) are licensed under CC BY 4.0, see LICENSE.
-"""TCP Facts MCP server: the dataset TCP Facts as ten read-only tools, four prompts and the files of the dataset as
+"""TCP Facts MCP server: the dataset TCP Facts as eleven read-only tools, four prompts and the files of the dataset as
 resources for any MCP client.
 
 The file lies in the dataset folder (next to facts.jsonl and services.md) and runs locally:
@@ -37,7 +37,7 @@ tcp_facts_changes (the facts added, amended and retired since a date, from CHANG
 flavors that pass filters on vCPU, RAM, family, GPU, region and zone, from flavors.jsonl), tcp_flavor_compare (two
 flavors side by side), tcp_availability (is a service offered in a region, from availability.jsonl),
 tcp_service_map (the TCP service for a service of AWS or Azure with a fit grade and the gap, from mapping.jsonl),
-tcp_price_find (live prices from the public price API, only with --live; the dataset holds no price list) and
+tcp_conflicts (the open conflicts: two facts that say different things, the newest link first), tcp_price_find (live prices from the public price API, only with --live; the dataset holds no price list) and
 tcp_calculate (exact arithmetic with hours).
 
 Tables (server 1.5): flavors.jsonl, availability.jsonl and mapping.jsonl hold rows the build wrote only with a
@@ -46,6 +46,13 @@ without a row is "unknown", never a guess. A flavor row from the price list show
 that it can be ordered. A mapping row is a judgement with a fit (same, close, partly, none), a gap and the facts
 that back it. Every row comes with the citation lines of its facts. A dataset built before the tables answers that
 it holds none.
+
+Conflicts (server 1.6): two facts that say different things carry a link in facts.jsonl ("conflicts" with the other
+id, the kind and the date it was set; "conflicts_with" with the ids). The kinds: docs-vs-live (the documentation
+against a live test), price-vs-sd (a price page against the service description), old-vs-new (an older fact
+against a newer test). A search shows the two together, the live fact first (then the higher level, then the newer
+check); tcp_fact_get shows the other fact with its citation; tcp_conflicts lists every open conflict, the newest
+link first. A link is open while both facts are in the dataset; neither fact is right by the link alone.
 
 Prompts (a client shows them as commands): check_requirements, is_offered, size_and_price and what_changed. Each is
 a text that tells the assistant which tools to call and how to answer; the server runs no model.
@@ -101,7 +108,7 @@ from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, DecimalE
 from pathlib import Path
 
 SERVER = "tcp-facts"
-VERSION = "1.5"                     # 1.5: the tables (flavors, availability, mapping) and their four tools
+VERSION = "1.6"                     # 1.6: conflicting facts linked (tcp_conflicts); 1.5: the tables and four tools
 MODERN = "2026-07-28"               # no initialize: every request carries its version in _meta, server/discover
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")     # the initialize handshake
 PROTOCOLS = (MODERN,) + LEGACY
@@ -465,11 +472,91 @@ REPORT_NOTE = "a fact that looks wrong can be reported with its id at %s" % REPO
 
 
 def _hit(ds: Dataset, f: dict, today: str) -> dict:
-    return {"id": f["id"], "statement": f["statement"], "level": f.get("level", ""),
-            "level_name": LEVELS.get(f.get("level", ""), ""), "grade": f.get("grade", ""),
-            "checked": f.get("checked", ""), "source": f.get("source", ""), "expires": f.get("expires", ""),
-            "expired": bool(f.get("expires") and f["expires"] < today),
-            "citation": citation(f, ds.meta().get("date", ""))}
+    out = {"id": f["id"], "statement": f["statement"], "level": f.get("level", ""),
+           "level_name": LEVELS.get(f.get("level", ""), ""), "grade": f.get("grade", ""),
+           "checked": f.get("checked", ""), "source": f.get("source", ""), "expires": f.get("expires", ""),
+           "expired": bool(f.get("expires") and f["expires"] < today),
+           "citation": citation(f, ds.meta().get("date", ""))}
+    linked = links(ds, f)
+    if linked:
+        out["conflicts_with"] = [g["id"] for g, _, _ in linked]
+        out["conflict"] = "; ".join("conflicts with %s (%s, since %s)" % (g["id"], CONFLICT_KINDS.get(kind, kind),
+                                                                         since) for g, kind, since in linked)
+    return out
+
+
+# --------------------------------------------------------------------------- conflicting facts (server 1.6)
+
+CONFLICT_KINDS = {"docs-vs-live": "the documentation against a live test",
+                  "price-vs-sd": "a price page against the service description",
+                  "old-vs-new": "an older fact against a newer test"}
+MAX_CONFLICTS = 50                     # tcp_conflicts returns no more pairs than this, the newest link first
+CONFLICT_NOTE = ("two linked facts say different things and it is not settled which one holds: name both with "
+                 "their citation lines, say which one was tested live and which one was checked later, never pick "
+                 "one in silence")
+
+
+def links(ds: Dataset, f: dict) -> list[tuple[dict, str, str]]:
+    """The facts of this dataset that `f` conflicts with, as (fact, kind, since), by id. A link to a fact the
+    dataset does not hold is no link; an id of conflicts_with without its row in conflicts has no kind."""
+    rows = [c for c in f.get("conflicts") or [] if isinstance(c, dict)] if isinstance(f.get("conflicts"), list) \
+        else []
+    ids = f.get("conflicts_with") if isinstance(f.get("conflicts_with"), list) else []
+    rows += [{"id": i} for i in ids if i not in [c.get("id") for c in rows]]
+    out = []
+    for c in rows:
+        g = ds.fact(c.get("id"))
+        if g is not None and g is not f and g not in [x for x, _, _ in out]:
+            out.append((g, str(c.get("kind") or "unknown kind"), str(c.get("since") or "")))
+    return sorted(out, key=lambda x: str(x[0]["id"]))
+
+
+def live_first(f: dict) -> tuple:
+    """The order of two conflicting facts: the live one first, then the higher level, then the newer check."""
+    return (f.get("grade") != "live", -level_rank(f.get("level")), -_ordinal(f.get("checked")), str(f["id"]))
+
+
+def _about(f: dict, terms: list[str]) -> bool:
+    tags = {str(t).lower() for t in f.get("tags") or []}
+    return any(t.lower() in tags or t.lower().replace(" ", "-") in tags
+               or re.search(r"(?i)(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(t), f["statement"]) for t in terms)
+
+
+def conflicts(ds: Dataset, service: str | None = None) -> dict:
+    """The open conflicts of the dataset: every pair of linked facts that are both in it, the newest link first, each
+    with its kind and both facts, the live one first. `service` keeps the pairs of which one fact carries it as a
+    tag or names it (an AWS, Azure or German name also as its TCP service)."""
+    pairs: dict[tuple[str, str], tuple[str, str]] = {}
+    for f in ds.facts():
+        for g, kind, since in links(ds, f):
+            pairs.setdefault(tuple(sorted((str(f["id"]), str(g["id"])))), (kind, since))
+    out: dict = {}
+    terms: list[str] = []
+    if service is not None:
+        out["service"] = service
+        terms = [service.strip()] + [str(r[k]) for r in aliases_in(ds, service) for k in ("service", "search")
+                                     if isinstance(r.get(k), str) and r[k]]
+        terms = [t for t in dict.fromkeys(terms) if t]
+    today = datetime.date.today().isoformat()
+    rows = []
+    for (a, b), (kind, since) in sorted(pairs.items()):
+        both = sorted([ds.fact(a), ds.fact(b)], key=live_first)
+        if terms and not any(_about(f, terms) for f in both):
+            continue
+        rows.append({"kind": kind, "kind_name": CONFLICT_KINDS.get(kind, ""), "since": since,
+                     "facts": [_hit(ds, f, today) for f in both]})
+    rows.sort(key=lambda r: r["since"], reverse=True)
+    out.update(count=len(rows), conflicts=rows[:MAX_CONFLICTS])
+    if rows:
+        out["note"] = CONFLICT_NOTE + ("; %d more are not shown: narrow with service" % (len(rows) - MAX_CONFLICTS)
+                                       if len(rows) > MAX_CONFLICTS else "")
+        out["cite"] = CITE
+        out["report_wrong_fact"] = REPORT_NOTE
+    else:
+        out["note"] = ("no open conflict%s in this dataset: no two facts of it are linked as saying different things "
+                       "(a dataset built before server 1.6 carries no links)" % (" about %s" % service if service
+                                                                                  else ""))
+    return out
 
 
 def fact_get(ds: Dataset, fact_id: str) -> dict:
@@ -481,7 +568,16 @@ def fact_get(ds: Dataset, fact_id: str) -> dict:
                 "note": "no fact with this id in the dataset of %s: it may be retired, of another release or "
                         "mistyped. Do not state it; search again with tcp_facts_search" % ds.meta().get("date", "")}
     import urllib.parse
-    out = {"found": True, **f, **_hit(ds, f, datetime.date.today().isoformat())}
+    today = datetime.date.today().isoformat()
+    out = {"found": True, **f, **_hit(ds, f, today)}
+    linked = links(ds, f)
+    if linked:                                       # the other fact of each link, as a search would show it
+        out["conflicts"] = [dict(_hit(ds, g, today), kind=kind, kind_name=CONFLICT_KINDS.get(kind, ""), since=since)
+                            for g, kind, since in linked]
+        out["conflict_note"] = CONFLICT_NOTE
+    else:
+        out.pop("conflicts", None)                   # a link to a fact this dataset does not hold is no link
+        out.pop("conflicts_with", None)
     out["cite"] = CITE
     out["report_wrong_fact"] = REPORT + "&" + urllib.parse.urlencode(
         {"title": "Wrong fact %s" % f["id"], "fact_id": f["id"]})
@@ -535,7 +631,24 @@ def facts_search(ds: Dataset, query: str, tag: str | None = None, grade: str | N
         facts = [f for f in facts if level_rank(f.get("level")) >= level_rank(min_level)]
     today = datetime.date.today().isoformat()
     also = tuple(r["search"] for r in named if isinstance(r.get("search"), str) and r["search"])
-    hits = [dict(_hit(ds, f, today), score=round(s, 3)) for s, f in rank(query, facts, also)[:MAX_HITS]]
+    ranked = rank(query, facts, also)
+    scores = {str(f["id"]): s for s, f in ranked}
+    hits: list[dict] = []
+    placed: set[str] = set()
+    for _, f in ranked:                    # a fact with a conflict comes with the facts it is linked to, live first
+        if len(hits) >= MAX_HITS:
+            break
+        if str(f["id"]) in placed:
+            continue
+        group = sorted([f] + [g for g, _, _ in links(ds, f) if str(g["id"]) not in placed], key=live_first)
+        for g in group[:MAX_HITS - len(hits)]:
+            placed.add(str(g["id"]))
+            hit = _hit(ds, g, today)
+            if str(g["id"]) in scores:
+                hit["score"] = round(scores[str(g["id"])], 3)
+            else:                          # linked, not found by the words or the filters: shown for the pair
+                hit["shown_with"] = f["id"]
+            hits.append(hit)
     out: dict = {"query": query, "count": len(hits), "facts": hits,
                  "levels": "V4 kept live (tested live, rechecked every week by itself), V3 live (tested live), V2 "
                            "contract (service description), V1 docs (vendor documentation), V0 recheck due (past its "
@@ -556,6 +669,8 @@ def facts_search(ds: Dataset, query: str, tag: str | None = None, grade: str | N
     else:
         out["cite"] = CITE
         out["report_wrong_fact"] = REPORT_NOTE
+    if any("conflicts_with" in h for h in hits):
+        out["conflict_note"] = CONFLICT_NOTE + "; a pair stands together, the live fact first"
     return out
 
 
@@ -1354,7 +1469,8 @@ TOOLS = [
      "description": "Search the checked facts about T Cloud Public (TCP): services, flavors, limits, regions, APIs. "
                     "Returns up to 20 facts with id, statement, validation level (V4 kept live, V3 live, V2 "
                     "contract, V1 docs, V0 recheck due), grade (live = tested on a tenant, contract = service "
-                    "description, docs = vendor documentation), check date, source and expiry, best first. Answer "
+                    "description, docs = vendor documentation), check date, source and expiry, best first. A fact "
+                    "that conflicts with another comes with it, the live fact first. Answer "
                     "from these facts, put the citation line of each fact you use after it and name the level when "
                     "it is V0.",
      "inputSchema": {"type": "object", "properties": {
@@ -1368,9 +1484,9 @@ TOOLS = [
     {"name": "tcp_fact_get", "title": "Get one TCP fact",
      "annotations": dict(READ_ONLY, title="Get one TCP fact"),
      "description": "One checked fact by its id (such as KB-232P) with everything the dataset holds on it: statement, "
-                    "validation level, grade, check date, expiry, source, tags, what was tried for a negative, its "
-                    "ready citation line and the link to report it as wrong. Use it to check a citation or to read "
-                    "the source of a fact a search returned.",
+                    "validation level, grade, check date, expiry, source, tags, what was tried for a negative, the "
+                    "facts it conflicts with, its ready citation line and the link to report it as wrong. Use it to "
+                    "check a citation or to read the source of a fact a search returned.",
      "inputSchema": {"type": "object", "properties": {
          "id": {"type": "string", "maxLength": 40, "pattern": "^\\(?[A-Za-z0-9][A-Za-z0-9-]{1,37}\\)?$",
                 "description": "the id of the fact, such as KB-232P"}},
@@ -1460,6 +1576,17 @@ TOOLS = [
          "service": {"type": "string", "maxLength": 200, "description": "the service name, such as S3, Lambda, "
                      "Azure SQL Database or AKS"}},
          "required": ["cloud", "service"], "additionalProperties": False}},
+    {"name": "tcp_conflicts", "title": "List conflicting TCP facts",
+     "annotations": dict(READ_ONLY, title="List conflicting TCP facts"),
+     "description": "The open conflicts of the dataset, the newest first: pairs of facts that say different things, "
+                    "each with its kind (docs-vs-live: the documentation against a live test, price-vs-sd: a price "
+                    "page against the service description, old-vs-new: an older fact against a newer test), the "
+                    "date the link was set and both facts with their citation lines, the live fact first. Up to 50 "
+                    "pairs. Name both facts when you use one of them; the link does not say which one holds.",
+     "inputSchema": {"type": "object", "properties": {
+         "service": {"type": "string", "maxLength": 200, "description": "only pairs of which a fact carries this "
+                     "service as a tag or names it, such as OBS or RDS"}},
+         "additionalProperties": False}},
     {"name": "tcp_price_find", "title": "Find a TCP price",
      "annotations": dict(READ_ONLY, title="Find a TCP price"),
      "description": "Live TCP prices from the public price API. The dataset holds no price list: without --live "
@@ -1559,6 +1686,8 @@ def call_tool(ds: Dataset, name, args, arg_errors_are_results: bool = False) -> 
             payload = table_availability(ds, args["service"], args.get("region"))
         elif name == "tcp_service_map":
             payload = table_service_map(ds, args["cloud"], args["service"])
+        elif name == "tcp_conflicts":
+            payload = conflicts(ds, args.get("service"))
         elif name == "tcp_price_find":
             payload = price_find(ds, args["query"], args.get("region", "eu-de"), args.get("service"))
         else:
@@ -1774,7 +1903,8 @@ def _instructions(ds: Dataset) -> str:
             "Use tcp_calculate for every number you compute. A name of another provider (S3, AKS) or a German term "
             "is answered as an alias of a TCP service: the two are not the same product. The table tools "
             "(tcp_flavor_find, tcp_flavor_compare, tcp_availability, tcp_service_map) answer from rows only: no row "
-            "is unknown, a price list row is priced and not proven orderable, a mapping is a judgement with a gap."
+            "is unknown, a price list row is priced and not proven orderable, a mapping is a judgement with a gap. "
+            "Two facts that conflict come together, the live one first: name both (tcp_conflicts lists them all)."
             % (m.get("date", ""), m.get("best_before", ""), RULE))
 
 

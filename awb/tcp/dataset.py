@@ -90,6 +90,10 @@ facts.md and topics/ (a V0 line keeps the grade: "(KB-XXXX, V0 recheck due, live
 MANIFEST.json and the table "Validation levels" in README.md, PROMPT.md and HOW-TO.pdf, which defines each level in
 two plain lines and counts its facts. There is no level of an outside confirmation: the compiler is its own operator.
 
+Two facts that say different things (server 1.6, `awb kb conflict`) leave linked when both leave (`conflict_links`):
+"conflicts" ([{"id", "kind", "since"}]) and "conflicts_with" (the ids) in facts.jsonl on both facts, "; conflicts
+with KB-XXXX, KIND" in the parenthesis of each line of facts.md and topics/. A link to a fact that stays out goes.
+
 The alias of a test tenant in a source line or a statement is replaced by "a TCP test tenant", the names of
 the Workbench's own commands and parts (awb ..., the key service, the lab bucket) by plain words; the build proves
 both rewrites on planted text first and refuses to write a folder in which one is left. A source line and a
@@ -250,6 +254,7 @@ MCPB_TOOLS = (("tcp_facts_search", "The checked facts ranked by word overlap, fi
               ("tcp_flavor_compare", "Two flavors side by side, with what differs"),
               ("tcp_availability", "Is a service offered in a region, yes or no only from a row"),
               ("tcp_service_map", "The TCP service for a service of AWS or Azure, with fit grade, gap and facts"),
+              ("tcp_conflicts", "The open conflicts of facts that say different things, the newest first"),
               ("tcp_price_find", "Live price rows of eu-de or eu-nl from the public price API (only with --live)"),
               ("tcp_calculate", "Exact decimal arithmetic with hours as the unit"))
 MCPB_ICON = "icon.png"                               # the icon field of the manifest names it
@@ -425,13 +430,14 @@ UVX_ARGS = '["--from", "%s", "%s"]' % (GIT_URL, PACKAGE)
 MCP_CLIENTS = [
     ("h2", MCP_HEADING),
     ("p", "%s is a read-only MCP server over the files beside it: one Python file, standard library only, Python "
-          "3.10 or newer, JSON-RPC 2.0 over stdio. It has ten tools: tcp_facts_search (facts by words, tag or "
+          "3.10 or newer, JSON-RPC 2.0 over stdio. It has eleven tools: tcp_facts_search (facts by words, tag or "
           "grade, each with a ready citation line), tcp_fact_get (one fact by its id with its source), "
           "tcp_service_check (offered or not, from services.md, with the checked facts behind the service), "
           "tcp_facts_changes (the facts added, amended and retired since a date, from %s), tcp_flavor_find (the "
           "flavors that pass filters on vCPU, RAM, family, GPU, region and zone), tcp_flavor_compare (two flavors "
           "side by side), tcp_availability (is a service offered in a region), tcp_service_map (the TCP service "
-          "for a service of AWS or Azure), tcp_price_find (live "
+          "for a service of AWS or Azure), tcp_conflicts (the open conflicts: two facts that say different "
+          "things, such as the documentation and a live test, the newest first), tcp_price_find (live "
           "price rows of eu-de or eu-nl, only with --live) and tcp_calculate (exact arithmetic in hours, a month "
           "is 720 h). It reads no "
           "file outside its folder, opens no connection without --live or --check-update and writes nothing."
@@ -456,7 +462,7 @@ MCP_CLIENTS = [
           "services behave the same." % ALIASES_FILE),
     ("p", "Claude Desktop, one click: download %s (a release asset of the newest release, the same bytes as its "
           "release asset tcp-facts-<date>.mcpb) and open it (double click, or drag it into Settings, Extensions). Claude Desktop "
-          "shows the extension and its ten tools; press Install. The file carries the server and the data of that "
+          "shows the extension and its eleven tools; press Install. The file carries the server and the data of that "
           "build. It needs Python 3.10 or newer on the machine. The settings of the extension have two switches, "
           "\"Live prices\" and \"Check for a newer dataset\". Both are off until you turn them on."
           % MCPB_LATEST_URL),
@@ -573,7 +579,33 @@ def fact_line(r: dict) -> str:
     """One fact: "- STATEMENT (KB-XXXX, V3 live, checked D)"; a V0 fact keeps its grade after the level."""
     lv = r.get("level", "")
     said = kb.level_label(lv) + (", " + r["grade"] if lv == "V0" else "") if lv else r["grade"]
-    return "- %s (%s, %s, checked %s)" % (tenant_free(r["statement"]), r["id"], said, r["checked"])
+    linked = "".join("; conflicts with %s, %s" % (c["id"], c["kind"]) for c in r.get("conflicts", ()))
+    return "- %s (%s, %s, checked %s%s)" % (tenant_free(r["statement"]), r["id"], said, r["checked"], linked)
+
+
+def conflict_links(records: list[dict]) -> list[dict]:
+    """The conflict links of the facts that leave (server 1.6): a link is kept when both of its facts are among the
+    records and written on both of them, also when only one entry still carried it. A fact with a link gets
+    "conflicts" ([{"id", "kind", "since"}] by id) and "conflicts_with" (the ids); a link to a fact that stays out
+    goes and so do both fields of a fact without a link."""
+    ids = {r["id"] for r in records}
+    pairs: dict[tuple[str, str], dict] = {}
+    for r in records:
+        for c in r.pop("conflicts", None) or ():
+            if isinstance(c, dict) and c.get("id") in ids and c["id"] != r["id"] \
+                    and c.get("kind") in kb.CONFLICT_KINDS:
+                pairs.setdefault(tuple(sorted((r["id"], c["id"]))), {"kind": c["kind"], "since": str(c.get("since"))})
+        r.pop("conflicts_with", None)
+    linked: dict[str, list[dict]] = {}
+    for (a, b), link in pairs.items():
+        linked.setdefault(a, []).append(dict(link, id=b))
+        linked.setdefault(b, []).append(dict(link, id=a))
+    for r in records:
+        if r["id"] in linked:
+            r["conflicts"] = [{"id": c["id"], "kind": c["kind"], "since": c["since"]}
+                              for c in sorted(linked[r["id"]], key=lambda c: c["id"])]
+            r["conflicts_with"] = [c["id"] for c in r["conflicts"]]
+    return records
 
 
 def level_counts(records: list[dict]) -> dict[str, int]:
@@ -1505,6 +1537,7 @@ def _build(p: config.Paths, *, out: Path, today: datetime.date | None = None,
     left["about a third-party product"] = before - len(records)
     if not records:
         raise DatasetError("no fact left after the third-party filter: nothing to build")
+    records = conflict_links(records)
     for r in records:
         r["statement"] = tenant_free(r["statement"])
         r["source"] = public_source(source_note(r["source"]), r["grade"], r["checked"])
@@ -1822,9 +1855,10 @@ def mcpb_manifest(day: str, best_before: str, facts: int) -> dict:
     return {"manifest_version": MCPB_SPEC, "name": SLUG, "display_name": NAME, "version": version,
             "description": "Unofficial T Cloud Public (TCP) MCP server: %d checked facts, read-only. Best before %s."
                            % (facts, best_before),
-            "long_description": "Ten read-only tools over the dataset %s of %s: facts, one fact by its id, offered "
+            "long_description": "Eleven read-only tools over the dataset %s of %s: facts, one fact by its id, offered "
                                 "or not, what changed since a date, flavors by size, two flavors compared, a "
-                                "service in a region, services of AWS and Azure mapped to TCP, live prices and "
+                                "service in a region, services of AWS and Azure mapped to TCP, the facts that "
+                                "conflict, live prices and "
                                 "exact arithmetic. Four "
                                 "prompts and the files of the dataset as resources. Unofficial. No network unless you "
                                 "switch on live prices or the update check in the settings, nothing written."

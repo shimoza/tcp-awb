@@ -653,10 +653,12 @@ def test_the_build_packs_an_mcp_bundle_with_the_manifest_the_specification_requi
     assert server["mcp_config"]["command"] == "python3"
     assert server["mcp_config"]["args"] == ["${__dirname}/tcp_facts_mcp.py"]
     assert server["mcp_config"]["platform_overrides"]["win32"]["command"] == "python"
-    assert [t["name"] for t in m["tools"]] == ["tcp_facts_search", "tcp_fact_get", "tcp_service_check",
-                                               "tcp_facts_changes", "tcp_flavor_find", "tcp_flavor_compare", "tcp_availability", "tcp_service_map",
-                                               "tcp_price_find", "tcp_calculate"]
-    # tcp_fact_get: server 1.3, tcp_facts_changes: server 1.4, the four table tools: server 1.5
+    ten = ["tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_facts_changes", "tcp_flavor_find",
+           "tcp_flavor_compare", "tcp_availability", "tcp_service_map", "tcp_price_find", "tcp_calculate"]
+    assert [t["name"] for t in m["tools"] if t["name"] in ten] == ten
+    assert [t["name"] for t in m["tools"]] == [n for n, _ in dataset.MCPB_TOOLS]
+    # tcp_fact_get: server 1.3, tcp_facts_changes: server 1.4, the four table tools: server 1.5; tcp_conflicts
+    # (server 1.6) and the pin of the whole list are in tests/test_facts_mcp_16.py
     assert m["compatibility"]["runtimes"]["python"] == ">=3.10"
 
 

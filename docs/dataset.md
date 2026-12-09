@@ -13,7 +13,7 @@ awb dataset build
 
 That writes `~/tcp-shared/datasets/tcp-facts-<date>/`, its zip and `tcp-facts-<date>.mcpb` (the one-click extension for Claude Desktop): `facts.md` with every fact on one line, grouped
 by topic and small enough for one chat, one file per topic under `topics/`, `facts.jsonl` with the metadata, the
-list of orderable services, a `PROMPT.md` and a `HOW-TO.pdf`. A fact leaves the dataset only when something invalidates it (retired or superseded, refuted by a recheck, a service the service description no longer offers), never for its date: an expired fact stays, marked `recheck due` with its check date in `facts.md` and counted in the freshness line of the README. A contract fact whose source cites the current revision of the service description (or cites none and was checked on or after it) is not due for its date while that revision is current; a new revision requests its recheck. Source notes of the import of 2026-10-20 leave as "earlier private knowledge base", not "old setup". Every fact carries its validation level, from its grade, its check block and its check date alone: V4 kept live (a live fact whose read or write block the weekly recheck takes), V3 live, V2 contract, V1 docs and V0 recheck due (past its check date). It is `level` in `facts.jsonl`, `(KB-XXXX, V3 live, checked DATE)` in `facts.md` and `topics/`, the counts in `MANIFEST.json` and the table "Validation levels" in the README, PROMPT.md and HOW-TO.pdf, two plain lines per level with its count. No level stands for a confirmation from outside. The dataset holds no price list (no `prices/` folder, no
+list of orderable services, a `PROMPT.md` and a `HOW-TO.pdf`. A fact leaves the dataset only when something invalidates it (retired or superseded, refuted by a recheck, a service the service description no longer offers), never for its date: an expired fact stays, marked `recheck due` with its check date in `facts.md` and counted in the freshness line of the README. A contract fact whose source cites the current revision of the service description (or cites none and was checked on or after it) is not due for its date while that revision is current; a new revision requests its recheck. Source notes of the import of 2026-10-20 leave as "earlier private knowledge base", not "old setup". Every fact carries its validation level, from its grade, its check block and its check date alone: V4 kept live (a live fact whose read or write block the weekly recheck takes), V3 live, V2 contract, V1 docs and V0 recheck due (past its check date). It is `level` in `facts.jsonl`, `(KB-XXXX, V3 live, checked DATE)` in `facts.md` and `topics/`, the counts in `MANIFEST.json` and the table "Validation levels" in the README, PROMPT.md and HOW-TO.pdf, two plain lines per level with its count. No level stands for a confirmation from outside. Two facts that say different things and were linked with `awb kb conflict` (server 1.6) leave linked when both leave: `conflicts` (`[{"id", "kind", "since"}]`) and `conflicts_with` (the ids) in `facts.jsonl` on both facts, `; conflicts with KB-XXXX, KIND` inside the parenthesis of each line in `facts.md` and `topics/`; a link to a fact that stays out goes. The dataset holds no price list (no `prices/` folder, no
 price file in `MANIFEST.json`): prices come live from the public price API with `--live` of the MCP server. Every text file
 opens with the rules for the assistant that reads it, so a person attaches `facts.md` to ChatGPT, Claude or a local
 model and types `Use the attached TCP Facts. Answer: <question>`. The dataset carries a best-before date of 30 days. Its README, PROMPT.md and HOW-TO.pdf warn against customer data in prompts to a public model.
@@ -137,13 +137,16 @@ Every build carries `tcp_facts_mcp.py`, in the zip, in the `.mcpb` and in the ro
 `awb/tcp/tcp_facts_mcp.py`. It is a read-only MCP server over the files beside it: one Python file, standard library
 only, Python 3.10 or newer, JSON-RPC 2.0 over stdio. It speaks the Model Context Protocol revision 2026-07-28
 (`server/discover`, the version in the `_meta` of each request, no handshake) and the handshake revisions 2025-11-25
-to 2024-11-05. Its tools carry a title and read-only annotations. It has ten tools (server 1.5):
+to 2024-11-05. Its tools carry a title and read-only annotations. It has eleven tools (server 1.6):
 
 - `tcp_facts_search`: the facts ranked by word overlap, filtered by tag, grade or a minimum validation level
   (`min_level`, V0 to V4), at most 20, each with its id, level, grade, check date, source, expiry and a ready
-  citation line such as `(KB-232P, V4 kept live, checked 2026-07-19, TCP Facts 2026-12-02)`
+  citation line such as `(KB-232P, V4 kept live, checked 2026-07-19, TCP Facts 2026-12-02)`. A fact linked as
+  conflicting comes with the other fact of the link, the live fact first (then the higher level, then the newer
+  check), also when the other one was not found by the words or the filters (`shown_with`)
 - `tcp_fact_get`: one fact by its id with every field of `facts.jsonl`, its citation line and a link to the issue
-  form filled with its id; an id the dataset does not hold is answered with `found: false`
+  form filled with its id; an id the dataset does not hold is answered with `found: false`. A linked fact shows the
+  other fact of each link with its kind, date and citation line
 - `tcp_service_check`: offered or not, from `services.md`, with the revision of the service description. An offered
   service comes with the checked facts behind it (a fact whose tag is a name of the service or whose statement
   names it in full), the highest validation level first, at most 10 with the count of all. A name of AWS or Azure
@@ -161,6 +164,11 @@ to 2024-11-05. Its tools carry a title and read-only annotations. It has ten too
 - `tcp_service_map`: the TCP service for an AWS or Azure service, from `mapping.jsonl`, with the fit (same, close,
   partly, none), the note, the gap, `lowered_from` when the build lowered the fit and `facts_waiting`, the cited
   facts that wait for a recheck (V0). A mapping is a judgement, not a promise
+- `tcp_conflicts`: the open conflicts, the newest link first, at most 50 with the count of all, optionally only
+  those of a `service` (a tag or a name in a statement; an AWS, Azure or German name also as its TCP service). Each
+  pair carries its kind (`docs-vs-live`, `price-vs-sd`, `old-vs-new`), the date the link was set and both facts
+  with their citation lines, the live fact first. A link comes from `awb kb conflict`, is open while both facts are
+  in the dataset and does not say which one holds
 - `tcp_price_find`: price rows of `eu-de` or `eu-nl` from the public price API, only with `--live` and a service
   short name, no credentials needed; every row carries its fetch time and the address of the price API
 - `tcp_calculate`: exact decimal arithmetic with hours as the unit (a month is 720 h, as the price calculator counts it)
@@ -211,7 +219,7 @@ dataset put --github` uploads it as a release asset next to the zip, with a copy
 name `tcp-facts.mcpb` (written into the folder by the build; the put refuses a copy that differs). So
 https://github.com/shimoza/tcp-facts/releases/latest/download/tcp-facts.mcpb is always the newest bundle: the public
 README names that link right under its disclaimer and again in its "MCP clients" part, and so does `HOW-TO.pdf`.
-Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its ten tools; press
+Download it and open it (double click, or drag it into Settings, Extensions). Claude Desktop shows the extension with its eleven tools; press
 Install. It needs Python 3.10 or newer on the machine. The manifest has two settings of the user (`user_config`),
 "Live prices" and "Check for a newer dataset", both booleans and off by default; they reach the server as
 `TCP_FACTS_LIVE` and `TCP_FACTS_CHECK_UPDATE` (`env` of `mcp_config`, also in the Windows override). A new build is a new file: install it over the old one. The

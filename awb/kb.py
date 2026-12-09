@@ -19,6 +19,8 @@ Header keys, always in this order:
               every grade but live)
     source    where the fact comes from, one line
     tried     what was tried to prove a negative, `;`-separated, at least two (only when given)
+    conflicts the facts this one conflicts with, `;`-separated, each `KB-XXXX KIND DATE` (KIND one of
+              CONFLICT_KINDS, DATE the day the link was set); written on both entries by `conflict` (only when set)
     retired   ISO date the entry was withdrawn (only when it was)
     why       why it was withdrawn, one line (only when it was)
 
@@ -60,6 +62,13 @@ KEEP. `renew ID --source URL` records that a standing entry still holds where it
 the new source, the grade kept. `expired --days N` adds the entries that expire in the next N days. All three run
 the checks of `amend`. The dataset build leaves a merged entry out like every retired one.
 
+`conflict --kind KIND A B` links two standing facts of one scope that say different things (B-120, candidate S1 of
+the questions of 2026-12-08): the documentation against a live test (docs-vs-live), a price page against the
+service description (price-vs-sd), an old fact against a newer test (old-vs-new). Both entries get the header line
+`conflicts` with the other id, the kind and the date; `conflict --clear A B` takes the link from both. Neither fact
+changes otherwise: the link says that somebody has to find out which one holds. The dataset build carries a link
+when both of its facts leave.
+
 `purge ID... --owner-word TEXT` removes retired entries of another scope than tcp for good (the owner's word of
 2026-11-26: no HCS, HCI or HCE knowledge on the TCP side). An active entry or a tcp entry is refused and nothing is
 removed. The ids go into entries/PURGED with the date and his word, so `add` never draws a purged id, INDEX.md is
@@ -98,6 +107,8 @@ page as a source and what they recommend pass.
     awb kb merge [--why TEXT] [--source TEXT] KEEP DROP
     awb kb purge --owner-word TEXT ID...     retired entries of another scope than tcp, removed and committed
     awb kb renew --source URL [--checked D] ID
+    awb kb conflict --kind docs-vs-live|price-vs-sd|old-vs-new ID ID
+    awb kb conflict --clear ID ID
     awb kb find [--scope S] [--top N | --all] WORDS...
     awb kb show ID
     awb kb how ID -                          the check block from standard input
@@ -117,7 +128,7 @@ page as a source and what they recommend pass.
                                                release, with source and grade; writes the mark `awb dataset put`
                                                needs (awb/kbreview.py, G6 of the threat model)
 
-Exit codes: 0 ok, 1 refused (add, amend, retire, merge, renew, purge) or expired entries found (expired), 2 usage or error.
+Exit codes: 0 ok, 1 refused (add, amend, retire, merge, renew, purge, conflict) or expired entries found (expired), 2 usage or error.
 """
 from __future__ import annotations
 
@@ -159,12 +170,16 @@ _SHORT_RE = (("stock", re.compile(r"(?i)\b(?:sold[ -]out|sell-?outs?|out of stoc
              ("quota", re.compile(r"(?i)\bquotas?\b")),
              ("price", re.compile(r"(?i)\bprices?\b")))
 """Class of a fact and the days until it has to be checked again."""
-KEYS = ("id", "scope", "tags", "grade", "checked", "class", "expires", "source", "tried", "retired", "why")
+KEYS = ("id", "scope", "tags", "grade", "checked", "class", "expires", "source", "tried", "conflicts", "retired",
+        "why")
 REQUIRED = ("id", "scope", "tags", "grade", "checked", "class", "expires", "source")
 """The keys every entry file carries. `tried`, `retired` and `why` are written only when they are set, so an
 entry written before they existed still parses. Listed by name, not by position in KEYS: a new key must be
 decided to be required, never become required by being appended."""
 SEPARATOR = "---"
+CONFLICT_KINDS = ("docs-vs-live", "price-vs-sd", "old-vs-new")
+"""What two conflicting facts set against each other (B-120): the documentation against a live test, a price page
+against the service description, an old fact against a newer test."""
 # the check block: what a run sends to prove the statement again, after the statement (design F4, section 1)
 CHECK_SEPARATOR = "--- check"
 CHECK_KEYS = ("tier", "event", "region", "calls", "expect", "confirms", "refutes", "control", "needs")
@@ -307,6 +322,7 @@ class Entry:
     retired: str = ""      # the ISO date it was withdrawn, empty while the entry stands
     why: str = ""          # why it was withdrawn
     check: tuple[tuple[str, str], ...] = ()   # the check block as (key, value) in the order of CHECK_KEYS
+    conflicts: tuple[tuple[str, str, str], ...] = ()   # (id, kind, date set) of every fact it conflicts with, by id
     path: Path | None = None
 
     @property
@@ -881,6 +897,8 @@ def render(e: Entry) -> str:
     ]
     if e.tried:
         lines.append("tried: %s" % "; ".join(e.tried))
+    if e.conflicts:
+        lines.append("conflicts: %s" % "; ".join(" ".join(c) for c in e.conflicts))
     if e.retired:
         lines += ["retired: %s" % e.retired, "why: %s" % e.why]
     text = "\n".join(lines) + "\n" + SEPARATOR + "\n" + e.statement + "\n"
@@ -956,6 +974,17 @@ def parse(text: str, name: str = "entry", path: Path | None = None) -> Entry:
     if not fields["source"]:
         raise bad("source", "is empty")
     tried = tuple(t.strip() for t in fields.get("tried", "").split(";") if t.strip())
+    conflicts = []
+    if "conflicts" in fields:
+        for item in fields["conflicts"].split(";"):
+            parts = item.split()
+            if len(parts) != 3 or not ID_RE.fullmatch(parts[0]) or parts[1] not in CONFLICT_KINDS \
+                    or not _valid_date(parts[2]):
+                raise bad("conflicts", "must be a ;-list of KB-XXXX KIND DATE, KIND one of %s"
+                          % ", ".join(CONFLICT_KINDS))
+            if parts[0] == fields["id"] or parts[0] in [c[0] for c in conflicts]:
+                raise bad("conflicts", "names its own id or one id twice")
+            conflicts.append(tuple(parts))
     body = lines[sep + 1:]
     # the statement ends at the line --- check; an entry without it parses as before
     end = body.index(CHECK_SEPARATOR) if CHECK_SEPARATOR in body else len(body)
@@ -968,7 +997,7 @@ def parse(text: str, name: str = "entry", path: Path | None = None) -> Entry:
     return Entry(id=fields["id"], scope=fields["scope"], tags=tags, grade=fields["grade"], checked=fields["checked"],
                  cls=fields["class"], expires=fields["expires"], source=fields["source"], tried=tried,
                  statement=statement, retired=fields.get("retired", ""), why=fields.get("why", ""), check=check,
-                 path=path)
+                 conflicts=tuple(sorted(conflicts)), path=path)
 
 
 def parse_block(lines: Sequence[str], name: str = "entry", first: int = 1) -> tuple[tuple[str, str], ...]:
@@ -1805,6 +1834,69 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
                      today, reg)
 
 
+def conflict(first_id: str, second_id: str, kind: str | None = None, *, clear: bool = False, where=None,
+             register_path: Path | None = None, today: date | None = None) -> tuple[Entry, Entry]:
+    """Link two facts that say different things, on both entries: each names the other with `kind` (one of
+    CONFLICT_KINDS) and today's date. With `clear` the link goes from both, also when only one of them still carried
+    it. Both entries stand and are of one scope; a link that is there already is refused (clear it first, then set
+    another kind) and so is a clear of facts that are not linked. Returns both entries as written. Raises Refused or
+    KBError. Both files and INDEX.md are written under one lock and put back when one write fails."""
+    today = today or date.today()
+    folder = root(where)
+    first_id, second_id = first_id.strip().upper(), second_id.strip().upper()
+    if first_id == second_id:
+        raise KBError("a fact cannot conflict with itself")
+    if clear == (kind is not None):
+        raise KBError("give a kind (%s) to set the link or clear it" % ", ".join(CONFLICT_KINDS))
+    if kind is not None and kind not in CONFLICT_KINDS:
+        raise KBError("the kind is one of %s" % ", ".join(CONFLICT_KINDS))
+    get(first_id, folder)
+    get(second_id, folder)
+    reg = register_of(register_path)
+    with _locked(folder):
+        entries = load(folder)
+        a, b = _pick(entries, first_id), _pick(entries, second_id)
+        linked = [c for c in a.conflicts if c[0] == b.id] + [c for c in b.conflicts if c[0] == a.id]
+        reasons: list[str] = []
+        if clear:
+            if not linked:
+                reasons.append("%s and %s are not linked as conflicting" % (a.id, b.id))
+        else:
+            for e in (a, b):
+                if e.is_retired:
+                    reasons.append("%s is retired (retired %s); link only entries that stand" % (e.id, e.retired))
+            if a.scope != b.scope:
+                reasons.append("%s is of scope %s and %s of scope %s; link only entries of one scope"
+                               % (a.id, a.scope, b.id, b.scope))
+            if linked:
+                reasons.append("%s and %s are linked already (%s since %s); clear the link first to set another kind"
+                               % (a.id, b.id, linked[0][1], linked[0][2]))
+        if reasons:
+            raise Refused(reasons)
+
+        def relinked(e: Entry, other: str) -> Entry:
+            kept = [c for c in e.conflicts if c[0] != other]
+            if not clear:
+                kept.append((other, kind, today.isoformat()))
+            return _replace(e, conflicts=tuple(sorted(kept)))
+
+        new_a, new_b = relinked(a, b.id), relinked(b, a.id)
+        paths = [folder / ENTRIES / (e.id + ".md") for e in (new_a, new_b)]
+        previous = [_read_text(path) for path in paths]
+        written: list[tuple[Path, str]] = []
+        try:
+            for path, e, old in zip(paths, (new_a, new_b), previous):
+                _write_atomic(path, render(e))
+                written.append((path, old))
+            write_index(folder, [new_a if e.id == a.id else new_b if e.id == b.id else e for e in entries], today,
+                        register_path=reg)
+        except BaseException:
+            for path, old in written:
+                _write_atomic(path, old)
+            raise
+        return new_a, new_b
+
+
 def merged_target(kb_id: str, where=None) -> list[str]:
     """The ids from `kb_id` along its merges to the entry that stands: [kb_id] when it was not merged, empty when
     there is no such entry. Follows at most MERGE_CHAIN merges and stops at a loop."""
@@ -2323,7 +2415,8 @@ def entry_level(e: Entry, today: date | None = None, *, requested: dict[str, lis
 def export_record(e: Entry, today: date) -> dict:
     return {"id": e.id, "scope": e.scope, "statement": e.statement, "grade": e.grade, "checked": e.checked,
             "expires": e.expires, "expired": e.is_expired(today), "class": e.cls, "tags": list(e.tags),
-            "source": e.source, "negative": e.negative, "tried": list(e.tried)}
+            "source": e.source, "negative": e.negative, "tried": list(e.tried),
+            **({"conflicts": [{"id": i, "kind": k, "since": d} for i, k, d in e.conflicts]} if e.conflicts else {})}
 
 
 CUSTOMER_READ = "live read on a customer tenant, %s"
@@ -2751,6 +2844,20 @@ def _cmd_renew(args, today: date) -> int:
     return 0
 
 
+def _cmd_conflict(args, today: date) -> int:
+    reg = register_of()
+    try:
+        a, b = conflict(args.first, args.second, args.kind, clear=args.clear, today=today)
+    except Refused as ref:
+        return _refused("conflict", ref, reg, today)
+    if args.clear:
+        print("cleared the conflict of %s and %s on both entries" % (a.id, b.id))
+    else:
+        print("linked %s and %s as conflicting (%s) on both entries, since %s"
+              % (a.id, b.id, args.kind, today.isoformat()))
+    return 0
+
+
 def _cmd_migrate_expiry(args, today: date) -> int:
     if args.dry_run == args.go:
         print("awb kb migrate-expiry: give --dry-run or --go", file=sys.stderr)
@@ -2855,6 +2962,14 @@ def _parser():
     s.add_argument("--checked", default=None, help="ISO date it was read (default: today)")
     s.add_argument("id")
     s.set_defaults(func=_cmd_renew)
+
+    s = sub.add_parser("conflict", help="link two facts that say different things, on both entries or clear the link")
+    group = s.add_mutually_exclusive_group(required=True)
+    group.add_argument("--kind", choices=CONFLICT_KINDS, default=None, help="what the two facts set against each other")
+    group.add_argument("--clear", action="store_true", help="take the link from both entries")
+    s.add_argument("first")
+    s.add_argument("second")
+    s.set_defaults(func=_cmd_conflict)
 
     s = sub.add_parser("find", help="entries ranked by word overlap")
     s.add_argument("--scope", default=None, choices=SCOPES)
