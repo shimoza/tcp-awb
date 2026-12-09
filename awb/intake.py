@@ -145,6 +145,7 @@ class IntakeResult:
     learn: Counter = field(default_factory=Counter)   # the learning loop (awb/wipelearn.py): learned, waiting, refused
     stamp: str = ""           # the stamp of the private report: what `awb import CODE --redo STAMP` takes
     failed: list[str] = field(default_factory=list)   # file ids with no copy whose original is in the vault (importfail)
+    lab_input: dict = field(default_factory=dict)     # the copies put into input/ of the lab bucket (awb/inputcopy.py)
 
     @property
     def blocked(self) -> bool:
@@ -882,7 +883,9 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
     With `learn` (awb import) the values the guessing rules tokenised go into the learning loop of the wipe
     (awb/wipelearn.py) before the reports are written; the public report carries its counts.
     Every run appends one row per file to the intake log of the outbox and keeps its public report under its stamp
-    (awb/importfail.py, `project` the code of the import): a failed file stays visible after the next import."""
+    (awb/importfail.py, `project` the code of the import): a failed file stays visible after the next import.
+    With `project` the copies then go into input/ of the project's folder of the lab bucket (awb/inputcopy.py);
+    `lab_input` of the result counts them."""
     try:
         files = [Path(f) for f in files]
     except (TypeError, ValueError):
@@ -913,10 +916,16 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
                     raise IntakeError("candidate review failed") from None
         with vault.vault_lock(p):
             _validate_files(files)
-            return _run(files, customer, p, reviewed=reviewed, redo=redo, trusted=trusted, progress=progress,
-                        paths=paths, learn=learn, project=project)
+            res = _run(files, customer, p, reviewed=reviewed, redo=redo, trusted=trusted, progress=progress,
+                       paths=paths, learn=learn, project=project)
     except vault.VaultError as err:
         raise IntakeError(_vault_message(err)) from None
+    # every route of the intake (awb import, its timer, awb bucket pull, the take of the key service): the sanitised
+    # copies into input/ of the project's folder of the lab bucket, after the vault lock; never undoes the intake
+    from awb import inputcopy
+
+    res.lab_input = inputcopy.put_copies(p, project, res.customer, res.outputs)
+    return res
 
 
 def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | None = None, trusted: bool = False,

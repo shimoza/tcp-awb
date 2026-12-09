@@ -81,8 +81,10 @@ def allowed_key(key: str, method: str, project: str | None, folder: str | None =
     if project and _CODE_RE.match(project):
         mine = own_folder(key, project, folder) if folder is not None else None
         if mine is not None and len(key) > len(mine):
-            if key.startswith(mine + bucket_layout.ARCHIVE + "/"):
-                return method in ("GET", "HEAD")    # the older versions are kept: read, never deleted by a session
+            if key.startswith((mine + bucket_layout.ARCHIVE + "/", mine + bucket_layout.INPUT)):
+                # the older versions are kept and input/ is the key service's (the sanitised copies of the intake):
+                # read, never deleted by a session
+                return method in ("GET", "HEAD")
             return method in ("GET", "HEAD", "DELETE")
         for sub in (IN, FROM):
             base = "%s/%s" % (project, sub)
@@ -97,7 +99,8 @@ def allowed_prefix(prefix: str, project: str | None, folder: str | None = None) 
     if not (project and _CODE_RE.match(project)):
         return False
     if folder is not None and own_folder(prefix, project, folder) and prefix in (folder, folder + IN,
-                                                                                folder + bucket_layout.SRC):
+                                                                                folder + bucket_layout.SRC,
+                                                                                folder + bucket_layout.INPUT):
         return True
     return prefix in ("%s/%s" % (project, IN), "%s/%s" % (project, FROM))
 
@@ -201,7 +204,9 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
             # "row": INDEX.md has a row of the key; its fetched "no" then wins over the owner's local record (G2)
             objects.append({"key": k, "size": n, "fetched": r.get("fetched", "no"), "date": r.get("date"),
                             "kind": r.get("kind") or put_kind(k), "row": bool(r)})
-        answer = {"ok": True, "objects": objects, "in": taken}
+        inputs = sum(1 for k, _, _ in c.list(lab_folder(ctx, project) + bucket_layout.INPUT).objects
+                     if not k.endswith("/"))
+        answer = {"ok": True, "objects": objects, "in": taken, "input": inputs}
         if moved is not None:
             answer.update(archived=moved["archived"], archive_failed=moved["failed"])
         return answer, None
@@ -633,7 +638,8 @@ def moved_rows(text: str, project: str) -> list[dict]:
     out = []
     for line in (text or "").splitlines():
         m = _MOVED_ROW_RE.fullmatch(line.strip())
-        if m and put_form(m.group(3), project) == "flat" and own_folder(m.group(4), project) \
+        if m and (put_form(m.group(3), project) == "flat" or input_key_ok(m.group(3), project)) \
+                and own_folder(m.group(4), project) \
                 and m.group(4).startswith(own_folder(m.group(4), project) + bucket_layout.ARCHIVE + "/"):
             out.append(dict(zip(("date", "time", "key", "target"), m.groups())))
     return out
@@ -656,9 +662,11 @@ def index_rows(text: str, project: str) -> list[dict]:
     return rows
 
 
-def index_text(project: str, rows: list[dict], moved: list[dict] | None = None) -> str:
+def index_text(project: str, rows: list[dict], moved: list[dict] | None = None,
+               inputs: list[dict] | None = None) -> str:
     """The text of INDEX.md of `project`: the rows newest first and, below them, the table of the older issues moved
-    to _archive/ (also the one-off move of tools/bucket_src_archive.py)."""
+    to _archive/ (also the one-off move of tools/bucket_src_archive.py) and the table of the sanitised copies of the
+    intake in input/ (`put_input_copy`)."""
     rows = sorted(rows, key=lambda r: (r["date"], r["time"], r["key"]), reverse=True)
     lines = ["# What %s put" % project, "",
              "Written by the key service on every put, delete and fetch. Newest first; the key is the object key in "
@@ -672,30 +680,40 @@ def index_text(project: str, rows: list[dict], moved: list[dict] | None = None) 
                   "first." % bucket_layout.ISSUE_DAYS, "",
                   "| " + " | ".join(MOVED_COLUMNS) + " |", "|" + "---|" * len(MOVED_COLUMNS)]
         lines += ["| %s | %s | %s | %s |" % (r["date"], r["time"], r["key"], r["target"]) for r in moved]
+    if inputs:
+        inputs = sorted(inputs, key=lambda r: (r["date"], r["time"], r["key"]), reverse=True)
+        lines += ["", INPUT_TITLE, "",
+                  "The sanitised copy of each file the intake took for the project, put by the key service after "
+                  "the intake; never an original. Newest first.", "",
+                  "| " + " | ".join(INPUT_COLUMNS) + " |", "|" + "---|" * len(INPUT_COLUMNS)]
+        lines += ["| %s | %s | %s | %s | %s |" % (r["fid"], r["date"], r["time"], r["key"], r["size"]) for r in inputs]
     return "\n".join(lines) + "\n"
 
 
 def write_index(c, project: str, rows: list[dict], ctx: Context | None = None,
-                moved: list[dict] | None = None) -> None:
+                moved: list[dict] | None = None, inputs: list[dict] | None = None) -> None:
     """INDEX.md in the project's folder from `rows`, newest first; with no row left it is deleted. The old INDEX.md
     under from-session/ goes once its rows are written into the new one (read_index reads both). Without `ctx` (no
     month to know) it is the INDEX.md of the old layout, as before 2026-12-05. Below the rows a second table records
-    the older issues moved to _archive/ (`archive_issues`): `moved` gives it, else the one INDEX.md holds is kept."""
+    the older issues moved to _archive/ (`archive_issues`): `moved` gives it, else the one INDEX.md holds is kept; the
+    same for the table of the input copies (`inputs`, `put_input_copy`). INDEX.md goes only with no row and no copy."""
     key = index_key(project)
-    if ctx is not None and moved is None:
-        moved = read_moved(ctx, c, project)
+    if ctx is not None and (moved is None or inputs is None):
+        text = _index_text(ctx, c, index_keys(ctx, project)[0]) or ""
+        moved = moved_rows(text, project) if moved is None else moved
+        inputs = input_rows(text, project) if inputs is None else inputs
     if ctx is not None:
         new, old = index_keys(ctx, project)
         # a project whose puts are all of the old layout keeps its old INDEX.md until the move carries it over
-        if c.head(new) is not None or any(put_form(r["key"], project) == "flat" for r in rows):
+        if c.head(new) is not None or inputs or any(put_form(r["key"], project) == "flat" for r in rows):
             key = new
             if c.head(old) is not None:
                 c.delete(old)
-    if not rows:
+    if not rows and not inputs:
         if c.head(key) is not None:
             c.delete(key)
         return
-    c.put_bytes(key, index_text(project, rows, moved).encode("utf-8"), "text/markdown")
+    c.put_bytes(key, index_text(project, rows, moved, inputs).encode("utf-8"), "text/markdown")
 
 
 def index_put(ctx: Context, c, project: str, key: str, kind: str, lang: str, size: int, review) -> None:
@@ -887,6 +905,135 @@ def archive_issues(ctx: Context, c, project: str) -> dict:
         except Exception as err:
             failures.append("INDEX.md not rewritten (%s)" % type(err).__name__)
     return {"archived": len(moved), "failed": len(failures), "failures": failures}
+
+
+# --------------------------------------------------------------------------- input/: the sanitised copies of the intake
+
+INPUT_TITLE = "## Sanitised input copies"
+INPUT_COLUMNS = ("file id", "date", "time", "key", "size")
+_INPUT_ROW_RE = re.compile(r"\| (F-[A-Z2-7]{4}) \| (\d{4}-\d{2}-\d{2}) \| (\d{2}:\d{2}) \| ([^|\s]+) \| (\d{1,15}) \|")
+_FID_RE = re.compile(r"^F-[A-Z2-7]{4}$")
+INPUT_MAX = bucket_layout.MAX_UPLOAD
+"""The largest sanitised copy the key service puts into input/ (a copy is text; the limit of the console)."""
+
+
+def input_key_ok(key, project: str) -> bool:
+    """`<YYYY-MM>/<code>/input/<YYYY-MM-DD>-<words>.md` of `project`: a key the key service gives an input copy."""
+    if not isinstance(key, str):
+        return False
+    folder = own_folder(key, project)
+    if folder is None or not key.startswith(folder + bucket_layout.INPUT):
+        return False
+    name = key[len(folder + bucket_layout.INPUT):]
+    return "/" not in name and len(name) <= bucket_layout.NAME_MAX and bool(_FLAT_NAME_RE.fullmatch(name)) \
+        and bool(re.match(r"\d{4}-\d{2}-\d{2}-", name)) and name.endswith(".md")
+
+
+def input_rows(text: str, project: str) -> list[dict]:
+    """The rows of the table of input copies of an INDEX.md of `project` (`put_input_copy`)."""
+    out = []
+    for line in (text or "").splitlines():
+        m = _INPUT_ROW_RE.fullmatch(line.strip())
+        if m and input_key_ok(m.group(4), project):
+            out.append(dict(zip(("fid", "date", "time", "key", "size"), m.groups())))
+    return out
+
+
+def outbox_copy(ctx: Context, customer: str, fid: str) -> Path | None:
+    """The sanitised copy `<outbox>/<customer>/<fid>.md` the intake wrote, None when there is none. Only this path:
+    never the vault, an original or a held file (a withheld file has no copy in the outbox)."""
+    if not (isinstance(fid, str) and _FID_RE.match(fid)):
+        return None
+    if not (isinstance(customer, str) and (_CUST_RE.match(customer) or _CODE_RE.match(customer))):
+        return None
+    path = ctx.paths_fn().outbox / customer / (fid + ".md")
+    try:
+        st = path.lstat()
+    except OSError:
+        return None
+    import stat as _stat
+
+    return path if _stat.S_ISREG(st.st_mode) and st.st_size <= INPUT_MAX else None
+
+
+def put_input_copy(ctx: Context, project: str, customer: str, fid: str, at: datetime.datetime | None = None,
+                   source: Path | None = None) -> dict:
+    """The sanitised copy `fid` of the intake of `project` (written to the outbox folder of `customer`) into input/
+    of the project's folder of the lab bucket, under `<German date>-<words>.md` (bucket_layout.input_name; a name taken
+    gets the German minute, as a put). A copy of the same file id put before (a redo) moves to _archive/ of the folder
+    first: copy, size and md5 compared, then deleted (filestidy.move_object), the move recorded in the table "Moved to
+    _archive/". INDEX.md records the file id, the date, the key and the size. Only the outbox copy goes up; `at` (the
+    time of the import) and `source` (the copy in the project's input/ when the outbox has none) are the backfill's
+    (awb/inputfill.py), never the admin op's."""
+    from awb import filestidy, obs, when
+
+    if not (isinstance(project, str) and _CODE_RE.match(project) and ctx.active_project(project) is not None):
+        raise XchgError("the project is not an active project")
+    if customer not in (project,) and not (isinstance(customer, str) and _CUST_RE.match(customer)):
+        raise XchgError("a customer code reads CUST-XXXX, or the project code for a project without one")
+    src = outbox_copy(ctx, customer, fid)
+    if src is None and source is not None and Path(source).name == "%s.md" % fid and Path(source).is_file() \
+            and not Path(source).is_symlink():
+        src = Path(source)
+    if src is None:
+        return {"ok": True, "state": "absent"}
+    data = src.read_bytes()
+    text = data.decode("utf-8", errors="replace")
+    c = ctx.client("lab")
+    now = when.local(at or _now())
+    folder = lab_folder(ctx, project)
+    name = bucket_layout.input_name(now.date().isoformat(), text)
+    stem, ext = os.path.splitext(name)
+    archived, failures = [], []
+    with _PUT_LOCK:
+        index = _index_text(ctx, c, index_keys(ctx, project)[0]) or ""
+        inputs, moved = input_rows(index, project), moved_rows(index, project)
+        for r in [r for r in inputs if r["fid"] == fid]:
+            try:
+                if c.head(r["key"]) is not None:
+                    target = archive_key(r["key"], folder)
+                    if c.head(target) is not None:
+                        t_stem, t_ext = os.path.splitext(target)
+                        target = free_key(c, t_stem, t_ext, page=False)
+                    result, reason = filestidy.move_object(c, r["key"], target)
+                    if result != filestidy.OK:
+                        failures.append(reason)
+                        continue
+                    moved.append({"date": now.date().isoformat(), "time": now.strftime("%H:%M"), "key": r["key"],
+                                  "target": target})
+                    archived.append(target)
+            except (OSError, obs.OBSError) as err:
+                failures.append("a call failed (%s)" % type(err).__name__)
+                continue
+            inputs.remove(r)
+        key = free_key(c, folder + bucket_layout.INPUT + stem, ext, page=False)
+        if not input_key_ok(key, project):
+            raise XchgError("the key service built no valid key")
+        c.put_bytes(key, data, "text/markdown")
+        inputs.append({"fid": fid, "date": now.date().isoformat(), "time": now.strftime("%H:%M"), "key": key,
+                       "size": len(data)})
+        try:
+            rows = read_index(ctx, c, project)
+            write_index(c, project, rows, ctx, moved=moved, inputs=inputs)
+        except (OSError, obs.OBSError):
+            failures.append(INDEX_NOT_WRITTEN)
+    answer = {"ok": True, "state": "put", "key": key, "size": len(data), "archived": archived}
+    if failures:
+        answer["failures"] = failures
+    return answer
+
+
+def serve_input_copy(ctx: Context, req: dict) -> dict:
+    """The admin op `lab_input_put` of the owner's processes (`awb import`, `awb import --auto`, `awb bucket pull`,
+    awb/inputcopy.py): one sanitised copy into input/ (`put_input_copy`). Errors come back as one line."""
+    from awb import obs
+
+    try:
+        return put_input_copy(ctx, req.get("project"), req.get("customer"), req.get("fid"))
+    except XchgError as err:
+        return {"ok": False, "kind": "refused", "error": str(err)}
+    except obs.OBSError as err:
+        return {"ok": False, "kind": "http", "status": err.status, "error": str(err)}
 
 
 def put_problems(ctx: Context, req: dict, body_path: Path, ident: str | None = None) -> list[str]:
@@ -1272,10 +1419,19 @@ def serve_take_owner(ctx: Context, req: dict, caller: str | None = None) -> dict
         raise XchgError("the copy into the project's folder did not arrive; the inbox keeps the file")
     c.delete(src)
     try:
-        res = intake.run([dst], customer, p, project=code)
+        with _input_direct(ctx):
+            res = intake.run([dst], customer, p, project=code)
     except intake.IntakeError:
         return _hold(ctx, code, customer, "intake")
     return _taken(ctx, code, customer, res)
+
+
+def _input_direct(ctx: Context):
+    """The intake of a take puts its copies into input/ from this process (awb/inputcopy.py), not through the admin
+    socket."""
+    from awb import inputcopy
+
+    return inputcopy.direct(lambda project, customer, fid: put_input_copy(ctx, project, customer, fid))
 
 
 def _taken(ctx: Context, code: str, customer: str, res) -> dict:
@@ -1309,7 +1465,8 @@ def _take_project(ctx: Context, code: str, project, ident: str, named: str | Non
     os.chmod(dst, 0o600)
     bucket._remember(p, f["key"], f["etag"])
     try:
-        res = intake.run([dst], customer, p, project=code)
+        with _input_direct(ctx):
+            res = intake.run([dst], customer, p, project=code)
     except intake.IntakeError:
         return _hold(ctx, code, customer, "intake")
     return _taken(ctx, code, customer, res)

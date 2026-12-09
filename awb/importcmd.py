@@ -616,6 +616,10 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                   learn_waiting=int(res.learn.get("waiting", 0)), learn_refused=int(res.learn.get("refused", 0)))
     _say("files taken: %d" % len(res.states))
     _say("copies written: %d%s" % (len(copies), " (replacing the earlier ones)" if redo else ""))
+    if res.lab_input:
+        from awb import inputcopy
+
+        _say("lab bucket input/: %s" % inputcopy.counts_text(res.lab_input))
     _say("wiped: %s" % intake.wiped_text(res.wiped))
     _say("kept as written: %s" % intake.kept_text(res.kept))
     if res.learn:

@@ -33,7 +33,7 @@ Results go back with `awb xchg put` into the project's own folder. A put never r
 name or structured data: a secret is replaced with [secret] in the copy, by the session and again by the key
 service and the put says `review: none` or `review: passed DATE`. A Markdown file arrives as md in `src/` and as HTML at the top of the folder to paste into a mail; the output ends with the line saying where the HTML is (Total Commander, the lab bucket and the folder). A mail tells you about each file. `awb
 fetch tcp-xxxx` in your own terminal downloads what is new at the top of the folder into `~/awb-fetch/tcp-xxxx/` with
-the names back (`--all` takes `src/` too). Then
+the names back (`--all` takes `src/` too, never `input/`). Then
 it archives every put you fetched 30 days or more ago (see "The archive without a plan" in [install.md](install.md#the-archive-without-a-plan)); `--no-archive` skips
 that.
 
@@ -43,6 +43,10 @@ month is the one the project was created. The words are the stem of `--as NAME` 
 and -), else the kind word of `--kind` (`doc` without it); `-de` or `-ru` follows when `--lang` or the text says German
 or Russian. A put whose name is taken (the document issued again) gets the German minute at the end,
 `offer-de-2026-12-05-1815.md`, then `-2`, `-3`, and never overwrites. No name check runs on the key (B-089).
+Every intake for a project (a take, `awb import`, the import timer) also puts its sanitised copies into
+`<YYYY-MM>/<code>/input/` of the lab bucket under `<German date>-<words>.md`, the words from the content
+(`2026-12-09-call-notes.md`), and lists them in INDEX.md; a redo moves the earlier copy to `_archive/` ("input/" in
+[bucket-layout.md](bucket-layout.md)). The project reads them and never deletes them.
 What you send or open lies at the top; Markdown, Russian reading copies and evidence go to `src/` of the folder and an
 older issue of a name moves to `_archive/` three days after a newer one was put ("Front and src" in
 [bucket-layout.md](bucket-layout.md)). Keys of

@@ -1020,14 +1020,14 @@ def _log_image(root: Path, ident: str, reason: str) -> None:
 def puts(code: str, tidy: bool = False, answer: dict | None = None) -> list[dict]:
     """Every put of `code` in both layouts as {"key", "size"} (the op PUTS of the key service): the files at the top
     of `<YYYY-MM>/<code>/` and in its `src/` and, until the move, the old keys under `<code>/from-session/`.
-    INDEX.md, in/ and _archive/ are the key service's, the take's and the archive's, never listed. With `tidy` the
+    INDEX.md, in/, input/ and _archive/ are the key service's, the take's and the archive's, never listed. With `tidy` the
     service first moves the older issues of a name to _archive/ (`awb xchg list`); `answer` takes its counts."""
     req = {"op": "obs", "method": "PUTS", "project": code}
     if tidy:
         req["tidy"] = True
     a = _ok(_call(req))
     if answer is not None:
-        answer.update({k: int(a.get(k) or 0) for k in ("archived", "archive_failed")})
+        answer.update({k: int(a.get(k) or 0) for k in ("archived", "archive_failed", "input")})
     return [o for o in a.get("objects", []) if isinstance(o.get("key"), str)
             and (o["key"].startswith("%s/%s" % (code, FROM)) or put_key_ok(o["key"], code))]
 
@@ -1054,6 +1054,9 @@ def put_list() -> list[str]:
                      % (counts["archived"], bucket_layout.ISSUE_DAYS))
     if counts.get("archive_failed"):
         lines.append("%d move(s) to _archive/ failed; the files stay where they are" % counts["archive_failed"])
+    if counts.get("input"):
+        lines.append("input/: %d sanitised copies of the intake (the key service's, read only)"
+                     % counts["input"])
     return lines
 
 

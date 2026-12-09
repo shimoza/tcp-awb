@@ -10,6 +10,7 @@ the files of a project are in one place in both.
     <results, flat>                  what the owner sends or opens: HTML, pdf, docx, xlsx, pptx, pictures
     src/                             lab bucket: Markdown, Russian reading copies, evidence and scripts
     in/                              the owner's originals before the intake
+    input/                           lab bucket: the sanitised copy of every file the intake took
     _archive/                        older issues of a name, old put-<hex> names, puts fetched 30 days ago
     INDEX.md                         lab bucket only: what the project put, written by the key service
 shared/inbox/                        files that belong to no project yet (both buckets)
@@ -50,6 +51,36 @@ oldest of its name.
 
 `awb xchg list` shows the top first, then `src/`. `awb xchg clean --key` of a Markdown or of its page deletes both.
 `awb fetch` takes the top, `--all` takes `src/` too, `_archive/` never; a page fetched marks the row of its Markdown.
+
+## input/
+
+Decided by the owner on 2026-12-09. The owner drops originals into `in/` under quick names (`text1.txt`,
+`call.txt`), and the project gets only their sanitised copies (`F-XXXX`). So that he sees what a file was without his
+mail, every intake for a project also puts each sanitised copy into `input/` of the project's folder of the lab
+bucket:
+
+- The name is `<German date of the import>-<words>.md`, for example `input/2026-12-09-call-notes.md`. The words come
+  from the content, never from the owner's file name: the subject of a mail, else the first heading of the copy,
+  else its first short line that reads as a title, else the kind (`document`, `sheet`, `slides`, `mail`, `notes`).
+  Plain words, at most 40 characters (`bucket_layout.input_name`). A name taken gets the German minute, as a put.
+- `INDEX.md` of the folder lists each copy in its table "Sanitised input copies": file id, date, time, key, size.
+- Every route of the intake does it, in `intake.run` itself (`awb/inputcopy.py`): `awb import CODE`, the timer
+  `awb import --auto`, `awb bucket pull` and the take of the key service (`awb inbox take`). The key service reads
+  the copy from the outbox (`<outbox>/<CUST or code>/F-XXXX.md`) by its file id, so an original or a held file never
+  goes up. A copy that cannot go up is counted (`lab bucket input/: 1 put, 0 failed` of `awb import`) and never
+  undoes the intake.
+- A redo (`awb import CODE --redo STAMP`) moves the earlier copy of the same file id to `_archive/` of the folder
+  (copy, size and md5, then delete; recorded in the table "Moved to _archive/") and puts the new one.
+- `input/` is no result: `awb fetch` and `awb xchg clean` leave it, `bucket_layout.is_result` says no, a session reads
+  it and never deletes or puts there, and `awb xchg list` gives its count in one line. `in/` of the owner bucket is
+  not touched.
+
+The copies of the intakes before 2026-12-09: `python tools/bucket_input_backfill.py --dry-run [--project CODE]`
+prints one line per copy (`input tcp-xxxx F-XXXX -> <key>`) and the counts; `--go` puts them through the same code.
+It takes the live projects (active and parked), the file ids of each project's `input/` folder and of its rows in
+the intake log of the outbox, never one whose newest row says withheld, and leaves out what INDEX.md lists already,
+so a second run puts nothing. It reads the outbox, else the project's `input/`, moves and deletes nothing, and uses
+the lab key pair of the password store only.
 
 ## File names
 

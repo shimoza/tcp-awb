@@ -517,7 +517,8 @@ def bucket_part(rows: list[dict], members: dict[int, list[int]], root: list[int]
         top = parts[0]
         if len(parts) > 1 and top in OWNER_TOP:
             return _row(r, "keep", reason="%s/, not a project folder" % top)
-        if len(parts) > 3 and _MONTH_RE.match(top) and _CODE_RE.match(parts[1]) and parts[2] in ("in", "out", ARCHIVE, "src"):
+        if len(parts) > 3 and _MONTH_RE.match(top) and _CODE_RE.match(parts[1]) and parts[2] in ("in", "out", ARCHIVE, "src",
+                                                                                              "input"):
             if parts[2] != "in":
                 return _row(r, "keep", reason="in its layout place", project=parts[1])
             if r["md5"] and (path, r["md5"]) in taken:

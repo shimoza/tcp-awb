@@ -197,10 +197,13 @@ Both buckets, the lab bucket `awb-lab-eu-de` and the owner bucket `awb`, have on
 intake and `_archive/` for older versions; files of no project lie in `shared/inbox/` and `shared/images/`. In the
 lab bucket what the owner sends or opens (the HTML letter, pdf, docx, xlsx) lies at the top of the folder and the
 Markdown, Russian reading copies and evidence in `src/`; an older issue of a name moves to `_archive/` three days
-after a newer one was put (2026-12-09). A name is
+after a newer one was put (2026-12-09). Every intake for a project also puts its sanitised copies into `input/` of
+the project's folder of the lab bucket, `input/2026-12-09-call-notes.md` named by the content, so the owner sees
+what a file was without his mail (2026-12-09). A name is
 lowercase words by meaning joined by hyphens, `-de` or `-ru` for a German or Russian document and, when the
 document is issued again, the German time at the end: `migration-plan-de-2026-12-05-1815.md`. Every time is German
-time. `tools/bucket_relayout.py` and `tools/bucket_src_archive.py` move the old keys;
+time. `tools/bucket_relayout.py` and `tools/bucket_src_archive.py` move the old keys and
+`tools/bucket_input_backfill.py` puts the copies of earlier intakes;
 [docs/bucket-layout.md](docs/bucket-layout.md) has the details.
 
 ## Documentation

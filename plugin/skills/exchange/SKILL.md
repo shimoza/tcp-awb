@@ -8,7 +8,8 @@ description: Take a file the owner dropped into an inbox into the project and pu
 The owner drops files into an inbox in the OBS console and describes one in his prompt ("the offer from yesterday").
 
 1. Take only the file he describes: `awb inbox take HIS WORDS` (none or several match: pick or ask, then `--id ID`). From the lab inbox you get the file after the name check;
-   from the owner inbox you get only the sanitised copies of his intake, never the original. A held file stays
+   from the owner inbox you get only the sanitised copies of his intake, never the original. The key service also puts
+   each copy into `input/` of the project's folder of the lab bucket, named by its content; never put or delete there. A held file stays
    where it is and the owner gets a mail: tell him in one line and go on.
 2. A project without a customer takes nothing from the owner inbox; `--customer CUST-XXXX` only has to agree with the customer of the project's grant.
 3. A file from or about a customer that reached you through the lab inbox: stop, tell him, keep it out of git
