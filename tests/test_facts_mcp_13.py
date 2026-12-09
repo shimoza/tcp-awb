@@ -454,7 +454,8 @@ def test_the_server_is_version_1_3_and_names_its_five_tools(built):
     server = _server()
     assert server.VERSION >= "1.3"
     later = ("tcp_facts_changes",                                                           # server 1.4
-             "tcp_flavor_find", "tcp_flavor_compare", "tcp_availability", "tcp_service_map")  # server 1.5
+             "tcp_flavor_find", "tcp_flavor_compare", "tcp_availability", "tcp_service_map",  # server 1.5
+             "tcp_conflicts")                                                               # server 1.6
     assert [t["name"] for t in server.TOOLS if t["name"] not in later] == [
         "tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_price_find", "tcp_calculate"]
     assert [n for n, _ in dataset.MCPB_TOOLS] == [t["name"] for t in server.TOOLS]

@@ -19,7 +19,8 @@ from tests.test_dataset import RAW, S_ECS, S_IAM, S_OBS, TODAY, new, snapshot
 SERVER = dataset.MCP_TEMPLATE
 TOOLS = {"tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_facts_changes", "tcp_price_find",
          "tcp_calculate",                   # tcp_fact_get: server 1.3, tcp_facts_changes: server 1.4
-         "tcp_flavor_find", "tcp_flavor_compare", "tcp_availability", "tcp_service_map"}   # the tables: server 1.5
+         "tcp_flavor_find", "tcp_flavor_compare", "tcp_availability", "tcp_service_map",   # the tables: server 1.5
+         "tcp_conflicts"}                   # conflicting facts: server 1.6
 
 
 @pytest.fixture
@@ -99,9 +100,11 @@ def test_initialize_and_tools_list_answer_as_the_protocol_says(client):
     assert {t["name"] for t in tools} == TOOLS
     for t in tools:
         schema = t["inputSchema"]
-        # tcp_flavor_find (server 1.5) is the one tool whose arguments are all filters, each optional
+        # tcp_flavor_find (server 1.5) and tcp_conflicts (server 1.6) are the tools whose arguments are all filters,
+        # each optional
         required = schema.get("required", [])
-        assert t["description"] and schema["type"] == "object" and (required or t["name"] == "tcp_flavor_find")
+        assert t["description"] and schema["type"] == "object" and (
+            required or t["name"] in ("tcp_flavor_find", "tcp_conflicts"))
         assert set(required) <= set(schema["properties"]) and schema["additionalProperties"] is False
     old = client.request("initialize", {"protocolVersion": "1999-01-01"})["result"]
     assert old["protocolVersion"] == "2025-11-25"

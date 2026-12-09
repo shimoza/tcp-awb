@@ -98,14 +98,17 @@ def _table(folder, name) -> tuple[dict, list[dict]]:
 
 
 def test_the_server_is_version_1_5_with_ten_tools_and_the_build_names_them(plain):
+    # server 1.6 (conflicting facts, the steering decision of 2026-12-09) moved the version on and added
+    # tcp_conflicts: the pin of the version and of the count is in tests/test_facts_mcp_16.py; the ten tools of 1.5
+    # stay, in their order
     b, _ = plain
     server = _server()
-    assert server.VERSION == "1.5"
-    assert [t["name"] for t in server.TOOLS] == TOOLS
-    assert [n for n, _ in dataset.MCPB_TOOLS] == TOOLS
+    assert server.VERSION >= "1.5"
+    assert [t["name"] for t in server.TOOLS if t["name"] in TOOLS] == TOOLS
+    assert [n for n, _ in dataset.MCPB_TOOLS] == [t["name"] for t in server.TOOLS]
     assert all(t["annotations"]["readOnlyHint"] and not t["annotations"]["openWorldHint"] for t in server.TOOLS)
     text = (b.folder / "README.md").read_text(encoding="utf-8")
-    assert "It has ten tools" in text and "six tools" not in text
+    assert "ten tools" not in text and "six tools" not in text
     for said in TOOLS + list(TABLES) + ["never a guess", "priced, not that it can be ordered",
                                         "A mapping is a judgement, not a promise"]:
         assert said in text, said
@@ -113,7 +116,8 @@ def test_the_server_is_version_1_5_with_ten_tools_and_the_build_names_them(plain
         names = set(z.namelist())
         m = json.loads(z.read("manifest.json"))
     assert set(TABLES) <= names
-    assert [t["name"] for t in m["tools"]] == TOOLS and "Ten read-only tools" in m["long_description"]
+    assert [t["name"] for t in m["tools"]] == [t["name"] for t in server.TOOLS] and "read-only tools" in \
+        m["long_description"]
     with zipfile.ZipFile(b.zip) as z:
         assert {"%s/%s" % (b.folder.name, t) for t in TABLES} <= set(z.namelist())
     assert set(TABLES) <= set(dataset.GITHUB_FILES) and dataset.TABLE_FILES == TABLES
@@ -211,7 +215,7 @@ def test_the_build_lowers_a_fit_and_drops_a_row_without_a_fact(built):
 def test_the_tool_list_and_the_resources_carry_the_tables(client):
     c, b, _ = client
     listed = c.request("tools/list", {"_meta": META})["result"]["tools"]
-    assert [t["name"] for t in listed] == TOOLS
+    assert [t["name"] for t in listed if t["name"] in TOOLS] == TOOLS        # server 1.6 added tcp_conflicts
     find = [t for t in listed if t["name"] == "tcp_flavor_find"][0]["inputSchema"]
     assert find["properties"]["ram_gib_min"]["type"] == "number" and "required" not in find
     res = {r["name"]: r for r in c.request("resources/list", {"_meta": META})["result"]["resources"]}

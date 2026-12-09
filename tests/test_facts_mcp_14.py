@@ -94,7 +94,7 @@ def test_the_server_is_version_1_4_with_six_tools_and_the_build_names_them(built
     b, _ = built
     server = _server()
     assert server.VERSION >= "1.4"
-    assert [t["name"] for t in server.TOOLS if t["name"] not in TABLE_TOOLS] == [
+    assert [t["name"] for t in server.TOOLS if t["name"] not in TABLE_TOOLS + ("tcp_conflicts",)] == [   # 1.6
         "tcp_facts_search", "tcp_fact_get", "tcp_service_check", "tcp_facts_changes", "tcp_price_find",
         "tcp_calculate"]
     assert [n for n, _ in dataset.MCPB_TOOLS] == [t["name"] for t in server.TOOLS]

@@ -39948,8 +39948,99 @@
    "name": "xchg clean --key --dry-run deletes nothing",
    "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_clean_key_dry_run_deletes_nothing",
    "status": "passing"
+  },
+  {
+   "id": "FM16-1",
+   "phase": "facts-mcp-16",
+   "name": "the server is version 1 6 with eleven tools and the build names them",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_16.py::test_the_server_is_version_1_6_with_eleven_tools_and_the_build_names_them",
+   "status": "passing"
+  },
+  {
+   "id": "FM16-2",
+   "phase": "facts-mcp-16",
+   "name": "the readme and the docs say eleven tools",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_16.py::test_the_readme_and_the_docs_say_eleven_tools",
+   "status": "passing"
+  },
+  {
+   "id": "B120-1",
+   "phase": "facts-mcp-conflicts",
+   "name": "a link is written on both entries and cleared from both",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_a_link_is_written_on_both_entries_and_cleared_from_both",
+   "status": "passing"
+  },
+  {
+   "id": "B120-2",
+   "phase": "facts-mcp-conflicts",
+   "name": "a link is refused twice to itself to a retired entry and a clear without a link",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_a_link_is_refused_twice_to_itself_to_a_retired_entry_and_a_clear_without_a_link",
+   "status": "passing"
+  },
+  {
+   "id": "B120-3",
+   "phase": "facts-mcp-conflicts",
+   "name": "a hand written conflicts line must be well formed",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_a_hand_written_conflicts_line_must_be_well_formed",
+   "status": "passing"
+  },
+  {
+   "id": "B120-4",
+   "phase": "facts-mcp-conflicts",
+   "name": "the command sets and clears the link",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_the_command_sets_and_clears_the_link",
+   "status": "passing"
+  },
+  {
+   "id": "B120-5",
+   "phase": "facts-mcp-conflicts",
+   "name": "the build carries the links into facts jsonl and facts md",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_the_build_carries_the_links_into_facts_jsonl_and_facts_md",
+   "status": "passing"
+  },
+  {
+   "id": "B120-6",
+   "phase": "facts-mcp-conflicts",
+   "name": "a link to a fact that stays out goes",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_a_link_to_a_fact_that_stays_out_goes",
+   "status": "passing"
+  },
+  {
+   "id": "B120-7",
+   "phase": "facts-mcp-conflicts",
+   "name": "a search shows the pair together with the live fact first",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_a_search_shows_the_pair_together_with_the_live_fact_first",
+   "status": "passing"
+  },
+  {
+   "id": "B120-8",
+   "phase": "facts-mcp-conflicts",
+   "name": "fact get shows the other fact of the link",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_fact_get_shows_the_other_fact_of_the_link",
+   "status": "passing"
+  },
+  {
+   "id": "B120-9",
+   "phase": "facts-mcp-conflicts",
+   "name": "tcp conflicts lists the open conflicts newest first",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_tcp_conflicts_lists_the_open_conflicts_newest_first",
+   "status": "passing"
+  },
+  {
+   "id": "B120-10",
+   "phase": "facts-mcp-conflicts",
+   "name": "a dataset without links has no open conflict",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_a_dataset_without_links_has_no_open_conflict",
+   "status": "passing"
+  },
+  {
+   "id": "B120-11",
+   "phase": "facts-mcp-conflicts",
+   "name": "the tool answers over stdio read only",
+   "run": ".venv/bin/pytest tests/test_facts_mcp_conflicts.py::test_the_tool_answers_over_stdio_read_only",
+   "status": "passing"
   }
  ],
- "total_tests": 5707,
+ "total_tests": 5720,
  "checked": "2026-11-22"
 }
