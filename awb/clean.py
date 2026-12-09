@@ -139,7 +139,7 @@ REMOVED_META = (("image_count", "pictures"), ("header_footer_parts", "header and
                 ("revision_authors", "revision authors"))
 MAX_LOG_BYTES = 200 * 1024 * 1024
 
-UPDATE_FILES = ("common-words.txt", "tech-terms.txt", "allowed-terms.txt", "allow-domains.txt", "known-words.txt",
+UPDATE_FILES = ("common-words.txt", "name-words.txt", "tech-terms.txt", "allowed-terms.txt", "allow-domains.txt", "known-words.txt",
                 "known-phrases.txt", "known-words-de.txt", "known-words-ru.txt", "vendor-names.txt", "standards.txt",
                 "source-platforms.txt")
 """The lists of public terms `awb clean update` fetches: every one only ever keeps a word, none adds a candidate."""

@@ -39990,8 +39990,92 @@
    "name": "project requests: the gateway reaches the check of the creation service on its socket",
    "run": ".venv/bin/pytest tests/test_project_requests.py::test_the_gateway_reaches_the_check_of_the_creation_service_on_its_socket",
    "status": "passing"
+  },
+  {
+   "id": "NW1208-1",
+   "phase": "intake-name-words",
+   "name": "name words: name words list is loaded and holds no first name",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_name_words_list_is_loaded_and_holds_no_first_name",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-2",
+   "phase": "intake-name-words",
+   "name": "name words: lower case verb after can is no person and teaches no form",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_lower_case_verb_after_can_is_no_person_and_teaches_no_form",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-3",
+   "phase": "intake-name-words",
+   "name": "name words: lower case person in the same place still goes everywhere",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_lower_case_person_in_the_same_place_still_goes_everywhere",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-4",
+   "phase": "intake-name-words",
+   "name": "name words: surname that is a verb is matched capitalised only",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_surname_that_is_a_verb_is_matched_capitalised_only",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-5",
+   "phase": "intake-name-words",
+   "name": "name words: table header word that is also a name stays",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_table_header_word_that_is_also_a_name_stays",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-6",
+   "phase": "intake-name-words",
+   "name": "name words: invented surname in the same header cell still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_invented_surname_in_the_same_header_cell_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-7",
+   "phase": "intake-name-words",
+   "name": "name words: plural of a listed mixed case abbreviation is technical",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_plural_of_a_listed_mixed_case_abbreviation_is_technical",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-8",
+   "phase": "intake-name-words",
+   "name": "name words: plural of an unknown mixed case word still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_plural_of_an_unknown_mixed_case_word_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-9",
+   "phase": "intake-name-words",
+   "name": "name words: first name as an item of a product list stays",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_first_name_as_an_item_of_a_product_list_stays",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-10",
+   "phase": "intake-name-words",
+   "name": "name words: person with surname in the same product list slot still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_person_with_surname_in_the_same_product_list_slot_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-11",
+   "phase": "intake-name-words",
+   "name": "name words: list of first names still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_list_of_first_names_still_goes",
+   "status": "passing"
+  },
+  {
+   "id": "NW1208-12",
+   "phase": "intake-name-words",
+   "name": "name words: first name in prose next to one product still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_name_words.py::test_first_name_in_prose_next_to_one_product_still_goes",
+   "status": "passing"
   }
  ],
- "total_tests": 5713,
+ "total_tests": 5725,
  "checked": "2026-11-22"
 }

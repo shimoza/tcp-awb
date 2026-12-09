@@ -135,6 +135,8 @@ MEETING_DOMAINS = ("oxtrel.example", "plozmar.example")
 WORD_FIRST_PERSON = " ".join(("Max", MEETING_LASTS[7]))
 WORD_SURNAME = "Klein"
 SHORT_SURNAME = "Plu"
+# ask 2026-12-08-tcp-7zmx-1: a surname that is also a plain English verb of rules/name-words.txt (we cannot budge)
+PLAIN_WORD_SURNAME = "Budge"
 
 # wipe-learn 2026-11-28: invented surnames and an invented place in the shape of a German compound, each a word of the
 # German list and the last part of a surname or a place name; the compound check of the wipe never reads one as a noun
