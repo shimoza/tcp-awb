@@ -200,6 +200,15 @@ def test_bk1_as_with_a_clean_name_gives_its_stem(svc, lab, lab_project, capsys):
     assert folder(c) + stem + ".md" in lab.objects, "at most 40 characters"
 
 
+def test_bk1_as_without_an_extension_keeps_the_extension_of_the_file(svc, lab, lab_project, capsys):
+    c = lab_project.code
+    put([str(write(lab_project, "letter.html", "<p>letter</p>\n")), "--as", "partner-mail"], capsys)
+    assert lab.objects[folder(c) + "partner-mail.html"] == b"<p>letter</p>\n"
+    put([str(write(lab_project, "letter.md", "# Letter\n\nThe text.\n")), "--as", "reply"], capsys)
+    assert folder(c) + "reply.md" in lab.objects and folder(c) + "reply.html" in lab.objects
+    assert folder(c) + "partner-mail" not in lab.objects and folder(c) + "reply" not in lab.objects
+
+
 def test_bk1_as_with_a_registered_name_gives_the_neutral_key_and_a_line_without_the_name(svc, lab, lab_project,
                                                                                           capsys, clock):
     c = lab_project.code

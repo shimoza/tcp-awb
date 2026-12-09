@@ -877,6 +877,10 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
     path = Path(os.path.abspath(path))
     if not path.is_relative_to(Path(os.path.abspath(root))):
         raise XchgError("the file to put must be inside this project")
+    if as_name is not None and not os.path.splitext(as_name)[1]:
+        # an --as name without an extension takes the file's own (2026-12-09: "--as partner-mail" of a page gave a
+        # key without .html and no page beside an md)
+        as_name += path.suffix
     name = as_name or path.name
     if not valid_name(name):
         raise XchgError("a name without a folder")

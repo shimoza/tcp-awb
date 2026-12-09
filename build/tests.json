@@ -14519,6 +14519,13 @@
    "status": "passing"
   },
   {
+   "id": "xchg-as-ext-1",
+   "phase": "xchg-as-ext",
+   "name": "--as without an extension keeps the extension of the file, and an md still gets its page",
+   "run": ".venv/bin/pytest tests/test_bk1_put_keys.py::test_bk1_as_without_an_extension_keeps_the_extension_of_the_file",
+   "status": "passing"
+  },
+  {
    "id": "b041-bk1-5",
    "phase": "b041-bk1",
    "name": "BK1: --as with a registered name gives the neutral key and a line without the name",
@@ -40237,6 +40244,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5748,
+ "total_tests": 5749,
  "checked": "2026-11-22"
 }
