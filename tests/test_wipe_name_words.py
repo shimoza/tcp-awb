@@ -79,7 +79,7 @@ def test_plural_of_an_unknown_mixed_case_word_still_goes():
     assert _run("Instances cannot move between %s or the public pool.\n" % brand) == [[brand]]
 
 
-_ZOO = ("Managed Hadoop wraps the open source zoo:\n  HDFS, YARN, Spark, Flink, Kafka, Hive, Presto, Hudi, ClickHouse, "
+_ZOO = ("the managed Hadoop service wraps the open source zoo:\n  HDFS, YARN, Spark, Flink, Kafka, Hive, Presto, Hudi, ClickHouse, "
         "%s, Impala, Kudu, Ranger, ZooKeeper and more.\n")
 
 
