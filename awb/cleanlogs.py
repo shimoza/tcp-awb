@@ -62,8 +62,8 @@ _SECRET_SHORT = (r"pass|pwd|pw|access_?key(?:_?id)?|private_?key|auth_?token|bea
                  r"x-subject-token|x-api-key|connection_?string|conn_?str|dsn")
 """Key words that are a secret only as a whole word or after a separator (task=... is no sk)."""
 _SECRET_FIELD_RE = re.compile(
-    r"""(?ix)(?P<key>(?<![\w-])(?:[\w.-]*(?:%s)|(?:[\w.-]*[_.-])?(?:%s))) (?P<sep>["']?\s*(?:=|:|=>)\s*)"""
-    r"""(?P<q>["'])?(?P<value>(?(q)[^"'\n]+|(?:\{\{[^}\n]*\}\}|\$\{[^}\n]*\}|\$\([^)\n]*\)|[^\s,;&"'<>\]\)}]+)))"""
+    r"""(?ix)(?P<key>(?<![\w-])(?:[\w.-]*(?:%s)|(?:[\w.-]*[_.-])?(?:%s))) (?P<sep>\\?["']?\s*(?:=|:|=>)\s*)"""
+    r"""(?P<q>\\?["'])?(?P<value>(?(q)[^"'\n\\]+|(?:\{\{[^}\n]*\}\}|\$\{[^}\n]*\}|\$\([^)\n]*\)|[^\s,;&"'<>\]\)}]+)))"""
     % (_SECRET_LONG, _SECRET_SHORT))
 _SET_CALL_RE = re.compile(
     r"""(?ix)(?P<key>\.(?:set|setnx|upsert|add)\(\s*\\?["'](?:[\w.-]*(?:%s)|(?:[\w.-]*[_.-])?(?:%s))\\?["'])"""
@@ -279,6 +279,25 @@ def message_value_starts(text: str) -> set[int]:
     return {m.start("value") for m in _SECRET_FIELD_RE.finditer(text) if not m.group("q") and _message_value(m)}
 
 
+def script_read(value: str) -> bool:
+    """The rule of the gate (gate.script_read): a call or a member of an API test script as the value."""
+    from awb import gate
+
+    return gate.script_read(value)
+
+
+def prose_field(text: str, pos: int) -> bool:
+    from awb import gate
+
+    return gate.prose_field(text, pos)
+
+
+def secret_shape(value: str) -> bool:
+    from awb import gate
+
+    return gate.secret_shape(value)
+
+
 def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
     """Every secret of the rules above replaced; the counts per class go into `counts` (never a value). With `guard`
     (a code copy of the intake) a value is replaced only where guard(text, start, end) allows it: in a string or a
@@ -308,6 +327,10 @@ def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
         if labsecrets.code_value(m.group("sep"), bool(m.group("q")), value, m.string[m.end():m.end() + 1],
                                   variables=False):
             return m.group(0)      # code: getpass.getpass(...), os.environ["X"], password=args.password (T7)
+        if not m.group("q") and script_read(value):
+            return m.group(0)      # const ak = pm.environment.get(\"ak\") in a JSON string: a read (tcp-x7k2)
+        if prose_field(m.string, m.start()) and not secret_shape(value):
+            return m.group(0)      # a description field is prose: a plain word after the key word stays (tcp-x7k2)
         if re.fullmatch(r"\[[a-z ]+\d*", value.strip()):
             return m.group(0)      # a token of a wipe before ("[secret]" of a clean copy), cut at its "]"
         if re.fullmatch(r"[^\W\d_]+", value.strip()) and _plain_word(value.strip()):

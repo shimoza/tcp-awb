@@ -18,7 +18,12 @@ customer data out of the model as far as it can:
   a Postman collection) stays usable. A technical word is never a name: `VMs`, `IPs`, `ECSs`, `VPCs`, `SGs`, an acronym
   or its plural, a hyphen compound in lower case such as `pre-shared-key`, the words of `rules/allowed-terms.txt` and
   the plural of a mixed-case abbreviation or product that `rules/stop-words.txt` or `rules/tech-terms.txt` holds
-  (`TaurusDBs`). A plain English word that is also a name or a place (`rules/name-words.txt`: amend, born, care) is a
+  (`TaurusDBs`). A product or service word of the rules files (the services of `rules/services.tsv` with their other
+  names, the TCP services and aliases of `rules/dataset-aliases.tsv` and `rules/facts-mapping.tsv`, `rules/tags.txt`,
+  the one-word terms of `rules/tech-terms.txt`) with an English or German ending (`EIPs`, `EIP's`, `the EIPs' IDs`,
+  `Gateways`, `den Hosts`) is never a name, never a learned form and is cut off the ends of a name value (`Anna EIPs`
+  wipes `Anna` alone); `Max` or `Min` before a product word, a number or a quantity noun (`- Max EIPs: 20`, `Max size
+  1000 Mbit/s`) is the short form of maximum, no person (dev ask 2026-12-09-tcp-x7k2-1). A plain English word that is also a name or a place (`rules/name-words.txt`: amend, born, care) is a
   word in lower case, a learned form of one matches only capitalised where it stands as a name, and capitalised alone
   at the start of a line, a table cell or a sentence it is no candidate. A first name that is a whole item of a comma
   list of at least five products (Hive, Presto, ClickHouse, NAME, Impala) is a product (ask 2026-12-08-tcp-7zmx-1).
@@ -103,7 +108,12 @@ customer data out of the model as far as it can:
   `awb images release CUST-XXXX FILEID N... [--project CODE]` puts a released picture into `input/FILEID-img/` of the
   project and the take note says so; the commit gate of a project checks no content (DMZ 3), so it can be committed. A
   script line that only reads or sets a variable (`pm.environment.set("token", pm.response.json().access_token)`,
-  `{{token}}`, `$env:TOKEN`) is no secret; a literal password or key still is `[secret]`. The same entry rules hold for
+  `const ak = pm.environment.get(\"access_key\")` inside a JSON string, a header built from a variable, `{{token}}`,
+  `$env:TOKEN`) is no secret; a literal password or key still is `[secret]`, also in quotes escaped inside a JSON
+  string (`const password = \"...\"`). A description, summary, note or comment field is prose: a value after a
+  password or key word there is cut only when it has the shape of a secret (letters with a digit or a symbol, or
+  twelve letters or more in mixed case), so a product name after the word password in a description stays
+  (tcp-x7k2). The same entry rules hold for
   `awb import --paste`, `awb paste`, `awb material add`, `awb start --from`, `awb inbox take`, the bucket folder `in/`
   and the console. The laptop clean (`awb clean`) is another zone and keeps its tokens. What the rules do not recognise passes (a first name alone in prose, a name in a picture),
   and the limits are written down. It is tested with 1,188 invented cases of structured data and written forms and

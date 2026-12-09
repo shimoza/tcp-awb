@@ -384,9 +384,134 @@ def _technical_word(word: str) -> bool:
         return False
     if _TECH_PLURAL_RE.fullmatch(word) or _TECH_ACRONYM_RE.fullmatch(word) or word.casefold() in _EXTRA_KNOWN:
         return True
-    if _abbreviation_plural(word):
+    if _abbreviation_plural(word) or _product_inflection(word):
         return True
     return bool(_TECH_COMPOUND_RE.fullmatch(word)) and not any(p in _FIRST_NAMES for p in word.casefold().split("-"))
+
+
+def _table_column(name: str, columns: tuple[int, ...]) -> set[str]:
+    """The cells of `columns` (0 based) of rules/<name>, a tab separated list with # comments; each cell split at |."""
+    out: set[str] = set()
+    try:
+        lines = (patterns.RULES_DIR / name).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        if not line.strip() or line.startswith("#"):
+            continue
+        cells = line.split("\t")
+        for i in columns:
+            if i < len(cells):
+                out.update(c.strip() for c in cells[i].split("|") if c.strip())
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _product_words() -> frozenset[str]:
+    """The single words of the product and service names the rules files know, case folded: the TCP services of the
+    service description and their other names (rules/services.tsv), the TCP services and aliases of the facts
+    dataset (rules/dataset-aliases.tsv, rules/facts-mapping.tsv), the tags (rules/tags.txt), the vendor and
+    technical terms of one word (rules/tech-terms.txt) but a plain capitalised one (a code name may be a surname;
+    Cooper of Cooper Lake). Every word of a name of several words counts on its own (Gateway of NAT
+    Gateway, Host of Dedicated host); a first name of the list and a word of under two letters never."""
+    names = (_table_column("services.tsv", (1, 4)) | _table_column("dataset-aliases.tsv", (0, 2))
+             | _table_column("facts-mapping.tsv", (2, 3)) | set(_list("tags.txt"))
+             | {t for t in _TECH_CANON if " " not in t and not re.fullmatch(r"[A-Z][a-z]+", t)})
+    out: set[str] = set()
+    for name in names:
+        for w in re.split(r"[\s/()|,]+", name):
+            w = w.strip(".,;:!?\"'").casefold()
+            if (len(w) >= 2 and any(c.isalpha() for c in w) and w not in _FIRST_NAMES and w not in _FUNCTION_WORDS
+                    and w not in _LEGAL_WORDS):
+                out.add(w)
+    return frozenset(out)
+
+
+def _product_term(word: str) -> bool:
+    """A product word in any of its forms: a word of the product lists as written or inflected (`_product_inflection`),
+    the plural of an acronym (EIPs, VMs) or of a known abbreviation (GaussDBs). Never learned as a form of a name and
+    never wiped as a piece of a name value. A bare acronym is not one here: a surname in capitals (ZRBL) is learned."""
+    word = word.strip(".,;:!?()[]\"")
+    return bool(word) and (bool(_TECH_PLURAL_RE.fullmatch(word.rstrip("'’"))) or _abbreviation_plural(word)
+                           or _product_inflection(word))
+
+
+_QUANTITY_FIRSTS = frozenset(("max", "min"))
+"""First names of the list that are also the short form of maximum and minimum (Max size, Min. Anzahl)."""
+_MEASURE_NOUNS = frozenset((
+    "size", "sizes", "bandwidth", "number", "count", "value", "length", "throughput", "speed", "limit", "rate",
+    "quota", "capacity", "connections", "instances", "sessions", "memory", "storage", "disk", "nodes", "retention",
+    "duration", "timeout", "latency", "load", "price", "cost", "costs", "volume", "files", "requests", "rules",
+    "größe", "bandbreite", "anzahl", "wert", "durchsatz", "länge", "kapazität", "grenze", "menge", "leistung",
+    "laufzeit", "dauer", "speicher", "preis", "kosten", "verbindungen", "regeln",
+))
+"""Nouns of a quantity that Max or Min abbreviates before them (Max size 1000 Mbit/s, Min. Anzahl 2)."""
+
+
+def _quantity_abbreviation(text: str, a: int, b: int) -> bool:
+    """Max or Min at text[a:b] is the short form of maximum or minimum: a product word, a technical word, a noun of
+    a quantity or a number follows it (Max EIPs: 20, Max size 1000 Mbit/s, Min 2 nodes). Max with a verb or a
+    surname after it stays a name (Max hat, Max Zrbl)."""
+    if text[a:b].casefold() not in _QUANTITY_FIRSTS:
+        return False
+    m = re.match(r"\.?[ \t]+([^\s:;,()]+)", text[b:b + 60])
+    if not m:
+        return False
+    nxt = m.group(1)
+    return (nxt[:1].isdigit() or nxt.casefold().strip(".") in _MEASURE_NOUNS or _product_term(nxt)
+            or _technical_word(nxt))
+
+
+def _trim_product_words(text: str, a: int, b: int):
+    """The span of a name value of several words without the product words at its ends (Anna EIPs -> Anna): None
+    when nothing is left or only Max or Min before a product word (Max EIPs), else the (start, end) of what is left,
+    the same span when no end is a product word."""
+    words = [(a + m.start(), a + m.end()) for m in re.finditer(r"\S+", text[a:b])]
+
+    def product(x: int, y: int) -> bool:
+        return _product_term(text[x:y].strip(".,;:!?()[]\"'"))
+
+    i, j = 0, len(words)
+    while i < j and product(*words[j - 1]):
+        j -= 1
+    while i < j and product(*words[i]):
+        i += 1
+    if (i, j) == (0, len(words)):
+        return a, b
+    if i >= j:
+        return None
+    x, y = words[i][0], words[j - 1][1]
+    while y > x and text[y - 1] in ".,;:!?()[]\"'":
+        y -= 1
+    if j - i == 1 and _quantity_abbreviation(text, x, y):
+        return None
+    return x, y
+
+
+_PRODUCT_ENDINGS = ("'s", "’s", "s'", "s’", "'", "’", "es", "s", "ern", "en", "er", "n", "e")
+"""The English plural and possessive and the German case and plural endings a product word takes in prose
+(EIPs, EIP's, the EIPs' IDs, ECSs, Gateways, der Gateways, den Hosts)."""
+
+
+def _product_inflection(word: str) -> bool:
+    """A product or service word of the lists (`_product_words`) with an English or German ending: EIPs, EIP's,
+    EIPs', DeHs, Gateways, ECSs. The word as written is the business of the lists it comes from (the corpus, the
+    vocabulary, the tech terms), so a missing list still gives fewer exemptions, never more. Never a name (dev ask
+    2026-12-09-tcp-x7k2-1: the plural of the product word for public IPs became a person). A first name of the list
+    and a word whose base is one stay out (Annas)."""
+    raw = word.strip(".,;:!?()[]\"")
+    low = raw.casefold()
+    if not low or low in _FIRST_NAMES or not any(c.isalpha() for c in low):
+        return False
+    for ending in _PRODUCT_ENDINGS:
+        if not low.endswith(ending):
+            continue
+        base = low[:-len(ending)]
+        if len(base) < (2 if ending[:1] in "s'’" else 4):
+            continue   # a German ending only after a word of four letters or more (Hosts, Gateways; Ase is no AS)
+        if base not in _FIRST_NAMES and base in _product_words():
+            return True
+    return low.endswith("ies") and low[:-3] + "y" in _product_words()   # Proxies, Registries
 
 
 _ABBREV_SHAPE_RE = re.compile(r"[A-Z][A-Za-z0-9]{1,8}")
