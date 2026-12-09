@@ -221,6 +221,7 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/paste.py": "awb paste, run in a working session with a terminal output on standard input",
     "awb/importcmd.py": "awb import, run by the owner in his own terminal",
     "awb/importauto.py": "awb import --auto, run by the owner's timer awb-import-auto (a oneshot, new code each run)",
+    "awb/dryfailed.py": "awb import --dry-failed and dry-report, run by the owner's timer awb-import-auto or a terminal",
     "awb/importdupes.py": "the content hashes of awb import (repeated files), run with awb import and its timer",
     "awb/cleanfetch.py": "awb clean fetch, run on the owner's laptop",
     "awb/relayout.py": "tools/bucket_relayout.py, the one move of both buckets to one layout, run by hand on the host",
@@ -1514,6 +1515,7 @@ def owner_plan(opts: Options, repo: Path, host: Host, tree=None) -> dict:
         "changed": changed,
         "unmapped": eff.unmapped,
         "sync": bool(eff.sync and not opts.only),
+        "dry_failed": dry_failed_wanted(changed) and not opts.only,
         "sync_reason": next((c for c in changed if c.startswith(("rules/", "seal/work-claude/")) or c in SYNC_FILES),
                             ""),
         "web": bool(web),
@@ -1529,6 +1531,15 @@ def owner_plan(opts: Options, repo: Path, host: Host, tree=None) -> dict:
         "build_busy": active_task_units(run),
         "install_units": sorted(install_units),
     }
+
+
+DRY_FAILED_PREFIXES = ("awb/intake", "awb/extract", "rules/")
+"""A change under these paths wishes the dry run of failed imports after the deploy (awb/dryfailed.py)."""
+
+
+def dry_failed_wanted(changed: list[str]) -> bool:
+    """True when the diff of the deploy touches the intake, the readers or the rules."""
+    return any(c.startswith(DRY_FAILED_PREFIXES) for c in changed)
 
 
 # --------------------------------------------------------------------------- the gate over deployed..target (G2)
@@ -1752,6 +1763,8 @@ def validate_plan(plan, allowed_units: set[str]) -> dict:
     for key in ("first", "interrupted", "rollback", "sync", "web"):
         if not isinstance(plan.get(key), bool):
             bad(key)
+    if not isinstance(plan.get("dry_failed", False), bool):
+        bad("dry_failed")
     if not isinstance(plan.get("build_restart_wanted", False), bool):
         bad("build_restart_wanted")
     busy = plan.get("build_busy", [])
@@ -2087,6 +2100,9 @@ def program_lines(plan: dict, opts: Options, host: Host, owner_name: str, work_n
         out.append("+ awb projects sync   # as %s, %s changed" % (work_name, plan["sync_reason"]))
     out.append("+ awb vault status; awb keys status   # as %s" % owner_name)
     out.append(page_plan_line(host, t, owner_name))
+    if plan.get("dry_failed"):
+        out.append("+ awb import --dry-failed --want %s   # as %s, the intake changed: the timer runs the dry run "
+                   "of failed imports" % (short(plan["target"]), owner_name))
     return out
 
 
@@ -2497,6 +2513,23 @@ class Run:
         self.note_lines.extend(printable(line, 300) for line in str(out).splitlines() if line.strip())
         if code != 0:
             say("# awb dev close failed for some asks: they stay open, awb owner status lists them")
+
+    def dry_failed(self) -> None:
+        """A deploy that ended well and changed the intake, the readers or the rules (plan `dry_failed`) wishes the
+        dry run of failed imports as the owner (`awb import --dry-failed --want TARGET`, awb/dryfailed.py); the
+        timer awb-import-auto runs it within minutes. One line; a failure never fails the deploy."""
+        if not self.plan.get("dry_failed") or not self.journal.get("notes_ready"):
+            return
+        cmd = [self.host.bin, "import", "--dry-failed", "--want", self.target]
+        say("+ %s   # as %s, the intake changed" % (cmdline(cmd), self.caller.owner.pw_name))
+        try:
+            res = as_user(self.host.runner, cmd, self.caller.owner, self.host.environ, self.caller.repo,
+                          self.host.getgrouplist, capture_output=True, text=True, timeout=60)
+            code = res.returncode
+        except (OSError, subprocess.TimeoutExpired):
+            code = 1
+        if code != 0:
+            say("# the dry run of failed imports was not wished: awb import --dry-failed as the owner runs it")
 
     def page(self) -> None:
         """The console page of the release goes live when its bytes differ from the live page, through the checks
@@ -3046,6 +3079,7 @@ def root_deploy(opts: Options, host: Host) -> int:
             run.page()
             code = run.finish()
             run.close_asks()
+            run.dry_failed()
         except (StepFailed, OSError) as err:
             # an OSError names its errno only: its message can carry a path of the release or the owner's copy
             if isinstance(err, StepFailed):

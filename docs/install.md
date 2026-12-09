@@ -177,6 +177,17 @@ from the vault. A font or an empty file has the state `no text` (final, no failu
 text layer stays `unreadable` for the owner's review of the original; a larger base64 block that decodes to binary
 (an embedded picture or font) is `[base64 binary block, N bytes, not copied]` in the copy. Two files need two names: a file put under the name of another replaces it in the bucket.
 
+Whether an intake fix holds is checked before anyone asks the owner for a redo: `awb import --dry-failed [CODE]
+[--since YYYY-MM-DD] [--file F-XXXX]` runs the intake of now on the vault originals of every file whose newest row of
+`intake-log.md` has no copy (failed, unreadable, no copy or withheld; `no text` is left out; rows older than 30 days
+only with `--since` or `--file`). It writes nothing but `dry-failed-STAMP.md` next to `intake-log.md`, one row per
+file: file id, project, import stamp, kind, the state it had, the state it would have now (`ok` when a copy would be
+written), the values the wipe would replace per class and the classes of the final check. Counts and fixed words
+only. A deploy whose diff touches `awb/intake*`, `awb/extract*` or `rules/` leaves the wish as the owner (`awb import
+--dry-failed --want COMMIT`) and the next run of the timer `awb-import-auto` runs it and logs one line in
+`~/tcp-vault/import-auto.log`. A session reads the result with `awb import dry-report [tcp-xxxx]`; then the owner
+runs the redo once, for the rows with `ok`.
+
 Every import copy, also with `--trusted` and `--redo`, has its home paths replaced by `[path]` and its blocklist words by `[withheld]`, so the commit gate accepts the copies; the import ends with the gate's check on them: `N copies, gate clean` or the classes left.
 
 ### Report workbook

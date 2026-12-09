@@ -59,6 +59,15 @@ other file in wipe mode; the originals into the vault and out of in/, the "new i
 An import holds the lock of its project (`<vault>/locks/import-<code>.lock`): a second import of the same project
 at the same time is refused with one line.
 
+    awb import --dry-failed [CODE] [--since YYYY-MM-DD] [--file F-XXXX]
+    awb import dry-report [CODE]
+
+The dry run of failed imports (awb/dryfailed.py): the intake of now on the vault originals of every file whose
+newest row of the intake log has no copy, report only (`dry-failed-STAMP.md` in the outbox, nothing else written or
+marked). The deploy wishes one after a change of awb/intake*, awb/extract* or rules/ (`--dry-failed --want`) and the
+timer runs it; `awb import dry-report [CODE]` prints the newest report on any side, so development checks a fix
+before the owner runs a redo.
+
     awb import CODE --paste [--kind mail|transcript|table]
 
 The same door for text he copies from a mail client, a meeting tool or a spreadsheet (`awb/pastein.py`). The text is
@@ -1003,6 +1012,11 @@ def main(argv: list[str] | None = None) -> int:
     from awb import pastein
     from awb.cli import SafeParser
 
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["dry-report"]:
+        from awb import dryfailed
+
+        return dryfailed.report_main(argv[1:])
     ap = SafeParser(prog="awb import", description="Customer material into a project in one command (owner side).")
     ap.add_argument("code", metavar="CODE", nargs="?", default=None, help="the project code, tcp-xxxx (none with --auto)")
     ap.add_argument("files", nargs="*", metavar="FILE",
@@ -1031,14 +1045,26 @@ def main(argv: list[str] | None = None) -> int:
                     help="with --paste: a mail (signature and quoted header wiped as a whole), a meeting transcript "
                          "(speakers as [person 1], timestamps kept, filler dropped) or a table copied from a "
                          "spreadsheet (tab-separated, people and mail columns wiped as a whole); without it plain text")
+    ap.add_argument("--dry-failed", action="store_true",
+                    help="the intake of now on the vault originals of the failed imports (of CODE alone when given), "
+                         "report only: dry-failed-STAMP.md in the outbox, nothing else written or marked; awb import "
+                         "dry-report [CODE] reads it")
+    ap.add_argument("--since", default=None, metavar="YYYY-MM-DD",
+                    help="with --dry-failed: rows from this day on (default the last %d days)" % 30)
+    ap.add_argument("--file", action="append", default=[], metavar="F-XXXX",
+                    help="with --dry-failed: this file id alone, whatever its age (repeatable)")
+    ap.add_argument("--want", nargs="?", const="", default=None, metavar="RELEASE",
+                    help="with --dry-failed: leave the wish for the timer awb-import-auto (the deploy's step)")
     try:
         # intermixed: a FILE after an option (`CODE --paste FILE`) is a FILE on Python 3.12 too, so the paste can
         # refuse it with its own line instead of the parser's "unrecognized arguments"
-        args = ap.parse_intermixed_args(_code_after_redo(sys.argv[1:] if argv is None else argv))
+        args = ap.parse_intermixed_args(_code_after_redo(argv))
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else EXIT_ERROR
     from awb import projects, vault
 
+    if args.dry_failed or args.since or args.file or args.want is not None:
+        return _dry_failed(args)
     if args.auto:
         if args.code or args.files or args.customer or args.review or args.redo or args.paste or args.trusted:
             print("awb import: --auto takes no CODE, FILE or other option", file=sys.stderr)
@@ -1076,6 +1102,52 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as err:
         print("awb import: %s (operating system error)" % type(err).__name__, file=sys.stderr)
         return EXIT_ERROR
+
+
+def _dry_failed(args) -> int:
+    """`awb import --dry-failed [CODE] [--since DATE] [--file F-XXXX]` and `--dry-failed --want [RELEASE]`
+    (awb/dryfailed.py)."""
+    import datetime as dt
+
+    from awb import dryfailed
+
+    if not args.dry_failed:
+        print("awb import: --since, --file and --want go with --dry-failed", file=sys.stderr)
+        return EXIT_ERROR
+    if args.files or args.customer or args.review or args.redo or args.redo_list or args.paste or args.trusted \
+            or args.auto or args.kind:
+        print("awb import: --dry-failed takes CODE, --since, --file and --want only", file=sys.stderr)
+        return EXIT_ERROR
+    if args.code and not codes.is_project_code(args.code):
+        print("awb import: a project code reads tcp-xxxx", file=sys.stderr)
+        return EXIT_ERROR
+    if args.want is not None:
+        if args.code or args.since or args.file:
+            print("awb import: --want takes no CODE, --since or --file", file=sys.stderr)
+            return EXIT_ERROR
+        if config.is_work_user():
+            print("awb import: --want is the owner's step of the deploy", file=sys.stderr)
+            return EXIT_ERROR
+        dryfailed.want(config.paths(), args.want)
+        print("dry run of failed imports wanted: the timer awb-import-auto runs it")
+        return EXIT_OK
+    try:
+        since = dt.date.fromisoformat(args.since) if args.since else None
+    except ValueError:
+        print("awb import: --since reads YYYY-MM-DD", file=sys.stderr)
+        return EXIT_ERROR
+    if not all(dryfailed.FILE_ID_RE.fullmatch(f) for f in args.file):
+        print("awb import: --file reads F-XXXX", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        dryfailed.run(config.paths(), args.code, since=since, files=args.file)
+    except dryfailed.DryError as err:
+        print(str(err), file=sys.stderr)
+        return EXIT_ERROR
+    except OSError as err:
+        print("awb import: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        return EXIT_ERROR
+    return EXIT_OK
 
 
 if __name__ == "__main__":
