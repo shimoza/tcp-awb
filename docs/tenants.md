@@ -362,6 +362,13 @@ awb tenant setup test-1 [--domain-id ID] [--lab-key | --lab-user] [--alerts]
 awb keys unlock                  # after every start of the service
 ```
 
+With `--lab-user` the group awb-lab also holds the custom policy `awb-lab-notify` on the region's project:
+`smn:topic:publish`, `smn:topic:list` and `cts:notification:list`, nothing else. The key service sends every mail
+to the owner with the lab key of `bucket_tenant` (the daily list, the build runner, the weekly channel test) and
+checks the subscriptions and the CTS alert with it. Without the policy SMN answers 403 (SMN.00308) and no mail goes
+out. A second run says `policy awb-lab-notify: present`; a policy widened in the console is set back to these three
+actions.
+
 After changing a lab tenant's admin password, run `awb tenant password ALIAS` in your own terminal.
 The alias must be enabled by `lab_admin` in keys.conf and loaded in the running key service. The command asks
 for the new password hidden, replaces `awb/admin/ALIAS/password` through standard input to pass, and reloads

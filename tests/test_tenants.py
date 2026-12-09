@@ -318,6 +318,9 @@ def test_the_lab_user_gets_the_terraform_services_in_the_lab_project_and_no_iam(
     group = [g for g in fake.groups.values() if g["name"] == "awb-lab"][0]
     by_name = {r["display_name"]: r["id"] for r in fake.roles}
     project_wide = {by_name[n] for s, n in tenants.LAB_POLICIES if s != "obs"}
+    notify = [r for r in fake.custom_roles.values() if r["display_name"] == "awb-lab-notify"]
+    assert len(notify) == 1 and notify[0]["type"] == "XA"
+    project_wide.add(notify[0]["id"])
     assert fake.project_grants == {(FakeIAM.PROJECT_ID, group["id"], rid) for rid in project_wide}
     assert fake.domain_grants == {(group["id"], by_name["OBS OperateAccess"])}
     assert by_name["IAM FullAccess"] not in {g[2] for g in fake.project_grants} | {g[1] for g in fake.domain_grants}
@@ -333,6 +336,28 @@ def test_the_lab_user_gets_the_terraform_services_in_the_lab_project_and_no_iam(
     before = len(fake.creates())
     lines, changed = run(lab_user=True)
     assert not changed and len(fake.creates()) == before and "lab key: present, of awb-lab-4711" in "\n".join(lines)
+    assert "policy awb-lab-notify: present" in lines and len(fake.custom_roles) == 1
+
+
+def test_the_lab_user_may_only_publish_to_the_mail_topic_and_read_the_cts_alert(home, iam_world):
+    fake, runner, state, run = iam_world
+    lines, _ = run(lab_user=True)
+    role = list(fake.custom_roles.values())[0]
+    assert role["policy"] == {"Version": "1.1", "Statement": [
+        {"Effect": "Allow", "Action": ["smn:topic:publish", "smn:topic:list", "cts:notification:list"]}]}
+    assert "policy awb-lab-notify: created" in lines and "awb-lab-notify on eu-de: granted" in lines
+    group = [g for g in fake.groups.values() if g["name"] == "awb-lab"][0]
+    assert not any(g[1] == role["id"] for g in fake.domain_grants)
+    # a policy widened by hand in the console is set back on the next run, never kept
+    role["policy"]["Statement"][0]["Action"].append("smn:topic:delete")
+    lines, changed = run(lab_user=True)
+    assert changed and len(fake.custom_roles) == 1
+    assert role["policy"]["Statement"][0]["Action"] == list(tenants.NOTIFY_ACTIONS)
+    assert "policy awb-lab-notify: set back to smn:topic:publish, smn:topic:list, cts:notification:list" in lines
+    # a grant taken away is given again on the same project
+    fake.project_grants.discard((FakeIAM.PROJECT_ID, group["id"], role["id"]))
+    lines, changed = run(lab_user=True)
+    assert changed and "awb-lab-notify on eu-de: granted" in lines and len(fake.custom_roles) == 1
 
 
 def test_the_lab_user_replaces_a_lab_key_of_the_admin(home, iam_world):

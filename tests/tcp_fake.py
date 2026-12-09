@@ -302,6 +302,7 @@ class FakeIAM(_Server):
         self.members: set[tuple[str, str]] = set()
         self.credentials: dict[str, dict] = {}
         self.notifications: list[dict] = []
+        self.custom_roles: dict[str, dict] = {}
         self.calls: list[tuple[str, str, dict, str]] = []
         self._n = 0
         super().__init__(self._handler())
@@ -311,7 +312,7 @@ class FakeIAM(_Server):
         return "%s-%d" % (kind, self._n)
 
     def creates(self) -> list[tuple[str, str]]:
-        return [(m, p) for m, p, _, _ in self.calls if m in ("POST", "PUT") and p != "/v3/auth/tokens"]
+        return [(m, p) for m, p, _, _ in self.calls if m in ("POST", "PUT", "PATCH") and p != "/v3/auth/tokens"]
 
     def route(self, method: str, path: str, q: dict, body: dict, token: str) -> tuple[int, dict, dict]:
         if path == "/v3/auth/tokens" and method == "POST":
@@ -328,6 +329,15 @@ class FakeIAM(_Server):
         parts = path.strip("/").split("/")
         if path == "/v3/roles":
             return 200, {"roles": [r for r in self.roles if r["name"] == q.get("name", r["name"])]}, {}
+        if path == "/v3.0/OS-ROLE/roles":
+            if method == "POST":
+                r = dict(body["role"], id=self._id("c"), catalog="CUSTOMED")
+                self.custom_roles[r["id"]] = r
+                return 201, {"role": r}, {}
+            return 200, {"roles": list(self.custom_roles.values()), "total_number": len(self.custom_roles)}, {}
+        if len(parts) == 4 and parts[:3] == ["v3.0", "OS-ROLE", "roles"] and method == "PATCH":
+            self.custom_roles[parts[3]].update(body["role"])
+            return 200, {"role": self.custom_roles[parts[3]]}, {}
         if path == "/v3/projects":
             projects = [{"id": self.PROJECT_ID, "name": "eu-de"}, {"id": "f" * 32, "name": "eu-nl"}]
             return 200, {"projects": [p for p in projects if p["name"] == q.get("name", p["name"])]}, {}
@@ -413,6 +423,6 @@ class FakeIAM(_Server):
                 self.end_headers()
                 self.wfile.write(out)
 
-            do_GET = do_POST = do_PUT = do_HEAD = _serve
+            do_GET = do_POST = do_PUT = do_HEAD = do_PATCH = _serve
 
         return Handler
