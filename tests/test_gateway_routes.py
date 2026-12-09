@@ -15,8 +15,9 @@ DOMAIN = "awb.example.test"
 OWNER = "owner.example.test"
 ROUNDS = 1000
 SAMPLES = {"{code}": "tcp-q7m4", "{request_id}": "a" * 32, "{material_id}": "M-" + "A" * 24}
-OWN = {"/login", "/logout", "/", "/architect-workbench.html"}
-"""The paths the gateway answers itself."""
+OWN = {"/login", "/logout", "/", "/architect-workbench.html",
+       gateway.REQUEST_PATH, gateway.OWNER_REQUESTS, *gateway.OWNER_REQUEST_POSTS}
+"""The paths the gateway answers itself (the project requests of the readers live in its state folder)."""
 BODIES = {"application/json": b"{}", "application/x-www-form-urlencoded": b"a=b",
           "application/octet-stream": b"x"}
 
@@ -139,7 +140,8 @@ def test_the_owner_route_table_is_the_owner_operations_of_the_contract(site):
     assert rows <= owner_ops
     # every owner operation outside the table is a route of a backend of the owner host (the moved routes)
     for method, path in owner_ops - rows:
-        assert gateway.is_moved(concrete(path, {}), method) or (method, path) == ("POST", "/api/projects"), path
+        assert gateway.is_moved(concrete(path, {}), method) or (method, path) == ("POST", "/api/projects") \
+            or path in OWN, path
 
 
 def test_each_owner_route_goes_to_the_socket_of_its_row(site):

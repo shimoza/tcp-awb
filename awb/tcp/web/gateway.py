@@ -5,6 +5,7 @@
 import argparse
 import base64
 import calendar
+import fcntl
 import hashlib
 import hmac
 import http.client
@@ -951,6 +952,273 @@ OWNER_ONLY_TEXT = b'{"error":"Owner only."}'
 OWNER_POSTS = tuple(path for method, path, sock, _ in OWNER_ROUTES if method == 'POST' and sock == 'owner_socket')
 
 
+# ----------------------------------------------------------------------- project requests of a reader (2026-12-09)
+# A reader cannot create a project: creation and the customer list live on the owner host (T9 step 2). A reader asks
+# for one instead. The gateway keeps the requests itself, in its state folder, because it alone knows the login; the
+# name and secret check runs in the project creation service (`REQUEST_CHECK`), which reads the register. The owner
+# creates the project from a request on the owner host (the same creation as New project) or declines it; a created
+# request is also the grant: its code joins the project list of the requesting login (G10).
+REQUESTS_NAME = 'project-requests.json'
+REQUEST_ID = re.compile(r'R-[a-z2-7]{6}')
+REQUEST_KINDS = ('query', 'project')      # projects.PROJECT_KINDS, the kinds of the owner's New project
+REQUEST_GOAL_MAX = 500
+REQUEST_NOTES_MAX = 1000
+REQUEST_REASON_MAX = 200
+REQUEST_RATE = 5                # requests of one login within REQUEST_WINDOW
+REQUEST_WINDOW = 24*3600
+REQUEST_TRIES = 20              # submissions of one login within REQUEST_TRIES_WINDOW, refused ones counted
+REQUEST_TRIES_WINDOW = 3600
+REQUEST_OPEN_MAX = 10           # open requests of one login
+REQUESTS_KEPT = 500             # rows of the file; the oldest decided ones go first
+REQUESTS_BYTES = 1 << 20
+REQUEST_CHECK = '/internal/text-check'
+NAME_FOUND_TEXT = ('The text contains a name, an address or another protected value. Write codes (CUST-XXXX, '
+                   'tcp-xxxx), never a customer or person name.')
+HIDDEN_VALUE_TEXT = 'The text contains a password, a key or a token. Leave it out.'
+REQUEST_TEXT = {'name': NAME_FOUND_TEXT, 'secret': HIDDEN_VALUE_TEXT}
+"""What a refusal of the check says, by what the check found (never the value)."""
+REQUEST_CHECK_DOWN = 'The name check cannot run right now, so nothing was saved. Try again later.'
+REQUEST_LIST_DOWN = 'The request list cannot be read right now.'
+REQUEST_PATH = '/api/project-requests'
+OWNER_REQUESTS = '/api/owner/project-requests'
+OWNER_REQUEST_POSTS = (OWNER_REQUESTS + '/create', OWNER_REQUESTS + '/decline')
+
+
+class RequestRefused(Exception):
+    """A request route refused: the HTTP status and a plain reason."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def request_text(value, limit, field, required=False, lines=True):
+    """`value` stripped, or a refusal: a string of at most `limit` characters without control characters (a line
+    break and a tab only where `lines`)."""
+    if value is None and not required:
+        return ''
+    if not isinstance(value, str):
+        raise RequestRefused(400, 'The %s must be text.' % field)
+    value = value.strip()
+    if required and not value:
+        raise RequestRefused(400, 'Enter the %s.' % field)
+    if len(value) > limit:
+        raise RequestRefused(400, 'The %s is at most %d characters long.' % (field, limit))
+    allowed = '\n\t' if lines else ''
+    if any((ord(c) < 32 or 0x7f <= ord(c) < 0xa0) and c not in allowed for c in value):
+        raise RequestRefused(400, 'The %s has a control character.' % field)
+    return value
+
+
+def request_fields(data):
+    """(goal, notes, kind) of a reader's request body, or a refusal. No customer field: a reader never names one."""
+    if not isinstance(data, dict) or set(data) - {'goal', 'notes', 'kind'}:
+        raise RequestRefused(400, 'A request has a goal, notes and a kind, nothing else.')
+    kind = data.get('kind') or 'project'
+    if kind not in REQUEST_KINDS:
+        raise RequestRefused(400, 'The kind is query or project.')
+    return (request_text(data.get('goal'), REQUEST_GOAL_MAX, 'goal', required=True),
+            request_text(data.get('notes'), REQUEST_NOTES_MAX, 'notes'), kind)
+
+
+def utc_stamp(now):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now))
+
+
+def stamp_time(value):
+    """The seconds of a `utc_stamp`; 0 for anything else."""
+    try:
+        return calendar.timegm(time.strptime(value, '%Y-%m-%dT%H:%M:%SZ'))
+    except (TypeError, ValueError):
+        return 0
+
+
+class ProjectRequests:
+    """The requests file (`REQUESTS_NAME` in the gateway's state folder): per request its id, the login, the time,
+    the goal, the notes, the kind and the state (open, created with its code, declined with an optional reason).
+    Written whole and atomically under a lock file, so `awb web requests` (root) and the gateway never write over
+    each other; a file root writes gets the owner of its folder, so the gateway reads it again."""
+
+    def __init__(self, path, clock=time.time):
+        self.path = Path(path) if path else None
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.tries = {}             # login -> [times of its submissions in REQUEST_TRIES_WINDOW]
+        self.creating = set()       # ids whose project is being created now
+
+    def locked(self):
+        """A context of the thread lock and the lock file next to the requests file."""
+        store = self
+
+        class Held:
+            def __enter__(self):
+                if store.path is None:
+                    raise RequestRefused(503, REQUEST_LIST_DOWN)
+                store.lock.acquire()
+                try:
+                    lock = store.path.with_name('.' + store.path.name + '.lock')
+                    self.fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+                    store.own(self.fd)
+                    fcntl.flock(self.fd, fcntl.LOCK_EX)
+                except BaseException:
+                    store.lock.release()
+                    raise
+                return self
+
+            def __exit__(self, *exc):
+                try:
+                    os.close(self.fd)
+                finally:
+                    store.lock.release()
+        return Held()
+
+    def own(self, fd):
+        """Give a file root made to the owner of the folder (the gateway's user)."""
+        if os.geteuid() == 0:
+            st = os.stat(self.path.parent)
+            os.fchown(fd, st.st_uid, st.st_gid)
+
+    def rows(self):
+        """Every request, oldest first; a refusal when the file cannot be read."""
+        if self.path is None:
+            raise RequestRefused(503, REQUEST_LIST_DOWN)
+        try:
+            with open(self.path, 'rb') as fh:
+                raw = fh.read(REQUESTS_BYTES + 1)
+        except FileNotFoundError:
+            return []
+        except OSError:
+            raise RequestRefused(503, REQUEST_LIST_DOWN) from None
+        try:
+            if len(raw) > REQUESTS_BYTES:
+                raise ValueError
+            rows = json.loads(raw)['requests']
+            if not isinstance(rows, list):
+                raise ValueError
+        except (ValueError, KeyError, TypeError, UnicodeError):
+            raise RequestRefused(503, REQUEST_LIST_DOWN) from None
+        return [r for r in rows if isinstance(r, dict) and REQUEST_ID.fullmatch(str(r.get('id', '')))
+                and LOGIN_RE.fullmatch(str(r.get('login', '')))]
+
+    def write(self, rows):
+        if len(rows) > REQUESTS_KEPT:
+            decided = [r for r in rows if r.get('state') != 'open']
+            drop = {id(r) for r in decided[:len(rows) - REQUESTS_KEPT]}
+            rows = [r for r in rows if id(r) not in drop]
+        data = (json.dumps({'version': 1, 'requests': rows}, indent=1, sort_keys=True) + '\n').encode()
+        if len(rows) > REQUESTS_KEPT or len(data) > REQUESTS_BYTES:
+            raise RequestRefused(503, 'The request list is full. Ask the owner to decide the open requests.')
+        tmp = self.path.with_name('.%s.new-%s' % (self.path.name, secrets.token_hex(4)))
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            with os.fdopen(fd, 'wb') as fh:
+                fh.write(data)
+                fh.flush()
+                self.own(fh.fileno())
+                os.fsync(fh.fileno())
+            os.replace(tmp, self.path)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+        try:
+            dfd = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(dfd)
+            finally:
+                os.close(dfd)
+        except OSError:
+            pass
+
+    def attempt(self, login):
+        """Count one submission of `login`; a refusal past REQUEST_TRIES within the window (refused ones count, so
+        the check cannot be probed without end)."""
+        now = self.clock()
+        with self.lock:
+            times = [t for t in self.tries.get(login, []) if now - t < REQUEST_TRIES_WINDOW]
+            if len(times) >= REQUEST_TRIES:
+                self.tries[login] = times
+                raise RequestRefused(429, 'Too many tries. Try again in an hour.')
+            self.tries[login] = times + [now]
+            if len(self.tries) > 4096:
+                self.tries.pop(next(iter(self.tries)))
+
+    def add(self, login, goal, notes, kind):
+        now = self.clock()
+        with self.locked():
+            rows = self.rows()
+            mine = [r for r in rows if r['login'] == login]
+            if sum(1 for r in mine if r.get('state') == 'open') >= REQUEST_OPEN_MAX:
+                raise RequestRefused(429, 'You have %d open requests. Wait until the owner decides them.'
+                                     % REQUEST_OPEN_MAX)
+            recent = [r for r in mine if now - stamp_time(r.get('created')) < REQUEST_WINDOW]
+            if len(recent) >= REQUEST_RATE:
+                raise RequestRefused(429, 'At most %d requests a day. Try again tomorrow.' % REQUEST_RATE)
+            used = {r['id'] for r in rows}
+            while True:
+                ident = 'R-' + ''.join(secrets.choice('abcdefghijklmnopqrstuvwxyz234567') for _ in range(6))
+                if ident not in used:
+                    break
+            row = {'id': ident, 'login': login, 'created': utc_stamp(now), 'goal': goal, 'notes': notes,
+                   'kind': kind, 'state': 'open'}
+            self.write(rows + [row])
+        return row
+
+    def mine(self, login):
+        return [r for r in reversed(self.rows()) if r['login'] == login]
+
+    def get(self, ident):
+        row = next((r for r in self.rows() if r['id'] == ident), None) if REQUEST_ID.fullmatch(ident or '') else None
+        if row is None:
+            raise RequestRefused(404, 'No such request.')
+        return row
+
+    def begin(self, ident):
+        """The open request `ident`, marked as being created; a refusal when it is decided or created right now."""
+        with self.lock:
+            if ident in self.creating:
+                raise RequestRefused(409, 'This request is being created right now.')
+            row = self.get(ident)
+            if row.get('state') != 'open':
+                raise RequestRefused(409, 'This request is decided already.')
+            self.creating.add(ident)
+        return row
+
+    def end(self, ident):
+        with self.lock:
+            self.creating.discard(ident)
+
+    def decide(self, ident, state, code=None, reason=''):
+        """Set an open request to created (with its code) or declined (with a reason)."""
+        with self.locked():
+            rows = self.rows()
+            row = next((r for r in rows if r['id'] == ident), None)
+            if row is None:
+                raise RequestRefused(404, 'No such request.')
+            if row.get('state') != 'open':
+                raise RequestRefused(409, 'This request is decided already.')
+            row.update({'state': state, 'decided': utc_stamp(self.clock())})
+            if code:
+                row['code'] = code
+            if reason:
+                row['reason'] = reason
+            self.write(rows)
+        return row
+
+    def granted(self, login):
+        """The codes created from the requests of `login`: they join its project list."""
+        try:
+            return tuple(r['code'] for r in self.rows() if r['login'] == login and r.get('state') == 'created'
+                         and PROJECT_CODE.fullmatch(str(r.get('code', ''))))
+        except RequestRefused:
+            return ()
+
+
+def request_view(row, owner=False):
+    """A request as the pages show it: the login only for the owner."""
+    keys = ('id', 'created', 'goal', 'notes', 'kind', 'state', 'code', 'reason', 'decided') + (('login',) if owner else ())
+    return {k: row[k] for k in keys if k in row}
+
+
 def restrict(answer, only):
     """The JSON answer as bytes, its `projects` rows cut to the codes in `only` when `only` is given. A row without
     a code of the list is dropped, so a reader with a list never sees another code."""
@@ -1308,8 +1576,15 @@ class Gateway(BaseHTTPRequestHandler):
             self.refusal = 'level'
             self.reply(403, OWNER_ONLY_TEXT, {'Content-Type': 'application/json; charset=utf-8'})
             return
-        # G10: a reader with a project list opens the listed codes alone; a route of another project is not there
+        if path == REQUEST_PATH:
+            # a reader asks for a project; the owner creates it on the owner host (2026-12-09)
+            self.reader_requests()
+            return
+        # G10: a reader with a project list opens the listed codes alone; a route of another project is not there.
+        # A project created from a request of the login joins its list.
         allowed = self.server.auth.projects_of(self.user[0])
+        if allowed and getattr(self.server, 'requests', None) is not None:
+            allowed = tuple(allowed) + self.server.requests.granted(self.user[0])
         one = PROJECT_PATH.match(path)
         if allowed and one and one.group(1) not in allowed:
             self.refusal = 'project'
@@ -1413,6 +1688,144 @@ class Gateway(BaseHTTPRequestHandler):
             self.reply(502, b'The AWB service is temporarily unavailable.\n')
         finally:
             conn.close()
+
+    # -------------------------------------------------------------------------------- project requests (2026-12-09)
+
+    def reply_json(self, status, data):
+        self.reply(status, json.dumps(data).encode(), {'Content-Type': 'application/json; charset=utf-8'})
+
+    def requests_store(self):
+        store = getattr(self.server, 'requests', None)
+        if store is None:
+            raise RequestRefused(503, REQUEST_LIST_DOWN)
+        return store
+
+    def backend_json(self, where, path, data):
+        """POST `data` as JSON to the Unix socket `where`: (status, answer) or None when no JSON object came back."""
+        conn = UnixConnection(where, timeout=60)
+        try:
+            conn.request('POST', path, body=json.dumps(data).encode(), headers={
+                'Host': self.server.domain, 'X-Forwarded-Proto': 'https', 'X-AWB-Level': self.level,
+                'X-AWB-Request': secrets.token_hex(16), 'Origin': 'https://' + self.server.domain,
+                'Content-Type': 'application/json'})
+            response = conn.getresponse()
+            answer = json.loads(response.read(MAX_BODY * 4))
+            return (response.status, answer) if isinstance(answer, dict) else None
+        except (OSError, http.client.HTTPException, ValueError, UnicodeError):
+            return None
+        finally:
+            conn.close()
+
+    def check_texts(self, texts):
+        """The name and secret check of the project creation service on every text; a refusal names what it found
+        (never the value) and a check that cannot run saves nothing."""
+        texts = [t for t in texts if t]
+        if not texts:
+            return
+        got = self.backend_json(self.server.project_socket, REQUEST_CHECK, {'texts': texts})
+        if got is None or got[0] != 200:
+            raise RequestRefused(503, REQUEST_CHECK_DOWN)
+        found = got[1].get('found')
+        if found:
+            raise RequestRefused(400, REQUEST_TEXT.get(found, REQUEST_TEXT['name']))
+
+    def json_body(self, body):
+        try:
+            data = json.loads(body)
+        except (ValueError, UnicodeError, TypeError):
+            raise RequestRefused(400, 'Invalid request.') from None
+        if not isinstance(data, dict):
+            raise RequestRefused(400, 'Invalid request.')
+        return data
+
+    def reader_requests(self):
+        """GET: the requests of this login and what the page may offer (never creation on this host). POST: a new
+        request, after the per-login limits and the name and secret check."""
+        login = self.user[0]
+        try:
+            store = self.requests_store()
+            if self.command in ('GET', 'HEAD'):
+                rows = store.mine(login) if login else []
+                self.reply_json(200, {'requests': [request_view(r) for r in rows], 'can_create': False,
+                                      'can_request': bool(login), 'kinds': list(REQUEST_KINDS)})
+                return
+            if self.command != 'POST':
+                raise RequestRefused(405, 'Method not allowed.')
+            if self.headers.get('Origin') != 'https://' + self.server.domain or \
+                    self.headers.get('Sec-Fetch-Site') not in {None, 'same-origin', 'none'}:
+                raise RequestRefused(403, 'Cross-site requests are not allowed.')
+            body = self.read_body('application/json')
+            if body is None:
+                return
+            if not login:
+                raise RequestRefused(403, 'A project request needs a personal login. Ask the owner for one.')
+            store.attempt(login)
+            goal, notes, kind = request_fields(self.json_body(body))
+            self.check_texts([goal, notes])
+            row = store.add(login, goal, notes, kind)
+            self.reply_json(201, {'request': request_view(row),
+                                  'message': 'Request %s is sent. The owner decides it; its state shows here.'
+                                             % row['id']})
+        except RequestRefused as err:
+            self.refusal = 'request'
+            self.reply_json(err.status, {'error': err.message})
+
+    def owner_requests(self, path, body):
+        """The owner's list of the requests, Create (the same creation as New project, the goal of the request) and
+        Decline (an optional reason the reader sees, checked like the reader's text)."""
+        try:
+            store = self.requests_store()
+            if path == OWNER_REQUESTS:
+                if self.command not in ('GET', 'HEAD'):
+                    raise RequestRefused(405, 'Method not allowed.')
+                rows = list(reversed(store.rows()))
+                self.reply_json(200, {'requests': [request_view(r, owner=True) for r in rows],
+                                      'open': sum(1 for r in rows if r.get('state') == 'open'),
+                                      'kinds': list(REQUEST_KINDS)})
+                return
+            if self.command != 'POST':
+                raise RequestRefused(405, 'Method not allowed.')
+            data = self.json_body(body)
+            ident = data.get('id')
+            if not isinstance(ident, str) or not REQUEST_ID.fullmatch(ident):
+                raise RequestRefused(400, 'A request id reads R-xxxxxx.')
+            if path.endswith('/decline'):
+                if set(data) - {'id', 'reason'}:
+                    raise RequestRefused(400, 'A decline has an id and a reason, nothing else.')
+                reason = request_text(data.get('reason'), REQUEST_REASON_MAX, 'reason', lines=False)
+                if store.get(ident).get('state') != 'open':
+                    raise RequestRefused(409, 'This request is decided already.')
+                self.check_texts([reason])
+                self.reply_json(200, {'request': request_view(store.decide(ident, 'declined', reason=reason), True)})
+                return
+            if set(data) - {'id', 'customer', 'kind', 'tags', 'request_id'}:
+                raise RequestRefused(400, 'Unsupported form fields.')
+            row = store.begin(ident)
+            try:
+                got = self.backend_json(self.server.project_socket, '/api/projects', {
+                    'request_id': data.get('request_id'), 'kind': data.get('kind') or row.get('kind') or 'project',
+                    'goal': row['goal'], 'customer': data.get('customer', 'none'), 'tags': data.get('tags', [])})
+                if got is None:
+                    raise RequestRefused(502, 'The project service did not answer. Press Create again: the same '
+                                              'submission is checked and never made twice.')
+                status, answer = got
+                code = answer.get('code')
+                if status not in (200, 201) or not isinstance(code, str) or not PROJECT_CODE.fullmatch(code):
+                    self.refusal = 'request'
+                    self.reply_json(status if status >= 400 else 502,
+                                    answer if isinstance(answer.get('error'), str) else
+                                    {'error': 'The project was not created.'})
+                    return
+                done = store.decide(ident, 'created', code=code)
+            finally:
+                store.end(ident)
+            out = {'request': request_view(done, True), 'code': code}
+            if isinstance(answer.get('warning'), str):
+                out['warning'] = answer['warning']
+            self.reply_json(201, out)
+        except RequestRefused as err:
+            self.refusal = 'request'
+            self.reply_json(err.status, {'error': err.message})
 
     # ------------------------------------------------------------------------------------------- the owner host
 
@@ -1518,7 +1931,8 @@ class Gateway(BaseHTTPRequestHandler):
                 self.refusal = 'owner-csrf'
                 self.reply(403, b'The owner page expired. Reload it.\n')
                 return
-            if not (path == '/api/projects' or is_moved(path, 'POST') or owner_route_of('POST', path) is not None):
+            if not (path == '/api/projects' or is_moved(path, 'POST') or owner_route_of('POST', path) is not None
+                    or path in OWNER_REQUEST_POSTS):
                 self.reply(405, b'Method not allowed.\n')
                 return
             upload = bool(UPLOAD_PATH.fullmatch(path))
@@ -1531,6 +1945,9 @@ class Gateway(BaseHTTPRequestHandler):
                 self.reply(403, b'{"error":"The code is missing or not current."}',
                            {'Content-Type': 'application/json; charset=utf-8'})
                 return
+        if path == OWNER_REQUESTS or path in OWNER_REQUEST_POSTS:
+            self.owner_requests(path, body)
+            return
         route = owner_route_of(self.command, path)
         if route is not None:
             sock, query = route
@@ -1585,6 +2002,8 @@ def _configure(server, auth, index, ask_port, projects_port, tenants_port, domai
     server.owner_page = owner_page()
     server.owner_docs_page = owner_page(Path(__file__).with_name('owner-docs.html'))
     server.owner_facts_page = owner_page(Path(__file__).with_name('owner-facts.html'))
+    # the requests of the readers, next to the sign-in log in the state folder (none without a log: the tests)
+    server.requests = ProjectRequests(auth.log_path.parent / REQUESTS_NAME) if auth.log_path else None
     return server
 
 
