@@ -12,6 +12,8 @@
                   [--internal-image]                              owner only: an HTML or Markdown file with an image
     awb xchg list                                                 what this project put: kind and key
     awb xchg clean CODE [--older-than DATE] --dry-run|--go        delete what this project put, rows in RESOURCES.md
+    awb xchg clean CODE --key KEY [--key KEY ...] --dry-run|--go  only these puts (the key as awb xchg list shows it,
+                                                                  full or relative to the project's folder)
 
 The owner drops a file into one of two inboxes in the OBS console, with no project code and no command:
 
@@ -976,21 +978,47 @@ def put_list() -> list[str]:
     return ["%-12s %s  %d bytes" % (o.get("kind") or "-", o["key"], o["size"]) for o in objs]
 
 
-def clean(code: str, older_than: str | None = None, go: bool = False) -> list[str]:
+def _named_puts(code: str, objs: list[dict], keys: list[str]) -> list[dict]:
+    """The puts of `objs` that `keys` name, each key full (`2026-10/<code>/notes.md`) or relative to the project's
+    folder (`notes.md`, `from-session/2026-10-01/a.md` of the old layout). A key that names no put of this project
+    (another project's, one it never put, INDEX.md, in/) refuses the whole call in one line, so nothing is deleted."""
+    own = re.compile(r"(?:\d{4}-\d{2}/)?%s" % re.escape(code))
+    picked, refused = [], []
+    for key in keys:
+        hits = [o for o in objs if o["key"] == key or (o["key"].endswith("/" + key) and
+                                                     own.fullmatch(o["key"][:-len(key) - 1]))]
+        if len(hits) == 1:
+            if hits[0] not in picked:
+                picked.append(hits[0])
+        else:
+            refused.append(key)
+    if refused:
+        raise XchgError("not a put of %s, nothing deleted: %s (awb xchg list shows its keys)"
+                        % (code, ", ".join(refused)))
+    return picked
+
+
+def clean(code: str, older_than: str | None = None, go: bool = False, keys: list[str] | None = None) -> list[str]:
     """What the project put into the lab bucket (both layouts, `puts`), with `older_than` only the puts of a day
     before it (the date folder of the old layout, the German stamp of the layout of 2026-12-05; a put without either
-    is kept by an age filter); deleted through the key service with `go` (each one a row of state deleted in
-    RESOURCES.md), else only listed. The service refuses every key outside the project's own folders."""
+    is kept by an age filter), with `keys` only the puts they name (`_named_puts`, any other key refuses the call);
+    deleted through the key service with `go` (each one a row of state deleted in RESOURCES.md; the service drops
+    its INDEX.md row), else only listed. The service refuses every key outside the project's own folders."""
     root, own, _ = _project()
     if code != own:
         raise XchgError("clean names the code of this project (SCOPE.md), not another one")
+    if keys and older_than is not None:
+        raise XchgError("--key and --older-than do not go together")
     if older_than is not None:
         try:
             datetime.date.fromisoformat(older_than)
         except ValueError:
             raise XchgError("--older-than takes a date as YYYY-MM-DD") from None
     picked = []
-    for o in puts(code):
+    objs = puts(code)
+    if keys:
+        objs = _named_puts(code, objs, keys)
+    for o in objs:
         if older_than is not None:
             day = put_day(o)
             if day is None or day >= older_than:
@@ -1148,6 +1176,9 @@ def main_xchg(argv: list[str] | None = None) -> int:
     cl = sub.add_parser("clean", help="delete what this project put")
     cl.add_argument("code")
     cl.add_argument("--older-than", default=None, help="only date folders before this date (YYYY-MM-DD)")
+    cl.add_argument("--key", dest="keys", action="append", default=[], metavar="KEY",
+                    help="only this put, the key as awb xchg list shows it, full or relative to the project's "
+                         "folder (repeat); a key this project never put refuses the call")
     mode = cl.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true", help="list what would be deleted")
     mode.add_argument("--go", action="store_true", help="delete and record the rows in RESOURCES.md")
@@ -1165,7 +1196,7 @@ def main_xchg(argv: list[str] | None = None) -> int:
         if args.command == "put":
             print(put(Path(args.file), args.as_name, args.image, args.reason, args.kind_word, args.lang, args.mirror_image))
         elif args.command == "clean":
-            for line in clean(args.code, args.older_than, args.go):
+            for line in clean(args.code, args.older_than, args.go, args.keys):
                 print(line)
         else:
             for line in put_list() or ["nothing put yet"]:
