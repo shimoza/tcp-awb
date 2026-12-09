@@ -618,7 +618,7 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
         # an image made from a server or from a file in OBS answers a job; the path ends in `action`
         return [_job_entry("ims", base, _job(data), region, customer)]
     if last.lower() in NOT_CREATE or last.endswith("action") or "auth" in [s.lower() for s in segs] \
-            or "OS-AUTH" in segs:
+            or "OS-AUTH" in segs or is_action(method, service, path):
         return []
     data = data if isinstance(data, dict) else {}
     if family(service) == "dli" and str(data.get("is_success")).lower() == "false":
@@ -745,6 +745,51 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
         return [{"label": _label(service, segs, False), "name": base[:128], "state": "unrecorded",
                  "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     return []
+
+
+ACTION_SEGS = frozenset({"action", "actions", "operation"})
+"""Path segments that make a POST an action on a resource that is there: `.../instances/{id}/action/startup` of
+RDS, `.../clusters/{id}/operation/hibernate` of CCE, `.../cloudservers/action` of ECS."""
+ACTION_VERBS = frozenset({"startup", "shutdown", "start", "stop", "restart", "reboot", "resize", "extend",
+                          "hibernate", "awake", "failover", "switchover"})
+"""The last segment of a POST below a resource id that acts on that resource (`.../instances/{id}/restart`)."""
+_RDS_ID_RE = re.compile(r"^[0-9a-fA-F]{32}in[0-9]{2}$")
+
+
+def is_action(method: str, service: str, path: str) -> bool:
+    """True for a POST that acts on a resource that is there and makes none (dev ask 2026-12-09: an RDS
+    `.../action/startup` answered a job and stayed a "not recorded" leftover of tcp-j5sy for good): a segment
+    `action`, `actions` or `operation` after the version, or an ACTION_VERBS segment right below a resource id. The
+    image creates of IMS_JOB_PATHS end in `action` and are creates."""
+    segs = _segs(path)
+    if method != "POST" or service == "obs" or len(segs) < 2 or "/" + "/".join(segs) in IMS_JOB_PATHS:
+        return False
+    low = [s.lower() for s in segs]
+    if any(s in ACTION_SEGS for s in low[1:]):
+        return True
+    return len(segs) >= 3 and low[-1] in ACTION_VERBS and bool(_RID_RE.match(segs[-2]) or _RDS_ID_RE.match(segs[-2]))
+
+
+def action_row(method: str, service: str, path: str, status: int) -> dict | None:
+    """The row of an action of the run (is_action) that answered 2xx: what it acted on and the verb. The run keeps
+    it under "actions", the end lists it and never deletes anything for it."""
+    if not 200 <= status < 300 or not is_action(method, service, path):
+        return None
+    segs = _segs(path)
+    low = [s.lower() for s in segs]
+    cut = next((i for i, s in enumerate(low[1:], start=1) if s in ACTION_SEGS), len(segs) - 1)
+    own = segs[:cut] or segs[:1]
+    return {"label": "%s %s" % (service, segs[-1][:40]), "name": own[-1][:128], "service": service,
+            "path": "/" + "/".join(segs), "method": method}
+
+
+def add_action(run: dict, row: dict) -> None:
+    rows = run.setdefault("actions", [])
+    same = next((a for a in rows if a.get("service") == row["service"] and a.get("path") == row["path"]), None)
+    if same is None:
+        rows.append(dict(row, calls=1, at=_now()))
+    else:
+        same["calls"] = int(same.get("calls") or 0) + 1
 
 
 def change(method: str, service: str, path: str, status: int, absent: bool = False) -> dict | None:
@@ -2156,6 +2201,9 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         changed = change(method, service, expanded, status, absent) if not made else None
         if changed is not None and made_by_run(run, service, changed["path"]):
             changed = None          # a change of what the run made: the end removes the resource itself
+        acted = action_row(method, service, expanded, status) if not made and changed is None else None
+        if acted is not None:
+            add_action(run, acted)      # an action makes no resource: never a leftover, listed as an action
         if changed is not None:
             rows = run.setdefault("changed", [])
             same = next((c for c in rows if c.get("service") == service and c.get("path") == changed["path"]), None)
@@ -2237,6 +2285,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
               "path": expanded, "created": [m["label"] for m in made]}
     if changed is not None:
         answer["changed"] = [changed["label"]]
+    if acted is not None:
+        answer["action"] = [acted["label"]]
     if tagged:
         answer["tagged"] = tagged
     if egress_word:
@@ -2407,6 +2457,243 @@ def _resolve_jobs(svc, run: dict, alias: str, login: dict) -> None:
     for k, entry in enumerate(made, start=1):
         entry["n"] = len(run.get("created", [])) + k
     run.setdefault("created", []).extend(made)
+
+
+SETTLE_GONE = "gone (no item of the run found)"
+"""The end word of a "not recorded" create whose class list holds no item of the run (dev ask 2026-12-09)."""
+SETTLE_DOUBT = "not recorded: an item made during the run carries no project tag or name"
+"""A "not recorded" create whose class list holds an item made inside the run's window that carries neither the
+project tag nor the project code in its name: it is not proven the run's, so nothing is deleted and the row stays."""
+SETTLE_MANY = "not recorded: more items of the run than not recorded creates"
+SETTLE_CLOCK_SLACK = 300.0
+"""Seconds the clock of the platform may differ from this host at either end of the run window (as EIP_CLOCK_SLACK)."""
+LIST_SUFFIX = {("ecs", "cloudservers"): "/detail", ("evs", "cloudvolumes"): "/detail"}
+"""(service family, last segment of the create) whose class list is not the create path itself."""
+IMS_LIST = "/v2/cloudimages"
+_TIME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.\d+)?\s*(Z|UTC|[+-]\d{2}:?\d{2})?")
+
+
+def _class_list(c: dict) -> tuple[str, str, str] | None:
+    """(service, list path, region) of the class a "not recorded" create belongs to: a GET of the same service on its
+    create path (the dedicated WAF, a CCE cluster, an SMN topic, RDS), `/detail` for the ECS and EVS lists, the image
+    list for an IMS job. None for a row no list read can settle (a Kubernetes object, a path with a placeholder)."""
+    d = c.get("delete") or {}
+    service, path = d.get("service"), str(d.get("path") or "")
+    segs = _segs(path)
+    if d.get("method") != "POST" or not isinstance(service, str) or not segs or "{" in path or d.get("headers"):
+        return None
+    if service == "ims" and "/" + "/".join(segs) in IMS_JOB_PATHS:
+        return service, IMS_LIST, d.get("region") or ""
+    return service, "/" + "/".join(segs) + LIST_SUFFIX.get((family(service), segs[-1]), ""), d.get("region") or ""
+
+
+def _list_items(data) -> list[dict] | None:
+    """The rows of a class list answer: the answer itself or its one list ({"items": [...]}, {"instances": [...]}).
+    None when the shape is not that or the answer says it is one page of a longer list (count, total_count, total):
+    an item of the run may be on the next page."""
+    if isinstance(data, list):
+        rows = data
+    elif isinstance(data, dict):
+        lists = [v for v in data.values() if isinstance(v, list)]
+        if len(lists) != 1:
+            return None
+        rows = lists[0]
+        total = next((data[k] for k in ("count", "total_count", "total") if isinstance(data.get(k), int)
+                      and not isinstance(data.get(k), bool)), None)
+        if total is not None and total > len(rows):
+            return None
+    else:
+        return None
+    return rows if all(isinstance(r, dict) for r in rows) else None
+
+
+def _meta(row: dict) -> dict:
+    return row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+
+
+def _item_id(row: dict) -> str | None:
+    for v in (_meta(row).get("uid"), row.get("id"), row.get("instance_id"), row.get("cluster_id"),
+              row.get("topic_urn")):
+        if _plain(v):
+            return _plain(v)
+    return None
+
+
+def _item_name(row: dict) -> str:
+    return next((v for v in (_meta(row).get("name"), row.get("name"), row.get("instance_name"),
+                             row.get("cluster_name")) if isinstance(v, str)), "")
+
+
+def _item_tags(row: dict) -> dict:
+    """The tags of a list row as {key: value}: a dict, a list of {key, value} or of "key=value" (ECS), and the
+    labels of a CCE row."""
+    out: dict = {}
+    for field in (row.get("tags"), row.get("sys_tags"), _meta(row).get("labels")):
+        if isinstance(field, dict):
+            out.update({k: v for k, v in field.items() if isinstance(k, str)})
+        elif isinstance(field, list):
+            for t in field:
+                if isinstance(t, dict) and isinstance(t.get("key"), str):
+                    out[t["key"]] = t.get("value")
+                elif isinstance(t, str) and "=" in t:
+                    k, _, v = t.partition("=")
+                    out[k] = v
+    return out
+
+
+def _item_time(value) -> float | None:
+    """A creation time as an epoch: seconds or milliseconds, or text with a zone (Z, UTC, +0800, +08:00) or none
+    (taken as UTC)."""
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value / 1000.0 if value > 1e11 else float(value) if value > 0 else None
+    m = _TIME_RE.match(value.strip()) if isinstance(value, str) else None
+    if m is None:
+        return None
+    try:
+        ts = datetime.strptime("%s %s" % (m.group(1), m.group(2)), "%Y-%m-%d %H:%M:%S").replace(
+            tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return None
+    zone = m.group(3) or ""
+    if zone[:1] in "+-" and zone:
+        digits = zone[1:].replace(":", "")
+        ts -= (1 if zone[0] == "+" else -1) * (int(digits[:2]) * 3600 + int(digits[2:4]) * 60)
+    return ts
+
+
+def _item_made(row: dict) -> float | None:
+    for v in (_meta(row).get("creationTimestamp"), row.get("created"), row.get("create_time"),
+              row.get("created_at"), row.get("creation_time"), row.get("createTime"), row.get("create_at")):
+        if v not in (None, ""):
+            return _item_time(v)
+    return None
+
+
+def item_of_run(row: dict, project: str, since: float, until: float) -> str:
+    """"ours" when a row of a class list is proven to be the run's: it carries the tag awb-project of the project
+    or the project code at the start of its name, and its creation time falls inside the run's window. "doubt" when
+    it was made inside the window and carries neither (it may be the run's, it may be a colleague's on the shared
+    tenant), or carries the mark and has no readable creation time. "no" for anything else: made outside the window,
+    or tagged for another project. Only "ours" is ever deleted."""
+    tags = _item_tags(row)
+    if tags.get(projecttags.KEY) not in (None, project):
+        return "no"
+    marked = tags.get(projecttags.KEY) == project or bool(
+        re.match(r"^%s(?![a-z0-9])" % re.escape(project), _item_name(row), re.I))
+    made = _item_made(row)
+    inside = made is not None and since - SETTLE_CLOCK_SLACK <= made <= until + SETTLE_CLOCK_SLACK
+    if marked:
+        return "ours" if inside else "doubt" if made is None else "no"
+    return "doubt" if inside else "no"
+
+
+def _run_until(run: dict) -> float:
+    """The end of the run's window: when it ended, or now for an open run."""
+    if run.get("state") == "ended":
+        age = _age(run.get("ended"))
+        if age is not None:
+            return time.time() - age
+    return time.time()
+
+
+def _found_delete(c: dict, service: str, path: str, rid: str, row: dict, region: str) -> tuple[str, dict]:
+    """(label, delete) of the item `rid` of a class list that a "not recorded" create made: the delete of its job
+    service, else the delete the create rules give the row (the CCE cluster flags, the SMN urn), else the create path
+    plus the id."""
+    segs = _segs(path)
+    job = c.get("job") if isinstance(c.get("job"), dict) else None
+    if job and job.get("service") in JOB_SERVICES or (family(service) == "ecs" and segs[-1:] == ["cloudservers"]):
+        jservice = job["service"] if job else "ecs"
+        pid = segs[1] if len(segs) > 1 and _PROJECT_ID_RE.match(segs[1]) else ""
+        return JOB_SERVICES[jservice][0], dict(job_deletes(jservice, pid, rid, False), region=region)
+    made = creates("POST", service, path, {}, 201, row, region)
+    if len(made) == 1 and made[0].get("state", "live") == "live" and entry_id(dict(made[0], state="live")) == rid:
+        return made[0]["label"], made[0]["delete"]
+    return c["label"], dict(_clear_delete(c, rid), region=region)
+
+
+def _settle_unrecorded(svc, run: dict, alias: str, login: dict, p) -> None:
+    """Dev ask 2026-12-09: a "not recorded" create stayed a leftover for good, in `awb owner status` too, though
+    nothing of it was left. Before its deletes the end settles each such row:
+
+    - a row of an action (is_action, recorded before the rule) leaves the creates and is listed as an action;
+    - else one GET of the class list of its service (`_class_list`), once per class: no item of the run in it, the
+      row is closed as removed with the note SETTLE_GONE and the read it relied on; one item of the run (item_of_run
+      "ours", not named by a record of any run on the tenant, by a kept bucket or by a live row of RESOURCES.md), the
+      row becomes a live record of that item and the end deletes it as usual; an item it cannot prove (made during
+      the run without the project mark) or more items than rows, the rows stay with the reason; a list that cannot
+      be read (an error, not 200, a page of a longer list), the rows stay as they are.
+
+    Never on a customer tenant (the end deletes there only what a create named), never for a create sent with keep
+    or a row of node EIPs (`_node_eips` has its own read), never without the start of the run."""
+    rows = run.get("created", [])
+    for c in [c for c in rows if c.get("state") == "unrecorded" and not c.get("job") and not c.get("node_eips")]:
+        d = c.get("delete") or {}
+        if is_action("POST", d.get("service"), d.get("path")):
+            acted = action_row("POST", d["service"], d["path"], 200)
+            if acted is not None:
+                add_action(run, dict(acted, settled=_now()))
+                run["created"] = [x for x in run.get("created", []) if x is not c]
+    since = _run_start(run)
+    if since is None or _is_customer(svc, alias):
+        return
+    until = _run_until(run)
+    groups: dict[tuple, list[dict]] = {}
+    for c in run.get("created", []):
+        if c.get("state") != "unrecorded" or c.get("node_eips") or c.get("keep_reason") \
+                or (c.get("job") or {}).get("customer"):
+            continue
+        key = _class_list(c)
+        if key is not None:
+            groups.setdefault(key, []).append(c)
+    if not groups:
+        return
+    taken = {_row_id(r) for r in listed_rows(svc, run.get("project"))} - {""}
+    taken |= {entry_id(c).lower() for c in run.get("created", []) if c.get("state") != "unrecorded"}
+    for other in load_runs(p) if p is not None else []:
+        if other.get("id") != run.get("id") and tenantname.same(other.get("tenant"), run.get("tenant")):
+            taken |= {entry_id(c).lower() for c in other.get("created", []) if c.get("state") != "removed"}
+    for k in load_kept(p, run.get("project")) if p is not None else []:
+        taken |= {entry_id(c).lower() for c in k.get("deletes") or [] if isinstance(c, dict)}
+    for (service, path, region), group in groups.items():
+        region = region or _regions(svc, alias)[0]
+        signer = auth(svc, alias, login, region)
+        try:
+            status, _h, raw, _e = _send(svc, signer, run["id"], "GET", service, path, {}, None, {}, None, None, None)
+        except LabAdminError:
+            continue
+        items = _list_items(_parse(service, status, raw)[0]) if status == 200 else None
+        if items is None:
+            continue
+        read = "GET %s %s answered 200 with %d item%s" % (service, path, len(items), "" if len(items) == 1 else "s")
+        ours, doubt = [], False
+        for row in items:
+            rid = _item_id(row)
+            if rid is None or rid.lower() in taken:
+                continue
+            verdict = item_of_run(row, run.get("project") or "", since, until)
+            if verdict == "ours":
+                ours.append((rid, row))
+            doubt = doubt or verdict == "doubt"
+        if doubt or len(ours) > len(group):
+            for c in group:
+                c["doubt"] = SETTLE_DOUBT if doubt else SETTLE_MANY
+                c["settle_read"] = read
+            continue
+        for c in group:
+            c.pop("doubt", None)
+            if ours:
+                rid, row = ours.pop(0)
+                label, delete = _found_delete(c, service, (c.get("delete") or {}).get("path"), rid, row, region)
+                c.update(state="live", label=label, name=_item_name(row) if NAME_RE.match(_item_name(row)) else rid,
+                         delete=delete, found={"id": rid, "read": read, "at": _now()})
+                taken.add(rid.lower())
+            else:
+                c.update(state="removed", note="%s: %s" % (SETTLE_GONE, read),
+                         settled={"read": read, "at": _now()})
+                c.pop("error", None)
 
 
 def _prove_now(svc, p, alias: str, login: dict, run_id: str, doubt: list[tuple]) -> None:
@@ -2706,6 +2993,8 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
     labobs.end_jobs(svc, run)
     _prove_removed(svc, run, alias, login)
     _node_eips(svc, run, alias, login, p)
+    _resolve_jobs(svc, run, alias, login)
+    _settle_unrecorded(svc, run, alias, login, p)
     for n in range(END_PASSES):
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)
@@ -3027,7 +3316,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                              "kept": sum(1 for c in run.get("created", []) if c.get("state") == "kept"),
                              "minutes": int((time.time() - float(run.get("started_ts") or time.time())) // 60),
                              "left": [{"n": c.get("n"), "label": c["label"], "name": c.get("name"), "state": c["state"],
-                                       "error": c.get("error")} for c in left]})
+                                       "error": c.get("error") or c.get("doubt")} for c in left]})
         return {"ok": True, "runs": rows, "kept_list": _kept_rows(load_kept(p, project))}
     project = _project(svc, req, uid, caller)
     alias = req.get("tenant")
@@ -3121,10 +3410,12 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                             "until": c.get("recycle_until")}
                            for c in created if c["state"] == "recycled"],
               "failed": [{"label": c["label"], "name": c.get("name"),
-                          "error": "not recorded" if c["state"] == "unrecorded" else c.get("error"),
+                          "error": (c.get("doubt") or "not recorded") if c["state"] == "unrecorded"
+                          else c.get("error"),
                           "delete": "%s %s %s" % (c["delete"]["method"], c["delete"]["service"], c["delete"]["path"])}
                          for c in created if c["state"] in ("failed", "left", "unrecorded")],
               "changed": [{"label": c["label"], "name": c.get("name")} for c in run.get("changed", [])],
+              "actions": [{"label": c["label"], "name": c.get("name")} for c in run.get("actions", [])],
               "kept": [{"label": c["label"], "id": entry_id(c), "reason": c.get("reason")}
                        for c in created if c["state"] == "kept"]
               + [{"label": k["kind"], "id": k["name"], "reason": "in the kept list of %s" % project}

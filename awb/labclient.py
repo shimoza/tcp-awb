@@ -220,6 +220,8 @@ def _display_error(value) -> str:
     """Service diagnostics may contain rejected credentials even without a field label."""
     if isinstance(value, str) and re.fullmatch(
             r"HTTP [1-5][0-9]{2}(?: [A-Z][A-Za-z]{1,11}\.[0-9]{1,8}| [A-Z][a-z]+(?:[A-Z][a-z]+){1,5})?|not recorded|"
+            r"not recorded: an item made during the run carries no project tag or name|"
+            r"not recorded: more items of the run than not recorded creates|"
             r"still there after delete: [A-Za-z0-9_.:-]{1,128}|"
             r"the platform keeps an IAM project after delete: [A-Za-z0-9_.:-]{1,128} is left behind", value):
         return value
@@ -1358,7 +1360,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
     if not answer.get("ok"):
         raise LabClientError(_service_error(answer))
     run = _identifier(answer["run"], "run")
-    for key in ("failed", "removed", "kept", "recycled", "changed"):
+    for key in ("failed", "removed", "kept", "recycled", "changed", "actions"):
         rows = answer.get(key, [])
         if not isinstance(rows, list) or any(not isinstance(row, dict) or
                                             not isinstance(row.get("label"), str) for row in rows):
@@ -1367,6 +1369,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
     failed = answer.get("failed") or []
     recycled = answer.get("recycled") or []
     changed = answer.get("changed") or []
+    actions = answer.get("actions") or []
     if root is not None:
         lines = ["## %s end of run %s" % (_stamp(), run)]
         lines += ["owner's word: \"%s\"" % _safe_text(owner_word)] if owner_word is not None else []
@@ -1380,6 +1383,8 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
                   for c in recycled]
         lines += ["changed %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), CHANGED_WORDS)
                   for c in changed]
+        lines += ["action %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), ACTION_WORDS)
+                  for c in actions]
         if recycled:
             marked = _mark_deleted(root, run, [{"id": c.get("id"), "until": c.get("until")} for c in recycled])
             lines += ["row %s in RESOURCES.md set to deleted, in recycle bin" % ", ".join(marked)
@@ -1412,6 +1417,8 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
         _print("  recycled %s %s: %s" % (c["label"], c.get("name") or "", _recycle_words(c)))
     for c in changed:
         _print("  changed  %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "")), CHANGED_WORDS))
+    for c in actions:
+        _print("  action   %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "")), ACTION_WORDS))
     for c in failed:
         _print("  failed   %s %s: %s (%s)" % (c["label"], c.get("name") or "", _display_error(c.get("error")), c.get("delete")))
     if failed:
@@ -1450,6 +1457,11 @@ def _recycle_count(recycled: list) -> str:
 CHANGED_WORDS = "not removed by the end, existed before"
 """What the end says of a resource the run changed and did not make (a rename by PUT, a tag call; dev ask
 2026-12-05-tcp-qg4v-1): it is no create, it is never kept and the end never deletes it."""
+
+
+ACTION_WORDS = "an action of the run, no resource of its own"
+"""What the end says of an action of the run (a POST to .../action/startup, a restart, a resize; dev ask 2026-12-09):
+it made nothing, so it is never a leftover."""
 
 
 def _changed_count(changed: list) -> str:

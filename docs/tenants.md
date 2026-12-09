@@ -131,7 +131,10 @@ the Kubernetes objects sent with `X-Cluster-ID`, RDS, OBS, LTS, SMN, CES, DNS an
 alone is read from its job at the end, a route added to a table that is there is taken out again and a create
 whose id cannot be found is listed as "not recorded", never silent. Such a leftover that was deleted in another run
 is taken off with `awb lab run clear N ID --run RUN` (N from `awb lab run status`, ID from the answer in the run
-log): a read of the id must answer 404, nothing is deleted. Every refusal of the key service and of the lab
+log): a read of the id must answer 404, nothing is deleted. The end itself settles such a row first: it reads the
+class list of the service once, closes the row as "gone (no item of the run found)" when no item carries the
+project's mark and was made in the run's window, deletes the one item that does and never touches an item it cannot
+prove the run's; an action such as an RDS startup is listed as an action and never as a leftover. Every refusal of the key service and of the lab
 client is one line that says why and what to do; for a one-word answer of the call socket (`rate`, `refused`) the
 lab client and `awb cloud call` print that line. A create of a dedicated load balancer answered `ELB.8950` (a subnet that went ACTIVE seconds ago) is
 sent again by `labclient.call`, four times 20 seconds apart. After each delete the end reads the resource again and only a 404 counts as removed: one

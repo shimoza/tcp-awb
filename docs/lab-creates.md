@@ -58,6 +58,24 @@ on 2026-12-02.
   clears the record. When it was deleted in another run, `awb lab run clear N ID --run RUN` names it by the id it made
   (the run log shows the answer): a read of that resource must answer 404, then the record is removed. Nothing is
   deleted by a clear and a resource that is still there is refused.
+- The end settles a "not recorded" create before its deletes (dev ask 2026-12-09: such rows stayed in `awb owner
+  status` for good). It reads the class list once with a GET of the same service: the create path (the dedicated WAF,
+  a CCE cluster, an SMN topic, RDS), `/detail` for ECS servers and EVS volumes, `/v2/cloudimages` for an image job. An
+  item is the run's only when it carries the tag `awb-project` of the project or the project code at the start of its
+  name, was made inside the window of the run (its creation time, five minutes of clock slack) and no record of any
+  run on the tenant, no kept bucket and no live row of RESOURCES.md names it. No item of the run: the row is closed as
+  removed, "gone (no item of the run found)", and its note keeps the GET it relied on (the run log shows it). One
+  item of the run: the row becomes its record and the end deletes it and proves it gone as usual. An item made in
+  the window without the project mark (a colleague's cluster on the shared tenant), a marked item without a creation
+  time or more items than rows: nothing is deleted and the row stays with the reason. A GET that fails, answers no
+  list or a page of a longer list (`count`, `total` above the rows): the row stays. Not on a customer tenant, not for
+  a create sent with `keep=` and not for the row of node EIPs. A row of an earlier run is settled by its next `awb
+  lab run end`.
+- A POST that acts on a resource that is there (a segment `action`, `actions` or `operation`, as in `POST rds
+  /v3/{project_id}/instances/{id}/action/startup`, or `startup`, `restart`, `resize` and the like right below a
+  resource id) is no create. The run records it as an action, one row per path, and the end lists it as "an action of
+  the run, no resource of its own", never as a leftover. A "not recorded" row of such a call from before this rule
+  becomes an action at the next end.
 
 ## The end
 
@@ -189,6 +207,7 @@ still answers leaves it unproven, `awb lab run status` lists it and the end dele
 | Call | Why |
 | --- | --- |
 | `POST .../cloudservers/{id}/attachvolume`, `.../action`, `.../os-getConsoleOutput` | an action on a resource that is there |
+| `POST rds /v3/{project_id}/instances/{id}/action/startup`, `POST .../{id}/restart`, `POST cce .../clusters/{id}/operation/hibernate` | an action of the run: listed as an action, never a leftover |
 | `POST vpc /v1/{project_id}/routetables/{id}/action` (associate) | undone by the end before the delete of a table of the run; on a table the run did not make the session disassociates itself |
 | `PUT` or `PATCH` of a resource that is there (a rename, a PTR record of an elastic IP, a bucket policy) | a setting; it goes with its resource |
 | `PUT` or `PATCH` of a path that ends in a platform id (`PUT vpc /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}`, a rename), outside OBS and IAM (an IAM grant or membership, `PUT iam /v3/domains/{id}/groups/{id}/roles/{id}`, is made by such a PUT and is recorded) | the platform gives an id, a call never chooses one, so the call changes what is there even when the read before it answered 404 (VPC reads a subnet at `/v1/{project_id}/subnets/{id}`; tcp-qg4v ask 2026-12-05-1) |

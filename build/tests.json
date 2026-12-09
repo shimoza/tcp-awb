@@ -40613,8 +40613,78 @@
    "name": "a build takes both captures and the tools answer by service and zone",
    "run": ".venv/bin/pytest tests/test_facts_flavors_zones.py::test_a_build_takes_both_captures_and_the_tools_answer_by_service_and_zone",
    "status": "passing"
+  },
+  {
+   "id": "LS1209-01",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an action on a resource is no create",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_action_on_a_resource_is_no_create",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-02",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an rds startup is listed as an action and never as a leftover",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_rds_startup_is_listed_as_an_action_and_never_as_a_leftover",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-03",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an action recorded as not recorded before the rule is settled at the next end",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_action_recorded_as_not_recorded_before_the_rule_is_settled_at_the_next_end",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-04",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: no item of the run in the class list closes the row as gone with its read",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_no_item_of_the_run_in_the_class_list_closes_the_row_as_gone_with_its_read",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-05",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: a colleagues cluster on the shared tenant is never touched",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_a_colleagues_cluster_on_the_shared_tenant_is_never_touched",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-06",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: a foreign cluster made during the run is not proven and the row stays",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_a_foreign_cluster_made_during_the_run_is_not_proven_and_the_row_stays",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-07",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: the one cluster of the run is deleted as usual and the colleagues stays",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_the_one_cluster_of_the_run_is_deleted_as_usual_and_the_colleagues_stays",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-08",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: an item another run records or another project tags is not the runs",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_an_item_another_run_records_or_another_project_tags_is_not_the_runs",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-09",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: a list that cannot be read or is one page leaves the row",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_a_list_that_cannot_be_read_or_is_one_page_leaves_the_row",
+   "status": "passing"
+  },
+  {
+   "id": "LS1209-10",
+   "phase": "lab-settle-unrecorded",
+   "name": "lab settle: the next end of an ended run settles its old rows",
+   "run": ".venv/bin/pytest tests/test_lab_settle_unrecorded.py::test_the_next_end_of_an_ended_run_settles_its_old_rows",
+   "status": "passing"
   }
  ],
- "total_tests": 5802,
+ "total_tests": 5812,
  "checked": "2026-11-22"
 }
