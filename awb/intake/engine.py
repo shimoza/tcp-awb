@@ -367,7 +367,9 @@ class _Engine:
         for s in self.wipe.learned.find(text, taken, keep=self.wipe.keep):
             left = text[s.start - 1] if s.start > 0 else " "
             right = text[s.end] if s.end < len(text) else " "
-            if text[s.start:s.start + 1].isupper() and left not in "_.$@{[" and right not in "_.(":
+            # glued by a hyphen or a slash the word is a piece of an identifier, a key or a path (tok-Name, a/Name):
+            # it stays, as the code that reads it expects it (tcp-7c7b 2026-12-09, a test token value)
+            if text[s.start:s.start + 1].isupper() and left not in "_.$@{[-/" and right not in "_.(-/":
                 learned.append(s)
         # a first name of the list and a capitalised word no list knows, joined by an underscore, are a person also
         # in an identifier (Max_Qwertzung_export); Max_Connections and max_cu stay
@@ -394,7 +396,11 @@ class _Engine:
         # code (`data`) keeps it as written: the placeholder reads as words, the copy would hold a prose literal and
         # the final check would run the candidate rules on what was wiped as data (tcp-7c7b 2026-12-08, six files
         # failed with "unknown 1"); the candidate rules never read a data literal, and the file still runs
-        text, _, _ = expand_encoded(text, placeholders=not data)
+        # a block of a data literal that decodes to text stays as written unless its text holds something to wipe: the
+        # code reads the value as it is (tcp-7c7b 2026-12-09, a file name in a URL of a test fixture)
+        text, _, _ = expand_encoded(text, placeholders=not data,
+                                    keep=(lambda d: not any(self.data_spans(normalize.normalize(d).text)))
+                                    if data else None)
         text = normalize.strip_invisible(text)
         for nth in range(MAX_PASSES):
             n = normalize.normalize(text)

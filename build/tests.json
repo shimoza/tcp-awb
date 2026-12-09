@@ -39740,6 +39740,34 @@
    "status": "passing"
   },
   {
+   "id": "CODE-WORDS-1",
+   "phase": "code-words",
+   "name": "code words: a vendor word in a comment line of a long code file passes the final check, which reads each comment as the wipe did",
+   "run": ".venv/bin/pytest tests/test_intake_code_words.py::test_a_vendor_word_in_a_comment_line_of_a_long_code_file_passes_the_final_check",
+   "status": "passing"
+  },
+  {
+   "id": "CODE-WORDS-2",
+   "phase": "code-words",
+   "name": "code words: lower-case words of code (SQL column, host, id, service user, module path) stay and a capitalised name in a comment goes",
+   "run": ".venv/bin/pytest tests/test_intake_code_words.py::test_lower_case_words_of_code_stay_and_a_capitalised_name_in_a_comment_goes",
+   "status": "passing"
+  },
+  {
+   "id": "CODE-WORDS-3",
+   "phase": "code-words",
+   "name": "code words: an f-string field, a hyphen-glued value and a base64 file name in a data literal stay; a registered name behind base64 goes",
+   "run": ".venv/bin/pytest tests/test_intake_code_words.py::test_an_fstring_field_a_hyphen_glued_value_and_a_base64_file_name_in_data_stay",
+   "status": "passing"
+  },
+  {
+   "id": "CODE-WORDS-4",
+   "phase": "code-words",
+   "name": "code words: a path token glued by a hyphen takes the hyphen form in the path and in the code",
+   "run": ".venv/bin/pytest tests/test_intake_code_words.py::test_a_path_token_glued_by_a_hyphen_takes_the_hyphen_form",
+   "status": "passing"
+  },
+  {
    "id": "IQ1208-1",
    "phase": "inquiry-capture",
    "name": "an inquiry keeps its type services facts and gap and an old entry stays valid",
@@ -40244,6 +40272,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 5749,
+ "total_tests": 5753,
  "checked": "2026-11-22"
 }

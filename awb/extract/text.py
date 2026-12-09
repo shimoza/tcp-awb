@@ -434,14 +434,15 @@ def _binary_placeholder(multiline: bool, kind: str, block: str) -> str | None:
     return BINARY_PLACEHOLDER % len(raw)
 
 
-def expand_encoded(text: str, placeholders: bool = True) -> tuple[str, int, int]:
+def expand_encoded(text: str, placeholders: bool = True, keep=None) -> tuple[str, int, int]:
     """`text` with every base64 or hex block that decodes to text replaced by the decoded text and every larger
     base64 block that decodes to binary replaced by a placeholder (`BINARY_PLACEHOLDER`); the numbers of both.
 
     The output must never carry an encoded name that detection cannot see, so the decoded text takes the place of
     the block and is sanitised like any other text. The sanitiser of the intake (awb/intake/engine.py) runs it on
     every text it writes, so a binary block never reaches the copy; the printable strings of it still reach
-    detection through `encoded_texts` of the source."""
+    detection through `encoded_texts` of the source. `keep(decoded)`, when given, keeps a block that decodes to text
+    as written when it says so (a data literal of code whose decoded text holds nothing to wipe)."""
     pieces: list[str] = []
     last = 0
     n = 0
@@ -453,6 +454,8 @@ def expand_encoded(text: str, placeholders: bool = True) -> tuple[str, int, int]
                 continue
             binary += 1
         else:
+            if keep is not None and keep(result):
+                continue
             n += 1
             if multiline:
                 replacement = "[decoded %s block %d]\n%s\n[end of block %d]" % (kind, n, result.strip("\n"), n)
@@ -796,12 +799,16 @@ def literal_pieces(text: str, profile: str) -> list[tuple[int, int, str]]:
                 kind = "prose" if _reads_as_prose(piece) else "data"   # a yaml value, an echoed line
         else:
             kind = "prose" if _reads_as_prose(piece[1:-1]) else "data"
-        if kind == "data":
-            out += _cut(a, b, [(x, y, "prose") for x, y in _sql_values(piece, quoted)], "data")
-            continue
         cuts: list[tuple[int, int, str]] = []
         if profile == "py" and quoted and _FSTRING_PREFIX_RE.search(text[max(0, a - 3):a]):
+            # the fields of an f-string are code in a data literal too: open({str(path)!r}, 'w') is no value to wipe
+            # (tcp-7c7b 2026-12-09, an expression became a token and the test no longer parsed)
             cuts += [(x, y, "code") for x, y in _fstring_fields(piece)]
+        if kind == "data":
+            cuts += [(x, y, "prose") for x, y in _sql_values(piece, quoted)
+                     if not any(p < y and x < q for p, q, _ in cuts)]
+            out += _cut(a, b, cuts, "data")
+            continue
         cuts += [(m.start(), m.end(), "code") for m in _PLACEHOLDER_RE.finditer(piece)
                  if not any(x < m.end() and m.start() < y for x, y, _ in cuts)]
         cuts += [(m.start(), m.end(), "data") for m in _IDENT_PIECE_RE.finditer(piece)

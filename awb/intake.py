@@ -341,7 +341,10 @@ def _wipe_path_words(engine: _Engine, piece: str, where: str) -> str:
         if any(x < b and a < y for x, y in kept):
             continue
         word = piece[a:b]
-        key = None if state.trusted else state.learned.key_of_word(word)
+        # in a path of a code file a word in lower case names a module, a script or a host, never a learned name
+        # (tcp-7c7b 2026-12-09: a portal module became wiped_person_1 in every import of the code)
+        lower_code = state.code and not word[:1].isupper()
+        key = None if state.trusted or lower_code else state.learned.key_of_word(word)
         if key is not None:
             span = Span(a, b, key[0], "L:%s:%s" % key)
         elif (not state.trusted and word[:1].isupper() and _letters(word) >= 3 and word.casefold() not in keep_words
@@ -363,6 +366,12 @@ def _public_path(engine: _Engine, path: str, where: str) -> str:
     which the final check still finds something is withheld: the copy says so and the private report keeps the
     path."""
     code = _code_path(path)
+    with code_prose(engine, code):
+        return _public_path_of(engine, path, where, code)
+
+
+def _public_path_of(engine: _Engine, path: str, where: str, code: bool) -> str:
+    """`_public_path` with the code flag of the engine set for a path of a code file."""
     out = []
     for piece in path.split("/"):
         counts: Counter = Counter()
@@ -402,7 +411,9 @@ def apply_path_names(text: str, names: dict[str, str]) -> str:
     if not names:
         return text
     rx = re.compile(r"(?<![^\W_])(?:%s)(?![^\W_])" % "|".join(re.escape(v) for v in sorted(names, key=len, reverse=True)))
-    return rx.sub(lambda m: names[m.group(0)], text)
+    # glued by a hyphen (an id of [a-z0-9-], a host, setup-NAME.sh) the hyphen form, as the path piece carries it
+    return rx.sub(lambda m: names[m.group(0)].replace("_", "-") if _kebab(text, m.start(), m.end())
+                  else names[m.group(0)], text)
 
 
 def _code_path(path: str) -> bool:
@@ -419,13 +430,21 @@ _CODE_GLUED_RE = re.compile(codes.PLACEHOLDER_RE.pattern.replace(r"\b", ""))
 """A code with no word boundary asked for: a code glued into an identifier (CUST-Q7M4_lists)."""
 
 
-def _safe_form(token: str) -> str:
+def _safe_form(token: str, kebab: bool = False) -> str:
     """The form of a token or a code that is a valid identifier and file name: wiped_person_2, wiped_withheld,
-    CUST_Q7M4. One form for the path and for the code that names it."""
+    CUST_Q7M4. One form for the path and for the code that names it. With `kebab` (a word glued by a hyphen and by no
+    underscore: an id of [a-z0-9-], a host, a script name) the hyphen form wiped-person-2, and a code stays as it is."""
     m = _SAFE_TOKEN_RE.fullmatch(token)
     if m:
-        return "wiped_" + ("%s_%s" % (m.group(1), m.group(2)) if m.group(1) else m.group(3).replace(" ", "_"))
-    return token.replace("-", "_")
+        form = "wiped_" + ("%s_%s" % (m.group(1), m.group(2)) if m.group(1) else m.group(3).replace(" ", "_"))
+        return form.replace("_", "-") if kebab else form
+    return token if kebab else token.replace("-", "_")
+
+
+def _kebab(text: str, a: int, b: int) -> bool:
+    """Whether text[a:b] is glued by a hyphen and by no underscore: a piece of a kebab-case id, host or file name."""
+    around = text[a - 1:a] + text[b:b + 1]
+    return "-" in around and "_" not in around
 
 
 def code_safe_tokens(engine: _Engine, text: str, profile: str = "", always: bool = False, original: str = "") -> str:
@@ -457,7 +476,7 @@ def code_safe_tokens(engine: _Engine, text: str, profile: str = "", always: bool
         else:
             change = bool(re.match(r"\w", before or " ")) or bool(re.match(r"\w", after or " "))
         if change:
-            out += [text[last:a], _safe_form(m.group(0))]
+            out += [text[last:a], _safe_form(m.group(0), _kebab(text, a, b))]
             last = b
     return "".join(out) + text[last:]
 
@@ -1374,21 +1393,38 @@ def _registered_hits(engine: _Engine, text: str) -> list[Span]:
     return engine.matcher.find(text)
 
 
-def _code_view(text: str, views: list[tuple[str, str, str]], prose: bool = False) -> str:
+def _code_view(text: str, views: list[tuple[str, str, str, list[str]]], prose: bool = False) -> str:
     """An output with the body of each code file as the checks read it (awb/extract/text.py mask_code): the words
-    of the code are no names, no addresses and no bank codes. With `prose` the data literals are blanked too: the
-    view the candidate rules and the learned forms read."""
-    for body, seen, seen_prose in views:
+    of the code are no names, no addresses and no bank codes. With `prose` the data literals are blanked too."""
+    for body, seen, seen_prose, _ in views:
         if body:
             text = text.replace(body, seen_prose if prose else seen, 1)
     return text
+
+
+def _prose_hits(engine: _Engine, text: str, views: list[tuple[str, str, str, list[str]]]) -> list[Span]:
+    """`_body_hits` of an output as the wipe read it: the text outside the code bodies as one text, and each comment,
+    docstring and prose literal of a code file on its own (`_sanitize_code` wipes them one by one). Read as one text,
+    the prose of a code file is a document: its comment lines read as Markdown headings and the rules of a document's
+    length take a word the wipe of the single comment kept (tcp-7c7b 2026-12-08, six files "unknown 1": a vendor word
+    in a comment line read as an unknown word in a heading)."""
+    pieces: list[str] = []
+    for body, _, _, prose in views:
+        if body and body in text:
+            text = text.replace(body, "", 1)
+            pieces += prose
+    hits = _body_hits(engine, text)
+    for piece in pieces:
+        hits += _body_hits(engine, piece)
+    return hits
 
 
 def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Path], check_failed: set[str],
                replace: bool, fr, names: dict[str, str] | None = None) -> None:
     """Steps 6 and 7 for one file. `names` are the words of the code paths in their safe form (`_path_names`)."""
     bodies: dict[str, str] = {}
-    views: list[tuple[str, str, str]] = []   # (body, as the checks read it, its prose alone) of every code file
+    # (body, as the checks read it, its prose alone, its prose pieces) of every code file
+    views: list[tuple[str, str, str, list[str]]] = []
     by_id = dict(extractions[fr.file_id])
     for part in fr.parts:
         pex = by_id[part.part_id]
@@ -1412,7 +1448,9 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         if pex.code:
             body = apply_path_names(code_safe_tokens(engine, body, pex.code, original=source), names or {})
             views.append((body.strip("\n"), _extract_text.mask_code(body, pex.code).strip("\n"),
-                          _extract_text.mask_code(body, pex.code, prose=True).strip("\n")))
+                          _extract_text.mask_code(body, pex.code, prose=True).strip("\n"),
+                          [body[a:b] for a, b, kind in _extract_text.literal_pieces(body, pex.code)
+                           if kind == "prose" and body[a:b].strip()]))
         counts.update(wiped)
         counts.update(gate_counts)
         bodies[part.part_id] = body
@@ -1442,7 +1480,7 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
     text = _output_text(fr, bodies)
     seen = _code_view(text, views)
     with code_prose(engine, views):
-        hits = engine.leaks(seen, candidates=False) + _body_hits(engine, _code_view(text, views, prose=True))
+        hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, text, views)
     if views:
         hits += _registered_hits(engine, text)
     if not hits:
@@ -1466,8 +1504,7 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
             written_text = fh.read()
         seen = _code_view(written_text, views)
         with code_prose(engine, views):
-            hits = engine.leaks(seen, candidates=False) + _body_hits(engine,
-                                                                     _code_view(written_text, views, prose=True))
+            hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, written_text, views)
         if views:
             hits += _registered_hits(engine, written_text)
         if hits:
