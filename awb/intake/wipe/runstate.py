@@ -362,7 +362,13 @@ def wipe_spans(state: WipeState, text: str, names: list[Span], structured: list[
     def taken(a: int, b: int) -> bool:
         return any(a < s.end and s.start < b for s in taken_spans)
 
-    return spans + state.learned.find(text, taken, keep=state.keep)
+    learned = state.learned.find(text, taken, keep=state.keep)
+    if state.code:
+        # in the prose of a code file a learned form counts only capitalised as a name is written: a word in lower
+        # case there is a word of the code (a column, a host, a module, a user of a service), never the name the run
+        # learned in a document (tcp-7c7b 2026-12-09: a column name, a portal id and a service user became tokens)
+        learned = [s for s in learned if text[s.start:s.start + 1].isupper()]
+    return spans + learned
 
 
 def _person_like_run(value: str) -> bool:

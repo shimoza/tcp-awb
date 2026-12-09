@@ -84,6 +84,13 @@ customer data out of the model as far as it can:
   sentence), a quoted value inside a statement is prose, a placeholder (`${name}`, `%(name)s`) cuts a literal and the
   sentence around it is read, and the private report says `left in data: N guessed name(s)` for a code file in whose
   data literals the rules still read a name (G7 of the review of 2026-11-28).
+  In code a learned name counts only capitalised (asks 2026-12-09-tcp-7c7b-1 and -2): a column, a host, an id, a
+  service user and a module path in lower case keep their words, also in a comment and in a SQL statement in triple
+  quotes. In a data literal a word glued by a hyphen or a slash stays (`tok-Name`), the fields of an f-string are code
+  and a base64 value that decodes to text with nothing to wipe stays as written. A path token glued by a hyphen takes
+  the form `wiped-person-1` (an id of `[a-z0-9-]`, `setup-wiped-person-1.sh`), one glued by an underscore or alone
+  `wiped_person_1`. The final check reads each comment, docstring and prose literal on its own, as the wipe does, so
+  a comment line is never a Markdown heading of the copy.
   Every copy is checked against three rules after the wipe (`awb/intake/copycheck.py`): a Python copy still parses
   whenever the original did and a JSON copy too, a script of another kind keeps its lines and their indentation, and
   every token is written once and whole. A copy that breaks one is still written, with a note `copy check: ...` in
