@@ -127,6 +127,39 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | CCE Kubernetes object | `POST cce /api/v1/namespaces/{ns}/{kind}` or `/apis/{group}/{version}/namespaces/{ns}/{kind}` with the header `X-Cluster-ID` | `metadata.name` | yes | `DELETE {create path}/{name}` with the same header; before the nodes and the cluster |
 | VPC route in a table that is there | `PUT vpc /v1/{project_id}/routetables/{id}` with `routes.add` | the destinations | yes (not on a customer tenant) | `PUT` of the same path with `routes.del`; read back from the table |
 
+## Terraform
+
+`awb lab run terraform apply DIR` (`awb/labterraform.py`, `awb/tcp/labtf.py`) reports the state after an apply, and
+the key service records each managed resource as a create of the run with the REST delete of its type, so the end
+deletes what a `terraform destroy` left and proves it gone with a read like every other create. A plan that makes a
+type outside this table is refused before the apply; development adds the type here and in `labtf.TF_DELETES` first.
+
+| Terraform type | Recorded as | Delete at the end |
+| --- | --- | --- |
+| `opentelekomcloud_vpc_v1` | terraform vpc vpcs | `DELETE vpc /v1/{project_id}/vpcs/{id}` |
+| `opentelekomcloud_vpc_subnet_v1` | terraform vpc subnets | `DELETE vpc /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}` |
+| `opentelekomcloud_networking_secgroup_v2` | terraform vpc security-groups | `DELETE vpc /v1/{project_id}/security-groups/{id}` |
+| `opentelekomcloud_networking_secgroup_rule_v2` | terraform vpc security-group-rules | `DELETE vpc /v1/{project_id}/security-group-rules/{id}` |
+| `opentelekomcloud_vpc_eip_v1` | terraform vpc publicips | `DELETE vpc /v1/{project_id}/publicips/{id}` |
+| `opentelekomcloud_vpc_route_table_v1` | terraform vpc routetables | `DELETE vpc /v1/{project_id}/routetables/{id}` |
+| `opentelekomcloud_vpc_peering_connection_v2` | terraform vpc peerings | `DELETE vpc /v2.0/vpc/peerings/{id}` |
+| `opentelekomcloud_nat_gateway_v2` | terraform nat nat_gateways | `DELETE nat /v2/{project_id}/nat_gateways/{id}` |
+| `opentelekomcloud_nat_snat_rule_v2` | terraform nat snat_rules | `DELETE nat /v2/{project_id}/snat_rules/{id}` |
+| `opentelekomcloud_compute_instance_v2` | terraform ecs servers | `DELETE ecs /v2.1/{project_id}/servers/{id}` |
+| `opentelekomcloud_ecs_instance_v1` | terraform ecs cloudservers | `POST ecs /v1/{project_id}/cloudservers/delete` with its disks and elastic IP |
+| `opentelekomcloud_blockstorage_volume_v2`, `opentelekomcloud_evs_volume_v3` | terraform evs volumes | `DELETE evs /v2/{project_id}/volumes/{id}` |
+| `opentelekomcloud_lb_loadbalancer_v3` | terraform elb loadbalancers | `DELETE elb /v3/{project_id}/elb/loadbalancers/{id}` |
+| `opentelekomcloud_lb_listener_v3` | terraform elb listeners | `DELETE elb /v3/{project_id}/elb/listeners/{id}` |
+| `opentelekomcloud_lb_pool_v3` | terraform elb pools | `DELETE elb /v3/{project_id}/elb/pools/{id}` |
+| `opentelekomcloud_obs_bucket` | terraform obs bucket | `DELETE obs /{bucket}` |
+| `opentelekomcloud_obs_bucket_object` | terraform obs object | `DELETE obs /{bucket}/{key}` |
+| `opentelekomcloud_dns_zone_v2` | terraform dns zones | `DELETE dns /v2/zones/{id}` |
+| `opentelekomcloud_lts_group_v2` | terraform lts groups | `DELETE lts /v2/{project_id}/groups/{id}` |
+| `opentelekomcloud_smn_topic_v2` | terraform smn topics | `DELETE smn /v2/{project_id}/notifications/topics/{id}` |
+
+A resource that left the state after `awb lab run terraform destroy` is set to removed and read once: a read that
+still answers leaves it unproven, `awb lab run status` lists it and the end deletes it.
+
 ## Not a record of its own
 
 | Call | Why |

@@ -7,6 +7,9 @@
     awb lab run end --keep NAME[,NAME...]         end the run and leave the named OBS buckets (the kept list)
     awb lab run answer PATH [--tenant T]          the open run backs this answer (deliverables/ or reviews/)
     awb lab run end --owner-word TEXT             end a run that backs an answer, after he checked the answer
+    awb lab run start --tenant T --listed NAME --owner-word TEXT   the run may list, empty and delete NAME, an old
+                                                  resource RESOURCES.md lists without the project code (j5sy-1)
+    awb lab run terraform plan|apply|destroy DIR  Terraform with a credential of the run (awb/labterraform.py)
     awb lab kept drop NAME                        delete a kept bucket later, with the delete and proof of an end
     awb lab winpass SERVER --key FILE [--tenant T]  the Administrator password of a Windows server of a run into
                                                   the owner's password store (never printed; the entry is the answer)
@@ -652,6 +655,10 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
     for k in answer.get("kept") or []:
         lines += ["kept: %s %s (%s), row %s in RESOURCES.md" % (k["label"], k["id"], k["reason"],
                                                                   keep_row(root, run, tenant, k))]
+    proof = answer.get("listed_old_gone")
+    if isinstance(proof, dict):
+        lines += ["listed old %s: %s (the read after the delete answered %s)" % (
+            _safe_text(str(proof.get("name"))), "gone" if proof.get("gone") else "still there", proof.get("read"))]
     gone = [g for g in answer.get("listed_removed") or [] if isinstance(g, dict)]
     if gone:
         marked = mark_deleted(root, run, gone)
@@ -1161,14 +1168,24 @@ def _parser(action: str) -> argparse.ArgumentParser:
                              "default the one open run)")
     if action == "start":
         ap.add_argument("--note", default="", help="a short note of what the run tests")
+        ap.add_argument("--listed", default=None, metavar="NAME[,NAME...]",
+                        help="old resources RESOURCES.md lists whose names do not carry the project code (an old "
+                             "bucket): the run may list, empty and delete them; needs --owner-word")
+        ap.add_argument("--owner-word", default=None, metavar="TEXT",
+                        help="with --listed: the owner's words that order it, quoted exactly")
     ap.add_argument("--project", default=None, help="default: the code of this folder's project")
     return ap
 
 
 def run_main(argv: list[str]) -> int:
     action = argv[0] if argv else ""
+    if action == "terraform":
+        # Terraform in the open run (dev ask 2026-12-09-tcp-bqxi-4, awb/labterraform.py)
+        from awb import labterraform
+
+        return labterraform.main(argv[1:])
     if action not in ("start", "keep", "answer", "end", "status", "clear"):
-        _print("awb lab run: start, keep, answer, end, status or clear", file=sys.stderr)
+        _print("awb lab run: start, keep, answer, end, status, clear or terraform", file=sys.stderr)
         return EXIT_REFUSED
     ap = _parser(action)
     try:
@@ -1189,7 +1206,15 @@ def run_main(argv: list[str]) -> int:
         if not project:
             raise LabClientError("this folder names no project; give --project")
         if action == "start":
-            return _start(root, project, args.tenant, args.note)
+            listed = None
+            if args.listed is not None:
+                listed = [n.strip() for n in args.listed.split(",") if n.strip()]
+                if not listed:
+                    raise LabClientError("refused: --listed names no resource")
+            if (listed is None) != (args.owner_word is None):
+                raise LabClientError("refused: --listed and --owner-word go together: the old resource and the "
+                                     "owner's words that order it")
+            return _start(root, project, args.tenant, args.note, listed, args.owner_word)
         if action == "keep":
             return _keep(root, project, args.tenant, args.item, args.reason)
         if action == "answer":
@@ -1223,22 +1248,34 @@ def _event(word: str, run: str, project: str) -> None:
 
 @_boundary
 @_locked
-def _start(root: Path | None, project: str, tenant: str, note: str) -> int:
+def _start(root: Path | None, project: str, tenant: str, note: str, listed: list[str] | None = None,
+           owner_word: str | None = None) -> int:
     _identifier(project, "project")
     _identifier(tenant, "tenant")
     if root is not None:
         _open_runs(root)
-    answer = _request({"op": "lab_run", "action": "start", "project": project, "tenant": tenant, "note": note}, root)
+    req = {"op": "lab_run", "action": "start", "project": project, "tenant": tenant, "note": note}
+    if listed is not None:
+        # dev ask 2026-12-09-tcp-j5sy-1: an old listed resource without the project code, on the owner's word
+        req.update(listed=listed, owner_word=owner_word)
+    answer = _request(req, root)
     if not answer.get("ok"):
         raise LabClientError(_service_error(answer))
     run = _identifier(answer["run"], "run")
+    old = [o for o in answer.get("listed_old") or [] if isinstance(o, dict)]
     if root is not None:
         with _directory(root / LOG_FOLDER, create=True) as fd:
             _write(fd, _marker(root, tenant).name, run + "\n")
         log(root, run, ["# lab run %s of %s on %s, opened %s" % (run, project, tenant, answer.get("started")),
-                        "note: %s" % note if note else "note: -"])
+                        "note: %s" % note if note else "note: -"]
+            + ["listed old: %s (row %s of RESOURCES.md): list, empty and delete only" % (o.get("name"), o.get("handle"))
+               for o in old]
+            + (["owner's word: \"%s\"" % _safe_text(owner_word)] if old and owner_word is not None else []))
     _event("start", run, project)
     _print("run %s open on %s for %s: scripts call through awb.labclient, then awb lab run end" % (run, tenant, project))
+    for o in old:
+        _print("listed old %s (row %s): this run may list, empty and delete it; the delete of the bucket needs "
+               "delete_listed=True" % (o.get("name"), o.get("handle")))
     _print("run a script with %s (plain python3 has no awb module)" % (sys.executable or "/opt/tcp-awb/venv/bin/python3"))
     return EXIT_OK
 
@@ -1316,6 +1353,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
            "keep": [k.strip() for k in keep or []]}
     if owner_word is not None:
         req["owner_word"] = owner_word
+    tf_lines = _terraform_first(root, req, project, tenant, run)
     answer = _request(req, root)
     if not answer.get("ok"):
         raise LabClientError(_service_error(answer))
@@ -1332,6 +1370,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
     if root is not None:
         lines = ["## %s end of run %s" % (_stamp(), run)]
         lines += ["owner's word: \"%s\"" % _safe_text(owner_word)] if owner_word is not None else []
+        lines += tf_lines
         lines += ["delete %s %s %s: %s (%s)" % (c["method"], c["service"], c["path"], c["status"], c["label"])
                   for c in answer.get("calls") or []]
         lines += ["kept %s %s: %s" % (c["label"], c["id"], c.get("reason") or "-") for c in answer.get("kept") or []]
@@ -1379,6 +1418,24 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
         _print("awb lab run end --tenant %s tries the failed ones again; the owner sees them in awb owner status"
               % tenant)
     return EXIT_LEFT if failed else EXIT_OK
+
+
+def _terraform_first(root: Path | None, req: dict, project: str, tenant: str, run: str | None) -> list[str]:
+    """The Terraform folders of the run are destroyed before the end of the key service (awb/labterraform.py),
+    after the service said the end is not held (check_only). One line per folder."""
+    if root is None or run is None:
+        return []
+    from awb import labterraform
+
+    if not labterraform.folders(root, run):
+        return []
+    answer = _request(dict(req, check_only=True), root)
+    if not answer.get("ok"):
+        raise LabClientError(_service_error(answer))
+    lines = labterraform.destroy_for_end(root, project, tenant, run)
+    for line in lines:
+        _print(line)
+    return lines
 
 
 def _recycle_words(c: dict) -> str:

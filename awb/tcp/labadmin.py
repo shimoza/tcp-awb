@@ -44,6 +44,12 @@ recorded and reported as recycled with the day of its retained_until, never as r
 bin that cannot be read leaves removed with that note. The end never purges the recycle bin. A run open for more than OLD_AFTER seconds or ended with failed deletes shows in `awb owner status` (and the
 08:00 mail). The records are kept by awb/labruns.py.
 
+An old resource the project lists without its code (dev ask 2026-12-09-tcp-j5sy-1): a start with `listed` (names
+that are ids of live rows of the project's RESOURCES.md) and `owner_word` records them in `listed_old` of the run; an
+OBS call on such a bucket may then list, read, empty and delete it (listed_old_refusal), the delete is read again
+(404) and the result kept in the record. Terraform in a run (dev ask 2026-12-09-tcp-bqxi-4) is awb/tcp/labtf.py, the
+actions `credential` and `terraform` of the op `lab_run`; `end` with `check_only` answers whether the end is held.
+
 A large file goes to or from OBS in a run through the op `lab_obs` (task LO, awb/tcp/labobs.py), a job of the key
 service under the same rules: a lab call keeps MAX_BODY. `end` first stops those jobs and in each pass aborts the open
 multipart uploads of the run's buckets, which a bucket delete would otherwise meet as 409 BucketNotEmpty.
@@ -1709,6 +1715,78 @@ def _tag_after(svc, signer, run_id: str, alias: str, project: str, service: str,
     return "untagged"
 
 
+LISTED_MAX = 5
+LISTED_WORD_LINE = ("refused: --listed opens an old resource that does not carry the project code only with the owner's "
+                    "words that order it: give them with --owner-word, quoted exactly")
+LISTED_ROW_LINE = ("refused: %s is no live row of RESOURCES.md of %s%s: --listed takes only a resource the project "
+                   "lists by its id (or name) in the id column")
+LISTED_NAME_LINE = "refused: --listed takes 1 to %d names of 3 to 63 letters, digits, dots, dashes or underscores" \
+    % LISTED_MAX
+LISTED_OLD_LINE = ("refused: %s is an old resource listed for this run (--listed): a call may list it, read it, empty "
+                   "it and delete it, nothing else")
+_TENANT_WORD_RE = re.compile(r"(?<![a-z0-9-])(?:tcp|test)-[0-9]{5}(?![a-z0-9-])")
+
+
+def old_listed(svc, project: str, alias: str, req: dict) -> list[dict]:
+    """The old resources a run may list, empty and delete although their names do not carry the project code (dev
+    ask 2026-12-09-tcp-j5sy-1): each name of `listed` must be the id of a live row of the project's RESOURCES.md (on
+    this tenant when the row names a tenant) and the start must carry the owner's words (`owner_word`) that order
+    it. Refused with one line otherwise. Records {name, handle, owner_word, at} for the run."""
+    from awb import ownerword
+
+    names = req.get("listed")
+    if not isinstance(names, list) or not 1 <= len(names) <= LISTED_MAX or not all(
+            isinstance(n, str) and NAME_RE.match(n) and len(n) >= 3 for n in names):
+        raise _refused(LISTED_NAME_LINE)
+    try:
+        word = ownerword.clean(req.get("owner_word"))
+    except ownerword.WordError:
+        raise _refused(LISTED_WORD_LINE) from None
+    rows = listed_rows(svc, project)
+    out = []
+    for name in dict.fromkeys(n.lower() for n in names):
+        row = next((r for r in rows if (r.get("id") or "").strip("`").strip() == name), None)
+        text = " ".join(str(v) for v in row.values()) if row else ""
+        if row is None or (_TENANT_WORD_RE.search(text) and not tenantname.mentioned(text, alias)):
+            raise _refused(LISTED_ROW_LINE % (name, project, " on %s" % alias if row is not None else ""))
+        out.append({"name": name, "handle": row.get("handle") or name, "owner_word": word, "at": _now()})
+    return out
+
+
+def _listed_old(run: dict | None, bucket: str) -> bool:
+    return any(o.get("name") == bucket for o in (run or {}).get("listed_old") or [] if isinstance(o, dict))
+
+
+def _prove_old_gone(svc, p, project: str, alias: str, signer, run_id: str, bucket: str) -> dict:
+    """The read after the delete of an old listed bucket: HEAD of the bucket must answer 404. The result goes into
+    the run's listed_old record (gone, the status of the read, the time) and into the answer."""
+    try:
+        status = _send(svc, signer, run_id, "HEAD", "obs", "/" + bucket, {}, None, {}, None, None, None)[0]
+    except LabAdminError:
+        status = 0
+    with svc.lab.lock:
+        run = open_run(p, project, alias)
+        for o in (run or {}).get("listed_old") or []:
+            if o.get("name") == bucket:
+                o.update(gone=status == 404, read=status, read_at=_now())
+        if run is not None:
+            save(p, run)
+    return {"name": bucket, "gone": status == 404, "read": status}
+
+
+def listed_old_refusal(method: str, path: str, query: dict, copy_source: bool) -> str | None:
+    """None when an OBS call on an old listed bucket only lists, reads, empties or deletes it: GET and HEAD, DELETE of
+    an object or of the bucket, the multi-object delete (POST /BUCKET?delete) and the abort of a multipart upload
+    (DELETE with uploadId). A copy from it, a PUT or any other POST is refused."""
+    if copy_source:
+        return "copy"
+    if method in ("GET", "HEAD", "DELETE"):
+        return None
+    if method == "POST" and path.strip("/").count("/") == 0 and "delete" in query:
+        return None
+    return "write"
+
+
 OBS_FENCE_LINE = ("refused: a lab call reaches only a bucket named after the project (%s-...) or one this run made: "
                   "%s is neither")
 OBS_EXISTS_LINE = "refused: the bucket %s is there already and no bucket of %s: a lab run makes only a new bucket"
@@ -1757,15 +1835,21 @@ def _obs_fence(svc, p, alias, project: str, run: dict, customer: bool, region: s
     targets = []
     bucket = urllib.parse.unquote(path[1:].partition("/")[0])
     if bucket:
-        targets.append((bucket, method == "PUT" and path.rstrip("/") == "/" + bucket and not query))
+        targets.append((bucket, method == "PUT" and path.rstrip("/") == "/" + bucket and not query, False))
     if bucket and customer and method not in ("GET", "HEAD") and labobs._is_kit_bucket(svc, alias, bucket):
         # D1: the objects of the kit bucket change only through awb lab obs put --kit; no delete, bucket, policy or
         # ACL call of a run reaches it
         raise _refused(KIT_CALL_LINE % (bucket, alias))
     for k, v in headers.items():
         if k.lower() in COPY_SOURCE_HEADERS:
-            targets.append((urllib.parse.unquote(v).lstrip("/").partition("/")[0].partition("?")[0], False))
-    for bucket, create in targets:
+            targets.append((urllib.parse.unquote(v).lstrip("/").partition("/")[0].partition("?")[0], False, True))
+    for bucket, create, copy in targets:
+        if not customer and _listed_old(run, bucket) and svc._bucket_holder(alias, bucket) is None \
+                and bucket not in svc.exchange_buckets():
+            # dev ask 2026-12-09-tcp-j5sy-1: an old bucket the project lists and the owner's word of the start names
+            if listed_old_refusal(method, path, query, copy) is not None:
+                raise _refused(LISTED_OLD_LINE % bucket)
+            continue
         line = obs_bucket_refusal(svc, p, alias, project, bucket, run, customer)
         if line is None:
             continue
@@ -2126,6 +2210,10 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
             doubted += _removed_elsewhere(p, run, method, service, expanded, query, body,
                                           status != 404 and not _async(data))
         removed_listed = listed if listed and (200 <= status < 300 or status == 404) else []
+        old_gone = None
+        if service == "obs" and method == "DELETE" and (200 <= status < 300 or status == 404) \
+                and _listed_old(run, _segs(path)[0] if len(_segs(path)) == 1 else ""):
+            old_gone = _segs(path)[0]
         if removed_listed:
             mark_listed_removed(p, run, removed_listed)
         group = group_deleted(method, service, expanded, status)
@@ -2133,6 +2221,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         run["calls"] = int(run.get("calls") or 0) + 1
         save(p, run)
     _prove_now(svc, p, alias, login, run["id"], doubted)
+    old_proof = _prove_old_gone(svc, p, project, alias, signer, run["id"], old_gone) if old_gone else None
     if rule_reads:
         _mark_gone(svc, p, alias, login, rule_reads, run["id"])
     svc._log(uid, alias, "admin", method, service, region,
@@ -2155,6 +2244,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     if removed_listed:
         answer["listed_removed"] = [{"handle": g["handle"], "id": g["id"], "label": g["label"]}
                                     for g in removed_listed]
+    if old_proof is not None:
+        answer["listed_old_gone"] = old_proof
     shown, hidden = masks(login)
     # S2: the lab pair (and the sqlserver key) of the tenant are masked in every answer of the run, not only in that
     # of the keyed create
@@ -2850,11 +2941,16 @@ def _kept_rows(rows: list[dict]) -> list[dict]:
 def serve_run(svc, req: dict, uid: int, caller) -> dict:
     """The op lab_run: start, end or status of the runs of a project."""
     action = req.get("action")
-    if action not in ("start", "end", "status", "keep", "drop", "answer", "clear"):
-        raise _refused("a lab run action is start, keep, answer, end, status, clear or drop")
+    if action not in ("start", "end", "status", "keep", "drop", "answer", "clear", "credential", "terraform"):
+        raise _refused("a lab run action is start, keep, answer, end, status, clear, drop, credential or terraform")
     p = svc.paths_fn()
     end_stale_keyed(svc)
     close_expired_egress(svc)
+    if action in ("credential", "terraform"):
+        # Terraform in a lab run (dev ask 2026-12-09-tcp-bqxi-4, awb/tcp/labtf.py)
+        from awb.tcp import labtf
+
+        return (labtf.credential if action == "credential" else labtf.report)(svc, req, uid, caller)
     if action == "drop":
         return _drop(svc, req, uid, caller)
     if action == "clear":
@@ -2889,11 +2985,18 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             note = req.get("note") or ""
             note = re.sub(r"[\x00-\x1f\x7f]+", " ", note)[:NOTE_MAX] if isinstance(note, str) else ""
             now = time.time()
+            listed_old = old_listed(svc, project, alias, req) if req.get("listed") is not None else []
             run = {"id": new_id(), "project": project, "tenant": alias, "note": note, "state": "open",
                    "started": _now(), "started_ts": now, "calls": 0, "created": []}
+            if listed_old:
+                run["listed_old"] = listed_old
             save(p, run)
-            svc._log(uid, alias, "admin", "START", "lab-run", "-", "ok", project)
-            return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "started": run["started"]}
+            svc._log(uid, alias, "admin", "START", "lab-run", "-", "ok%s" % (
+                " listed %s" % ",".join(o["name"] for o in listed_old) if listed_old else ""), project)
+            answer = {"ok": True, "run": run["id"], "tenant": alias, "project": project, "started": run["started"]}
+            if listed_old:
+                answer["listed_old"] = [{"name": o["name"], "handle": o["handle"]} for o in listed_old]
+            return answer
         if action == "answer":
             if run is None:
                 raise _refused(NO_RUN_LINE % (project, alias, alias))
@@ -2931,6 +3034,10 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             if run is None:
                 raise _refused("refused: no open lab run of %s on %s and none with leftovers" % (project, alias))
         _answer_hold(svc, p, run, req, uid)
+        if req.get("check_only") is True:
+            # the client asks before it destroys the Terraform folders of the run (awb/labterraform.py): a held run
+            # keeps them
+            return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "check_only": True}
     kept_now: list[dict] = []
     created_before = None
     names = _keep_names(req)

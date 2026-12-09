@@ -185,6 +185,47 @@ the run is refused before anything is deleted. A kept bucket leaves the run's re
 project (tenant, region, kind, name, run, date); it keeps the run's tags. `awb lab run status` and `awb owner status`
 show the list, and `awb lab kept drop NAME` deletes a kept bucket later with the same delete and proof as a run end.
 
+An old resource the project lists but did not name after itself (a bucket an earlier project made, dev ask
+2026-12-09-tcp-j5sy-1) is reached only when the run was opened for it on the owner's word: `awb lab run start --tenant
+T --listed NAME[,NAME...] --owner-word "his words"`. Each NAME must be the id of a live row of the project's
+RESOURCES.md (on that tenant when the row names a tenant), at most five, and the two flags go together; otherwise the
+start is refused with one line. In that run an OBS call on such a bucket may list and read it (GET, HEAD), empty it
+(DELETE of an object, the multi-object delete `POST /BUCKET?delete`, the abort of an upload) and delete it (`DELETE
+/BUCKET` with `delete_listed=True`, since the row is live); a PUT, any other POST and a copy from it are refused. After
+the delete of the bucket the key service reads it again (HEAD must answer 404) and keeps the result with the names,
+the row and the owner's words in the run record; the run log has the start lines (`listed old: NAME (row obs-1 of
+RESOURCES.md)`, the owner's word), every call and `listed old NAME: gone (the read after the delete answered 404)`, and
+the row of RESOURCES.md is set to deleted.
+
+Terraform runs inside an open run on a lab tenant (dev ask 2026-12-09-tcp-bqxi-4, not on a customer tenant):
+
+    awb lab run terraform plan DIR       plan with the run's credential and the check below
+    awb lab run terraform apply DIR      plan, check, apply that plan; the run records what the state holds
+    awb lab run terraform destroy DIR    plan -destroy, check, apply that plan; the run proves it gone
+
+DIR is a folder of the project where `terraform init` ran (it needs no credential; the provider comes from the
+mirror `/srv/terraform-mirror`). The key service makes a temporary AK/SK and security token of the tenant from IAM
+for each command, valid one hour at most, and the client hands it to the Terraform process alone through its
+environment (`OS_ACCESS_KEY`, `OS_SECRET_KEY`, `OS_SECURITY_TOKEN`, `OS_AUTH_URL`, `OS_REGION_NAME`,
+`OS_PROJECT_NAME`). It is never written to a file and never printed: Terraform's output passes a mask of the three
+values and the lab screen before it reaches the session and the run log, and the process is killed when the credential
+runs out. The environment is built from nothing (no `TF_LOG`, no proxy, no CA file, a HOME and a CLI config of its own
+that installs from the mirror only). The same user runs the session and Terraform, so this keeps the credential out
+of files and output and keeps its life short; it does not hide the environment of the running process from that
+user.
+
+Before a credential is asked for, the folder must pass: the lock file names the OpenTelekomCloud provider only, the
+installed provider binary is the one of the mirror (SHA-256), a provider block sets only `region`, `alias`,
+`project_name`, `tenant_name` or `max_retries` (no `auth_url`, key, token or endpoint) and there is no `.tf.json`.
+Before an apply the plan must pass: only resources and data sources of the OpenTelekomCloud provider, no provisioner
+and no import, every create of a type the end can delete (the Terraform table of [lab-creates.md](lab-creates.md))
+with the tags `awb-project` (the project code) and `awb-expiry` when its type takes tags and a name with the project
+code (a bucket starts with `<code>-`), and an update or delete only of a resource the run recorded from Terraform. A
+plan that fails is never applied; the findings are printed and logged. After an apply (also a failed one) the client
+reads the state and the run records each managed resource with its REST delete; `notes/lab-runs/<run>.terraform` keeps
+the folder. `awb lab run end` asks the key service whether the end is held, runs the destroy of each such folder, and
+then the end of the key service deletes what Terraform left and proves every create gone with a read (404).
+
 A Windows server made with `key_name` in a run has an Administrator password only the key pair opens. `awb lab winpass
 SERVER --key FILE` hands the private key to the key service, which reads the encrypted password from ECS, opens it with
 `openssl` and writes it to the owner's password store under `awb/lab/<project>/<server-id>/administrator`; the session

@@ -2064,7 +2064,8 @@ def main(argv: list[str] | None = None) -> int:
     from awb.cli import SafeParser
 
     argv = sys.argv[1:] if argv is None else list(argv)
-    if argv[:1] == ["run"] and argv[1:2] in (["start"], ["keep"], ["answer"], ["end"], ["status"], ["clear"]):
+    if argv[:1] == ["run"] and argv[1:2] in (["start"], ["keep"], ["answer"], ["end"], ["status"], ["clear"],
+                                             ["terraform"]):
         # LR: a lab run of a session's own scripts with the admin login of a lab tenant (no recipe has these names;
         # answer was missing here and fell to the recipe parser, tcp-j5sy ask 2026-12-02-3)
         from awb import labclient

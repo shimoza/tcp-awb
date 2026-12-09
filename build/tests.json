@@ -40340,8 +40340,106 @@
    "name": "dry failed: the deploy step runs as the owner after a good deploy",
    "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_the_deploy_step_runs_as_the_owner_after_a_good_deploy",
    "status": "passing"
+  },
+  {
+   "id": "TF1209-01",
+   "phase": "lab-terraform",
+   "name": "lab terraform: apply hands the credential to terraform only and records the state",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_apply_hands_the_credential_to_terraform_only_and_records_the_state",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-02",
+   "phase": "lab-terraform",
+   "name": "lab terraform: a plan without the tags is never applied",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_a_plan_without_the_tags_is_never_applied",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-03",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the plan check refuses names types imports and foreign changes",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_plan_check_refuses_names_types_imports_and_foreign_changes",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-04",
+   "phase": "lab-terraform",
+   "name": "lab terraform: a provisioner or another provider is refused",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_a_provisioner_or_another_provider_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-05",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the folder check refuses before any credential",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_folder_check_refuses_before_any_credential",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-06",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the end destroys and proves them gone",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_end_destroys_and_proves_them_gone",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-07",
+   "phase": "lab-terraform",
+   "name": "lab terraform: a failed destroy leaves the end to delete by rest and prove",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_a_failed_destroy_leaves_the_end_to_delete_by_rest_and_prove",
+   "status": "passing"
+  },
+  {
+   "id": "TF1209-08",
+   "phase": "lab-terraform",
+   "name": "lab terraform: the service records and refuses outside a run",
+   "run": ".venv/bin/pytest tests/test_lab_terraform.py::test_tf_the_service_records_and_refuses_outside_a_run",
+   "status": "passing"
+  },
+  {
+   "id": "LO1209-01",
+   "phase": "lab-listed-old",
+   "name": "listed old: without listing the old bucket stays refused",
+   "run": ".venv/bin/pytest tests/test_lab_listed_old.py::test_lo_without_listing_the_old_bucket_stays_refused",
+   "status": "passing"
+  },
+  {
+   "id": "LO1209-02",
+   "phase": "lab-listed-old",
+   "name": "listed old: listed and the owner word allow list empty delete and prove",
+   "run": ".venv/bin/pytest tests/test_lab_listed_old.py::test_lo_listed_and_the_owner_word_allow_list_empty_delete_and_prove",
+   "status": "passing"
+  },
+  {
+   "id": "LO1209-03",
+   "phase": "lab-listed-old",
+   "name": "listed old: a copy from the old bucket is refused",
+   "run": ".venv/bin/pytest tests/test_lab_listed_old.py::test_lo_a_copy_from_the_old_bucket_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "LO1209-04",
+   "phase": "lab-listed-old",
+   "name": "listed old: the start refuses without the word or the row",
+   "run": ".venv/bin/pytest tests/test_lab_listed_old.py::test_lo_the_start_refuses_without_the_word_or_the_row",
+   "status": "passing"
+  },
+  {
+   "id": "LO1209-05",
+   "phase": "lab-listed-old",
+   "name": "listed old: a row of another tenant is refused",
+   "run": ".venv/bin/pytest tests/test_lab_listed_old.py::test_lo_a_row_of_another_tenant_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "LO1209-06",
+   "phase": "lab-listed-old",
+   "name": "listed old: the client takes listed and the word together only",
+   "run": ".venv/bin/pytest tests/test_lab_listed_old.py::test_lo_the_client_takes_listed_and_the_word_together_only",
+   "status": "passing"
   }
  ],
- "total_tests": 5763,
+ "total_tests": 5777,
  "checked": "2026-11-22"
 }

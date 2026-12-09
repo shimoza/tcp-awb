@@ -2591,11 +2591,13 @@ raise, check, write the evidence and always tear down; awb lab run start|keep|an
 - `--tenant TENANT`: default: the tenant: line of this folder's SCOPE.md
 - `--param K=V`
 
-### `awb lab run start --tenant TENANT [--note NOTE] [--project PROJECT]`
+### `awb lab run start --tenant TENANT [--note NOTE] [--listed NAME[,NAME...]] [--owner-word TEXT] [--project PROJECT]`
 
 open a lab run of this folder's project on a lab tenant, only on his word
 - `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--note NOTE`: a short note of what the run tests
+- `--listed NAME[,NAME...]`: old resources RESOURCES.md lists whose names do not carry the project code (an old bucket): the run may list, empty and delete them; needs --owner-word
+- `--owner-word TEXT`: with --listed: the owner's words that order it, quoted exactly
 - `--project PROJECT`: default: the code of this folder's project
 
 ### `awb lab run keep ITEM --reason REASON [--tenant TENANT] [--project PROJECT]`
