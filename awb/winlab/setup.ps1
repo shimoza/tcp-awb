@@ -21,7 +21,8 @@
 #     hold customer data needs the lab work inside a guest VM without a network instead.
 #   - generates this laptop's own tunnel key and a visible scheduled task awb-winlab-tunnel that starts at boot and
 #     holds one outgoing SSH connection to @@TUNNEL@@ forwarding 127.0.0.1:@@PORT@@ there to 127.0.0.1:22 here,
-#     started again 30 seconds after it ends
+#     started again 30 seconds after it ends. The target is the DNS name of the Workbench host, never an address:
+#     after a move of the host the name follows it (the address of 2026-12-09 was retired with the old host)
 #   - prints the fingerprint of this laptop's host key and the tunnel public key for the owner
 #
 # Everything it creates is named awb-winlab or lives in %ProgramData%\awb-winlab. A second run repeats the steps and

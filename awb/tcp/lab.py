@@ -2071,6 +2071,11 @@ def main(argv: list[str] | None = None) -> int:
         from awb import labclient
 
         return labclient.run_main(argv[1:])
+    if argv[:1] == ["tf-exec"]:
+        # the side of the Terraform unit (awb/labtfexec.py): run by systemd-run as the Terraform user only
+        from awb import labtfexec
+
+        return labtfexec.main()
     if argv[:1] == ["kept"]:
         # a bucket kept past the end of a run: awb lab kept drop NAME
         from awb import labclient

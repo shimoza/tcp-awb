@@ -40466,8 +40466,71 @@
    "name": "listed old: the client takes listed and the word together only",
    "run": ".venv/bin/pytest tests/test_lab_listed_old.py::test_lo_the_client_takes_listed_and_the_word_together_only",
    "status": "passing"
+  },
+  {
+   "id": "TU1209-01",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: the sudoers form is the command line of the client",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_the_sudoers_form_is_the_command_line_of_the_client",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-02",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: the unit takes only the commands and the credential of a run",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_the_unit_takes_only_the_commands_and_the_credential_of_a_run",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-03",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: the folder goes in and the plan comes back",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_the_folder_goes_in_and_the_plan_comes_back",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-04",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: an answer outside the folder or behind a link is refused",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_an_answer_outside_the_folder_or_behind_a_link_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-05",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: with tf user the apply runs in the unit and never as the session",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_with_tf_user_the_apply_runs_in_the_unit_and_never_as_the_session",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-06",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: the list of the terraform uid is the eu de api on 443 and the work user keeps none",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_the_list_of_the_terraform_uid_is_the_eu_de_api_on_443_and_the_work_user_keeps_none",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-07",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: the chain of the terraform uid refuses all but its list and dns",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_the_chain_of_the_terraform_uid_refuses_all_but_its_list_and_dns",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-08",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: the load adds the table only for a terraform user that exists",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_the_load_adds_the_table_only_for_a_terraform_user_that_exists",
+   "status": "passing"
+  },
+  {
+   "id": "TU1209-09",
+   "phase": "lab-terraform-unit",
+   "name": "terraform unit: winlab bootstrap names the host by name never by address",
+   "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_winlab_bootstrap_names_the_host_by_name_never_by_address",
+   "status": "passing"
   }
  ],
- "total_tests": 5781,
+ "total_tests": 5790,
  "checked": "2026-11-22"
 }

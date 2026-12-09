@@ -210,9 +210,17 @@ environment (`OS_ACCESS_KEY`, `OS_SECRET_KEY`, `OS_SECURITY_TOKEN`, `OS_AUTH_URL
 `OS_PROJECT_NAME`). It is never written to a file and never printed: Terraform's output passes a mask of the three
 values and the lab screen before it reaches the session and the run log, and the process is killed when the credential
 runs out. The environment is built from nothing (no `TF_LOG`, no proxy, no CA file, a HOME and a CLI config of its own
-that installs from the mirror only). The same user runs the session and Terraform, so this keeps the credential out
-of files and output and keeps its life short; it does not hide the environment of the running process from that
-user.
+that installs from the mirror only).
+
+On a sealed host Terraform never runs as the session's user (dev ask 2026-12-09-tcp-bqxi-7): the egress filter keeps
+that user off the TCP API. With `tf_user` in `/etc/awb/paths.conf` (`awb-tf`, made by the seal) each command runs in
+a transient unit of that user, started through one fixed sudoers line (`awb/labtfexec.py`): no home, a private
+/tmp, its processes hidden. The unit's own nftables table (`inet awb_egress_tf`) lets it reach the eu-de API hosts
+of `seal/egress/ALLOW.md` on 443 and the host's resolver, and nothing else. The client sends the folder (the .tf
+files, the lock file, the state, the plan file and the local modules, never `.terraform`) on standard input; the
+unit runs `terraform init` from the mirror without the credential, then the one command with it, and gives back the
+files the command made or changed (the state, the plan file). The session cannot read the environment of a process
+of another user, so the credential stays out of its reach while Terraform runs.
 
 Before a credential is asked for, the folder must pass: the lock file names the OpenTelekomCloud provider only, the
 installed provider package is the one of the mirror (each file, the binary, README.md, LICENSE and CHANGELOG.md,
@@ -789,9 +797,13 @@ Part 2 connects the laptop to the host. You print a setup script on the host, co
 once as administrator, sitting at the laptop; the removal script takes everything away again.
 
 ```bash
-awb winlab bootstrap lab-1 --host-key host.pub --tunnel USER@HOST --port 2201 > setup.ps1
+awb winlab bootstrap lab-1 --host-key host.pub --port 2201 > setup.ps1     # tunnel: awb-winlab@ the winlab_host line
 awb winlab remove lab-1 > remove.ps1         # forgets lab-1; --script-only keeps it registered
 ```
+
+The tunnel target is the DNS name of the Workbench host, never an address: `--tunnel awb-winlab@HOST`, or without
+it the line `winlab_host = HOST` of `/etc/awb/paths.conf`; an address is refused, because it stays in the laptop's
+task after the host moves (on 2026-12-09 a laptop dialled the retired elastic IP of the old host).
 
 On the laptop: `powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1`. It installs the OpenSSH server
 and lets it listen on 127.0.0.1 port 22 only (stopped before its first start, the listen addresses read back after
@@ -844,8 +856,8 @@ When a machine is offline (every command answers "the connection to the lab mach
 then fail2ban and nftables for the laptop's public address. No login at all means the laptop never reaches the host:
 its `tunnel.log` and its `ssh.exe` state (SynSent) show where it dials. After a move of the host (2026-12-09) the
 laptop's `%ProgramData%\awb-winlab\tunnel.ps1` still named the old address and its `known_hosts` the old host:
-rewrite both for the new host address and its ed25519 host key and start the task awb-winlab-tunnel again, or run
-setup.ps1 of `awb winlab bootstrap` again with the new `--tunnel`.
+rewrite both for the host's DNS name and its new ed25519 host key and start the task awb-winlab-tunnel again, or run
+setup.ps1 of `awb winlab bootstrap` again (it now names the host by its DNS name, so the next move needs neither).
 status, log, wait and stop keep working for a job that started inside a window after the window ended; a new
 command, put and get do not. A command with no Format or Out command gets `| Out-String -Width 200` after it
 (several statements go in a script block first), so a bare `Get-VM` prints its table. Output over 2000 lines is

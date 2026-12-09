@@ -1,0 +1,35 @@
+# The egress filter of the Terraform uid (seal/egress/ALLOW.md, section "The Terraform uid"; awb/egress.py,
+# awb/labtfexec.py), rendered by `awb egress load` (root) to /var/lib/awb-egress/tf-egress.nft with the address sets
+# after the table, and loaded as one transaction. A table of its own beside the tables of the work user and the Ask
+# uid, which it never touches. It has no mode: it always refuses what its list does not name.
+# 1. Only packets of the Terraform user's uid enter the chain tf. Every other uid passes the base chain untouched; the
+#    work user's uid keeps its own table, which counts or refuses the TCP API.
+# 2. In the chain tf: DNS to loopback (the host's resolver 127.0.0.53) passes, and no other loopback port (a local
+#    service or a tunnel port of a lab laptop). A new connection on tcp 443 to an address of the set tf (the eu-de
+#    API hosts of ALLOW.md, resolved by root at load) passes, is counted and gets the conntrack mark 0xa0b005; an
+#    established or related packet passes only with that mark.
+# 3. Every other packet is counted and refused with a reset or an ICMP refusal.
+table inet awb_egress_tf
+delete table inet awb_egress_tf
+table inet awb_egress_tf {
+    counter tf_allowed { }
+    counter tf_refused { }
+
+    set tf4 { type ipv4_addr; flags interval; }
+    set tf6 { type ipv6_addr; flags interval; }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+        meta skuid "@TF_USER@" jump tf
+    }
+
+    chain tf {
+        ct state established,related ct mark 0xa0b005 accept
+        oifname "lo" meta l4proto { tcp, udp } th dport 53 ct mark set 0xa0b005 accept
+        ip daddr @tf4 tcp dport 443 counter name "tf_allowed" ct mark set 0xa0b005 accept
+        ip6 daddr @tf6 tcp dport 443 counter name "tf_allowed" ct mark set 0xa0b005 accept
+        counter name "tf_refused"
+        meta l4proto tcp reject with tcp reset
+        reject with icmpx admin-prohibited
+    }
+}

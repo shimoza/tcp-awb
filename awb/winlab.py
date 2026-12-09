@@ -10,7 +10,7 @@
     awb winlab remove NAME [--script-only]                                         owner side: forget a machine,
                                                                                    print remove.ps1 for the laptop
     awb winlab list                                                                machines, their window, its end
-    awb winlab bootstrap NAME --host-key PUB --tunnel USER@HOST [--port PORT]      owner side: print setup.ps1
+    awb winlab bootstrap NAME --host-key PUB [--tunnel USER@HOST] [--port PORT]    owner side: print setup.ps1
         [--account awblab] [--server-key PUB] [--ssh-port 22]                      for the laptop (part 2, B-036)
     awb winlab run|start NAME [--vm VM] -- POWERSHELL, status|log|stop JOB,      a project session on a machine
         put FILE WINPATH, get WINPATH FILE                                         (part 3, awb/winlabsession.py)
@@ -99,6 +99,19 @@ HOST_RE = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9]
                      r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
 KEY_TYPES = ("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-rsa")
 SERVER_KEY = "/etc/ssh/ssh_host_ed25519_key.pub"
+TUNNEL_USER = "awb-winlab"
+"""The account on the Workbench host the laptops' tunnel logs on to (seal/setup.sh WINLAB_USER)."""
+TUNNEL_HOST_KEY = "winlab_host"
+"""The line of the host file with the DNS name of the Workbench host the laptops dial (2026-12-09: a laptop whose
+setup.ps1 named an address dialled the retired elastic IP after the host moved). Never an address."""
+
+
+def tunnel_default() -> str | None:
+    """awb-winlab@<winlab_host of the host file>, None without the line."""
+    from awb import config
+
+    host = config.host_conf().get(TUNNEL_HOST_KEY, "").strip()
+    return "%s@%s" % (TUNNEL_USER, host) if host else None
 LOOPBACK = "127.0.0.1"
 ONLINE_TIMEOUT = 1.5
 """Seconds `online` waits for the SSH banner of a machine's tunnel."""
@@ -959,10 +972,11 @@ def _script(file_name: str, values: dict[str, str]) -> str:
     return text
 
 
-def bootstrap(name: str, host_key: str, tunnel: str, *, port: int | None = None, account: str = ACCOUNT,
+def bootstrap(name: str, host_key: str, tunnel: str | None, *, port: int | None = None, account: str = ACCOUNT,
               server_key: str = SERVER_KEY, ssh_port: int = 22, path: Path | None = None) -> str:
     """setup.ps1 for the lab laptop `name`: the host's public key (`host_key`, a .pub file) logs on to the local
-    account, the laptop's tunnel goes to `tunnel` (USER@HOST, port `ssh_port`) and pins the host's server key
+    account, the laptop's tunnel goes to `tunnel` (USER@HOST with HOST a DNS name, never an address; without it
+    awb-winlab@ the winlab_host line of the host file; port `ssh_port`) and pins the host's server key
     (`server_key`, a .pub file). The loopback port is the registered one; a machine that is not registered yet (the
     fingerprint comes from this script) needs `port`. Nothing is written."""
     _owner_only()
@@ -982,9 +996,17 @@ def bootstrap(name: str, host_key: str, tunnel: str, *, port: int | None = None,
             raise WinlabError("port %d is the port of %s already" % (port, other))
     if not ACCOUNT_RE.fullmatch(account or ""):
         raise WinlabError("the local account is 2 to 20 small letters, digits and -, a letter first (%s)" % ACCOUNT)
-    user, _, host = (tunnel or "").partition("@")
+    if tunnel is None:
+        tunnel = tunnel_default()
+    if tunnel is None:
+        raise WinlabError("give --tunnel %s@HOST or the line %s = HOST in /etc/awb/paths.conf: HOST is the DNS name "
+                          "of the Workbench host" % (TUNNEL_USER, TUNNEL_HOST_KEY))
+    user, _, host = tunnel.partition("@")
     if not USER_RE.fullmatch(user) or not HOST_RE.fullmatch(host):
-        raise WinlabError("--tunnel reads USER@HOST: the account and the name or IPv4 address of the Workbench host")
+        raise WinlabError("--tunnel reads USER@HOST: the account and the DNS name of the Workbench host")
+    if re.fullmatch(r"[0-9.]+", host) or ":" in host:
+        raise WinlabError("--tunnel names an address: give the DNS name of the Workbench host (%s of the host file); "
+                          "an address stays in the laptop's task after the host moves" % TUNNEL_HOST_KEY)
     if not isinstance(ssh_port, int) or not 1 <= ssh_port <= 65535:
         raise WinlabError("the SSH port of the host is 1 to 65535")
     key_type, key = _public_key(host_key, "--host-key")
@@ -1067,8 +1089,9 @@ def main(argv: list[str] | None = None) -> int:
                                          "(owner side, his own terminal)")
     b.add_argument("name")
     b.add_argument("--host-key", required=True, help="the .pub file of the key the host logs on to the laptop with")
-    b.add_argument("--tunnel", required=True, help="USER@HOST: the account on the Workbench host the laptop's "
-                                                   "tunnel logs on to and the host's name or IPv4 address")
+    b.add_argument("--tunnel", help="USER@HOST: the account on the Workbench host the laptop's tunnel logs on to "
+                                    "and the host's DNS name, never an address (default %s@ the line %s of "
+                                    "/etc/awb/paths.conf)" % (TUNNEL_USER, TUNNEL_HOST_KEY))
     b.add_argument("--port", type=int, help="the loopback port, for a machine that is not registered yet")
     b.add_argument("--account", default=ACCOUNT, help="the local account on the laptop (default %s)" % ACCOUNT)
     b.add_argument("--server-key", default=SERVER_KEY,

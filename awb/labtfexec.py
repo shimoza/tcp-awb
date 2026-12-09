@@ -1,0 +1,275 @@
+"""Terraform of a lab run as a uid of its own (dev ask 2026-12-09-tcp-bqxi-7).
+
+The egress filter of the work user refuses the TCP API to every session (seal/egress/ALLOW.md): only the key
+service reaches it. So on a sealed host `awb lab run terraform` (awb/labterraform.py) never starts Terraform as the
+session's uid. It starts one transient unit of the Terraform user (tf_user of the host file, awb-tf, made by
+seal/setup.sh step_tf_user) through the one sudoers form of seal/setup.sh:
+
+    sudo -n systemd-run --quiet --wait --pipe --collect --uid=awb-tf --gid=awb-tf --property=... \\
+        -- /usr/local/bin/awb lab tf-exec
+
+The table inet awb_egress_tf (seal/egress/tf-egress.nft, loaded by `awb egress load`) lets that uid reach the hosts
+of the set tf of ALLOW.md on tcp 443 and the host's resolver, and refuses every other connection. The work user's
+uid keeps its own table and never reaches the API. The credential lives in the environment of a process of
+another uid, so the session cannot read it from /proc (ProtectProc=invisible hides the unit's processes too).
+
+The unit sees no home (ProtectHome=yes) and no project. The client sends the folder on standard input as one JSON
+object (the .tf files, the lock file, the state, the plan file and the local modules, each by its path relative to
+the project; never .terraform), with the arguments and the credential. The unit writes them into its private /tmp,
+runs `terraform init` from the mirror (no credential, no network), runs the one command with the credential and
+answers on standard output with one JSON object: the exit, the output and the files of the folder the command made
+or changed (the state, the plan file). The client writes those back into the folder. Nothing else is read or
+written, and the private /tmp goes with the unit.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+TERRAFORM = "/usr/bin/terraform"
+MIRROR = "/srv/terraform-mirror"
+AWB = "/usr/local/bin/awb"
+"""The command the unit runs (seal/setup.sh BIN_LINK): the installed Workbench, readable outside every home."""
+UNIT_PROPERTIES = ("ProtectSystem=strict", "ProtectHome=yes", "PrivateTmp=yes", "NoNewPrivileges=yes",
+                   "MemoryMax=2G", "RuntimeMaxSec=3700", "PrivateIPC=yes", "ProtectProc=invisible",
+                   "PrivateDevices=yes", "RestrictAddressFamilies=AF_UNIX", "RestrictAddressFamilies=AF_INET",
+                   "RestrictAddressFamilies=AF_INET6", "UMask=0077")
+"""The isolation of the Terraform unit, fixed; the sudoers line of seal/setup.sh (tf_prefix) allows this form only.
+The network stays (Terraform calls the API), the egress table of the uid holds it to the hosts of the set tf.
+AF_UNIX carries the plugin protocol between Terraform and the provider. RuntimeMaxSec is the one hour of the
+credential and a little more for init."""
+MAX_IN = 64 * 1024 * 1024
+MAX_FILES = 4000
+MAX_OUT = 48 * 1024 * 1024
+ENV_KEYS = ("OS_ACCESS_KEY", "OS_SECRET_KEY", "OS_SECURITY_TOKEN", "OS_AUTH_URL", "OS_REGION_NAME", "OS_PROJECT_NAME")
+PATH_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}(?:/[A-Za-z0-9_.-]{1,128}){0,15}$")
+PLAN_FILE_RE = r"\.awb-lab-[A-Za-z0-9-]{1,80}\.tfplan"
+ARG_RE = re.compile(r"^(?:-input=false|-no-color|-destroy|-json|-auto-approve|-out=%s|%s)$" % (PLAN_FILE_RE,
+                                                                                               PLAN_FILE_RE))
+COMMANDS = ("plan", "show", "apply")
+_USER_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+
+
+class ExecError(Exception):
+    """A request the unit refuses, or an answer the client refuses."""
+
+
+# --------------------------------------------------------------------------- the client side
+
+
+def argv(user: str) -> list[str]:
+    """The one command line the sudoers line of seal/setup.sh allows (as in awb/extract/pdf.py UnitRunner)."""
+    if not _USER_RE.fullmatch(user or ""):
+        raise ExecError("tf_user of the host file is no user name")
+    head = ["sudo", "-n", "systemd-run", "--quiet", "--wait", "--pipe", "--collect",
+            "--uid=%s" % user, "--gid=%s" % user]
+    head += ["--property=%s" % p for p in UNIT_PROPERTIES]
+    return head + ["--", AWB, "lab", "tf-exec"]
+
+
+def _ok_path(rel: str) -> bool:
+    return bool(PATH_RE.match(rel)) and ".." not in rel.split("/") and not rel.startswith(".terraform/") \
+        and "/.terraform/" not in "/" + rel
+
+
+def pack(root: Path, folder: Path, modules: list[Path]) -> dict[str, str]:
+    """{path relative to the project: base64} of the regular files of the folder and of its local modules, without
+    any .terraform folder. A link is never followed and never sent."""
+    root_real = Path(os.path.realpath(root))
+    out: dict[str, str] = {}
+    size = 0
+    for base in [folder] + modules:
+        base = Path(os.path.realpath(base))
+        if not base.is_relative_to(root_real):
+            raise ExecError("a folder of the Terraform run lies outside the project")
+        for dirpath, dirs, files in os.walk(base, followlinks=False):
+            dirs[:] = [d for d in dirs if d != ".terraform" and not (Path(dirpath) / d).is_symlink()]
+            for name in files:
+                path = Path(dirpath) / name
+                rel = path.relative_to(root_real).as_posix()
+                if path.is_symlink() or not path.is_file() or rel in out:
+                    continue
+                if not _ok_path(rel):
+                    raise ExecError("the file %s of the Terraform folder has a name the unit does not take"
+                                    % (rel if PATH_RE.match(rel) else "(a name with odd characters)"))
+                data = path.read_bytes()
+                size += len(data)
+                if size > MAX_IN // 2 or len(out) >= MAX_FILES:
+                    raise ExecError("the Terraform folder is larger than the unit takes (%d MB, %d files)"
+                                    % (MAX_IN // 2 // 1024 // 1024, MAX_FILES))
+                out[rel] = base64.b64encode(data).decode("ascii")
+    return out
+
+
+def request(root: Path, folder: Path, modules: list[Path], args: list[str], env: dict, seconds: int) -> bytes:
+    rel = Path(os.path.realpath(folder)).relative_to(Path(os.path.realpath(root))).as_posix()
+    return json.dumps({"v": 1, "dir": rel, "args": list(args), "seconds": int(seconds),
+                       "env": {k: env[k] for k in ENV_KEYS if k in env},
+                       "files": pack(root, folder, modules)}).encode("utf-8")
+
+
+def take_back(folder: Path, files: dict) -> list[str]:
+    """Write the files the unit gave back into the folder (paths relative to it, regular files only, never through a
+    link); the names written."""
+    done = []
+    if not isinstance(files, dict):
+        raise ExecError("the Terraform unit gave no files")
+    for rel, b64 in sorted(files.items()):
+        if not isinstance(rel, str) or not isinstance(b64, str) or not _ok_path(rel):
+            raise ExecError("the Terraform unit gave back a file outside the folder")
+        target = folder / rel
+        parent = target.parent
+        if any(p.is_symlink() for p in (target, parent, *parent.parents) if p.is_relative_to(folder)):
+            raise ExecError("the Terraform unit gave back %s, which lies behind a link" % rel)
+        parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=parent, prefix=".awb-tf-")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(base64.b64decode(b64, validate=True))
+            os.replace(tmp, target)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        done.append(rel)
+    return done
+
+
+def run_unit(user: str, root: Path, folder: Path, modules: list[Path], args: list[str], env: dict, seconds: float,
+             run=None) -> tuple[int, bytes, bytes]:
+    """(exit, stdout, stderr) of one Terraform command in the unit of `user`; the files it made are back in the
+    folder. A unit that cannot start, times out or answers no JSON is exit 125 with the reason."""
+    data = request(root, folder, modules, args, env, max(1, int(seconds)))
+    try:
+        proc = (run or subprocess.run)(argv(user), input=data, capture_output=True, timeout=seconds + 120,
+                                       check=False)
+    except subprocess.TimeoutExpired:
+        return 124, b"", b"killed: the credential of the run ran out"
+    except OSError as exc:
+        return 125, b"", ("the Terraform unit cannot be started (%s)" % type(exc).__name__).encode()
+    finally:
+        data = b""
+    raw = proc.stdout or b""
+    try:
+        answer = json.loads(raw[:MAX_OUT]) if raw else None
+    except ValueError:
+        answer = None
+    if not isinstance(answer, dict) or not isinstance(answer.get("code"), int):
+        err = (proc.stderr or b"")[-4000:]
+        return 125, b"", b"the Terraform unit gave no answer (exit %d): %s" % (proc.returncode, err)
+    take_back(folder, answer.get("files") or {})
+    return (answer["code"], base64.b64decode(answer.get("out") or ""), base64.b64decode(answer.get("err") or ""))
+
+
+# --------------------------------------------------------------------------- the unit side
+
+
+def _check(req) -> tuple[str, list[str], dict, int, dict]:
+    if not isinstance(req, dict) or req.get("v") != 1:
+        raise ExecError("the request is no object of version 1")
+    rel, args, env, seconds, files = (req.get("dir"), req.get("args"), req.get("env"), req.get("seconds"),
+                                      req.get("files"))
+    if not isinstance(rel, str) or not _ok_path(rel):
+        raise ExecError("dir is a path relative to the project")
+    if not isinstance(args, list) or not args or args[0] not in COMMANDS \
+            or not all(isinstance(a, str) and ARG_RE.match(a) for a in args[1:]):
+        raise ExecError("args are plan, show or apply with the options of awb lab run terraform only")
+    if not isinstance(env, dict) or set(env) - set(ENV_KEYS) or not all(isinstance(v, str) for v in env.values()):
+        raise ExecError("env carries the credential of the run only")
+    if not isinstance(seconds, int) or not 0 < seconds <= 3700:
+        raise ExecError("seconds is the life of the credential")
+    if not isinstance(files, dict) or len(files) > MAX_FILES \
+            or not all(isinstance(k, str) and _ok_path(k) and isinstance(v, str) for k, v in files.items()):
+        raise ExecError("files are paths relative to the project with their content")
+    return rel, args, env, seconds, files
+
+
+def _snapshot(folder: Path) -> dict[str, bytes]:
+    out = {}
+    for dirpath, dirs, names in os.walk(folder, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in (".terraform", ".awb-home")]
+        for name in names:
+            path = Path(dirpath) / name
+            if path.is_file() and not path.is_symlink():
+                out[path.relative_to(folder).as_posix()] = path.read_bytes()
+    return out
+
+
+def execute(req, terraform: str | None = None, mirror: str | None = None, work: str | None = None) -> dict:
+    """The answer of the unit to one request: {"code", "out", "err", "files"} (base64)."""
+    terraform, mirror = terraform or TERRAFORM, mirror or MIRROR
+    rel, args, env, seconds, files = _check(req)
+    started = time.monotonic()
+    ws = Path(tempfile.mkdtemp(prefix="awb-tf-", dir=work))
+    try:
+        for name, b64 in files.items():
+            path = ws / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(base64.b64decode(b64, validate=True))
+        folder = ws / rel
+        folder.mkdir(parents=True, exist_ok=True)
+        home = ws / ".awb-home"
+        home.mkdir()
+        cfg = home / "terraform.rc"
+        cfg.write_text('provider_installation {\n  filesystem_mirror {\n    path = "%s"\n  }\n}\n' % mirror,
+                       encoding="utf-8")
+        base_env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "TF_CLI_CONFIG_FILE": str(cfg),
+                    "TF_IN_AUTOMATION": "1", "TF_INPUT": "0", "CHECKPOINT_DISABLE": "1", "LANG": "C.UTF-8"}
+        before = _snapshot(folder)
+        init = subprocess.run([terraform, "-chdir=%s" % folder, "init", "-input=false", "-no-color",
+                               "-lockfile=readonly"], env=base_env, capture_output=True, timeout=600,
+                              stdin=subprocess.DEVNULL)
+        if init.returncode != 0:
+            return {"code": init.returncode, "out": "", "files": {},
+                    "err": base64.b64encode(b"terraform init in the unit failed:\n" + init.stdout + init.stderr
+                                            ).decode("ascii")}
+        left = seconds - (time.monotonic() - started)
+        if left <= 0:
+            return {"code": 124, "out": "", "files": {},
+                    "err": base64.b64encode(b"the credential of the run ran out").decode("ascii")}
+        try:
+            done = subprocess.run([terraform, "-chdir=%s" % folder] + args, env=dict(base_env, **env),
+                                  capture_output=True, timeout=left, stdin=subprocess.DEVNULL)
+            code, out, err = done.returncode, done.stdout, done.stderr
+        except subprocess.TimeoutExpired as exc:
+            code, out = 124, exc.stdout or b""
+            err = (exc.stderr or b"") + b"\nkilled: the credential of the run ran out"
+        env.clear()
+        after = _snapshot(folder)
+        back = {k: base64.b64encode(v).decode("ascii") for k, v in after.items() if before.get(k) != v}
+        return {"code": code, "out": base64.b64encode(out).decode("ascii"),
+                "err": base64.b64encode(err).decode("ascii"), "files": back}
+    finally:
+        shutil.rmtree(ws, ignore_errors=True)
+
+
+def main(stdin=None, stdout=None) -> int:
+    """awb lab tf-exec: the side of the unit; one request on standard input, one answer on standard output."""
+    stdin = stdin or sys.stdin.buffer
+    stdout = stdout or sys.stdout.buffer
+    raw = stdin.read(MAX_IN + 1)
+    try:
+        if len(raw) > MAX_IN:
+            raise ExecError("the request is larger than %d MB" % (MAX_IN // 1024 // 1024))
+        try:
+            req = json.loads(raw)
+        except ValueError:
+            raise ExecError("the request is no JSON") from None
+        raw = b""
+        answer = execute(req)
+    except (ExecError, ValueError, OSError, subprocess.SubprocessError) as err:
+        text = str(err) if isinstance(err, ExecError) else "the unit failed (%s)" % type(err).__name__
+        answer = {"code": 2, "out": "", "files": {}, "err": base64.b64encode(text.encode()).decode("ascii")}
+    stdout.write(json.dumps(answer).encode("utf-8"))
+    stdout.flush()
+    return 0

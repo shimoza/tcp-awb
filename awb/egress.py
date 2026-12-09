@@ -33,6 +33,12 @@ ask_web and ask_other and accepts it in the mode count or refuses it in the mode
 mode of the work user does not depend on it. The counts of the Ask uid are recorded in history-ask.tsv, are shown as a
 block of their own and never stop `enforce` of the work user.
 
+A third table, `inet awb_egress_tf` (seal/egress/tf-egress.nft), sends the uid of the Terraform user (tf_user of the
+host file, awb-tf; awb/labtfexec.py) and no other into the chain tf. It is loaded and refreshed by `awb egress load`
+only when the host file has the line and the user exists. It has no mode: DNS to loopback and a new connection on tcp
+443 to the rows of the set tf of ALLOW.md (the eu-de API hosts, conntrack mark MARK_TF) pass, everything else is
+counted in tf_refused and refused. The work user's table counts these hosts as tcp_api, as before.
+
 The mode is the line `egress = count|enforce` of /etc/awb/paths.conf, read from that root file alone and never from
 AWB_CONF; without the line it is count. Another word or a second line is no mode: load refuses and the loaded table
 stays as it is.
@@ -101,6 +107,12 @@ ASK_HISTORY = "history-ask.tsv"
 DEFAULT_ASK_USER = "awb-ask"
 ASK_NAMES = tuple(ASK_PREFIX + c for c in ASK_CLASSES + (ALLOWED,))
 """The counters of the chain ask as the Ask history and the status name them (ask_dns, ..., ask_allowed)."""
+TF_SET = "tf"
+TF_TABLE = "awb_egress_tf"
+TF_TEMPLATE = "tf-egress.nft"
+TF_NAMES = ("tf_allowed", "tf_refused")
+MARK_TF = 0xa0b005
+"""The conntrack mark of a connection of the Terraform uid its chain accepted (dev ask 2026-12-09-tcp-bqxi-7)."""
 WATCH = ("tcp_api", "github")
 """Classes ALLOW.md fills by address: counted, never allowed."""
 SETS = ("allow",) + WATCH
@@ -356,9 +368,9 @@ def _rows(text: str) -> list[Entry]:
                 raise EgressError("ALLOW.md: a machine row is malformed")
             continue
         dest, port, kind = m.groups()
-        if kind not in SETS + (ASK_SET,):
-            raise EgressError("ALLOW.md: a row names a set other than %s" % ", ".join(SETS + (ASK_SET,)))
-        if port not in ("tcp 443", "any") or (kind in ("allow", ASK_SET)) != (port == "tcp 443"):
+        if kind not in SETS + (ASK_SET, TF_SET):
+            raise EgressError("ALLOW.md: a row names a set other than %s" % ", ".join(SETS + (ASK_SET, TF_SET)))
+        if port not in ("tcp 443", "any") or (kind in ("allow", ASK_SET, TF_SET)) != (port == "tcp 443"):
             raise EgressError("ALLOW.md: an allowed row is tcp 443, a watched row is any")
         if not (_HOST_RE.match(dest) or _network(dest)):
             raise EgressError("ALLOW.md: a row names neither a host name nor a network")
@@ -369,7 +381,7 @@ def _rows(text: str) -> list[Entry]:
 def read_allow(text: str) -> list[Entry]:
     """The rows of the work user's lists: the allowed rows and the watched rows. The rows of the Ask uid
     (read_ask) are not among them."""
-    out = [e for e in _rows(text) if e.set != ASK_SET]
+    out = [e for e in _rows(text) if e.set not in (ASK_SET, TF_SET)]
     if not any(e.set == "allow" for e in out):
         raise EgressError("ALLOW.md lists no allowed host")
     return out
@@ -378,6 +390,11 @@ def read_allow(text: str) -> list[Entry]:
 def read_ask(text: str) -> list[Entry]:
     """The rows of the set ask: what the Ask uid may reach on tcp 443, a list of its own."""
     return [e for e in _rows(text) if e.set == ASK_SET]
+
+
+def read_tf(text: str) -> list[Entry]:
+    """The rows of the set tf: what the Terraform uid may reach on tcp 443, a list of its own."""
+    return [e for e in _rows(text) if e.set == TF_SET]
 
 
 def _resolve(name: str) -> list[str]:
@@ -490,6 +507,43 @@ def render_ask_rules(template: str, ask_user: str, ask_mode: str) -> str:
     if re.search(r"@[A-Z_]+@", text):
         raise EgressError("the template of the Ask table keeps a placeholder after rendering")
     return text
+
+
+def render_tf_rules(template: str, tf_user: str) -> str:
+    """The template of the Terraform table with its user; refused when a placeholder stays or the name is no user
+    name."""
+    if not _USER_RE.fullmatch(tf_user or ""):
+        raise EgressError("the Terraform user is no user name")
+    text = template.replace("@TF_USER@", tf_user)
+    if re.search(r"@[A-Z_]+@", text):
+        raise EgressError("the template of the Terraform table keeps a placeholder after rendering")
+    return text
+
+
+def tf_elements(entries: list[Entry], cache: dict) -> dict[str, list[str]]:
+    """{"tf4": [...], "tf6": [...]}: the addresses the hosts of the set tf resolved to, collapsed."""
+    nets: dict[str, list] = {"tf4": [], "tf6": []}
+    for e in entries:
+        for n in [_network(a) for a in (cache.get(e.dest) or {})] if _network(e.dest) is None else [_network(e.dest)]:
+            if n is not None:
+                nets["tf%d" % n.version].append(n)
+    return {k: [_plain(n) for n in ipaddress.collapse_addresses(v)] if v else [] for k, v in nets.items()}
+
+
+def _set_lines(table: str, elements: dict[str, list[str]]) -> list[str]:
+    return ["add element inet %s %s { %s }" % (table, name, ", ".join(values))
+            for name, values in sorted(elements.items()) if values]
+
+
+def render_tf(template: str, tf_user: str, elements: dict[str, list[str]]) -> str:
+    """The whole file `nft -f` loads for the Terraform table: the table, then its addresses."""
+    return "\n".join([render_tf_rules(template, tf_user).rstrip("\n")] + _set_lines(TF_TABLE, elements)) + "\n"
+
+
+def refresh_tf_text(elements: dict[str, list[str]]) -> str:
+    """One transaction that replaces the addresses of the Terraform sets and leaves its rules and counters alone."""
+    return "\n".join(["flush set inet %s %s" % (TF_TABLE, name) for name in sorted(elements)]
+                      + _set_lines(TF_TABLE, elements)) + "\n"
 
 
 def ask_elements(entries: list[Entry], cache: dict) -> dict[str, list[str]]:
@@ -794,6 +848,74 @@ def _ask_user(text: str, work_user: str) -> str:
     return user
 
 
+def _tf_user(text: str, work_user: str) -> str | None:
+    """The Terraform user of the host file when the line is there and the user exists, else None: the table is
+    loaded only then (a missing user would make nft refuse the table)."""
+    user = conf_value(text, "tf_user")
+    if not user:
+        return None
+    if not _USER_RE.match(user):
+        raise EgressError("the host file names no valid Terraform user")
+    if user in (work_user, "root", conf_value(text, "owner"), conf_value(text, "ask_user")):
+        raise EgressError("the Terraform user must be neither the work user nor the Ask user nor the owner nor root")
+    try:
+        if pwd.getpwnam(user).pw_uid == 0:
+            raise EgressError("the Terraform user must not have uid 0")
+    except KeyError:
+        return None
+    return user
+
+
+def tf_state(host: Host) -> dict | None:
+    """{"counters": {tf_x: packets}} of the loaded Terraform table, None when there is none."""
+    r = _nft(host, ["-j", "list", "table", "inet", TF_TABLE])
+    if r.returncode != 0:
+        return None
+    try:
+        data = jsonlimit.loads(r.stdout)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("nftables"), list):
+        return None
+    counters: dict[str, int] = {}
+    for item in data["nftables"]:
+        c = item.get("counter") if isinstance(item, dict) else None
+        if isinstance(c, dict) and c.get("table") == TF_TABLE and _count_value(c.get("packets")) \
+                and str(c.get("name")) in TF_NAMES:
+            counters[str(c["name"])] = c["packets"]
+    return {"counters": counters}
+
+
+def _load_tf(host: Host, st: dict, template: str, tf_user: str, entries: list[Entry], cache: dict,
+             now: float, force_reload: bool) -> None:
+    """Load the Terraform table when its rules changed or refresh its address sets in place; its state goes under
+    st["tf"]. The table has no mode and no history: it always refuses what its list does not name."""
+    tst = st.get("tf") if isinstance(st.get("tf"), dict) else {}
+    digest = hashlib.sha256(render_tf_rules(template, tf_user).encode("utf-8")).hexdigest()
+    elements = tf_elements(entries, cache)
+    current = tf_state(host)
+    if current is not None and not force_reload and tst.get("rules_sha256") == digest:
+        r = _nft(host, ["-f", "-"], refresh_tf_text(elements))
+        if r.returncode != 0:
+            raise EgressError("nft refused the address sets of the Terraform table: %s" % _first_line(r.stderr))
+    else:
+        path = host.state_dir / TF_TEMPLATE
+        _atomic_write(path, render_tf(template, tf_user, elements), host)
+        r = _nft(host, ["-f", str(path)])
+        if r.returncode != 0:
+            st["tf"] = tst
+            raise EgressError("nft refused the rules of the Terraform table, the table before stays: %s"
+                              % _first_line(r.stderr))
+        tst["rules_sha256"] = digest
+        tst["loaded_at"] = _now_text(now)
+    after = tf_state(host)
+    tst["user"] = tf_user
+    tst["counters"] = after["counters"] if after is not None else {}
+    tst["hosts"] = len({e.dest for e in entries})
+    tst["refreshed_at"] = _now_text(now)
+    st["tf"] = tst
+
+
 def has_ask_line(host: Host) -> bool:
     """True when the root host file carries an ask_mode line: the Ask table is part of this host's filter."""
     return any(_ASK_MODE_RE.match(line) for line in (_read(host.conf_path) or "").splitlines())
@@ -871,6 +993,11 @@ def load(host: Host, *, force_reload: bool = False) -> dict:
     granted, grant_counts = _granted(host, text, {e.dest for e in _rows(allow_text)}, now)
     entries += [Entry(h, "tcp 443", "allow") for h in granted]
     ask_entries = read_ask(allow_text) if with_ask else []
+    tf_user = _tf_user(text, user)
+    tf_entries = read_tf(allow_text) if tf_user else []
+    tf_template = _read(host.source_dir / TF_TEMPLATE) if tf_user else None
+    if tf_user and (not tf_entries or tf_template is None):
+        raise EgressError("ALLOW.md lists no host for the Terraform user or %s cannot be read" % TF_TEMPLATE)
     ask_template = _read(host.source_dir / ASK_TEMPLATE) if with_ask else None
     if with_ask and (not ask_entries or ask_template is None):
         raise EgressError("ALLOW.md lists no host for the Ask user or %s cannot be read" % ASK_TEMPLATE)
@@ -879,8 +1006,8 @@ def load(host: Host, *, force_reload: bool = False) -> dict:
     host.state_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
     st = _read_json(host.state_dir / "status.json", strict=True)
     st["grants"] = grant_counts
-    cache, missing = update_cache(_read_json(host.state_dir / "addresses.json", strict=True), entries + ask_entries,
-                                  host.resolve or _resolve, now)
+    cache, missing = update_cache(_read_json(host.state_dir / "addresses.json", strict=True),
+                                  entries + ask_entries + tf_entries, host.resolve or _resolve, now)
     _atomic_write(host.state_dir / "addresses.json", json.dumps(cache, indent=1, sort_keys=True) + "\n", host)
     elements = set_elements(entries, cache)
     current = table_state(host)
@@ -924,9 +1051,17 @@ def load(host: Host, *, force_reload: bool = False) -> dict:
         except EgressError:
             _save_status(host, st)
             raise
+    if tf_user:
+        try:
+            _load_tf(host, st, tf_template, tf_user, tf_entries, cache, now, force_reload)
+        except EgressError:
+            _save_status(host, st)
+            raise
+    else:
+        st.pop("tf", None)
     st["boot_id"] = boot
     st["refreshed_at"] = _now_text(now)
-    st["hosts"] = {"listed": len({e.dest for e in entries + ask_entries if _network(e.dest) is None}),
+    st["hosts"] = {"listed": len({e.dest for e in entries + ask_entries + tf_entries if _network(e.dest) is None}),
                    "unanswered": missing}
     st["window"] = window(read_history(host), now, _parse_time(st.get("count_since")))
     _save_status(host, st)

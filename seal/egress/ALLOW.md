@@ -66,8 +66,8 @@ alone); `tests/test_egress.py` proves it on the rendered rules (the base chain s
 the chain work). One path is open by design: the key service's op `lease` hands a session a temporary key of a
 granted project for at most 60 minutes (Variant B of `presentations/console-security/DESIGN-terraform.md`). Used
 from the work user's uid, that key counts as `tcp_api` and is refused in the mode enforce. No command of the
-Workbench uses a lease from a session yet (`awb cloud terraform` is designed, not built); when it comes, its hosts
-move into the allowed table.
+Workbench uses a lease from a session. Terraform of a lab run does not run as the work user: it runs as the
+Terraform uid of its own table (section The Terraform uid).
 
 ## The Ask uid
 
@@ -99,6 +99,34 @@ does not depend on the mode of the work user. First match wins:
 
 `awb egress status` shows these counts as a block of their own. They never stop `sudo awb egress enforce` of the work
 user. The limits below hold for the Ask uid too: an allowed host is a way out. DNS through the resolver stays open.
+
+## The Terraform uid
+
+`awb lab run terraform` runs Terraform as the Terraform user (`tf_user` of `/etc/awb/paths.conf`, `awb-tf`), in a
+transient unit the work user starts through one fixed sudoers line (`awb/labtfexec.py`, dev ask 2026-12-09-tcp-bqxi-7).
+Its connections enter the chain `tf` of a table of its own, `inet awb_egress_tf` (`tf-egress.nft`), loaded only when
+the host file has the line and the user exists. The table has no mode: it always refuses what its list does not name.
+DNS to the host's resolver on loopback passes and no other loopback port. A new connection on `tcp 443` to the set
+`tf` passes with the conntrack mark `0xa0b005` (counter `tf_allowed`); every other one is counted (`tf_refused`) and
+refused. The work user's uid stays in its own chain: these hosts count as `tcp_api` there and never pass.
+
+| destination | port | set | why |
+|---|---|---|---|
+| `iam.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the provider's login and project lookup, IAM groups, role assignments and agencies |
+| `ecs.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | servers |
+| `evs.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | volumes |
+| `vpc.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | VPCs, subnets, security groups, elastic IPs, route tables, peerings |
+| `nat.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | NAT gateways and SNAT rules |
+| `elb.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | load balancers |
+| `dns.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | DNS zones |
+| `er.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the Enterprise Router |
+| `kms.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | KMS keys |
+| `cts.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the CTS tracker |
+| `obs.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | buckets (a bucket name resolves to the same addresses) |
+| `vpn.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the enterprise VPN |
+| `eps.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | enterprise projects |
+| `lts.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | LTS groups |
+| `smn.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | SMN topics |
 
 ## The classes of a connection outside the list
 

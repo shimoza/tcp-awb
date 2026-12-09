@@ -79,6 +79,8 @@ FORBIDDEN_GROUPS=(ubuntu docker adm sudo lxd)
 BUILD_USER=awb-build
 EXTRACT_USER=awb-extract
 EXTRACT_SUDOERS=/etc/sudoers.d/awb-extract
+TF_USER=awb-tf                        # Terraform of a lab run (awb/labtfexec.py, dev ask 2026-12-09-tcp-bqxi-7)
+TF_SUDOERS=/etc/sudoers.d/awb-tf
 BUILD_ROOT=/srv/awb-build             # awb/config.py BUILD_ROOT holds the same path
 BUILD_IMAGE=/var/lib/awb-build.img
 BUILD_SIZE_GB=20                      # D-S17
@@ -570,6 +572,42 @@ EOF
     [ "$dry_run" -eq 1 ] || run visudo -cf "$EXTRACT_SUDOERS"
 }
 
+step_tf_user() {
+    local uid
+    # the deploy (update_steps) runs this step too and writes the sudoers line in the form of the code it installs;
+    # like step_extract_user an update creates no user (the full seal does)
+    if [ "${update:-0}" -ne 1 ]; then
+        info "the Terraform user $TF_USER of a lab run: a system user with no home and no login shell, in its own"
+        info "group alone; its table inet awb_egress_tf lets it reach the eu-de API hosts on 443 and nothing else"
+        if getent passwd "$TF_USER" >/dev/null; then
+            skip "the user exists" useradd --system --user-group --no-create-home -d /nonexistent \
+                --shell /usr/sbin/nologin "$TF_USER"
+        else
+            run useradd --system --user-group --no-create-home -d /nonexistent --shell /usr/sbin/nologin \
+                --comment "Architect Workbench Terraform of a lab run" "$TF_USER"
+        fi
+    fi
+    uid=$(id -u "$WORK_USER" 2>/dev/null || echo 0)
+    if [ "$uid" = 0 ]; then
+        info "the work user has no uid yet: no sudoers line for Terraform"
+        return 0
+    fi
+    info "the work user may start the one fixed systemd-run form of awb lab tf-exec as $TF_USER (awb/labtfexec.py)"
+    write_file "$TF_SUDOERS" 440 root:root <<EOF
+# Architect Workbench: the work user may run Terraform of a lab run in a transient unit of $TF_USER, in this form only
+#$uid ALL=(root) NOPASSWD: $(tf_prefix) -- $BIN_LINK lab tf-exec
+EOF
+    [ "$dry_run" -eq 1 ] || run visudo -cf "$TF_SUDOERS"
+}
+
+tf_prefix() {
+    # the fixed argument list of awb/labtfexec.py argv() up to the command
+    printf '/usr/bin/systemd-run --quiet --wait --pipe --collect --uid=%s --gid=%s' "$TF_USER" "$TF_USER"
+    printf ' --property=%s' ProtectSystem=strict ProtectHome=yes PrivateTmp=yes NoNewPrivileges=yes MemoryMax=2G \
+        RuntimeMaxSec=3700 PrivateIPC=yes ProtectProc=invisible PrivateDevices=yes RestrictAddressFamilies=AF_UNIX \
+        RestrictAddressFamilies=AF_INET RestrictAddressFamilies=AF_INET6 UMask=0077
+}
+
 extract_prefix() {
     # the fixed argument list of awb/extract/pdf.py (UnitRunner.argv) up to the tool
     printf '/usr/bin/systemd-run --quiet --wait --pipe --collect --uid=%s --gid=%s' "$EXTRACT_USER" "$EXTRACT_USER"
@@ -907,6 +945,7 @@ mirrors = $MIRROR_ROOT
 egress = $(kept_conf egress count)
 ask_user = $(kept_conf ask_user awb-ask)
 ask_mode = $(kept_conf ask_mode count)
+tf_user = $(kept_conf tf_user "$TF_USER")
 build_user = $BUILD_USER
 extract_user = $extract_conf
 build_root = $BUILD_ROOT
@@ -2223,6 +2262,7 @@ steps() {
     fi
     step_users
     step_extract_user
+    step_tf_user
     step_homes
     step_moves
     step_code
@@ -2279,6 +2319,7 @@ update_steps() {
     step_code
     step_conf
     step_extract_user
+    step_tf_user
     step_units
     step_work_units
     step_egress

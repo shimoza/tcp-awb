@@ -27,8 +27,11 @@ resource to the key service, which records it as a create of the run with its RE
 keeps the folder. `awb lab run end` first runs the destroy of each such folder (after the key service said the end
 is not held), then the end of the key service deletes what is left and proves every create gone with a read.
 
-The same uid runs the session and Terraform, so the session could read the environment of the running process
-from /proc; the design keeps the credential out of every file, output and log, and its life short.
+On a sealed host Terraform never runs as the session's uid (dev ask 2026-12-09-tcp-bqxi-7): the egress filter keeps
+that uid off the TCP API. With tf_user in the host file each command runs in a transient unit of that uid
+(awb/labtfexec.py), whose egress table allows only the eu-de API hosts on tcp 443; the folder goes to the unit on
+standard input and the state and the plan file come back. The session cannot read the environment of a process of
+another uid. Without the line (a host without the seal, the tests) Terraform runs as the calling uid.
 """
 from __future__ import annotations
 
@@ -417,9 +420,23 @@ def _cli_config(home: Path) -> Path:
     return cfg
 
 
-def _run(cred: _Cred | None, folder: Path, args: list[str], home: Path) -> tuple[int, str, str]:
+def tf_user() -> str:
+    """The Terraform user of the host file (tf_user, awb-tf on a sealed host), "" without the line: then Terraform
+    runs as the calling uid (a host without the seal, the tests). A host file that is there and cannot be read
+    raises OSError: Terraform never runs as the session's uid by mistake (dev ask 2026-12-09-tcp-bqxi-7)."""
+    from awb import config
+
+    return config.host_conf(strict=True).get("tf_user", "").strip()
+
+
+def _run(cred: _Cred | None, folder: Path, args: list[str], home: Path, root: Path | None = None
+         ) -> tuple[int, str, str]:
     """(exit, stdout, stderr) of one Terraform command in `folder`, both masked; the credential only in its
-    environment. Killed when the credential runs out (exit 124)."""
+    environment. Killed when the credential runs out (exit 124). With tf_user in the host file the command runs in
+    a unit of that uid (awb/labtfexec.py), never as the session's uid."""
+    user = tf_user()
+    if user:
+        return _run_unit(user, cred, folder, args, root or folder)
     env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "TF_CLI_CONFIG_FILE": str(_cli_config(home)),
            "TF_IN_AUTOMATION": "1", "TF_INPUT": "0", "CHECKPOINT_DISABLE": "1", "LANG": "C.UTF-8"}
     if cred is not None:
@@ -440,6 +457,24 @@ def _run(cred: _Cred | None, folder: Path, args: list[str], home: Path) -> tuple
     def text(raw) -> str:
         s = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw or "")
         s = s.replace("\r", "")
+        return cred.mask(s) if cred is not None else s
+    return code, text(out), text(err)
+
+
+def _run_unit(user: str, cred: _Cred | None, folder: Path, args: list[str], root: Path) -> tuple[int, str, str]:
+    from awb import labtfexec
+
+    left = (cred.until - time.monotonic()) if cred is not None else 600
+    if left <= 0:
+        return 124, "", "the credential of the run ran out: run the command again"
+    try:
+        code, out, err = labtfexec.run_unit(user, root, folder, _modules(folder, root), args,
+                                            dict(cred.env) if cred is not None else {}, left)
+    except labtfexec.ExecError as exc:
+        return 125, "", str(exc)
+
+    def text(raw: bytes) -> str:
+        s = raw.decode("utf-8", errors="replace").replace("\r", "")
         return cred.mask(s) if cred is not None else s
     return code, text(out), text(err)
 
@@ -515,12 +550,12 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
                                   "%s s from now" % (stamp(), action, rel, tenant, int(cred.until - time.monotonic()))])
         args = ["plan", "-input=false", "-no-color", "-out=%s" % plan_file] + (["-destroy"] if action == "destroy"
                                                                                 else [])
-        code, out, err = _run(cred, folder, args, home)
+        code, out, err = _run(cred, folder, args, home, root)
         labclient.log(root, run, ["terraform plan: exit %d" % code, _show(out + err)])
         say(_show(out + err).rstrip("\n"))
         if code != 0:
             raise LabClientError("terraform plan failed (exit %d): nothing was applied" % code)
-        plan = _json(*_run(cred, folder, ["show", "-json", "-no-color", plan_file], home)[:2], what="plan")
+        plan = _json(*_run(cred, folder, ["show", "-json", "-no-color", plan_file], home, root)[:2], what="plan")
         problems = plan_check(plan, project, cred.recorded, cred.types, destroy=action == "destroy")
         labclient.log(root, run, ["plan check: %s" % ("clean" if not problems else "%d findings" % len(problems))]
                       + ["- %s" % _show(p, 2000) for p in problems])
@@ -533,10 +568,11 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
             say("plan of %s is clean: awb lab run terraform apply %s applies it" % (rel, given))
             return EXIT_OK
         _remember(root, run, rel)
-        code, out, err = _run(cred, folder, ["apply", "-input=false", "-no-color", "-auto-approve", plan_file], home)
+        code, out, err = _run(cred, folder, ["apply", "-input=false", "-no-color", "-auto-approve", plan_file], home,
+                              root)
         labclient.log(root, run, ["terraform apply: exit %d" % code, _show(out + err)])
         say(_show(out + err).rstrip("\n"))
-        scode, sout, _serr = _run(cred, folder, ["show", "-json", "-no-color"], home)
+        scode, sout, _serr = _run(cred, folder, ["show", "-json", "-no-color"], home, root)
         rows = state_rows(_json(scode, sout, "state")) if scode == 0 else []
         if scode != 0:
             labclient.log(root, run, ["terraform show of the state failed (exit %d): nothing reported" % scode])
