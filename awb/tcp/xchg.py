@@ -667,17 +667,20 @@ def take(words: str | None = None, project: str | None = None, customer: str | N
         raise XchgError("the project code is invalid")
     if ids and not all(isinstance(ident, str) and _ID_RE.fullmatch(ident) for ident in ids):
         raise XchgError("use an id from awb inbox list")
+    a: dict = {}
     if ids:
         picked = []
         for ident in ids:
             a = _ok(_call({"op": "inbox_find", "id": ident, "project": code}))
             if not a.get("matches"):
-                raise XchgError("%s is in neither inbox any more, or the file changed: run awb inbox list" % ident)
+                raise XchgError(_with_skipped("%s is in neither inbox any more, or the file changed: run awb inbox "
+                                              "list" % ident, code, a))
             picked += [m for m in a["matches"] if m["id"] not in {p["id"] for p in picked}]
     elif take_all:
-        picked = _ok(_call({"op": "inbox_find", "all": True, "project": code})).get("matches", [])
+        a = _ok(_call({"op": "inbox_find", "all": True, "project": code}))
+        picked = a.get("matches", [])
         if not picked:
-            raise XchgError("both inboxes are empty: the file is in neither inbox")
+            raise XchgError(_with_skipped("both inboxes are empty: the file is in neither inbox", code, a))
     else:
         if not (words and words.strip()):
             raise XchgError("say which file: his words for it, --all, or --id from awb inbox list")
@@ -685,17 +688,19 @@ def take(words: str | None = None, project: str | None = None, customer: str | N
         picked = a.get("matches", [])
         everything = "\n".join("  " + describe(e) for e in a.get("files", [])) or "  both inboxes are empty"
         if not picked and from_in(words):
-            raise XchgError("the folder in/ of %s holds no new file" % code)
+            raise XchgError(_with_skipped("the folder in/ of %s holds no new file" % code, code, a))
         if not picked:
-            raise XchgError("the file is in neither inbox under these words. What the inboxes hold:\n%s\nPick the "
-                            "one he described and take it with --id ID, or ask him." % everything)
+            raise XchgError(_with_skipped("the file is in neither inbox under these words. What the inboxes hold:\n"
+                                          "%s\nPick the one he described and take it with --id ID, or ask him."
+                                          % everything, code, a))
         if len(picked) > 1:
             head = ("the file is in both inboxes" if {e["bucket"] for e in picked} == {"lab", "owner"}
                     else "%d files match" % len(picked))
             raise XchgError("%s: ask him which one he means, then take it with --id ID:\n%s" % (
                 head, "\n".join("  " + describe(e) for e in picked)))
+    skipped = skipped_line(code, a)
     if len(picked) == 1:
-        return _take_one(root, code, picked[0], customer), True
+        return _with_skipped(_take_one(root, code, picked[0], customer), code, a), True
     lines, ok = [], True
     for e in picked:
         try:
@@ -703,7 +708,15 @@ def take(words: str | None = None, project: str | None = None, customer: str | N
         except XchgError as err:
             lines.append("%s not taken: %s" % (e["id"], err))
             ok = False
+    if skipped:
+        lines.append(skipped)
     return "\n".join(lines), ok
+
+
+def _with_skipped(text: str, code: str, a: dict) -> str:
+    """`text` and, when the find left keys of in/ out, the line that counts them (skipped_line)."""
+    skipped = skipped_line(code, a)
+    return text + "\n" + skipped if skipped else text
 
 
 OUTBOX_NONE = "the outbox holds no copy of %s that is not in input/ already"
@@ -855,11 +868,35 @@ def _take_copy(root: Path, code: str, box: Path, name: str, replaced: bool) -> s
         return line
 
 
+_SKIP_WORDS = (("taken", "taken before"), ("name", "name refused"), ("mark", "folder mark"),
+               ("unreadable", "unreadable key"))
+TAKEN_HINT = ("a file taken before came in through the intake already (a take, awb import or the owner's import "
+              "timer): its copies are in input/ or for awb inbox take --outbox")
+
+
+def skipped_line(code: str, a: dict) -> str | None:
+    """One line on the keys of in/ the find left out, by reason and count, never a name (ask 2026-12-09-tcp-bqxi-1:
+    a skip is never silent): "in/ of tcp-xxxx: 0 new, 7 taken before, 1 name refused". None when nothing was left
+    out or the key service sent no counts."""
+    counts = a.get("in_skipped")
+    if not isinstance(counts, dict):
+        return None
+    parts = ["%d %s" % (int(counts.get(k) or 0), w) for k, w in _SKIP_WORDS if int(counts.get(k) or 0) > 0]
+    if not parts:
+        return None
+    new = sum(1 for e in a.get("files", []) if isinstance(e, dict) and e.get("bucket") == "project")
+    line = "in/ of %s: %d new, %s" % (code, new, ", ".join(parts))
+    return line + ("; " + TAKEN_HINT if counts.get("taken") else "")
+
+
 def inbox_list() -> list[str]:
     _, code, _ = _project()
     a = _ok(_call({"op": "inbox_find", "project": code}))
     files = a.get("files", [])
     lines = [describe(e) for e in files]
+    skipped = skipped_line(code, a)
+    if skipped:
+        lines.append(skipped)
     withheld = sum(1 for e in files if e["bucket"] == "lab" and not e.get("name"))
     if withheld:
         lines.append("%d file(s) withheld: their names hold a hit of the name check" % withheld)
