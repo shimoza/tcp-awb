@@ -189,6 +189,8 @@ DYNAMIC: dict[tuple[str, str], object] = {
     ("awb/filesplan.py", "_platform"): ("awb.tcp.keys", "awb.tcp.keys_exchange", "awb.tcp.xchg"),
     # tools/bucket_src_archive.py reads the put rules of the lab bucket through the platform package, loaded by name
     ("awb/srcmove.py", "_kx"): ("awb.tcp.keys_exchange",),
+    # tools/bucket_input_backfill.py puts the input copies through the key service's code, loaded by name
+    ("awb/inputfill.py", "_kx"): ("awb.tcp.keys_exchange",),
     # awb price pool loads the pooled Reserved arithmetic by name: the units that import awb/tcp/price.py never reach
     # it (B-044)
     ("awb/tcp/price.py", "_pool_module"): (),

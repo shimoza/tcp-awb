@@ -38,15 +38,9 @@ def own():
 
 
 @pytest.fixture
-def lab():
-    """The lab bucket: every intake puts its sanitised copies into input/ there (2026-12-09)."""
-    with FakeOBS("awb-lab", AK, SK) as o:
-        yield o
-
-
-@pytest.fixture
-def svc(home, own, lab, tmp_path, monkeypatch):
-    with short_dir() as d:
+def svc(home, own, tmp_path, monkeypatch):
+    # the lab bucket: every intake puts its sanitised copies into input/ there (2026-12-09)
+    with short_dir() as d, FakeOBS("awb-lab", AK, SK) as lab:
         s = keys.Service(d / "admin.sock", d / "call.sock", log_dir=tmp_path / "log",
                          obs_endpoints={own.bucket: own.endpoint, lab.bucket: lab.endpoint})
         s.start()

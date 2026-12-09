@@ -30,6 +30,14 @@ from awb.intake.engine import FILE_ID_RE
 LAB_BUCKET = relayout.LAB_BUCKET
 
 
+def _kx():
+    """The key service's rules of the lab bucket (awb/tcp/keys_exchange.py), loaded by name: the core imports none of
+    the platform package (deploy.DYNAMIC), as awb/srcmove.py does."""
+    import importlib
+
+    return importlib.import_module("awb.tcp.keys_exchange")
+
+
 @dataclass
 class Copy:
     project: str
@@ -77,7 +85,7 @@ def source_of(p: config.Paths, pr: projects.Project, fid: str) -> Path | None:
 
 def plan(p: config.Paths, c, ctx, only: str | None = None) -> tuple[list[Copy], dict[str, int]]:
     """The copies to put and the counts (projects, listed, done before, no copy). Reads the bucket, writes nothing."""
-    from awb.tcp import keys_exchange as kx
+    kx = _kx()
 
     out: list[Copy] = []
     n = {"projects": 0, "listed": 0, "done": 0, "missing": 0}
@@ -115,7 +123,7 @@ class _Projects:
 
 def context(p: config.Paths, c):
     """A Context of the key service around the one lab client `c`."""
-    from awb.tcp import keys_exchange as kx
+    kx = _kx()
 
     return kx.Context({"bucket_tenant": "lab", "lab_bucket": LAB_BUCKET, "owner_bucket": relayout.OWNER_BUCKET},
                       lambda alias: object(), lambda bucket, keys: c, lambda: p, _Projects(p),
@@ -124,7 +132,7 @@ def context(p: config.Paths, c):
 
 def run(ctx, copies: list[Copy], say=print) -> dict[str, int]:
     """Put each copy (`keys_exchange.put_input_copy`); one that fails is counted and never stops the others."""
-    from awb.tcp import keys_exchange as kx
+    kx = _kx()
 
     r = {"put": 0, "failed": 0}
     for cp in copies:
@@ -165,7 +173,7 @@ def main(argv: list[str] | None = None, client: obs.Client | None = None, paths:
         print("the bucket %s refuses the lab key pair (%s %s): stopped, no other key is used"
               % (LAB_BUCKET, err.status, err.code), file=sys.stderr)
         return 2
-    from awb.tcp import keys_exchange as kx
+    kx = _kx()
 
     lines = ["input %s %s -> %s%s" % (cp.project, cp.fid, kx.lab_folder(ctx, cp.project) + bucket_layout.INPUT,
                                        cp.name) for cp in copies]
