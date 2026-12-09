@@ -1018,13 +1018,23 @@ def _grant_of(ctx: Context, code: str) -> dict | None:
         return None
 
 
-def _project_files(ctx: Context, code: str) -> list[dict]:
+SKIP_REASONS = ("taken", "name", "mark", "unreadable")
+"""Why a key of in/ is no new file (ask 2026-12-09-tcp-bqxi-1: a skip is never silent): taken before (its key and
+etag are in the pull record: a take, `awb import` or the owner's import timer fetched it), a name the exchange
+refuses, a folder mark, a key with a tab or a line break. Counts only, never a name."""
+
+
+def _project_files(ctx: Context, code: str, skipped: dict | None = None) -> list[dict]:
     """The new files of the project's own folder in/ of the owner bucket (not yet taken by a take, an import or a
-    pull). A project whose folder is missing gets it here: the first take makes it when spawn could not."""
+    pull). A project whose folder is missing gets it here: the first take makes it when spawn could not. `skipped`,
+    when given, gets the count of every key left out per reason of SKIP_REASONS (the .keep file is not counted)."""
     from awb import bucket
 
     c = ctx.client("owner")
-    folder = bucket.find_folder(c, code)
+    try:
+        folder = bucket.find_folder(c, code)
+    except bucket.BucketError as err:
+        raise XchgError(str(err)) from None      # two months hold the folder: the code and the months, no file name
     if folder is None:
         project = ctx.active_project(code)
         if project is None:
@@ -1034,12 +1044,23 @@ def _project_files(ctx: Context, code: str) -> list[dict]:
     done = bucket.pulled(ctx.paths_fn())
     out = []
     listing = c.list(base)
+    counts = dict.fromkeys(SKIP_REASONS, 0)
     for key, size, etag in listing.objects:
         rel = key[len(base):]
-        if (key.endswith("/") or bucket_layout.is_keep(key) or not rel or (key, etag) in done or "\t" in key or "\n" in key
-                or not all(valid_name(part) for part in rel.split("/"))):
+        if not rel or bucket_layout.is_keep(key):
             continue
-        out.append({"key": key, "rel": rel, "size": size, "etag": etag, "modified": listing.modified.get(key, "")})
+        if key.endswith("/"):
+            counts["mark"] += 1
+        elif "\t" in key or "\n" in key or "\r" in key:
+            counts["unreadable"] += 1
+        elif not all(valid_name(part) for part in rel.split("/")):
+            counts["name"] += 1
+        elif (key, etag) in done:
+            counts["taken"] += 1
+        else:
+            out.append({"key": key, "rel": rel, "size": size, "etag": etag, "modified": listing.modified.get(key, "")})
+    if skipped is not None:
+        skipped.update(counts)
     return out
 
 
@@ -1058,8 +1079,9 @@ def serve_inbox_find(ctx: Context, req: dict, caller: str | None = None) -> dict
     if words is not None and not (isinstance(words, str) and words.strip() and len(words) <= 500):
         raise XchgError("say which file: what it is, a part of its name or a few words")
     files, entries = [], []
+    skipped: dict = {}
     for which in ("lab", "owner") + (("project",) if project is not None else ()):
-        found = _inbox_files(ctx, which) if which != "project" else _project_files(ctx, project)
+        found = _inbox_files(ctx, which) if which != "project" else _project_files(ctx, project, skipped)
         hidden = _name_hits([f["rel"] for f in found], ctx.paths_fn()) if which == "lab" else set(range(len(found)))
         for i, f in enumerate(found):
             files.append(f)
@@ -1079,7 +1101,10 @@ def serve_inbox_find(ctx: Context, req: dict, caller: str | None = None) -> dict
         picked = match(words, [f["rel"] for f in files], [f["modified"] for f in files], visible)
     else:
         picked = []
-    return {"ok": True, "files": entries, "matches": [entries[i] for i in picked]}
+    answer = {"ok": True, "files": entries, "matches": [entries[i] for i in picked]}
+    if project is not None:
+        answer["in_skipped"] = {r: int(skipped.get(r, 0)) for r in SKIP_REASONS}
+    return answer
 
 
 _IN_WORDS = {"in", "in/", "from", "take", "the", "all", "files", "file", "folder", "every", "of", "my", "please"}
