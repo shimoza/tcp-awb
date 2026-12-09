@@ -48,7 +48,8 @@ of the password store. The work user never gets a key: it reads what the snapsho
 (`awb/admin/ALIAS/domain`, `user`, `password`): a domain-scoped password token, the group awb-read with Tenant Guest
 on all projects, the user awb-read-<number of the alias> with programmatic access in it, its key written to
 `awb/tenant/ALIAS/ak|sk` through `pass insert -m` (standard input), with --lab-key a key of the admin user to
-`awb/tenant/ALIAS/lab/ak|sk`, with --alerts the CTS alert awb_new_access_key to the SMN topic of keys.conf, then
+`awb/tenant/ALIAS/lab/ak|sk` (with --lab-user a user awb-lab-<number> instead, whose group awb-lab also holds the
+custom policy awb-lab-notify: publish to the owner's mail topic and read the CTS alert, nothing else), with --alerts the CTS alert awb_new_access_key to the SMN topic of keys.conf, then
 `add`, `awb keys unlock` and the first snapshot. Only what is missing is made; a second run says nothing to do.
 It prints names and counts, never a value. Without --domain-id the domain is the one of the admin token, named with
 the first 6 characters of its id (B-050). When the store holds a read key already that awb-read-<number> does not
@@ -497,6 +498,13 @@ LAB_POLICIES = (("ecs", "ECS FullAccess"), ("evs", "EVS Admin"), ("vpc", "VPC Fu
                 ("nat", "NAT FullAccess"), ("dns", "DNS FullAccess"), ("ims", "IMS FullAccess"),
                 ("obs", "OBS OperateAccess"))
 GLOBAL_SERVICES = ("obs",)
+# The custom policy of the owner's mail (2026-12-09): the key service publishes to notify_topic and reads its
+# subscriptions and the CTS alert with the lab key of bucket_tenant (keys.py _notify, _notify_check). The SMN
+# permissions page of the docs mirror (simple-message-notification/umn/source/overview/permissions.rst) puts
+# publishing under smn:topic:publish and querying topics and subscriptions under smn:topic:list; the CTS page names
+# no action, cts:notification:list was proven live on test-10503. A lab key without it answers SMN.00308.
+NOTIFY_POLICY = "awb-lab-notify"
+NOTIFY_ACTIONS = ("smn:topic:publish", "smn:topic:list", "cts:notification:list")
 """The system role shown as Tenant Guest: list and read rights on every service, nothing else."""
 ALERT_NAME = "awb_new_access_key"
 ALERT_OPERATIONS = [{"service_type": "IAM", "resource_type": "credential", "trace_names": ["createCredential"]}]
@@ -660,6 +668,7 @@ def _lab_user(iam: "Iam", store: "Store", domain_id: str, region: str, alias: st
             iam.call("PUT", "iam", path)
             changed = True
             done.append("%s on %s: granted" % (name, "the account" if service in GLOBAL_SERVICES else region))
+    changed |= _notify_policy(iam, project["id"], group["id"], region, done)
     name = lab_user_name(alias)
     _, data = iam.call("GET", "iam", "/v3/users", query={"name": name, "domain_id": domain_id})
     user = _one(data.get("users") or [], name)
@@ -695,6 +704,46 @@ def _lab_user(iam: "Iam", store: "Store", domain_id: str, region: str, alias: st
                     "you delete it in the console" % (name, prefix))
         return True
     return _key(iam, store, user["id"], prefix, "lab key", done) or changed
+
+
+def notify_policy_body() -> dict:
+    """The custom policy NOTIFY_POLICY: project level, one Allow of NOTIFY_ACTIONS and nothing else."""
+    return {"display_name": NOTIFY_POLICY, "type": "XA",
+            "description": "Workbench lab key: publish to the owner's mail topic and read the CTS alert",
+            "policy": {"Version": "1.1", "Statement": [{"Effect": "Allow", "Action": list(NOTIFY_ACTIONS)}]}}
+
+
+def _notify_policy(iam: "Iam", project_id: str, group_id: str, region: str, done: list[str]) -> bool:
+    """The custom policy NOTIFY_POLICY made or brought back to NOTIFY_ACTIONS and granted to the lab group on the
+    region's project. True when anything changed."""
+    changed, found, page = False, None, 1
+    while found is None:
+        _, data = iam.call("GET", "iam", "/v3.0/OS-ROLE/roles", query={"page": page, "per_page": 300})
+        roles = [r for r in data.get("roles") or [] if isinstance(r, dict)]
+        found = next((r for r in roles if r.get("display_name") == NOTIFY_POLICY), None)
+        if len(roles) < 300:
+            break
+        page += 1
+    body = notify_policy_body()
+    if found is None:
+        _, data = iam.call("POST", "iam", "/v3.0/OS-ROLE/roles", {"role": body})
+        found, changed = data.get("role") or {}, True
+        if not found.get("id"):
+            raise TenantError("IAM gave no id for the policy %s" % NOTIFY_POLICY)
+        done.append("policy %s: created" % NOTIFY_POLICY)
+    elif (found.get("policy") or {}).get("Statement") != body["policy"]["Statement"] or found.get("type") != "XA":
+        iam.call("PATCH", "iam", "/v3.0/OS-ROLE/roles/%s" % found["id"], {"role": body})
+        changed = True
+        done.append("policy %s: set back to %s" % (NOTIFY_POLICY, ", ".join(NOTIFY_ACTIONS)))
+    else:
+        done.append("policy %s: present" % NOTIFY_POLICY)
+    path = "/v3/projects/%s/groups/%s/roles/%s" % (project_id, group_id, found["id"])
+    status, _ = iam.call("HEAD", "iam", path, ok=(204, 404))
+    if status == 404:
+        iam.call("PUT", "iam", path)
+        changed = True
+        done.append("%s on %s: granted" % (NOTIFY_POLICY, region))
+    return changed
 
 
 def _one(items: list, name: str) -> dict | None:
@@ -1119,7 +1168,7 @@ def main(argv: list[str] | None = None) -> int:
     su.add_argument("--lab-key", action="store_true", help="also a key of the admin user, the lab role")
     su.add_argument("--lab-user", action="store_true",
                     help="the lab role as its own user awb-lab-N: the Terraform services in the region's project, no "
-                         "IAM; replaces a lab key of the admin")
+                         "IAM but the custom policy awb-lab-notify of the owner's mail; replaces a lab key of the admin")
     su.add_argument("--alerts", action="store_true", help="the CTS alert of a new access key")
     su.add_argument("--topic", help="the SMN topic urn of the alert (default: notify_topic of keys.conf)")
     ro = sub.add_parser("add-readonly", help="a read-only tenant of a customer or partner: GET and HEAD only, with a "
