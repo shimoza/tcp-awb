@@ -45,16 +45,28 @@ def _line(row: dict) -> str:
 
 
 def _spawn(kind: str, goal: str, tags: list[str]) -> str:
-    """The new project's code: awb spawn as the work user, the way awb start spawns."""
-    from awb import config, projects, start
+    """The new project's code: awb spawn as the work user through sudo -n, the way awb start spawns (its
+    spawn_step, not imported here: awb.start would pull the import chain into the units that import this file)."""
+    import shlex
+    import subprocess
+
+    from awb import config, projects
 
     argv = ["spawn", kind, "--goal", goal]
     for tag in tags:
         argv += ["--tag", tag]
+    p = config.paths()
     try:
-        return start.spawn_step(config.paths(), argv)
-    except (start.StartError, projects.ProjectError) as err:
+        before = {r.code for r in projects.load(p)}
+        done = subprocess.run(projects.work_shell(subprocess.run) + ["awb " + shlex.join(argv)])
+        if done.returncode != 0:
+            raise Refused("awb spawn refused (exit %s): nothing was spawned" % done.returncode)
+        new = [r.code for r in projects.load(p) if r.code not in before]
+    except projects.ProjectError as err:
         raise Refused(str(err)) from None
+    if len(new) != 1:
+        raise Refused("the spawn ran but no one new project is in the register")
+    return new[0]
 
 
 def _check(texts: list[str]) -> str | None:
