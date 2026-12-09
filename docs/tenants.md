@@ -834,6 +834,15 @@ Administrators and SYSTEM may read). The CLIXML progress records of powershell.e
 by the rules of `awb paste --own` and the command, its output, every job and every transfer go into
 `notes/winlab/` of the project. A job is a scheduled task of the laptop's account with its log on the laptop, so it
 goes on while the tunnel is down: status then says machine offline and running again once the tunnel is back.
+
+When a machine is offline (every command answers "the connection to the lab machine dropped", the broker log says
+"does not answer on its port PORT: its tunnel is down"), look on the host in this order: a listener on
+127.0.0.1:PORT (`sudo ss -tlnp`), a login of the tunnel user in the journal (`journalctl | grep 'sshd.*awb-winlab'`),
+then fail2ban and nftables for the laptop's public address. No login at all means the laptop never reaches the host:
+its `tunnel.log` and its `ssh.exe` state (SynSent) show where it dials. After a move of the host (2026-12-09) the
+laptop's `%ProgramData%\awb-winlab\tunnel.ps1` still named the old address and its `known_hosts` the old host:
+rewrite both for the new host address and its ed25519 host key and start the task awb-winlab-tunnel again, or run
+setup.ps1 of `awb winlab bootstrap` again with the new `--tunnel`.
 status, log, wait and stop keep working for a job that started inside a window after the window ended; a new
 command, put and get do not. A command with no Format or Out command gets `| Out-String -Width 200` after it
 (several statements go in a script block first), so a bare `Get-VM` prints its table. Output over 2000 lines is
