@@ -17,7 +17,7 @@ from awb.intake.wipe.basic import (_ABBREVIATIONS, _ADJECTIVE_ENDINGS, _COMPANY_
                                    _SPACED_RE, _STOP_SINGLES, _TOKEN_RE, _WORD_RE, _company_candidates,
                                    _initial_candidates, _inverted_candidates, _label_candidates, _particle_candidates,
                                    _run_candidates, _spaced_candidates, _title_candidates)
-from awb.intake.wipe.lexicon import _GERMAN_ADJ, _GERMAN_KNOWN, _ORG_WORDS, _VENDOR_WORDS
+from awb.intake.wipe.lexicon import _GERMAN_ADJ, _GERMAN_KNOWN, _NAME_WORDS, _ORG_WORDS, _VENDOR_WORDS
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_FUNCTION,
                                      _LEGAL_WORDS, _MONTHS_DAYS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _ROLE_WORDS,
                                      _SECTION_WORDS, _SOURCE_PLATFORM_WORDS, _STANDARD_WORDS, _TITLE_WORDS, _UNIT_WORDS,
@@ -1556,8 +1556,57 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
             lows = set(x.casefold() for x in re.findall(r"(?<![\w.@/-])[a-zäöüß]{3,}(?![\w.@/-])", text))
         if w.casefold() in lows:
             continue
+        if _product_list_item(text, m.start("v"), m.end("v")):
+            continue   # Kafka, ClickHouse, NAME, Impala: a product that shares a first name (ask 2026-12-08-tcp-7zmx-1)
         out.append((m.start("v"), m.end("v"), "person"))
     return out
+
+
+_LIST_ITEM_MIN = 4
+"""The other items a comma list needs, all of them products or terms, before a first name in it reads as a product."""
+_LIST_BOUNDS = "\n:;()[]"
+_LIST_AND_RE = re.compile(r"[ \t]+(?:and|or|und|oder|with|mit)[ \t]+")
+
+
+def _product_word(word: str) -> bool:
+    """A capitalised word of a product list: a technical word, a product, vendor or platform name of the lists or a
+    known word, and never a first name (Spark, HBase, ClickHouse, ZooKeeper, HDFS)."""
+    word = word.strip(".,;:!?()[]\"'")
+    if not word[:1].isupper() or word.casefold() in _FIRST_NAMES:
+        return False
+    return _technical_word(word) or _known_word(word) or _dictionary_word(word)
+
+
+def _product_list_item(text: str, a: int, b: int) -> bool:
+    """A first name that is a whole item of a comma list of products on its line (Hive, Presto, ClickHouse, NAME,
+    Impala, Kudu and more): both neighbours and at least `_LIST_ITEM_MIN` other items are product words, every other
+    item opens with one and no other item opens with a first name. A first name with a surname is no item of its own
+    and a list of persons has first names in it: both stay candidates."""
+    start = max(text.rfind(c, 0, a) for c in _LIST_BOUNDS) + 1
+    ends = [i for i in (text.find(c, b) for c in _LIST_BOUNDS) if i >= 0]
+    end = min(ends) if ends else len(text)
+    items: list[tuple[int, int]] = []
+    pos = start
+    for piece in re.split(r"(,)", text[start:end]):
+        if piece != ",":
+            items.append((pos, pos + len(piece)))
+        pos += len(piece)
+    index = next((i for i, (x, y) in enumerate(items) if x <= a and b <= y), None)
+    if index is None or text[a:b] != text[items[index][0]:items[index][1]].strip().rstrip("."):
+        return False   # the first name is not the whole item: "NAME Vrelkam", "with NAME"
+    others = []
+    for i, (x, y) in enumerate(items):
+        if i == index:
+            continue
+        piece = _LIST_AND_RE.split(text[x:y].strip())
+        piece = piece[-1] if i == 0 else piece[0]   # "Managed: Kafka" opens late, "ZooKeeper and more" ends early
+        words = piece.split()
+        if not words or words[0].strip(".").casefold() in _FIRST_NAMES:
+            return False
+        others.append(_product_word(words[0]))
+    if len(others) < _LIST_ITEM_MIN or not all(others):
+        return False
+    return index > 0 and index < len(items) - 1
 
 
 # --------------------------------------------------------------------------- names in lower case (ask 2026-12-04-tcp-qg4v-1)
@@ -1615,6 +1664,8 @@ def _lower_word(word: str) -> bool:
         return True
     if low in _FIRST_NAMES:
         return False
+    if low in _NAME_WORDS:
+        return True   # amend, born, care: a plain word that is also a surname or a place (ask 2026-12-08-tcp-7zmx-1)
     return _known_word(low) or _dictionary_word(low) or low in _PRONOUNS or low in _GENERIC_COMPANY_WORDS
 
 

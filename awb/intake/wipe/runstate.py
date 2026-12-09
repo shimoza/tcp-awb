@@ -19,10 +19,10 @@ from awb.intake.wipe.lexicon import (_CODE_KIND_WORDS, _EXTRA_KNOWN, _FIRST_NAME
                                      _ORG_OPENERS)
 from awb.intake.wipe.lexicon import _dictionary_word, _known_word
 from awb.intake.wipe.lexicon import _TECH_FORMS, _TECH_MULTI, _code_spans, _plain_value, _tech_spans, _technical_value
-from awb.intake.wipe.lexicon import _noun_value
+from awb.intake.wipe.lexicon import _NAME_WORDS, _noun_value
 from awb.intake.wipe.proposed import (PROPOSED_RULES, numbered_label_spans, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
                                       _token_spans, _trim_run, _value_words)
-from awb.intake.wipe.learned import _Learned, _TITLES_EXTRA, _domain_label, _host_labels
+from awb.intake.wipe.learned import _Learned, _TITLES_EXTRA, _domain_label, _host_labels, _opening_position
 from awb.matcher import Span
 
 
@@ -321,6 +321,10 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
         if cls == "unknown" and _plain_value(value) and not (learned and value.casefold() in learned):
             _spare(state, value, rule_name, SPARED_PLAIN)
             continue   # Outcome, Worked, SCORECARD: a plain English word on its own is no name
+        if (cls == "unknown" and value.isalpha() and value.casefold() in _NAME_WORDS and value[:1].isupper()
+                and value.casefold() not in learned and _opening_position(text, a, b)):
+            _spare(state, value, rule_name, SPARED_PLAIN)
+            continue   # "Born on" as a table header: a plain word that is also a name, capitalised by its place
         if rule_name in _NOUN_RULES and _noun_value(value) and not (
                 learned and any(w.casefold() in learned for w in re.findall(r"[^\W\d_]+", value))):
             _spare(state, value, rule_name, SPARED_NOUN)

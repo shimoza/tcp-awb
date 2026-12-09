@@ -291,6 +291,11 @@ _EXTRA_KNOWN = _list("allowed-terms.txt", section="intake-seed", single=True)
 _COMMON_WORDS = frozenset(_word_lists.load_plain(_word_lists.COMMON_FILE)) - _FIRST_NAMES
 """Plain English words, lowercase (rules/common-words.txt, the Moby lists): a capitalised word on it is no candidate
 on its own. A first name is never on it for the purpose (Rose, Mark, Bill)."""
+_NAME_WORDS = _list("name-words.txt") - _FIRST_NAMES
+"""Plain English words the Moby lists also hold as a name or a place, so rules/common-words.txt leaves them out (amend,
+born, care, dare; rules/name-words.txt, ask 2026-12-08-tcp-7zmx-1): in lower case a word, never a name alone; a
+learned form of one matches only capitalised where it stands as a name; capitalised alone at the start of a line, a
+cell or a sentence no candidate of the run rule. A first name is never on it for the purpose."""
 _TECH_CANON = frozenset(t for t in _word_lists.load_plain(_word_lists.TECH_FILE, fold=False)
                         if t.casefold() not in _FIRST_NAMES)
 _TECH_TERMS = frozenset(t.casefold() for t in _TECH_CANON)
@@ -379,7 +384,27 @@ def _technical_word(word: str) -> bool:
         return False
     if _TECH_PLURAL_RE.fullmatch(word) or _TECH_ACRONYM_RE.fullmatch(word) or word.casefold() in _EXTRA_KNOWN:
         return True
+    if _abbreviation_plural(word):
+        return True
     return bool(_TECH_COMPOUND_RE.fullmatch(word)) and not any(p in _FIRST_NAMES for p in word.casefold().split("-"))
+
+
+_ABBREV_SHAPE_RE = re.compile(r"[A-Z][A-Za-z0-9]{1,8}")
+
+
+def _abbreviation_plural(word: str) -> bool:
+    """The plural of an abbreviation or product the lists know (GaussDBs, TaurusDBs): s or es after a word of two to
+    nine letters with a capital after its first letter that rules/stop-words.txt, rules/tech-terms.txt or the section
+    intake-seed of rules/allowed-terms.txt holds (ask 2026-12-08-tcp-7zmx-1). A name in the plural (Annas, Müllers)
+    has no second capital and stays a candidate."""
+    for ending in ("es", "s"):
+        stem = word[:-len(ending)]
+        if not word.endswith(ending) or not _ABBREV_SHAPE_RE.fullmatch(stem) or not any(c.isupper() for c in stem[1:]):
+            continue
+        low = stem.casefold()
+        if low not in _FIRST_NAMES and (low in _STOP_SINGLES or low in _TECH_FORMS or low in _EXTRA_KNOWN):
+            return True
+    return False
 
 
 def _technical_value(value: str) -> bool:

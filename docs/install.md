@@ -130,7 +130,7 @@ install. `awb clean register CUST-XXXX` asks the written forms of the customer o
   originals) go into `<YYYY-MM>/tcp-xxxx/in/` of the bucket `awb` (eu-de) with your own key from `AWB_OBS_AK` and
   `AWB_OBS_SK` (`AWB_OBS_BUCKET` and `AWB_OBS_REGION` name another bucket or region). The folder is looked for
   under every month and created under this month when missing.
-- `awb clean update` fetches the newest lists of public words (rules/common-words.txt, tech-terms.txt,
+- `awb clean update` fetches the newest lists of public words (rules/common-words.txt, name-words.txt, tech-terms.txt,
   allowed-terms.txt, allow-domains.txt and the other allow lists) from github.com/shimoza/tcp-awb: a
   `git pull --ff-only` of the clone, or for an install without git a download checked against the blob ids of the
   repository tree. It sends nothing of your files and prints what changed in counts and the version before and
