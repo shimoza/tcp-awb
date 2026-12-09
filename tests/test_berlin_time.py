@@ -62,11 +62,12 @@ def test_a_put_name_carries_the_german_minute_and_date(monkeypatch):
     monkeypatch.setattr(keys_exchange, "_now", lambda: dt.datetime(2026, 12, 2, 23, 19, tzinfo=UTC))
     req = {"project": "tcp-q7m4", "kind": "offer", "lang": "en", "name": "x.md"}
     base, ext, kind, lang, notes = keys_exchange.put_key_parts(None, req, Body())
-    # the layout of 2026-12-05: the month folder and, for a second issue, the stamp are German time
-    assert base == "2026-12/tcp-q7m4/offer" and ext == ".md"
+    # the layout of 2026-12-05: the month folder and, for a second issue, the stamp are German time; a Markdown
+    # lies in src/ of the folder (2026-12-09)
+    assert base == "2026-12/tcp-q7m4/src/offer" and ext == ".md"
     assert bucket_layout.stamp(keys_exchange._now()) == "2026-12-03-0019"
     monkeypatch.setattr(keys_exchange, "_now", lambda: dt.datetime(2026, 7, 2, 14, 19, tzinfo=UTC))
-    assert keys_exchange.put_key_parts(None, req, Body())[0] == "2026-07/tcp-q7m4/offer"
+    assert keys_exchange.put_key_parts(None, req, Body())[0] == "2026-07/tcp-q7m4/src/offer"
     assert bucket_layout.stamp(keys_exchange._now()) == "2026-07-02-1619"
 
 
