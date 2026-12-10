@@ -83,7 +83,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from awb import codes, labruns, labsecrets, tenantname
-from awb.tcp import projecttags
+from awb.tcp import labdomain, projecttags
 from awb import jsonlimit
 
 SETTING = "lab_admin"
@@ -161,8 +161,8 @@ X-Domain-Id (a project token or a call without it answers 401 TMS.0003, tcp-ui5o
 DOMAIN_READ_SERVICES = ("eps",)
 """Global services a GET may read with a domain scoped token (scope "domain"): EPS answers 401 EPS.0003 to a project
 token (tcp-bj3o 2026-11-25). The token is made for the call and never kept."""
-DOMAIN_SCOPE_LINE = ("refused: scope domain takes a GET to %s only; the domain token is made for that call and "
-                     "never kept")
+DOMAIN_SCOPE_LINE = ("refused: scope domain takes a GET to %s and the enterprise project writes of a lab run "
+                     "(docs/lab-creates.md) only; the domain token is made for that call and never kept")
 REGION_CLOSED_LINE = "refused: eu-nl is closed on the test tenants by the owner's rule"
 _ERROR_CODE_RE = re.compile(r"^[A-Z][A-Za-z]{1,11}\.[0-9]{1,8}$")
 
@@ -586,6 +586,9 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     recorded; a create whose id is not found is recorded as "unrecorded" and the end names it, never silent."""
     if not 200 <= status < 300:
         return []
+    domain_write = labdomain.kind(method, service, path) if not customer else None
+    if domain_write is not None:
+        return labdomain.entries(domain_write, path, data, body, region)
     segs = [s for s in path.strip("/").split("/") if s]
     if method == "PUT" and service == "vpc" and not customer and len(segs) == 4 and segs[0] == "v1" \
             and segs[2] == "routetables" and _route_adds(body):
@@ -909,6 +912,9 @@ def matches_delete(entry: dict, method: str, service: str, path: str, query: dic
             return False
         got = {s.get("id") for s in body.get("servers") or [] if isinstance(s, dict)}
         return bool(want) and want <= got
+    taken = labdomain.revokes(d, method, service, path, body)
+    if taken is not None:
+        return taken
     if method == "DELETE" and service != "obs" and (same_resource(d.get("path"), path) or under(d.get("path"), path)):
         return True
     if d.get("method") != method:
@@ -1265,9 +1271,11 @@ def _send(svc, auth: _Auth, run: str, method: str, service: str, path: str, quer
         else:
             pid = auth.token(project or auth.region)[1].get("project_id")
         expanded = expanded.replace("{project_id}", pid or "")
-    if "{domain_id}" in expanded:
+    if "{domain_id}" in expanded or "{domain_id}" in (query or {}).values():
         _, info = auth.token("domain")
         expanded = expanded.replace("{domain_id}", info.get("domain_id") or "")
+        # the proof read of an enterprise project grant names the account in its query (labdomain)
+        query = {k: (info.get("domain_id") or "") if v == "{domain_id}" else v for k, v in (query or {}).items()}
     hdrs = dict(headers)
     if service == "obs" and body is not None:
         # as cloud.Client.request: an OBS configuration object as XML with its Content-MD5
@@ -2038,6 +2046,9 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     tenant, login = _tenant(svc, alias, project)
     customer = _is_customer(svc, alias)
     method, service, path, query, body, headers = _check_call(req)
+    domain_write = labdomain.kind(method, service, path)
+    if domain_write is not None and customer:
+        raise _refused(labdomain.CUSTOMER_LINE)
     if public_acl(method, service, query, body, headers):
         raise _refused(PUBLIC_ACL_LINE)
     p = svc.paths_fn()
@@ -2055,7 +2066,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         _obs_fence(svc, p, alias, project, run, customer, region, method, path, query, headers)
     scope = req.get("scope")
     if scope == "domain":
-        if customer or method != "GET" or service not in DOMAIN_READ_SERVICES:
+        if customer or not (method == "GET" and service in DOMAIN_READ_SERVICES or domain_write is not None):
             raise _refused(DOMAIN_SCOPE_LINE % " and ".join(DOMAIN_READ_SERVICES))
     elif scope is not None and (not isinstance(scope, str) or not _SCOPE_RE.match(scope)):
         raise _refused("a scope is a project name (eu-de, eu-de_<suffix>) or its id")
@@ -2154,6 +2165,23 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         # a secret of a customer tenant fills only the user_data_text of its keyed helper (above), no other field
         body = keys.fill(body, {} if customer else tenant.get("secrets", {}), drawn=drawn)
     signer = auth(svc, alias, login, region)
+    if domain_write is not None:
+        # dev ask 2026-12-10-tcp-bqxi-12: the enterprise project and its grants, each with its end action
+        def role_names(role_id):
+            try:
+                st, _h, raw, _e = _send(svc, signer, run["id"], "GET", "iam", "/v3/roles/%s" % role_id, {}, None, {},
+                                        None, None, None)
+            except LabAdminError:
+                return None
+            role = (_parse("iam", st, raw)[0] or {}).get("role") if st == 200 else None
+            return [str(role.get("name") or ""), str(role.get("display_name") or "")] if isinstance(role, dict) \
+                else None
+
+        with svc.lab.lock:
+            now = open_run(p, project, alias) or run
+        why = labdomain.refusal(domain_write, now, project, path, body, role_names)
+        if why:
+            raise _refused(why)
 
     def read(where, rpath, rquery):
         st, _h, raw, _e = _send(svc, auth(svc, alias, login, where), run["id"], "GET", "ecs", rpath, rquery or {},
@@ -2216,7 +2244,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         if method in ("PUT", "PATCH") and service != "obs":
             # a PUT below a resource the run made fills it and makes nothing of its own (tcp-bytg ask 5); an object
             # of a bucket stays a create of its own, the end deletes it before the bucket
-            made = [m for m in made if m["delete"].get("check") == "routes" or not any(
+            made = [m for m in made if m["delete"].get("check") in ("routes", "ep_roles") or not any(
                 c.get("state") in ("live", "failed", "kept") and (c.get("delete") or {}).get("service") == service
                 and under(m["delete"]["path"], (c.get("delete") or {}).get("path")) for c in run.get("created", []))]
         changed = change(method, service, expanded, status, absent) if not made else None
@@ -2377,6 +2405,11 @@ def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
         return _absent(raw, str(d.get("absent") or "")), status
     if status == 200 and d.get("check") == "eps":
         return _eps_disabled(raw), status
+    if status == 200 and d.get("check") == "ep_roles":
+        try:
+            return labdomain.gone(jsonlimit.loads(raw or b"{}")), status
+        except (ValueError, RecursionError):
+            return False, status
     if status == 200 and d.get("check") == "alarms":
         try:
             return jsonlimit.loads(raw or b"{}").get("alarms") == [], status

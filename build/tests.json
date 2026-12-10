@@ -41047,8 +41047,43 @@
    "name": "terraform record: a kept row that left the state is removed",
    "run": ".venv/bin/pytest tests/test_lab_tf_record.py::test_record_a_kept_row_that_left_the_state_is_removed",
    "status": "passing"
+  },
+  {
+   "id": "TD1210-01",
+   "phase": "lab-domain-writes",
+   "name": "lab domain writes: the project and its grants are recorded and the end takes them back",
+   "run": ".venv/bin/pytest tests/test_lab_domain_writes.py::test_domain_the_project_and_its_grants_are_recorded_and_the_end_takes_them_back",
+   "status": "passing"
+  },
+  {
+   "id": "TD1210-02",
+   "phase": "lab-domain-writes",
+   "name": "lab domain writes: a revoke of the session closes only its own grant",
+   "run": ".venv/bin/pytest tests/test_lab_domain_writes.py::test_domain_a_revoke_of_the_session_closes_only_its_own_grant",
+   "status": "passing"
+  },
+  {
+   "id": "TD1210-03",
+   "phase": "lab-domain-writes",
+   "name": "lab domain writes: nothing broader goes out",
+   "run": ".venv/bin/pytest tests/test_lab_domain_writes.py::test_domain_nothing_broader_goes_out",
+   "status": "passing"
+  },
+  {
+   "id": "TD1210-04",
+   "phase": "lab-domain-writes",
+   "name": "lab domain writes: never on a customer tenant",
+   "run": ".venv/bin/pytest tests/test_lab_domain_writes.py::test_domain_never_on_a_customer_tenant",
+   "status": "passing"
+  },
+  {
+   "id": "TD1210-05",
+   "phase": "lab-domain-writes",
+   "name": "lab domain writes: the records name their end action",
+   "run": ".venv/bin/pytest tests/test_lab_domain_writes.py::test_domain_the_records_name_their_end_action",
+   "status": "passing"
   }
  ],
- "total_tests": 5864,
+ "total_tests": 5869,
  "checked": "2026-11-22"
 }

@@ -154,6 +154,23 @@ customer tenant a server delete keeps its elastic IP and its data disks.
 | CCE Kubernetes object | `POST cce /api/v1/namespaces/{ns}/{kind}` or `/apis/{group}/{version}/namespaces/{ns}/{kind}` with the header `X-Cluster-ID` | `metadata.name` | yes | `DELETE {create path}/{name}` with the same header; before the nodes and the cluster |
 | VPC route in a table that is there | `PUT vpc /v1/{project_id}/routetables/{id}` with `routes.add` | the destinations | yes (not on a customer tenant) | `PUT` of the same path with `routes.del`; read back from the table |
 
+## Enterprise projects and their grants (domain token)
+
+On a lab tenant only, never a customer tenant (dev ask 2026-12-10-tcp-bqxi-12, the owner's word of 2026-12-10), a
+call with `scope="domain"` may send these writes with the domain token of the admin login (`awb/tcp/labdomain.py`);
+nothing else of eps or of these IAM paths goes out.
+
+| Call | Recorded as | At the end |
+| --- | --- | --- |
+| `POST eps /v1.0/enterprise-projects` (the name carries the project code) | eps enterprise-projects | `POST eps /v1.0/enterprise-projects/{id}/action` disable; the disabled project is kept by the owner's word of 2026-12-10 |
+| `POST eps /v1.0/enterprise-projects/{id}/action` `{"action": "disable"}`, a project of the run only | an action | |
+| `PUT iam /v3.0/OS-PERMISSION/subjects/agency/scopes/enterprise-project/role-assignments`, agencies and projects of the run, 1 to 10 rows | iam agency-enterprise-project-roles, one per row | `DELETE` of the same path with that row; gone when `GET /v3.0/OS-PERMISSION/role-assignments` lists it no more |
+| `PUT iam /v3.0/OS-PERMISSION/enterprise-projects/{ep}/groups/{group}/roles/{role}` (the probe), a group and a project of the run | iam group-enterprise-project-roles | `DELETE` of the same path; gone as above |
+
+A grant never names an administrator role (Tenant Administrator, Security Administrator, Agent Operator, Full
+Access or a role whose name starts with "IAM "): the key service reads the role by its id first and refuses one it
+cannot read. A `DELETE` of the same assignment by the session closes its record.
+
 ## Terraform
 
 `awb lab run terraform apply DIR` (`awb/labterraform.py`, `awb/tcp/labtf.py`) reports the state after an apply, and

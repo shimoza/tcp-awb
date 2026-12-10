@@ -147,8 +147,9 @@ note "the recycle bin could not be read". The end never purges the recycle bin. 
 resource that was there before the run is no create: the end never deletes it and reports it as "changed N (not
 removed by the end, existed before)". Every call needs the open run of its project and tenant. The
 key service takes the token itself (domain scoped for iam, project scoped for the other services, a temporary key
-for obs; `scope="domain"` gives a GET to eps a domain token made for that call and never kept, any other method or
-service with it is refused; eu-nl is closed on the test tenants by the owner's rule), answers in full and never hands over the password, the login or a whole token: tokens, temporary keys and
+for obs; `scope="domain"` gives a GET to eps a domain token made for that call and never kept, and on a lab tenant
+the enterprise project writes of `awb/tcp/labdomain.py` (docs/lab-creates.md); any other method or service with it is
+refused; eu-nl is closed on the test tenants by the owner's rule), answers in full and never hands over the password, the login or a whole token: tokens, temporary keys and
 security tokens come shortened to 8 characters, "..." and the length, and such a shortened value of the run works
 again as `X-Auth-Token` or `credential=` (a call with `credential=`, also the temporary key of an agency, is signed with its security token and names its project in X-Project-Id; `{project_id}` of a key from an assume_role is the project of the delegating account). Every create is recorded with its delete (a POST whose answer names a new
 id or name, a PUT or PATCH of a path a read before did not find; not the upload of an image's data and not a PUT

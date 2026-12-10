@@ -97,11 +97,17 @@ def test_domain_scope_reads_eps_and_nothing_else(session, wire):
     assert len(wire.logged_in()) == 2
     wire.calls.clear()
     allowed = " and ".join(labadmin.DOMAIN_READ_SERVICES)
-    for method, service in (("POST", "eps"), ("DELETE", "eps"), ("GET", "iam"), ("GET", "vpc")):
+    for method, service in (("DELETE", "eps"), ("GET", "iam"), ("GET", "vpc")):
         bad = lab_call(svc, uid, method, service, "/v1.0/enterprise-projects", run, scope="domain",
                        body={} if method == "POST" else None)
         assert not bad["ok"] and bad["error"] == labadmin.DOMAIN_SCOPE_LINE % allowed, (method, service)
         assert "eps" in bad["error"]
+    # a POST to eps is one of the enterprise project writes of a lab run (dev ask 2026-12-10-tcp-bqxi-12) or refused
+    bad = lab_call(svc, uid, "POST", "eps", "/v1.0/enterprise-projects/x/resources/filter", run, scope="domain",
+                   body={})
+    assert not bad["ok"] and bad["error"] == labadmin.DOMAIN_SCOPE_LINE % allowed
+    bad = lab_call(svc, uid, "POST", "eps", "/v1.0/enterprise-projects", run, scope="domain", body={})
+    assert not bad["ok"] and "the name of an enterprise project of a lab run carries" in bad["error"]
     assert wire.api() == []
 
 

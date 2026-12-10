@@ -55,6 +55,8 @@ class FakeLab:
         self.fail: set[str] = set()
         self.seen_tokens: list[str] = []
         self.obs_auth: list[tuple[str, str]] = []
+        self.extra = None
+        """A test's own routes: (method, path, query, body) -> (status, body) or None for the routes here."""
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -107,6 +109,10 @@ class FakeLab:
                     fake.creds[ak] = (sk, st)
                     return self._send(201, {"credential": {"access": ak, "secret": sk, "securitytoken": st,
                                                            "expires_at": "2099-01-01T00:00:00.000000Z"}})
+                if fake.extra is not None:
+                    got = fake.extra(method, path, query, body)
+                    if got is not None:
+                        return self._send(*got)
                 if path == "/v3/echo":
                     # a stand-in answer that carries the admin login and its token back, the worst case
                     return self._send(200, {"user": {"name": USER, "password": PASSWORD, "domain": DOMAIN},
