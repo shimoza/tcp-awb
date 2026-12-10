@@ -183,6 +183,23 @@ def error_code(raw: bytes) -> str | None:
     return None
 
 
+def error_message(raw: bytes, limit: int = 200) -> str:
+    """The short message of a JSON error answer ({"error": {"message"}}, {"error_msg"}), at most `limit` characters,
+    printable, through the secret mask: IAM's generic text, so a project sees why (ask 2026-12-10-tcp-bqxi-14)."""
+    try:
+        data = jsonlimit.loads(raw[:65536]) if raw else None
+    except (ValueError, RecursionError):
+        return ""
+    for d in (data.get("error") if isinstance(data, dict) else None, data):
+        if isinstance(d, dict):
+            for key in ("error_msg", "message"):
+                v = d.get(key)
+                if isinstance(v, str) and v.strip():
+                    text = re.sub(r"[^\x20-\x7e]", "?", " ".join(v.split()))[:limit]
+                    return labsecrets.shorten(text)[0][:limit]
+    return ""
+
+
 def stale_line(raw: bytes = b"") -> str:
     """The line of a 401 of a call: the HTTP status and the service's error code (HTTP 401 TMS.0003; ...)."""
     code = error_code(raw)
@@ -192,6 +209,14 @@ def stale_line(raw: bytes = b"") -> str:
 class LabAdminError(Exception):
     """A step of a lab run that cannot run. The message names aliases, codes, run ids and HTTP codes, never a
     value."""
+
+
+class TokenRefused(LabAdminError):
+    """IAM refused a temporary key: `status` and `code` of its answer (dev ask 2026-12-10-tcp-bqxi-14)."""
+
+    def __init__(self, line: str, status: int, code: str | None):
+        super().__init__(line)
+        self.status, self.code = status, code
 
 
 # --------------------------------------------------------------------------- the line of keys.conf
@@ -1149,7 +1174,10 @@ class _Auth:
             cred = None
         if status != 201 or not isinstance(cred, dict) or not all(isinstance(cred.get(k), str) and cred.get(k)
                                                                   for k in ("access", "secret", "securitytoken")):
-            raise LabAdminError("the temporary key for OBS failed: IAM answered HTTP %d" % status)
+            code, msg = error_code(raw), error_message(raw)
+            why = ", ".join(x for x in (code, msg) if x)
+            raise TokenRefused("the temporary key for OBS failed: IAM answered HTTP %d%s"
+                               % (status, " (%s)" % why if why else ""), status, code)
         return (cred["access"], cred["secret"], cred["securitytoken"]), _expiry(cred.get("expires_at"))
 
     def credential(self) -> tuple[str, str, str]:

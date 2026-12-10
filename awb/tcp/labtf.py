@@ -23,6 +23,7 @@ tenant, never tcp-10498):
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 
@@ -283,8 +284,7 @@ def rights(resources: list[str], data: list[str]) -> tuple[list[str], list[str]]
 
 def policy(allow: list[str]) -> dict:
     """auth.identity.policy of the security token: the Deny of DENIED, then the Allow of `allow`."""
-    return {"Version": "1.1", "Statement": [{"Effect": "Deny", "Action": list(DENIED)},
-                                            {"Effect": "Allow", "Action": list(allow)}]}
+    return build_policy(list(allow), list(DENIED))
 
 
 def _types(req: dict, key: str) -> list[str]:
@@ -341,6 +341,57 @@ def recorded_ids(run: dict) -> list[str]:
                    and c.get("state") != "removed"})
 
 
+MAX_ACTIONS, MAX_STATEMENTS, MAX_POLICY = 100, 8, 6144
+"""The limits IAM puts on a policy (error codes IAM.1033, IAM.1028 and IAM.1021 of the IAM API reference)."""
+UNREGISTERED_RE = re.compile(r"Action '([a-z][a-zA-Z0-9]*:[a-zA-Z0-9*]+:[a-zA-Z0-9*]+)' has not been registered")
+
+
+def build_policy(allow: list[str], deny: list[str]) -> dict:
+    """auth.identity.policy within IAM's limits: one Deny of `deny` (when any), then the Allow of `allow` in
+    statements of at most MAX_ACTIONS actions each. Over the limits it refuses rather than widen anything."""
+    statements = [{"Effect": "Deny", "Action": list(deny)}] if deny else []
+    statements += [{"Effect": "Allow", "Action": list(allow[i:i + MAX_ACTIONS])}
+                   for i in range(0, len(allow), MAX_ACTIONS)]
+    out = {"Version": "1.1", "Statement": statements}
+    if len(statements) > MAX_STATEMENTS or len(json.dumps(out, separators=(",", ":"))) > MAX_POLICY:
+        raise _refused("refused: the rights of this folder's types do not fit into one IAM policy (%d actions, at "
+                       "most %d statements of %d and %d characters); split the folder"
+                       % (len(allow) + len(deny), MAX_STATEMENTS, MAX_ACTIONS, MAX_POLICY))
+    return out
+
+
+def _token(signer, seconds: int, allow: list[str]):
+    """((ak, sk, token), the evidence of the policy IAM took). IAM checks every action against its register: an
+    action it answers IAM.1036 for is taken out and the call tried again, and the evidence names it (ask
+    2026-12-10-tcp-bqxi-14). A 400 without a named action drops the Deny statement once, also named in the
+    evidence. The credential is never asked for without a policy: any other refusal ends with IAM's code.
+    KB-TLN2 (live, 2026-10-26): an inline policy on a token credential narrows OBS only; outside OBS the credential
+    holds the rights of the admin login whatever the policy says, and the plan check is what holds the line."""
+    allow, deny, dropped = list(allow), list(DENIED), []
+    for _try in range(len(allow) + len(deny) + 2):
+        try:
+            got, _life = signer._security_token(seconds, policy=build_policy(allow, deny))
+        except labadmin.TokenRefused as err:
+            if err.status != 400:
+                raise _refused("refused: %s" % err) from None
+            named = UNREGISTERED_RE.search(str(err)) if err.code == "IAM.1036" else None
+            if named and named.group(1) in deny + allow:
+                action = named.group(1)
+                (deny if action in deny else allow).remove(action)
+                dropped.append(action)
+                if allow:
+                    continue
+            elif deny:
+                dropped.append("the Deny statement (%s)" % (err.code or "no IAM code"))
+                deny = []
+                continue
+            raise _refused("refused: %s%s" % (err, "; left out before: " + ", ".join(dropped) if dropped else "")) \
+                from None
+        shape = "Deny %d and Allow %d actions" % (len(deny), len(allow))
+        return got, shape + ("; IAM refused and left out: " + ", ".join(dropped) if dropped else "")
+    raise _refused("refused: IAM refused every shape of the policy (%s)" % ", ".join(dropped))
+
+
 def credential(svc, req: dict, uid: int, caller) -> dict:
     """The action credential: a temporary AK/SK and security token of the run's tenant, valid at most CRED_SECONDS."""
     project, alias, login, run, _p = _open(svc, req, uid, caller)
@@ -352,17 +403,17 @@ def credential(svc, req: dict, uid: int, caller) -> dict:
     signer = labadmin.auth(svc, alias, login, region)
     _read_settings(svc, _p, project, alias, signer, resources)
     seconds = CRED_SECONDS
-    (ak, sk, token), _life = signer._security_token(max(CRED_MIN, seconds), policy=policy(allow))
+    (ak, sk, token), shape = _token(signer, max(CRED_MIN, seconds), allow)
     info = signer.token(region)[1]
-    svc._log(uid, alias, "admin", "CRED", "lab-run terraform", region, "ok %d s, %d actions" % (seconds, len(allow)),
-             project)
+    svc._log(uid, alias, "admin", "CRED", "lab-run terraform", region,
+             "ok %d s, %d actions, policy %s" % (seconds, len(allow), shape), project)
     return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "region": region,
             "seconds": seconds, "expires": time.time() + seconds,
             "access": ak, "secret": sk, "securitytoken": token,
             "auth_url": labadmin.iam_base(region, svc.endpoint) + "/v3",
             "project_name": region, "project_id": info.get("project_id"),
             "recorded": recorded_ids(run), "types": sorted(TF_DELETES), "asked": resources + data,
-            "rights": allow}
+            "rights": allow, "policy_shape": shape}
 
 
 def _read_settings(svc, p, project: str, alias: str, signer, resources: list[str]) -> None:

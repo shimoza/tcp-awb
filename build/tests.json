@@ -41124,8 +41124,50 @@
    "name": "terraform tree: a setting that cannot be read refuses the credential",
    "run": ".venv/bin/pytest tests/test_lab_tf_tree.py::test_tree_a_setting_that_cannot_be_read_refuses_the_credential",
    "status": "passing"
+  },
+  {
+   "id": "TP1210-01",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: a deny action iam does not know is left out and named",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_a_deny_action_iam_does_not_know_is_left_out_and_named",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-02",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: an unknown allow action is dropped never widened",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_an_unknown_allow_action_is_dropped_never_widened",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-03",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: a 400 without a named action drops only the deny statement",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_a_400_without_a_named_action_drops_only_the_deny_statement",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-04",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: a refusal iam keeps giving ends with its code and no policy free try",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_a_refusal_iam_keeps_giving_ends_with_its_code_and_no_policy_free_try",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-05",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: many actions are split into statements within the limits",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_many_actions_are_split_into_statements_within_the_limits",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-06",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: the error line names the iam code and its short message",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_error_line_names_the_iam_code_and_its_short_message",
+   "status": "passing"
   }
  ],
- "total_tests": 5875,
+ "total_tests": 5881,
  "checked": "2026-11-22"
 }

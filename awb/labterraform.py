@@ -557,6 +557,7 @@ class _Cred:
         self.until = time.monotonic() + max(0, int(answer.get("seconds") or 0) - SLACK)
         self.recorded = [str(i) for i in answer.get("recorded") or []]
         self.types = [str(t) for t in answer.get("types") or []]
+        self.shape = str(answer.get("policy_shape") or "none named")
 
     def mask(self, text: str) -> str:
         for v in self.values:
@@ -715,7 +716,8 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
         types = folder_types(folder, root)
         cred = _credential(root, project, tenant, run, types)
         labclient.log(root, run, ["## %s terraform %s %s: a credential of %s for the Terraform process only, until "
-                                  "%s s from now" % (stamp(), action, rel, tenant, int(cred.until - time.monotonic()))])
+                                  "%s s from now, inline policy: %s (it narrows OBS only, KB-TLN2)"
+                                  % (stamp(), action, rel, tenant, int(cred.until - time.monotonic()), cred.shape)])
         args = ["plan", "-input=false", "-no-color", "-out=%s" % plan_file] + (["-destroy"] if action == "destroy"
                                                                                 else [])
         code, out, err = _run(cred, folder, args, home, root)

@@ -232,6 +232,16 @@ to a group this plan makes or the run recorded, never to a user, and never grant
 name with the data source `opentelekomcloud_identity_role_v3`); an agency names no such role; a custom role allows
 no IAM action and no wildcard service.
 
+How much the policy holds (KB-TLN2, live on 2026-10-26): an inline policy on a token credential narrows OBS only.
+Outside OBS the credential keeps the rights of the admin login whatever the policy says, so there the policy only
+documents the folder's types and the plan check is what holds the line. The policy stays within IAM's limits (at
+most 8 statements of 100 actions and 6144 characters); a folder over them is refused with a line to split it. IAM
+answers 400 IAM.1036 for an action it has not registered (dev asks 2026-12-10-tcp-bqxi-14 and -15): the key service
+leaves out exactly the action IAM names and asks again, and a 400 that names none drops the Deny statement once. The
+credential is never asked for without a policy. The run log and the key service log name the shape IAM took and
+what it left out, and a refusal names IAM's code and its short message (at most 200 characters, through the secret
+mask).
+
 On a sealed host Terraform never runs as the session's user (dev ask 2026-12-09-tcp-bqxi-7): the egress filter keeps
 that user off the TCP API. With `tf_user` in `/etc/awb/paths.conf` (`awb-tf`, made by the seal) each command runs in
 a transient unit of that user, started through one fixed sudoers line (`awb/labtfexec.py`): no home, a private
