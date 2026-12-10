@@ -221,6 +221,12 @@ type outside this table is refused before the apply; development adds the type h
 | `opentelekomcloud_enterprise_vpn_gateway_v5` | terraform vpn vpn-gateways | `DELETE vpn /v5/{project_id}/vpn-gateways/{id}` |
 | `opentelekomcloud_enterprise_vpn_customer_gateway_v5` | terraform vpn customer-gateways | `DELETE vpn /v5/{project_id}/customer-gateways/{id}` |
 | `opentelekomcloud_enterprise_vpn_connection_v5` | terraform vpn vpn-connections | `DELETE vpn /v5/{project_id}/vpn-connection/{id}` |
+| `opentelekomcloud_identity_provider` | terraform iam identity-providers | `DELETE iam /v3/OS-FEDERATION/identity_providers/{id}` |
+| `opentelekomcloud_rms_policy_assignment_v1` | terraform rms policy-assignments | `DELETE rms /v1/resource-manager/domains/{domain_id}/policy-assignments/{id}` (domain token) |
+| `opentelekomcloud_cts_event_notification_v3` | terraform cts notifications | `DELETE cts /v3/{project_id}/notifications?notification_id={id}`; gone when the SMN notifications no longer name it |
+| `opentelekomcloud_smn_subscription_v2` | terraform smn subscriptions | `DELETE smn /v2/{project_id}/notifications/subscriptions/{urn}`; gone when the subscriptions no longer name it |
+| `opentelekomcloud_identity_login_policy_v3`, `_password_policy_v3`, `_protection_policy_v3`, `opentelekomcloud_identity_acl_v3` | terraform iam login-policy, password-policy, protect-policy, acl-policy | a domain setting: `PUT iam /v3.0/OS-SECURITYPOLICY/domains/{domain_id}/...` with the value read before the first apply, proven by a read that answers it |
+| `opentelekomcloud_rms_resource_recorder_v1` | terraform rms tracker-config | a domain setting: the recorder read before the first apply is put back, one that was not there is deleted |
 
 Kept by the owner's word of 2026-12-09 (`labtf.TF_KEPT`): an enterprise project, a WORM bucket and a KMS key pending
 deletion may stay after the run. The end sends their action, reads them and sets them to kept with the reason, so
@@ -232,6 +238,12 @@ The folder check compares every file `terraform init` unpacked from the mirror (
 CHANGELOG.md) with the file of the same name in the mirror's zip; a file that is not in the zip is refused.
 Besides the OpenTelekomCloud provider a folder may use the archive provider for its data source `archive_file` alone
 (it zips files of the folder into the folder, for the code of a FunctionGraph function), with no provider block.
+
+A domain setting (dev ask 2026-12-10-tcp-bqxi-13) is read by the key service with the domain token before the first
+credential of a run whose folder names its type, and kept in the run record; a setting that cannot be read refuses
+the credential. The folder's whole top folder (`terraform/` of `terraform/lab/hub`) and every local module a `.tf`
+file names go to the Terraform unit, so a module added after the last `terraform init` and a file a module reads
+with `file()` are there.
 
 No state row is refused (dev ask 2026-12-10-tcp-bqxi-10). A type outside this table, a row without an id or with a
 type or id out of form is recorded as kept, with the reason "unknown type, kept, listed for the owner" (or what

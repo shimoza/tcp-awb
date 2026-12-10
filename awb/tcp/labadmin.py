@@ -2405,6 +2405,12 @@ def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
         return _absent(raw, str(d.get("absent") or "")), status
     if status == 200 and d.get("check") == "eps":
         return _eps_disabled(raw), status
+    if status == 200 and d.get("check") == "restored":
+        # a domain setting of a Terraform run: back when the read answers the value read before the apply
+        try:
+            return jsonlimit.loads(raw or b"{}") == d.get("body"), status
+        except (ValueError, RecursionError):
+            return False, status
     if status == 200 and d.get("check") == "ep_roles":
         try:
             return labdomain.gone(jsonlimit.loads(raw or b"{}")), status

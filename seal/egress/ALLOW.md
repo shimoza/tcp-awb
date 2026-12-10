@@ -132,6 +132,7 @@ not on it.
 | `lts.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | LTS groups |
 | `smn.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | SMN topics |
 | `functiongraph.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | FunctionGraph functions and triggers |
+| `rms.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | Config (RMS): policy assignments and the resource recorder |
 | `ims.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the image lookup of the provider (data source opentelekomcloud_images_image_v2); nothing is written there |
 
 ## The classes of a connection outside the list

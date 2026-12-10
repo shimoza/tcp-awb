@@ -158,5 +158,5 @@ def test_idp_the_hosts_of_the_terraform_uid_are_the_services_of_its_types_and_no
     services = {"iam"} | {v[1] for v in labtf.TF_DELETES.values()} | set(labtf.TF_DATA_SERVICES.values())
     assert hosts == {"%s.eu-de.otc.t-systems.com" % s for s in services}
     assert {"functiongraph.eu-de.otc.t-systems.com", "ims.eu-de.otc.t-systems.com"} <= hosts
-    for other in ("rms", "aom", "apm", "rds"):                                # no type of a plan writes there
+    for other in ("aom", "apm", "rds"):                                       # no type of a plan writes there
         assert "%s.eu-de.otc.t-systems.com" % other not in hosts

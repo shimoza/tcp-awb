@@ -118,11 +118,48 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
                                                             "/v5/{project_id}/customer-gateways/{id}"),
     "opentelekomcloud_enterprise_vpn_connection_v5": ("vpn vpn-connections", "vpn", "DELETE",
                                                       "/v5/{project_id}/vpn-connection/{id}"),
+    # the landing zone modules compliance, identity-federation and catalogue (ask 2026-12-10-tcp-bqxi-13)
+    "opentelekomcloud_identity_provider": ("iam identity-providers", "iam", "DELETE",
+                                           "/v3/OS-FEDERATION/identity_providers/{id}"),
+    "opentelekomcloud_rms_policy_assignment_v1": ("rms policy-assignments", "rms", "DELETE",
+                                                  "/v1/resource-manager/domains/{domain_id}/policy-assignments/{id}"),
+    "opentelekomcloud_cts_event_notification_v3": ("cts notifications", "cts", "DELETE",
+                                                   "/v3/{project_id}/notifications"),
+    "opentelekomcloud_smn_subscription_v2": ("smn subscriptions", "smn", "DELETE",
+                                             "/v2/{project_id}/notifications/subscriptions/{id}"),
+    # domain settings: the end puts back the value the key service read before the first apply (TF_SETTINGS)
+    "opentelekomcloud_identity_login_policy_v3": ("iam login-policy", "iam", "PUT",
+                                                  "/v3.0/OS-SECURITYPOLICY/domains/{domain_id}/login-policy"),
+    "opentelekomcloud_identity_password_policy_v3": ("iam password-policy", "iam", "PUT",
+                                                     "/v3.0/OS-SECURITYPOLICY/domains/{domain_id}/password-policy"),
+    "opentelekomcloud_identity_protection_policy_v3": ("iam protect-policy", "iam", "PUT",
+                                                       "/v3.0/OS-SECURITYPOLICY/domains/{domain_id}/protect-policy"),
+    "opentelekomcloud_identity_acl_v3": ("iam acl-policy", "iam", "PUT",
+                                         "/v3.0/OS-SECURITYPOLICY/domains/{domain_id}/{acl}-acl-policy"),
+    "opentelekomcloud_rms_resource_recorder_v1": ("rms tracker-config", "rms", "PUT",
+                                                  "/v1/resource-manager/domains/{domain_id}/tracker-config"),
 }
 """The resource types of the OpenTelekomCloud provider a Terraform run of a lab run may make, with the REST delete
 the end of the run sends for what Terraform left (docs/lab-creates.md, section Terraform). The client refuses a plan
 that makes any other type: development adds it here with its delete first."""
 
+
+SETTING_BASE = "/v3.0/OS-SECURITYPOLICY/domains/{domain_id}/"
+TF_SETTINGS: dict[str, tuple[str, ...]] = {
+    # type: the paths of the domain setting it changes (an ACL of either kind: both are read)
+    "opentelekomcloud_identity_login_policy_v3": (SETTING_BASE + "login-policy",),
+    "opentelekomcloud_identity_password_policy_v3": (SETTING_BASE + "password-policy",),
+    "opentelekomcloud_identity_protection_policy_v3": (SETTING_BASE + "protect-policy",),
+    "opentelekomcloud_identity_acl_v3": (SETTING_BASE + "console-acl-policy", SETTING_BASE + "api-acl-policy"),
+    "opentelekomcloud_rms_resource_recorder_v1": ("/v1/resource-manager/domains/{domain_id}/tracker-config",),
+}
+"""Types that change a setting of the account rather than make a resource (ask 2026-12-10-tcp-bqxi-13). Before the
+first credential of a run whose folder names one, the key service reads the setting with the domain token and keeps
+the answer in the run record; the end puts that value back (a recorder that was not there is deleted) and proves it
+with a read that answers the same value."""
+SETTING_NAMES = {"login-policy": "login_policy", "password-policy": "password_policy",
+                 "protect-policy": "protect_policy", "console-acl-policy": "console_acl_policy",
+                 "api-acl-policy": "api_acl_policy"}
 
 FGS_TRIGGER_TYPES = ("TIMER", "APIG", "SMN", "LTS", "OBS", "DMS", "DDS", "KAFKA", "CTS")
 """The trigger types of FunctionGraph a delete path may name."""
@@ -168,7 +205,18 @@ IAM_RIGHTS: dict[str, tuple[str, ...]] = {
     "opentelekomcloud_enterprise_project_v1": ("eps:enterpriseProjects:create", "eps:enterpriseProjects:get",
                                                "eps:enterpriseProjects:list", "eps:enterpriseProjects:update",
                                                "eps:enterpriseProjects:enable", "eps:enterpriseProjects:disable"),
+    "opentelekomcloud_identity_login_policy_v3": ("iam:securitypolicies:getLoginPolicy",
+                                                  "iam:securitypolicies:updateLoginPolicy"),
+    "opentelekomcloud_identity_password_policy_v3": ("iam:securitypolicies:getPasswordPolicy",
+                                                     "iam:securitypolicies:updatePasswordPolicy"),
+    "opentelekomcloud_identity_protection_policy_v3": ("iam:securitypolicies:getProtectPolicy",
+                                                       "iam:securitypolicies:updateProtectPolicy"),
+    "opentelekomcloud_identity_acl_v3": ("iam:securitypolicies:getConsoleAclPolicy",
+                                         "iam:securitypolicies:updateConsoleAclPolicy",
+                                         "iam:securitypolicies:getApiAclPolicy",
+                                         "iam:securitypolicies:updateApiAclPolicy"),
 }
+IAM_RIGHTS["opentelekomcloud_identity_provider"] = IAM_RIGHTS["opentelekomcloud_identity_provider_v3"]
 """Types whose rights are single actions; every other type of TF_DELETES gets the actions of its own service."""
 DATA_IAM_RIGHTS: dict[str, tuple[str, ...]] = {
     "opentelekomcloud_identity_role_v3": ROLE_READ,
@@ -185,18 +233,19 @@ DATA_PREFIXES: tuple[tuple[str, str], ...] = (
     ("opentelekomcloud_nat_", "nat"), ("opentelekomcloud_dns_", "dns"), ("opentelekomcloud_er_", "er"),
     ("opentelekomcloud_kms_", "kms"), ("opentelekomcloud_cts_", "cts"), ("opentelekomcloud_obs_", "obs"),
     ("opentelekomcloud_enterprise_vpn_", "vpn"), ("opentelekomcloud_lts_", "lts"), ("opentelekomcloud_smn_", "smn"),
-    ("opentelekomcloud_fgs_", "functiongraph"))
+    ("opentelekomcloud_fgs_", "functiongraph"), ("opentelekomcloud_rms_", "rms"))
 """Any other data source of the provider reads one service of the Terraform uid's list: get and list there."""
 LOCAL_DATA = ("archive_file",)
 """Data sources that reach no service (the archive provider zips files of the folder)."""
 BASE_RIGHTS = ("iam:projects:listProjectsForUser",)
 """What every run needs: the provider finds the project of the region by its name."""
-DENIED = ("iam:users:*", "iam:credentials:*", "iam:mfa:*", "iam:tokens:*", "iam:securitypolicies:*",
+DENIED = ("iam:users:*", "iam:credentials:*", "iam:mfa:*", "iam:tokens:*",
           "iam:projects:createProject", "iam:projects:updateProject", "iam:projects:deleteProject",
           "iam:permissions:addUserToGroup", "iam:permissions:removeUserFromGroup",
           "iam:permissions:listRolesForUserOnProject")
 """A Deny before every Allow: the credential never makes a user or a key, never puts a user into a group and never
-changes a project, whatever the login could do."""
+changes a project, whatever the login could do. The security policies of the account are no longer denied: a
+setting type of the folder allows its own get and update (TF_SETTINGS), and the end puts the value back."""
 MAX_TYPES = 200
 
 
@@ -301,6 +350,7 @@ def credential(svc, req: dict, uid: int, caller) -> dict:
         raise _refused("refused: " + "; ".join(refused))
     region = labadmin._regions(svc, alias)[0]
     signer = labadmin.auth(svc, alias, login, region)
+    _read_settings(svc, _p, project, alias, signer, resources)
     seconds = CRED_SECONDS
     (ak, sk, token), _life = signer._security_token(max(CRED_MIN, seconds), policy=policy(allow))
     info = signer.token(region)[1]
@@ -313,6 +363,62 @@ def credential(svc, req: dict, uid: int, caller) -> dict:
             "project_name": region, "project_id": info.get("project_id"),
             "recorded": recorded_ids(run), "types": sorted(TF_DELETES), "asked": resources + data,
             "rights": allow}
+
+
+def _read_settings(svc, p, project: str, alias: str, signer, resources: list[str]) -> None:
+    """The value of each domain setting the folder's types change, read once per run before its first apply and kept
+    in the run record (run["settings"]): the end puts it back. A setting that cannot be read refuses the credential,
+    since it could not be restored."""
+    paths = [path for t in resources for path in TF_SETTINGS.get(t, ())]
+    if not paths:
+        return
+    with svc.lab.lock:
+        run = labadmin.open_run(p, project, alias)
+        have = dict(run.get("settings") or {})
+    todo = [path for path in dict.fromkeys(paths) if path not in have]
+    for path in todo:
+        service = "rms" if "/resource-manager/" in path else "iam"
+        try:
+            status, _h, raw, _e = labadmin._send(svc, signer, run["id"], "GET", service, path, {}, None, {},
+                                                 "domain" if service == "rms" else None, None, None)
+        except labadmin.LabAdminError as err:
+            raise _refused("refused: the setting %s cannot be read before the apply (%s), so the end could not put "
+                           "it back" % (path.rsplit("/", 1)[1], err)) from None
+        if status == 404:
+            have[path] = {"status": 404}
+            continue
+        data = labadmin._parse(service, status, raw)[0] if status == 200 else None
+        if status != 200 or not isinstance(data, dict):
+            raise _refused("refused: the setting %s cannot be read before the apply (HTTP %d), so the end could not "
+                           "put it back" % (path.rsplit("/", 1)[1], status))
+        have[path] = {"status": 200, "body": data}
+    with svc.lab.lock:
+        run = labadmin.open_run(p, project, alias)
+        run["settings"] = dict(have, **(run.get("settings") or {}))     # the value of the first read stays
+        labadmin.save(p, run)
+
+
+def setting_entry(e: dict, row: dict, settings: dict, region: str) -> dict:
+    """The record of a domain setting of the state: its end puts back the value read before the apply."""
+    rtype = row["type"]
+    paths = TF_SETTINGS[rtype]
+    if rtype == "opentelekomcloud_identity_acl_v3":
+        kind = (row.get("attrs") or {}).get("type")
+        paths = tuple(x for x in paths if x.endswith("/%s-acl-policy" % kind))
+    if len(paths) != 1 or paths[0] not in settings:
+        out = dict(e, delete={"method": "POST", "service": "terraform", "path": "/" + rtype, "region": region})
+        labadmin.mark_kept(out, "kept, listed for the owner: the setting was not read before the apply, so the end "
+                                "cannot put it back")
+        return dict(out, tf_kept=True)
+    path, saved = paths[0], settings[paths[0]]
+    service = "rms" if "/resource-manager/" in path else "iam"
+    scope = {"scope": "domain"} if service == "rms" else {}
+    if saved.get("status") == 404:
+        delete = dict({"method": "DELETE", "service": service, "path": path, "region": region}, **scope)
+    else:
+        delete = dict({"method": "PUT", "service": service, "path": path, "body": saved["body"], "region": region,
+                       "check": "restored", "read": {"path": path}}, **scope)
+    return dict(e, label="terraform %s" % TF_DELETES[rtype][0], state="live", delete=delete, setting=True)
 
 
 def _fill(template: str, row: dict) -> str | None:
@@ -393,6 +499,16 @@ def entry(row: dict, region: str, folder: str) -> dict:
         name = attrs.get("tracker_name") or rid
         delete.update(query={"tracker_name": name, "tracker_type": "system"}, check="absent", absent=name,
                       rid=name, read={"path": path, "query": {"tracker_name": name}})
+    elif rtype == "opentelekomcloud_cts_event_notification_v3":
+        # DELETE /v3/{project_id}/notifications?notification_id=ID; gone when the list of SMN notifications lacks it
+        delete.update(query={"notification_id": rid}, check="absent", absent=rid, rid=rid,
+                      read={"path": path + "/smn"})
+    elif rtype == "opentelekomcloud_smn_subscription_v2":
+        # no read of one subscription: gone when the list of the project no longer names its URN
+        delete.update(check="absent", absent=rid, rid=rid,
+                      read={"path": "/v2/{project_id}/notifications/subscriptions", "query": {"limit": "100"}})
+    elif rtype == "opentelekomcloud_rms_policy_assignment_v1":
+        delete["scope"] = "domain"
     elif rtype == "opentelekomcloud_fgs_function_v2":
         urn = rid[:-len(":latest")] if rid.endswith(":latest") else rid
         delete["path"] = _fill(known[3], dict(row, id=urn))
@@ -471,7 +587,10 @@ def report(svc, req: dict, uid: int, caller) -> dict:
             if r["id"] in have:
                 continue
             n += 1
-            e = dict(entry(r, region, folder), n=n, at=labadmin._now())
+            e = entry(r, region, folder)
+            if r["type"] in TF_SETTINGS and not r.get("odd"):
+                e = setting_entry(e, r, run.get("settings") or {}, region)
+            e = dict(e, n=n, at=labadmin._now())
             run.setdefault("created", []).append(e)
             have.add(r["id"])
             added.append(e)

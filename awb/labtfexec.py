@@ -81,9 +81,12 @@ def _ok_path(rel: str) -> bool:
 
 
 def pack(root: Path, folder: Path, modules: list[Path]) -> dict[str, str]:
-    """{path relative to the project: base64} of the regular files of the folder and of its local modules, without
-    any .terraform folder. A link is never followed and never sent."""
+    """{path relative to the project: base64} of the regular files of the folder and of its configuration tree (the
+    top folder of DIR and every local module, labterraform.config_tree), without any .terraform folder. A link is
+    never followed and never sent. A file of the folder itself with a name the unit does not take stops the run; one
+    elsewhere in the tree is left out (no module reads it by that name)."""
     root_real = Path(os.path.realpath(root))
+    own = Path(os.path.realpath(folder))
     out: dict[str, str] = {}
     size = 0
     for base in [folder] + modules:
@@ -96,6 +99,8 @@ def pack(root: Path, folder: Path, modules: list[Path]) -> dict[str, str]:
                 path = Path(dirpath) / name
                 rel = path.relative_to(root_real).as_posix()
                 if path.is_symlink() or not path.is_file() or rel in out:
+                    continue
+                if not _ok_path(rel) and not path.is_relative_to(own):
                     continue
                 if not _ok_path(rel):
                     raise ExecError("the file %s of the Terraform folder has a name the unit does not take"

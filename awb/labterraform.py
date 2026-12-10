@@ -239,22 +239,55 @@ def _installed(folder: Path) -> list[str]:
     return out
 
 
+LOCAL_SOURCE = re.compile(r'(?m)^\s*source\s*=\s*"(\.{1,2}/[^"]*)"')
+"""The source of a module block that is a folder of the project (./x, ../x)."""
+
+
+def _inside(root: Path, where: Path, given: str) -> Path:
+    where = Path(os.path.realpath(where))
+    if not where.is_relative_to(Path(os.path.realpath(root))):
+        raise LabClientError("refused: a module of DIR lies outside the project folder (%s)" % given)
+    return where
+
+
 def _modules(folder: Path, root: Path) -> list[Path]:
-    """The folders of the modules terraform init recorded (local ones included), each inside the project."""
+    """The folders of the local modules of DIR, each inside the project: those terraform init recorded and those
+    the module blocks of the .tf files name, followed through every module (ask 2026-12-10-tcp-bqxi-13: a module
+    added after the last init was missing from modules.json, so the unit never got it)."""
+    out: list[Path] = []
     try:
         data = json.loads((folder / ".terraform" / "modules" / "modules.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return []
-    out = []
+        data = {}
     for m in data.get("Modules") or [] if isinstance(data, dict) else []:
         d = m.get("Dir") if isinstance(m, dict) else None
-        if not isinstance(d, str) or d in ("", "."):
+        if isinstance(d, str) and d not in ("", "."):
+            out.append(_inside(root, folder / d, d))
+    todo, seen = [Path(os.path.realpath(folder))], set()
+    while todo:
+        here = todo.pop()
+        if here in seen:
             continue
-        where = Path(os.path.realpath(folder / d))
-        if not where.is_relative_to(Path(os.path.realpath(root))):
-            raise LabClientError("refused: a module of DIR lies outside the project folder (%s)" % d)
-        out.append(where)
-    return out
+        seen.add(here)
+        for path in _tf_files(here):
+            raw = re.sub(r"/\*.*?\*/", " ", path.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+            for src in LOCAL_SOURCE.findall(raw):
+                where = _inside(root, path.parent / src.split("//", 1)[0], src)
+                if where.is_dir():
+                    out.append(where)
+                    todo.append(where)
+                if len(seen) > MAX_SCAN:
+                    raise LabClientError("refused: more than %d module folders under DIR" % MAX_SCAN)
+    return list(dict.fromkeys(out))
+
+
+def config_tree(folder: Path, root: Path) -> list[Path]:
+    """What goes to the Terraform unit: the top folder of DIR in the project (terraform/ of terraform/lab/hub), so
+    the data files a module reads with file() are there too, and every local module outside it."""
+    real_root = Path(os.path.realpath(root))
+    rel = Path(os.path.realpath(folder)).relative_to(real_root)
+    top = real_root / rel.parts[0]
+    return [top] + [m for m in _modules(folder, root) if not m.is_relative_to(top)]
 
 
 BLOCK_HEAD = re.compile(r'(?m)^\s*(resource|data)\s+"([A-Za-z0-9_-]{1,80})"\s+"')
@@ -310,11 +343,15 @@ def _walk_config(module: dict, out: list[str], prefix: str = "") -> None:
 
 
 NAME_FREE = ("opentelekomcloud_cts_tracker_v3", "opentelekomcloud_identity_protocol_v3",
-             "opentelekomcloud_fgs_trigger_v2")
+             "opentelekomcloud_fgs_trigger_v2", "opentelekomcloud_smn_subscription_v2",
+             "opentelekomcloud_identity_login_policy_v3", "opentelekomcloud_identity_password_policy_v3",
+             "opentelekomcloud_identity_protection_policy_v3", "opentelekomcloud_identity_acl_v3",
+             "opentelekomcloud_rms_resource_recorder_v1")
 """Types whose name the platform fixes (the CTS tracker is always "system", a federation protocol is saml or oidc
 below an identity provider that carries the code, a trigger has no name): the plan takes no project code in it."""
 NAME_KEYS = {"opentelekomcloud_identity_role_v3": "display_name",
-             "opentelekomcloud_identity_mapping_v3": "mapping_id"}
+             "opentelekomcloud_identity_mapping_v3": "mapping_id",
+             "opentelekomcloud_cts_event_notification_v3": "notification_name"}
 """Types whose name is an attribute other than name (ask 2026-12-10-tcp-bqxi-7)."""
 
 
@@ -598,7 +635,7 @@ def _run_unit(user: str, cred: _Cred | None, folder: Path, args: list[str], root
     if left <= 0:
         return 124, "", "the credential of the run ran out: run the command again"
     try:
-        code, out, err = labtfexec.run_unit(user, root, folder, _modules(folder, root), args,
+        code, out, err = labtfexec.run_unit(user, root, folder, config_tree(folder, root), args,
                                             dict(cred.env) if cred is not None else {}, left)
     except labtfexec.ExecError as exc:
         return 125, "", str(exc)

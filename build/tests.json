@@ -41082,8 +41082,50 @@
    "name": "lab domain writes: the records name their end action",
    "run": ".venv/bin/pytest tests/test_lab_domain_writes.py::test_domain_the_records_name_their_end_action",
    "status": "passing"
+  },
+  {
+   "id": "TT1210-01",
+   "phase": "lab-terraform-tree",
+   "name": "terraform tree: a module named in a tf file but not in modules json is found",
+   "run": ".venv/bin/pytest tests/test_lab_tf_tree.py::test_tree_a_module_named_in_a_tf_file_but_not_in_modules_json_is_found",
+   "status": "passing"
+  },
+  {
+   "id": "TT1210-02",
+   "phase": "lab-terraform-tree",
+   "name": "terraform tree: the unit gets the modules and the data files they read",
+   "run": ".venv/bin/pytest tests/test_lab_tf_tree.py::test_tree_the_unit_gets_the_modules_and_the_data_files_they_read",
+   "status": "passing"
+  },
+  {
+   "id": "TT1210-03",
+   "phase": "lab-terraform-tree",
+   "name": "terraform tree: a type without a table entry is named before any credential",
+   "run": ".venv/bin/pytest tests/test_lab_tf_tree.py::test_tree_a_type_without_a_table_entry_is_named_before_any_credential",
+   "status": "passing"
+  },
+  {
+   "id": "TT1210-04",
+   "phase": "lab-terraform-tree",
+   "name": "terraform tree: the new types get their end",
+   "run": ".venv/bin/pytest tests/test_lab_tf_tree.py::test_tree_the_new_types_get_their_end",
+   "status": "passing"
+  },
+  {
+   "id": "TT1210-05",
+   "phase": "lab-terraform-tree",
+   "name": "terraform tree: a domain setting is put back at the end",
+   "run": ".venv/bin/pytest tests/test_lab_tf_tree.py::test_tree_a_domain_setting_is_put_back_at_the_end",
+   "status": "passing"
+  },
+  {
+   "id": "TT1210-06",
+   "phase": "lab-terraform-tree",
+   "name": "terraform tree: a setting that cannot be read refuses the credential",
+   "run": ".venv/bin/pytest tests/test_lab_tf_tree.py::test_tree_a_setting_that_cannot_be_read_refuses_the_credential",
+   "status": "passing"
   }
  ],
- "total_tests": 5869,
+ "total_tests": 5875,
  "checked": "2026-11-22"
 }
