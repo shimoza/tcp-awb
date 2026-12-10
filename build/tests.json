@@ -41166,8 +41166,36 @@
    "name": "terraform policy: the error line names the iam code and its short message",
    "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_error_line_names_the_iam_code_and_its_short_message",
    "status": "passing"
+  },
+  {
+   "id": "TP1210-07",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: a token policy over 2048 characters names a resource type as a whole",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_a_token_policy_over_2048_characters_names_a_resource_type_as_a_whole",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-08",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: the credential names what it took as a whole and its size",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_credential_names_what_it_took_as_a_whole_and_its_size",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-09",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: a folder whose rights stay over the limit is refused with a line",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_a_folder_whose_rights_stay_over_the_limit_is_refused_with_a_line",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-10",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: the security token body goes out as compact json",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_security_token_body_goes_out_as_compact_json",
+   "status": "passing"
   }
  ],
- "total_tests": 5881,
+ "total_tests": 5885,
  "checked": "2026-11-22"
 }

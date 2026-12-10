@@ -284,7 +284,7 @@ def rights(resources: list[str], data: list[str]) -> tuple[list[str], list[str]]
 
 def policy(allow: list[str]) -> dict:
     """auth.identity.policy of the security token: the Deny of DENIED, then the Allow of `allow`."""
-    return build_policy(list(allow), list(DENIED))
+    return build_policy(fit(list(allow), list(DENIED))[0], list(DENIED))
 
 
 def _types(req: dict, key: str) -> list[str]:
@@ -341,19 +341,51 @@ def recorded_ids(run: dict) -> list[str]:
                    and c.get("state") != "removed"})
 
 
-MAX_ACTIONS, MAX_STATEMENTS, MAX_POLICY = 100, 8, 6144
-"""The limits IAM puts on a policy (error codes IAM.1033, IAM.1028 and IAM.1021 of the IAM API reference)."""
+MAX_ACTIONS, MAX_STATEMENTS, MAX_POLICY = 100, 8, 2000
+"""The limits IAM puts on a policy: 8 statements of 100 actions (IAM.1028, IAM.1033 of the IAM API reference) and,
+for the inline policy of a security token, about 2048 characters of compact JSON, whatever the actions (live probe
+of 2026-12-10 on tcp-10503, evidence of tcp-bvem: 2041 taken, 2082 refused with "Policy size exceed limit or format
+error." and no error code; the 6144 of IAM.1021 holds for a custom policy only). 2000 leaves a margin."""
+
+
+def _size(policy: dict) -> int:
+    return len(json.dumps(policy, separators=(",", ":")))
+
+
+def fit(allow: list[str], deny: list[str]) -> tuple[list[str], list[str]]:
+    """(allow, the resource types it names as a whole) within MAX_POLICY: while the policy is too long, the resource
+    type with the most single actions (iam:permissions has 24 for a landing zone) becomes svc:type:*. The Deny is
+    never shortened, so whatever DENIED names stays out of a collapsed type. Nothing becomes a whole service."""
+    allow, whole = list(dict.fromkeys(allow)), []
+    while _size(_statements(allow, deny)) > MAX_POLICY:
+        groups: dict[str, list[str]] = {}
+        for a in allow:
+            svc, res, act = a.split(":", 2)
+            if res != "*" and act != "*":
+                groups.setdefault("%s:%s" % (svc, res), []).append(a)
+        big = max(groups.items(), key=lambda kv: (len(kv[1]), kv[0]), default=(None, []))
+        if len(big[1]) < 2:
+            break
+        at = allow.index(big[1][0])
+        allow = [a for a in allow if a not in big[1]]
+        allow.insert(min(at, len(allow)), big[0] + ":*")
+        whole.append(big[0] + ":*")
+    return allow, whole
+
+
+def _statements(allow: list[str], deny: list[str]) -> dict:
+    statements = [{"Effect": "Deny", "Action": list(deny)}] if deny else []
+    statements += [{"Effect": "Allow", "Action": list(allow[i:i + MAX_ACTIONS])}
+                   for i in range(0, len(allow), MAX_ACTIONS)]
+    return {"Version": "1.1", "Statement": statements}
 UNREGISTERED_RE = re.compile(r"Action '([a-z][a-zA-Z0-9]*:[a-zA-Z0-9*]+:[a-zA-Z0-9*]+)' has not been registered")
 
 
 def build_policy(allow: list[str], deny: list[str]) -> dict:
     """auth.identity.policy within IAM's limits: one Deny of `deny` (when any), then the Allow of `allow` in
-    statements of at most MAX_ACTIONS actions each. Over the limits it refuses rather than widen anything."""
-    statements = [{"Effect": "Deny", "Action": list(deny)}] if deny else []
-    statements += [{"Effect": "Allow", "Action": list(allow[i:i + MAX_ACTIONS])}
-                   for i in range(0, len(allow), MAX_ACTIONS)]
-    out = {"Version": "1.1", "Statement": statements}
-    if len(statements) > MAX_STATEMENTS or len(json.dumps(out, separators=(",", ":"))) > MAX_POLICY:
+    statements of at most MAX_ACTIONS actions each. Over the limits it refuses (fit() comes first)."""
+    out = _statements(allow, deny)
+    if len(out["Statement"]) > MAX_STATEMENTS or _size(out) > MAX_POLICY:
         raise _refused("refused: the rights of this folder's types do not fit into one IAM policy (%d actions, at "
                        "most %d statements of %d and %d characters); split the folder"
                        % (len(allow) + len(deny), MAX_STATEMENTS, MAX_ACTIONS, MAX_POLICY))
@@ -367,7 +399,8 @@ def _token(signer, seconds: int, allow: list[str]):
     evidence. The credential is never asked for without a policy: any other refusal ends with IAM's code.
     KB-TLN2 (live, 2026-10-26): an inline policy on a token credential narrows OBS only; outside OBS the credential
     holds the rights of the admin login whatever the policy says, and the plan check is what holds the line."""
-    allow, deny, dropped = list(allow), list(DENIED), []
+    deny, dropped = list(DENIED), []
+    allow, whole = fit(list(allow), deny)
     for _try in range(len(allow) + len(deny) + 2):
         try:
             got, _life = signer._security_token(seconds, policy=build_policy(allow, deny))
@@ -387,7 +420,10 @@ def _token(signer, seconds: int, allow: list[str]):
                 continue
             raise _refused("refused: %s%s" % (err, "; left out before: " + ", ".join(dropped) if dropped else "")) \
                 from None
-        shape = "Deny %d and Allow %d actions" % (len(deny), len(allow))
+        shape = "Deny %d and Allow %d actions, %d characters" % (len(deny), len(allow),
+                                                                _size(build_policy(allow, deny)))
+        if whole:
+            shape += "; whole resource types to fit IAM's 2048: " + ", ".join(whole)
         return got, shape + ("; IAM refused and left out: " + ", ".join(dropped) if dropped else "")
     raise _refused("refused: IAM refused every shape of the policy (%s)" % ", ".join(dropped))
 

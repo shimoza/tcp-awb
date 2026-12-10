@@ -234,8 +234,13 @@ no IAM action and no wildcard service.
 
 How much the policy holds (KB-TLN2, live on 2026-10-26): an inline policy on a token credential narrows OBS only.
 Outside OBS the credential keeps the rights of the admin login whatever the policy says, so there the policy only
-documents the folder's types and the plan check is what holds the line. The policy stays within IAM's limits (at
-most 8 statements of 100 actions and 6144 characters); a folder over them is refused with a line to split it. IAM
+documents the folder's types and the plan check is what holds the line. The policy stays within IAM's limits: at
+most 8 statements of 100 actions and, for a security token, about 2048 characters of compact JSON whatever the
+actions (live probe of 2026-12-10 on tcp-10503, KB-6LKM: 2041 taken, 2082 refused with "Policy size exceed limit or
+format error." and no code; the 6144 of the docs holds for a custom policy only). The key service keeps it under
+2000: while it is longer, the resource type with the most single actions is named as a whole (`iam:permissions:*`
+for a landing zone), never a whole service, and the Deny is never shortened, so what it names stays out. A folder
+still over the limit is refused with a line to split it. IAM
 answers 400 IAM.1036 for an action it has not registered (dev asks 2026-12-10-tcp-bqxi-14 and -15): the key service
 leaves out exactly the action IAM names and asks again, and a 400 that names none drops the Deny statement once. The
 credential is never asked for without a policy. The run log and the key service log name the shape IAM took and

@@ -1165,7 +1165,7 @@ class _Auth:
             body["auth"]["identity"]["policy"] = policy
         status, _h, raw = _http("POST", self._iam() + "/v3.0/OS-CREDENTIAL/securitytokens",
                                 {"Content-Type": "application/json;charset=utf8", "X-Auth-Token": token},
-                                json.dumps(body).encode("utf-8"), timeout=30.0)
+                                json.dumps(body, separators=(",", ":")).encode("utf-8"), timeout=30.0)
         if status == 401:
             raise LabAdminError(STALE_LOGIN_LINE)
         try:
