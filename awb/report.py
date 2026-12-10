@@ -60,6 +60,9 @@ class FileRecord:
     reasons: list[str] = field(default_factory=list)         # dropped items and why: private
     check_classes: Counter = field(default_factory=Counter)  # class -> hits of the final check that withheld the copy
     headings: int = 0         # names the wipe took out of the headings of the copy (class heading of a dry run)
+    tree: dict = field(default_factory=dict)         # part id -> path of a member in the archive tree: private only
+    tree_public: dict = field(default_factory=dict)  # part id -> the same path wiped, its copy below <file id>/
+    tree_state: dict = field(default_factory=dict)   # part id -> copied | withheld (the member copies of a package)
 
     def counts(self) -> Counter:
         total: Counter = Counter()

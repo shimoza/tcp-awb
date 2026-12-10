@@ -1460,16 +1460,35 @@ def _take_project(ctx: Context, code: str, project, ident: str, named: str | Non
         raise XchgError(hold_line(code, "size"))
     p = ctx.paths_fn()
     config.ensure_layout(p)
+    with _TAKING_LOCK:
+        if (f["key"], f["etag"]) in _TAKING:
+            return {"ok": True, "state": "busy"}
+        _TAKING.add((f["key"], f["etag"]))
     dst = p.inbox / bucket._local_name(f["rel"], p.inbox)
-    ctx.client("owner").get(f["key"], dst)
-    os.chmod(dst, 0o600)
-    bucket._remember(p, f["key"], f["etag"])
     try:
-        with _input_direct(ctx):
-            res = intake.run([dst], customer, p, project=code)
-    except intake.IntakeError:
-        return _hold(ctx, code, customer, "intake")
-    return _taken(ctx, code, customer, res)
+        ctx.client("owner").get(f["key"], dst)
+        os.chmod(dst, 0o600)
+        try:
+            with _input_direct(ctx):
+                res = intake.run([dst], customer, p, project=code)
+        except intake.IntakeError:
+            return _hold(ctx, code, customer, "intake")
+        # taken only once the intake ran: a take that failed or was cut leaves the file new in in/, so the next take
+        # runs it again (dev ask of 2026-12-10: a failed take marked the file taken with no copy)
+        bucket._remember(p, f["key"], f["etag"])
+        return _taken(ctx, code, customer, res)
+    finally:
+        # the intake moved the original into the vault, or took the run back: what is left in the vault inbox is
+        # this take's download and goes
+        dst.unlink(missing_ok=True)
+        with _TAKING_LOCK:
+            _TAKING.discard((f["key"], f["etag"]))
+
+
+_TAKING: set[tuple[str, str]] = set()
+"""(key, etag) of the files of in/ whose take runs in this service: a second take of one of them is answered busy and
+never runs the intake twice (the session's call may have given up while the intake of a large package went on)."""
+_TAKING_LOCK = threading.Lock()
 
 
 def owner_folder_ok(rel: str) -> bool:

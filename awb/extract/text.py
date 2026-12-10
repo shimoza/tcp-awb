@@ -532,7 +532,7 @@ def unfold_calendar(text: str) -> str:
 
 CODE_PROFILES = {
     ".ps1": "ps", ".psm1": "ps", ".psd1": "ps", ".sh": "sh", ".py": "py", ".bat": "bat", ".cmd": "bat",
-    ".tf": "tf", ".yaml": "yaml", ".yml": "yaml", ".json": "json", ".sql": "sql",
+    ".tf": "tf", ".tfvars": "tf", ".hcl": "tf", ".yaml": "yaml", ".yml": "yaml", ".json": "json", ".sql": "sql",
 }
 """The file types the intake keeps whole: the profile of the scanner below by suffix. Names, secrets and addresses are
 looked for in the string literals and comments of such a file only; the rest of the file arrives as it is."""

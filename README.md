@@ -167,6 +167,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 |---|---|---|
 | `awb start project --goal "..." --customer new` | a new piece of work in one command: code, forms, folder and import | [owner guide](docs/owner-guide.md) |
 | `awb import CODE --trusted DIR` | customer material into a project through the entry check | [customer data](docs/dmz.md) |
+| `awb import CODE package.zip` | a source package (ZIP or tar.gz of a repository): every text file a wiped copy of its own with the folder tree kept, `.git` and other tool folders skipped, binaries listed, progress on the terminal; the project gets it as `input/<file id>/` | [customer data](docs/dmz.md) |
 | `awb import dry-report [CODE]` | whether an intake fix holds on the real originals: the dry run of the failed imports after a deploy that changed the intake, read before the owner runs a redo; each file shows the names wiped in its headings (`heading N`) | [install](docs/install.md) |
 | `awb price find ecs --grep s3.large` | live prices with every term | [architect guide](docs/architect-guide.md) |
 | `awb price pool ecs --flavor F --os Windows --hours 2720 --term R24` | Reserved for many machines; a workbook line with `mode: pool` does the same | [architect guide](docs/architect-guide.md) |

@@ -56,6 +56,21 @@ customer data out of the model as far as it can:
   `## Paths`. The private report keeps
   the path as written and `--redo` writes the same path again; a path in which the final check still finds something
   reads `withheld, see the private report` (ask 2026-11-27-tcp-7c7b-1).
+  A source package (a ZIP or tar.gz of a Terraform or other repository, dev asks 2026-12-10-tcp-bqxi-17 to -20) is a
+  normal case. Members below a tool folder (`.git`, `.terraform`, `node_modules`, `__pycache__`, `.venv` and the like)
+  are skipped before any limit counts and listed in the notes with their counts (`tool folders skipped: .git 198
+  member(s)`). Binaries, lock files above 256 KB and members above 16 MB are listed and not copied. Every text member
+  (`.tf`, `.tfvars`, `.hcl`, `.md`, `.yaml`, `.json`, `.py`, `.sh`, `.ps1`, `.txt`, `.toml`, `.tpl`, `.j2` and the like)
+  gets its own wiped copy in `<file id>/` next to `<file id>.md`, with the folder tree of the package; each path is
+  wiped like a folder import and each copy passes the final check on its own, so one member with a finding is withheld
+  alone. `<file id>.md` keeps the listing, the notes and the text of the other members. `awb inbox take --outbox` of
+  the project puts the folder into `input/<file id>/` (one name check over all its copies; a redo replaces it).
+  `.tfvars` and `.hcl` are read as Terraform code, so only their strings and comments are wiped. One archive tree lists
+  up to 20000 members and unpacks up to 512 MB; the zip-bomb and path guards stay (a member with `..` or an absolute
+  path gets no copy in the tree). While a package runs the owner's terminal shows the stage and the members, at most
+  one line a second (`F-XXXX reading: 812 of 3000 members`, then `checking`, `paths`, `wiping`, `checking copies`).
+  A take of a project (`awb inbox take`) waits up to 30 minutes for the intake; a take that fails leaves the file new in
+  `in/`, so the next take runs it again, and a take of a file whose intake still runs says so.
   Inside a kept host name or web address, and inside a backtick span, two forms still become tokens (ask
   2026-11-27-tcp-7c7b-3): a first name of `rules/first-names.txt` as one label or one dash part of a host name
   (`NAME-dev`, `build.NAME.HOST`; the rest of the host stays) and the account of a code-host address

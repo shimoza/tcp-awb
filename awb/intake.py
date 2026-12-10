@@ -146,6 +146,8 @@ class IntakeResult:
     stamp: str = ""           # the stamp of the private report: what `awb import CODE --redo STAMP` takes
     failed: list[str] = field(default_factory=list)   # file ids with no copy whose original is in the vault (importfail)
     lab_input: dict = field(default_factory=dict)     # the copies put into input/ of the lab bucket (awb/inputcopy.py)
+    trees: dict = field(default_factory=dict)         # file id -> its folder of member copies in the outbox (packages)
+    members: Counter = field(default_factory=Counter)  # member copies: copied, withheld
 
     @property
     def blocked(self) -> bool:
@@ -263,6 +265,69 @@ def _walk(ex, part_id: str):
         yield from _walk(child, "%s.%d" % (part_id, i))
 
 
+def _member_rel(name: str) -> str:
+    """The path of an archive member as a relative path of the tree (`_relative_path`): backslashes as slashes, a
+    leading ./ dropped. An absolute path or one with a dot-dot piece is no path ("") and its copy stays in the
+    Markdown copy: no member is ever written outside the folder of its file."""
+    if not isinstance(name, str):
+        return ""
+    value = name.replace("\\", "/")
+    while value.startswith("./"):
+        value = value[2:]
+    return _relative_path(value.rstrip("/")) if not value.startswith("/") else ""
+
+
+def _member_paths(ex, fid: str) -> dict[str, str]:
+    """part id -> path in the archive tree of every member of an archive (zip, tar) that is no archive itself; a member
+    of an archive nested in it lies below the nested archive's own path. Empty for any other file and for a single
+    compressed file (report.txt.gz)."""
+    out: dict[str, str] = {}
+    if ex.kind not in _extract.ARCHIVE_KINDS or ex.meta.get("compressed_single_file"):
+        return out
+
+    def walk(node, pid: str, prefix: str) -> None:
+        for i, child in enumerate(node.children or [], start=1):
+            cid = "%s.%d" % (pid, i)
+            rel = _member_rel(str(child.meta.get("member") or ""))
+            if not rel:
+                continue
+            if child.kind in _extract.ARCHIVE_KINDS and not child.meta.get("compressed_single_file"):
+                walk(child, cid, prefix + rel + "/")
+            else:
+                out[cid] = prefix + rel
+    walk(ex, fid, "")
+    return out
+
+
+TREE_KINDS = ("text", "json")
+"""The member kinds of a package that get a copy of their own in the tree: source, configuration and plain text (a
+csv, an html page or a document keeps its text in the Markdown copy of the file)."""
+TREE_WITHHELD = "_paths-withheld"
+"""The folder of the tree for a member whose wiped path the final check withheld: its copy is named by its part id."""
+PATH_BATCH = 200
+"""Wiped member paths checked together in one text (the check of a longer text costs more than its share)."""
+PROGRESS_EVERY = 1.0
+"""Seconds between two progress lines of one file (dev ask of 2026-12-10)."""
+
+
+class _Ticker:
+    """The progress of one file on the owner's terminal: stage and members done of the total, at most one line per
+    PROGRESS_EVERY seconds. Carries the file id and counts, never a name."""
+
+    def __init__(self, progress):
+        self.progress = progress
+        self.last = time.monotonic()
+
+    def __call__(self, stage: str, done: int, total: int) -> None:
+        if not self.progress:
+            return
+        now = time.monotonic()
+        if now - self.last < PROGRESS_EVERY:
+            return
+        self.last = now
+        self.progress("%s: %d of %d members" % (stage, done, total) if total else "%s: %d members" % (stage, done))
+
+
 def _suffix(name: str, engine: _Engine) -> str:
     """The original suffix when it is a plain short suffix that carries nothing, else none."""
     suffix = Path(name).suffix
@@ -273,7 +338,17 @@ def _suffix(name: str, engine: _Engine) -> str:
 
 def _output_text(record: _report.FileRecord, bodies: dict[str, str]) -> str:
     lines: list[str] = []
+    rows: list[str] = []
     for i, part in enumerate(record.parts):
+        state = record.tree_state.get(part.part_id)
+        if i and state:
+            # a member with a copy of its own in the tree: its body is not repeated here, the listing above names it;
+            # a row only for a member withheld or one whose path was withheld
+            copy = "%s/%s" % (record.file_id, record.tree_public[part.part_id]) if state == "copied" else state
+            if state != "copied" or copy.startswith("%s/%s/" % (record.file_id, TREE_WITHHELD)):
+                rows.append("| %s | %s | %s | %s |" % (part.part_id, _report._cell(copy), part.kind,
+                                                       _report._cell("; ".join(part.public_notes) or "none")))
+            continue
         if i == 0:
             lines += ["# %s" % part.part_id, ""]
         else:
@@ -287,6 +362,14 @@ def _output_text(record: _report.FileRecord, bodies: dict[str, str]) -> str:
         body = bodies.get(part.part_id, "")
         if body.strip():
             lines += ["", body.strip("\n")]
+    if record.tree_state:
+        copied = sum(1 for v in record.tree_state.values() if v == "copied")
+        lines += ["", "## Member copies", "",
+                  "%d member(s) of this package have a wiped copy of their own in the folder %s/ next to this file "
+                  "(input/%s/ of the project), with the folder tree of the package; the names in each are wiped like "
+                  "this text. %d withheld." % (copied, record.file_id, record.file_id, len(record.tree_state) - copied)]
+        if rows:
+            lines += ["", "| member | copy | kind | notes |", "| --- | --- | --- | --- |"] + rows
     return "\n".join(lines) + "\n"
 
 
@@ -374,23 +457,34 @@ def _public_path_of(engine: _Engine, path: str, where: str, code: bool) -> str:
     """`_public_path` with the code flag of the engine set for a path of a code file."""
     out = []
     for piece in path.split("/"):
-        counts: Counter = Counter()
-        clean, _ = engine.sanitize(cleanlogs.wipe_secrets(piece, counts), where)
-        clean = _wipe_path_words(engine, clean, where)
-        clean = gate.wipe_gate_classes(clean)[0]
-        if code:
-            # the path of a code file names a module or a script: every token in the form the code carries
-            clean = code_safe_tokens(engine, clean, always=True, original=piece)
-        if not clean or "/" in clean or "\n" in clean:
+        clean = _path_piece(engine, piece, where, code)
+        if not clean:
             return PATH_WITHHELD
         out.append(clean)
     masked = "/".join(out)
-    # the line as the copy carries it and its pieces apart, as the candidate rules read a line of prose
-    line = "- path: %s\n" % masked
-    if (engine.leaks(line, candidates=False) or _body_hits(engine, line)
-            or _body_hits(engine, masked.replace("/", " / ")) or not _public_safe(engine, masked)):
-        return PATH_WITHHELD
-    return masked
+    return masked if _path_line_clean(engine, masked) else PATH_WITHHELD
+
+
+def _path_piece(engine: _Engine, piece: str, where: str, code: bool) -> str:
+    """One piece of a path wiped (`_public_path`); "" when it cannot stand as a piece of a path."""
+    counts: Counter = Counter()
+    clean, _ = engine.sanitize(cleanlogs.wipe_secrets(piece, counts), where)
+    clean = _wipe_path_words(engine, clean, where)
+    clean = gate.wipe_gate_classes(clean)[0]
+    if code:
+        # the path of a code file names a module or a script: every token in the form the code carries
+        clean = code_safe_tokens(engine, clean, always=True, original=piece)
+    if not clean or "/" in clean or "\n" in clean:
+        return ""
+    return clean
+
+
+def _path_line_clean(engine: _Engine, masked: str) -> bool:
+    """The final check of wiped paths (one per line): the lines as the copy carries them and their pieces apart, as the
+    candidate rules read a line of prose."""
+    line = "".join("- path: %s\n" % m for m in masked.split("\n"))
+    return not (engine.leaks(line, candidates=False) or _body_hits(engine, line)
+                or _body_hits(engine, masked.replace("/", " / ")) or not _public_safe(engine, masked))
 
 
 def _path_names(engine: _Engine, files) -> dict[str, str]:
@@ -398,6 +492,8 @@ def _path_names(engine: _Engine, files) -> dict[str, str]:
     copy that names the module or script by that word gets the same form, so the path and the import agree."""
     wanted = {"%s path" % fr.file_id for fr in files if fr.relative_path and _code_path(fr.relative_path)
               and fr.public_path and fr.public_path != PATH_WITHHELD}
+    wanted |= {"%s path" % pid for fr in files for pid, rel in fr.tree.items()
+               if _code_path(rel) and fr.tree_public.get(pid) not in (None, "", PATH_WITHHELD)}
     out: dict[str, str] = {}
     for hit in engine.hits.values():
         if wanted.intersection(hit.where) and _SAFE_TOKEN_RE.fullmatch(hit.token) and len(hit.value) >= 2:
@@ -948,7 +1044,7 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
 
 
 def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | None = None, trusted: bool = False,
-                paths: dict | None = None):
+                paths: dict | None = None, progress=None):
     """Steps 2 to 4: the customer, file ids, extraction, detection and the forms the run learns. No stop."""
     entries = register.load(p.register)
     cust, is_new = _resolve_customer(customer, entries, p)
@@ -977,7 +1073,11 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
                 with os.fdopen(os.dup(fd), "rb") as stream, snapshot.open("xb") as output:
                     os.fchmod(output.fileno(), 0o600)
                     shutil.copyfileobj(stream, output)
-                ex = _extract.extract(snapshot)
+                from awb.extract import archive as _archive
+
+                tick = _Ticker(progress)
+                with _archive.walk_progress(lambda done, total: tick("%s reading" % fid, done, total)):
+                    ex = _extract.extract(snapshot)
             if _source_state(src) != before or _identity(os.fstat(fd)) != before:
                 raise IntakeError("an input changed during intake, nothing was archived")
             sources[src] = before
@@ -991,7 +1091,10 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
                                                                  for x in fr.relative_path.split("/")))
         parts = list(_walk(ex, fid))
         extractions[fid] = parts
-        for part_id, pex in parts:
+        fr.tree = _member_paths(ex, fid)
+        tick = _Ticker(progress)
+        for number, (part_id, pex) in enumerate(parts):
+            tick("%s checking" % fid, number, len(parts))
             label = src.name if part_id == fid else _label_of(pex)
             fr.parts.append(_report.Part(part_id=part_id, label=label, kind=pex.kind, state=pex.state,
                                          notes=list(pex.notes), meta=dict(pex.meta)))
@@ -1040,7 +1143,7 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
     encrypted = vault_encrypted(p)
     if progress:
         progress("checking %d file%s" % (len(files), "" if len(files) == 1 else "s"))
-    cust, engine, rec, extractions, now, sources = _detect_all(files, customer, p, redo, trusted, paths)
+    cust, engine, rec, extractions, now, sources = _detect_all(files, customer, p, redo, trusted, paths, progress)
     rec.reviewed = reviewed
     stamp = now.strftime("%Y-%m-%d-%H%M%S")
     private_path = p.private_reports / cust / ("%s.md" % stamp)
@@ -1060,9 +1163,11 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
     outputs: list[Path] = []
     check_failed: set[str] = set()
     moved: list[tuple[Path, Path, str]] = []
+    trees: list[tuple[Path, Path]] = []      # (staging folder, folder of the member copies) of each package
+    placed: list[Path] = []
     try:
         _write_outputs(rec, extractions, engine, outdir, outputs, check_failed, replace=redo is not None,
-                       progress=progress)
+                       progress=progress, trees=trees)
         for src in files:
             if _source_state(src) != sources[src]:
                 raise IntakeError("an input changed during intake, nothing was archived")
@@ -1129,9 +1234,16 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
             private_written, report_unsealed = _write_private_report(p, private_path, rec, encrypted)
         except _Undo as undo:
             raise IntakeError(UNDONE) from None
+        for staging, final in trees:
+            _place_tree(staging, final)
+            placed.append(final)
     except BaseException:
         _undo(p, cust, moved, outputs, [])
         _restore(saved)
+        for staging, final in trees:
+            shutil.rmtree(staging, ignore_errors=True)
+        for final in placed:
+            shutil.rmtree(final, ignore_errors=True)
         raise
     from awb import importfail, intake_counts
     intake_counts.record_intake(p, cust, len(rec.candidates), extractor=_report.extractor_word(rec))
@@ -1149,6 +1261,9 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
             for cls, n in part.counts.items():
                 if cls in wipe.WIPE_CLASSES:
                     wiped[wipe.TOKEN_TEXT[cls]] += n
+    members: Counter = Counter()
+    for f in rec.files:
+        members.update(v for k, v in f.tree_state.items() if f.output is not None or v == "withheld")
     gate_left = {}
     for out in outputs:
         try:
@@ -1163,7 +1278,8 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                         unsealed=unsealed + report_unsealed, wiped=wiped, held=sorted(check_failed),
                         pictures=pictures_total, reviewed=reviewed, candidates=len(rec.candidates),
                         kept=kept_counts(rec), learn=Counter(rec.learn), stamp=run_stamp,
-                        failed=[r[0] for r in log_rows if importfail.is_failure(r[2], r[3], r[4])])
+                        failed=[r[0] for r in log_rows if importfail.is_failure(r[2], r[3], r[4])],
+                        trees={final.name: final for final in placed}, members=members)
 
 
 @_quiet_io
@@ -1305,7 +1421,7 @@ def _public_text(rec: _report.Run, engine: _Engine) -> str:
 
 
 def _write_outputs(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Path],
-                   check_failed: set[str], replace: bool = False, progress=None) -> None:
+                   check_failed: set[str], replace: bool = False, progress=None, trees: list | None = None) -> None:
     """Steps 6 and 7: sanitise every file, write its output and check it before and after writing: the
     registered forms, the structured data and the second check over the whole text, the candidate rules and the
     learned forms over the body."""
@@ -1313,10 +1429,11 @@ def _write_outputs(rec, extractions, engine: _Engine, outdir: Path, outputs: lis
     for fr in rec.files:
         if fr.relative_path:
             fr.public_path = _public_path(engine, fr.relative_path, "%s path" % fr.file_id)
+        fr.tree_public = _tree_public(engine, fr, dict(extractions[fr.file_id]), progress)
     names = _path_names(engine, rec.files)
     for number, fr in enumerate(rec.files, start=1):
         started = time.monotonic()
-        _write_one(rec, extractions, engine, outdir, outputs, check_failed, replace, fr, names)
+        _write_one(rec, extractions, engine, outdir, outputs, check_failed, replace, fr, names, progress, trees)
         if progress:
             progress("file %d of %d: %s, %.1f s" % (number, len(rec.files), fr.file_id, time.monotonic() - started))
 
@@ -1438,13 +1555,19 @@ def _prose_hits(engine: _Engine, text: str, views: list[tuple[str, str, str, lis
 
 
 def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Path], check_failed: set[str],
-               replace: bool, fr, names: dict[str, str] | None = None) -> None:
-    """Steps 6 and 7 for one file. `names` are the words of the code paths in their safe form (`_path_names`)."""
+               replace: bool, fr, names: dict[str, str] | None = None, progress=None,
+               trees: list | None = None) -> None:
+    """Steps 6 and 7 for one file. `names` are the words of the code paths in their safe form (`_path_names`). A
+    member of a package (`fr.tree`, kinds TREE_KINDS) is checked on its own and gets a copy of its own in a staging
+    folder that `_run` puts in place as `<file id>/` when the run succeeds (`trees`); its body is not repeated in the
+    Markdown copy, which lists it. A member the final check finds something in is withheld alone."""
     bodies: dict[str, str] = {}
     # (body, as the checks read it, its prose alone, its prose pieces) of every code file
-    views: list[tuple[str, str, str, list[str]]] = []
+    views_of: dict[str, tuple[str, str, str, list[str]]] = {}
     by_id = dict(extractions[fr.file_id])
-    for part in fr.parts:
+    tick = _Ticker(progress)
+    for number, part in enumerate(fr.parts):
+        tick("%s wiping" % fr.file_id, number, len(fr.parts))
         pex = by_id[part.part_id]
         # the secret wipe of awb clean (awb/cleanlogs.py) first: a key, a token, a password field and a password
         # in prose become [secret]; the lines the gate still finds a secret in go after the sanitising
@@ -1465,10 +1588,10 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         body, gate_counts = gate.wipe_gate_classes(body)     # a home path and a blocklist word, also when trusted
         if pex.code:
             body = apply_path_names(code_safe_tokens(engine, body, pex.code, original=source), names or {})
-            views.append((body.strip("\n"), _extract_text.mask_code(body, pex.code).strip("\n"),
-                          _extract_text.mask_code(body, pex.code, prose=True).strip("\n"),
-                          [body[a:b] for a, b, kind in _extract_text.literal_pieces(body, pex.code)
-                           if kind == "prose" and body[a:b].strip()]))
+            views_of[part.part_id] = (body.strip("\n"), _extract_text.mask_code(body, pex.code).strip("\n"),
+                                      _extract_text.mask_code(body, pex.code, prose=True).strip("\n"),
+                                      [body[a:b] for a, b, kind in _extract_text.literal_pieces(body, pex.code)
+                                       if kind == "prose" and body[a:b].strip()])
         counts.update(wiped)
         counts.update(gate_counts)
         bodies[part.part_id] = body
@@ -1496,16 +1619,13 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         fr.reasons.append("no text to write, no output")
         fr.public_path = ""
         return
+    copies = _member_copies(engine, fr, by_id, bodies, views_of, tick)
+    views = [v for pid, v in views_of.items() if pid not in fr.tree_state]
     if fr.relative_path and not fr.public_path:
         fr.public_path = _public_path(engine, fr.relative_path, "%s path" % fr.file_id)
     out = outdir / ("%s.md" % fr.file_id)
-    text = _output_text(fr, bodies)
-    seen = _code_view(text, views)
-    with code_prose(engine, views):
-        hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, text, views)
-    if views:
-        hits += _registered_hits(engine, text)
-    hits += _name_check_hits(engine, text, views)
+    text = _output_text(fr, {k: v for k, v in bodies.items() if k not in fr.tree_state})
+    hits = _final_hits(engine, text, views)
     if not hits:
         existed = os.path.lexists(out)
         try:
@@ -1525,15 +1645,14 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         # replaces, and the second check would read the code itself (C-12)
         with open(out, encoding="utf-8", newline="") as fh:
             written_text = fh.read()
-        seen = _code_view(written_text, views)
-        with code_prose(engine, views):
-            hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, written_text, views)
-        if views:
-            hits += _registered_hits(engine, written_text)
-        hits += _name_check_hits(engine, written_text, views)
+        # the same characters give the same answer: only a copy that reads back otherwise is checked again (a large
+        # package paid the whole check twice, dev ask of 2026-12-10)
+        hits = [] if written_text == text else _final_hits(engine, written_text, views)
         if hits:
             out.unlink(missing_ok=True)
             outputs.remove(out)
+    if not hits and copies and trees is not None:
+        trees.append((_write_tree(outdir, fr.file_id, copies), outdir / fr.file_id))
     if hits:
         check_failed.add(fr.file_id)
         fr.state = "failed"
@@ -1545,6 +1664,132 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         fr.parts[0].public_notes.append("final check failed (%s), output deleted" % classes)
         return
     fr.output = out
+
+
+def _final_hits(engine: _Engine, text: str, views: list[tuple[str, str, str, list[str]]]) -> list[Span]:
+    """The final check of one text that is to be written: the registered forms, the structured data and the second
+    check over the code view, the candidate rules and the learned forms over the prose, the registered forms over the
+    code of a code file and the names in headings."""
+    seen = _code_view(text, views)
+    with code_prose(engine, views):
+        hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, text, views)
+    if views:
+        hits += _registered_hits(engine, text)
+    return hits + _name_check_hits(engine, text, views)
+
+
+def _tree_public(engine: _Engine, fr, by_id: dict, progress=None) -> dict[str, str]:
+    """part id -> the wiped path of every member of a package that may get a copy of its own (`_public_path`)."""
+    out: dict[str, str] = {}
+    tick = _Ticker(progress)
+    wanted = [(pid, rel) for pid, rel in fr.tree.items() if by_id[pid].kind in TREE_KINDS]
+    # a folder or a file name repeats in a package (modules/x/main.tf): each piece is wiped once per form of path
+    pieces: dict[tuple[str, bool], str] = {}
+    for number, (pid, rel) in enumerate(wanted):
+        tick("%s paths" % fr.file_id, number, len(wanted))
+        code = _code_path(rel)
+        clean = []
+        with code_prose(engine, code):
+            for piece in rel.split("/"):
+                if (piece, code) not in pieces:
+                    pieces[(piece, code)] = _path_piece(engine, piece, "%s path" % pid, code)
+                clean.append(pieces[(piece, code)])
+        out[pid] = "/".join(clean) if all(clean) else PATH_WITHHELD
+    # the lines of code paths and of other paths checked together, each in the mode `_public_path` reads them in; only
+    # when that finds something each path of the group is checked on its own
+    for code in (True, False):
+        group = [pid for pid, rel in wanted if _code_path(rel) == code and out[pid] != PATH_WITHHELD]
+        with code_prose(engine, code):
+            for n in range(0, len(group), PATH_BATCH):
+                batch = group[n:n + PATH_BATCH]
+                if not _path_line_clean(engine, "\n".join(out[pid] for pid in batch)):
+                    for pid in batch:
+                        if not _path_line_clean(engine, out[pid]):
+                            out[pid] = PATH_WITHHELD
+    return out
+
+
+def _member_copies(engine: _Engine, fr, by_id: dict, bodies: dict[str, str],
+                   views_of: dict, tick) -> list[tuple[str, str]]:
+    """(path in the tree, text) of every member of a package that gets a copy of its own: a member of TREE_KINDS
+    with text. Each is checked on its own (`_final_hits`); one with a hit is withheld alone, its notes say so.
+    Sets `fr.tree_state`."""
+    out: list[tuple[str, str]] = []
+    taken: set[str] = set()
+    wanted = [pid for pid in fr.tree if by_id[pid].kind in TREE_KINDS and bodies.get(pid, "").strip()]
+    for number, pid in enumerate(wanted):
+        tick("%s checking copies" % fr.file_id, number, len(wanted))
+        part = next(x for x in fr.parts if x.part_id == pid)
+        body = bodies[pid]
+        hits = _final_hits(engine, body, [views_of[pid]] if pid in views_of else [])
+        if hits:
+            classes = _report.counts_text(Counter(h.cls for h in hits), raw=True)
+            part.notes.append("final check found %s, member copy withheld" % classes)
+            part.public_notes.append("final check failed (%s), member copy withheld" % classes)
+            fr.tree_state[pid] = "withheld"
+            continue
+        path = fr.tree_public.get(pid) or PATH_WITHHELD
+        if path == PATH_WITHHELD:
+            path = "%s/%s%s" % (TREE_WITHHELD, pid, _suffix(fr.tree[pid], engine))
+        if path in taken:
+            stem, dot, suffix = path.rpartition(".")
+            path = "%s-%s.%s" % (stem, pid, suffix) if dot and "/" not in suffix else "%s-%s" % (path, pid)
+        taken.add(path)
+        fr.tree_public[pid] = path
+        fr.tree_state[pid] = "copied"
+        out.append((pid, path, body))
+    # a file where another member needs a folder of that name (a and a/b): the file goes to the withheld folder
+    folders = {"/".join(path.split("/")[:k]) for _, path, _ in out for k in range(1, path.count("/") + 1)}
+    for n, (pid, path, body) in enumerate(out):
+        if path in folders:
+            fr.tree_public[pid] = path = "%s/%s%s" % (TREE_WITHHELD, pid, _suffix(fr.tree[pid], engine))
+            out[n] = (pid, path, body)
+    return [(path, body) for _, path, body in out]
+
+
+def _write_tree(outdir: Path, fid: str, copies: list[tuple[str, str]]) -> Path:
+    """The member copies of a package into a new staging folder of the outbox (folders with the mode of the outbox
+    folder, files 640); `_place_tree` renames it to `<file id>/` once the run succeeded. Every piece of every path is checked
+    again: no empty, dot or dot-dot piece, no slash, no control character, so nothing lands outside the folder."""
+    staging = Path(tempfile.mkdtemp(prefix=".%s.tree-" % fid, dir=outdir))
+    # the folders get the mode of the outbox folder (2770 on a sealed host): the work user's take moves the copies out
+    mode = os.stat(outdir).st_mode & 0o7777 or 0o750
+    try:
+        os.chmod(staging, mode)
+        made: set[Path] = set()
+        for rel, text in copies:
+            pieces = rel.split("/")
+            if (not pieces or any(x in ("", ".", "..") or len(x.encode("utf-8")) > 255
+                                  or any(ord(c) < 32 or ord(c) == 127 for c in x) for x in pieces)):
+                raise IntakeError("a member path of %s is no plain relative path" % fid)
+            folder = staging
+            for piece in pieces[:-1]:
+                folder = folder / piece
+                if folder not in made:
+                    try:
+                        os.mkdir(folder, 0o700)
+                    except FileExistsError:
+                        if folder.is_symlink() or not folder.is_dir():
+                            raise IntakeError("a member path of %s runs through a file" % fid) from None
+                    os.chmod(folder, mode)
+                    made.add(folder)
+            fd = os.open(folder / pieces[-1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o640)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+                fh.write(text)
+                os.fchmod(fh.fileno(), 0o640)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return staging
+
+
+def _place_tree(staging: Path, final: Path) -> None:
+    """The staging folder of a package as `<file id>/` of the outbox; an earlier one (a redo) is replaced."""
+    if os.path.islink(final) or os.path.isfile(final):
+        os.unlink(final)
+    elif os.path.isdir(final):
+        shutil.rmtree(final)
+    os.rename(staging, final)
 
 
 def wipe_text(text: str, p: config.Paths) -> str:
