@@ -4,7 +4,9 @@ Two actions of the op `lab_run`, both only inside the open run of the project on
 tenant, never tcp-10498):
 
     credential   a new temporary AK/SK and security token of the run's tenant from IAM
-                 (POST /v3.0/OS-CREDENTIAL/securitytokens with the domain token of the admin login), valid
+                 (POST /v3.0/OS-CREDENTIAL/securitytokens with the domain token of the admin login and a policy
+                 built from the resource and data source types of the folder, `rights`; ask
+                 2026-12-10-tcp-bqxi-1), valid
                  CRED_SECONDS (one hour) at most; IAM cannot take it back, so the client kills Terraform when it
                  runs out and asks for a new one per command. The answer carries it whole, once, to the client that
                  hands it to the Terraform process. It is never held, never logged and never written; the call log
@@ -87,6 +89,19 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
     "opentelekomcloud_identity_role_assignment_v3": ("iam role-assignments", "iam", "DELETE",
                                                      "/v3/domains/{domain_id}/groups/{group_id}/roles/{role_id}"),
     "opentelekomcloud_identity_agency_v3": ("iam agencies", "iam", "DELETE", "/v3.0/OS-AGENCY/agencies/{id}"),
+    # federation and custom roles (ask 2026-12-10-tcp-bqxi-7): the identity provider's id is its name
+    "opentelekomcloud_identity_provider_v3": ("iam identity-providers", "iam", "DELETE",
+                                              "/v3/OS-FEDERATION/identity_providers/{id}"),
+    "opentelekomcloud_identity_mapping_v3": ("iam mappings", "iam", "DELETE", "/v3/OS-FEDERATION/mappings/{id}"),
+    "opentelekomcloud_identity_protocol_v3": ("iam protocols", "iam", "DELETE",
+                                              "/v3/OS-FEDERATION/identity_providers/{provider_id}/protocols/"
+                                              "{protocol}"),
+    "opentelekomcloud_identity_role_v3": ("iam custom-roles", "iam", "DELETE", "/v3.0/OS-ROLE/roles/{id}"),
+    # FunctionGraph (ask 2026-12-10-tcp-bqxi-7): the function by its URN without the version, so every version goes
+    "opentelekomcloud_fgs_function_v2": ("functiongraph functions", "functiongraph", "DELETE",
+                                         "/v2/{project_id}/fgs/functions/{id}"),
+    "opentelekomcloud_fgs_trigger_v2": ("functiongraph triggers", "functiongraph", "DELETE",
+                                        "/v2/{project_id}/fgs/triggers/{function_urn}/{type}/{id}"),
     # the end schedules the deletion of a key; pending, it is kept by the owner's word (TF_KEPT)
     "opentelekomcloud_kms_key_v1": ("kms keys", "kms", "POST", "/v1.0/{project_id}/kms/schedule-key-deletion"),
     # the system tracker of the tenant: the owner allows it to be taken over and deleted
@@ -104,6 +119,129 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
 """The resource types of the OpenTelekomCloud provider a Terraform run of a lab run may make, with the REST delete
 the end of the run sends for what Terraform left (docs/lab-creates.md, section Terraform). The client refuses a plan
 that makes any other type: development adds it here with its delete first."""
+
+
+FGS_TRIGGER_TYPES = ("TIMER", "APIG", "SMN", "LTS", "OBS", "DMS", "DDS", "KAFKA", "CTS")
+"""The trigger types of FunctionGraph a delete path may name."""
+
+TF_DATA_SERVICES: dict[str, str] = {
+    # data source: the service it reads
+    "opentelekomcloud_images_image_v2": "ims",          # ask 2026-12-10-tcp-bqxi-9
+}
+"""The data sources of a plan that read a service no type of TF_DELETES writes. The hosts of the Terraform uid
+(seal/egress/ALLOW.md, set tf) are exactly iam, the services of TF_DELETES and these: a test holds them equal."""
+
+
+# --------------------------------------------------------------------------- the rights of the credential (ask
+# 2026-12-10-tcp-bqxi-1): the policy of the security token holds only what the types of the folder need
+
+IAM_GROUP_GRANTS = tuple("iam:permissions:%s%s" % (verb, where) for verb in ("grantRoleTo", "revokeRoleFrom",
+                                                                             "checkRoleFor", "listRolesFor")
+                         for where in ("Group", "GroupOnDomain", "GroupOnProject"))
+IAM_AGENCY_GRANTS = tuple("iam:permissions:%s%s" % (verb, where) for verb in ("grantRoleTo", "revokeRoleFrom",
+                                                                              "checkRoleFor", "listRolesFor")
+                          for where in ("Agency", "AgencyOnDomain", "AgencyOnProject"))
+ROLE_READ = ("iam:roles:listRoles", "iam:roles:getRole")
+IAM_RIGHTS: dict[str, tuple[str, ...]] = {
+    # the IAM actions of the action list of the docs mirror (identity-access-management api-ref,
+    # permissions_policies_and_supported_actions); never users, keys, memberships or MFA
+    "opentelekomcloud_identity_group_v3": ("iam:groups:createGroup", "iam:groups:getGroup", "iam:groups:updateGroup",
+                                           "iam:groups:deleteGroup", "iam:groups:listGroups"),
+    "opentelekomcloud_identity_role_assignment_v3": IAM_GROUP_GRANTS + ROLE_READ,
+    "opentelekomcloud_identity_agency_v3": ("iam:agencies:createAgency", "iam:agencies:getAgency",
+                                            "iam:agencies:updateAgency", "iam:agencies:deleteAgency",
+                                            "iam:agencies:listAgencies") + IAM_AGENCY_GRANTS + ROLE_READ,
+    "opentelekomcloud_identity_role_v3": ("iam:roles:createRole", "iam:roles:updateRole", "iam:roles:deleteRole")
+                                         + ROLE_READ,
+    "opentelekomcloud_identity_provider_v3": tuple("iam:identityProviders:%sIdentityProvider" % v
+                                                   for v in ("create", "get", "update", "delete"))
+                                             + ("iam:identityProviders:listIdentityProviders",),
+    "opentelekomcloud_identity_mapping_v3": tuple("iam:identityProviders:%sMapping" % v
+                                                  for v in ("create", "get", "update", "delete"))
+                                            + ("iam:identityProviders:listMappings",),
+    "opentelekomcloud_identity_protocol_v3": tuple("iam:identityProviders:%sProtocol" % v
+                                                   for v in ("create", "get", "update", "delete"))
+                                             + ("iam:identityProviders:listProtocols",),
+    "opentelekomcloud_enterprise_project_v1": ("eps:enterpriseProjects:create", "eps:enterpriseProjects:get",
+                                               "eps:enterpriseProjects:list", "eps:enterpriseProjects:update",
+                                               "eps:enterpriseProjects:enable", "eps:enterpriseProjects:disable"),
+}
+"""Types whose rights are single actions; every other type of TF_DELETES gets the actions of its own service."""
+DATA_IAM_RIGHTS: dict[str, tuple[str, ...]] = {
+    "opentelekomcloud_identity_role_v3": ROLE_READ,
+    "opentelekomcloud_identity_group_v3": ("iam:groups:getGroup", "iam:groups:listGroups"),
+    "opentelekomcloud_identity_project_v3": ("iam:projects:listProjectsForUser",),
+    "opentelekomcloud_identity_agency_v3": ("iam:agencies:getAgency", "iam:agencies:listAgencies"),
+    "opentelekomcloud_enterprise_project_v1": ("eps:enterpriseProjects:get", "eps:enterpriseProjects:list"),
+}
+"""IAM and EPS data sources: their reads only."""
+DATA_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("opentelekomcloud_images_", "ims"), ("opentelekomcloud_compute_", "ecs"), ("opentelekomcloud_ecs_", "ecs"),
+    ("opentelekomcloud_blockstorage_", "evs"), ("opentelekomcloud_evs_", "evs"),
+    ("opentelekomcloud_networking_", "vpc"), ("opentelekomcloud_vpc_", "vpc"), ("opentelekomcloud_lb_", "elb"),
+    ("opentelekomcloud_nat_", "nat"), ("opentelekomcloud_dns_", "dns"), ("opentelekomcloud_er_", "er"),
+    ("opentelekomcloud_kms_", "kms"), ("opentelekomcloud_cts_", "cts"), ("opentelekomcloud_obs_", "obs"),
+    ("opentelekomcloud_enterprise_vpn_", "vpn"), ("opentelekomcloud_lts_", "lts"), ("opentelekomcloud_smn_", "smn"),
+    ("opentelekomcloud_fgs_", "functiongraph"))
+"""Any other data source of the provider reads one service of the Terraform uid's list: get and list there."""
+LOCAL_DATA = ("archive_file",)
+"""Data sources that reach no service (the archive provider zips files of the folder)."""
+BASE_RIGHTS = ("iam:projects:listProjectsForUser",)
+"""What every run needs: the provider finds the project of the region by its name."""
+DENIED = ("iam:users:*", "iam:credentials:*", "iam:mfa:*", "iam:tokens:*", "iam:securitypolicies:*",
+          "iam:projects:createProject", "iam:projects:updateProject", "iam:projects:deleteProject",
+          "iam:permissions:addUserToGroup", "iam:permissions:removeUserFromGroup",
+          "iam:permissions:listRolesForUserOnProject")
+"""A Deny before every Allow: the credential never makes a user or a key, never puts a user into a group and never
+changes a project, whatever the login could do."""
+MAX_TYPES = 200
+
+
+def _data_rights(rtype: str) -> tuple[str, ...] | None:
+    if rtype in LOCAL_DATA:
+        return ()
+    if rtype in DATA_IAM_RIGHTS:
+        return DATA_IAM_RIGHTS[rtype]
+    if rtype.startswith("opentelekomcloud_identity_"):
+        return None
+    for prefix, service in DATA_PREFIXES:
+        if rtype.startswith(prefix):
+            return ("%s:*:get*" % service, "%s:*:list*" % service)
+    return None
+
+
+def rights(resources: list[str], data: list[str]) -> tuple[list[str], list[str]]:
+    """(the Allow actions, the refusals) of a folder that uses these resource and data source types."""
+    allow, out = list(BASE_RIGHTS), []
+    for rtype in resources:
+        if rtype not in TF_DELETES:
+            out.append("resource type %s: the end of a run cannot delete it (ask development to add it)" % rtype)
+        elif rtype in IAM_RIGHTS:
+            allow += IAM_RIGHTS[rtype]
+        else:
+            allow.append("%s:*:*" % TF_DELETES[rtype][1])
+    for rtype in data:
+        got = _data_rights(rtype)
+        if got is None:
+            out.append("data source %s: no read right is known for it (ask development to add it)" % rtype)
+        else:
+            allow += got
+    return sorted(set(allow)), out
+
+
+def policy(allow: list[str]) -> dict:
+    """auth.identity.policy of the security token: the Deny of DENIED, then the Allow of `allow`."""
+    return {"Version": "1.1", "Statement": [{"Effect": "Deny", "Action": list(DENIED)},
+                                            {"Effect": "Allow", "Action": list(allow)}]}
+
+
+def _types(req: dict, key: str) -> list[str]:
+    got = req.get(key)
+    if not isinstance(got, list) or len(got) > MAX_TYPES or not all(
+            isinstance(t, str) and re.match(r"^[a-z0-9_]{1,80}$", t) for t in got):
+        raise _refused("refused: the credential takes the %s types of the folder (a list of at most %d names)"
+                       % (key, MAX_TYPES))
+    return sorted(set(got))
 
 
 OWNER_WORD_KEPT = "the owner's word of 2026-12-09"
@@ -153,18 +291,24 @@ def recorded_ids(run: dict) -> list[str]:
 def credential(svc, req: dict, uid: int, caller) -> dict:
     """The action credential: a temporary AK/SK and security token of the run's tenant, valid at most CRED_SECONDS."""
     project, alias, login, run, _p = _open(svc, req, uid, caller)
+    resources, data = _types(req, "resources"), _types(req, "data")
+    allow, refused = rights(resources, data)
+    if refused:
+        raise _refused("refused: " + "; ".join(refused))
     region = labadmin._regions(svc, alias)[0]
     signer = labadmin.auth(svc, alias, login, region)
     seconds = CRED_SECONDS
-    (ak, sk, token), _life = signer._security_token(max(CRED_MIN, seconds))
+    (ak, sk, token), _life = signer._security_token(max(CRED_MIN, seconds), policy=policy(allow))
     info = signer.token(region)[1]
-    svc._log(uid, alias, "admin", "CRED", "lab-run terraform", region, "ok %d s" % seconds, project)
+    svc._log(uid, alias, "admin", "CRED", "lab-run terraform", region, "ok %d s, %d actions" % (seconds, len(allow)),
+             project)
     return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "region": region,
             "seconds": seconds, "expires": time.time() + seconds,
             "access": ak, "secret": sk, "securitytoken": token,
             "auth_url": labadmin.iam_base(region, svc.endpoint) + "/v3",
             "project_name": region, "project_id": info.get("project_id"),
-            "recorded": recorded_ids(run), "types": sorted(TF_DELETES)}
+            "recorded": recorded_ids(run), "types": sorted(TF_DELETES), "asked": resources + data,
+            "rights": allow}
 
 
 def _fill(template: str, row: dict) -> str | None:
@@ -216,6 +360,16 @@ def entry(row: dict, region: str, folder: str) -> dict:
         name = attrs.get("tracker_name") or rid
         delete.update(query={"tracker_name": name, "tracker_type": "system"}, check="absent", absent=name,
                       rid=name, read={"path": path, "query": {"tracker_name": name}})
+    elif rtype == "opentelekomcloud_fgs_function_v2":
+        urn = rid[:-len(":latest")] if rid.endswith(":latest") else rid
+        delete["path"] = _fill(known[3], dict(row, id=urn))
+        if delete["path"] is None:
+            return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
+                                                          "path": "/" + rtype, "region": region})
+        delete["read"] = {"path": delete["path"] + "/config"}   # FunctionGraph reads a function at .../config
+    elif rtype == "opentelekomcloud_fgs_trigger_v2" and attrs.get("type") not in FGS_TRIGGER_TYPES:
+        return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
+                                                      "path": "/" + rtype, "region": region})
     elif rtype == "opentelekomcloud_enterprise_project_v1":
         delete.update(body={"action": "disable"}, scope="domain", check="eps", rid=rid,
                       read={"path": path.rsplit("/", 1)[0]})

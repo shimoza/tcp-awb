@@ -6,7 +6,8 @@
 
 DIR is a folder of the project in which `terraform init` ran already (init needs no credential; the provider comes
 from the mirror /srv/terraform-mirror). Inside the open run of the project the client asks the key service for a
-temporary AK/SK and security token of the run's tenant (IAM, at most one hour) and hands it to the Terraform process
+temporary AK/SK and security token of the run's tenant (IAM, at most one hour, with the rights of the types the
+folder names: `folder_types`) and hands it to the Terraform process
 alone, in its environment: OS_ACCESS_KEY, OS_SECRET_KEY, OS_SECURITY_TOKEN, OS_AUTH_URL, OS_REGION_NAME and
 OS_PROJECT_NAME. It is never written to a file and never printed: every line of Terraform's output passes the mask
 of the three values and the lab screen (labsecrets) before it reaches the session or the run log, and the process is
@@ -14,13 +15,17 @@ killed when the credential runs out. The environment is built from nothing: no T
 of its own and a CLI config of its own that installs from the mirror only (no dev_overrides).
 
 Before the credential is asked for, the folder is checked (`check_dir`): the lock file names the OpenTelekomCloud
-provider only, the installed provider binary is the one of the mirror (SHA-256 against its zip), a provider block
+provider and at most the archive provider, every installed provider file is the one of the mirror (SHA-256 against
+its zip), a provider block
 sets only region, alias, project_name, tenant_name or max_retries (never an auth_url, a key, a token or an
 endpoint) and there is no .tf.json (its provider block is not checked). The plan is checked before an apply
-(`plan_check`): every resource and data source is of the OpenTelekomCloud provider, there is no provisioner and no
+(`plan_check`): every resource and data source is of the OpenTelekomCloud provider (or the data source archive_file,
+which zips files of the folder into the folder), there is no provisioner and no
 import, a create is of a type the end can delete (TF_DELETES of the key service), carries the tags awb-project
 (the project code) and awb-expiry when its type takes tags and has a name with the project code, and an update or a
-delete touches only a resource the run recorded from Terraform. A plan that fails the check is never applied.
+delete touches only a resource the run recorded from Terraform, a role assignment goes to a group of the run and
+grants no administrator role, an agency names none and a custom role allows no IAM action. A plan that fails the
+check is never applied.
 
 After an apply (also a failed one) the client reads the state (`terraform show -json`) and reports every managed
 resource to the key service, which records it as a create of the run with its REST delete; notes/lab-runs/<run>.terraform
@@ -53,6 +58,12 @@ from awb.labclient import LabClientError
 TERRAFORM = "/usr/bin/terraform"
 MIRROR = Path("/srv/terraform-mirror")
 PROVIDER = "registry.terraform.io/opentelekomcloud/opentelekomcloud"
+ARCHIVE = "registry.terraform.io/hashicorp/archive"
+"""The archive provider (ask 2026-12-10-tcp-bqxi-7): only its data source archive_file, which zips files of the
+folder into the folder and reaches nothing; it takes no provider block and no credential."""
+PROVIDERS = (PROVIDER, ARCHIVE)
+LOCAL_DATA = ("archive_file",)
+"""Data sources of a provider other than OpenTelekomCloud a plan may read."""
 PROVIDER_KEYS = frozenset({"region", "alias", "project_name", "tenant_name", "max_retries"})
 TYPE_PREFIX = "opentelekomcloud_"
 TAG_PROJECT, TAG_EXPIRY = "awb-project", "awb-expiry"
@@ -146,14 +157,19 @@ def _lock_providers(folder: Path) -> list[str]:
     return re.findall(r'(?m)^\s*provider\s+"([^"]+)"\s*\{', text)
 
 
-def _mirror_package(version: str) -> dict[str, str] | None:
-    """{file name: SHA-256} of every file in the mirror's zip of `version` (the provider binary, README.md, LICENSE,
-    CHANGELOG.md), None when the mirror has no such zip or it holds no provider binary. `terraform init` from the
-    mirror unpacks the whole zip and the h1 hash of the lock file covers all of it (ask 2026-12-09-tcp-bqxi-6)."""
-    name = "terraform-provider-opentelekomcloud_%s_linux_amd64.zip" % version
+def _binary(provider: str) -> str:
+    return "terraform-provider-" + provider.rsplit("/", 1)[1]
+
+
+def _mirror_package(version: str, provider: str = PROVIDER) -> dict[str, str] | None:
+    """{file name: SHA-256} of every file in the mirror's zip of `provider` at `version` (the provider binary,
+    README.md, LICENSE, CHANGELOG.md), None when the mirror has no such zip or it holds no provider binary.
+    `terraform init` from the mirror unpacks the whole zip and the h1 hash of the lock file covers all of it (ask
+    2026-12-09-tcp-bqxi-6)."""
+    name = "%s_%s_linux_amd64.zip" % (_binary(provider), version)
     out: dict[str, str] = {}
     try:
-        with zipfile.ZipFile(MIRROR / PROVIDER / name) as z:
+        with zipfile.ZipFile(MIRROR / provider / name) as z:
             for member in z.infolist():
                 if member.is_dir():
                     continue
@@ -164,7 +180,7 @@ def _mirror_package(version: str) -> dict[str, str] | None:
                 out[member.filename] = h.hexdigest()
     except (OSError, zipfile.BadZipFile, KeyError):
         return None
-    if sum(1 for n in out if n.startswith("terraform-provider-opentelekomcloud")) != 1:
+    if sum(1 for n in out if n.startswith(_binary(provider))) != 1:
         return None
     return out
 
@@ -178,14 +194,14 @@ def _sha256(path: Path) -> str:
 
 
 def _installed(folder: Path) -> list[str]:
-    """Refusals of the providers installed under DIR/.terraform/providers: only the OpenTelekomCloud provider, each
-    file a regular file equal to the file of the same name in the mirror's zip (the binary, README.md, LICENSE,
-    CHANGELOG.md), and the binary there."""
+    """Refusals of the providers installed under DIR/.terraform/providers: only the OpenTelekomCloud provider and
+    the archive provider (PROVIDERS), each file a regular file equal to the file of the same name in the mirror's zip
+    (the binary, README.md, LICENSE, CHANGELOG.md), and the binary there."""
     out = []
     base = folder / ".terraform" / "providers"
     if not base.is_dir():
         return ["DIR has no installed provider: run terraform init there first"]
-    packages: dict[str, dict[str, str] | None] = {}
+    packages: dict[tuple, dict[str, str] | None] = {}
     seen: dict[str, set] = {}
     for dirpath, dirs, files in os.walk(base, followlinks=False):
         here = Path(dirpath)
@@ -196,15 +212,16 @@ def _installed(folder: Path) -> list[str]:
             path = here / f
             rel = path.relative_to(base).as_posix()
             parts = rel.split("/")
-            if len(parts) != 6 or "/".join(parts[:3]) != PROVIDER:
-                out.append("an installed provider other than opentelekomcloud: %s" % rel)
+            provider = "/".join(parts[:3])
+            if len(parts) != 6 or provider not in PROVIDERS:
+                out.append("an installed provider other than opentelekomcloud and archive: %s" % rel)
                 continue
-            version = parts[3]
+            version = (parts[3], provider)
             if path.is_symlink() or not path.is_file():
                 out.append("the provider binary %s is no regular file" % rel)
                 continue
             if version not in packages:
-                packages[version] = _mirror_package(version)
+                packages[version] = _mirror_package(*version)
             package = packages[version]
             want = package.get(parts[5]) if package else None
             if want is None:
@@ -215,7 +232,7 @@ def _installed(folder: Path) -> list[str]:
                 seen.setdefault("/".join(parts[:5]), set()).add(parts[5])
     for where, names in sorted(seen.items()):
         # every file must be one of the zip; a README the folder lacks changes nothing that runs
-        if not any(n.startswith("terraform-provider-opentelekomcloud") for n in names):
+        if not any(n.startswith(_binary("/".join(where.split("/")[:3]))) for n in names):
             out.append("the provider binary of %s is missing: run terraform init there again" % where)
     return out
 
@@ -238,11 +255,27 @@ def _modules(folder: Path, root: Path) -> list[Path]:
     return out
 
 
+BLOCK_HEAD = re.compile(r'(?m)^\s*(resource|data)\s+"([A-Za-z0-9_-]{1,80})"\s+"')
+
+
+def folder_types(folder: Path, root: Path) -> tuple[list[str], list[str]]:
+    """(resource types, data source types) the .tf files of DIR and its modules name: what the credential of the run
+    gets rights for (ask 2026-12-10-tcp-bqxi-1). A plan of any other type is refused."""
+    found: dict[str, set] = {"resource": set(), "data": set()}
+    for where in [folder] + _modules(folder, root):
+        for path in _tf_files(where):
+            raw = re.sub(r"/\*.*?\*/", " ", path.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+            for kind, rtype in BLOCK_HEAD.findall(raw):
+                found[kind].add(rtype)
+    return sorted(found["resource"]), sorted(found["data"])
+
+
 def check_dir(folder: Path, root: Path) -> list[str]:
     """What keeps a Terraform folder from a credential: [] when it may run."""
     out = []
     names = _lock_providers(folder)
-    out += ["the lock file names the provider %s (only %s)" % (n, PROVIDER) for n in names if n != PROVIDER]
+    out += ["the lock file names the provider %s (only %s)" % (n, " and ".join(PROVIDERS)) for n in names
+            if n not in PROVIDERS]
     if PROVIDER not in names:
         out.append("the lock file does not name %s" % PROVIDER)
     out += _installed(folder)
@@ -264,7 +297,8 @@ def _walk_config(module: dict, out: list[str], prefix: str = "") -> None:
         if not isinstance(r, dict):
             continue
         addr = prefix + str(r.get("address") or r.get("type"))
-        if not str(r.get("type") or "").startswith(TYPE_PREFIX):
+        local = r.get("mode") == "data" and r.get("type") in LOCAL_DATA
+        if not local and not str(r.get("type") or "").startswith(TYPE_PREFIX):
             out.append("%s: type %s is not of the OpenTelekomCloud provider" % (addr, r.get("type")))
         if r.get("provisioners"):
             out.append("%s: a provisioner (local-exec, remote-exec, file) never runs with the run's credential" % addr)
@@ -273,8 +307,13 @@ def _walk_config(module: dict, out: list[str], prefix: str = "") -> None:
             _walk_config(call["module"], out, "%smodule.%s." % (prefix, name))
 
 
-NAME_FREE = ("opentelekomcloud_cts_tracker_v3",)
-"""Types whose name the platform fixes (the CTS tracker is always "system"): the plan takes no project code in it."""
+NAME_FREE = ("opentelekomcloud_cts_tracker_v3", "opentelekomcloud_identity_protocol_v3",
+             "opentelekomcloud_fgs_trigger_v2")
+"""Types whose name the platform fixes (the CTS tracker is always "system", a federation protocol is saml or oidc
+below an identity provider that carries the code, a trigger has no name): the plan takes no project code in it."""
+NAME_KEYS = {"opentelekomcloud_identity_role_v3": "display_name",
+             "opentelekomcloud_identity_mapping_v3": "mapping_id"}
+"""Types whose name is an attribute other than name (ask 2026-12-10-tcp-bqxi-7)."""
 
 
 def _named(after: dict, rtype: str, project: str) -> str | None:
@@ -285,19 +324,109 @@ def _named(after: dict, rtype: str, project: str) -> str | None:
             "a bucket name starts with %s-" % project
     if rtype in NAME_FREE:
         return None
-    name = after.get("name")
+    key = NAME_KEYS.get(rtype, "name")
+    name = after.get(key)
+    if rtype in NAME_KEYS and not isinstance(name, str):
+        return "its %s does not carry %s" % (key, project)
     if isinstance(name, str) and project not in name:
-        return "its name does not carry %s" % project
+        return "its %s does not carry %s" % (key, project) if key != "name" else \
+            "its name does not carry %s" % project
     return None
+
+
+ADMIN_ROLES = frozenset(("te_admin", "secu_admin", "te_agency", "admin", "tenant administrator",
+                         "security administrator", "agent operator", "full access", "fullaccess"))
+"""Roles a run never grants (ask 2026-12-10-tcp-bqxi-1): the administrators of the account and of IAM, compared
+without case; any role whose name starts with "IAM " counts too."""
+ROLE_ASSIGNMENT = "opentelekomcloud_identity_role_assignment_v3"
+
+
+def _admin(name) -> bool:
+    return isinstance(name, str) and (name.strip().lower() in ADMIN_ROLES or name.strip().lower().startswith("iam "))
+
+
+def _data_roles(plan: dict) -> dict[str, list[str]]:
+    """{role id: [name, display_name]} of the data sources opentelekomcloud_identity_role_v3 the plan read."""
+    out: dict[str, list[str]] = {}
+
+    def walk(module):
+        for r in (module or {}).get("resources") or []:
+            if isinstance(r, dict) and r.get("mode") == "data" and r.get("type") == "opentelekomcloud_identity_role_v3":
+                v = r.get("values") if isinstance(r.get("values"), dict) else {}
+                if isinstance(v.get("id"), str):
+                    out[v["id"]] = [str(v.get("name") or ""), str(v.get("display_name") or "")]
+        for child in (module or {}).get("child_modules") or []:
+            walk(child)
+    for key in ("prior_state", "planned_values"):
+        part = plan.get(key) if isinstance(plan.get(key), dict) else {}
+        values = part.get("values") if key == "prior_state" else part
+        if isinstance(values, dict):
+            walk(values.get("root_module"))
+    return out
+
+
+def _grant_refusals(plan: dict, have: set) -> list[str]:
+    """The IAM rules of a plan: a role assignment goes to a group this plan makes or the run recorded and never
+    grants an administrator role; an agency names no such role; a custom role allows no IAM action."""
+    out: list[str] = []
+    roles = _data_roles(plan)
+    changes = [rc for rc in plan.get("resource_changes") or [] if isinstance(rc, dict)
+               and rc.get("mode") == "managed" and "create" in ((rc.get("change") or {}).get("actions") or [])]
+    makes_group = any(rc.get("type") == "opentelekomcloud_identity_group_v3" for rc in changes)
+    makes_role = any(rc.get("type") == "opentelekomcloud_identity_role_v3" for rc in changes)
+    for rc in changes:
+        addr, rtype = str(rc.get("address")), str(rc.get("type"))
+        change = rc["change"]
+        after = change.get("after") if isinstance(change.get("after"), dict) else {}
+        unknown = change.get("after_unknown") if isinstance(change.get("after_unknown"), dict) else {}
+        if rtype == ROLE_ASSIGNMENT:
+            if after.get("user_id") or unknown.get("user_id"):
+                out.append("%s: a role assignment to a user (only to a group of the run)" % addr)
+            group = after.get("group_id")
+            if unknown.get("group_id") is True:
+                if not makes_group:
+                    out.append("%s: its group is not one this plan makes" % addr)
+            elif not isinstance(group, str) or group not in have:
+                out.append("%s: it grants to a group this run did not make" % addr)
+            role = after.get("role_id")
+            if unknown.get("role_id") is True:
+                if not makes_role:
+                    out.append("%s: its role is neither read by name nor a custom role of this plan" % addr)
+            elif not isinstance(role, str) or role not in roles:
+                out.append("%s: its role is not read by name with the data source "
+                           "opentelekomcloud_identity_role_v3" % addr)
+            elif any(_admin(n) for n in roles[role]):
+                out.append("%s: it grants the administrator role %s" % (addr, [n for n in roles[role] if n][0]))
+        elif rtype == "opentelekomcloud_identity_agency_v3":
+            names = list(after.get("domain_roles") or [])
+            for pr in after.get("project_role") or []:
+                if isinstance(pr, dict):
+                    names += list(pr.get("roles") or [])
+            bad = sorted({n for n in names if _admin(n)})
+            if bad:
+                out.append("%s: the agency grants the administrator role %s" % (addr, ", ".join(bad)))
+        elif rtype == "opentelekomcloud_identity_role_v3":
+            actions = [a for st in after.get("statement") or [] if isinstance(st, dict)
+                       for a in st.get("action") or []]
+            bad = sorted({a for a in actions if not isinstance(a, str) or a.lower().startswith(("iam:", "*"))})
+            if bad:
+                out.append("%s: the custom role allows %s (no IAM action and no wildcard service)"
+                           % (addr, ", ".join(map(str, bad))))
+    return out
 
 
 def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied."""
-    out: list[str] = []
+    out: list[str] = _grant_refusals(plan, set(recorded))
     config = plan.get("configuration") if isinstance(plan.get("configuration"), dict) else {}
     if isinstance(config.get("root_module"), dict):
         _walk_config(config["root_module"], out)
     for key, pc in (config.get("provider_config") or {}).items():
+        if isinstance(pc, dict) and pc.get("full_name") == ARCHIVE and pc.get("name") == "archive":
+            if pc.get("expressions"):
+                out.append("provider %s sets %s (the archive provider takes nothing)"
+                           % (key, ", ".join(sorted(pc["expressions"]))))
+            continue
         if not isinstance(pc, dict) or pc.get("name") != "opentelekomcloud":
             out.append("provider %s is not opentelekomcloud" % key)
             continue
@@ -340,7 +469,7 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
 
 
 STATE_ATTRS = ("vpc_id", "bucket", "instance_id", "route_table_id", "attachment_id", "group_id", "role_id",
-               "domain_id", "project_id", "tracker_name")
+               "domain_id", "project_id", "tracker_name", "provider_id", "protocol", "function_urn", "type")
 """The attributes of a state row a delete of the key service needs (labtf.TF_DELETES)."""
 
 
@@ -402,9 +531,9 @@ class _Cred:
         self.env = {}
 
 
-def _credential(root: Path, project: str, tenant: str, run: str) -> _Cred:
+def _credential(root: Path, project: str, tenant: str, run: str, types: tuple[list[str], list[str]]) -> _Cred:
     answer = labclient._request({"op": "lab_run", "action": "credential", "project": project, "tenant": tenant,
-                                 "run": run}, root)
+                                 "run": run, "resources": types[0], "data": types[1]}, root)
     if not answer.get("ok"):
         raise LabClientError(labclient._service_error(answer))
     if not all(isinstance(answer.get(k), str) and answer.get(k) for k in ("access", "secret", "securitytoken",
@@ -545,7 +674,8 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
     plan_file = ".awb-lab-%s.tfplan" % run
     cred = None
     try:
-        cred = _credential(root, project, tenant, run)
+        types = folder_types(folder, root)
+        cred = _credential(root, project, tenant, run, types)
         labclient.log(root, run, ["## %s terraform %s %s: a credential of %s for the Terraform process only, until "
                                   "%s s from now" % (stamp(), action, rel, tenant, int(cred.until - time.monotonic()))])
         args = ["plan", "-input=false", "-no-color", "-out=%s" % plan_file] + (["-destroy"] if action == "destroy"
