@@ -268,3 +268,43 @@ def test_the_deploy_step_runs_as_the_owner_after_a_good_deploy(tmp_path, capsys)
     assert not [c for c, _ in world.runner.calls if c[:2] == [BIN, "import"]]
     with pytest.raises(deploy.Refused):
         deploy.validate_plan(world.plan(dry_failed="yes"), {u["unit"] for u in world.plan()["units"]})
+
+
+def test_a_named_file_of_the_customer_folder_is_found_by_the_project_code(home, project, tmp_path):
+    """2026-12-10, tcp-x7k2: the rows of a named file from its import record carry no project; `dry-report CODE`
+    said no report while the plain reader listed it under the customer."""
+    rows = _import_well(home, project, tmp_path / "a", 1)
+    fid = rows[0]["file"]
+    importfail.log_path(home, project.customer).unlink()
+    dryfailed.run(home, project.code, files=[fid], say=lambda line: None)
+    (row,) = dryfailed.parse(_report(home, project)[1])[1]
+    assert row["project"] == "-"
+    lines = dryfailed.report_lines(home, project.code)
+    assert lines and lines[0].startswith(project.customer + ":") and fid in lines[1]
+    assert dryfailed.report_lines(home, "tcp-zzzz") == []
+
+
+def test_a_run_that_names_no_release_reads_the_live_one(home, project, broken, tmp_path, monkeypatch):
+    _import_failed(home, project, tmp_path / "a", 1)
+    broken()
+    from awb import version
+    monkeypatch.setattr(version, "live", lambda *a, **k: {"release": "c" * 40})
+    assert importcmd.main(["--dry-failed"]) == 0
+    assert "- release: %s" % ("c" * 40) in _report(home, project)[1]
+    monkeypatch.setattr(version, "live", lambda *a, **k: {"release": None})
+    time.sleep(1.1)                                # the report is named by the second
+    assert importcmd.main(["--dry-failed"]) == 0
+    assert "- release: unknown" in _report(home, project)[1]
+
+
+def test_replaced_then_of_a_named_file_comes_from_its_import_record(home, project, tmp_path):
+    """2026-12-10: a named file that imported showed `-` as replaced then when the public report of its import was
+    gone; the private report of the import (its Parts section) holds the counts."""
+    rows = _import_well(home, project, tmp_path / "a", 1)
+    fid, stamp = rows[0]["file"], rows[0]["stamp"]
+    (home.outbox / project.customer / (importfail.REPORT_STAMPED % stamp)).unlink()
+    importfail.log_path(home, project.customer).unlink()
+    assert "person" in dryfailed.counts_then(home, project.customer, stamp)[fid]
+    dryfailed.run(home, project.code, files=[fid], say=lambda line: None)
+    (row,) = dryfailed.parse(_report(home, project)[1])[1]
+    assert row["was"] == "imported" and "person" in row["before"] and row["before"] == row["replaced"]

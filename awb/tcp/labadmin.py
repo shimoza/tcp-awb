@@ -947,9 +947,10 @@ def _one(key, value: str, temporary: bool) -> str:
         return labsecrets.SECRET
 
 
-def shorten_answer(answer: dict, login: dict, held: list[str], drawn: list[str] = ()) -> dict:
+def shorten_answer(answer: dict, login: dict, held: list[str], drawn: list[str] = (), names=()) -> dict:
     """The answer with the login masked ([secret], [login]), every held token or key shortened and the rest as
-    awb/labsecrets.py shortens a log, field by field so that the answer stays JSON."""
+    awb/labsecrets.py shortens a log, field by field so that the answer stays JSON. `names` are more login names
+    the service holds for the tenant (keys.login_names), masked as [login] like the user of the login."""
     text = json.dumps(answer, ensure_ascii=False)
     for value in sorted({v for v in held if isinstance(v, str) and len(v) >= 8}, key=len, reverse=True):
         for form in (value, json.dumps(value)[1:-1]):
@@ -962,15 +963,24 @@ def shorten_answer(answer: dict, login: dict, held: list[str], drawn: list[str] 
         forms = keys.secret_forms(value) if len(value) >= 8 else [json.dumps(value)[1:-1]]
         for form in forms:
             text = text.replace(json.dumps(form)[1:-1], labsecrets.SECRET)
-    for part, mark in (("password", labsecrets.SECRET), ("user", labsecrets.LOGIN), ("domain", labsecrets.LOGIN)):
-        value = login.get(part)
-        if isinstance(value, str) and len(value) >= 3:
-            text = re.sub(r"(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_-])" % re.escape(json.dumps(value)[1:-1]), mark, text)
+    value = login.get("password")
+    if isinstance(value, str) and len(value) >= 3:
+        text = re.sub(r"(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_-])" % re.escape(json.dumps(value)[1:-1]), labsecrets.SECRET,
+                      text)
+    # the user and domain name of the login, and every login name the tenant holds (`names`), in any letter case:
+    # the platform writes a login back in its own case (an MRS job user, a DESCRIBE Owner, dev ask of 2026-12-10)
+    text, _ = labsecrets.mask_names(text, [login.get("user"), login.get("domain")] + list(names))
     answer = jsonlimit.loads(text)
     temporary = bool(labsecrets._TEMP_HINT_RE.search(text))
     if labsecrets.shorten(text)[1]:
         answer = _walk(answer, temporary)
     return answer
+
+
+def _login_names(tenant: dict) -> list[str]:
+    from awb.tcp import keys
+
+    return keys.login_names(tenant)
 
 
 def _temporaries(headers: dict, data) -> tuple[list[str], list[tuple[str, str, str]]]:
@@ -2314,7 +2324,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
     # of the keyed create
     hidden = hidden + ([pair["ak"], pair["sk"]] if pair and "ak" in pair and "sk" in pair else [])
     hidden = hidden + run_hidden(tenant, customer)
-    return shorten_answer(answer, shown, svc.lab.values() + [v for c in creds for v in c] + tokens, drawn + hidden)
+    return shorten_answer(answer, shown, svc.lab.values() + [v for c in creds for v in c] + tokens, drawn + hidden,
+                          _login_names(tenant))
 
 
 def _read_path(d: dict) -> str:
@@ -3272,7 +3283,8 @@ def _drop(svc, req: dict, uid: int, caller) -> dict:
               "failed": [{"label": c["label"], "name": c.get("name"), "error": c.get("error")}
                          for c in row["deletes"] if c.get("state") != "removed"]}
     shown, hidden = masks(login)
-    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))
+    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)),
+                          _login_names(_tenant_))
 
 
 CLEAR_ITEM_LINE = ("refused: run %s has no \"not recorded\" create #%s: awb lab run status lists them with their "
@@ -3338,7 +3350,8 @@ def _clear(svc, req: dict, uid: int, caller) -> dict:
               "cleared": [{"n": entry.get("n"), "label": entry["label"], "id": rid}],
               "left": len(leftovers(run) + unproven(run))}
     shown, hidden = masks(login)
-    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))
+    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)),
+                          _login_names(_tenant_))
 
 
 HOLD_LINE = ("refused: run %s backs an answer the owner has not checked yet (%s), so its resources stay: when he has "
@@ -3533,4 +3546,5 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                  for k in kept_now],
               "calls": done["calls"]}
     shown, hidden = masks(login)
-    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)))
+    return shorten_answer(answer, shown, svc.lab.values(), hidden + run_hidden(_tenant_, _is_customer(svc, alias)),
+                          _login_names(_tenant_))

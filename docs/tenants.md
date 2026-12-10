@@ -163,7 +163,10 @@ following 'random' passwords", a chpasswd line and its list, `password for USER:
 as [secret] in the answer of the service and in the log. Every text a lab log takes (answers, console output, user
 data, errors, the OBS job lines of the key service, a Windows lab log) passes the same masking on its way in
 (`awb/lablog.py` mask): password keys of any JSON (`adminPass`, `admin_pass`, `passwd`), private keys and access key
-pairs too. `python3 -m awb.lablogscan` lists the lines of older logs that still hold one, as `file:line kind` and
+pairs too, and the user field of an MRS job (`"user"`, `"submit_user"`) as [login]. Before that, the key service
+replaces every user and domain name of the logins it holds for the tenant by [login] wherever it stands as a value
+(an MRS job user, the Owner of a Spark DESCRIBE line, a YARN user in a path), in any letter case, so the platform's
+own spelling of a login is masked too; the list never leaves the service. `python3 -m awb.lablogscan` lists the lines of older logs that still hold one, as `file:line kind` and
 never the value; the commit gate checks no content of a project (DMZ 3). A log that grows over 2 MiB (a run log or a Windows
 lab log under `notes/winlab/`) moves to `full/` beside it (the writer adds it to the project's `.gitignore`) and
 git keeps `<run>.summary.md`: start, end, calls, errors, created resources, the path of the full log and its

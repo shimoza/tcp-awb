@@ -101,7 +101,7 @@ from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 
-from awb import codes, config, obs
+from awb import codes, config, labsecrets, obs
 from awb import refusal_lines as _refusal_lines
 from awb.tcp import bucketgrant, projecttags, readonly
 
@@ -400,6 +400,19 @@ def _variants(value: str) -> list[str]:
 
 secret_forms = _variants
 """Every form a secret value is masked in: plain, JSON-escaped, base64 whole and inside a longer text."""
+
+
+def login_names(tenant: dict) -> list[str]:
+    """The IAM user and domain names of every login the service holds for a tenant (the console login of a read-only
+    tenant, the write login of a customer tenant, the admin login of a lab tenant): an answer or a lab log carries
+    them as plain values (the user of an MRS job, the Owner of a Spark DESCRIBE line, a YARN user), which
+    labsecrets.mask_names replaces by [login]. They stay in this process; a session never gets the list."""
+    out = []
+    for part in ("login", "write_login", "admin"):
+        held = tenant.get(part) if isinstance(tenant, dict) else None
+        if isinstance(held, dict):
+            out += [v for k, v in held.items() if k in ("user", "domain") and isinstance(v, str) and v.strip()]
+    return out
 
 
 def random_password(length: int = 16) -> str:
@@ -2768,6 +2781,8 @@ class Service:
         for value in values:
             for form in _variants(value):
                 text = text.replace(form, MASK)
+        # the login names the service signs with, as plain values in any letter case (dev ask of 2026-12-10)
+        text, _ = labsecrets.mask_names(text, login_names(tenant))
         if len(text) > MAX_ANSWER:
             return {"ok": True, "status": answer["status"], "data": None, "text": "the answer is too large"}
         return json.loads(text)

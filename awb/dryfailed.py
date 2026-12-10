@@ -236,29 +236,66 @@ def _result(row: dict, would: str, replaced: Counter | None = None, check: Count
             "replaced": _counts(replaced or Counter()), "check": _counts(check or Counter())}
 
 
+def _parse_counts(text: str) -> Counter:
+    """The counts of a `replaced` cell (`person 3, registered 1`) as class names of the wipe."""
+    counts: Counter = Counter()
+    for part in text.strip().split(", "):
+        word, _, n = part.rpartition(" ")
+        if word and n.isdigit():
+            counts[_WORD_CLASS.get(word, word)] += int(n)
+    return counts
+
+
+def _part_counts(text: str, row_re: re.Pattern) -> dict[str, Counter]:
+    """File id -> the counts of its parts summed (part ids F-XXXX, F-XXXX.1, F-XXXX.1.2) from the rows `row_re`
+    matches: group 1 the part id, group 2 the replaced cell."""
+    out: dict[str, Counter] = {}
+    for line in text.splitlines():
+        m = row_re.match(line)
+        if m:
+            out.setdefault(m.group(1).split(".", 1)[0], Counter()).update(_parse_counts(m.group(2)))
+    return out
+
+
+_PUBLIC_ROW_RE = re.compile(r"^\| (F-[A-Z2-7]{4}(?:\.\d+)*) \| [^|]{0,80} \| [^|]{0,40} \| ([^|]{0,300}) \|")
+_PRIVATE_PART_RE = re.compile(r"^\| (F-[A-Z2-7]{4}(?:\.\d+)*) \| [^|]{0,400} \| [^|]{0,80} \| [^|]{0,40} \| "
+                              r"([^|]{0,300}) \|")
+
+
+def _private_counts(p: config.Paths, cust: str, stamp: str) -> dict[str, Counter]:
+    """File id -> the counts of its parts in the private report of the import `stamp` (its Parts section, the
+    import record of a file whose public report is gone or older than the stamped copies); {} when it cannot be
+    read. The dry run runs on the owner side, where the private reports lie."""
+    from awb import candidates as _candidates
+
+    folder = p.private_reports / cust
+    try:
+        reports = sorted(f for f in folder.glob(stamp + ".md*") if f.is_file() and f.name.split(".", 1)[0] == stamp)
+        if not reports:
+            return {}
+        text = _candidates.read_report(reports[0])
+    except Exception:  # noqa: BLE001  a sealed report of a locked vault: the counts of then stay unknown
+        return {}
+    inside = text.split("\n## Parts", 1)[1].split("\n## ", 1)[0] if "\n## Parts" in text else ""
+    return _part_counts(inside, _PRIVATE_PART_RE)
+
+
 def counts_then(p: config.Paths, cust: str, stamp: str) -> dict[str, str]:
-    """File id -> the counts per class its import replaced, read from the public report of that import
-    (`intake-report-STAMP.md` in the outbox) and written as `_counts` writes them; {} when the report is gone."""
+    """File id -> the counts per class its import replaced, written as `_counts` writes them: from the public report
+    of that import (`intake-report-STAMP.md` in the outbox), the parts of a file summed, and for a file that report
+    lacks (it is gone, or the import is older than the stamped reports) from the import record, the private report
+    of that import (2026-12-10: a named file that imported showed `-`). {} when neither is there."""
     from awb import importfail
 
     if not importfail.STAMP_RE.fullmatch(stamp or ""):
         return {}
     try:
-        text = _read(p.outbox / cust / (importfail.REPORT_STAMPED % stamp))
+        found = _part_counts(_read(p.outbox / cust / (importfail.REPORT_STAMPED % stamp)), _PUBLIC_ROW_RE)
     except (OSError, ValueError):
-        return {}
-    out = {}
-    for line in text.splitlines():
-        m = re.match(r"^\| (F-[A-Z2-7]{4}) \| [^|]{0,80} \| [^|]{0,40} \| ([^|]{1,300}) \|", line)
-        if not m:
-            continue
-        counts: Counter = Counter()
-        for part in m.group(2).strip().split(", "):
-            word, _, n = part.rpartition(" ")
-            if word and n.isdigit():
-                counts[_WORD_CLASS.get(word, word)] += int(n)
-        out[m.group(1)] = _counts(counts)
-    return out
+        found = {}
+    for fid, counts in _private_counts(p, cust, stamp).items():
+        found.setdefault(fid, counts)
+    return {fid: _counts(counts) for fid, counts in found.items()}
 
 
 def _paths_of(p: config.Paths, cust: str, stamp: str) -> dict[str, str]:
@@ -346,6 +383,19 @@ def report_text(folder: str, stamp: str, release: str, results: list[dict]) -> s
     return text
 
 
+def live_release() -> str:
+    """The live release (awb/version.py, the deploy journal or the installed source link) for a run that names none:
+    the owner's own `--dry-failed` and a wish without a release (2026-12-10: the report said unknown). "" when it is
+    not known."""
+    from awb import version
+
+    try:
+        release = version.live().get("release")
+    except Exception:  # noqa: BLE001  the release is a detail of the report, never its failure
+        return ""
+    return release if isinstance(release, str) and _RELEASE_RE.fullmatch(release) else ""
+
+
 def _refuse_side() -> str | None:
     from awb import vault
 
@@ -364,6 +414,7 @@ def run(p: config.Paths, code: str | None = None, *, since: dt.date | None = Non
     why = _refuse_side()
     if why:
         raise DryError(why)
+    release = release if _RELEASE_RE.fullmatch(release or "") else live_release()
     found = candidates(p, code, since=since, files=files, now=now)
     if not found:
         say("dry run: no failed import to try%s%s" % (" for %s" % code if code else "",
@@ -464,9 +515,10 @@ def _read(path: Path) -> str:
 
 
 def report_lines(p: config.Paths, code: str | None = None) -> list[str]:
-    """The newest dry report of each outbox folder (of `code` alone when given: its rows and its own folder), one
-    head line and one line per file."""
+    """The newest dry report of each outbox folder (of `code` alone when given: its rows, and the rows without a
+    project in its own folder and in the folder of its customer), one head line and one line per file."""
     out = []
+    own = _customer_of(p, code) if code else None
     for folder in _folders(p):
         path = newest(p, folder)
         if path is None:
@@ -476,7 +528,9 @@ def report_lines(p: config.Paths, code: str | None = None) -> list[str]:
         except OSError:
             continue
         if code:
-            rows = [r for r in rows if r["project"] == code or (r["project"] == "-" and folder == code)]
+            # a row without a project (a named file from its import record) counts in the folder of the project's
+            # customer (2026-12-10: dry-report CODE said no report)
+            rows = [r for r in rows if r["project"] == code or (r["project"] == "-" and folder in (code, own))]
             if not rows:
                 continue
         ok = sum(1 for r in rows if r["would"] == OK)

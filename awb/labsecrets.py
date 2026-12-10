@@ -5,7 +5,11 @@ bodies and every id (domains, projects, users, groups, resources, request ids, t
 JWT). Only these are touched:
 
     password, login        replaced with [secret] and [login]; a password key of any JSON (`password`, `passwd`,
-                           `admin_pass`, `adminPass`), its quoted value whole, also as a JSON text inside JSON
+                           `admin_pass`, `adminPass`), its quoted value whole, also as a JSON text inside JSON; the
+                           user field of an MRS job (`"user"`, `"submit_user"` and the like) as [login]
+    tenant login names     `mask_names`: the key service replaces the IAM user and domain names it signs with by
+                           [login] wherever they stand as a value, in any letter case (a DESCRIBE Owner, a YARN
+                           user); a session never holds those names
     console password       a password an image prints on its serial console: the `user:password` lines after the
                            cloud-init line "Set the following 'random' passwords", the `user:password` pairs of a
                            chpasswd line and the lines of its list, `password for user: x`, also inside the JSON of
@@ -24,6 +28,7 @@ Standard library only. Nothing here prints, logs or raises with a value.
 """
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 
@@ -90,6 +95,11 @@ def ps_password_sub(text: str, counts: Counter) -> str:
 
 _LOGIN_RE = re.compile(
     r"(?i)" + _AFTER_BREAK + r"(?P<key>[\"']?(?:login(?:[_-]?name)?|user[_-]?name|username)" + _SEP + r")" + _VALUE)
+_JOB_USER_RE = re.compile(
+    r"""(?P<key>"(?:user|submit_user|job_user|proxy_user|yarn_user|exec_user|run_user)"\s*:\s*")(?P<q>)"""
+    r"""(?P<value>[^"\n]+)(?=")""")
+"""A user field of a JSON answer that holds a plain value, the user of an MRS job execution (`job_detail.user`,
+dev ask of 2026-12-10): the IAM login that submitted the job."""
 _AUTH_USER_RE = re.compile(r"""(?P<key>"user"\s*:\s*\{[^{}]*?"name"\s*:\s*")(?P<q>)(?P<value>[^"\n]+)(?=")""")
 """The name of the user in an IAM body ({"user": {"name": ...}}): the login of a password or a user call."""
 _PASSWORD_FOR_RE = re.compile(
@@ -293,6 +303,7 @@ def _shorten(text: str, counts: Counter) -> tuple[str, Counter]:
     text = ps_password_sub(text, counts)
     text = _LOGIN_RE.sub(field("login"), text)
     text = _AUTH_USER_RE.sub(field("login"), text)
+    text = _JOB_USER_RE.sub(field("login"), text)
     text = _KEY_RE.sub(field("shortened" if temporary else "secret"), text)
     text = _SIGNED_ACCESS_RE.sub(field("shortened" if temporary else "secret"), text)
     text = _TEMP_KEY_RE.sub(field("shortened"), text)
@@ -371,6 +382,27 @@ def _gate_rest(text: str, counts: Counter) -> str:
                 counts["secret line"] += 1
         text = "\n".join(lines)
     return text
+
+
+_NAME_EDGE = "A-Za-z0-9_-"
+
+
+def mask_names(text: str, names, mark: str = LOGIN) -> tuple[str, int]:
+    """`text` with every occurrence of each of `names` replaced by `mark` and the number of places: the IAM user and
+    domain names a key service signs with, as plain values (the user of an MRS job, the Owner of a DESCRIBE line,
+    a YARN user in a path), in any letter case (the platform returns a login in its own case) and in its JSON
+    escaped form, never inside a longer word (a JSON escaped tab or line break before it is no word). Only the process that holds the names calls it; the names are not
+    kept, printed or counted per name."""
+    count = 0
+    forms = set()
+    for name in names:
+        if isinstance(name, str) and len(name.strip()) >= 3:
+            forms |= {name.strip(), json.dumps(name.strip())[1:-1]}
+    for form in sorted(forms, key=len, reverse=True):
+        text, n = re.subn(r"(?:(?<![%s])|(?<=\\[nrt]))%s(?![%s])" % (_NAME_EDGE, re.escape(form), _NAME_EDGE), mark,
+                          text, flags=re.I)
+        count += n
+    return text, count
 
 
 def said(counts: Counter) -> str:

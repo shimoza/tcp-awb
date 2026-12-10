@@ -40816,8 +40816,57 @@
    "name": "recheck: a dry run of the whole queue leaves its owner count for the board",
    "run": ".venv/bin/pytest tests/test_recheck.py::test_a_dry_run_of_the_whole_queue_leaves_its_owner_count_for_the_board",
    "status": "passing"
+  },
+  {
+   "id": "LV1210-01",
+   "phase": "lab-login-values",
+   "name": "key service: its login names are masked in a JSON field, a DESCRIBE line and free text in any case",
+   "run": ".venv/bin/pytest tests/test_bvem_login_values.py::test_the_key_service_masks_its_login_names_in_a_json_field_a_describe_line_and_free_text",
+   "status": "passing"
+  },
+  {
+   "id": "LV1210-02",
+   "phase": "lab-login-values",
+   "name": "lab answer: the run login and the held names are masked in the platform case",
+   "run": ".venv/bin/pytest tests/test_bvem_login_values.py::test_a_lab_answer_masks_the_run_login_and_the_held_names_in_the_platform_case",
+   "status": "passing"
+  },
+  {
+   "id": "LV1210-03",
+   "phase": "lab-login-values",
+   "name": "login name mask: a name inside a longer word stays, the count says how many places",
+   "run": ".venv/bin/pytest tests/test_bvem_login_values.py::test_a_name_inside_a_longer_word_stays_and_the_count_says_how_many_places",
+   "status": "passing"
+  },
+  {
+   "id": "LV1210-04",
+   "phase": "lab-login-values",
+   "name": "lab secrets: the user field of an MRS job is masked by key without the name list",
+   "run": ".venv/bin/pytest tests/test_bvem_login_values.py::test_the_user_field_of_an_mrs_job_is_masked_by_key_without_the_name_list",
+   "status": "passing"
+  },
+  {
+   "id": "NF1210-04",
+   "phase": "import-dry-failed",
+   "name": "dry report: a named file of the customer folder is found by the project code",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_a_named_file_of_the_customer_folder_is_found_by_the_project_code",
+   "status": "passing"
+  },
+  {
+   "id": "NF1210-05",
+   "phase": "import-dry-failed",
+   "name": "dry run: a run that names no release reads the live one",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_a_run_that_names_no_release_reads_the_live_one",
+   "status": "passing"
+  },
+  {
+   "id": "NF1210-06",
+   "phase": "import-dry-failed",
+   "name": "dry run: replaced then of a named file comes from its import record",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_replaced_then_of_a_named_file_comes_from_its_import_record",
+   "status": "passing"
   }
  ],
- "total_tests": 5831,
+ "total_tests": 5838,
  "checked": "2026-11-22"
 }

@@ -187,8 +187,10 @@ the final check. Counts and fixed words only. `--file F-XXXX` also tries a file 
 replacements, so it has no failure row: the row comes from its import record and says `imported`, and a finder fix
 shows as a drop in its class before the owner runs a redo. A deploy whose diff touches `awb/intake*`, `awb/extract*` or `rules/` leaves the wish as the owner (`awb import
 --dry-failed --want COMMIT`) and the next run of the timer `awb-import-auto` runs it and logs one line in
-`~/tcp-vault/import-auto.log`. A session reads the result with `awb import dry-report [tcp-xxxx]`; then the owner
-runs the redo once, for the rows with `ok`.
+`~/tcp-vault/import-auto.log`. A run that names no release writes the live release (`awb version live`). The
+counts of then come from the public report of the import, else from the private report of that import. A session
+reads the result with `awb import dry-report [tcp-xxxx]`, which also lists the rows without a project in the folder
+of the project's customer; then the owner runs the redo once, for the rows with `ok`.
 
 Every import copy, also with `--trusted` and `--redo`, has its home paths replaced by `[path]` and its blocklist words by `[withheld]`, so the commit gate accepts the copies; the import ends with the gate's check on them: `N copies, gate clean` or the classes left.
 
