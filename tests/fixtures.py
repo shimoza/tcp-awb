@@ -240,3 +240,10 @@ WINDOWS_DOMAIN = "QVELB"
 WINDOWS_ACCOUNT = WINDOWS_DOMAIN + "\\svc_backup"
 INVENTED_TOOL = "qvtool"
 INVENTED_PRODUCT = "Qlimbrax"
+
+# dev ask 2026-11-29 and the dry run of 2026-12-10 (tests/test_wipe_heading_1210.py): a company name in the headings
+# of a document in every shape, as a registered form, as a form of the owner's blocklist and as a name no list holds;
+# each one three single words, the last a legal form, and none of them registered in the fixture register
+HEADING_REGISTERED = " ".join(("Fennvox", "Engineering", "GmbH"))
+HEADING_BLOCKED = " ".join(("Brontask", "Logistik", "AG"))
+HEADING_UNKNOWN = " ".join(("Quolvent", "Systemtechnik", "GmbH"))

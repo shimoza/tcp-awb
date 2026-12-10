@@ -59,6 +59,7 @@ class FileRecord:
     original: Path | None = None    # where the original went in the vault, None when it stayed
     reasons: list[str] = field(default_factory=list)         # dropped items and why: private
     check_classes: Counter = field(default_factory=Counter)  # class -> hits of the final check that withheld the copy
+    headings: int = 0         # names the wipe took out of the headings of the copy (class heading of a dry run)
 
     def counts(self) -> Counter:
         total: Counter = Counter()

@@ -40865,8 +40865,36 @@
    "name": "dry run: replaced then of a named file comes from its import record",
    "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_replaced_then_of_a_named_file_comes_from_its_import_record",
    "status": "passing"
+  },
+  {
+   "id": "WIPE-1210-1",
+   "phase": "ask",
+   "name": "a company name in a heading is wiped in every shape (a Markdown heading, an underlined title, a bold line, a docx heading style; with and without its legal form, in capitals, glued to a hyphen, a product word or a digit, the only word of its heading) as a registered form, a blocklist form and a name no list holds; the words of a heading that are no name stay (dev ask 2026-11-29-tcp-s5i3-2, dry run of 2026-12-10)",
+   "run": ".venv/bin/pytest tests/test_wipe_heading_1210.py -k 'every_shape or body_too or docx or no_name'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1210-2",
+   "phase": "ask",
+   "name": "a plain form of the owner's blocklist (a name between his boundaries, \\b, (?i:...), a separator) is found by the import like a registered form: in any case, glued, spread out; a pattern of a scheme or a path names no form; the commit gate reads his lines as written",
+   "run": ".venv/bin/pytest tests/test_wipe_heading_1210.py -k 'blocklist_line or blocklist_word'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1210-3",
+   "phase": "ask",
+   "name": "copy check rule 4: a registered or blocklist form that starts a word of a heading withholds the copy with the class heading, never silently; the names wiped in headings are counted",
+   "run": ".venv/bin/pytest tests/test_wipe_heading_1210.py -k 'heading_check or heading_tokens or miss'",
+   "status": "passing"
+  },
+  {
+   "id": "WIPE-1210-4",
+   "phase": "ask",
+   "name": "the dry run counts the names wiped in the headings of each copy (column headings, heading N in dry-report), shows a miss as withheld with the class heading and reads a report of before without the column",
+   "run": ".venv/bin/pytest tests/test_wipe_heading_1210.py -k dry",
+   "status": "passing"
   }
  ],
- "total_tests": 5838,
+ "total_tests": 5842,
  "checked": "2026-11-22"
 }

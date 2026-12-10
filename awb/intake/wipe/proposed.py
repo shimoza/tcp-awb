@@ -25,7 +25,7 @@ from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC
                                      _common_word, _compound_known, _dictionary_word, _generic_word, _known_word,
                                      _lettered_list, _letters, _noun_compound, _plain_value,
                                      _german_text, _org_word, _person_known, _role_shape, _speech_shaped,
-                                     _technical_word)
+                                     _product_inflection, _technical_word)
 from awb.matcher import GLUE_AFFIXES, Span
 
 
@@ -1460,6 +1460,10 @@ _HEAD_LINE_RE = re.compile(r"(?m)^[ \t]{0,3}(?:#{1,6}[ \t]+(?P<h>[^\n]+?)[ \t#]*
                            r"|(?:(?<=\n\n)|\A)[ \t]*(?P<k>[^\n|.:;,!?]{2,50}):?[ \t]*(?=\n[ \t]*(?:[-*•–]|\d{1,2}[.)])[ \t])")
 _HEADING_WORD_RE = re.compile(r"(?<![\w./@\\-])[A-ZÄÖÜ][^\W\d_]{3,}(?![\w./@\\]|-\d)")
 _HEADING_MIN_WORDS = 30
+_HEADING_GLUED_RE = re.compile(r"(?<![\w./@\\-])(?P<v>[A-ZÄÖÜ][a-zäöüß]{3,})(?P<t>[A-ZÄÖÜ][^\W\d_]+|\d{1,4})"
+                               r"(?![\w./@\\])")
+"""A name glued to a product word or a number in a heading (NAMECloud, NAMENet, NAME2): its letters before the
+capital or the digits."""
 _COMPANY_TAILS = _GENERIC_COMPANY_WORDS | frozenset(("systemhaus", "gruppe", "group", "holding", "werke", "stadtwerke"))
 
 
@@ -1498,6 +1502,21 @@ def _heading_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
                 b = base + m.end() + tail.end()
                 cls = "company"
             out.append((a, b, cls))
+        for m in _HEADING_GLUED_RE.finditer(line):
+            w, t = m.group("v"), m.group("t")
+            a, b = base + m.start("v"), base + m.end("v")
+            whole = m.group(0)
+            if (blocked.hit(a, b) or not (t.isdigit() or _product_word(t) or t.casefold() in _COMPANY_TAILS)
+                    or _technical_word(whole) or _known_word(whole) or _dictionary_word(whole)
+                    or _product_inflection(whole) or not _name_shaped(w) or _known_word(w) or _dictionary_word(w)
+                    or _generic_word(w) or _technical_word(w) or _compound_known(w.casefold()) or _noun_compound(w)
+                    or w.casefold() in _FIRST_NAMES):
+                continue
+            if lows is None:
+                lows = set(x.casefold() for x in re.findall(r"(?<![\w.@/-])[a-zäöüß]{3,}(?![\w.@/-])", text))
+            if w.casefold() in lows or whole.casefold() in lows:
+                continue
+            out.append((a, b, "unknown"))
     return out
 
 
