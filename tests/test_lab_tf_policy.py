@@ -12,6 +12,9 @@ import pytest
 
 from awb.tcp import labadmin, labtf
 from awb.tcp.keys import Refused
+from tests.test_keys import calls_logged_here, no_waiting  # noqa: F401
+from tests.test_lab_terraform import project  # noqa: F401
+from tests.test_lr_lab_runs import fake, svc  # noqa: F401
 
 
 class IAM:
@@ -160,3 +163,49 @@ def test_policy_the_security_token_body_goes_out_as_compact_json(monkeypatch):
     with pytest.raises(labadmin.TokenRefused):
         signer._security_token(900, policy={"Version": "1.1", "Statement": [{"Effect": "Allow", "Action": ["a:b:c"]}]})
     assert b", " not in sent[0] and b'"Version":"1.1"' in sent[0]
+
+
+def test_policy_the_provider_gets_the_account_so_its_iam_calls_are_not_project_scoped(project, fake, svc):  # noqa: F811
+    # live probe 2026-12-10 on tcp-10503 (ask 2026-12-10-tcp-bqxi-21): GET /v3/roles with a temporary key answers
+    # 200 without X-Project-Id and 403 iam:roles:listRoles with it, with or without a policy; the provider signs its
+    # IAM calls for the account only when it knows the domain id
+    folder, _tf = project
+    from awb import labclient, labterraform, labtfexec
+    from tests.test_lr_lab_runs import DOMAIN_ID, LAB, PROJECT
+    assert labclient.run_main(["start", "--tenant", LAB]) == 0
+    run = (folder / "notes" / "lab-runs" / ("%s.open" % LAB)).read_text().strip()
+    answer = labclient._request({"op": "lab_run", "action": "credential", "tenant": LAB, "project": PROJECT,
+                                 "run": run, "resources": [], "data": ["opentelekomcloud_identity_role_v3"]}, folder)
+    assert answer["ok"] and answer["domain_id"] == DOMAIN_ID, answer
+    assert "iam:roles:listRoles" in answer["rights"]
+    cred = labterraform._Cred(answer)
+    assert cred.env["OS_DOMAIN_ID"] == DOMAIN_ID and "OS_DOMAIN_ID" in labtfexec.ENV_KEYS
+    assert "OS_DOMAIN_ID" not in labterraform._Cred(dict(answer, domain_id="not an id")).env
+
+
+HUB_RESOURCES = [
+    'cts_event_notification_v3', 'cts_tracker_v3', 'enterprise_project_v1', 'er_association_v3', 'er_instance_v3',
+    'er_propagation_v3', 'er_route_table_v3', 'er_static_route_v3', 'er_vpc_attachment_v3', 'identity_acl_v3',
+    'identity_agency_v3', 'identity_group_v3', 'identity_login_policy_v3', 'identity_password_policy_v3',
+    'identity_protection_policy_v3', 'identity_provider', 'identity_role_assignment_v3', 'identity_role_v3',
+    'kms_key_v1', 'nat_gateway_v2', 'nat_snat_rule_v2', 'obs_bucket', 'rms_policy_assignment_v1',
+    'rms_resource_recorder_v1', 'smn_subscription_v2', 'smn_topic_v2', 'vpc_eip_v1', 'vpc_route_table_v1',
+    'vpc_subnet_v1', 'vpc_v1',
+]
+HUB_DATA = [
+    'identity_role_v3', 'rms_policy_definitions_v1',
+]
+
+
+def test_policy_the_hub_type_set_keeps_its_iam_reads_and_fits():
+    # the resource and data source types of terraform/lab-10503/hub of tcp-bqxi with its modules (folder_types)
+    allow, refused = labtf.rights(["opentelekomcloud_" + t for t in HUB_RESOURCES],
+                                  ["opentelekomcloud_" + t for t in HUB_DATA])
+    assert refused == []
+    pol = labtf.policy(allow)
+    actions = [a for st in pol["Statement"] if st["Effect"] == "Allow" for a in st["Action"]]
+    for need in ("iam:roles:listRoles", "iam:roles:getRole", "iam:groups:listGroups", "iam:agencies:listAgencies",
+                 "iam:projects:listProjectsForUser"):
+        assert need in actions, need
+    assert labtf._size(pol) <= labtf.MAX_POLICY < 2048
+    assert pol["Statement"][0] == {"Effect": "Deny", "Action": list(labtf.DENIED)}

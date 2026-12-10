@@ -49,7 +49,8 @@ credential and a little more for init."""
 MAX_IN = 64 * 1024 * 1024
 MAX_FILES = 4000
 MAX_OUT = 48 * 1024 * 1024
-ENV_KEYS = ("OS_ACCESS_KEY", "OS_SECRET_KEY", "OS_SECURITY_TOKEN", "OS_AUTH_URL", "OS_REGION_NAME", "OS_PROJECT_NAME")
+ENV_KEYS = ("OS_ACCESS_KEY", "OS_SECRET_KEY", "OS_SECURITY_TOKEN", "OS_AUTH_URL", "OS_REGION_NAME", "OS_PROJECT_NAME",
+            "OS_DOMAIN_ID")
 PATH_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}(?:/[A-Za-z0-9_.-]{1,128}){0,15}$")
 PLAN_FILE_RE = r"\.awb-lab-[A-Za-z0-9-]{1,80}\.tfplan"
 ARG_RE = re.compile(r"^(?:-input=false|-no-color|-destroy|-json|-auto-approve|-out=%s|%s)$" % (PLAN_FILE_RE,

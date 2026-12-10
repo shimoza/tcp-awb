@@ -216,7 +216,9 @@ DIR is a folder of the project where `terraform init` ran (it needs no credentia
 mirror `/srv/terraform-mirror`). The key service makes a temporary AK/SK and security token of the tenant from IAM
 for each command, valid one hour at most, and the client hands it to the Terraform process alone through its
 environment (`OS_ACCESS_KEY`, `OS_SECRET_KEY`, `OS_SECURITY_TOKEN`, `OS_AUTH_URL`, `OS_REGION_NAME`,
-`OS_PROJECT_NAME`). It is never written to a file and never printed: Terraform's output passes a mask of the three
+`OS_PROJECT_NAME`, `OS_DOMAIN_ID`). Without the domain id the provider signs its IAM calls for the project (`X-Project-Id`)
+and IAM refuses every IAM action at project scope, policy or not (live probe 2026-12-10 on tcp-10503, dev ask
+2026-12-10-tcp-bqxi-21, KB-36DN; KB-N66Y: with X-Domain-Id an IAM write passes). It is never written to a file and never printed: Terraform's output passes a mask of the three
 values and the lab screen before it reaches the session and the run log, and the process is killed when the credential
 runs out. The environment is built from nothing (no `TF_LOG`, no proxy, no CA file, a HOME and a CLI config of its own
 that installs from the mirror only).

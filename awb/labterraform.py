@@ -10,8 +10,8 @@ DIR is a folder of the project in which `terraform init` ran already (init needs
 from the mirror /srv/terraform-mirror). Inside the open run of the project the client asks the key service for a
 temporary AK/SK and security token of the run's tenant (IAM, at most one hour, with the rights of the types the
 folder names: `folder_types`) and hands it to the Terraform process
-alone, in its environment: OS_ACCESS_KEY, OS_SECRET_KEY, OS_SECURITY_TOKEN, OS_AUTH_URL, OS_REGION_NAME and
-OS_PROJECT_NAME. It is never written to a file and never printed: every line of Terraform's output passes the mask
+alone, in its environment: OS_ACCESS_KEY, OS_SECRET_KEY, OS_SECURITY_TOKEN, OS_AUTH_URL, OS_REGION_NAME,
+OS_PROJECT_NAME and OS_DOMAIN_ID (without it the provider signs IAM calls for the project and IAM refuses them). It is never written to a file and never printed: every line of Terraform's output passes the mask
 of the three values and the lab screen (labsecrets) before it reaches the session or the run log, and the process is
 killed when the credential runs out. The environment is built from nothing: no TF_LOG, no proxy, no CA file, a HOME
 of its own and a CLI config of its own that installs from the mirror only (no dev_overrides).
@@ -554,6 +554,10 @@ class _Cred:
         self.env = {"OS_ACCESS_KEY": answer["access"], "OS_SECRET_KEY": answer["secret"],
                     "OS_SECURITY_TOKEN": answer["securitytoken"], "OS_AUTH_URL": str(answer["auth_url"]),
                     "OS_REGION_NAME": str(answer["region"]), "OS_PROJECT_NAME": str(answer["project_name"])}
+        domain = answer.get("domain_id")
+        if isinstance(domain, str) and re.fullmatch(r"[0-9a-f]{32}", domain):
+            # the provider's IAM calls go to the account, not the project (ask 2026-12-10-tcp-bqxi-21)
+            self.env["OS_DOMAIN_ID"] = domain
         self.until = time.monotonic() + max(0, int(answer.get("seconds") or 0) - SLACK)
         self.recorded = [str(i) for i in answer.get("recorded") or []]
         self.types = [str(t) for t in answer.get("types") or []]
