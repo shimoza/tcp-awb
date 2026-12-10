@@ -41194,8 +41194,22 @@
    "name": "terraform policy: the security token body goes out as compact json",
    "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_security_token_body_goes_out_as_compact_json",
    "status": "passing"
+  },
+  {
+   "id": "TP1210-11",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: the provider gets the account so its iam calls are not project scoped",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_provider_gets_the_account_so_its_iam_calls_are_not_project_scoped",
+   "status": "passing"
+  },
+  {
+   "id": "TP1210-12",
+   "phase": "lab-terraform-policy",
+   "name": "terraform policy: the hub type set keeps its iam reads and fits",
+   "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_hub_type_set_keeps_its_iam_reads_and_fits",
+   "status": "passing"
   }
  ],
- "total_tests": 5885,
+ "total_tests": 5887,
  "checked": "2026-11-22"
 }

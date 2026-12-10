@@ -441,6 +441,11 @@ def credential(svc, req: dict, uid: int, caller) -> dict:
     seconds = CRED_SECONDS
     (ak, sk, token), shape = _token(signer, max(CRED_MIN, seconds), allow)
     info = signer.token(region)[1]
+    # the provider's IAM client is a domain client only when it knows the account: without OS_DOMAIN_ID it signs
+    # IAM calls with X-Project-Id and IAM refuses every IAM action at project scope (live probe 2026-12-10 on
+    # tcp-10503, ask 2026-12-10-tcp-bqxi-21: GET /v3/roles 200 without the header, 403 iam:roles:listRoles with it,
+    # with or without a policy)
+    domain_id = signer.token("domain")[1].get("domain_id")
     svc._log(uid, alias, "admin", "CRED", "lab-run terraform", region,
              "ok %d s, %d actions, policy %s" % (seconds, len(allow), shape), project)
     return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "region": region,
@@ -448,6 +453,8 @@ def credential(svc, req: dict, uid: int, caller) -> dict:
             "access": ak, "secret": sk, "securitytoken": token,
             "auth_url": labadmin.iam_base(region, svc.endpoint) + "/v3",
             "project_name": region, "project_id": info.get("project_id"),
+            "domain_id": domain_id if isinstance(domain_id, str) and re.fullmatch(r"[0-9a-f]{32}", domain_id)
+            else None,
             "recorded": recorded_ids(run), "types": sorted(TF_DELETES), "asked": resources + data,
             "rights": allow, "policy_shape": shape}
 
