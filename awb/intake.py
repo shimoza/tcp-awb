@@ -1393,6 +1393,24 @@ def _registered_hits(engine: _Engine, text: str) -> list[Span]:
     return engine.matcher.find(text)
 
 
+def _without_code(text: str, views: list[tuple[str, str, str, list[str]]]) -> str:
+    """An output without the body of each code file: what the headings of a copy are read in (a comment line of a
+    script is no heading; the code is read for registered forms on its own)."""
+    for body, _, _, _ in views:
+        if body and body in text:
+            text = text.replace(body, "", 1)
+    return text
+
+
+def _name_check_hits(engine: _Engine, text: str, views: list[tuple[str, str, str, list[str]]]) -> list[Span]:
+    """The check of names in headings that the engine does not make: a registered form or a plain form of the
+    owner's blocklist that starts a word of a heading, in any case or shape (`copycheck.heading_hits`, class
+    heading). A hit withholds the copy: what the wipe missed in a heading shows as withheld in the reports and in a
+    dry run, never silently (dev ask of 2026-11-29: a company name stayed in the headings of five copies)."""
+    n = copycheck.heading_hits(_without_code(text, views), engine._skeletons | gate.blocklist_skeletons())
+    return [Span(0, 0, "heading") for _ in range(n)]
+
+
 def _code_view(text: str, views: list[tuple[str, str, str, list[str]]], prose: bool = False) -> str:
     """An output with the body of each code file as the checks read it (awb/extract/text.py mask_code): the words
     of the code are no names, no addresses and no bank codes. With `prose` the data literals are blanked too."""
@@ -1454,6 +1472,10 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         counts.update(wiped)
         counts.update(gate_counts)
         bodies[part.part_id] = body
+        if not pex.code:
+            # the names the wipe took out of the headings (class heading of a dry run): what proves a heading fix
+            # without anyone reading a copy
+            fr.headings += max(0, copycheck.heading_tokens(body) - copycheck.heading_tokens(source))
         part.counts.update(counts)
         for note in part.notes:
             part.public_notes.append(_clean_note(engine, note, "%s note" % part.part_id))
@@ -1483,6 +1505,7 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, text, views)
     if views:
         hits += _registered_hits(engine, text)
+    hits += _name_check_hits(engine, text, views)
     if not hits:
         existed = os.path.lexists(out)
         try:
@@ -1507,6 +1530,7 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
             hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, written_text, views)
         if views:
             hits += _registered_hits(engine, written_text)
+        hits += _name_check_hits(engine, written_text, views)
         if hits:
             out.unlink(missing_ok=True)
             outputs.remove(out)

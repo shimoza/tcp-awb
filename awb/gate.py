@@ -441,6 +441,7 @@ file is root owned; the one in the home folder serves the owner before the seal.
 separated by a colon (tests). The work user of a sealed host reads the host file only; the build user reads none
 (the host file is 640 root:awb, closed to it, and the runner's gate checks it)."""
 _BLOCKLIST_CACHE: dict = {}
+_BLOCKLIST_FULL: dict = {}
 _SELFTEST_FILES: list[Path] = []
 """The self-test's own blocklist while it runs, set in the process and never through the environment, so that the
 self-test proves the blocklist check on a sealed host too, where the work user ignores AWB_BLOCKLIST."""
@@ -462,16 +463,17 @@ def blocklist_files() -> list[Path]:
 def blocklist_re() -> "re.Pattern[str] | None":
     """One pattern of every line of the blocklists, None when there is none. A line that does not compile is a
     GateError that names the file and the line number, never the line."""
-    key = []
-    for f in blocklist_files():
-        try:
-            st = f.stat()
-            key.append((str(f), st.st_mtime_ns, st.st_size))
-        except OSError:
-            continue
-    key = tuple(key)
+    key = _blocklist_key()
     if key in _BLOCKLIST_CACHE:
         return _BLOCKLIST_CACHE[key]
+    return _blocklist_compiled(key)[0]
+
+
+def _blocklist_compiled(key: tuple) -> tuple:
+    """(the pattern as the gate reads it, the same pattern without regard to case, the Matcher of the plain forms or
+    None, their folded letters and digits) of the blocklist files `key`, cached by their names, times and sizes."""
+    if key in _BLOCKLIST_FULL:
+        return _BLOCKLIST_FULL[key]
     parts: list[str] = []
     for name, _, _ in key:
         try:
@@ -486,11 +488,139 @@ def blocklist_re() -> "re.Pattern[str] | None":
                 re.compile(line)
             except re.error:
                 raise GateError("line %d of the blocklist %s is not a regular expression" % (n, name)) from None
-            parts.append("(?:%s)" % line)
-    rx = re.compile("|".join(parts)) if parts else None
+            parts.append(line)
+    rx = re.compile("|".join("(?:%s)" % x for x in parts)) if parts else None
+    try:
+        folded = re.compile("|".join("(?:%s)" % x for x in parts), re.IGNORECASE) if parts else None
+    except re.error:
+        folded = rx
+    forms = sorted({f for x in parts for f in blocklist_line_forms(x)})
+    skeletons = frozenset(s for s in ("".join(c for c in unicodedata.normalize("NFKD", f).casefold()
+                                              if c.isalnum()) for f in forms) if s)
+    found = (rx, folded, Matcher([(f, "blocklist") for f in forms]) if forms else None, skeletons)
     _BLOCKLIST_CACHE.clear()
     _BLOCKLIST_CACHE[key] = rx
-    return rx
+    _BLOCKLIST_FULL.clear()
+    _BLOCKLIST_FULL[key] = found
+    return found
+
+
+def _blocklist_key() -> tuple:
+    key = []
+    for f in blocklist_files():
+        try:
+            st = f.stat()
+            key.append((str(f), st.st_mtime_ns, st.st_size))
+        except OSError:
+            continue
+    return tuple(key)
+
+
+_BOUND_HEAD_RE = re.compile(r"^(?:\\b|\^|\(\?<[!=](?:\[[^\]]*\]|\\.|[^()\[\]\\])*\))+")
+_BOUND_TAIL_RE = re.compile(r"(?:\\b|\$|\(\?[!=](?:\[[^\]]*\]|\\.|[^()\[\]\\])*\))+$")
+_SEP_CLASS_RE = re.compile(r"\[(?:\\?[-_ .]|\\s)+\][+*?]?|\\s[+*?]?|\\[-_ .]|[ ]+")
+_LITERAL_RE = re.compile(r"[^\W_](?:[^\W_]| )*")
+
+
+def blocklist_line_forms(line: str) -> list[str]:
+    """The names a blocklist line spells out as plain text, for the import wipe and its final check: the line without
+    the boundaries it draws around them (a lookbehind, a lookahead, \\b, ^, $), without a group of its own around them
+    ((?:...), (?i:...)) and split at a bar of its top level; a separator in it (a space, \\s, an escaped or bracketed
+    hyphen, underscore or dot) is a space. A line or a branch with any other mark of a pattern (a class of letters, a
+    repeat, a nested group) names no plain form and gives nothing: its pattern alone finds it. A form needs four
+    letters or digits. The forms carry no value anywhere but into the Matcher of the import."""
+    def strip(x: str) -> str:
+        for _ in range(4):
+            before = x
+            x = _BOUND_HEAD_RE.sub("", x)
+            x = _BOUND_TAIL_RE.sub("", x)
+            m = re.fullmatch(r"\(\?(?:i?:|:)(.*)\)", x)
+            if m and _balanced(m.group(1)):
+                x = m.group(1)
+            if x == before:
+                break
+        return x
+
+    out = []
+    body = strip(line.strip())
+    for branch in _top_branches(body):
+        plain = _SEP_CLASS_RE.sub(" ", strip(branch)).strip()
+        if _LITERAL_RE.fullmatch(plain) and sum(c.isalnum() for c in plain) >= 4:
+            out.append(re.sub(r" +", " ", plain))
+    return out
+
+
+def _balanced(x: str) -> bool:
+    depth = 0
+    esc = False
+    cls = False
+    for c in x:
+        if esc:
+            esc = False
+        elif c == "\\":
+            esc = True
+        elif cls:
+            cls = c != "]"
+        elif c == "[":
+            cls = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def _top_branches(x: str) -> list[str]:
+    """`x` split at the bars outside a group and a class."""
+    out, cur, depth, esc, cls = [], [], 0, False, False
+    for c in x:
+        if esc:
+            esc = False
+        elif c == "\\":
+            esc = True
+        elif cls:
+            cls = c != "]"
+        elif c == "[":
+            cls = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+        elif c == "|" and depth == 0:
+            out.append("".join(cur))
+            cur = []
+            continue
+        cur.append(c)
+    out.append("".join(cur))
+    return out
+
+
+def blocklist_spans(text: str) -> list[tuple[int, int]]:
+    """Every blocklist word of `text` as an import reads it, without overlaps and sorted: the lines in any case, and
+    the plain forms of the lines (`blocklist_line_forms`) the way a registered form is found, so in capitals, glued
+    to a product word or a digit (NAMECloud, NAME2), spread out (N A M E) and across a line break (dev ask of
+    2026-11-29: a name the blocklist held stayed in the headings of five copies)."""
+    _, folded, matcher, _ = _blocklist_compiled(_blocklist_key())
+    spans = []
+    if folded is not None:
+        spans += [m.span() for m in folded.finditer(text) if m.end() > m.start()]
+    if matcher is not None:
+        spans += [(s.start, s.end) for s in matcher.find(text)]
+    out: list[tuple[int, int]] = []
+    for a, b in sorted(spans, key=lambda s: (s[0], -s[1])):
+        if out and a < out[-1][1]:
+            if b > out[-1][1]:
+                out[-1] = (out[-1][0], b)
+            continue
+        out.append((a, b))
+    return out
+
+
+def blocklist_skeletons() -> frozenset[str]:
+    """The letters and digits of every plain blocklist form, folded: what the heading check of an import compares."""
+    return _blocklist_compiled(_blocklist_key())[3]
 
 
 _HEX32_RE = re.compile(r"(?<![0-9A-Za-z])(?:0[xX])?([0-9a-fA-F]{32})(?![0-9A-Za-z])")
@@ -857,12 +987,9 @@ def wipe_gate_classes(text: str) -> tuple[str, Counter]:
     for start, end in reversed(spans):
         text = text[:start] + PATH_TOKEN + text[end:]
         counts["homepath"] += 1
-    rx = blocklist_re()
-    if rx is not None:
-        found = [m.span() for m in rx.finditer(text) if m.end() > m.start()]
-        for start, end in reversed(found):
-            text = text[:start] + WITHHELD_TOKEN + text[end:]
-            counts["blocklist"] += 1
+    for start, end in reversed(blocklist_spans(text)):
+        text = text[:start] + WITHHELD_TOKEN + text[end:]
+        counts["blocklist"] += 1
     return text, counts
 
 

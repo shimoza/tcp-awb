@@ -104,7 +104,12 @@ customer data out of the model as far as it can:
   Every copy is checked against three rules after the wipe (`awb/intake/copycheck.py`): a Python copy still parses
   whenever the original did and a JSON copy too, a script of another kind keeps its lines and their indentation, and
   every token is written once and whole. A copy that breaks one is still written, with a note `copy check: ...` in
-  its head and in both reports: do not run it, send the note with `awb dev ask`.
+  its head and in both reports: do not run it, send the note with `awb dev ask`. A fourth rule is a check of names:
+  a registered form or a plain form of your blocklist that starts a word of a heading (a Markdown heading, an
+  underlined title, a bold line, a lone short line), in capitals, glued to a hyphen, a product word or a digit or
+  spread out, withholds the copy with the class `heading`, so a name the wipe missed in a heading is never silent.
+  A plain blocklist line (a name between its boundaries, `\b`, `(?i:...)`) is found in a copy the way a registered
+  form is: in any case, glued and spread out; the commit gate still reads your lines as you wrote them.
   `awb images release CUST-XXXX FILEID N... [--project CODE]` puts a released picture into `input/FILEID-img/` of the
   project and the take note says so; the commit gate of a project checks no content (DMZ 3), so it can be committed. A
   script line that only reads or sets a variable (`pm.environment.set("token", pm.response.json().access_token)`,

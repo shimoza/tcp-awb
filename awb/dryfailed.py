@@ -25,7 +25,12 @@ The one thing it writes is `dry-failed-STAMP.md` in the outbox folder of each cu
 without one), next to `intake-log.md`: one row per file with its file id, project, import stamp, kind, the state of
 the log, the state the import would have now (`ok` when a copy would be written), the values its import replaced per
 class (from `intake-report-STAMP.md`, `-` when that report is gone), the values the wipe would replace now per class
-and the classes of the final check that would withhold the copy. A finder fix shows as a drop in its class. Counts and fixed words only, never a
+and the classes of the final check that would withhold the copy. A finder fix shows as a drop in its class.
+Its last column, headings (`heading N` in the line of dry-report), counts the names the wipe of now takes out of
+the headings of the copy (a token or a code in a Markdown heading, an underlined title, a bold line or a lone short
+line), so a heading fix is proven by its count; a registered or blocklist form the final check still finds in a
+heading withholds the copy with the class `heading` (awb/intake/copycheck.py rule 4). A report written before has
+no such column and reads `-`. Counts and fixed words only, never a
 value, a form or a name. `awb import dry-report [CODE]` prints the newest of these reports for the work side, so a
 development session checks its fix before anyone asks the owner for a redo. A file whose original is not in the vault
 (a first import the final check withheld stays in the inbox) gets the row `no original`.
@@ -65,13 +70,15 @@ HEADER = ("# Dry run of failed imports %s\n\n"
           "- files: %d, would import now (ok): %d, still failing: %d\n\n"
           "The intake of this release ran on the originals in the vault of every file below whose newest row of "
           "intake-log.md has no copy and of every file named with --file (was: imported). Replaced then: the "
-          "counts of its import; replaced now: the counts of this release. Nothing was written, marked or "
-          "learned: `awb import CODE --redo STAMP` brings the copies of the rows with ok. Counts and classes "
-          "only.\n\n"
-          "| file id | project | import stamp | kind | was | would be | replaced then | replaced now | final check |\n"
-          "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+          "counts of its import; replaced now: the counts of this release; headings: the names it wipes in the "
+          "headings of the copy (a name the final check still finds in a heading withholds the copy, class "
+          "heading). Nothing was written, marked or learned: `awb import CODE --redo STAMP` brings the copies of "
+          "the rows with ok. Counts and classes only.\n\n"
+          "| file id | project | import stamp | kind | was | would be | replaced then | replaced now | final check "
+          "| headings |\n"
+          "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 _ROW_RE = re.compile(r"^\| (F-[A-Z2-7]{4}) \| (%s|-) \| (\d{4}-\d{2}-\d{2}-\d{6}) \| ([^|]{1,40}) \| ([^|]{1,24}) "
-                     r"\| ([^|]{1,24}) \| (?:([^|]{1,200}) \| )?([^|]{1,200}) \| ([^|]{1,200}) \|$"
+                     r"\| ([^|]{1,24}) \| (?:([^|]{1,200}) \| )?([^|]{1,200}) \| ([^|]{1,200}) \|(?: (\d{1,6}|-) \|)?$"
                      % codes.TCP_PROJECT_WIDE)
 OK = "ok"
 IMPORTED = "imported"
@@ -229,11 +236,12 @@ def _was(row: dict) -> str:
 
 
 def _result(row: dict, would: str, replaced: Counter | None = None, check: Counter | None = None,
-            kind: str | None = None, before: str = "-") -> dict:
+            kind: str | None = None, before: str = "-", headings: int | None = None) -> dict:
     return {"file": row["file"], "project": row["project"], "stamp": row["stamp"],
             "kind": re.sub(r"[^A-Za-z0-9 ._+/-]", "", str(kind or row["kind"]))[:40].strip() or "unknown",
             "was": _was(row), "would": would, "before": before,
-            "replaced": _counts(replaced or Counter()), "check": _counts(check or Counter())}
+            "replaced": _counts(replaced or Counter()), "check": _counts(check or Counter()),
+            "headings": "-" if headings is None else str(int(headings))}
 
 
 def _parse_counts(text: str) -> Counter:
@@ -367,7 +375,7 @@ def _dry_group(p: config.Paths, cust: str, stamp: str, rows: list[dict]) -> list
                         else:
                             would = _word(fr.state, "failed") if fr.state != "ok" else "no copy"
                         out[fr.file_id] = _result(by_row[fr.file_id], would, replaced, fr.check_classes, fr.kind,
-                                                  then.get(fr.file_id, "-"))
+                                                  then.get(fr.file_id, "-"), fr.headings)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     return [out[r["file"]] for r in rows if r["file"] in out]
@@ -377,9 +385,9 @@ def report_text(folder: str, stamp: str, release: str, results: list[dict]) -> s
     ok = sum(1 for r in results if r["would"] == OK)
     text = HEADER % (folder, stamp, release or "unknown", len(results), ok, len(results) - ok)
     for r in results:
-        text += "| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n" % (
+        text += "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n" % (
             r["file"], r["project"], r["stamp"], r["kind"], r["was"], r["would"], r.get("before") or "-",
-            r["replaced"], r["check"])
+            r["replaced"], r["check"], r.get("headings") or "-")
     return text
 
 
@@ -495,7 +503,8 @@ def parse(text: str) -> tuple[dict, list[dict]]:
     for line in text.splitlines():
         m = _ROW_RE.match(line)
         if m:
-            rows.append(dict(zip(("file", "project", "stamp", "kind", "was", "would", "before", "replaced", "check"),
+            rows.append(dict(zip(("file", "project", "stamp", "kind", "was", "would", "before", "replaced", "check",
+                                  "headings"),
                                  ((g or "-").strip() for g in m.groups()))))
     return head, rows
 
@@ -537,9 +546,9 @@ def report_lines(p: config.Paths, code: str | None = None) -> list[str]:
         out.append("%s: dry run %s, release %s: %d file(s), %d would import now, %d still failing (%s)"
                    % (folder, head["run"], head["release"], len(rows), ok, len(rows) - ok, path.name))
         for r in rows:
-            out.append("  %s %s import %s, %s: was %s, now %s; replaced then %s, now %s; final check %s"
+            out.append("  %s %s import %s, %s: was %s, now %s; replaced then %s, now %s; final check %s; heading %s"
                        % (r["file"], r["project"], r["stamp"], r["kind"], r["was"], r["would"], r["before"],
-                          r["replaced"], r["check"]))
+                          r["replaced"], r["check"], r["headings"]))
     return out
 
 
