@@ -41313,8 +41313,29 @@
    "name": "terraform policy: the hub type set keeps its iam reads and fits",
    "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_hub_type_set_keeps_its_iam_reads_and_fits",
    "status": "passing"
+  },
+  {
+   "id": "CS1210-01",
+   "phase": "check-config-suffix",
+   "name": "check: a config suffix chain is no url",
+   "run": ".venv/bin/pytest tests/test_check_config_suffix_chain.py::test_config_suffix_chain_is_no_url",
+   "status": "passing"
+  },
+  {
+   "id": "CS1210-02",
+   "phase": "check-config-suffix",
+   "name": "patterns: the intake shares the config suffix chain rule",
+   "run": ".venv/bin/pytest tests/test_check_config_suffix_chain.py::test_patterns_share_the_rule",
+   "status": "passing"
+  },
+  {
+   "id": "CS1210-03",
+   "phase": "check-config-suffix",
+   "name": "check: customer hosts, www hosts and addresses stay findings",
+   "run": ".venv/bin/pytest tests/test_check_config_suffix_chain.py::test_hosts_stay_findings",
+   "status": "passing"
   }
  ],
- "total_tests": 5902,
+ "total_tests": 5905,
  "checked": "2026-11-22"
 }

@@ -138,6 +138,18 @@ report.md, libx.so, archive.zip) is a domain only with a host of two or more lab
 _FILE_SUFFIX_TLDS = frozenset(
     "sh py pl rs md tf cc so ai ps gs am pm vb cd sc zip mov map cs yt ms"
     .split())
+_CONFIG_SUFFIXES = frozenset(
+    "tf tfvars tfstate hcl json jsonc yaml yml toml ini cfg conf env properties xml plist csv tsv txt md rst"
+    " sql py sh bash zsh ps1 psm1 bat js mjs cjs ts tsx jsx rb go java kt php pl lua rs cpp hpp cs swift"
+    " tpl tmpl j2 jinja jinja2 tftpl erb mustache hbs pem crt cer csr"
+    .split())
+_TEMPLATE_SUFFIXES = frozenset(
+    "example examples sample samples tpl tmpl template j2 dist default defaults local bak orig old new dev prod"
+    " test stage staging live in"
+    .split())
+"""A code or config suffix followed by a template or stage suffix makes a file name of a chain such as
+terraform.tfvars.example, .env.sample, values.yaml.tpl or config.json.dev, even when the last label is also a top
+level domain; a host with a third label www stays a host (tcp-bqxi, 2026-12-10)."""
 _DOT = r"(?:\\?\.|[\u2024\uff0e]|[ \t]*(?:\(dot\)|\[dot\]|\{dot\}|\(\.\)|\[\.\]|\{\.\})[ \t]*|(?-i:[ \t]+DOT[ \t]+))"
 """A dot in a host: plain, escaped for Markdown, a one dot leader or a full width dot, or spelled out or bracketed
 the way defanged addresses are written."""
@@ -195,6 +207,10 @@ def _host_ok(host: str) -> bool:
     labels = plain.split(".")
     if labels[-1] in _FILE_SUFFIX_TLDS and (len(labels) < 3 or labels[0] != "www"):
         # a file name, also with dots inside (answer-en.final.md, notes.v2.py); only www. makes it a host (T5)
+        return False
+    if (len(labels) >= 2 and labels[-2] in _CONFIG_SUFFIXES and labels[-1] in _TEMPLATE_SUFFIXES
+            and (len(labels) < 3 or labels[0] != "www")):
+        # a suffix chain of a code or config file (terraform.tfvars.example, .env.example, config.json.dev)
         return False
     return True
 
