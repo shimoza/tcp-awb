@@ -66,7 +66,8 @@ The evidence goes to `evidence/recheck-<date>-<n>/` of the project: RESULT.md, t
 secret check) and one file per checked entry (a write tier's
 file is its lab evidence). Every run that got past the pick writes one line to `<shared>/recheck/state.tsv`:
 date, tier, confirmed, refuted, undecided, for the owner, exit, inventory (equal, differs, unknown or none). The
-board reads it (awb/tcp/board.py).
+board reads it (awb/tcp/board.py). A `--dry-run` of the whole queue writes one line to `<shared>/recheck/queue.tsv`:
+date, tier, for the owner; the board takes that count, with its date, when it is newer than the newest run.
 
 Exit codes: 0 the run went through (whatever the verdicts); 2 a usage error or a run refused or stopped before its
 first call; 4 a resource is left live or the inventory differs.
@@ -102,6 +103,9 @@ ANSWER_CHARS = 1500
 ERROR_CHARS = 200
 MAX_STATE_SENTENCES = 3
 STATE_TSV = ("recheck", "state.tsv")
+QUEUE_TSV = ("recheck", "queue.tsv")
+"""One line per `--dry-run` of the whole queue: date, tier, entries for the owner. The board reads it when it is newer
+than the newest run (2026-12-10: the board said 39 for the owner of the run of 2026-12-05, the dry run of that day 6)."""
 _REASON_CHARS = 160
 VERDICTS = ("confirmed", "refuted", "undecided")
 _TEST_RE = kb._READ_TEST_RE
@@ -391,6 +395,37 @@ RESOURCE_WORDS = (
     ("nat", re.compile(r"(?i)\bnat\b")),
 )
 _GPU_SIZE = re.compile(r"^(?:p|pi|g)[0-9]")
+KIND_SERVICE = {"gpu": "ecs"}
+"""The service of a resource kind where the two differ: a GPU server is an ECS."""
+_FLAVOR_RE = re.compile(r"(?i)(?<![\w.])((?:rds\.[a-z]+)|[a-z]{1,3}[0-9][a-z]?)\.[a-z0-9][a-z0-9.]*")
+
+
+def flavor_family(size: str) -> str:
+    """The family of a flavor name: the part before the first dot (s3 of s3.large.2, pi2 of pi2.2xlarge.4), the engine
+    of an RDS flavor (rds.mysql of rds.mysql.x1.large.2); "" for a size that is no flavor name."""
+    m = _FLAVOR_RE.fullmatch(str(size or "").strip())
+    return m.group(1).lower() if m else ""
+
+
+def _entry_text(e: kb.Entry) -> str:
+    return " ".join((e.statement, e.block.get("needs", ""), e.block.get("calls", "")))
+
+
+def matches(e: kb.Entry, kind: str, item: dict) -> bool:
+    """A running resource fits the check of an entry only when it is of the entry's own service (its first tag) and
+    the entry names its flavor family or the resource itself (its handle); a GPU entry takes any GPU flavor, since
+    the GPU is its family (2026-12-10: an ECS of tcp-6edq was offered for OBS, MRS, HSS and DRS facts)."""
+    service = e.tags[0].lower() if e.tags else ""
+    if service != KIND_SERVICE.get(kind, kind):
+        return False
+    text = _entry_text(e)
+    handle = str(item.get("handle") or "")
+    if handle and re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(handle), text):
+        return True
+    if kind == "gpu":
+        return True
+    family = flavor_family(str(item.get("size") or ""))
+    return bool(family) and family in {m.group(1).lower() for m in _FLAVOR_RE.finditer(text)}
 
 
 def _is_kind(item: dict, kind: str) -> bool:
@@ -407,7 +442,8 @@ def needed_kinds(e: kb.Entry) -> list[str]:
 
 def read_only_paths(entries, p=None) -> dict[str, list[str]]:
     """For each entry whose check needs a resource kind that the newest tenant snapshot (awb tenant list) shows
-    running in a project, that resource as a read-only path: tenant, project code, handle, size. A suggestion for the
+    running in a project, that resource as a read-only path: tenant, project code, handle, size. Only a resource that
+    `matches` the entry: its service, and its flavor family or its handle named by the entry. A suggestion for the
     dry run, never a call: on a customer tenant only that project's session reads it, GET only. Empty when no snapshot
     can be read."""
     from awb import config, codes as _codes
@@ -429,7 +465,7 @@ def read_only_paths(entries, p=None) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for e in entries:
         for kind in needed_kinds(e):
-            hits = [(a, i) for a, i in running if _is_kind(i, kind)]
+            hits = [(a, i) for a, i in running if _is_kind(i, kind) and matches(e, kind, i)]
             for alias, i in hits[:2]:
                 since = str(i.get("created") or "")[:10]
                 out.setdefault(e.id, []).append(
@@ -1012,6 +1048,12 @@ def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: boo
             counts = reason_counts(p)
             if counts:
                 out("queue by reason: %s" % ", ".join("%s %d" % kv for kv in sorted(counts.items())))
+            if not ids:
+                try:
+                    append_shared(config.paths().shared.joinpath(*QUEUE_TSV),
+                                  "%s\t%s\t%d\n" % (now.date().isoformat(), tier, len(p.owner)))
+                except (RecheckError, OSError):
+                    pass                      # the board then keeps the count of the newest run
             return EXIT_OK
         project = service_project(project)
         tenant = tenant or tenantname.stored(config.host_conf().get("recheck_tenant"))

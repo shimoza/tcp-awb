@@ -66,7 +66,9 @@ The dry run of failed imports (awb/dryfailed.py): the intake of now on the vault
 newest row of the intake log has no copy, report only (`dry-failed-STAMP.md` in the outbox, nothing else written or
 marked). The deploy wishes one after a change of awb/intake*, awb/extract* or rules/ (`--dry-failed --want`) and the
 timer runs it; `awb import dry-report [CODE]` prints the newest report on any side, so development checks a fix
-before the owner runs a redo.
+before the owner runs a redo. `--file F-XXXX` also tries a file that imported well (wrong replacements leave no
+failure row): its row comes from its import record and says `imported`; every row shows the counts per class its
+import replaced and those of now, so a finder fix shows as a drop in its class.
 
     awb import CODE --paste [--kind mail|transcript|table]
 
@@ -1052,7 +1054,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--since", default=None, metavar="YYYY-MM-DD",
                     help="with --dry-failed: rows from this day on (default the last %d days)" % 30)
     ap.add_argument("--file", action="append", default=[], metavar="F-XXXX",
-                    help="with --dry-failed: this file id alone, whatever its age (repeatable)")
+                    help="with --dry-failed: this file id alone, whatever its age, also one that imported well "
+                         "(was: imported) when its original lies in the vault; the report shows the counts per "
+                         "class then and now (repeatable)")
     ap.add_argument("--want", nargs="?", const="", default=None, metavar="RELEASE",
                     help="with --dry-failed: leave the wish for the timer awb-import-auto (the deploy's step)")
     try:

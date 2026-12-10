@@ -40774,8 +40774,50 @@
    "name": "intake: the secret wipe reads a script call as code",
    "run": ".venv/bin/pytest tests/test_intake_product_plurals_postman.py::test_the_secret_wipe_reads_a_script_call_as_code",
    "status": "passing"
+  },
+  {
+   "id": "NF1210-01",
+   "phase": "import-dry-failed",
+   "name": "dry failed: a named file that imported is tried with its counts then and now",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_a_named_file_that_imported_is_tried_with_its_counts_then_and_now",
+   "status": "passing"
+  },
+  {
+   "id": "NF1210-02",
+   "phase": "import-dry-failed",
+   "name": "dry failed: a named file needs its original in the vault and the project",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_a_named_file_needs_its_original_in_the_vault_and_the_project",
+   "status": "passing"
+  },
+  {
+   "id": "NF1210-03",
+   "phase": "import-dry-failed",
+   "name": "dry failed: a named file older than the intake log comes from its private report",
+   "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_a_named_file_older_than_the_intake_log_comes_from_its_private_report",
+   "status": "passing"
+  },
+  {
+   "id": "RP1210-01",
+   "phase": "recheck-read-only-path",
+   "name": "recheck: an unrelated running server is never offered as a read-only path",
+   "run": ".venv/bin/pytest tests/test_facts_by_change.py::test_an_unrelated_running_server_is_never_offered_as_a_read_only_path",
+   "status": "passing"
+  },
+  {
+   "id": "RP1210-02",
+   "phase": "recheck-read-only-path",
+   "name": "board: a newer dry run of the queue gives the owner count with its date",
+   "run": ".venv/bin/pytest tests/test_board.py::test_a_newer_dry_run_of_the_queue_gives_the_owner_count_with_its_date",
+   "status": "passing"
+  },
+  {
+   "id": "RP1210-03",
+   "phase": "recheck-read-only-path",
+   "name": "recheck: a dry run of the whole queue leaves its owner count for the board",
+   "run": ".venv/bin/pytest tests/test_recheck.py::test_a_dry_run_of_the_whole_queue_leaves_its_owner_count_for_the_board",
+   "status": "passing"
   }
  ],
- "total_tests": 5825,
+ "total_tests": 5831,
  "checked": "2026-11-22"
 }

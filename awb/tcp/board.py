@@ -599,10 +599,25 @@ def recheck_runs(p) -> list[dict] | None:
     return out
 
 
+def recheck_queue(p) -> tuple[str, int] | None:
+    """(date, entries for the owner) of the newest line of <shared>/recheck/queue.tsv (date, tier, for the owner),
+    written by `awb kb recheck-run --dry-run`; None without a readable line."""
+    text = _read_small(p.shared / "recheck" / "queue.tsv", RECHECK_TSV_MAX)
+    best = None
+    for row in (text or "").splitlines():
+        cells = row.split("\t")
+        if len(cells) == 3 and _DATE.fullmatch(cells[0]) and cells[1] in RECHECK_TIERS and _COUNT.fullmatch(cells[2]):
+            if best is None or cells[0] >= best[0]:
+                best = (cells[0], int(cells[2]))
+    return best
+
+
 def recheck_line(p) -> str:
     """The board's recheck line: the newest run of each tier with its counts, the inventory of a write run and the
     entries for the owner of the newest run: "recheck: read 2026-10-18 12 confirmed, 1 refuted, 3 undecided; write
-    2026-11-02 4 confirmed, inventory equal; 9 for the owner". Counts and fixed words only."""
+    2026-11-02 4 confirmed, inventory equal; 9 for the owner". When a dry run of the queue (`recheck_queue`) is newer
+    than the newest run, its count stands with its date: "6 for the owner, queue of 2026-12-10". Counts and fixed
+    words only."""
     runs = recheck_runs(p)
     if not runs:
         return "recheck: no run yet"
@@ -620,7 +635,11 @@ def recheck_line(p) -> str:
             text += ", exit %s" % r["exit"]
         parts.append(text)
     last = max(newest.values(), key=lambda r: r["date"])
-    parts.append("%d for the owner" % last["owner"])
+    queue = recheck_queue(p)
+    if queue is not None and queue[0] > last["date"]:
+        parts.append("%d for the owner, queue of %s" % (queue[1], queue[0]))
+    else:
+        parts.append("%d for the owner" % last["owner"])
     return "recheck: " + "; ".join(parts)
 
 

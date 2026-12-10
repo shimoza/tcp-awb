@@ -11,6 +11,10 @@ the timer awb-import-auto), never for the work user and never inside an assistan
 It finds every file whose newest row of the intake log (awb/importfail.py) has no copy: the copy is `no` or
 `withheld`, or the state is failed or unreadable; a file that holds no text by its nature (`NOTHING_STATES`) is left
 out. Rows older than SKIP_DAYS days are left out unless `--since` reaches back to them or `--file` names the file.
+A file named with `--file` is tried even when it imported well (2026-12-10, tcp-x7k2: a file with wrong replacements
+has no failure row): its row is built from its import record, the newest intake log row with a copy (the private
+report of the import for a file older than the log), when its original lies in the vault and it belongs to the
+project (the customer without a code); the report says `imported` as its state of then.
 For each import stamp it runs the intake of now on the originals of these files in the vault, as `--redo STAMP`
 would: the same extraction, detection, wipe and final check, in wipe mode. Nothing is written to the outbox, to
 input/ of the lab bucket, to the intake log or to the vault, no file is marked and nothing is learned: the originals
@@ -19,8 +23,9 @@ temporary folder beside them and both are removed before the run ends.
 
 The one thing it writes is `dry-failed-STAMP.md` in the outbox folder of each customer (of the project for a project
 without one), next to `intake-log.md`: one row per file with its file id, project, import stamp, kind, the state of
-the log, the state the import would have now (`ok` when a copy would be written), the values the wipe would replace
-per class and the classes of the final check that would withhold the copy. Counts and fixed words only, never a
+the log, the state the import would have now (`ok` when a copy would be written), the values its import replaced per
+class (from `intake-report-STAMP.md`, `-` when that report is gone), the values the wipe would replace now per class
+and the classes of the final check that would withhold the copy. A finder fix shows as a drop in its class. Counts and fixed words only, never a
 value, a form or a name. `awb import dry-report [CODE]` prints the newest of these reports for the work side, so a
 development session checks its fix before anyone asks the owner for a redo. A file whose original is not in the vault
 (a first import the final check withheld stays in the inbox) gets the row `no original`.
@@ -59,13 +64,19 @@ HEADER = ("# Dry run of failed imports %s\n\n"
           "- release: %s\n"
           "- files: %d, would import now (ok): %d, still failing: %d\n\n"
           "The intake of this release ran on the originals in the vault of every file below whose newest row of "
-          "intake-log.md has no copy. Nothing was written, marked or learned: `awb import CODE --redo STAMP` "
-          "brings the copies of the rows with ok. Counts and classes only.\n\n"
-          "| file id | project | import stamp | kind | was | would be | replaced | final check |\n"
-          "| --- | --- | --- | --- | --- | --- | --- | --- |\n")
+          "intake-log.md has no copy and of every file named with --file (was: imported). Replaced then: the "
+          "counts of its import; replaced now: the counts of this release. Nothing was written, marked or "
+          "learned: `awb import CODE --redo STAMP` brings the copies of the rows with ok. Counts and classes "
+          "only.\n\n"
+          "| file id | project | import stamp | kind | was | would be | replaced then | replaced now | final check |\n"
+          "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 _ROW_RE = re.compile(r"^\| (F-[A-Z2-7]{4}) \| (%s|-) \| (\d{4}-\d{2}-\d{2}-\d{6}) \| ([^|]{1,40}) \| ([^|]{1,24}) "
-                     r"\| ([^|]{1,24}) \| ([^|]{1,200}) \| ([^|]{1,200}) \|$" % codes.TCP_PROJECT_WIDE)
+                     r"\| ([^|]{1,24}) \| (?:([^|]{1,200}) \| )?([^|]{1,200}) \| ([^|]{1,200}) \|$"
+                     % codes.TCP_PROJECT_WIDE)
 OK = "ok"
+IMPORTED = "imported"
+_WORD_CLASS = {"name": "unknown", "registered": "name"}
+"""The words of the public report (awb/report.py CLASS_WORDS) back to the class names of the wipe."""
 
 
 class DryError(Exception):
@@ -113,11 +124,55 @@ def _customer_of(p: config.Paths, code: str) -> str | None:
     return pr.customer if pr.customer != projects.NO_CUSTOMER else code
 
 
+def _belongs(row: dict, folder: str, code: str | None, own: str | None) -> bool:
+    return not code or row["project"] == code or (row["project"] == "-" and folder in (code, own))
+
+
+def _named_rows(p: config.Paths, folder: str, rows: list[dict], named: set[str], code: str | None,
+                own: str | None) -> list[dict]:
+    """The rows of named files of `folder` that have no failing newest row: built from their import record, the
+    newest intake log row with a copy (the newest row at all without one), else the private report of an import
+    older than the log. Only files whose original lies in the vault; `named` loses each one found."""
+    from awb import candidates as _candidates
+    from awb import importfail
+
+    by_file: dict[str, list[dict]] = {}
+    for row in rows:
+        by_file.setdefault(row["file"], []).append(row)
+    out = []
+    for fid in sorted(named):
+        if original_of(p, folder, fid) is None:
+            continue
+        mine = by_file.get(fid)
+        if mine:
+            if failing(mine[-1]):
+                continue
+            row = next((r for r in reversed(mine) if r["copy"] == "yes"), mine[-1])
+        else:
+            row = None
+            try:
+                for stamp, found, _paths in _candidates.import_rows(p, folder):
+                    if importfail.STAMP_RE.fullmatch(stamp) and any(f == fid for f, _ in found):
+                        row = {"stamp": stamp, "project": "-", "file": fid, "kind": "unknown", "state": IMPORTED,
+                               "copy": "yes", "original": "vault", "customer": folder}
+                        break
+            except Exception:  # noqa: BLE001  an unreadable report: the file is not found, never a crash
+                row = None
+            if row is None:
+                continue
+        if not _belongs(row, folder, code, own):
+            continue
+        out.append(dict(row, named=True))
+        named.discard(fid)
+    return out
+
+
 def candidates(p: config.Paths, code: str | None = None, *, since: dt.date | None = None,
                files: list[str] | None = None, now: dt.datetime | None = None) -> dict[str, list[dict]]:
     """Outbox folder -> the newest rows of its failing files (`failing`), oldest first. `code`: the rows of that
     project (a row without a project counts in the project's own folder). A row older than SKIP_DAYS days counts
-    only when `since` reaches back to it or `files` names it; `files` alone keeps the named files only."""
+    only when `since` reaches back to it or `files` names it; `files` alone keeps the named files only. A named file
+    that did not fail is tried as well, from its import record (`_named_rows`, the row carries named=True)."""
     from awb import importfail
 
     named = set(files or [])
@@ -125,21 +180,28 @@ def candidates(p: config.Paths, code: str | None = None, *, since: dt.date | Non
         days=SKIP_DAYS)
     own = _customer_of(p, code) if code else None
     out: dict[str, list[dict]] = {}
+    left = set(named)
     for folder in _folders(p):
         newest: dict[str, dict] = {}
-        for row in importfail.read(p, folder):
+        rows = importfail.read(p, folder)
+        for row in rows:
             newest[row["file"]] = row
         for fid, row in newest.items():
             if not failing(row):
                 continue
             if named and fid not in named:
                 continue
-            if code and not (row["project"] == code or (row["project"] == "-" and folder in (code, own))):
+            if not _belongs(row, folder, code, own):
                 continue
             when = importfail._when(row["stamp"])
             if fid not in named and (when is None or when < limit):
                 continue
             out.setdefault(folder, []).append(row)
+            left.discard(fid)
+        if left and (not code or folder in (code, own)):
+            built = _named_rows(p, folder, rows, left, code, own)
+            if built:
+                out.setdefault(folder, []).extend(built)
     for rows in out.values():
         rows.sort(key=lambda r: (r["stamp"], r["file"]))
     return out
@@ -160,12 +222,43 @@ def original_of(p: config.Paths, cust: str, fid: str) -> Path | None:
     return None
 
 
+def _was(row: dict) -> str:
+    if row.get("named") and not failing(row):
+        return IMPORTED
+    return row["state"] if row["copy"] != "withheld" else "withheld"
+
+
 def _result(row: dict, would: str, replaced: Counter | None = None, check: Counter | None = None,
-            kind: str | None = None) -> dict:
+            kind: str | None = None, before: str = "-") -> dict:
     return {"file": row["file"], "project": row["project"], "stamp": row["stamp"],
             "kind": re.sub(r"[^A-Za-z0-9 ._+/-]", "", str(kind or row["kind"]))[:40].strip() or "unknown",
-            "was": row["state"] if row["copy"] != "withheld" else "withheld", "would": would,
+            "was": _was(row), "would": would, "before": before,
             "replaced": _counts(replaced or Counter()), "check": _counts(check or Counter())}
+
+
+def counts_then(p: config.Paths, cust: str, stamp: str) -> dict[str, str]:
+    """File id -> the counts per class its import replaced, read from the public report of that import
+    (`intake-report-STAMP.md` in the outbox) and written as `_counts` writes them; {} when the report is gone."""
+    from awb import importfail
+
+    if not importfail.STAMP_RE.fullmatch(stamp or ""):
+        return {}
+    try:
+        text = _read(p.outbox / cust / (importfail.REPORT_STAMPED % stamp))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r"^\| (F-[A-Z2-7]{4}) \| [^|]{0,80} \| [^|]{0,40} \| ([^|]{1,300}) \|", line)
+        if not m:
+            continue
+        counts: Counter = Counter()
+        for part in m.group(2).strip().split(", "):
+            word, _, n = part.rpartition(" ")
+            if word and n.isdigit():
+                counts[_WORD_CLASS.get(word, word)] += int(n)
+        out[m.group(1)] = _counts(counts)
+    return out
 
 
 def _paths_of(p: config.Paths, cust: str, stamp: str) -> dict[str, str]:
@@ -190,10 +283,11 @@ def _dry_group(p: config.Paths, cust: str, stamp: str, rows: list[dict]) -> list
 
     out: dict[str, dict] = {}
     todo: list[tuple[dict, Path]] = []
+    then = counts_then(p, cust, stamp)
     for row in rows:
         original = original_of(p, cust, row["file"])
         if original is None:
-            out[row["file"]] = _result(row, "no original")
+            out[row["file"]] = _result(row, "no original", before=then.get(row["file"], "-"))
         else:
             todo.append((row, original))
     if todo:
@@ -208,7 +302,8 @@ def _dry_group(p: config.Paths, cust: str, stamp: str, rows: list[dict]) -> list
                 try:
                     copy = _candidates.copy_out(p, original, src)
                 except Exception as err:  # noqa: BLE001  a sealed original of a locked vault: one row says so
-                    out[row["file"]] = _result(row, "not read (%s)" % _word(type(err).__name__.lower(), "error"))
+                    out[row["file"]] = _result(row, "not read (%s)" % _word(type(err).__name__.lower(), "error"),
+                                               before=then.get(row["file"], "-"))
                     continue
                 mapping[copy] = (row["file"], original)
             if mapping:
@@ -224,7 +319,7 @@ def _dry_group(p: config.Paths, cust: str, stamp: str, rows: list[dict]) -> list
                     intake._write_outputs(rec, extractions, engine, dst, outputs, check_failed)
                 except intake.IntakeError:
                     for fid in by_fid:
-                        out[fid] = _result(by_row[fid], "intake error")
+                        out[fid] = _result(by_row[fid], "intake error", before=then.get(fid, "-"))
                 else:
                     for fr in rec.files:
                         replaced = fr.counts()
@@ -234,7 +329,8 @@ def _dry_group(p: config.Paths, cust: str, stamp: str, rows: list[dict]) -> list
                             would = OK
                         else:
                             would = _word(fr.state, "failed") if fr.state != "ok" else "no copy"
-                        out[fr.file_id] = _result(by_row[fr.file_id], would, replaced, fr.check_classes, fr.kind)
+                        out[fr.file_id] = _result(by_row[fr.file_id], would, replaced, fr.check_classes, fr.kind,
+                                                  then.get(fr.file_id, "-"))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     return [out[r["file"]] for r in rows if r["file"] in out]
@@ -244,8 +340,9 @@ def report_text(folder: str, stamp: str, release: str, results: list[dict]) -> s
     ok = sum(1 for r in results if r["would"] == OK)
     text = HEADER % (folder, stamp, release or "unknown", len(results), ok, len(results) - ok)
     for r in results:
-        text += "| %s | %s | %s | %s | %s | %s | %s | %s |\n" % (r["file"], r["project"], r["stamp"], r["kind"],
-                                                             r["was"], r["would"], r["replaced"], r["check"])
+        text += "| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n" % (
+            r["file"], r["project"], r["stamp"], r["kind"], r["was"], r["would"], r.get("before") or "-",
+            r["replaced"], r["check"])
     return text
 
 
@@ -269,7 +366,9 @@ def run(p: config.Paths, code: str | None = None, *, since: dt.date | None = Non
         raise DryError(why)
     found = candidates(p, code, since=since, files=files, now=now)
     if not found:
-        say("dry run: no failed import to try%s" % (" for %s" % code if code else ""))
+        say("dry run: no failed import to try%s%s" % (" for %s" % code if code else "",
+                                                       "; no named file with its original in the vault"
+                                                       if files else ""))
         return {}
     stamp = (now or dt.datetime.now()).strftime("%Y-%m-%d-%H%M%S")
     written: dict[str, Path] = {}
@@ -345,8 +444,8 @@ def parse(text: str) -> tuple[dict, list[dict]]:
     for line in text.splitlines():
         m = _ROW_RE.match(line)
         if m:
-            rows.append(dict(zip(("file", "project", "stamp", "kind", "was", "would", "replaced", "check"),
-                                 (g.strip() for g in m.groups()))))
+            rows.append(dict(zip(("file", "project", "stamp", "kind", "was", "would", "before", "replaced", "check"),
+                                 ((g or "-").strip() for g in m.groups()))))
     return head, rows
 
 
@@ -384,9 +483,9 @@ def report_lines(p: config.Paths, code: str | None = None) -> list[str]:
         out.append("%s: dry run %s, release %s: %d file(s), %d would import now, %d still failing (%s)"
                    % (folder, head["run"], head["release"], len(rows), ok, len(rows) - ok, path.name))
         for r in rows:
-            out.append("  %s %s import %s, %s: was %s, now %s; replaced %s; final check %s"
-                       % (r["file"], r["project"], r["stamp"], r["kind"], r["was"], r["would"], r["replaced"],
-                          r["check"]))
+            out.append("  %s %s import %s, %s: was %s, now %s; replaced then %s, now %s; final check %s"
+                       % (r["file"], r["project"], r["stamp"], r["kind"], r["was"], r["would"], r["before"],
+                          r["replaced"], r["check"]))
     return out
 
 

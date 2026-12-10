@@ -182,8 +182,10 @@ Whether an intake fix holds is checked before anyone asks the owner for a redo: 
 `intake-log.md` has no copy (failed, unreadable, no copy or withheld; `no text` is left out; rows older than 30 days
 only with `--since` or `--file`). It writes nothing but `dry-failed-STAMP.md` next to `intake-log.md`, one row per
 file: file id, project, import stamp, kind, the state it had, the state it would have now (`ok` when a copy would be
-written), the values the wipe would replace per class and the classes of the final check. Counts and fixed words
-only. A deploy whose diff touches `awb/intake*`, `awb/extract*` or `rules/` leaves the wish as the owner (`awb import
+written), the values its import replaced per class then, the values the wipe would replace now and the classes of
+the final check. Counts and fixed words only. `--file F-XXXX` also tries a file that imported well but with wrong
+replacements, so it has no failure row: the row comes from its import record and says `imported`, and a finder fix
+shows as a drop in its class before the owner runs a redo. A deploy whose diff touches `awb/intake*`, `awb/extract*` or `rules/` leaves the wish as the owner (`awb import
 --dry-failed --want COMMIT`) and the next run of the timer `awb-import-auto` runs it and logs one line in
 `~/tcp-vault/import-auto.log`. A session reads the result with `awb import dry-report [tcp-xxxx]`; then the owner
 runs the redo once, for the rows with `ok`.

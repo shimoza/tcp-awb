@@ -296,6 +296,21 @@ def test_the_dry_run_makes_no_call_and_prints_the_recipe(project, home):
     assert lines[0] == "%s: %s" % (r.id, r.block["calls"])
 
 
+def test_a_dry_run_of_the_whole_queue_leaves_its_owner_count_for_the_board(project, home):
+    import os
+
+    from awb import config
+    from awb.tcp import board
+
+    entry("ECS flavor s9.medium.1 is offered in eu-de-01", READ_BLOCK)
+    code, lines, errors = go(Cloud(), dry_run=True)
+    assert code == 0
+    owner = next(int(x.split(": ")[1]) for x in lines if x.startswith("for the owner: "))
+    queue = board.recheck_queue(config.paths())
+    assert queue is not None and queue[1] == owner and recheck.STATE_TSV[1] not in os.listdir(
+        config.paths().shared / "recheck")                                  # no run line from a dry run
+
+
 def test_an_id_that_is_not_expired_is_listed_and_an_unknown_id_refused(project, home):
     fresh = entry("ECS flavor s9.medium.1 is offered in eu-de-01", READ_BLOCK, checked=TODAY.isoformat())
     code, lines, errors = go(Cloud(), ids=[fresh.id], dry_run=True)

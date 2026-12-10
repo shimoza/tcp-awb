@@ -225,6 +225,28 @@ def test_a_running_resource_of_a_project_is_named_as_a_read_only_path(home, proj
     assert any(x.startswith("    read-only path: gpu ecs-7") for x in lines)
 
 
+def test_an_unrelated_running_server_is_never_offered_as_a_read_only_path(home, project, monkeypatch):
+    """2026-12-10: one ECS of a project was offered under every fact of the owner's list, OBS in eu-nl, MRS, HSS
+    and DRS among them. A path needs the entry's own service and its flavor family or the resource by name."""
+    obs = add("OBS in eu-nl serves a bucket to a server in another region", tags=["obs"], grade="docs", checked=OLD)
+    mrs = add("An MRS cluster node uses the flavor s3.xlarge.2 at least", tags=["mrs"], grade="docs", checked=OLD)
+    hss = add("HSS protects an elastic cloud server after the agent install", tags=["hss"], grade="docs",
+              checked=OLD)
+    other = add("ECS flavor c4.large.2 is offered in eu-de-01", tags=["ecs"], grade="docs", checked=OLD)
+    same = add("ECS flavor s3.xlarge.4 is offered in eu-de-02", tags=["ecs"], grade="docs", checked=OLD)
+    named = add("An ECS keeps its system disk after a stop, as ecs-33 shows", tags=["ecs"], grade="docs",
+                checked=OLD)
+    snap = {"items": [{"handle": "ecs-33", "kind": "ecs", "size": "s3.large.2", "project": PROJECT,
+                       "state": "ACTIVE"}]}
+    monkeypatch.setattr(tenants, "load", lambda p: [type("T", (), {"alias": "test-1"})()])
+    monkeypatch.setattr(tenants, "latest", lambda p, alias: snap)
+    paths = recheck.read_only_paths(kb.load(), home)
+    for unrelated in (obs, mrs, hss, other):
+        assert unrelated.id not in paths, unrelated.statement
+    assert paths[same.id][0].startswith("ecs ecs-33 runs in %s on test-1" % PROJECT)
+    assert paths[named.id][0].startswith("ecs ecs-33 runs in %s" % PROJECT)
+
+
 def test_a_dispute_needs_a_clean_source_and_a_standing_entry(home, capsys):
     e = add("A VPC keeps its CIDR after creation")
     assert cli.main(["kb", "dispute", "--source", "\u0447\u0442\u0435\u043d\u0438\u0435 on test-1", e.id]) == 1

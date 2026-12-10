@@ -143,6 +143,66 @@ def test_an_old_failure_is_skipped_unless_named(home, project, broken, tmp_path)
     assert dryfailed.candidates(home, "tcp-zzzz") == {}
 
 
+def _import_well(home, project, folder, n=2) -> list[dict]:
+    folder.mkdir()
+    _files(folder, n)
+    assert importcmd.run(home, project.code, list(folder.iterdir())) == 0
+    rows = [r for r in importfail.read(home, project.customer) if r["copy"] == "yes"]
+    assert len(rows) == n and not importfail.open_failures(home, project.customer, project.code)
+    return rows
+
+
+def test_a_named_file_that_imported_is_tried_with_its_counts_then_and_now(home, project, tmp_path, capsys,
+                                                                          monkeypatch):
+    """2026-12-10, tcp-x7k2: a file imported with wrong replacements has no failure row; naming it with --file
+    still tries it, says was imported and shows the counts per class of its import next to those of now."""
+    rows = _import_well(home, project, tmp_path / "a")
+    fid = rows[0]["file"]
+    # an unnamed run stays as it was: failures only
+    assert dryfailed.candidates(home, project.code) == {}
+    assert dryfailed.run(home, project.code, say=lambda line: None) == {}
+    (got,) = dryfailed.candidates(home, project.code, files=[fid])[project.customer]
+    assert got["file"] == fid and got["stamp"] == rows[0]["stamp"] and got["named"]
+    capsys.readouterr()
+    assert importcmd.main(["--dry-failed", project.code, "--file", fid]) == 0
+    out = capsys.readouterr().out
+    assert "dry run %s: 1 file(s), 1 would import now" % project.customer in out
+    _no_name(out)
+    _path, text = _report(home, project)
+    fx.assert_no_fixture_name(text, "the dry report")
+    (row,) = dryfailed.parse(text)[1]
+    assert row["file"] == fid and row["was"] == "imported" and row["would"] == "ok"
+    assert "person" in row["before"] and row["before"] == row["replaced"]    # same release: the same counts
+    lines = dryfailed.report_lines(home, project.code)
+    assert "was imported, now ok; replaced then %s, now %s" % (row["before"], row["replaced"]) in lines[1]
+    _no_name("\n".join(lines))
+    # a finder fix that keeps the person's words shows as a drop in that class, the other classes stay
+    from awb.intake import keep
+    keep.keep_phrases(home, [fx.PLANTED_PERSON, "Herrn " + fx.PLANTED_PERSON] + fx.PLANTED_PERSON.split())
+    time.sleep(1.1)                                # the report is named by the second
+    dryfailed.run(home, project.code, files=[fid], say=lambda line: None)
+    (row,) = dryfailed.parse(_report(home, project)[1])[1]
+    assert row["was"] == "imported" and "person" in row["before"] and "person" not in row["replaced"]
+
+
+def test_a_named_file_needs_its_original_in_the_vault_and_the_project(home, project, tmp_path):
+    rows = _import_well(home, project, tmp_path / "a", 1)
+    fid = rows[0]["file"]
+    assert dryfailed.candidates(home, "tcp-zzzz", files=[fid]) == {}           # another project
+    assert dryfailed.candidates(home, files=["F-AAAA"]) == {}                  # a file id nobody has
+    original = dryfailed.original_of(home, project.customer, fid)
+    original.rename(original.with_name("moved-away"))
+    assert dryfailed.candidates(home, project.code, files=[fid]) == {}        # the original is gone
+
+
+def test_a_named_file_older_than_the_intake_log_comes_from_its_private_report(home, project, tmp_path):
+    rows = _import_well(home, project, tmp_path / "a", 1)
+    fid = rows[0]["file"]
+    importfail.log_path(home, project.customer).unlink()
+    (got,) = dryfailed.candidates(home, files=[fid])[project.customer]
+    assert got["file"] == fid and got["named"] and importfail.STAMP_RE.fullmatch(got["stamp"])
+
+
 def test_the_dry_run_is_the_owners_job(home, project, broken, tmp_path, monkeypatch, capsys):
     _import_failed(home, project, tmp_path / "a", 1)
     monkeypatch.setenv("CLAUDECODE", "1")

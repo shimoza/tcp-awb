@@ -332,6 +332,20 @@ def test_the_recheck_line_carries_the_counts_of_the_newest_run_of_each_tier(tmp_
     assert "recheck: no run yet" in board.markdown(board_data) and "recheck: no run yet" in board.page(board_data)
 
 
+def test_a_newer_dry_run_of_the_queue_gives_the_owner_count_with_its_date(tmp_path):
+    """2026-12-10: the board said 39 for the owner from the run of 2026-12-05 while the dry run of that day listed
+    6. A newer queue line stands with its date; an older one or a broken one leaves the run's count."""
+    p = recheck_shared(tmp_path, RECHECK_TSV)
+    (tmp_path / "recheck" / "queue.tsv").write_text("2026-10-01\tread\t40\n2026-12-10\tread\t6\n"
+                                                    "2026-12-11\tread\tmany\n", encoding="utf-8")
+    line = board.recheck_line(p)
+    assert line.endswith("write 2026-11-02 4 confirmed, inventory equal; 6 for the owner, queue of 2026-12-10")
+    from awb import statusstep
+    assert statusstep._RECHECK.match(line).group(1) == "6"
+    (tmp_path / "recheck" / "queue.tsv").write_text("2026-11-01\tread\t40\n", encoding="utf-8")
+    assert board.recheck_line(p).endswith("; 9 for the owner")
+
+
 def test_a_cell_outside_the_vocabulary_of_the_recheck_line_is_dropped(tmp_path):
     planted = ("2026-10-19\tread\t5\t0\t0\t9\t0\tnone\n"
                "2026-10-20\tread\tmany\t0\t0\t9\t0\tnone\n"
