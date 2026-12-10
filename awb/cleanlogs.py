@@ -279,6 +279,64 @@ def message_value_starts(text: str) -> set[int]:
     return {m.start("value") for m in _SECRET_FIELD_RE.finditer(text) if not m.group("q") and _message_value(m)}
 
 
+_CODE_TYPE_WORDS = frozenset(("str", "int", "float", "bool", "bytes", "dict", "list", "tuple", "set", "none",
+                               "optional", "any", "object", "callable", "string", "number", "boolean", "array"))
+"""Type names a docstring or a comment gives after a parameter (token: str)."""
+_CODE_GLUE_RE = re.compile(r"(?i)(?:base|sha|md|utf|ipv|crc|aes|rsa|x|v|ec|s)\d{1,4}")
+"""A technical word glued to its number (Base64, SHA256, UTF8, IPv4, v3, ec2): no secret."""
+_CAMEL_RE = re.compile(r"[A-Z]{2,}(?![a-z])|[A-Z]?[a-z]+")
+
+
+def _code_word(piece: str) -> bool:
+    """A piece of a value between - _ . / that reads as code prose: a word of the dictionary or of the public lists
+    in camel case or not, an acronym of two to five capitals or a technical word glued to its number."""
+    from awb.patterns import _dictionary
+
+    if _CODE_GLUE_RE.fullmatch(piece):
+        return True
+    if not piece.isalpha():
+        return False
+    words = _CAMEL_RE.findall(piece)
+    if "".join(words) != piece:
+        return False
+    return all((w.isupper() and 2 <= len(w) <= 5) or (len(w) >= 2 and (w.casefold() in _dictionary()
+                                                                       or _plain_word(w))) for w in words)
+
+
+def code_prose_value(value: str) -> bool:
+    """In a comment or a docstring of a code copy, the value after a secret word that is a word of the code, not a
+    secret (ask 2026-12-10-8): a type name (token: str), an identifier or a dotted, hyphened or slashed name with no
+    secret shape (secret_key, os.environ, X-Auth-Token) or a value whose every piece is a word, an acronym or a
+    technical word with its number (AK/SK, SecretString, Base64-encoded). Summer2026, Qx7v-Lm2T and a random run of
+    mixed case keep their secret shape and go."""
+    v = value.strip().rstrip(".,;:")
+    if not v:
+        return False
+    if v.casefold() in _CODE_TYPE_WORDS:
+        return True
+    pieces = [p for p in re.split(r"[-_./]+", v) if p]
+    if not pieces:
+        return False
+    if len(pieces) > 1 and not secret_shape(v):
+        return True
+    return all(_code_word(p) for p in pieces)
+
+
+def code_prose_starts(text: str, guard) -> set[int]:
+    """Where the values the secret wipe of a code copy kept as words of the code (`code_prose_value` in a comment or
+    a docstring) start in `text`, so that the check after it does not remove their line (intake.code_only_secret_lines,
+    ask 2026-12-10-8)."""
+    from awb import gate
+
+    prose = getattr(guard, "prose", None)
+    if prose is None:
+        return set()
+    out = {m.start("value") for m in _SECRET_FIELD_RE.finditer(text)
+           if not m.group("q") and prose(text, *m.span("value")) and code_prose_value(m.group("value"))}
+    out |= {a for a, b in gate.prose_password_spans(text) if prose(text, a, b) and code_prose_value(text[a:b])}
+    return out
+
+
 def script_read(value: str) -> bool:
     """The rule of the gate (gate.script_read): a call or a member of an API test script as the value."""
     from awb import gate
@@ -337,6 +395,9 @@ def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
             return m.group(0)      # "Password: must have 12 characters", "token: expired" carry no secret
         if guard is not None and not m.group("q") and _message_value(m):
             return m.group(0)      # a message of the code about a secret, not a secret (the sweep of 2026-12-05)
+        if (guard is not None and not m.group("q") and getattr(guard, "prose", None) is not None
+                and guard.prose(m.string, *m.span("value")) and code_prose_value(value)):
+            return m.group(0)      # sk: secret_key from the response, token: str in a docstring (ask 2026-12-10-8)
         if not ok(m, "value"):
             return m.group(0)
         counts["secret"] += 1
@@ -388,6 +449,10 @@ def wipe_prose_passwords(text: str, counts: Counter, guard=None) -> str:
     spans = gate.prose_password_spans(text)
     if guard is not None:
         spans = [(a, b) for a, b in spans if guard(text, a, b)]
+        prose = getattr(guard, "prose", None)
+        if prose is not None:
+            # a word of the code in a comment or a docstring (Base64-encoded password) is no password (ask 2026-12-10-8)
+            spans = [(a, b) for a, b in spans if not (prose(text, a, b) and code_prose_value(text[a:b]))]
     for start, end in reversed(spans):
         text = text[:start] + SECRET + text[end:]
         counts["secret"] += 1

@@ -42,7 +42,7 @@ I or we in a draft; no check or prompt changes it.
   no `checked on DATE` note and no `(source: ...)`. The sources stay in reviews/ and STATE.md. `awb write check`
   blocks such a line in a mail or a document.
 - No commitment in his name. Say what is true now, not what he will do.
-- Never a line that a step still lacks a test, a check or a proof. Never the state of an internal run either. The
+- Never a line on a test, a check or a proof a step does not have yet. Never the state of an internal run either. The
   text says what to do and what holds; what is open goes to him in chat and into STATE.md. `awb write check`
   blocks such a line.
 - No invented names for options. Call an option by what it is, for example "CCE with two node pools".

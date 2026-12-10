@@ -9,7 +9,9 @@ its own next to the main session, so it does not fill the main session's context
     awb side drop NAME
 
 It runs in the root of a project folder (a project code). `start` makes a git worktree .side/NAME on the
-branch side/NAME (`.side/` goes into .git/info/exclude, never into a commit), and starts a headless client session
+branch side/NAME (`.side/` goes into .git/info/exclude, never into a commit), copies the project's uncommitted
+input/ files into it read-only (git brings only the committed ones, and the guard keeps a side session inside its
+worktree), and starts a headless client session
 there in the background with the brief as its task: the brief is a file of the project the main session writes,
 so the side session gets that text and the files it names, never the main session's context. The side session is
 a session of the same user in a folder of the same project: the managed settings, the deny rules and the hooks of
@@ -21,7 +23,8 @@ same files.
 `status` prints one line per side session: name, state (running, done, stopped, failed, lost), model, effort,
 commits and whether a result of its own is there. A stopped one names who stopped it: `awb side stop` leaves the
 time and the client session it ran in (or a terminal) in the record, so a stop by another session reads as such;
-a TERM or KILL signal without that record is named as a signal from outside (tcp-bytg 2026-11-30-12 and -13). `take` copies SIDE-RESULT.md to notes/side-NAME.md of the main folder (not
+a TERM or KILL signal without that record is named as a signal from outside (tcp-bytg 2026-11-30-12 and -13). `take` copies SIDE-RESULT.md to notes/side-NAME.md of the main folder (notes/side-NAME-result.md when the branch
+holds its own notes/side-NAME.md, never over it; not
 one equal to the SIDE-RESULT.md of the start commit: an earlier result a merge brought in) and lists the
 commits and files of the branch; with `--merge` it merges side/NAME into the main branch (no fast-forward; a
 conflict is aborted and named) and removes the worktree and the branch. `stop` ends a running side session,
@@ -62,6 +65,9 @@ from awb import jsonlimit
 SIDE_DIR = ".side"
 RESULT = "SIDE-RESULT.md"
 NOTES = "notes"
+INPUT = "input"
+INPUT_COPY_MAX = 512 * 1024 * 1024
+"""Bytes of uncommitted input/ files `start` copies into a side worktree at most."""
 MAX_BRIEF = 64 * 1024
 MAX_RECORD = 1024 * 1024
 MAX_RESULT = 8 * 1024 * 1024
@@ -78,11 +84,18 @@ Your folder is a git worktree of the project on the branch side/{name}. Work onl
 rules in CLAUDE.md apply to you as to the main session. Do not change STATE.md or OPEN.md: they belong to the main
 session. Write your result to {result} in this folder (plain Markdown, codes only, never a name), put any other
 file you make under deliverables/ or notes/, commit your own paths with `git commit -- PATH...`, and end with one
-last line that starts with DONE. If something blocks you, write it into {result}, commit and end with BLOCKED.
+last line that starts with DONE. The files of input/ that the project has not committed yet are read-only copies in
+this folder: read them, never change or commit them. If something blocks you, write it into {result}, commit and
+end with BLOCKED.
 
 The task from the main session:
 
 """
+
+
+OWN_NOTE_MORE = " (the branch holds its own %s/side-%s.md, kept as it is)"
+OWN_NOTES_LINE = ("refused: side/%s holds its own %s and %s, so the result has no free name: rename one of them in "
+                  "the worktree and commit, then take again; nothing taken, the side stays")
 
 
 class SideError(Exception):
@@ -383,6 +396,7 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
             projects.add_releases_dir(p["wt"])
         except Exception:
             pass
+        copied, left = _copy_input(root, p["wt"])
         _write(root, prompt, PREAMBLE.format(code=root.name, name=name, result=RESULT) + text)
         basefd = os.open(p["base"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         fds.append(basefd)
@@ -411,8 +425,50 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
     finally:
         for fd in fds:
             os.close(fd)
-    return ("side session %s started (%s, effort %s) in %s/%s; awb side status, then awb side take %s"
-            % (name, model, effort, SIDE_DIR, name, name))
+    more = ""
+    if copied or left:
+        more = "; %d uncommitted file(s) of %s/ copied read-only into the worktree" % (copied, INPUT)
+        more += " (%d left out: larger than the bound)" % left if left else ""
+    return ("side session %s started (%s, effort %s) in %s/%s%s; awb side status, then awb side take %s"
+            % (name, model, effort, SIDE_DIR, name, more, name))
+
+
+def _copy_input(root: Path, wt: Path) -> tuple[int, int]:
+    """Copy the uncommitted files of the project's input/ into the new worktree, read-only (asks 2026-12-10-3 and
+    -4): git gives a worktree only the committed copies, and the pre-tool guard keeps a side session inside its own
+    worktree, so the project's own input/ is another project to it. The guard stays as it is: a read rule for the
+    parent's input/ could not tell a read from a write in a shell command. Ignored files (disk images, transfer
+    parts) and links are left out, and so is the rest once INPUT_COPY_MAX bytes are copied. (copied, left out)."""
+    listed = _git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", INPUT + "/", check=False)
+    copied = left = total = 0
+    for rel in sorted(f for f in listed.stdout.split("\0") if f):
+        src, dst = root / rel, wt / rel
+        if not _plain(root, src) or os.path.lexists(dst):
+            continue
+        size = src.lstat().st_size
+        if total + size > INPUT_COPY_MAX:
+            left += 1
+            continue
+        try:
+            here = wt
+            for part in dst.parent.relative_to(wt).parts:
+                here = here / part
+                if not os.path.lexists(here):
+                    here.mkdir()
+                elif not stat.S_ISDIR(here.lstat().st_mode):
+                    raise OSError("no plain folder")
+            with _parent(root, src) as (sparent, sname):
+                sfd = os.open(sname, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=sparent)
+                with os.fdopen(sfd, "rb") as fin, _parent(wt, dst) as (dparent, dname):
+                    dfd = os.open(dname, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dparent)
+                    with os.fdopen(dfd, "wb") as fout:
+                        shutil.copyfileobj(fin, fout)
+                        os.fchmod(fout.fileno(), 0o444)
+        except OSError:
+            continue
+        copied += 1
+        total += size
+    return copied, left
 
 
 def _birth(pid: int) -> str:
@@ -622,56 +678,75 @@ def take(name: str, merge: bool = False, cwd: Path | None = None) -> list[str]:
     if os.path.lexists(p["wt"]) and not _plain(root, p["wt"], directory=True):
         raise SideError("the worktree must be a directory of this project")
     text = _read(root, result, MAX_RESULT) if os.path.lexists(result) else None
+    log = _git(root, "log", "--format=%h %s", "HEAD..side/" + name).stdout.strip()
+    files = [f for f in _git(root, "diff", "--name-only", "-z", "HEAD...side/" + name).stdout.split("\0") if f]
     fresh = None
+    note = None
     if text is not None and _inherited(root, name, meta, text):
         out.append("result: none (%s is the one of the start commit, an earlier result, not this session's)"
                    % RESULT)
     elif text is not None:
         _require_safe_result(text)
         fresh = text
+        note = _note_rel(name, files)
         if not merge:
-            _write_note(root, name, text)
-        out.append("result: %s/side-%s.md" % (NOTES, name))
+            _write_note(root, note, text)
+        out.append("result: %s" % note + (OWN_NOTE_MORE % (NOTES, name) if note != _plain_note(name) else ""))
     else:
         out.append("result: none (%s missing)" % RESULT)
-    log = _git(root, "log", "--format=%h %s", "HEAD..side/" + name).stdout.strip()
-    files = [f for f in _git(root, "diff", "--name-only", "-z", "HEAD...side/" + name).stdout.split("\0") if f]
     out.append("commits: %d" % (len(log.splitlines()) if log else 0))
     out += ["  " + (ln if _display_safe(ln) else "[withheld]") for ln in log.splitlines()[:20]]
     out.append("files: %s" % (", ".join(f if _display_safe(f) else "[withheld]" for f in files[:30])
                               if files else "none"))
     if merge and log:
         try:
-            _merge(root, name, fresh)
+            _merge(root, name, fresh, note or _plain_note(name))
         except SideError:
             if fresh is not None:
-                _write_note(root, name, fresh)
+                _write_note(root, note, fresh)
             raise
         out.append("merged side/%s" % name)
     elif merge and fresh is not None:
-        _write_note(root, name, fresh)
+        _write_note(root, note, fresh)
     if merge:
         out.append(_drop(root, name))
     return out
 
 
-def _write_note(root: Path, name: str, text: str) -> None:
+def _plain_note(name: str) -> str:
+    return "%s/side-%s.md" % (NOTES, name)
+
+
+def _note_rel(name: str, files: list[str]) -> str:
+    """Where `take` writes the result (ask 2026-12-10-6): notes/side-NAME.md, or notes/side-NAME-result.md when the
+    branch itself added or changed notes/side-NAME.md (a side session's own full note of that name is never
+    replaced by its result). Refused when the branch holds both names."""
+    plain = _plain_note(name)
+    if plain not in files:
+        return plain
+    other = "%s/side-%s-result.md" % (NOTES, name)
+    if other in files:
+        raise SideError(OWN_NOTES_LINE % (name, plain, other))
+    return other
+
+
+def _write_note(root: Path, rel: str, text: str) -> None:
     notes = root / NOTES
     notes.mkdir(exist_ok=True)
-    _write(root, notes / ("side-%s.md" % name), text)
+    _write(root, root / rel, text)
 
 
 def _tracked(root: Path, rel: str) -> bool:
     return _git(root, "ls-files", "--error-unmatch", "--", rel, check=False).returncode == 0
 
 
-def _merge(root: Path, name: str, fresh: str | None) -> None:
+def _merge(root: Path, name: str, fresh: str | None, note: str) -> None:
     """Merge side/NAME with its result as notes/side-NAME.md and without SIDE-RESULT.md (tcp-bj3o ask
     2026-11-24-1): every side branch adds SIDE-RESULT.md at the root, so it stays as HEAD has it and the second
     merge does not conflict on it; a copy of an earlier plain take (untracked, equal to the result) gives way to
-    the merge. A conflict on any other path aborts the merge and names nothing of the content."""
-    note = "%s/side-%s.md" % (NOTES, name)
-    note_path = root / NOTES / ("side-%s.md" % name)
+    the merge. A conflict on any other path aborts the merge and names nothing of the content. `note` is the path
+    _note_rel chose: never a file the branch itself holds."""
+    note_path = root / note
     if fresh is not None and not _tracked(root, note) and os.path.lexists(note_path):
         if _plain(root, note_path) and _read(root, note_path, MAX_RESULT) == fresh:
             os.unlink(note_path)
@@ -692,7 +767,7 @@ def _merge(root: Path, name: str, fresh: str | None) -> None:
     else:
         _git(root, "rm", "-q", "-f", "--ignore-unmatch", "--", RESULT)
     if fresh is not None:
-        _write_note(root, name, fresh)
+        _write_note(root, note, fresh)
         _git(root, "add", "--", note)
     elif note in conflict:
         _git(root, "checkout", "--theirs", "--", note)

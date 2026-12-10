@@ -333,6 +333,10 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                 and value.casefold() not in learned and _opening_position(text, a, b)):
             _spare(state, value, rule_name, SPARED_PLAIN)
             continue   # "Born on" as a table header: a plain word that is also a name, capitalised by its place
+        if (state.code and cls in ("person", "unknown") and value.casefold() not in learned
+                and _code_verb_opener(text, a, b)):
+            _spare(state, value, rule_name, SPARED_PLAIN)
+            continue   # "# Mark the provider as seen", "# Bill the run": a verb that opens a comment (ask 2026-12-10-8)
         if rule_name in _NOUN_RULES and _noun_value(value) and not (
                 learned and any(w.casefold() in learned for w in re.findall(r"[^\W\d_]+", value))):
             _spare(state, value, rule_name, SPARED_NOUN)
@@ -355,6 +359,27 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                 cls = "company"
         out.append(Span(a, b, cls, None, RULE_LABELS.get(PROPOSED_RULES[prio].__name__, "candidate")))
     return out
+
+
+_OBJECT_WORDS = frozenset(("the", "a", "an", "all", "any", "each", "every", "this", "that", "these", "those", "its",
+                           "their", "our", "it", "them", "both", "no", "one", "two", "three", "four", "five", "six",
+                           "seven", "eight", "nine", "ten"))
+"""The words after a verb that opens a comment (Mark the, Bill every, Max two): an object, never a person's verb."""
+
+
+def _code_verb_opener(text: str, a: int, b: int) -> bool:
+    """In the prose of a code file: a single capitalised word of the dictionary lists (a word of the public corpus or
+    of the plain word lists, also when it is a first name: Mark, Bill, Max) that opens a comment, a line or a sentence
+    and is followed by an object word: a verb of the code's prose, judged like any other word of code prose, not a
+    person. "Sven may change this" and "Mark wrote it" keep their candidate (ask 2026-12-10-8)."""
+    value = text[a:b]
+    if not (value.isalpha() and value[:1].isupper() and not value.isupper()):
+        return False
+    low = value.casefold()
+    if not (low in _CORPUS or low in _NAME_WORDS or _dictionary_word(value)):
+        return False
+    nxt = re.match(r"[ \t]+([a-z]+)\b", text[b:b + 40])
+    return bool(nxt) and nxt.group(1) in _OBJECT_WORDS and _opening_position(text, a, b)
 
 
 def _spare(state: WipeState, value: str, rule_name: str, reason: str) -> None:

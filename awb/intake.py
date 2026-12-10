@@ -581,14 +581,15 @@ def code_only_secret_lines(text: str, profile: str) -> set[int]:
     """The lines (numbers from 1) of a code copy whose every secret hit of the gate stands in the code between the
     literals, for a profile whose values stand in quotes (py, tf, json): a subscript of a lookup table as the value reads a
     variable and holds no secret, so the line stays (tcp-7c7b 2026-11-29). For every profile: a line whose hits are
-    all the value of a message about a secret inside a string or a comment ("has no credential: store/%s/key")."""
+    all the value of a message about a secret inside a string or a comment ("has no credential: store/%s/key") or a
+    word of the code in a comment or a docstring (cleanlogs.code_prose_value: token: str)."""
     from awb import hooks
 
     hits = sorted({o for cls in hooks.SECRET_CLASSES for o in gate.DETECTORS[cls](text)})
     if not hits:
         return set()
     pieces = _extract_text.literal_pieces(text, profile)
-    messages = cleanlogs.message_value_starts(text)
+    messages = cleanlogs.message_value_starts(text) | cleanlogs.code_prose_starts(text, code_secret_guard(profile))
     code_lines: dict[int, bool] = {}
     for o in hits:
         line = text.count("\n", 0, o) + 1
@@ -625,6 +626,24 @@ def code_secret_guard(profile: str):
         if profile in _QUOTED_PROFILES:
             return False
         return not re.search(r"[()\[\]{}]", text[a:b]) and text[b:b + 1] not in ("(", ".", "[")
+
+    def prose(text: str, a: int, b: int) -> bool:
+        """`text[a:b]` stands in a comment or a docstring: a run of literal pieces without code between them that
+        holds a prose piece (an identifier inside a comment is a data piece of that run). A string literal of its
+        own is no such run (ask 2026-12-10-8)."""
+        guard(text, a, b)
+        pieces = seen.get(text) or []
+        i = next((n for n, p in enumerate(pieces) if p[0] <= a and b <= p[1]), None)
+        if i is None or pieces[i][2] == "code":
+            return False
+        lo = hi = i
+        while lo > 0 and pieces[lo - 1][2] != "code":
+            lo -= 1
+        while hi < len(pieces) - 1 and pieces[hi + 1][2] != "code":
+            hi += 1
+        return any(p[2] == "prose" for p in pieces[lo:hi + 1])
+
+    guard.prose = prose
     return guard
 
 

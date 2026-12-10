@@ -27,7 +27,9 @@ Blocking classes:
     bold-lead        a paragraph that opens with a bold label ending in a colon or a full stop
     invented-label   a quoted capitalised coinage next to option, approach, variant and the like
     weakness         admissions of weakness and hedges (to be honest, I am not sure, sorry for, hopefully) and
-                     lines on what was not tested, verified or proven (also nicht geprüft, не проверено)
+                     lines on what was not tested, verified or proven (also nicht geprüft, не проверено), on a
+                     test or proof a step lacks (still lacks a proof, still to be tested) and on the state of a lab
+                     run (the lab run is still open); a run named after while, when or if is a rule, not a state
     sales-tone       praise instead of a fact (game changer, state-of-the-art, perfect fit, peace of mind)
     draft-history    the history of the draft (previous draft, updated version, based on your feedback)
     source-trace     the trace of a source (tcp-bqxi, the owner's word of 2026-12-08): a fact or file id (KB-Q7M4,
@@ -375,6 +377,33 @@ WEAKNESS = (
     ("\u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u0430", "\u043d\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u0430"),
     ("\u043f\u0440\u043e\u0442\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043e", "\u043d\u0435 \u043f\u0440\u043e\u0442\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043e"),
 )
+# the same admission in other words: a step that still lacks a test or a proof, and the state of a lab run on the
+# test tenant (tcp-bqxi, 2026-12-10). Written as patterns, by class: a lack word next to test, proof or verification
+# as a noun, or a lab or test run with an open state. A product fact ("the API has no test endpoint", "a health
+# check is missing") stays free: the noun must stand alone and check is not one of them.
+_PROOF = r"(?:tests?|proofs?|verifications?|lab\s+(?:run|test)s?)"
+_PROOF_END = r"(?=\s+(?:on|in|against|for|of|yet|so\s+far)\b|\s*[.,;:!?)]|\s*$)"
+_LAB_RUN = r"(?:(?:lab|test)[\s-]+(?:runs?|tests?|checks?)|runs?\s+on\s+the\s+(?:lab|test)\s+tenant)"
+_OPEN_STATE = (r"(?:(?:is|are|remains?|stays?)\s+(?:still\s+)?(?:open|pending|outstanding|planned|to\s+do"
+               r"|not\s+(?:yet\s+)?(?:done|run|finished|complete[d]?))|(?:has|have)\s+not\s+(?:yet\s+)?(?:run|been\s+run))(?!\s+(?:to|for|with)\b)")
+WEAKNESS_STATE = (
+    ("lacks", r"(?:still\s+)?(?:lacks?|lacking|misses|is\s+missing|are\s+missing)\s+(?:a\s+|an\s+|any\s+|the\s+)?%s%s"
+     % (_PROOF, _PROOF_END)),
+    ("lacks", r"(?:has|have)\s+(?:still\s+)?no\s+%s(?:\s+yet)?%s" % (_PROOF, _PROOF_END)),
+    ("open", r"%s(?:[^.!?\n]{0,80}?)\s+%s" % (_LAB_RUN, _OPEN_STATE)),
+    ("tested", r"(?:still|yet)\s+to\s+be\s+(?:tested|verified|proven|checked|run)"),
+    ("pending", r"(?:awaits?|awaiting|pending|waits?\s+for)\s+(?:a\s+|the\s+)?(?:test|proof|verification|lab\s+run)%s"
+     % _PROOF_END),
+)
+_CONDITION_RE = re.compile(r"(?i:\b(?:while|when|whenever|if|once|until|unless|whether|as\s+long\s+as|before|after)"
+                           r"\s+(?:(?:a|an|the|this|that|its|their|every|each|any|no)\s+)?$)")
+"""A lab run named after a condition word is the rule of a command ("works while a lab run is open"), not a state."""
+
+
+def _conditional_state(text: str, m) -> bool:
+    """A weakness hit on a run state that a condition word opens: a true statement of when something holds."""
+    return m.lastgroup is not None and bool(_CONDITION_RE.search(text[max(0, m.start() - 40):m.start()])) \
+        and text[m.start():m.end()].split()[0].lower() in ("lab", "test", "run", "runs")
 # sales tone: a fact instead of praise (7 of his deletions)
 SALES_TONE = (
     "game changer", "game-changer", "cutting-edge", "cutting edge", "state-of-the-art", "state of the art",
@@ -557,7 +586,7 @@ def _compiled(rules: Rules, rules_dir: Path | None = None) -> _Compiled:
         others=_named([(_label_word(c), _phrase_source(c)) for c in rules.other_connectors
                        if c not in rules.banned_words], ci),
         his=_named([(c, _phrase_source(c)) for c in rules.connectors], ci),
-        weakness=_named([(lab, _phrase_source(p)) for lab, p in WEAKNESS], ci),
+        weakness=_named([(lab, _phrase_source(p)) for lab, p in WEAKNESS] + list(WEAKNESS_STATE), ci),
         sales=_named([(_label_word(p), _phrase_source(p)) for p in SALES_TONE], ci),
         history=_named(DRAFT_HISTORY, ci),
         labels=_named(INVENTED_LABEL),
@@ -774,7 +803,7 @@ def _prose_hits(text: str, mode: str, scope: str, comp: _Compiled) -> list[_Hit]
              if not any(p.start <= h.start and h.end <= p.end for p in phrases) and not _in_allowed(h)]
     hits += _find(text, comp.commitments, "commitment")
     hits += _find(text, comp.earlier, "earlier-mail")
-    hits += _find(text, comp.weakness, "weakness")
+    hits += _find(text, comp.weakness, "weakness", skip=_conditional_state)
     hits += _find(text, comp.sales, "sales-tone")
     hits += _find(text, comp.history, "draft-history")
     hits += _find(text, comp.labels, "invented-label")

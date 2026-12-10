@@ -808,6 +808,7 @@ class Service:
         self.doc_getter = doc.https_get
         self.doc_hosts = None   # None: rules/allow-domains.txt at each fetch
         self.tokens = readonly.Tokens()   # the login tokens of read-only tenants, in memory only, never handed over
+        self.domains: dict[tuple[str, str], str] = {}   # (alias, ak) -> the account of a test tenant's key, read once
         from awb.tcp import labadmin
 
         self.lab = labadmin.State()       # LR: the admin tokens and the held values of the lab runs, memory only
@@ -2052,7 +2053,8 @@ class Service:
             body = fill(body, tenant.get("secrets", {}), drawn=drawn)
         extra = call_headers(req)
         keys = obs.Keys(pair["ak"], pair["sk"])
-        client = cloud.Client(keys, region, endpoint=self.endpoint, label=alias, timeout=60.0)
+        domain = self._domain_of(alias, keys, region) if service in cloud.DOMAIN_KNOWN_SERVICES else None
+        client = cloud.Client(keys, region, endpoint=self.endpoint, label=alias, timeout=60.0, domain_id=domain)
 
         def read(where, rpath, rquery):
             r = cloud.Client(keys, where, endpoint=self.endpoint, label=alias, timeout=30.0).request(
@@ -2102,6 +2104,20 @@ class Service:
         projecttags.note_untagged(alias, project, service, path, how)
         return "untagged"
 
+    def _domain_of(self, alias: str, keys, region: str) -> str | None:
+        """The account of a test tenant's key for X-Domain-Id on IAM and EPS (KB-N66Y): read from IAM once per
+        alias and key and kept in memory. None when IAM does not answer it: the call then goes as before."""
+        from awb.tcp import cloud
+
+        held = (alias, keys.ak)
+        if held not in self.domains:
+            try:
+                self.domains[held] = cloud.Client(keys, region, endpoint=self.endpoint, label=alias,
+                                                  timeout=30.0).domain_id()
+            except cloud.CloudError:
+                return None
+        return self.domains[held]
+
     def _readonly_caller(self, uid: int, caller, alias: str, project: str) -> None:
         """Who may reach the read-only tenant `alias` (RT): the owner, never the console, a session only from a
         project the owner granted the kind project and this tenant."""
@@ -2135,8 +2151,10 @@ class Service:
             if not pair:
                 raise Refused("the read-only tenant %s holds no read key: the owner puts awb/tenant/%s/ak and sk "
                               "into pass and runs awb keys unlock" % (alias, alias))
+            # the registered account goes in X-Domain-Id on IAM and EPS (cloud.DOMAIN_KNOWN_SERVICES, KB-N66Y)
             return [lambda: cloud.Client(obs.Keys(pair["ak"], pair["sk"]), region, endpoint=self.endpoint,
-                                         label=alias, timeout=60.0, project_id=project_id)]
+                                         label=alias, timeout=60.0, project_id=project_id,
+                                         domain_id=entry["domain_id"])]
         login = cred or tenant.get("login")
         if not login:
             raise Refused("the read-only tenant %s holds no login: the owner puts awb/tenant/%s/login/domain, "
