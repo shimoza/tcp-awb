@@ -216,6 +216,14 @@ CHANGELOG.md) with the file of the same name in the mirror's zip; a file that is
 Besides the OpenTelekomCloud provider a folder may use the archive provider for its data source `archive_file` alone
 (it zips files of the folder into the folder, for the code of a FunctionGraph function), with no provider block.
 
+No state row is refused (dev ask 2026-12-10-tcp-bqxi-10). A type outside this table, a row without an id or with a
+type or id out of form is recorded as kept, with the reason "unknown type, kept, listed for the owner" (or what
+the row lacked), so the end and the evidence list it for the owner; a destroy that removes it from the state sets
+it to removed. A composite id of the provider (`ROUTE_TABLE/ROUTE` of an ER static route) is split: the last part
+is the id of the delete path, the first fills the parent the path names. A for_each key with a slash or a space
+stays in the name. `awb lab run terraform record DIR` reports the state of a folder again with no plan and no
+credential, so what an earlier report missed is recorded.
+
 A resource that left the state after `awb lab run terraform destroy` is set to removed and read once: a read that
 still answers leaves it unproven, `awb lab run status` lists it and the end deletes it.
 

@@ -9,7 +9,7 @@
     awb lab run end --owner-word TEXT             end a run that backs an answer, after he checked the answer
     awb lab run start --tenant T --listed NAME --owner-word TEXT   the run may list, empty and delete NAME, an old
                                                   resource RESOURCES.md lists without the project code (j5sy-1)
-    awb lab run terraform plan|apply|destroy DIR  Terraform with a credential of the run (awb/labterraform.py)
+    awb lab run terraform plan|apply|destroy|record DIR  Terraform with a credential of the run (awb/labterraform.py)
     awb lab kept drop NAME                        delete a kept bucket later, with the delete and proof of an end
     awb lab winpass SERVER --key FILE [--tenant T]  the Administrator password of a Windows server of a run into
                                                   the owner's password store (never printed; the entry is the answer)

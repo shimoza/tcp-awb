@@ -208,6 +208,8 @@ Terraform runs inside an open run on a lab tenant (dev ask 2026-12-09-tcp-bqxi-4
     awb lab run terraform plan DIR       plan with the run's credential and the check below
     awb lab run terraform apply DIR      plan, check, apply that plan; the run records what the state holds
     awb lab run terraform destroy DIR    plan -destroy, check, apply that plan; the run proves it gone
+    awb lab run terraform record DIR     report the state of DIR again, no plan and no credential: what a report
+                                         missed is recorded now
 
 DIR is a folder of the project where `terraform init` ran (it needs no credential; the provider comes from the
 mirror `/srv/terraform-mirror`). The key service makes a temporary AK/SK and security token of the tenant from IAM

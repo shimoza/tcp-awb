@@ -41012,8 +41012,43 @@
    "name": "the dry run counts the names wiped in the headings of each copy (column headings, heading N in dry-report), shows a miss as withheld with the class heading and reads a report of before without the column",
    "run": ".venv/bin/pytest tests/test_wipe_heading_1210.py -k dry",
    "status": "passing"
+  },
+  {
+   "id": "TRC1210-01",
+   "phase": "lab-terraform-record",
+   "name": "terraform record: a row is never refused and an odd one is kept for the owner",
+   "run": ".venv/bin/pytest tests/test_lab_tf_record.py::test_record_a_row_is_never_refused_and_an_odd_one_is_kept_for_the_owner",
+   "status": "passing"
+  },
+  {
+   "id": "TRC1210-02",
+   "phase": "lab-terraform-record",
+   "name": "terraform record: a static route is deleted by its route table also from a composite id",
+   "run": ".venv/bin/pytest tests/test_lab_tf_record.py::test_record_a_static_route_is_deleted_by_its_route_table_also_from_a_composite_id",
+   "status": "passing"
+  },
+  {
+   "id": "TRC1210-03",
+   "phase": "lab-terraform-record",
+   "name": "terraform record: an unknown type is kept with its reason",
+   "run": ".venv/bin/pytest tests/test_lab_tf_record.py::test_record_an_unknown_type_is_kept_with_its_reason",
+   "status": "passing"
+  },
+  {
+   "id": "TRC1210-04",
+   "phase": "lab-terraform-record",
+   "name": "terraform record: the command records what an apply left out",
+   "run": ".venv/bin/pytest tests/test_lab_tf_record.py::test_record_the_command_records_what_an_apply_left_out",
+   "status": "passing"
+  },
+  {
+   "id": "TRC1210-05",
+   "phase": "lab-terraform-record",
+   "name": "terraform record: a kept row that left the state is removed",
+   "run": ".venv/bin/pytest tests/test_lab_tf_record.py::test_record_a_kept_row_that_left_the_state_is_removed",
+   "status": "passing"
   }
  ],
- "total_tests": 5859,
+ "total_tests": 5864,
  "checked": "2026-11-22"
 }

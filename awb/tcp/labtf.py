@@ -36,6 +36,9 @@ TF_DIR_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}(?:/[A-Za-z0-9_.-]{1,64}){0,7}$")
 TF_ADDRESS_RE = re.compile(r"^[A-Za-z0-9_.\[\]\"-]{1,300}$")
 TF_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 TF_ROW_ID_RE = re.compile(r"^[A-Za-z0-9_.:/-]{1,256}$")
+ROW_TEXT_RE = re.compile(r"[^\x20-\x7e]")
+UNKNOWN_TYPE = "unknown type, kept, listed for the owner: the end has no delete for %s"
+ODD_ROW = "kept, listed for the owner: the state row has %s"
 """The id of a state row: a composite id of the provider (an IAM role assignment) holds a slash. Only a value of
 TF_ID_RE is put into a path."""
 MAX_RESOURCES = 500
@@ -285,7 +288,8 @@ def _open(svc, req: dict, uid: int, caller):
 def recorded_ids(run: dict) -> list[str]:
     """The ids the run recorded from Terraform and that are not removed yet: what a plan may change or delete."""
     return sorted({str(c.get("tf_id")) for c in run.get("created", []) if c.get("tf_id")
-                   and c.get("state") in ("live", "failed", "unrecorded")})
+                   and (c.get("state") in ("live", "failed", "unrecorded") or c.get("tf_kept"))
+                   and c.get("state") != "removed"})
 
 
 def credential(svc, req: dict, uid: int, caller) -> dict:
@@ -324,15 +328,44 @@ def _fill(template: str, row: dict) -> str | None:
     return out
 
 
+def _kept(base: dict, region: str, reason: str) -> dict:
+    e = dict(base, tf_kept=True,
+             delete={"method": "POST", "service": "terraform", "path": "/" + base["tf_type"], "region": region})
+    labadmin.mark_kept(e, reason)
+    return e
+
+
+def _split_id(row: dict, template: str) -> dict:
+    """A composite id of the provider (PARENT/ID, as an ER static route below its route table): the last part is the
+    id of the delete path, the first fills the one parent the path names when the state has no such attribute."""
+    rid = row["id"]
+    parts = rid.split("/")
+    if len(parts) < 2 or not all(TF_ID_RE.match(x) for x in parts):
+        return row
+    attrs = dict(row.get("attrs") or {})
+    parents = [k for k in re.findall(r"\{([a-z_]+)\}", template) if k not in ("id", "project_id", "domain_id")]
+    missing = [k for k in parents if not attrs.get(k)]
+    if len(parts) == 2 and len(missing) == 1:
+        attrs[missing[0]] = parts[0]
+    return dict(row, id=parts[-1], attrs=attrs)
+
+
 def entry(row: dict, region: str, folder: str) -> dict:
-    """The create record of one resource of the state: its REST delete, or "not recorded" for a type outside
-    TF_DELETES or a row without the attributes its delete needs."""
+    """The create record of one resource of the state: its REST delete; a type outside TF_DELETES or a row that is
+    not in plain form is kept and listed for the owner (ask 2026-12-10-tcp-bqxi-10: nothing made is ever left out);
+    a known type without the attributes its delete needs is "not recorded" and the end settles it."""
     rtype, rid = row["type"], row["id"]
     known = TF_DELETES.get(rtype)
     base = {"label": "terraform %s" % rtype, "name": row["address"][:128], "tf_id": rid, "tf_dir": folder,
             "tf_type": rtype}
-    path = _fill(known[3], row) if known else None
-    if not known or path is None:
+    if row.get("odd"):
+        return _kept(base, region, ODD_ROW % row["odd"])
+    if not known:
+        return _kept(base, region, UNKNOWN_TYPE % rtype)
+    if "/" in rid and rtype != "opentelekomcloud_identity_role_assignment_v3":
+        row = _split_id(row, known[3])
+    path = _fill(known[3], row)
+    if path is None:
         return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
                                                       "path": "/" + rtype, "region": region})
     label, service, method, _t = known
@@ -386,16 +419,33 @@ def _rows(req: dict) -> list[dict]:
     if not isinstance(rows, list) or len(rows) > MAX_RESOURCES:
         raise _refused("refused: resources is a list of at most %d rows of the state" % MAX_RESOURCES)
     out = []
-    for r in rows:
-        if not isinstance(r, dict) or not isinstance(r.get("type"), str) or not re.match(r"^[a-z0-9_]{1,80}$",
-                                                                                         r["type"]) \
-                or not isinstance(r.get("id"), str) or not TF_ROW_ID_RE.match(r["id"]) \
-                or not isinstance(r.get("address"), str) or not TF_ADDRESS_RE.match(r["address"]):
-            raise _refused("refused: a resource row has type, address and id of the state in their plain form")
+    for i, r in enumerate(rows, 1):
+        # a row is never refused (ask 2026-12-10-tcp-bqxi-10): one the service cannot read in plain form is kept
+        # and listed for the owner under a printable form of what it had
+        r = r if isinstance(r, dict) else {}
+        rtype, rid, addr = r.get("type"), r.get("id"), r.get("address")
+        odd = []
+        if not isinstance(rtype, str) or not re.match(r"^[a-z0-9_]{1,80}$", rtype):
+            odd.append("a type out of form")
+            rtype = "unknown_type"
+        if not isinstance(addr, str) or not addr:
+            odd.append("no address")
+            addr = "row %d" % i
+        elif not TF_ADDRESS_RE.match(addr):
+            addr = ROW_TEXT_RE.sub("?", addr)[:300]       # a for_each key holds a slash or a space: kept readable
+        if not isinstance(rid, str) or not rid:
+            odd.append("no id")
+            rid = "address:" + addr
+        elif not TF_ROW_ID_RE.match(rid):
+            odd.append("an id out of form")
+            rid = "id:" + ROW_TEXT_RE.sub("?", rid)[:250]
         attrs = r.get("attrs") if isinstance(r.get("attrs"), dict) else {}
-        out.append({"type": r["type"], "id": r["id"], "address": r["address"],
-                    "attrs": {k: v for k, v in attrs.items() if isinstance(k, str) and re.match(r"^[a-z_]{1,40}$", k)
-                              and isinstance(v, str) and TF_ID_RE.match(v)}})
+        row = {"type": rtype, "id": rid, "address": addr,
+               "attrs": {k: v for k, v in attrs.items() if isinstance(k, str) and re.match(r"^[a-z_]{1,40}$", k)
+                         and isinstance(v, str) and TF_ID_RE.match(v)}}
+        if odd:
+            row["odd"] = " and ".join(odd)
+        out.append(row)
     return out
 
 
@@ -426,6 +476,13 @@ def report(svc, req: dict, uid: int, caller) -> dict:
             have.add(r["id"])
             added.append(e)
         for c in run.get("created", []):
+            if c.get("tf_dir") == folder and c.get("tf_id") and c["tf_id"] not in now_ids and c.get("tf_kept") \
+                    and c.get("state") == "kept":
+                # kept for the owner because the end has no delete for it: Terraform removed it, no read can prove it
+                c.update(state="removed", removed_in="terraform destroy", reason=None,
+                         note="left the state; no read is known for its type")
+                gone.append(c)
+                continue
             if c.get("tf_dir") == folder and c.get("tf_id") and c["tf_id"] not in now_ids \
                     and c.get("state") in ("live", "failed", "unrecorded") and not c.get("kept_word"):
                 # a key or an enterprise project the owner's word keeps stays live: the end takes its action, reads
@@ -447,6 +504,7 @@ def report(svc, req: dict, uid: int, caller) -> dict:
     svc._log(uid, alias, "admin", "TF %s" % step.upper(), "lab-run terraform", region,
              "%d new, %d gone" % (len(added), len(gone)), project)
     return {"ok": True, "run": run["id"], "step": step,
-            "recorded": [{"n": e["n"], "label": e["label"], "name": e["name"], "state": e["state"]} for e in added],
+            "recorded": [{"n": e["n"], "label": e["label"], "name": e["name"], "state": e["state"],
+                          "reason": e.get("reason")} for e in added],
             "removed": [{"n": c.get("n"), "label": c["label"], "name": c.get("name")} for c in gone],
             "unproven": [{"n": c.get("n"), "label": c["label"], "name": c.get("name")} for c in unproven]}

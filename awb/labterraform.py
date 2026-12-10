@@ -3,6 +3,8 @@
     awb lab run terraform plan DIR [--tenant T]      plan with the run's credential; the tag, name and type check
     awb lab run terraform apply DIR [--tenant T]     plan, check, apply that plan; the run records what the state holds
     awb lab run terraform destroy DIR [--tenant T]   plan -destroy, check, apply that plan; the run proves it gone
+    awb lab run terraform record DIR [--tenant T]    report the state again without a credential (ask
+                                                     2026-12-10-tcp-bqxi-10): what a report missed is recorded
 
 DIR is a folder of the project in which `terraform init` ran already (init needs no credential; the provider comes
 from the mirror /srv/terraform-mirror). Inside the open run of the project the client asks the key service for a
@@ -491,10 +493,9 @@ def state_rows(state: dict) -> list[dict]:
                 continue
             values = r.get("values") if isinstance(r.get("values"), dict) else {}
             rid = values.get("id")
-            if not isinstance(rid, str) or not rid:
-                continue
-            out.append({"type": str(r.get("type")), "address": str(r.get("address")), "id": rid,
-                        "attrs": _attrs(values)})
+            # every managed resource goes to the run, also one without an id (the service keeps and lists it)
+            out.append({"type": str(r.get("type")), "address": str(r.get("address")),
+                        "id": rid if isinstance(rid, str) else "", "attrs": _attrs(values)})
         for child in module.get("child_modules") or []:
             if isinstance(child, dict):
                 walk(child)
@@ -702,23 +703,7 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
                               root)
         labclient.log(root, run, ["terraform apply: exit %d" % code, _show(out + err)])
         say(_show(out + err).rstrip("\n"))
-        scode, sout, _serr = _run(cred, folder, ["show", "-json", "-no-color"], home, root)
-        rows = state_rows(_json(scode, sout, "state")) if scode == 0 else []
-        if scode != 0:
-            labclient.log(root, run, ["terraform show of the state failed (exit %d): nothing reported" % scode])
-        answer = _report(root, project, tenant, run, rel, "applied" if action == "apply" else "destroyed", rows) \
-            if scode == 0 else {}
-        lines = ["state: %d resources" % len(rows)]
-        lines += ["recorded #%s %s %s%s" % (e.get("n"), e.get("label"), e.get("name"),
-                                            " (not recorded: the end cannot delete it)" if e.get("state") ==
-                                            "unrecorded" else "") for e in answer.get("recorded") or []]
-        lines += ["removed #%s %s %s" % (e.get("n"), e.get("label"), e.get("name")) for e in answer.get("removed") or []]
-        lines += ["unproven #%s %s %s: still answers a read, the end deletes it" % (e.get("n"), e.get("label"),
-                                                                                    e.get("name"))
-                  for e in answer.get("unproven") or []]
-        labclient.log(root, run, ["## %s terraform %s %s: %s" % (stamp(), action, rel, lines[0])] + lines[1:])
-        for line in lines:
-            say(line)
+        _record_state(root, project, tenant, run, rel, folder, cred, home, action, say)
         if code != 0:
             say("terraform %s failed (exit %d): what the state holds is recorded, awb lab run end deletes it"
                 % (action, code))
@@ -732,6 +717,61 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
         except OSError:
             pass
         shutil.rmtree(home, ignore_errors=True)
+
+
+def _note(e: dict) -> str:
+    if e.get("state") == "unrecorded":
+        return " (not recorded: the end cannot delete it)"
+    if e.get("state") == "kept":
+        return " (kept and listed for the owner: %s)" % e.get("reason")
+    return ""
+
+
+def _record_state(root: Path, project: str, tenant: str, run: str, rel: str, folder: Path, cred, home: Path,
+                  action: str, say) -> None:
+    """Reads the state of `folder` (`terraform show -json`, no credential needed) and reports every managed resource
+    to the key service, which records what is new and sets to removed what left."""
+    stamp = labclient._stamp
+    scode, sout, _serr = _run(cred, folder, ["show", "-json", "-no-color"], home, root)
+    rows = state_rows(_json(scode, sout, "state")) if scode == 0 else []
+    if scode != 0:
+        labclient.log(root, run, ["terraform show of the state failed (exit %d): nothing reported" % scode])
+    answer = _report(root, project, tenant, run, rel, "destroyed" if action == "destroy" else "applied", rows) \
+        if scode == 0 else {}
+    lines = ["state: %d resources" % len(rows)]
+    lines += ["recorded #%s %s %s%s" % (e.get("n"), e.get("label"), e.get("name"),
+                                        _note(e)) for e in answer.get("recorded") or []]
+    lines += ["removed #%s %s %s" % (e.get("n"), e.get("label"), e.get("name")) for e in answer.get("removed") or []]
+    lines += ["unproven #%s %s %s: still answers a read, the end deletes it" % (e.get("n"), e.get("label"),
+                                                                                e.get("name"))
+              for e in answer.get("unproven") or []]
+    labclient.log(root, run, ["## %s terraform %s %s: %s" % (stamp(), action, rel, lines[0])] + lines[1:])
+    for line in lines:
+        say(line)
+
+
+def record_command(given: str, *, tenant: str | None = None, start: Path | None = None, say=None) -> int:
+    """awb lab run terraform record DIR: the state of DIR as it is reported to the open run, no plan, no apply and
+    no credential (dev ask 2026-12-10-tcp-bqxi-10): what an apply made but the run did not record is recorded now,
+    so the end destroys and deletes it."""
+    say = say or (lambda line: labclient._print(line))
+    root = labclient._root(start)
+    project = labclient._code(root)
+    tenant, run = labclient._pick(root, tenant, None)
+    folder, rel = _folder(root, given)
+    problems = check_dir(folder, root)
+    if problems:
+        for p in problems:
+            say("  %s" % p)
+        raise LabClientError("refused: the Terraform folder %s fails the check (%d findings above)"
+                             % (rel, len(problems)))
+    home = Path(tempfile.mkdtemp(prefix="awb-tf-"))
+    try:
+        _remember(root, run, rel)
+        _record_state(root, project, tenant, run, rel, folder, None, home, "record", say)
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+    return EXIT_OK
 
 
 def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str]:
@@ -749,7 +789,7 @@ def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str
 
 
 def main(argv: list[str]) -> int:
-    """awb lab run terraform plan|apply|destroy DIR [--tenant T]."""
+    """awb lab run terraform plan|apply|destroy|record DIR [--tenant T]."""
     from awb.cli import SafeParser
 
     ap = SafeParser(prog="awb lab run terraform",
@@ -757,7 +797,7 @@ def main(argv: list[str]) -> int:
                                 "tenant, at most 1 h) goes to the Terraform process only; a plan without the tags "
                                 "awb-project and awb-expiry is never applied; the run records what the state holds "
                                 "and awb lab run end destroys it and proves it gone. Exit 0 done, 2 refused, 4 failed")
-    ap.add_argument("action", choices=("plan", "apply", "destroy"))
+    ap.add_argument("action", choices=("plan", "apply", "destroy", "record"))
     ap.add_argument("dir", metavar="DIR", help="the Terraform folder inside the project (terraform init ran there)")
     ap.add_argument("--tenant", default=None, help="the tenant of the open run (default: the one open run)")
     try:
@@ -765,6 +805,8 @@ def main(argv: list[str]) -> int:
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else EXIT_REFUSED
     try:
+        if args.action == "record":
+            return record_command(args.dir, tenant=labclient._tenant_name(args.tenant))
         return run_command(args.action, args.dir, tenant=labclient._tenant_name(args.tenant))
     except LabClientError as err:
         labclient._print("awb lab run terraform: %s" % err, file=sys.stderr)

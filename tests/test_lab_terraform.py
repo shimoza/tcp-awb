@@ -262,7 +262,7 @@ def test_tf_the_service_records_and_refuses_outside_a_run(project, svc):  # noqa
     assert entry["state"] == "live" and entry["label"] == "terraform vpc subnets"
     odd = labtf.entry({"type": "opentelekomcloud_unknown_v9", "id": "x" * 10, "address": "a.b", "attrs": {}},
                       "eu-de", "terraform/x")
-    assert odd["state"] == "unrecorded"
+    assert odd["state"] == "kept" and odd["reason"].startswith("unknown type, kept, listed for the owner")
     answer = svc._call_socket({"op": "lab_run", "action": "credential", "tenant": LAB, "project": PROJECT,
                                "run": "run-20261209-120000-abcd"}, os.getuid(), caller=PROJECT)
     assert not answer["ok"] and "no open lab run" in answer["error"]
