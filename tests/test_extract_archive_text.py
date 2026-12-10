@@ -448,7 +448,9 @@ def test_single_gzip_file_is_read_as_one_member(tmp_path, private_tmp):
     assert ex.children[0].text == SENTENCE
 
 
-def test_more_than_200_members_stops_with_a_note(tmp_path, private_tmp):
+def test_more_than_200_members_stops_with_a_note(tmp_path, private_tmp, monkeypatch):
+    # the guard with a limit of 200 (the limit of before 2026-12-10, now MAX_MEMBERS of a repository): same rule, fast
+    monkeypatch.setattr(archive, "MAX_MEMBERS", 200)
     members = {"datei-%03d.txt" % i: b"x%d" % i for i in range(archive.MAX_MEMBERS + 5)}
     ex = extract(make_zip(tmp_path / "viele.zip", members))
     assert ex.meta["member_count"] == archive.MAX_MEMBERS
@@ -458,7 +460,8 @@ def test_more_than_200_members_stops_with_a_note(tmp_path, private_tmp):
     assert os.listdir(private_tmp) == []
 
 
-def test_member_limit_counts_nested_archives_too(tmp_path, private_tmp):
+def test_member_limit_counts_nested_archives_too(tmp_path, private_tmp, monkeypatch):
+    monkeypatch.setattr(archive, "MAX_MEMBERS", 200)
     inner = zip_bytes({"f-%03d.txt" % i: b"y" for i in range(90)})
     ex = extract(make_zip(tmp_path / "bombe.zip", {"a.zip": inner, "b.zip": inner, "c.zip": inner}))
     total = sum(e.meta.get("member_count", 0) for e in walk(ex) if e.kind == "zip")
@@ -565,7 +568,8 @@ def test_zip_comments_go_to_detection(tmp_path, private_tmp):
     assert CUSTOMER not in ex.text
 
 
-def test_names_past_the_member_limit_are_scanned_and_the_walk_is_incomplete(tmp_path, private_tmp):
+def test_names_past_the_member_limit_are_scanned_and_the_walk_is_incomplete(tmp_path, private_tmp, monkeypatch):
+    monkeypatch.setattr(archive, "MAX_MEMBERS", 200)
     members = {"datei-%03d.txt" % i: b"x" for i in range(archive.MAX_MEMBERS)}
     members["%s.txt" % CUSTOMER] = b"x"
     ex = extract(make_zip(tmp_path / "viele.zip", members))

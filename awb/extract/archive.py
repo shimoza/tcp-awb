@@ -16,6 +16,14 @@ Bomb guard: one archive tree (the archive and every archive nested in it) lists 
 members, unpacks at most MAX_TOTAL_BYTES and, for tar, reads past at most MAX_TOTAL_BYTES of declared
 member data (a compressed tar is decompressed to reach the next member). When a limit is reached the walk
 stops and a note says so. Counting over the whole tree matters: a nested bomb stays small at every level.
+
+Source packages (dev asks of 2026-12-10: the ZIP of a Terraform repository, thousands of members):
+a member below a tool folder (`TOOL_FOLDERS`: .git, .terraform, node_modules, __pycache__, .venv and the like) is
+skipped before any limit counts: not listed, not unpacked, its name read by no rule; `meta["skipped"]` counts the
+members per folder name for the intake report. A binary member (`BINARY_SUFFIXES`, or a member whose first bytes are
+no text) and a lock file above LOCK_MAX_BYTES are listed and not unpacked (`meta["listed_only"]`). A text member above
+MAX_MEMBER_BYTES is listed and not unpacked too, with a note. Neither makes the walk incomplete: nothing of it
+reaches a copy. `progress(done, total)` of the context (`walk_progress`) hears every member of the outer archive.
 A walk that skipped anything (a limit, the nesting depth, an encrypted or unreadable member) sets
 `meta["incomplete"]`, so that a check never calls the archive clean.
 
@@ -40,8 +48,32 @@ from pathlib import Path
 
 from awb.extract import INCOMPLETE, MAX_ARCHIVE_DEPTH, Extraction, make_temp_dir
 
-MAX_MEMBERS = 200
-MAX_TOTAL_BYTES = 200 * 1024 * 1024
+MAX_MEMBERS = 20000
+"""Members one archive tree lists (2026-12-10: 200 cut a repository of 4507 members, 198 of them .git internals)."""
+MAX_TOTAL_BYTES = 512 * 1024 * 1024
+"""Bytes one archive tree unpacks, and declared tar member data it reads past."""
+MAX_MEMBER_BYTES = 16 * 1024 * 1024
+"""A single text member above this is listed, not unpacked: no source file of a repository is that large."""
+LOCK_MAX_BYTES = 256 * 1024
+"""A lock file above this is listed, not unpacked (package-lock.json of thousands of lines: hashes and versions)."""
+TOOL_FOLDERS = frozenset((
+    ".git", ".svn", ".hg", ".bzr", ".terraform", ".terragrunt-cache", "node_modules", "bower_components",
+    "__pycache__", ".venv", "venv", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".gradle",
+    ".idea", ".vscode", ".vs", "__MACOSX", ".DS_Store", ".eggs",
+))
+"""Folders of tools, never of the package's own source: their members are skipped before any limit counts."""
+LOCK_FILES = frozenset((
+    "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "pipfile.lock",
+    "cargo.lock", "go.sum", "composer.lock", "gemfile.lock", "packages.lock.json", "uv.lock", "pdm.lock",
+))
+BINARY_SUFFIXES = frozenset((
+    ".exe", ".dll", ".so", ".dylib", ".bin", ".o", ".obj", ".a", ".lib", ".class", ".jar", ".war", ".ear", ".pyc",
+    ".pyo", ".whl", ".egg", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".bmp", ".webp", ".tif", ".tiff", ".woff",
+    ".woff2", ".ttf", ".otf", ".eot", ".mp3", ".mp4", ".mov", ".avi", ".wav", ".iso", ".img", ".qcow2", ".vmdk",
+    ".vhd", ".vhdx", ".ova", ".ovf", ".rpm", ".deb", ".msi", ".pkg", ".dmg", ".db", ".sqlite", ".pdb", ".tfplan",
+    ".plan", ".keystore", ".jks", ".p12", ".pfx", ".der",
+))
+"""Members listed and never unpacked: programs, pictures, fonts, media, disk images, databases, key stores."""
 MAX_LISTED_NAMES = 10000
 """Zip member names past the member limit that still go to detection (read from the central directory)."""
 
@@ -50,6 +82,47 @@ _READ_ERRORS = (
     zipfile.BadZipFile, tarfile.TarError, EOFError, OSError, zlib.error, lzma.LZMAError,
     NotImplementedError, RuntimeError, ValueError,
 )
+
+
+_PROGRESS: contextvars.ContextVar = contextvars.ContextVar("awb_archive_progress", default=None)
+
+
+class walk_progress:
+    """`with walk_progress(fn):` the walk of the outer archive calls fn(done, total) after every member."""
+
+    def __init__(self, fn):
+        self.fn = fn
+        self.token = None
+
+    def __enter__(self):
+        self.token = _PROGRESS.set(self.fn)
+        return self
+
+    def __exit__(self, *exc):
+        _PROGRESS.reset(self.token)
+        return False
+
+
+def tool_folder(name: str) -> str | None:
+    """The tool folder a member lies below (.git, node_modules ...), else None."""
+    pieces = name.replace("\\", "/").split("/")
+    for piece in pieces[:-1] if not name.endswith("/") else pieces:
+        if piece in TOOL_FOLDERS:
+            return piece
+    return pieces[-1] if pieces[-1] in TOOL_FOLDERS else None
+
+
+def listed_only(name: str, size: int) -> str | None:
+    """Why a member is listed and not unpacked (binary, lock file, too large), else None."""
+    base = name.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].lower()
+    suffix = os.path.splitext(base)[1]
+    if suffix in BINARY_SUFFIXES:
+        return "binary"
+    if base in LOCK_FILES and size > LOCK_MAX_BYTES:
+        return "lock file"
+    if size > MAX_MEMBER_BYTES:
+        return "large"
+    return None
 
 
 @dataclass
@@ -240,6 +313,31 @@ class _Walk:
         self.extra: list[str] = []      # what else detection must see: comments, owners, other decodings
         self.scan: list[str] = []       # names past the member limit, checked for registered forms only
         self.unreadable_members = 0
+        self.skipped: dict[str, int] = {}       # tool folder -> members skipped below it
+        self.listed_only: dict[str, int] = {}   # binary, lock file, large -> members listed and not unpacked
+        self.progress = _PROGRESS.get() if depth == 0 else None
+
+    def skip(self, name: str) -> bool:
+        """True (and counted) when the member lies below a tool folder: skipped before any limit counts."""
+        folder = tool_folder(name)
+        if folder is None:
+            return False
+        self.skipped[folder] = self.skipped.get(folder, 0) + 1
+        return True
+
+    def only_list(self, name: str, size: int) -> bool:
+        why = listed_only(name, size)
+        if why is None:
+            return False
+        self.listed_only[why] = self.listed_only.get(why, 0) + 1
+        return True
+
+    def tick(self, done: int, total: int) -> None:
+        if self.progress is not None:
+            try:
+                self.progress(done, total)
+            except Exception:  # noqa: BLE001  progress never stops a walk
+                self.progress = None
 
     def incomplete(self) -> None:
         self.ex.meta[INCOMPLETE] = True
@@ -314,6 +412,15 @@ class _Walk:
     def close_notes(self) -> None:
         if self.unreadable_members:
             self.ex.notes.append("%d member(s) could not be read, review the original" % self.unreadable_members)
+        if self.skipped:
+            self.ex.meta["skipped"] = dict(sorted(self.skipped.items()))
+            self.ex.notes.append("tool folders skipped: %s" % ", ".join(
+                "%s %d member(s)" % kv for kv in sorted(self.skipped.items())))
+        if self.listed_only:
+            self.ex.meta["listed_only"] = dict(sorted(self.listed_only.items()))
+            self.ex.notes.append("listed, not copied: %s" % ", ".join(
+                "%d %s" % (n, why if why != "large" else "larger than %d MB" % (MAX_MEMBER_BYTES // (1024 * 1024)))
+                for why, n in sorted(self.listed_only.items())))
 
 
 def extract_archive(path: Path, kind: str, depth: int = 0) -> Extraction:
@@ -361,8 +468,12 @@ def _walk_zip(walk: _Walk, path: Path) -> None:
     with zipfile.ZipFile(path) as zf:
         infos = zf.infolist()
         walk.extra.extend(_comment(zf.comment))
+        total = len(infos)
         for index, info in enumerate(infos):
+            walk.tick(index, total)
             names = _zip_names(info)
+            if walk.skip(names[0]):
+                continue
             if not walk.list_member(names[0], info.file_size, len(infos)):
                 # the central directory is read already: every other name still goes to detection
                 for rest in infos[index:index + MAX_LISTED_NAMES]:
@@ -373,10 +484,13 @@ def _walk_zip(walk: _Walk, path: Path) -> None:
             walk.extra.extend(_comment(info.comment))
             if info.is_dir() and info.file_size == 0:
                 continue
+            if walk.only_list(names[0], info.file_size):
+                continue
             if info.flag_bits & 0x1:
                 encrypted += 1
                 continue
             walk.unpack(index, names[0], info.file_size, lambda info=info: zf.open(info))
+        walk.tick(total, total)
     if encrypted:
         walk.incomplete()
         walk.ex.notes.append("%d encrypted member(s) skipped, review the original" % encrypted)
@@ -403,7 +517,12 @@ def _walk_tar_or_stream(walk: _Walk, path: Path) -> None:
     with tf:
         skipped_links = 0
         for index, member in enumerate(tf):
+            walk.tick(index, 0)
             names = _tar_names(member.name)
+            if walk.skip(names[0]):
+                if not walk.read_past(member.size if member.isfile() else 0):
+                    break
+                continue
             if not walk.list_member(names[0], member.size, None):
                 break
             walk.extra.extend(names[1:])
@@ -416,6 +535,8 @@ def _walk_tar_or_stream(walk: _Walk, path: Path) -> None:
                 skipped_links += 1
                 continue
             if not member.isfile():
+                continue
+            if walk.only_list(names[0], member.size):
                 continue
             walk.unpack(index, names[0], member.size, lambda member=member: _tar_stream(tf, member))
             if walk.size_stopped:

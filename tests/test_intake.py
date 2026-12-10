@@ -200,8 +200,16 @@ def test_wipe_run_end_to_end(home):
     for out in res.outputs:
         assert re.fullmatch(r"F-[A-Z2-7]{4}\.md", out.name)
         assert out.parent == out_dir
+    # and, since 2026-12-10, the folder of member copies of an archive next to its copy, named by its file id
     assert sorted(p.name for p in out_dir.iterdir()) == sorted(
-        [o.name for o in res.outputs] + ["intake-report.md", "intake-report-%s.md" % res.stamp, "intake-log.md"])
+        [o.name for o in res.outputs] + list(res.trees)
+        + ["intake-report.md", "intake-report-%s.md" % res.stamp, "intake-log.md"])
+    for fid, top in res.trees.items():
+        assert top == out_dir / fid and (out_dir / ("%s.md" % fid)) in res.outputs
+        for f in top.rglob("*"):
+            if f.is_file():
+                fx.assert_no_fixture_name(f.read_text(encoding="utf-8"), "a member copy")
+                fx.assert_no_fixture_name(str(f.relative_to(top)), "the path of a member copy")
 
     # at least 10 distinct planted forms were found and replaced, counted from the private report
     planted = {f.casefold() for f in fx.ALL_REGISTERED + [DOMAIN, fx.FILE_NUMBER, fx.TENDER_ID]}
@@ -255,13 +263,19 @@ def test_wipe_run_end_to_end(home):
     assert "Load Balancer" in pdf_out
     assert fx.CUSTOMER_CODE in pdf_out and fx.PLACE_CODE in pdf_out
 
-    # the mail attachment and the zip member are parts of their file, sanitised in the same output
+    # the mail attachment is a part of its file, sanitised in the same output
     eml_out = (out_dir / ("%s.md" % by_name[files["eml"].name])).read_text(encoding="utf-8")
     assert "## %s.1" % by_name[files["eml"].name] in eml_out
     assert fx.ORG_CODE in eml_out and fx.PERSON_CODE in eml_out
-    zip_out = (out_dir / ("%s.md" % by_name[files["zip"].name])).read_text(encoding="utf-8")
-    assert "## %s.1" % by_name[files["zip"].name] in zip_out
+    # the text member of the zip has, since 2026-12-10, a wiped copy of its own below the zip's file id (source
+    # packages); the output of the zip lists it and does not repeat its text
+    zid = by_name[files["zip"].name]
+    zip_out = (out_dir / ("%s.md" % zid)).read_text(encoding="utf-8")
+    assert "## Member copies" in zip_out and "## %s.1" % zid not in zip_out
     assert "_Netzplan.txt" in zip_out and fx.CUSTOMER_CODE in zip_out
+    (member,) = [f for f in res.trees[zid].rglob("*") if f.is_file()]
+    assert member.name == "%s_Netzplan.txt" % fx.CUSTOMER_CODE
+    assert "Load Balancer" in member.read_text(encoding="utf-8")
 
 
 def test_states_and_ids_in_wipe_mode(home):

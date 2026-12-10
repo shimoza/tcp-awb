@@ -627,6 +627,11 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                   learn_waiting=int(res.learn.get("waiting", 0)), learn_refused=int(res.learn.get("refused", 0)))
     _say("files taken: %d" % len(res.states))
     _say("copies written: %d%s" % (len(copies), " (replacing the earlier ones)" if redo else ""))
+    if res.members:
+        # a source package: each text member a wiped copy of its own, its folder tree kept (dev asks of 2026-12-10)
+        _say("member copies of packages: %d in %s, %d withheld; the project's awb inbox take --outbox puts them into "
+             "input/<file id>/" % (res.members.get("copied", 0), ", ".join("%s/" % f for f in sorted(res.trees)) or "-",
+                                   res.members.get("withheld", 0)))
     if res.lab_input:
         from awb import inputcopy
 

@@ -41194,8 +41194,113 @@
    "name": "terraform policy: the security token body goes out as compact json",
    "run": ".venv/bin/pytest tests/test_lab_tf_policy.py::test_policy_the_security_token_body_goes_out_as_compact_json",
    "status": "passing"
+  },
+  {
+   "id": "SP1210-01",
+   "phase": "source-packages",
+   "name": "source package: tool folders are skipped before the limit counts and binaries are listed not unpacked",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_tool_folders_are_skipped_before_the_limit_counts_and_binaries_are_listed_not_unpacked",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-02",
+   "phase": "source-packages",
+   "name": "source package: the limits fit a repository and the bomb guard still stops",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_the_limits_fit_a_repository_and_the_bomb_guard_still_stops",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-03",
+   "phase": "source-packages",
+   "name": "source package: the walk reports progress of the outer archive",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_the_walk_reports_progress_of_the_outer_archive",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-04",
+   "phase": "source-packages",
+   "name": "source package: every text member gets its own wiped copy with the tree kept",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_every_text_member_gets_its_own_wiped_copy_with_the_tree_kept",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-05",
+   "phase": "source-packages",
+   "name": "source package: the markdown copy lists the members and the skipped folders without repeating them",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_the_markdown_copy_lists_the_members_and_the_skipped_folders_without_repeating_them",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-06",
+   "phase": "source-packages",
+   "name": "source package: the progress names stage and members and never a name",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_the_progress_names_stage_and_members_and_never_a_name",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-07",
+   "phase": "source-packages",
+   "name": "source package: the progress waits a second between two lines",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_the_progress_waits_a_second_between_two_lines",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-08",
+   "phase": "source-packages",
+   "name": "source package: a redo replaces the tree",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_a_redo_replaces_the_tree",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-09",
+   "phase": "source-packages",
+   "name": "source package: a tar gz package and a member outside the tree",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_a_tar_gz_package_and_a_member_outside_the_tree",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-10",
+   "phase": "source-packages",
+   "name": "source package: a name in a folder name is wiped in the tree",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_a_name_in_a_folder_name_is_wiped_in_the_tree",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-11",
+   "phase": "source-packages",
+   "name": "source package: the take of the outbox brings the tree into input",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_the_take_of_the_outbox_brings_the_tree_into_input",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-12",
+   "phase": "source-packages",
+   "name": "source package: a failed take leaves the file new and a retry takes it",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_a_failed_take_leaves_the_file_new_and_a_retry_takes_it",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-13",
+   "phase": "source-packages",
+   "name": "source package: a second take while the first runs is busy and the session is told the intake runs",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_a_second_take_while_the_first_runs_is_busy_and_the_session_is_told_the_intake_runs",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-14",
+   "phase": "source-packages",
+   "name": "source package: a registered name in a copy of the folder holds the folder in the outbox",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_a_registered_name_in_a_copy_of_the_folder_holds_the_folder_in_the_outbox",
+   "status": "passing"
+  },
+  {
+   "id": "SP1210-15",
+   "phase": "source-packages",
+   "name": "source package: the copies are checked in pieces the name check takes",
+   "run": ".venv/bin/pytest tests/test_intake_source_package.py::test_the_copies_are_checked_in_pieces_the_name_check_takes",
+   "status": "passing"
   }
  ],
- "total_tests": 5885,
+ "total_tests": 5900,
  "checked": "2026-11-22"
 }

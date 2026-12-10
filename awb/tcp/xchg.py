@@ -394,10 +394,35 @@ def _project() -> tuple[Path, str, str]:
     return root, code, customer
 
 
-def _call(obj: dict, upload: Path | None = None, download: Path | None = None) -> dict:
+def _call(obj: dict, upload: Path | None = None, download: Path | None = None, timeout: float | None = None) -> dict:
     from awb.tcp import keys
 
+    if timeout is not None:
+        return keys.request(keys.call_socket(), obj, timeout=timeout, upload=upload, download=download)
     return keys.request(keys.call_socket(), obj, upload=upload, download=download)
+
+
+TAKE_TIMEOUT = 1800.0
+"""Seconds a take waits for the intake on the owner's side: a source package of thousands of files takes minutes
+(dev ask of 2026-12-10: the take gave up after the default of 190 seconds while the intake went on)."""
+TAKE_RUNNING = ("the intake of this file still runs on the owner's side; its copies come to the outbox when it ends: "
+                "run awb inbox take --outbox in a few minutes")
+
+
+def _take_owner_call(obj: dict) -> dict:
+    """The take_owner call with TAKE_TIMEOUT; a call that gets no answer in time, or a file whose take runs already,
+    says the intake still runs instead of the bare transport line."""
+    from awb.tcp import keys
+
+    try:
+        answer = _ok(_call(obj, timeout=TAKE_TIMEOUT))
+    except keys.KeysError as err:
+        if str(err).startswith("no answer from the key service"):
+            raise XchgError(TAKE_RUNNING) from None
+        raise
+    if answer.get("state") == "busy":
+        raise XchgError(TAKE_RUNNING)
+    return answer
 
 
 def _ok(answer: dict) -> dict:
@@ -582,7 +607,7 @@ def _take_one_locked(root: Path, code: str, e: dict, customer: str | None) -> st
     what = "%s of %s" % (e["kind"], _size(e["size"]))
     if e["bucket"] in ("owner", "project"):
         whence = "the owner inbox" if e["bucket"] == "owner" else "the project's folder in/"
-        a = _ok(_call({"op": "take_owner", "id": e["id"], "project": code, "customer": customer}))
+        a = _take_owner_call({"op": "take_owner", "id": e["id"], "project": code, "customer": customer})
         if a.get("state") == "held":
             cls = a.get("class") if a.get("class") in ("unreadable",) else None
             return "%s from %s: held on the owner's side (%s); the owner has been told. %s" % (
@@ -607,8 +632,10 @@ def _take_one_locked(root: Path, code: str, e: dict, customer: str | None) -> st
                     if (current.st_dev, current.st_ino) == (opened.st_dev, opened.st_ino):
                         os.unlink(out, dir_fd=directory)
                 moved.append(out)
-        return "%s taken from %s through the intake: %d sanitised copy(ies) in input/ (%s)" % (
-            what, whence, len(moved), ", ".join(_public_text(out, "copy") for out in moved) or "-")
+        trees = [t for t in (_take_tree(root, code, outbox, out, True) for out in moved) if t]
+        return "%s taken from %s through the intake: %d sanitised copy(ies) in input/ (%s)%s" % (
+            what, whence, len(moved), ", ".join(_public_text(out, "copy") for out in moved) or "-",
+            "".join("; " + t for t in trees))
     rel = e.get("name")
     if not rel:
         return "%s in the lab inbox: held, its name holds a hit of the name check; the owner renames it or moves " \
@@ -759,6 +786,11 @@ def take_outbox() -> tuple[str, bool]:
                     continue
                 try:
                     line = _take_copy(root, code, p.outbox / cust, name, replaced)
+                    tree = _take_tree(root, code, p.outbox / cust, name, replaced)
+                    if tree is not None:
+                        lines.append(tree)
+                        if " taken into " not in tree and " replaced in " not in tree:
+                            ok = False
                     if line == SAME:
                         # a redo wrote the same bytes: said once in the count, never silent (tcp-bj3o 2026-11-29)
                         same.append(name.rsplit(".", 1)[0] if name.startswith("F-") else "1 other")
@@ -805,6 +837,113 @@ def _failed_lines(p, code: str, own: set[str]) -> list[str]:
 
 SAME = "same"
 """What `_take_copy` returns for a copy of a redo whose bytes input/ holds already."""
+
+TREE_FILES_MAX = 50000
+"""The most member copies one folder of a package may hold for a take."""
+
+
+def _tree_files(top: Path) -> list[tuple[str, Path]] | None:
+    """(relative path, file) of every regular file below `top`, never through a link; None when `top` is no folder
+    of its own or holds a link or a special file."""
+    if os.path.islink(top) or not top.is_dir():
+        return None
+    out: list[tuple[str, Path]] = []
+    for folder, dirs, names in os.walk(top, followlinks=False):
+        here = Path(folder)
+        for d in dirs:
+            if os.path.islink(here / d):
+                return None
+        for n in names:
+            f = here / n
+            if os.path.islink(f) or not stat.S_ISREG(os.lstat(f).st_mode):
+                return None
+            out.append((str(f.relative_to(top)), f))
+        if len(out) > TREE_FILES_MAX:
+            return None
+    return sorted(out)
+
+
+CHECK_PIECE = 500_000
+"""Characters of one name check of the copies of a package (the vault daemon takes up to 700 000 in one check)."""
+
+
+def _check_pieces(files: list[tuple[str, Path]]):
+    """The copies of a package with their paths as headings, in texts of at most CHECK_PIECE characters, cut at a
+    line end (a longer line alone is cut where it must)."""
+    piece: list[str] = []
+    size = 0
+    for rel, f in files:
+        for line in ("\n## %s\n\n" % rel + f.read_text(encoding="utf-8", errors="replace")).splitlines(True):
+            while len(line) > CHECK_PIECE:
+                if piece:
+                    yield "".join(piece)
+                    piece, size = [], 0
+                yield line[:CHECK_PIECE]
+                line = line[CHECK_PIECE:]
+            if size + len(line) > CHECK_PIECE and piece:
+                yield "".join(piece)
+                piece, size = [], 0
+            piece.append(line)
+            size += len(line)
+    if piece:
+        yield "".join(piece)
+
+
+def _take_tree(root: Path, code: str, box: Path, name: str, replaced: bool) -> str | None:
+    """The folder of member copies of a package (`<file id>/` next to its `<file id>.md`, awb/intake.py) into
+    input/<file id>/ with its folder tree. The copies are checked together in one call of the name check (secrets and
+    registered forms, as an outbox copy): a hit holds the whole folder in the outbox. A folder of a redo replaces the
+    one in input/; an equal one is not taken again. None when the copy has no such folder."""
+    from awb.intake.engine import FILE_ID_RE
+
+    fid = name[:-3] if name.endswith(".md") else ""
+    if not FILE_ID_RE.fullmatch(fid):
+        return None
+    top = box / fid
+    files = _tree_files(top)
+    if files is None:
+        return None if not os.path.lexists(top) else "%s/ not taken: the folder holds a link or a special file" % fid
+    shown = "%s/ (%d member copies)" % (fid, len(files))
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="awb-outbox-tree-") as tmp:
+        for n, piece in enumerate(_check_pieces(files)):
+            joined = Path(tmp) / ("%s-%d.md" % (fid, n))
+            joined.write_text(piece, encoding="utf-8")
+            problems += [x for x in check_problems(joined, mirror_image=True, secrets_only=True) if x not in problems]
+    if problems:
+        return "%s held in the outbox: %s. %s" % (shown, "; ".join(problems), hold_line(code))
+    target = root / "input" / fid
+    if os.path.lexists(target):
+        old = _tree_files(target)
+        if old is not None and [r for r, _ in old] == [r for r, _ in files] and all(
+                a.read_bytes() == b.read_bytes() for (_, a), (_, b) in zip(old, files)):
+            shutil.rmtree(top, ignore_errors=True)
+            return None if not replaced else "%s unchanged: input/%s/ holds the same copies" % (shown, fid)
+        if not replaced:
+            return "%s not taken: input/%s/ holds other copies and no awb import --redo replaced them" % (shown, fid)
+    (root / "input").mkdir(exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".%s.take-" % fid, dir=root / "input"))
+    try:
+        for rel, f in files:
+            dst = staging / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            with open(f, "rb") as source, open(dst, "xb") as target_file:
+                shutil.copyfileobj(source, target_file)
+        os.chmod(staging, 0o755)
+        if os.path.lexists(target):
+            if os.path.islink(target) or not target.is_dir():
+                os.unlink(target)
+            else:
+                shutil.rmtree(target)
+            line = "%s replaced in input/%s/ (awb import --redo)" % (shown, fid)
+        else:
+            line = "%s taken into input/%s/" % (shown, fid)
+        os.rename(staging, target)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    shutil.rmtree(top, ignore_errors=True)
+    return line
 
 _REPORT_RE = re.compile(r"intake-report(?:-before-[0-9a-z-]{1,40}|-\d{4}-\d{2}-\d{2}-\d{6})?\.md|intake-log\.md"
                         r"|dry-failed-\d{4}-\d{2}-\d{2}-\d{6}\.md")
