@@ -414,7 +414,7 @@ def _entry_text(e: kb.Entry) -> str:
 def matches(e: kb.Entry, kind: str, item: dict) -> bool:
     """A running resource fits the check of an entry only when it is of the entry's own service (its first tag) and
     the entry names its flavor family or the resource itself (its handle); a GPU entry takes any GPU flavor, since
-    the GPU is its family (2026-12-10: an ECS of tcp-6edq was offered for OBS, MRS, HSS and DRS facts)."""
+    the GPU is its family (2026-12-10: an ECS of another project was offered for OBS, MRS, HSS and DRS facts)."""
     service = e.tags[0].lower() if e.tags else ""
     if service != KIND_SERVICE.get(kind, kind):
         return False
