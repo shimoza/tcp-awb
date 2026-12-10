@@ -87,6 +87,19 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
     "opentelekomcloud_identity_role_assignment_v3": ("iam role-assignments", "iam", "DELETE",
                                                      "/v3/domains/{domain_id}/groups/{group_id}/roles/{role_id}"),
     "opentelekomcloud_identity_agency_v3": ("iam agencies", "iam", "DELETE", "/v3.0/OS-AGENCY/agencies/{id}"),
+    # federation and custom roles (ask 2026-12-10-tcp-bqxi-7): the identity provider's id is its name
+    "opentelekomcloud_identity_provider_v3": ("iam identity-providers", "iam", "DELETE",
+                                              "/v3/OS-FEDERATION/identity_providers/{id}"),
+    "opentelekomcloud_identity_mapping_v3": ("iam mappings", "iam", "DELETE", "/v3/OS-FEDERATION/mappings/{id}"),
+    "opentelekomcloud_identity_protocol_v3": ("iam protocols", "iam", "DELETE",
+                                              "/v3/OS-FEDERATION/identity_providers/{provider_id}/protocols/"
+                                              "{protocol}"),
+    "opentelekomcloud_identity_role_v3": ("iam custom-roles", "iam", "DELETE", "/v3.0/OS-ROLE/roles/{id}"),
+    # FunctionGraph (ask 2026-12-10-tcp-bqxi-7): the function by its URN without the version, so every version goes
+    "opentelekomcloud_fgs_function_v2": ("functiongraph functions", "functiongraph", "DELETE",
+                                         "/v2/{project_id}/fgs/functions/{id}"),
+    "opentelekomcloud_fgs_trigger_v2": ("functiongraph triggers", "functiongraph", "DELETE",
+                                        "/v2/{project_id}/fgs/triggers/{function_urn}/{type}/{id}"),
     # the end schedules the deletion of a key; pending, it is kept by the owner's word (TF_KEPT)
     "opentelekomcloud_kms_key_v1": ("kms keys", "kms", "POST", "/v1.0/{project_id}/kms/schedule-key-deletion"),
     # the system tracker of the tenant: the owner allows it to be taken over and deleted
@@ -104,6 +117,17 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
 """The resource types of the OpenTelekomCloud provider a Terraform run of a lab run may make, with the REST delete
 the end of the run sends for what Terraform left (docs/lab-creates.md, section Terraform). The client refuses a plan
 that makes any other type: development adds it here with its delete first."""
+
+
+FGS_TRIGGER_TYPES = ("TIMER", "APIG", "SMN", "LTS", "OBS", "DMS", "DDS", "KAFKA", "CTS")
+"""The trigger types of FunctionGraph a delete path may name."""
+
+TF_DATA_SERVICES: dict[str, str] = {
+    # data source: the service it reads
+    "opentelekomcloud_images_image_v2": "ims",          # ask 2026-12-10-tcp-bqxi-9
+}
+"""The data sources of a plan that read a service no type of TF_DELETES writes. The hosts of the Terraform uid
+(seal/egress/ALLOW.md, set tf) are exactly iam, the services of TF_DELETES and these: a test holds them equal."""
 
 
 OWNER_WORD_KEPT = "the owner's word of 2026-12-09"
@@ -216,6 +240,16 @@ def entry(row: dict, region: str, folder: str) -> dict:
         name = attrs.get("tracker_name") or rid
         delete.update(query={"tracker_name": name, "tracker_type": "system"}, check="absent", absent=name,
                       rid=name, read={"path": path, "query": {"tracker_name": name}})
+    elif rtype == "opentelekomcloud_fgs_function_v2":
+        urn = rid[:-len(":latest")] if rid.endswith(":latest") else rid
+        delete["path"] = _fill(known[3], dict(row, id=urn))
+        if delete["path"] is None:
+            return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
+                                                          "path": "/" + rtype, "region": region})
+        delete["read"] = {"path": delete["path"] + "/config"}   # FunctionGraph reads a function at .../config
+    elif rtype == "opentelekomcloud_fgs_trigger_v2" and attrs.get("type") not in FGS_TRIGGER_TYPES:
+        return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
+                                                      "path": "/" + rtype, "region": region})
     elif rtype == "opentelekomcloud_enterprise_project_v1":
         delete.update(body={"action": "disable"}, scope="domain", check="eps", rid=rid,
                       read={"path": path.rsplit("/", 1)[0]})

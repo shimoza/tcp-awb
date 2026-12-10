@@ -40529,8 +40529,64 @@
    "name": "terraform unit: winlab bootstrap names the host by name never by address",
    "run": ".venv/bin/pytest tests/test_lab_tf_unit.py::test_tfu_winlab_bootstrap_names_the_host_by_name_never_by_address",
    "status": "passing"
+  },
+  {
+   "id": "TI1210-01",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: the types get their delete at the end",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_types_get_their_delete_at_the_end",
+   "status": "passing"
+  },
+  {
+   "id": "TI1210-02",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: the function is read at its config and a trigger needs its kind",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_function_is_read_at_its_config_and_a_trigger_needs_its_kind",
+   "status": "passing"
+  },
+  {
+   "id": "TI1210-03",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: the state keeps the attributes the deletes need",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_state_keeps_the_attributes_the_deletes_need",
+   "status": "passing"
+  },
+  {
+   "id": "TI1210-04",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: the plan check wants the code in the name and the tags on the function",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_plan_check_wants_the_code_in_the_name_and_the_tags_on_the_function",
+   "status": "passing"
+  },
+  {
+   "id": "TI1210-05",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: a plan of the idp test passes",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_a_plan_of_the_idp_test_passes",
+   "status": "passing"
+  },
+  {
+   "id": "TI1210-06",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: the archive provider reads files and nothing else",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_archive_provider_reads_files_and_nothing_else",
+   "status": "passing"
+  },
+  {
+   "id": "TI1210-07",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: the folder check takes the archive provider of the mirror",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_folder_check_takes_the_archive_provider_of_the_mirror",
+   "status": "passing"
+  },
+  {
+   "id": "TI1210-08",
+   "phase": "lab-terraform-idp",
+   "name": "terraform idp types: the hosts of the terraform uid are the services of its types and nothing more",
+   "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_hosts_of_the_terraform_uid_are_the_services_of_its_types_and_nothing_more",
+   "status": "passing"
   }
  ],
- "total_tests": 5790,
+ "total_tests": 5798,
  "checked": "2026-11-22"
 }

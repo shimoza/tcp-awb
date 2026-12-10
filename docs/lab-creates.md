@@ -165,6 +165,12 @@ type outside this table is refused before the apply; development adds the type h
 | `opentelekomcloud_identity_group_v3` | terraform iam groups | `DELETE iam /v3/groups/{id}` (domain level) |
 | `opentelekomcloud_identity_role_assignment_v3` | terraform iam role-assignments | `DELETE iam /v3/domains/{domain_id}/groups/{group_id}/roles/{role_id}`, or `/v3/projects/{project_id}/...` for a project grant |
 | `opentelekomcloud_identity_agency_v3` | terraform iam agencies | `DELETE iam /v3.0/OS-AGENCY/agencies/{id}` |
+| `opentelekomcloud_identity_provider_v3` | terraform iam identity-providers | `DELETE iam /v3/OS-FEDERATION/identity_providers/{id}` (the id is its name, with the project code) |
+| `opentelekomcloud_identity_mapping_v3` | terraform iam mappings | `DELETE iam /v3/OS-FEDERATION/mappings/{id}` (its mapping_id carries the project code) |
+| `opentelekomcloud_identity_protocol_v3` | terraform iam protocols | `DELETE iam /v3/OS-FEDERATION/identity_providers/{provider_id}/protocols/{protocol}` (saml or oidc, no code of its own) |
+| `opentelekomcloud_identity_role_v3` | terraform iam custom-roles | `DELETE iam /v3.0/OS-ROLE/roles/{id}` (its display_name carries the project code) |
+| `opentelekomcloud_fgs_function_v2` | terraform functiongraph functions | `DELETE functiongraph /v2/{project_id}/fgs/functions/{urn}` without the version, so every version goes; read at `.../config` |
+| `opentelekomcloud_fgs_trigger_v2` | terraform functiongraph triggers | `DELETE functiongraph /v2/{project_id}/fgs/triggers/{function_urn}/{type}/{id}` |
 | `opentelekomcloud_kms_key_v1` | terraform kms keys | `POST kms /v1.0/{project_id}/kms/schedule-key-deletion`; the key pending deletion is kept by the owner's word |
 | `opentelekomcloud_cts_tracker_v3` | terraform cts trackers | `DELETE cts /v3/{project_id}/trackers?tracker_name=system`: the owner allows the system tracker to be taken over and deleted; its name needs no project code |
 | `opentelekomcloud_enterprise_project_v1` | terraform eps enterprise-projects | `POST eps /v1.0/enterprise-projects/{id}/action` disable (an enterprise project cannot be deleted); the disabled project is kept by the owner's word |
@@ -180,6 +186,8 @@ not take. A read that answers 404 counts as removed. A `terraform destroy` leave
 
 The folder check compares every file `terraform init` unpacked from the mirror (the binary, README.md, LICENSE,
 CHANGELOG.md) with the file of the same name in the mirror's zip; a file that is not in the zip is refused.
+Besides the OpenTelekomCloud provider a folder may use the archive provider for its data source `archive_file` alone
+(it zips files of the folder into the folder, for the code of a FunctionGraph function), with no provider block.
 
 A resource that left the state after `awb lab run terraform destroy` is set to removed and read once: a read that
 still answers leaves it unproven, `awb lab run status` lists it and the end deletes it.

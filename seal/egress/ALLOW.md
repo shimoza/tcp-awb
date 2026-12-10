@@ -110,6 +110,10 @@ DNS to the host's resolver on loopback passes and no other loopback port. A new 
 `tf` passes with the conntrack mark `0xa0b005` (counter `tf_allowed`); every other one is counted (`tf_refused`) and
 refused. The work user's uid stays in its own chain: these hosts count as `tcp_api` there and never pass.
 
+The list follows the types a plan may make: `iam`, the service of each type of `labtf.TF_DELETES` and the service a data
+source of `labtf.TF_DATA_SERVICES` reads (a test holds them equal). A host for a service with no such type is
+not on it.
+
 | destination | port | set | why |
 |---|---|---|---|
 | `iam.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the provider's login and project lookup, IAM groups, role assignments and agencies |
@@ -127,6 +131,8 @@ refused. The work user's uid stays in its own chain: these hosts count as `tcp_a
 | `eps.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | enterprise projects |
 | `lts.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | LTS groups |
 | `smn.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | SMN topics |
+| `functiongraph.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | FunctionGraph functions and triggers |
+| `ims.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the image lookup of the provider (data source opentelekomcloud_images_image_v2); nothing is written there |
 
 ## The classes of a connection outside the list
 
