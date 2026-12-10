@@ -234,8 +234,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="import every regular file of DIR and its subfolders inside the start (instead of the "
                          "bucket folder in/) and end with the app line")
     ap.add_argument("--trusted", action="store_true",
-                    help="with --from: no name is guessed in the files (an export that carries none); registered "
-                         "forms, secrets, mail addresses and phones are still wiped")
+                    help="with --from: the trusted fast path, no name is guessed in the files (an export that "
+                         "carries none); registered forms, blocklist words, secrets, mail addresses, phones and home "
+                         "paths are still wiped")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:

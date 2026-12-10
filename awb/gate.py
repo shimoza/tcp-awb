@@ -316,10 +316,26 @@ def script_read(value: str) -> bool:
     return bool(_SCRIPT_CALL_RE.fullmatch(v) or v.startswith(_SCRIPT_ROOTS))
 
 
+_LINES_OF: list = [None, None]
+"""The last long text `_line_start` read and the starts of its lines."""
+_LINES_FROM = 65536
+
+
+def _line_start(text: str, pos: int) -> int:
+    """text.rfind("\n", 0, pos) + 1; for a long text from its line starts, kept for the next call with the same text: a
+    search back to the line start for every key of a long line (a minified JSON of 2 MB) cost the line once per key."""
+    if len(text) < _LINES_FROM:
+        return text.rfind("\n", 0, pos) + 1
+    if _LINES_OF[0] is not text:
+        _LINES_OF[0], _LINES_OF[1] = text, _line_starts(text)
+    starts = _LINES_OF[1]
+    return starts[bisect.bisect_right(starts, pos) - 1]
+
+
 def prose_field(text: str, pos: int) -> bool:
     """`pos` stands in the value of a prose field on its line: a description (Postman, OpenAPI), a summary, a note or
     a comment."""
-    start = text.rfind("\n", 0, pos) + 1
+    start = _line_start(text, pos)
     m = _PROSE_FIELD_RE.match(text, start)
     return bool(m) and m.end() <= pos
 
@@ -618,6 +634,31 @@ def blocklist_spans(text: str) -> list[tuple[int, int]]:
     return out
 
 
+def blocklist_form_spans(text: str) -> list[tuple[int, int]]:
+    """Every plain blocklist form of `text` (`blocklist_line_forms`), found the way a registered form is found (in any
+    case, glued, spread out): the blocklist class of the final check of the trusted fast path of an import. A line
+    that is a pattern is wiped by `wipe_gate_classes` and refused by the gate; it names no word to look for here."""
+    matcher = _blocklist_compiled(_blocklist_key())[2]
+    return [(s.start, s.end) for s in matcher.find(text)] if matcher is not None else []
+
+
+def blocklist_forms() -> list[str]:
+    """The plain forms of every blocklist line (`blocklist_line_forms`), sorted: what the trusted fast path of an
+    import wipes with the registered forms in one search (awb/intake/fastpath.py). Never written anywhere."""
+    _blocklist_compiled(_blocklist_key())       # a line that does not compile is the GateError of the gate
+    forms: set[str] = set()
+    for name, _, _ in _blocklist_key():
+        try:
+            lines = Path(name).read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            raise GateError("the blocklist %s cannot be read" % name) from None
+        for line in lines:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                forms.update(blocklist_line_forms(line))
+    return sorted(forms)
+
+
 def blocklist_skeletons() -> frozenset[str]:
     """The letters and digits of every plain blocklist form, folded: what the heading check of an import compares."""
     return _blocklist_compiled(_blocklist_key())[3]
@@ -743,7 +784,7 @@ def _assignments(text: str) -> Iterator[tuple[str, str, int, bool]]:
             value, quoted = _unquote(m.group("value"))
             start = m.start("value") + (1 if quoted else 0)
             if not quoted and (value == "" or _BLOCK_INDICATOR_RE.fullmatch(value)):
-                line_start = chunk.rfind("\n", 0, m.start()) + 1
+                line_start = _line_start(chunk, m.start())
                 found = _next_line_value(chunk, m.end(), value.startswith("<<"), m.start() - line_start)
                 if found is None:
                     continue

@@ -1032,8 +1032,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="only when a project without a customer gets one: new issues CUST- and the project's four "
                          "characters; without it such a project runs with no customer code")
     ap.add_argument("--review", action="store_true", help="stop once on the candidates and review them in an editor")
-    ap.add_argument("--trusted", action="store_true", help="the owner vouches that the files hold no name: no name "
-                    "is guessed; the registered forms, the secret check, mail addresses and phones still apply")
+    ap.add_argument("--trusted", action="store_true", help="the owner vouches that the files hold no name: the "
+                    "trusted fast path guesses no name; registered forms, blocklist words, secrets, mail addresses, "
+                    "phones and home paths are still wiped and a member with one left is withheld alone")
     ap.add_argument("--auto", action="store_true", help="the owner's job of the timer awb-import-auto: the new "
                     "files of in/ of every active project, the clean copies of awb clean with --trusted, the rest in "
                     "wipe mode; the originals into the vault and out of the bucket, one log line per run")

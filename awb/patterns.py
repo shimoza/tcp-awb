@@ -1015,10 +1015,19 @@ def _inside_any(spans: list[tuple[int, int]], start: int, end: int) -> bool:
     return i >= 0 and spans[i][0] <= start and end <= spans[i][1]
 
 
-def _find(text: str) -> list[Span]:
+def find_kinds(text: str, kinds: tuple[str, ...]) -> list[Span]:
+    """The spans of the classes `kinds` alone (MAIL, PHONE ...) in `text` as written, with the checks and filters of
+    `find_structured` that judge those classes; no view and no other class is searched (the trusted fast path of the
+    intake wipes mail addresses and phone numbers only, awb/intake/fastpath.py)."""
+    return _find(text, frozenset(kinds))
+
+
+def _find(text: str, kinds: frozenset | None = None) -> list[Span]:
     found: list[tuple[int, int, str]] = []
-    dateless = _without_dates(text)
+    dateless = _without_dates(text) if kinds is None or "PHONE" in kinds else text
     for kind, rx, ok, label in PATTERNS:
+        if kinds is not None and kind not in kinds:
+            continue
         pos = 0
         searched = dateless if kind == "PHONE" else text
         while True:

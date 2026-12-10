@@ -102,6 +102,11 @@ class Run:
     spared: Counter = field(default_factory=Counter)   # (reason, rule in words) -> candidates kept as written
     numbers_kept: int = 0     # phone-shaped numbers kept as written after the label of another kind of number
     learn: Counter = field(default_factory=Counter)   # the learning loop of the wipe: learned, waiting, refused
+    trusted: bool = False     # awb import --trusted: the trusted fast path, no name guessed (awb/intake/fastpath.py)
+
+
+TRUSTED_HEAD = "trusted fast path: no names guessed"
+"""The line of the head of both reports of a trusted run."""
 
 
 # --------------------------------------------------------------------------- helpers
@@ -237,6 +242,7 @@ def render_public(run: Run) -> str:
         "- outputs: %d" % outputs,
         "- states: %s" % (", ".join("%s %d" % kv for kv in sorted(states.items())) or "none"),
         *(["- extractor: %s" % word] if (word := extractor_word(run)) else []),
+        *(["- mode: %s" % TRUSTED_HEAD] if run.trusted else []),
         "",
         "| file id | kind | state | replaced | notes |",
         "| --- | --- | --- | --- | --- |",
@@ -316,6 +322,7 @@ def render_minimal(run: Run) -> str:
         "- outputs: %d" % sum(1 for f in run.files if f.output is not None),
         "- states: %s" % (", ".join("%s %d" % kv for kv in sorted(states.items())) or "none"),
         *(["- extractor: %s" % word] if (word := extractor_word(run)) else []),
+        *(["- mode: %s" % TRUSTED_HEAD] if run.trusted else []),
         "",
         "The detailed report was withheld because it did not pass the final check, see the private report.",
         "",
@@ -341,7 +348,7 @@ def render_private(run: Run) -> str:
         "- date: %s %s" % (run.date, run.time),
         "- customer: %s%s" % (customer_text(run.customer),
                               " (new code issued by this run)" if run.new_customer else ""),
-        "- mode: %s" % ("stopped for the review" if run.stopped else "wipe"),
+        "- mode: %s" % ("stopped for the review" if run.stopped else TRUSTED_HEAD if run.trusted else "wipe"),
         "- register forms used: %d" % run.register_forms,
         "- candidates: %d" % len(run.candidates),
         "- reviewed before this run: %d" % run.reviewed,

@@ -7228,7 +7228,7 @@
    "id": "B-027-13",
    "phase": "B-027",
    "name": "deploy: the modules of the intake package restart what awb/intake.py restarts, awb/wipe.py is in no closure",
-   "run": ".venv/bin/pytest tests/test_deploy.py::test_the_intake_package_with_the_copy_check_restarts_what_the_intake_restarted",
+   "run": ".venv/bin/pytest tests/test_deploy.py::test_the_intake_package_with_the_fast_path_restarts_what_the_intake_restarted",
    "status": "passing"
   },
   {
@@ -41439,8 +41439,85 @@
    "name": "write check: the old wordings still block and chat only reports",
    "run": ".venv/bin/pytest tests/test_write_check_lab_state_1210.py::test_old_wordings_still_block_and_chat_only_reports",
    "status": "passing"
+  },
+  {
+   "id": "TF1210-01",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: a registered form and a blocklist word are wiped in tf json and md",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_a_registered_form_and_a_blocklist_word_are_wiped_in_tf_json_and_md",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-02",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: a secret a mail address and a phone number are wiped",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_a_secret_a_mail_address_and_a_phone_number_are_wiped",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-03",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: an unregistered name stays trusted guesses nothing",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_an_unregistered_name_stays_trusted_guesses_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-04",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: the report says the trusted fast path in its head",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_the_report_says_the_trusted_fast_path_in_its_head",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-05",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: the final check withholds the member where a registered form survives",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_the_final_check_withholds_the_member_where_a_registered_form_survives",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-06",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: the final check withholds a member with a secret left",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_the_final_check_withholds_a_member_with_a_secret_left",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-07",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: one compiled search for every form and no guessing rule runs",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_one_compiled_search_for_every_form_and_no_guessing_rule_runs",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-08",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: without trusted the wipe still guesses",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_without_trusted_the_wipe_still_guesses",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-09",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: a package of 1500 text members imports trusted in under a minute",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_a_package_of_1500_text_members_imports_trusted_in_under_a_minute",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-10",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: the worker processes give the copies this process gives",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_the_worker_processes_give_the_copies_this_process_gives",
+   "status": "passing"
+  },
+  {
+   "id": "TF1210-11",
+   "phase": "trusted-fast-path",
+   "name": "trusted fast path: the line start of the gate is the one a search back finds",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_fast.py::test_the_line_start_of_the_gate_is_the_one_a_search_back_finds",
+   "status": "passing"
   }
  ],
- "total_tests": 5920,
+ "total_tests": 5931,
  "checked": "2026-11-22"
 }

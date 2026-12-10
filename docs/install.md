@@ -164,8 +164,8 @@ install. `awb clean register CUST-XXXX` asks the written forms of the customer o
   `~/.config/winrelay.sh` exists it names `. ~/.config/winrelay.sh`.
 
 On the host the timer `awb-import-auto` (seal/setup.sh, every 2 minutes) runs `awb import --auto`: the new files of
-`in/` of every active project come in, a clean copy with `--trusted` (no name guessed, the registered forms, the
-secret wipe, mail addresses and phones still apply) and any other file in wipe mode. Every import runs the secret
+`in/` of every active project come in, a clean copy with `--trusted` (the trusted fast path: no name guessed, the
+registered forms, the blocklist, the secret wipe, mail addresses, phones and home paths still apply) and any other file in wipe mode. Every import runs the secret
 wipe of `awb clean` before the names: keys, tokens, password fields and passwords in prose become `[secret]`. The original moves into the
 vault and is deleted from `in/`, the session of the project reads "new input: N files (FILE IDS)" at its next prompt, a project whose import runs is skipped and each run
 writes one line to the journal and to `~/tcp-vault/import-auto.log`. A file that could not be read (state failed or

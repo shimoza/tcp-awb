@@ -463,10 +463,21 @@ def drop_secret_lines(text: str, counts: Counter, comment: str = "", exempt=froz
     """The lines the commit gate still finds a secret, a private key or a token in, removed as a whole. With
     `comment` (the line comment of a code copy: #, REM, --) the line keeps its indentation and becomes that comment,
     so the code around it still parses (tcp-7c7b 2026-11-29). A line of `exempt` (numbers from 1) stays."""
+    return drop_lines(text, secret_lines(text) - set(exempt), counts, comment)
+
+
+def secret_lines(text: str) -> set[int]:
+    """The numbers (from 1) of the lines the commit gate finds a secret, a private key or a token in. Only the
+    detectors of those classes run: the other classes of the gate were never looked at here."""
     from awb import gate, hooks
 
-    found = {f.line for f in gate._scan_text("clean", text, None) if f.cls in hooks.SECRET_CLASSES and f.line > 0}
-    found -= set(exempt)
+    classes = frozenset(hooks.SECRET_CLASSES)
+    return {f.line for f in gate._scan_text("clean", text, None, classes=classes)
+            if f.cls in classes and f.line > 0}
+
+
+def drop_lines(text: str, found: set[int], counts: Counter, comment: str = "") -> str:
+    """`text` with the lines `found` (numbers from 1) removed as `drop_secret_lines` removes them."""
     if not found:
         return text
     lines = text.split("\n")

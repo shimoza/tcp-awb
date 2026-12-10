@@ -143,6 +143,15 @@ customer data out of the model as far as it can:
   (a folder gives every regular file of it and its subfolders) and `awb import CODE` of the bucket folder `in/`, never
   the vault inbox. `--customer`, `--review`, `--redo` with a FILE or `--trusted`, `--paste`, a FILE without `--trusted` and a customer whose
   forms are still to be typed stay in your own terminal; the work user is refused every import.
+- `--trusted` is the trusted fast path (`awb/intake/fastpath.py`, the owner's word of 2026-12-10): you vouch that the
+  material holds no unknown name, so no name is guessed. Every member, text and code alike, gets the registered forms
+  and the plain forms of your blocklist replaced (one compiled search per run: exact, in any case, standing as a word
+  of its own), secrets as in wipe mode, mail addresses, phone numbers and home paths. No detection, candidate rule,
+  learned form, heading rule or prose view of code runs, so a name the register does not hold stays as written. The
+  final check reads the registered forms (also glued into an identifier or spread out), the blocklist and the secret
+  classes and withholds that member alone. The folder tree, the progress line and the limits stay as they are; the
+  report says `trusted fast path: no names guessed` in its head. A package of 1500 text members with a few files of
+  1 to 2 MB takes under a minute: the steps that read a text alone run in worker processes, one per CPU.
 - `awb import CODE --paste [--kind mail|transcript|table]` is the same door for text you copy from a mail client, a meeting tool
   or a spreadsheet (work profile: a pasted mail with a signature, a pasted transcript or an Excel extract was the usual
   slip). The text comes on standard input (`pbpaste | awb import tcp-xxxx --paste`) and is never printed. A secret refuses the

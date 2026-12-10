@@ -241,9 +241,10 @@ def test_the_modules_of_step_7_restart_what_their_old_module_restarted():
 
 
 @pytest.mark.long   # it maps the whole awb tree twice: the size is the proof
-def test_the_intake_package_with_the_copy_check_restarts_what_the_intake_restarted():
-    """Replaces test_the_intake_package_restarts_what_the_intake_restarted (wipe class sweep 2026-12-02: the package
-    gains awb/intake/copycheck.py, the property check of a copy after the wipe, so it holds nine modules).
+def test_the_intake_package_with_the_fast_path_restarts_what_the_intake_restarted():
+    """Replaces test_the_intake_package_with_the_copy_check_restarts_what_the_intake_restarted (B-123, 2026-12-10:
+    the package gains awb/intake/fastpath.py, the trusted fast path, so it holds ten modules; before it, the wipe
+    class sweep of 2026-12-02 added awb/intake/copycheck.py).
     F1 step 8: awb/intake.py is the door to awb/intake/ (engine, keep and the wipe rules by family). The import
     map finds every module of the package, none of them in COMMAND_ONLY; a change of one restarts what a change of
     awb/intake.py restarts. awb/wipe.py, the old path, is in COMMAND_ONLY and in no closure. Planted: the intake
@@ -253,7 +254,7 @@ def test_the_intake_package_with_the_copy_check_restarts_what_the_intake_restart
     want = set(um.effects(["awb/intake.py"]).units)
     assert want
     new = sorted(f for f in um.imap.files if f.startswith("awb/intake/"))
-    assert len(new) == 9 and "awb/intake/copycheck.py" in new, new
+    assert len(new) == 10 and {"awb/intake/copycheck.py", "awb/intake/fastpath.py"} <= set(new), new
     for rel in new:
         assert rel in um.reached and rel not in deploy.COMMAND_ONLY, rel
         assert set(um.effects([rel]).units) == want, rel

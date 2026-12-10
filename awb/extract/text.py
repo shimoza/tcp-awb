@@ -16,8 +16,10 @@ import base64
 import binascii
 import csv
 import html
+import contextvars
 import io
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 from awb.extract import Extraction
@@ -908,6 +910,21 @@ def _source_suffix(path: Path) -> bool:
     return path.suffix.lower() in SOURCE_SUFFIXES
 
 
+_READ_VIEWS = contextvars.ContextVar("read_views", default=True)
+
+
+@contextmanager
+def without_detect_views():
+    """Read text files without the views only detection reads: the masked prose of a code file and the encoded blocks
+    of the raw file in `detect_text` and `scan_text`. The trusted fast path of the intake runs no detection
+    (awb/intake/fastpath.py); the text of the copy is the same."""
+    token = _READ_VIEWS.set(False)
+    try:
+        yield
+    finally:
+        _READ_VIEWS.reset(token)
+
+
 def extract_text(path: Path, kind: str = "text") -> Extraction:
     """Read a text-like file. `kind` is one of text, html, csv, json."""
     path = Path(path)
@@ -953,8 +970,9 @@ def extract_text(path: Path, kind: str = "text") -> Extraction:
 
     # detection sees every decoded block of the raw file (also those inside html attributes); the
     # output text carries the decoded text in place of the block, so nothing encoded slips through
-    decoded, binary = find_base64_blocks(raw)
-    hexed = find_hex_blocks(raw)
+    views = _READ_VIEWS.get()
+    decoded, binary = find_base64_blocks(raw) if views else ([], 0)
+    hexed = find_hex_blocks(raw) if views else []
     ex.text, expanded = (ex.text, 0) if profile else expand_base64_blocks(ex.text)
     if decoded:
         ex.meta["base64_decoded"] = len(decoded)
@@ -968,7 +986,7 @@ def extract_text(path: Path, kind: str = "text") -> Extraction:
     if kind == "svg":
         ex.notes.append("svg picture, its text nodes are the output, the picture is held on the vault side")
 
-    parts = [mask_code(ex.text, profile, prose=True) if profile else ex.text]
+    parts = [mask_code(ex.text, profile, prose=True) if profile and views else ex.text]
     parts.extend(detect_extra)
     for key in ("title", "author", "description", "keywords"):
         if ex.meta.get(key):
@@ -978,7 +996,8 @@ def extract_text(path: Path, kind: str = "text") -> Extraction:
     for block in hexed:
         parts.append("[decoded hex]\n" + block)
     ex.detect_text = "\n".join(p for p in parts if p)
-    scan_extra.extend(t for t in encoded_texts(raw) if t not in decoded and t not in hexed)
+    if views:
+        scan_extra.extend(t for t in encoded_texts(raw) if t not in decoded and t not in hexed)
     ex.scan_text = "\n".join(scan_extra)
     if not ex.text.strip() and not decoded:
         ex.state = "unreadable"

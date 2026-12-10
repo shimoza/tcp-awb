@@ -188,6 +188,8 @@ class _Engine:
         self.hits: dict[tuple[str, str], _report.Hit] = {}
         self.wipe = wipe.WipeState()
         self.wipe.entry = entry
+        self.fast = None
+        """The wipe and final check of the trusted fast path (awb/intake/fastpath.py) when the run is trusted."""
         self.numbers_kept = 0
         """Phone-shaped numbers of the sanitised texts kept as written after the label of another kind of number."""
         # the second check (T-13): every registered variant as a skeleton, compared over whole words

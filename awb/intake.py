@@ -42,7 +42,7 @@ import re
 import shutil
 import stat
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import wraps
 import time
 from collections import Counter
@@ -62,6 +62,7 @@ the one door every caller imports."""
 
 from awb.intake import wipe  # noqa: E402
 from awb.intake import copycheck  # noqa: E402
+from awb.intake import fastpath as _fastpath  # noqa: E402
 from awb.intake.engine import FILE_ID_RE, IntakeError, _Engine, _body_hits  # noqa: E402
 from awb.intake.keep import load_keep  # noqa: E402
 from awb.matcher import Span  # noqa: E402
@@ -468,8 +469,11 @@ def _public_path_of(engine: _Engine, path: str, where: str, code: bool) -> str:
 def _path_piece(engine: _Engine, piece: str, where: str, code: bool) -> str:
     """One piece of a path wiped (`_public_path`); "" when it cannot stand as a piece of a path."""
     counts: Counter = Counter()
-    clean, _ = engine.sanitize(cleanlogs.wipe_secrets(piece, counts), where)
-    clean = _wipe_path_words(engine, clean, where)
+    if engine.fast is not None:
+        clean, _ = engine.fast.wipe(cleanlogs.wipe_secrets(piece, counts), where)
+    else:
+        clean, _ = engine.sanitize(cleanlogs.wipe_secrets(piece, counts), where)
+        clean = _wipe_path_words(engine, clean, where)
     clean = gate.wipe_gate_classes(clean)[0]
     if code:
         # the path of a code file names a module or a script: every token in the form the code carries
@@ -481,7 +485,9 @@ def _path_piece(engine: _Engine, piece: str, where: str, code: bool) -> str:
 
 def _path_line_clean(engine: _Engine, masked: str) -> bool:
     """The final check of wiped paths (one per line): the lines as the copy carries them and their pieces apart, as the
-    candidate rules read a line of prose."""
+    candidate rules read a line of prose. On the trusted fast path its final check (awb/intake/fastpath.py)."""
+    if engine.fast is not None:
+        return not engine.fast.final_hits(masked)
     line = "".join("- path: %s\n" % m for m in masked.split("\n"))
     return not (engine.leaks(line, candidates=False) or _body_hits(engine, line)
                 or _body_hits(engine, masked.replace("/", " / ")) or not _public_safe(engine, masked))
@@ -1071,10 +1077,13 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
     engine = _Engine(entries, entry=True)
     engine.keep = tuple(load_keep(p)) + _learned_keep(engine, p)
     engine.wipe.trusted = trusted
+    if trusted:
+        # the owner vouches for the files: the trusted fast path wipes what is known and guesses nothing (B-123)
+        engine.fast = _fastpath.FastWipe(engine, entries, code_only_secret_lines)
     engine.use_prior(prior_codes(p, cust), customer_code_key(p, cust))
     now = datetime.now()
     rec = _report.Run(date=now.date().isoformat(), time=now.strftime("%H:%M:%S"), customer=cust,
-                      new_customer=is_new, register_forms=engine.forms)
+                      new_customer=is_new, register_forms=engine.forms, trusted=trusted)
     taken = _taken_ids(p, cust)
     sources = {}
     extractions: dict[str, list[tuple[str, object]]] = {}
@@ -1095,7 +1104,8 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
                 from awb.extract import archive as _archive
 
                 tick = _Ticker(progress)
-                with _archive.walk_progress(lambda done, total: tick("%s reading" % fid, done, total)):
+                with _archive.walk_progress(lambda done, total: tick("%s reading" % fid, done, total)), \
+                        (_extract_text.without_detect_views() if trusted else nullcontext()):
                     ex = _extract.extract(snapshot)
             if _source_state(src) != before or _identity(os.fstat(fd)) != before:
                 raise IntakeError("an input changed during intake, nothing was archived")
@@ -1103,8 +1113,9 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
         fr = _report.FileRecord(file_id=fid, original_name=src.name, kind=ex.kind, state=ex.state,
                                 relative_path=_relative_path((paths or {}).get(src)))
         name_text = re.sub(r"_+", " ", src.name)
-        engine.detect("%s file name" % fid, name_text)
-        if fr.relative_path:
+        if not trusted:
+            engine.detect("%s file name" % fid, name_text)
+        if fr.relative_path and not trusted:
             # every piece of the path is read like the file name: scanned, teaching nothing
             engine.detect("%s path file name" % fid, "\n".join(re.sub(r"_+", " ", x)
                                                                  for x in fr.relative_path.split("/")))
@@ -1117,6 +1128,8 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
             label = src.name if part_id == fid else _label_of(pex)
             fr.parts.append(_report.Part(part_id=part_id, label=label, kind=pex.kind, state=pex.state,
                                          notes=list(pex.notes), meta=dict(pex.meta)))
+            if trusted:
+                continue
             pieces = [pex.detect_text or ""]
             if pex.text and not pex.code and pex.text not in pieces[0]:
                 pieces.append(pex.text)
@@ -1414,7 +1427,10 @@ def _public_safe(engine, text):
 
 def _clean_note(engine, note, where):
     counts = Counter()
-    clean, _ = engine.sanitize(cleanlogs.wipe_secrets(note, counts), where)
+    if engine.fast is not None:
+        clean, _ = engine.fast.wipe(cleanlogs.wipe_secrets(note, counts), where)
+    else:
+        clean, _ = engine.sanitize(cleanlogs.wipe_secrets(note, counts), where)
     clean = cleanlogs.drop_secret_lines(clean, counts)
     return gate.wipe_gate_classes(clean)[0]
 
@@ -1455,6 +1471,11 @@ def _write_outputs(rec, extractions, engine: _Engine, outdir: Path, outputs: lis
         _write_one(rec, extractions, engine, outdir, outputs, check_failed, replace, fr, names, progress, trees)
         if progress:
             progress("file %d of %d: %s, %.1f s" % (number, len(rec.files), fr.file_id, time.monotonic() - started))
+
+
+def _source_text(pex) -> str:
+    """The text a copy is wiped from: the text of the extraction and its appendix."""
+    return "\n\n".join(t for t in (pex.text, pex.appendix) if t)
 
 
 LEFT_IN_DATA = "left in data: %d guessed name(s) in the data literals of the code, not wiped"
@@ -1585,13 +1606,34 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
     views_of: dict[str, tuple[str, str, str, list[str]]] = {}
     by_id = dict(extractions[fr.file_id])
     tick = _Ticker(progress)
+    fast = None
+    if engine.fast is not None:
+        # the trusted fast path (awb/intake/fastpath.py): every body at once, the steps of a text alone in workers
+        fast = engine.fast.bodies(
+            [(_source_text(by_id[part.part_id]), by_id[part.part_id].code, "%s output" % part.part_id,
+              _LINE_COMMENT.get(by_id[part.part_id].code, "")) for part in fr.parts],
+            finish=lambda body, profile, source: apply_path_names(code_safe_tokens(engine, body, profile,
+                                                                                   original=source), names or {}),
+            tick=lambda done, total: tick("%s wiping" % fr.file_id, done, total))
     for number, part in enumerate(fr.parts):
         tick("%s wiping" % fr.file_id, number, len(fr.parts))
         pex = by_id[part.part_id]
         # the secret wipe of awb clean (awb/cleanlogs.py) first: a key, a token, a password field and a password
         # in prose become [secret]; the lines the gate still finds a secret in go after the sanitising
         wiped: Counter = Counter()
-        source = "\n\n".join(t for t in (pex.text, pex.appendix) if t)
+        source = _source_text(pex)
+        if fast is not None:
+            body, counts = fast[number]
+            if pex.code:
+                views_of[part.part_id] = (body, pex.code)
+            bodies[part.part_id] = body
+            part.counts.update(counts)
+            for note in part.notes:
+                part.public_notes.append(_clean_note(engine, note, "%s note" % part.part_id))
+            for fault in copycheck.faults(pex.code, source, body):
+                part.public_notes.append(fault)
+                part.notes.append(fault)
+            continue
         if pex.code:
             with code_prose(engine, True):
                 body, counts = _sanitize_code(engine, cleanlogs.wipe_secrets(source, wiped,
@@ -1688,7 +1730,10 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
 def _final_hits(engine: _Engine, text: str, views: list[tuple[str, str, str, list[str]]]) -> list[Span]:
     """The final check of one text that is to be written: the registered forms, the structured data and the second
     check over the code view, the candidate rules and the learned forms over the prose, the registered forms over the
-    code of a code file and the names in headings."""
+    code of a code file and the names in headings. On the trusted fast path the registered forms, the blocklist and
+    the secret classes alone (`views` are then (body, profile) of the code copies, awb/intake/fastpath.py)."""
+    if engine.fast is not None:
+        return engine.fast.final_hits(text, views)
     seen = _code_view(text, views)
     with code_prose(engine, views):
         hits = engine.leaks(seen, candidates=False) + _prose_hits(engine, text, views)
