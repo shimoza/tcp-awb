@@ -212,6 +212,17 @@ values and the lab screen before it reaches the session and the run log, and the
 runs out. The environment is built from nothing (no `TF_LOG`, no proxy, no CA file, a HOME and a CLI config of its own
 that installs from the mirror only).
 
+The credential holds only the rights of the folder's types (dev ask 2026-12-10-tcp-bqxi-1): the client sends the
+resource and data source types its `.tf` files and modules name, and the key service asks IAM for the security token
+with a policy built from them (`labtf.rights`). A type of the end's table gets the actions of its service, IAM and
+enterprise projects get single actions (groups, grants to a group, agencies, roles, identity providers), a data
+source gets get and list of its service. A Deny comes first: users, access keys, MFA, tokens, group membership and
+projects are never allowed, whatever the admin login could do. A type the end cannot delete or a data source with no
+known read is refused before IAM is asked. The plan check adds what a policy cannot say: a role assignment goes only
+to a group this plan makes or the run recorded, never to a user, and never grants an administrator role (read by
+name with the data source `opentelekomcloud_identity_role_v3`); an agency names no such role; a custom role allows
+no IAM action and no wildcard service.
+
 On a sealed host Terraform never runs as the session's user (dev ask 2026-12-09-tcp-bqxi-7): the egress filter keeps
 that user off the TCP API. With `tf_user` in `/etc/awb/paths.conf` (`awb-tf`, made by the seal) each command runs in
 a transient unit of that user, started through one fixed sudoers line (`awb/labtfexec.py`): no home, a private

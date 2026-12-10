@@ -40585,8 +40585,71 @@
    "name": "terraform idp types: the hosts of the terraform uid are the services of its types and nothing more",
    "run": ".venv/bin/pytest tests/test_lab_tf_idp.py::test_idp_the_hosts_of_the_terraform_uid_are_the_services_of_its_types_and_nothing_more",
    "status": "passing"
+  },
+  {
+   "id": "TR1210-01",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: follow the types and never reach users or keys",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_follow_the_types_and_never_reach_users_or_keys",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-02",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: refuse a type the end cannot delete and an unknown identity read",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_refuse_a_type_the_end_cannot_delete_and_an_unknown_identity_read",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-03",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: the policy denies users keys and memberships before it allows",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_the_policy_denies_users_keys_and_memberships_before_it_allows",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-04",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: the folder names its types with its modules",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_the_folder_names_its_types_with_its_modules",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-05",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: the credential of an apply carries the policy of the folder",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_the_credential_of_an_apply_carries_the_policy_of_the_folder",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-06",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: the service refuses a credential without the types",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_the_service_refuses_a_credential_without_the_types",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-07",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: a role assignment goes to a group of the run and never grants admin",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_a_role_assignment_goes_to_a_group_of_the_run_and_never_grants_admin",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-08",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: a grant of the run passes",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_a_grant_of_the_run_passes",
+   "status": "passing"
+  },
+  {
+   "id": "TR1210-09",
+   "phase": "lab-terraform-rights",
+   "name": "terraform rights: an agency or a custom role never carries admin or iam",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_an_agency_or_a_custom_role_never_carries_admin_or_iam",
+   "status": "passing"
   }
  ],
- "total_tests": 5798,
+ "total_tests": 5807,
  "checked": "2026-11-22"
 }

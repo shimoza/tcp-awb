@@ -6,7 +6,8 @@
 
 DIR is a folder of the project in which `terraform init` ran already (init needs no credential; the provider comes
 from the mirror /srv/terraform-mirror). Inside the open run of the project the client asks the key service for a
-temporary AK/SK and security token of the run's tenant (IAM, at most one hour) and hands it to the Terraform process
+temporary AK/SK and security token of the run's tenant (IAM, at most one hour, with the rights of the types the
+folder names: `folder_types`) and hands it to the Terraform process
 alone, in its environment: OS_ACCESS_KEY, OS_SECRET_KEY, OS_SECURITY_TOKEN, OS_AUTH_URL, OS_REGION_NAME and
 OS_PROJECT_NAME. It is never written to a file and never printed: every line of Terraform's output passes the mask
 of the three values and the lab screen (labsecrets) before it reaches the session or the run log, and the process is
@@ -22,7 +23,9 @@ endpoint) and there is no .tf.json (its provider block is not checked). The plan
 which zips files of the folder into the folder), there is no provisioner and no
 import, a create is of a type the end can delete (TF_DELETES of the key service), carries the tags awb-project
 (the project code) and awb-expiry when its type takes tags and has a name with the project code, and an update or a
-delete touches only a resource the run recorded from Terraform. A plan that fails the check is never applied.
+delete touches only a resource the run recorded from Terraform, a role assignment goes to a group of the run and
+grants no administrator role, an agency names none and a custom role allows no IAM action. A plan that fails the
+check is never applied.
 
 After an apply (also a failed one) the client reads the state (`terraform show -json`) and reports every managed
 resource to the key service, which records it as a create of the run with its REST delete; notes/lab-runs/<run>.terraform
@@ -252,6 +255,21 @@ def _modules(folder: Path, root: Path) -> list[Path]:
     return out
 
 
+BLOCK_HEAD = re.compile(r'(?m)^\s*(resource|data)\s+"([A-Za-z0-9_-]{1,80})"\s+"')
+
+
+def folder_types(folder: Path, root: Path) -> tuple[list[str], list[str]]:
+    """(resource types, data source types) the .tf files of DIR and its modules name: what the credential of the run
+    gets rights for (ask 2026-12-10-tcp-bqxi-1). A plan of any other type is refused."""
+    found: dict[str, set] = {"resource": set(), "data": set()}
+    for where in [folder] + _modules(folder, root):
+        for path in _tf_files(where):
+            raw = re.sub(r"/\*.*?\*/", " ", path.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+            for kind, rtype in BLOCK_HEAD.findall(raw):
+                found[kind].add(rtype)
+    return sorted(found["resource"]), sorted(found["data"])
+
+
 def check_dir(folder: Path, root: Path) -> list[str]:
     """What keeps a Terraform folder from a credential: [] when it may run."""
     out = []
@@ -316,9 +334,90 @@ def _named(after: dict, rtype: str, project: str) -> str | None:
     return None
 
 
+ADMIN_ROLES = frozenset(("te_admin", "secu_admin", "te_agency", "admin", "tenant administrator",
+                         "security administrator", "agent operator", "full access", "fullaccess"))
+"""Roles a run never grants (ask 2026-12-10-tcp-bqxi-1): the administrators of the account and of IAM, compared
+without case; any role whose name starts with "IAM " counts too."""
+ROLE_ASSIGNMENT = "opentelekomcloud_identity_role_assignment_v3"
+
+
+def _admin(name) -> bool:
+    return isinstance(name, str) and (name.strip().lower() in ADMIN_ROLES or name.strip().lower().startswith("iam "))
+
+
+def _data_roles(plan: dict) -> dict[str, list[str]]:
+    """{role id: [name, display_name]} of the data sources opentelekomcloud_identity_role_v3 the plan read."""
+    out: dict[str, list[str]] = {}
+
+    def walk(module):
+        for r in (module or {}).get("resources") or []:
+            if isinstance(r, dict) and r.get("mode") == "data" and r.get("type") == "opentelekomcloud_identity_role_v3":
+                v = r.get("values") if isinstance(r.get("values"), dict) else {}
+                if isinstance(v.get("id"), str):
+                    out[v["id"]] = [str(v.get("name") or ""), str(v.get("display_name") or "")]
+        for child in (module or {}).get("child_modules") or []:
+            walk(child)
+    for key in ("prior_state", "planned_values"):
+        part = plan.get(key) if isinstance(plan.get(key), dict) else {}
+        values = part.get("values") if key == "prior_state" else part
+        if isinstance(values, dict):
+            walk(values.get("root_module"))
+    return out
+
+
+def _grant_refusals(plan: dict, have: set) -> list[str]:
+    """The IAM rules of a plan: a role assignment goes to a group this plan makes or the run recorded and never
+    grants an administrator role; an agency names no such role; a custom role allows no IAM action."""
+    out: list[str] = []
+    roles = _data_roles(plan)
+    changes = [rc for rc in plan.get("resource_changes") or [] if isinstance(rc, dict)
+               and rc.get("mode") == "managed" and "create" in ((rc.get("change") or {}).get("actions") or [])]
+    makes_group = any(rc.get("type") == "opentelekomcloud_identity_group_v3" for rc in changes)
+    makes_role = any(rc.get("type") == "opentelekomcloud_identity_role_v3" for rc in changes)
+    for rc in changes:
+        addr, rtype = str(rc.get("address")), str(rc.get("type"))
+        change = rc["change"]
+        after = change.get("after") if isinstance(change.get("after"), dict) else {}
+        unknown = change.get("after_unknown") if isinstance(change.get("after_unknown"), dict) else {}
+        if rtype == ROLE_ASSIGNMENT:
+            if after.get("user_id") or unknown.get("user_id"):
+                out.append("%s: a role assignment to a user (only to a group of the run)" % addr)
+            group = after.get("group_id")
+            if unknown.get("group_id") is True:
+                if not makes_group:
+                    out.append("%s: its group is not one this plan makes" % addr)
+            elif not isinstance(group, str) or group not in have:
+                out.append("%s: it grants to a group this run did not make" % addr)
+            role = after.get("role_id")
+            if unknown.get("role_id") is True:
+                if not makes_role:
+                    out.append("%s: its role is neither read by name nor a custom role of this plan" % addr)
+            elif not isinstance(role, str) or role not in roles:
+                out.append("%s: its role is not read by name with the data source "
+                           "opentelekomcloud_identity_role_v3" % addr)
+            elif any(_admin(n) for n in roles[role]):
+                out.append("%s: it grants the administrator role %s" % (addr, [n for n in roles[role] if n][0]))
+        elif rtype == "opentelekomcloud_identity_agency_v3":
+            names = list(after.get("domain_roles") or [])
+            for pr in after.get("project_role") or []:
+                if isinstance(pr, dict):
+                    names += list(pr.get("roles") or [])
+            bad = sorted({n for n in names if _admin(n)})
+            if bad:
+                out.append("%s: the agency grants the administrator role %s" % (addr, ", ".join(bad)))
+        elif rtype == "opentelekomcloud_identity_role_v3":
+            actions = [a for st in after.get("statement") or [] if isinstance(st, dict)
+                       for a in st.get("action") or []]
+            bad = sorted({a for a in actions if not isinstance(a, str) or a.lower().startswith(("iam:", "*"))})
+            if bad:
+                out.append("%s: the custom role allows %s (no IAM action and no wildcard service)"
+                           % (addr, ", ".join(map(str, bad))))
+    return out
+
+
 def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied."""
-    out: list[str] = []
+    out: list[str] = _grant_refusals(plan, set(recorded))
     config = plan.get("configuration") if isinstance(plan.get("configuration"), dict) else {}
     if isinstance(config.get("root_module"), dict):
         _walk_config(config["root_module"], out)
@@ -432,9 +531,9 @@ class _Cred:
         self.env = {}
 
 
-def _credential(root: Path, project: str, tenant: str, run: str) -> _Cred:
+def _credential(root: Path, project: str, tenant: str, run: str, types: tuple[list[str], list[str]]) -> _Cred:
     answer = labclient._request({"op": "lab_run", "action": "credential", "project": project, "tenant": tenant,
-                                 "run": run}, root)
+                                 "run": run, "resources": types[0], "data": types[1]}, root)
     if not answer.get("ok"):
         raise LabClientError(labclient._service_error(answer))
     if not all(isinstance(answer.get(k), str) and answer.get(k) for k in ("access", "secret", "securitytoken",
@@ -575,7 +674,8 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
     plan_file = ".awb-lab-%s.tfplan" % run
     cred = None
     try:
-        cred = _credential(root, project, tenant, run)
+        types = folder_types(folder, root)
+        cred = _credential(root, project, tenant, run, types)
         labclient.log(root, run, ["## %s terraform %s %s: a credential of %s for the Terraform process only, until "
                                   "%s s from now" % (stamp(), action, rel, tenant, int(cred.until - time.monotonic()))])
         args = ["plan", "-input=false", "-no-color", "-out=%s" % plan_file] + (["-destroy"] if action == "destroy"

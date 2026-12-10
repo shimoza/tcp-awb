@@ -1062,10 +1062,13 @@ class _Auth:
     def drop(self, scope: str) -> None:
         self.svc.lab.drop((self.alias, "%s@%s" % (scope, self.region) if scope == "domain" else scope))
 
-    def _security_token(self, seconds: int) -> tuple[tuple[str, str, str], float]:
-        """A new temporary AK/SK and security token of the domain token, valid `seconds`, and its life."""
+    def _security_token(self, seconds: int, policy: dict | None = None) -> tuple[tuple[str, str, str], float]:
+        """A new temporary AK/SK and security token of the domain token, valid `seconds`, and its life. With
+        `policy` (auth.identity.policy of IAM) the credential holds only what both the login and the policy allow."""
         token, _ = self.token("domain")
         body = {"auth": {"identity": {"methods": ["token"], "token": {"id": token, "duration_seconds": seconds}}}}
+        if policy is not None:
+            body["auth"]["identity"]["policy"] = policy
         status, _h, raw = _http("POST", self._iam() + "/v3.0/OS-CREDENTIAL/securitytokens",
                                 {"Content-Type": "application/json;charset=utf8", "X-Auth-Token": token},
                                 json.dumps(body).encode("utf-8"), timeout=30.0)
