@@ -40865,8 +40865,113 @@
    "name": "dry run: replaced then of a named file comes from its import record",
    "run": ".venv/bin/pytest tests/test_import_dry_failed.py::test_replaced_then_of_a_named_file_comes_from_its_import_record",
    "status": "passing"
+  },
+  {
+   "id": "DH1210-01",
+   "phase": "key-domain-header",
+   "name": "key service: a read only key tenant names its registered account on iam and eps",
+   "run": ".venv/bin/pytest tests/test_domain_header_iam_eps.py::test_a_read_only_key_tenant_names_its_registered_account_on_iam_and_eps",
+   "status": "passing"
+  },
+  {
+   "id": "DH1210-02",
+   "phase": "key-domain-header",
+   "name": "key service: a test tenant key reads its account once and names it",
+   "run": ".venv/bin/pytest tests/test_domain_header_iam_eps.py::test_a_test_tenant_key_reads_its_account_once_and_names_it",
+   "status": "passing"
+  },
+  {
+   "id": "DH1210-03",
+   "phase": "key-domain-header",
+   "name": "key service: the caller still cannot set the header",
+   "run": ".venv/bin/pytest tests/test_domain_header_iam_eps.py::test_the_caller_still_cannot_set_the_header",
+   "status": "passing"
+  },
+  {
+   "id": "DH1210-04",
+   "phase": "key-domain-header",
+   "name": "key service: a client names a known account and never asks for one on iam",
+   "run": ".venv/bin/pytest tests/test_domain_header_iam_eps.py::test_a_client_names_a_known_account_and_never_asks_for_one_on_iam",
+   "status": "passing"
+  },
+  {
+   "id": "SI1210-01",
+   "phase": "side-input-note",
+   "name": "side: start copies the uncommitted input read only",
+   "run": ".venv/bin/pytest tests/test_side_input_and_own_note.py::test_start_copies_the_uncommitted_input_read_only",
+   "status": "passing"
+  },
+  {
+   "id": "SI1210-02",
+   "phase": "side-input-note",
+   "name": "side: the guard still refuses the parent project from a side worktree",
+   "run": ".venv/bin/pytest tests/test_side_input_and_own_note.py::test_the_guard_still_refuses_the_parent_project_from_a_side_worktree",
+   "status": "passing"
+  },
+  {
+   "id": "SI1210-03",
+   "phase": "side-input-note",
+   "name": "side: take merge keeps the branchs own note and writes the result beside it",
+   "run": ".venv/bin/pytest tests/test_side_input_and_own_note.py::test_take_merge_keeps_the_branchs_own_note_and_writes_the_result_beside_it",
+   "status": "passing"
+  },
+  {
+   "id": "SI1210-04",
+   "phase": "side-input-note",
+   "name": "side: a plain take also writes beside the branchs note",
+   "run": ".venv/bin/pytest tests/test_side_input_and_own_note.py::test_a_plain_take_also_writes_beside_the_branchs_note",
+   "status": "passing"
+  },
+  {
+   "id": "SI1210-05",
+   "phase": "side-input-note",
+   "name": "side: take refuses when the branch holds both names",
+   "run": ".venv/bin/pytest tests/test_side_input_and_own_note.py::test_take_refuses_when_the_branch_holds_both_names",
+   "status": "passing"
+  },
+  {
+   "id": "SI1210-06",
+   "phase": "side-input-note",
+   "name": "side: a side without its own note keeps the old name",
+   "run": ".venv/bin/pytest tests/test_side_input_and_own_note.py::test_a_side_without_its_own_note_keeps_the_old_name",
+   "status": "passing"
+  },
+  {
+   "id": "CP1210-01",
+   "phase": "intake-code-prose",
+   "name": "intake: a comment verb and docstring words stay and a name and a secret go",
+   "run": ".venv/bin/pytest tests/test_intake_code_prose_1210.py::test_a_comment_verb_and_docstring_words_stay_and_a_name_and_a_secret_go",
+   "status": "passing"
+  },
+  {
+   "id": "CP1210-02",
+   "phase": "intake-code-prose",
+   "name": "intake: the secret wipe judges a docstring value but not a string of its own",
+   "run": ".venv/bin/pytest tests/test_intake_code_prose_1210.py::test_the_secret_wipe_judges_a_docstring_value_but_not_a_string_of_its_own",
+   "status": "passing"
+  },
+  {
+   "id": "CP1210-03",
+   "phase": "intake-code-prose",
+   "name": "intake: a docs address stays whole in a mail",
+   "run": ".venv/bin/pytest tests/test_intake_code_prose_1210.py::test_a_docs_address_stays_whole_in_a_mail",
+   "status": "passing"
+  },
+  {
+   "id": "CP1210-04",
+   "phase": "intake-code-prose",
+   "name": "intake: the path of a docs address is no block but its query and other hosts are read",
+   "run": ".venv/bin/pytest tests/test_intake_code_prose_1210.py::test_the_path_of_a_docs_address_is_no_block_but_its_query_and_other_hosts_are_read",
+   "status": "passing"
+  },
+  {
+   "id": "CP1210-05",
+   "phase": "intake-code-prose",
+   "name": "intake: identifiers are no base64 blocks and random bytes are",
+   "run": ".venv/bin/pytest tests/test_intake_code_prose_1210.py::test_identifiers_are_no_base64_blocks_and_random_bytes_are",
+   "status": "passing"
   }
  ],
- "total_tests": 5838,
+ "total_tests": 5853,
  "checked": "2026-11-22"
 }

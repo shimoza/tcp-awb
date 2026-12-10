@@ -175,7 +175,7 @@ board show`, the owner console and the project's sessions name the file id and t
 --redo STAMP`. Putting the same file into `in/` again after the cause is fixed does the same: its file id runs again
 from the vault. A font or an empty file has the state `no text` (final, no failure, no redo) and an image without a
 text layer stays `unreadable` for the owner's review of the original; a larger base64 block that decodes to binary
-(an embedded picture or font) is `[base64 binary block, N bytes, not copied]` in the copy. Two files need two names: a file put under the name of another replaces it in the bucket.
+(an embedded picture or font) is `[base64 binary block, N bytes, not copied]` in the copy. An identifier of words (`getUserGroupsForDomain`, `identity_provider_rules_v3`) and the path of an address of a docs host of `rules/allow-domains.txt` or of the platform are no block. Two files need two names: a file put under the name of another replaces it in the bucket.
 
 Whether an intake fix holds is checked before anyone asks the owner for a redo: `awb import --dry-failed [CODE]
 [--since YYYY-MM-DD] [--file F-XXXX]` runs the intake of now on the vault originals of every file whose newest row of

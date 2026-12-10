@@ -8,7 +8,10 @@ A project builds and checks on real TCP test tenants. The session never holds a 
 the owner's side. It keeps the keys, logins and passwords of every test tenant in memory and signs each call a
 session sends: a call to OBS the OBS way, every other service the way of the API gateway. The read key allows
 reads only. A write needs the lab key and the code of an active project. A write to the identity service is
-always refused. Every answer comes back with every key and secret taken out.
+always refused. Every answer comes back with every key and secret taken out. A key-signed call to the global
+services IAM, EPS and TMS names the account in the signed header X-Domain-Id: without it IAM answers 403 to group
+and user reads even for an admin's key and EPS answers 401 (KB-N66Y). The account is the domain id registered for a
+read-only key tenant and, for a test tenant, the one IAM names for the key, read once.
 
 A tenant the owner took out of the project grants (`NO_GRANT` of `awb/tcp/labadmin.py`, tcp-10498 by his word of
 2026-11-30) answers no session, whatever its project: a call and a lease are refused with `refused: tcp-10498 takes

@@ -56,9 +56,41 @@ _KEBAB_RE = re.compile(r"[A-Za-z]+(?:[-_][A-Za-z]+)+")
 """A word of letters joined by dashes or underscores (x-obs-request-id, request_id): a name, not an encoding."""
 
 
+_ID_PIECE_RE = re.compile(r"[A-Z]{2,}(?![a-z])|[A-Z]?[a-z]+|[A-Z]|[0-9]+")
+"""The pieces of an identifier between its separators: an acronym, a word in camel case, a letter, a number."""
+
+
+def identifier_shaped(block: str) -> bool:
+    """True when `block` reads as an identifier or a path of words, not as encoded bytes (ask 2026-12-10-8: long
+    names of source code, `getUserGroupsForDomain`, `identity_provider_mapping_rules_v3`, or the path of a web
+    address, counted as base64 blocks). Split at - _ / . and at camel case: 60 per cent of its characters or more
+    are words of the dictionary lists (awb/patterns.py `_dictionary`, a plural with s too) and 90 per cent or more
+    are words, acronyms of two to four capitals, numbers of up to four digits or single letters. A + or a = is base64
+    only. Random bytes in base64 met it in none of 400000 tries; a key or a token (sk_live_..., ghp_...) does not."""
+    if "+" in block or "=" in block:
+        return False
+    words = [w for part in re.split(r"[-_/.]+", block) for w in _ID_PIECE_RE.findall(part)]
+    if len(words) < 2:
+        return False
+    from awb.patterns import _dictionary
+
+    known_words = _dictionary()
+
+    def known(w: str) -> bool:
+        low = w.casefold()
+        return len(low) >= 3 and (low in known_words or (low.endswith("s") and low[:-1] in known_words))
+
+    total = sum(len(w) for w in words)
+    found = sum(len(w) for w in words if known(w))
+    plain = sum(len(w) for w in words if known(w) or (w.isupper() and 2 <= len(w) <= 4)
+                or (w.isdigit() and len(w) <= 4) or (len(w) == 1 and w.isalpha()))
+    return found >= 0.6 * total and plain >= 0.9 * total
+
+
 def is_id(block: str) -> bool:
-    """True when `block` has the shape of an id (see _ID_RE) or of a field name of letters and dashes."""
-    return bool(_ID_RE.fullmatch(block) or _KEBAB_RE.fullmatch(block))
+    """True when `block` has the shape of an id (see _ID_RE), of a field name of letters and dashes or of an
+    identifier of words (`identifier_shaped`): such a block that decodes to binary hides no text."""
+    return bool(_ID_RE.fullmatch(block) or _KEBAB_RE.fullmatch(block) or identifier_shaped(block))
 _LATIN_STRING_RE = re.compile(r"[\x20-\x7e\xa0-\xff]{%d,}" % MIN_STRING)
 
 # --------------------------------------------------------------------------- decoding
@@ -277,6 +309,26 @@ def _decode_hex(block: str) -> str | None:
     return text
 
 
+_URL_RE = re.compile(r"(?i)\bhttps?://([A-Za-z0-9.-]+)[^\s<>\"'()\[\]{}]*")
+
+
+def _docs_urls(line: str) -> list[tuple[int, int]]:
+    """(start, end) of every web address in `line` whose host is a public documentation or platform host
+    (awb/patterns.py `_allowed_host`: rules/allow-domains.txt and the hosts of T Cloud Public). Its path is words of
+    the docs and never an encoded block; its query and fragment, and an address of any other host, are read as
+before."""
+    if "://" not in line:
+        return []
+    from awb.patterns import _allowed_host
+
+    out = []
+    for m in _URL_RE.finditer(line):
+        if _allowed_host(m.group(1)):
+            cut = min((i for i in (m.group(0).find("?"), m.group(0).find("#")) if i >= 0), default=len(m.group(0)))
+            out.append((m.start(), m.start() + cut))      # the query and the fragment are read as before
+    return out
+
+
 def _base64_candidates(text: str) -> list[tuple[int, int, str, bool]]:
     """(start, end, block, multiline) for every base64-looking stretch of `text`.
 
@@ -314,7 +366,10 @@ def _base64_candidates(text: str) -> list[tuple[int, int, str, bool]]:
             close()
         else:
             close()
+            docs = _docs_urls(body)
             for m in _BASE64_INLINE_RE.finditer(body):
+                if any(a < m.end() and m.start() < b for a, b in docs):
+                    continue        # a web address of a known docs host stays whole (ask 2026-12-10-8)
                 out.append((pos + m.start(), pos + m.end(), m.group(0), False))
             for m in _HEX_DUMP_RE.finditer(body):
                 out.append((pos + m.start(), pos + m.end(), _HEX_NOISE_RE.sub("", m.group(0)), False))

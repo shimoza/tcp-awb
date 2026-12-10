@@ -55,7 +55,15 @@ _BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 _TRANSIENT = (429, 502, 503, 504)
 DOMAIN_HEADER_SERVICES = ("tms",)
 """Global services whose gateway takes a key-signed call only with the account named in X-Domain-Id: without it TMS
-answers 401 TMS.0003 to a key that holds Tenant Guest (tcp-ui5o, 2026-11-20). IAM needs no header."""
+answers 401 TMS.0003 to a key that holds Tenant Guest (tcp-ui5o, 2026-11-20). The client reads the account from IAM
+once when it does not know it."""
+DOMAIN_KNOWN_SERVICES = ("iam", "eps")
+"""Global services whose key-signed management calls need the account in X-Domain-Id too: without it IAM answers 403
+to GET /v3/groups and /v3/users even for a key of an admin group member, while the caller's own user and groups read
+fine (KB-N66Y, live 2026-12-10), and EPS answers 401 EPS.0003. The header goes whenever the client knows the account
+(the domain the owner registered for a read-only key tenant, the one the key service read once for a test tenant, or
+one a TMS call read); a call of these services never makes the client ask IAM for it, so the lookup itself
+(/v3/auth/domains) goes without the header."""
 CUT = 300
 MAX_READ = 16 * 1024 * 1024     # an answer is read up to this bound, the rest is left unread and the answer is cut
 
@@ -97,7 +105,7 @@ class Client:
 
     def __init__(self, keys: obs.Keys, region: str = "eu-de", *, endpoint: str | None = None,
                  timeout: float = 30.0, job: jobs.Job | None = None, label: str = "owner",
-                 token: str | None = None, project_id: str | None = None):
+                 token: str | None = None, project_id: str | None = None, domain_id: str | None = None):
         self.label = label          # the tenant alias in the call log, never an id
         self.keys = keys
         self.region = check_region(region)
@@ -106,7 +114,7 @@ class Client:
         self.job = job
         self.token = token or None  # a login token of a read-only tenant (awb/tcp/readonly.py): X-Auth-Token
         self._project_id: str | None = project_id
-        self._domain_id: str | None = None
+        self._domain_id: str | None = domain_id or None   # the account of the key, when the caller knows it
 
     def clean(self, text: str) -> str:
         for secret, mark in ((self.token, "<token>"), (self.keys.token, "<security-token>"), (self.keys.sk, "<sk>"),
@@ -178,9 +186,11 @@ class Client:
             data = json.dumps(body).encode("utf-8") if body is not None else b""
             hdrs = {"Content-Type": "application/json"} if body is not None or not to_obs else {}
         hdrs.update(headers or {})
-        if service in DOMAIN_HEADER_SERVICES and not self.token and not any(
-                k.lower() == "x-domain-id" for k in hdrs):
-            hdrs["X-Domain-Id"] = self.domain_id()
+        if not to_obs and not self.token and not any(k.lower() == "x-domain-id" for k in hdrs):
+            if service in DOMAIN_HEADER_SERVICES:
+                hdrs["X-Domain-Id"] = self.domain_id()
+            elif service in DOMAIN_KNOWN_SERVICES and self._domain_id:
+                hdrs["X-Domain-Id"] = self._domain_id
 
         from awb.tcp import throttle
 
