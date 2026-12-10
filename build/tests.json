@@ -40970,8 +40970,29 @@
    "name": "intake: identifiers are no base64 blocks and random bytes are",
    "run": ".venv/bin/pytest tests/test_intake_code_prose_1210.py::test_identifiers_are_no_base64_blocks_and_random_bytes_are",
    "status": "passing"
+  },
+  {
+   "id": "WL1210-01",
+   "phase": "write-check-lab-state",
+   "name": "write check: a missing test or proof and the lab state block in doc",
+   "run": ".venv/bin/pytest tests/test_write_check_lab_state_1210.py::test_missing_test_and_lab_state_block_in_doc",
+   "status": "passing"
+  },
+  {
+   "id": "WL1210-02",
+   "phase": "write-check-lab-state",
+   "name": "write check: true statements on tests and lab runs stay free",
+   "run": ".venv/bin/pytest tests/test_write_check_lab_state_1210.py::test_true_statements_stay_free",
+   "status": "passing"
+  },
+  {
+   "id": "WL1210-03",
+   "phase": "write-check-lab-state",
+   "name": "write check: the old wordings still block and chat only reports",
+   "run": ".venv/bin/pytest tests/test_write_check_lab_state_1210.py::test_old_wordings_still_block_and_chat_only_reports",
+   "status": "passing"
   }
  ],
- "total_tests": 5853,
+ "total_tests": 5856,
  "checked": "2026-11-22"
 }
