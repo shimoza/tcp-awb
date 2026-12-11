@@ -102,6 +102,9 @@ of a TLS-inspecting proxy. Everything happens as your own user, in PowerShell:
    awb clean measure --llm
    ```
 
+   `measure` needs the wipe pack, which the pip install does not carry: unpack the zip of the public main once
+   (`Expand-Archive main.zip C:\Tools`) and `setx AWB_REPO "C:\Tools\tcp-awb-main"`.
+
 The laptop home is `%USERPROFILE%\awb-laptop` (`AWB_LAPTOP_HOME` names another folder). Windows has no folder
 modes: the 700 and 600 of Linux change nothing there, and the ACL of your user profile keeps the vault folder to
 your user. `awb clean doctor` says so and warns when the laptop home lies outside the profile. Paths are typed as

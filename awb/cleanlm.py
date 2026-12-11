@@ -416,10 +416,22 @@ def engine(entries, wipe=()):
 # --------------------------------------------------------------------------- awb clean measure
 
 
+REPO_ENV = "AWB_REPO"
+"""An unpacked copy of the repository (the zip of the public main) for `awb clean measure` on an install by pip, which
+carries no calibration/ and no tests/fixtures.py (2026-12-11, the laptop on Windows)."""
+
+
 def pack_dir() -> Path:
     from awb import patterns
 
+    repo = os.environ.get(REPO_ENV)
+    if repo:
+        return Path(repo) / "calibration" / "redteam" / "wipe"
     return Path(patterns.RULES_DIR).parent / "calibration" / "redteam" / "wipe"
+
+
+MISSING_PACK = ("the wipe pack is not in this install: unpack the zip of the public main "
+                "(https://github.com/shimoza/tcp-awb/archive/refs/heads/main.zip) and set %s to its folder" % REPO_ENV)
 
 
 def _modules(pack: Path, only) -> list[tuple[str, Path]]:
@@ -442,14 +454,14 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
     root = pack_dir().parents[2]
     pack = Path(pack) if pack is not None else pack_dir()
     if not (pack_dir() / "clean_compare.py").is_file():
-        raise LLMError("the wipe pack is not in this install: measure needs the clone with calibration/")
+        raise LLMError(MISSING_PACK)
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     try:
         from calibration.redteam.wipe import clean_compare as cc
         from calibration.redteam.wipe import harness as wh
     except ImportError:
-        raise LLMError("the wipe pack is not in this install: measure needs the clone with calibration/") from None
+        raise LLMError(MISSING_PACK) from None
     modules = _modules(pack, only)
     saved = os.environ.get(laptop.HOME_ENV)
     work = Path(tempfile.mkdtemp(prefix="awb-measure-"))

@@ -43280,8 +43280,29 @@
    "name": "a sentence over 25 words blocks",
    "run": ".venv/bin/pytest 'tests/test_writing.py::test_a_sentence_over_25_words_blocks'",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_repo_1211.py::test_awb_repo_names_the_folder_of_the_pack",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean measure takes the wipe pack from the folder AWB_REPO names",
+   "run": ".venv/bin/pytest tests/test_clean_measure_repo_1211.py::test_awb_repo_names_the_folder_of_the_pack",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_repo_1211.py::test_without_awb_repo_the_pack_is_the_one_beside_the_rules",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean measure takes the pack beside the rules without AWB_REPO",
+   "run": ".venv/bin/pytest tests/test_clean_measure_repo_1211.py::test_without_awb_repo_the_pack_is_the_one_beside_the_rules",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_repo_1211.py::test_a_missing_pack_names_the_zip_and_the_variable",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean measure without a pack names the zip and AWB_REPO",
+   "run": ".venv/bin/pytest tests/test_clean_measure_repo_1211.py::test_a_missing_pack_names_the_zip_and_the_variable",
+   "status": "pass"
   }
  ],
- "total_tests": 6183,
+ "total_tests": 6186,
  "checked": "2026-11-22"
 }
