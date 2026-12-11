@@ -96,6 +96,11 @@ ASSIGN_LINE = ("refused: an app role assignment names a resourceId (the service 
                "directory itself) in its body")
 ASSIGN_FOREIGN_LINE = ("refused: app roles are assigned only of an app of the test directory itself, never of "
                        "Microsoft Graph or another organisation's app")
+UNSEEN_LINE = ("refused: Graph does not show %s yet (a new object can take a minute to appear in every replica): "
+               "call again in a minute")
+SETTLE = (2.0, 4.0, 8.0)
+"""Seconds between the reads of an object a check needs that Graph answers 404: a new object reaches every replica
+late (dev ask 2026-12-11-tcp-bqxi-11)."""
 CONSOLE_LINE = "refused: the console makes no Graph call"
 
 
@@ -323,9 +328,15 @@ class Caller:
             return status, raw
         return status, raw     # pragma: no cover - the loop returns
 
-    def read(self, path_query: str) -> dict | None:
-        """The JSON object of a GET, None when it is not there or not readable."""
+    def read(self, path_query: str, settle: bool = False) -> dict | None:
+        """The JSON object of a GET, None when it is not there or not readable. With `settle` a 404 is read again
+        after each wait of SETTLE: an object made a moment ago is not in every replica yet."""
         status, raw = self.send("GET", path_query)
+        for wait in SETTLE if settle else ():
+            if status != 404:
+                break
+            time.sleep(wait)
+            status, raw = self.send("GET", path_query)
         if status != 200:
             return None
         try:
@@ -347,8 +358,11 @@ def lookup_refusal(caller: Caller, method: str, path: str, body) -> str | None:
         resource = body.get("resourceId") if isinstance(body, dict) else None
         if not (isinstance(resource, str) and _UUID_RE.match(resource.lower())):
             return ASSIGN_LINE
-        sp = caller.read("/v1.0/servicePrincipals/%s?$select=appId,appOwnerOrganizationId" % resource.lower())
-        if sp is None or str(sp.get("appOwnerOrganizationId") or "").lower() != tenant_id:
+        sp = caller.read("/v1.0/servicePrincipals/%s?$select=appId,appOwnerOrganizationId" % resource.lower(),
+                         settle=True)
+        if sp is None:
+            return UNSEEN_LINE % ("the service principal " + resource.lower())
+        if str(sp.get("appOwnerOrganizationId") or "").lower() != tenant_id:
             return ASSIGN_FOREIGN_LINE
         if str(sp.get("appId") or "").lower() == client_id:
             return OWN_APP_LINE
@@ -362,8 +376,11 @@ def lookup_refusal(caller: Caller, method: str, path: str, body) -> str | None:
             if got is not None and str(got.get("appId") or "").lower() == client_id:
                 return OWN_APP_LINE
         else:
-            got = caller.read("/v1.0/servicePrincipals/%s?$select=appId,appOwnerOrganizationId" % oid.lower())
-            if got is not None and str(got.get("appId") or "").lower() == client_id:
+            got = caller.read("/v1.0/servicePrincipals/%s?$select=appId,appOwnerOrganizationId" % oid.lower(),
+                              settle=True)
+            if got is None:
+                return UNSEEN_LINE % ("the service principal " + oid.lower())
+            if str(got.get("appId") or "").lower() == client_id:
                 return OWN_APP_LINE
             if got is None or str(got.get("appOwnerOrganizationId") or "").lower() != tenant_id:
                 return FOREIGN_SP_LINE

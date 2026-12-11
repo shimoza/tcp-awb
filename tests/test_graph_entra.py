@@ -51,6 +51,7 @@ class FakeGraph:
         self.life = 3599
         self.echo = False
         self.refuse_token = False
+        self.late: dict[str, int] = {}
         self.objects = {
             "applications/" + APP_OID: {"id": APP_OID, "appId": OTHER_APP_ID},
             "applications/" + OWN_APP_OID: {"id": OWN_APP_OID, "appId": CLIENT_ID},
@@ -78,6 +79,9 @@ class FakeGraph:
         if headers.get("Authorization") != "Bearer " + self.current:
             return 401, json.dumps({"error": {"code": "InvalidAuthenticationToken", "message": "expired"}}).encode()
         path = parts.path[len("/v1.0/"):] if parts.path.startswith("/v1.0/") else parts.path
+        if method == "GET" and self.late.get(path):
+            self.late[path] -= 1
+            return 404, json.dumps({"error": {"code": "Request_ResourceNotFound"}}).encode()
         if method == "GET" and path in self.objects:
             return 200, json.dumps(self.objects[path]).encode()
         if method == "GET":
@@ -316,6 +320,22 @@ def test_app_roles_are_assigned_only_of_an_app_of_the_test_directory(svc, fake):
     assigned = call(svc, method="POST", role="lab", path="/v1.0/servicePrincipals/%s/appRoleAssignedTo" % SP_OWN_ORG,
                     body=own, project=PROJECT)
     assert assigned["ok"] and assigned["status"] == 201
+
+
+def test_a_service_principal_made_a_moment_ago_is_read_again_until_graph_shows_it(svc, fake, monkeypatch):
+    load(svc)
+    waits = []
+    monkeypatch.setattr(graph.time, "sleep", waits.append)
+    own = {"principalId": USER_ID, "resourceId": SP_OWN_ORG, "appRoleId": "00000000-0000-0000-0000-000000000000"}
+    path = "/v1.0/servicePrincipals/%s/appRoleAssignedTo" % SP_OWN_ORG
+    fake.late["servicePrincipals/" + SP_OWN_ORG] = 2
+    answer = call(svc, method="POST", role="lab", path=path, body=own, project=PROJECT)
+    assert answer["ok"] and answer["status"] == 201, answer
+    assert waits == list(graph.SETTLE[:2])
+    fake.late["servicePrincipals/" + SP_OWN_ORG] = len(graph.SETTLE) + 1
+    unseen = call(svc, method="POST", role="lab", path=path, body=own, project=PROJECT)
+    assert unseen["error"] == graph.UNSEEN_LINE % ("the service principal " + SP_OWN_ORG)
+    assert len(fake.sent("POST")) == 1
 
 
 def test_a_test_user_password_may_be_drawn_and_never_comes_back(svc, fake):

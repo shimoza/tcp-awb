@@ -41985,8 +41985,15 @@
    "name": "graph on an Entra test directory: awb cloud call reaches graph through the service",
    "run": ".venv/bin/pytest tests/test_graph_entra.py::test_awb_cloud_call_reaches_graph_through_the_service",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-11-a-new-service-principal-is-read-again-until-graph-shows-it",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-11",
+   "name": "graph on an Entra test directory: a service principal made a moment ago is read again until Graph shows it",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_service_principal_made_a_moment_ago_is_read_again_until_graph_shows_it",
+   "status": "passing"
   }
  ],
- "total_tests": 5998,
+ "total_tests": 5999,
  "checked": "2026-11-22"
 }
