@@ -100,6 +100,9 @@ class Extraction:
     # objects, html attributes and scripts): checked for registered forms only, because it is too noisy for
     # structured patterns and for candidates
     scan_text: str = ""
+    # the printable runs of a binary part with no known text structure (awb/extract/media.py): checked for registered
+    # forms only, like `scan_text`; a hit of a short form here is a warning of `awb check`, never a block (B-122)
+    scan_binary: str = ""
     # the scanner profile of a code file (awb/extract/text.py CODE_PROFILES): its text arrives as it is, only the
     # string literals and comments of it are sanitised and checked
     code: str = ""

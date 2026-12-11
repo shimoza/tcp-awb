@@ -20,6 +20,13 @@ question, the project chat, the working copy of a material, the project read API
 of `check_text` plus the gate's secret, private key, token and home path detectors; a door chooses where its names
 come from, what it lets pass and whether it masks (INTERFACES.md, "One text screen").
 
+Tiers (B-122, awb/checktier.py): the command line reads every hit with `tiered`. The register, blocklist and secret
+classes and `opaque` block; a heuristic class warns in an internal file of a project and blocks everywhere else; a
+short registered form glued into an identifier or in the runs of a binary warns; a heuristic hit whose fingerprint
+the project keeps (`awb check ignore`, `awb check baseline`) is silent. A warning is a JSON line with "tier": "warn"
+(and "reason" for a short form); the exit is 0 when only warnings remain. `check_text`, `check_file` and `screen`
+give every hit as before: `awb xchg put`, the hooks and the doors block on each.
+
 Nothing here prints, logs or raises with a matched value, a register form or a code. The command line prints
 JSON lines with file, start, length and class only. It prints a path only when the path carries no
 registered form, else "file N" (N counts the arguments). It exits 2 when there is no register, unless
@@ -39,6 +46,7 @@ the message says which of them it was. A locked vault, a refused user and no dae
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -439,38 +447,92 @@ def _strip_html(text: str) -> str:
     return strip_html(text)
 
 
-def _flatten(ex, texts: list[str], raw: list[str]) -> bool:
-    """Append the detect text and the raw part text of an extraction and its children, parent first. True if
-    any was not read in full."""
+def _flatten(ex, texts: list[str], raw: list[str], binary: list[str] | None = None) -> bool:
+    """Append the detect text, the raw part text and the printable runs of binary parts (`scan_binary`, into
+    `binary`, else into `raw`) of an extraction and its children, parent first. True if any was not read in full."""
     body = ex.detect_text or ex.text or ""
     if body:
         texts.append(body)
     if getattr(ex, "scan_text", ""):
         raw.append(ex.scan_text)
+    if getattr(ex, "scan_binary", ""):
+        (raw if binary is None else binary).append(ex.scan_binary)
     opaque = ex.state != "ok" or bool(ex.meta.get("incomplete"))
     for child in ex.children or []:
-        opaque = _flatten(child, texts, raw) or opaque
+        opaque = _flatten(child, texts, raw, binary) or opaque
     return opaque
 
 
-def _check_extracted(path: Path, names) -> list[dict]:
+class FileView(NamedTuple):
+    """The hits of a file with the normalised texts their positions point into: `parts` are (offset, text, binary),
+    one for a text file, the detect text, the raw parts and the binary runs of an extracted one. Used for the
+    fingerprints and the short form rule of awb/checktier.py; never printed."""
+    hits: list[dict]
+    parts: tuple = ()
+
+    def _part(self, h: dict):
+        found = None
+        for offset, text, binary in self.parts:
+            if offset <= h["start"]:
+                found = (offset, text, binary)
+        return found
+
+    def value(self, h: dict) -> str | None:
+        """The text of hit `h`, None when its record has no length or it lies outside every part."""
+        part = self._part(h)
+        if part is None or h["length"] <= 0:
+            return None
+        offset, text, _ = part
+        start = h["start"] - offset
+        return text[start:start + h["length"]] if start + h["length"] <= len(text) else None
+
+    def weak(self, h: dict) -> bool:
+        """`h` is a weak name hit (checktier.weak_name): a short form glued into an identifier or in a binary run."""
+        from awb import checktier
+
+        part = self._part(h)
+        if h.get("cls") != "name" or part is None:
+            return False
+        offset, text, binary = part
+        return checktier.weak_name(text, h["start"] - offset, h["length"], binary)
+
+
+def _view_of(text: str) -> str:
+    """The normalised text a scan of `text` reads (its runs under a bidi override appended, as `_scan` does)."""
+    views = _bidi_views(text)
+    return normalize.normalize(text + "".join("\n\n" + v for v in views)).text
+
+
+def _extracted_view(path: Path, names) -> FileView:
     mod = _extract_module()
     if mod is None:
-        return [_opaque()]
+        return FileView([_opaque()])
     ex = mod.extract(path)
     texts: list[str] = []
     raw: list[str] = []
-    opaque = _flatten(ex, texts, raw)
+    binary: list[str] = []
+    opaque = _flatten(ex, texts, raw, binary)
     joined = "\n\n".join(texts)
     hits = names.scan(joined) if texts else []
-    if raw:
-        # raw parts are checked for registered forms only; positions continue after the detect text
-        offset = len(normalize.normalize(joined).text) + 2 if texts else 0
+    parts = [(0, _view_of(joined), False)] if texts else []
+    # raw parts and binary runs are checked for registered forms only; positions continue after the detect text
+    offset = len(normalize.normalize(joined).text) + 2 if texts else 0
+    for chunks, noise in ((raw, False), (binary, True)):
+        if not chunks:
+            continue
+        rawtext = "\n\n".join(chunks)
         hits.extend({"start": offset + s.start, "length": s.end - s.start, "cls": s.cls}
-                    for s in names.name_spans("\n\n".join(raw)))
+                    for s in names.name_spans(rawtext))
+        view = normalize.normalize(rawtext).text
+        parts.append((offset, view, noise))
+        offset += len(view) + 2
     if opaque or not texts:
         hits.insert(0, _opaque())
-    return hits
+    return FileView(hits, tuple(parts))
+
+
+def _check_extracted(path: Path, names) -> list[dict]:
+    return _extracted_view(path, names).hits
 
 
 def code_view(text: str, hits: list[dict]) -> list[dict]:
@@ -486,7 +548,8 @@ def code_view(text: str, hits: list[dict]) -> list[dict]:
             and (h.get("cls") != "bic" or patterns.code_bic_kept(n, h["start"]))]
 
 
-def _check_file(path: Path, matcher, code: bool = False) -> list[dict]:
+def _file_view(path: Path, matcher, code: bool = False) -> FileView:
+    """The hits of `_check_file` with the normalised text they point into."""
     names = _as_checker(matcher)
     path = Path(path)
     data = path.read_bytes()
@@ -498,8 +561,12 @@ def _check_file(path: Path, matcher, code: bool = False) -> list[dict]:
         if more:
             # encoded blocks past the limit were not decoded: a file not read in full is never called clean
             hits.append(_opaque())
-        return hits
-    return _check_extracted(path, names)
+        return FileView(hits, ((0, _view_of(text), False),))
+    return _extracted_view(path, names)
+
+
+def _check_file(path: Path, matcher, code: bool = False) -> list[dict]:
+    return _file_view(path, matcher, code).hits
 
 
 def _path_hits(path: Path, matcher) -> list[dict]:
@@ -549,14 +616,220 @@ def _record(path: Path, found: list[dict]) -> None:
     fplearn.record("check", text, hits, extra)
 
 
+def tiered(f: Path, view: FileView) -> list[tuple[dict, str, str | None]]:
+    """(hit, tier, reason) of every hit of the file `f` (awb/checktier.py): a hit of an ALWAYS class blocks, a weak
+    short form warns with its reason line, a heuristic class warns in an internal project file, is silent when its
+    fingerprint is in the project's ignore file and blocks everywhere else."""
+    from awb import checktier
+
+    where = checktier.project_of(f)
+    root, rel = where if where is not None else (None, None)
+    known = checktier.ignores(root) if root is not None else frozenset()
+    out = []
+    for h in view.hits:
+        weak = view.weak(h)
+        ignored = False
+        if known and checktier.heuristic(h["cls"]):
+            value = view.value(h)
+            ignored = value is not None and checktier.fingerprint(root.name, rel, h["cls"], value) in known
+        out.append((h, checktier.tier(h["cls"], rel, weak, ignored), checktier.SHORT_REASON if weak else None))
+    return out
+
+
+def _names_for(register_path: Path | None, no_register: bool):
+    """The name check of a command line run; prints why and returns None when there is no register."""
+    if no_register:
+        return LocalCheck(Matcher([]))
+    kind, _ = register_source(register_path)
+    if kind == MISSING:
+        print("awb check: no register found, names cannot be checked; give --register PATH or "
+              "--no-register for structured data only", file=sys.stderr)
+        return None
+    names = checker(register_path, rate_wait=RATE_WAIT)
+    if isinstance(names, RemoteCheck):
+        names.ping()
+    return names
+
+
+def _ignore_command(argv: list[str]) -> int:
+    """`awb check ignore FILE:POS --reason TEXT`, `awb check ignore --list [DIR]` and, for the owner on the vault
+    side, `awb check ignore --picture CUST FILEID N --reason TEXT --owner-word TEXT` (awb/checktier.py)."""
+    from awb import checktier, config
+    from awb.cli import SafeParser
+
+    ap = SafeParser(prog="awb check ignore", description="Silence one heuristic finding of a project by its "
+                                                         "fingerprint, with a reason. Never a value.")
+    ap.add_argument("target", nargs="?", default=None, metavar="FILE:POS",
+                    help="the file and the start awb check printed for the finding")
+    ap.add_argument("--reason", default=None, help="why the finding is no finding")
+    ap.add_argument("--list", action="store_true", help="the fingerprints of the project: class, date and reason")
+    ap.add_argument("--picture", nargs=3, default=None, metavar=("CUST", "FILEID", "N"),
+                    help="the owner accepts one held picture by its hash (awb images release)")
+    ap.add_argument("--owner-word", default=None, metavar="TEXT",
+                    help="the owner's word: needed for a picture, whose hits are registered forms")
+    ap.add_argument("--register", type=Path, default=None, help=argparse.SUPPRESS)
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 2
+    try:
+        if args.picture is not None:
+            from awb import images
+
+            cust, file_id, n = args.picture
+            if not n.isdigit() or args.reason is None:
+                print("awb check ignore: give --picture CUST FILEID N with a picture number and --reason TEXT",
+                      file=sys.stderr)
+                return 2
+            try:
+                print(images.accept(config.paths(), cust, file_id, int(n), args.reason, args.owner_word))
+            except images.ImageError as err:
+                print("awb check ignore: %s" % err, file=sys.stderr)
+                return 1
+            return 0
+        if args.list:
+            where = checktier.project_of(Path(args.target or ".").resolve() / "x")
+            if where is None:
+                print("awb check ignore: run it in a project folder", file=sys.stderr)
+                return 2
+            rows = checktier.read_rows(where[0] / checktier.IGNORE_FILE)
+            for r in rows:
+                print("%s  %s  %s" % (r["date"], r["cls"], r["reason"]))
+            print("awb check ignore: %d fingerprint(s) in %s" % (len(rows), checktier.IGNORE_FILE))
+            return 0
+        if not args.target or args.reason is None:
+            print("awb check ignore: give FILE:POS and --reason TEXT, or --list", file=sys.stderr)
+            return 2
+        reason = checktier.clean_reason(args.reason)
+        name, _, pos = args.target.rpartition(":")
+        if not name or not pos.isdigit():
+            print("awb check ignore: give the finding as FILE:POS, the start awb check printed", file=sys.stderr)
+            return 2
+        f = Path(name)
+        where = checktier.project_of(f)
+        if where is None or not f.is_file():
+            print("awb check ignore: the file is no readable file of a project folder", file=sys.stderr)
+            return 2
+        register_path = args.register if args.register is not None else config.paths().register
+        names = _names_for(register_path, False)
+        if names is None:
+            return 2
+        if screen(reason, names, allow=("ip", "url")).found:
+            print("awb check ignore: the reason carries a name or data; write it in codes", file=sys.stderr)
+            return 1
+        view = _file_view(f, names, code=True)
+        hits = [h for h in view.hits if h["start"] == int(pos) and h["length"] > 0]
+        if not hits:
+            print("awb check ignore: no finding starts at %s in that file" % pos, file=sys.stderr)
+            return 1
+        refused = sorted({h["cls"] for h in hits if not checktier.heuristic(h["cls"])})
+        if refused:
+            print("awb check ignore: refused, the class %s is not ignorable (register, blocklist and secret classes "
+                  "always block)" % ", ".join(refused), file=sys.stderr)
+            return 1
+        root, rel = where
+        rows = [(checktier.fingerprint(root.name, rel, h["cls"], view.value(h) or ""), h["cls"], checktier.today(),
+                 reason) for h in hits if view.value(h) is not None]
+        added = checktier.append_rows(root / checktier.IGNORE_FILE, rows)
+        print("awb check ignore: %d fingerprint(s) added (%s), %s" % (
+            added, ", ".join(sorted({r[1] for r in rows})), "the finding is silent now" if added else "it was there"))
+        return 0
+    except checktier.TierError as err:
+        print("awb check ignore: %s" % err, file=sys.stderr)
+        return 1
+    except register.RegisterError as err:
+        print("awb check ignore: %s" % err, file=sys.stderr)
+        return 2
+    except OSError as err:
+        print("awb check ignore: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        return 2
+
+
+BASELINE_SKIP = frozenset((".git", ".awb", ".venv", "venv", "__pycache__", "node_modules", ".terraform", ".claude"))
+
+
+def project_files(root: Path) -> list[Path]:
+    """Every regular file of a project, version control, tool folders and links left out."""
+    out: list[Path] = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in BASELINE_SKIP and not os.path.islink(os.path.join(folder, d)))
+        out.extend(Path(folder) / n for n in sorted(files) if not os.path.islink(os.path.join(folder, n)))
+    return out
+
+
+def _baseline_command(argv: list[str]) -> int:
+    """`awb check baseline [DIR]`: the heuristic findings of the project now, once, as fingerprints with the reason
+    checktier.BASELINE_REASON. A second run adds nothing."""
+    from awb import checktier, config
+    from awb.cli import SafeParser
+
+    ap = SafeParser(prog="awb check baseline", description="Record the heuristic findings of a project once as "
+                                                           "fingerprints. Never a value.")
+    ap.add_argument("folder", nargs="?", default=".", metavar="DIR", help="the project folder (default: here)")
+    ap.add_argument("--register", type=Path, default=None, help=argparse.SUPPRESS)
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 2
+    where = checktier.project_of(Path(args.folder).resolve() / "x")
+    if where is None:
+        print("awb check baseline: run it in a project folder", file=sys.stderr)
+        return 2
+    root = where[0]
+    path = root / checktier.IGNORE_FILE
+    try:
+        if any(r["reason"] == checktier.BASELINE_REASON for r in checktier.read_rows(path)):
+            print("awb check baseline: the baseline of %s is recorded already" % root.name)
+            return 0
+        names = _names_for(args.register if args.register is not None else config.paths().register, False)
+        if names is None:
+            return 2
+        rows, unread = [], 0
+        for f in project_files(root):
+            try:
+                view = _file_view(f, names, code=True)
+            except OSError:
+                unread += 1
+                continue
+            rel = f.relative_to(root).as_posix()
+            for h in view.hits:
+                value = view.value(h)
+                if checktier.heuristic(h["cls"]) and value is not None:
+                    rows.append((checktier.fingerprint(root.name, rel, h["cls"], value), h["cls"], checktier.today(),
+                                 checktier.BASELINE_REASON))
+        added = checktier.append_rows(path, rows)
+        if not added:
+            # the mark that the baseline ran, so that it runs once: no fingerprint matches it
+            checktier.append_rows(path, [(checktier.BASELINE_MARK, "baseline", checktier.today(),
+                                          checktier.BASELINE_REASON)])
+        print("awb check baseline: %d heuristic finding(s) of %s recorded as fingerprints (%s)%s"
+              % (added, root.name, ", ".join("%s %d" % kv for kv in sorted(Counter(r[1] for r in rows).items()))
+                 or "none", ", %d file(s) not readable" % unread if unread else ""))
+        return 0
+    except checktier.TierError as err:
+        print("awb check baseline: %s" % err, file=sys.stderr)
+        return 1
+    except register.RegisterError as err:
+        print("awb check baseline: %s" % err, file=sys.stderr)
+        return 2
+    except OSError as err:
+        print("awb check baseline: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
-    """`awb check [--register PATH] [--no-register] FILE...`. Exit 0 clean, 1 on any hit, 2 on an error. `awb check
-    learn` and `awb check allow WORD|--list` are the learning of awb/fplearn.py."""
+    """`awb check [--register PATH] [--no-register] FILE...`. Exit 0 when nothing blocks (warnings may be printed),
+    1 when a finding blocks, 2 on an error. `awb check learn` and `awb check allow WORD|--list` are the learning of
+    awb/fplearn.py; `awb check ignore` and `awb check baseline` the fingerprints of awb/checktier.py."""
     from awb.cli import SafeParser
 
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in ("learn", "allow"):
         return _learning_command(list(argv))
+    if argv and argv[0] == "ignore":
+        return _ignore_command(list(argv[1:]))
+    if argv and argv[0] == "baseline":
+        return _baseline_command(list(argv[1:]))
 
     ap = SafeParser(
         prog="awb check",
@@ -577,33 +850,38 @@ def main(argv: list[str] | None = None) -> int:
 
         register_path = config.paths().register
     try:
-        if args.no_register:
-            names = LocalCheck(Matcher([]))
-        else:
-            kind, _ = register_source(register_path)
-            if kind == MISSING:
-                print("awb check: no register found, names cannot be checked; give --register PATH or "
-                      "--no-register for structured data only", file=sys.stderr)
-                return 2
-            names = checker(register_path, rate_wait=RATE_WAIT)
-            if isinstance(names, RemoteCheck):
-                names.ping()
+        names = _names_for(register_path, args.no_register)
+        if names is None:
+            return 2
         # nothing is printed before every file is checked: an unavailable check prints no hit list at all
         out: list[str] = []
         err_lines: list[str] = []
-        hits = 0
+        hits = warned = 0
         for i, f in enumerate(args.files, start=1):
             shown = printable_path(f, i, names)
             if not f.is_file():
                 err_lines.append("awb check: %s is not a readable file" % shown)
                 continue
             try:
-                found = _path_hits(f, names) + _check_file(f, names, code=True)
+                view = _file_view(f, names, code=True)
+                view = view._replace(hits=_path_hits(f, names) + view.hits)
             except OSError as err:
                 err_lines.append("awb check: %s cannot be read (%s)" % (shown, type(err).__name__))
                 continue
-            out.extend(json.dumps({"file": shown, "start": h["start"], "length": h["length"], "cls": h["cls"]})
-                       for h in found)
+            found = []
+            for h, tier, reason in tiered(f, view):
+                record = {"file": shown, "start": h["start"], "length": h["length"], "cls": h["cls"]}
+                if tier == "silent":
+                    continue
+                if tier == "warn":
+                    # a warning: file, position and class (and the reason line of a short form), never the value
+                    record["tier"] = "warn"
+                    if reason:
+                        record["reason"] = reason
+                    warned += 1
+                else:
+                    found.append(h)
+                out.append(json.dumps(record))
             hits += len(found)
             if found and not args.no_register:
                 _record(f, found)
@@ -614,6 +892,9 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     for line in err_lines:
         print(line, file=sys.stderr)
+    if warned:
+        print("awb check: %d warning(s) of a heuristic class or a short form, nothing blocks for them; a false one: "
+              "awb check ignore FILE:POS --reason TEXT" % warned, file=sys.stderr)
     if err_lines:
         return 2
     return 1 if hits else 0

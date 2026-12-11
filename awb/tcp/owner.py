@@ -544,7 +544,18 @@ def collect(p: config.Paths | None = None) -> dict:
             "import_failed": import_failed(p), "import_held": import_held(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
             "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels(),
-            "demand": demand(p), "questions": questions(p)}
+            "demand": demand(p), "questions": questions(p), "check_ignores": check_ignores(p)}
+
+
+def check_ignores(p: config.Paths) -> list[dict]:
+    """{project, count} of check fingerprints per live project that has any (awb check ignore, B-122); never a reason
+    or a value."""
+    from awb import checktier
+
+    try:
+        return [{"project": k, "count": v} for k, v in sorted(checktier.project_counts(p).items())][:1000]
+    except Exception:
+        return []
 
 
 def channels() -> dict:
@@ -822,9 +833,11 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if word in ("sent", "empty") else 1
             view = "all" if a.all is not None else "dev" if a.dev else "decisions"
             items, parked = ownerwait.collect(view=view, code=a.all or None, record=True)
-            from awb import buildbudget
+            from awb import buildbudget, checktier
 
-            print("\n".join(events.status_lines(events.folder()) + [buildbudget.host_line(), ""]
+            ignores = checktier.status_line(config.paths())
+            print("\n".join(events.status_lines(events.folder()) + [buildbudget.host_line()]
+                            + ([ignores] if ignores else []) + [""]
                             + ownerwait.render(items, parked, ownerwait.notes_for(view))))
             return 0
         global REUSE

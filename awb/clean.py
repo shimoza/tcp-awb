@@ -398,7 +398,8 @@ def run(files: list[Path], project: str, kind: str, out: Path | None = None, *, 
                 pieces.append(pex.text)
             pieces.append(intake._meta_text(pex.meta))
             engine.detect("%s detect" % part_id, "\n".join(t for t in pieces if t))
-            engine.detect("%s raw parts" % part_id, getattr(pex, "scan_text", "") or "", names_only=True)
+            raw_parts = (getattr(pex, "scan_text", ""), getattr(pex, "scan_binary", ""))
+            engine.detect("%s raw parts" % part_id, "\n".join(t for t in raw_parts if t), names_only=True)
             for key, label in REMOVED_META:
                 value = pex.meta.get(key)
                 if isinstance(value, int) and not isinstance(value, bool) and value:

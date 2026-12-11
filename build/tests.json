@@ -42034,8 +42034,120 @@
    "name": "lab terraform net types: every reason of a refused folder is printed whole one per line",
    "run": ".venv/bin/pytest tests/test_lab_tf_net_types_1210.py::test_net_every_reason_of_a_refused_folder_is_printed_whole_one_per_line",
    "status": "passing"
+  },
+  {
+   "id": "B-122-a-registered-name-blocks-in-notes-and-in-deliverables",
+   "phase": "B-122",
+   "name": "check tiers: a registered name blocks in notes and in deliverables",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_registered_name_blocks_in_notes_and_in_deliverables",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-a-secret-blocks-in-notes-and-in-deliverables",
+   "phase": "B-122",
+   "name": "check tiers: a secret blocks in notes and in deliverables",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_secret_blocks_in_notes_and_in_deliverables",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-a-url-shaped-file-name-warns-in-notes-and-blocks-in-delivera",
+   "phase": "B-122",
+   "name": "check tiers: a url shaped file name warns in notes and blocks in deliverables",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_url_shaped_file_name_warns_in_notes_and_blocks_in_deliverables",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-a-fingerprint-silences-only-its-own-value",
+   "phase": "B-122",
+   "name": "check tiers: a fingerprint silences only its own value",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_fingerprint_silences_only_its_own_value",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-ignore-is-refused-for-the-register-class",
+   "phase": "B-122",
+   "name": "check tiers: ignore is refused for the register class",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_ignore_is_refused_for_the_register_class",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-a-short-form-glued-into-an-identifier-warns-and-in-prose-blo",
+   "phase": "B-122",
+   "name": "check tiers: a short form glued into an identifier warns and in prose blocks",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_short_form_glued_into_an_identifier_warns_and_in_prose_blocks",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-the-baseline-records-the-heuristic-findings-once",
+   "phase": "B-122",
+   "name": "check tiers: the baseline records the heuristic findings once",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_the_baseline_records_the_heuristic_findings_once",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-the-gate-of-a-project-warns-for-a-heuristic-class-in-an-inte",
+   "phase": "B-122",
+   "name": "check tiers: the gate of a project warns for a heuristic class in an internal file",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_the_gate_of_a_project_warns_for_a_heuristic_class_in_an_internal_file",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-the-owner-status-counts-the-ignores-per-project",
+   "phase": "B-122",
+   "name": "check tiers: the owner status counts the ignores per project",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_the_owner_status_counts_the_ignores_per_project",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-the-pixels-of-a-picture-in-an-office-file-are-no-text",
+   "phase": "B-122",
+   "name": "check tiers: the pixels of a picture in an office file are no text",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_the_pixels_of_a_picture_in_an_office_file_are_no_text",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-carried-strings-read-the-metadata-of-a-gif-and-the-runs-of-a",
+   "phase": "B-122",
+   "name": "check tiers: carried strings read the metadata of a gif and the runs of an unknown binary",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_carried_strings_read_the_metadata_of_a_gif_and_the_runs_of_an_unknown_binary",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-a-pdf-reads-no-strings-from-an-image-stream",
+   "phase": "B-122",
+   "name": "check tiers: a pdf reads no strings from an image stream",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_pdf_reads_no_strings_from_an_image_stream",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-a-refusal-of-a-picture-names-the-class-and-the-place-without",
+   "phase": "B-122",
+   "name": "check tiers: a refusal of a picture names the class and the place without the value",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_refusal_of_a_picture_names_the_class_and_the_place_without_the_value",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-a-short-form-in-the-runs-of-an-unknown-binary-warns-and-a-lo",
+   "phase": "B-122",
+   "name": "check tiers: a short form in the runs of an unknown binary warns and a long one holds",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_a_short_form_in_the_runs_of_an_unknown_binary_warns_and_a_long_one_holds",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-the-owner-accepts-a-held-picture-by-its-hash-with-his-word",
+   "phase": "B-122",
+   "name": "check tiers: the owner accepts a held picture by its hash with his word",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_the_owner_accepts_a_held_picture_by_its_hash_with_his_word",
+   "status": "passing"
+  },
+  {
+   "id": "B-122-the-trusted-wipe-keeps-a-name-shaped-value-and-counts-it",
+   "phase": "B-122",
+   "name": "check tiers: the trusted wipe keeps a name shaped value and counts it",
+   "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_the_trusted_wipe_keeps_a_name_shaped_value_and_counts_it",
+   "status": "passing"
   }
  ],
- "total_tests": 6005,
+ "total_tests": 6021,
  "checked": "2026-11-22"
 }

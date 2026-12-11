@@ -676,6 +676,9 @@ function loadState(){
     /* the learning loop of the wipe (awb wipe-learn): learned, waiting for review, refused */
     var wl=s.wipe_learn||{};
     tile(box,"Wipe learning",(wl.learned||0)+" learned, "+(wl.waiting||0)+" waiting, "+(wl.refused||0)+" refused",wl.waiting?"warn":wl.learned?"ok":"muted");
+    /* awb/checktier.py: heuristic findings a project silenced by fingerprint (awb check ignore, the baseline) */
+    var ci=s.check_ignores||[];
+    tile(box,"Check ignores",ci.length?ci.map(function(r){return r.project+" "+r.count;}).join(", "):"none","muted");
     /* awb/importfail.py: files whose import failed, no copy; originals in the vault, one redo command per import */
     var bad=s.import_failed||[],redo={},redos=[];
     bad.forEach(function(r){var k=r.project+" --redo "+r.stamp;if(!redo[k]){redo[k]=[];redos.push(k);}redo[k].push(r.file);});

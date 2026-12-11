@@ -1023,7 +1023,7 @@ DELEGATED = {
     "version": ("version", "the live release from the deploy journal: live [COMMIT], with COMMIT whether that commit is live"),
     "open": ("opensweep", "owner decisions in this project: sweep, close with defaults"),
     "exit": ("exitpack", "local recovery packs of client memory, transcripts and excluded files (owner side)"),
-    "check": ("check", "check files for names and structured data"),
+    "check": ("check", "check files for names and structured data: what blocks, what warns, ignore, baseline"),
     "gate": ("gate", "the commit gate"),
     "vault": ("vault", "the vault: serve, unlock, lock, status, encrypt"),
     "kb": ("kb", "the knowledge base: add, amend, merge, how, bench, bench run|compare, recheck, renew, retire, find, show, scope, "

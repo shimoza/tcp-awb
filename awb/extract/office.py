@@ -1926,7 +1926,8 @@ def _blob_text(encoded: str) -> str:
     import base64
     import binascii
 
-    from awb.extract.text import binary_strings, bytes_to_text
+    from awb.extract.media import carried_strings
+    from awb.extract.text import bytes_to_text
 
     try:
         raw = base64.b64decode("".join(encoded.split()), validate=True)
@@ -1936,7 +1937,7 @@ def _blob_text(encoded: str) -> str:
         return ""
     text = bytes_to_text(raw)
     if text is None:
-        text = "\n".join(binary_strings(raw))
+        text = "\n".join(carried_strings(raw)[0])     # a picture by its metadata blocks only (B-122)
     return text.strip()
 
 
@@ -2072,10 +2073,20 @@ def _alt_chunks(parts: _Parts, ex: Extraction, depth: int) -> set[str]:
 
 def _raw_parts(zf: zipfile.ZipFile, ex: Extraction, depth: int, skip: set[str]) -> tuple[list[str], set[str]]:
     """The second pass over every part not in `skip`. Returns the text for `scan_text` and the embedded
-    packages that were read as children."""
-    from awb.extract.text import binary_strings, decode_bytes, strip_html
+    packages that were read as children. A picture gives what it carries as text (awb/extract/media.py: the
+    metadata blocks of a PNG, JPEG or GIF, never its pixels); the printable runs of a picture of another format go to
+    `ex.scan_binary` (B-122). Another binary part (an embedded object) gives its printable runs to `scan_text` as
+    before: it carries the text of another document."""
+    from awb.extract.media import carried_strings
+    from awb.extract.text import decode_bytes, strip_html
 
     scan: list[str] = []
+    binary: list[str] = []
+
+    def carried(data: bytes, picture: bool) -> None:
+        strings, noise = carried_strings(data)
+        (binary if noise and picture else scan).extend(strings)
+
     as_child: set[str] = set()
     total = 0
     tmp: Path | None = None
@@ -2110,7 +2121,7 @@ def _raw_parts(zf: zipfile.ZipFile, ex: Extraction, depth: int, skip: set[str]) 
                     ex.meta[INCOMPLETE] = True
                 data = data[:read_limit]
             if image:
-                scan.extend(binary_strings(data))
+                carried(data, True)
                 continue
             if data.startswith(_PACKAGE_MAGIC):
                 if depth >= MAX_ARCHIVE_DEPTH:
@@ -2137,10 +2148,12 @@ def _raw_parts(zf: zipfile.ZipFile, ex: Extraction, depth: int, skip: set[str]) 
             if text and printable >= 0.95 * min(len(text), 4096):
                 scan.append(strip_html(text) if "<html" in text[:4096].lower() else text)
             else:
-                scan.extend(binary_strings(data))
+                carried(data, False)
     finally:
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
+    if binary:
+        ex.scan_binary = "\n".join(binary)
     return scan, as_child
 
 

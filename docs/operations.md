@@ -96,6 +96,11 @@ waits up to 60 minutes for the task instead. The build runner restarts through `
 live. An idle runner exits by itself once the live release is newer than its own. `awb deploy status` names the
 runner's release and fails when an idle runner still runs an older one; `seal/verify.sh` checks the same.
 
+Deploy note of B-122 (check tiers, 2026-12-11): after the deploy run `awb check baseline` once in the folder of every
+live project (`awb projects` lists them), as the work user, so the heuristic findings they hold now become
+fingerprints with the reason `baseline 2026-12-10` instead of warnings and blocks. A second run in the same project
+adds nothing; `awb owner status` shows the count per project in its `check ignores:` line.
+
 ## Alert channels
 
 A quiet week can mean nothing happened or that the alerts died. `awb watch channels` (and the tile Alert channels of

@@ -30,8 +30,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from awb import codes, config, safefile
+from awb import checktier, codes, config, safefile
 from awb import pathcheck
+from awb.extract import media
 
 QUARANTINE = "quarantine"
 MANIFEST = "manifest.json"
@@ -269,68 +270,66 @@ def scrubbed(ext: str, data: bytes) -> bytes:
     return data
 
 
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-PNG_PIXEL_CHUNKS = {b"IDAT", b"IEND", b"PLTE", b"tRNS"}
+PNG_SIGNATURE = media.PNG_SIGNATURE
+PNG_PIXEL_CHUNKS = media.PNG_PIXEL_CHUNKS
 
 
 def metadata_bytes(ext: str, data: bytes) -> bytes | None:
-    """The bytes of a picture's metadata blocks: every PNG chunk but the pixel ones (tEXt, zTXt, iTXt, eXIf and any
-    unknown chunk, zTXt and iTXt inflated), every JPEG segment but the scan data (APPn, COM). None when the file is
-    neither or cannot be walked: then the caller reads the whole file."""
-    import zlib
-    low = ext.lower()
-    if low == "png" and data.startswith(PNG_SIGNATURE):
-        out, pos = [], len(PNG_SIGNATURE)
-        while pos + 8 <= len(data):
-            size = int.from_bytes(data[pos:pos + 4], "big")
-            kind = data[pos + 4:pos + 8]
-            body = data[pos + 8:pos + 8 + size]
-            if len(body) < size:
-                return None
-            if kind not in PNG_PIXEL_CHUNKS and kind != b"IHDR":
-                out.append(body)
-                if kind in (b"zTXt", b"iTXt"):
-                    try:
-                        start = body.index(b"\0") + (2 if kind == b"zTXt" else 3)
-                        if kind == b"iTXt":
-                            start = body.index(b"\0", body.index(b"\0", start) + 1) + 1
-                        out.append(zlib.decompress(body[start:]))
-                    except (ValueError, zlib.error):
-                        pass
-            if kind == b"IEND":
-                return b"\n".join(out)
-            pos += 12 + size
-        return None
-    if low in ("jpg", "jpeg") and data.startswith(b"\xff\xd8"):
-        out, pos = [], 2
-        while pos + 4 <= len(data) and data[pos] == 0xFF:
-            marker = data[pos + 1]
-            if marker == 0xDA:          # start of scan: pixels follow
-                return b"\n".join(out)
-            size = int.from_bytes(data[pos + 2:pos + 4], "big")
-            if 0xE0 <= marker <= 0xEF or marker == 0xFE:
-                out.append(data[pos + 4:pos + 2 + size])
-            pos += 2 + size
-        return None
-    return None
+    """The bytes of a picture's metadata blocks (awb/extract/media.py `metadata_parts`): every PNG chunk but the
+    pixel ones (zTXt and iTXt inflated), every JPEG segment before the scan data (APPn, COM), the comment and
+    application extensions of a GIF. None when the file is none of them or cannot be walked: then the caller reads
+    the whole file."""
+    parts = media.metadata_parts(data, ext)
+    return None if parts is None else b"\n".join(body for _, body in parts)
 
 
-def names_in(p: config.Paths, ext: str, data: bytes) -> int:
-    """Registered names in what a picture carries besides its pixels: its text nodes (svg) or the printable
-    strings of its bytes (metadata a viewer shows in a panel). Through the name check, positions only."""
-    from awb import check
+def name_findings(p: config.Paths, ext: str, data: bytes) -> list[dict]:
+    """The registered names in what a picture carries besides its pixels, as {cls, place, weak}: its text nodes
+    (svg, place "line N"), its metadata blocks (PNG, JPEG, GIF, place "tEXt chunk 2", "APP1 segment 1") or, for any
+    other format, the printable runs of its bytes (place "binary run N"). Never the value. `weak` marks a hit of a
+    short registered form (checktier.SHORT_FORM characters or fewer) inside an identifier or in the runs of a
+    binary with no known text structure: a warning, never a block (B-122, the owner's word of 2026-12-11)."""
+    from awb import check, normalize
     from awb.extract.text import binary_strings
 
     if ext == "svg":
-        text = data.decode("utf-8", errors="replace")
+        pieces = [("line", data.decode("utf-8", errors="replace"), False)]
     else:
-        meta = metadata_bytes(ext, data)
-        # PNG and JPEG: the metadata blocks only; the printable runs of compressed pixels gave chance hits of a short
-        # registered form (2026-12-11, three plain diagrams of tcp-bqxi held even after a re-save without metadata)
-        text = "\n".join(binary_strings(meta if meta is not None else data))
-    if not text.strip():
-        return 0
-    return sum(1 for h in check.check_text(text, p.register) if h.get("cls") == "name")
+        parts = media.metadata_parts(data, ext)
+        # PNG, JPEG and GIF: the metadata blocks only; the printable runs of compressed pixels gave chance hits of a
+        # short registered form (2026-12-11, three plain diagrams of tcp-bqxi held even after a re-save without
+        # metadata)
+        if parts is not None:
+            pieces = [(place, "\n".join(binary_strings(body)), False) for place, body in parts]
+        else:
+            pieces = [("binary run %d" % n, s, True) for n, s in enumerate(binary_strings(data), start=1)]
+    pieces = [x for x in pieces if x[1].strip()]
+    if not pieces:
+        return []
+    names = check.checker(p.register)
+    out: list[dict] = []
+    for place, text, binary in pieces:
+        hits = [h for h in names.scan(text) if h.get("cls") == "name"]
+        if not hits:
+            continue
+        view = normalize.normalize(text).text
+        for h in hits:
+            at = place if place != "line" else "line %d" % (view.count("\n", 0, h["start"]) + 1)
+            out.append({"cls": "name", "place": at, "weak": checktier.weak_name(view, h["start"], h["length"], binary)})
+    return out
+
+
+def names_in(p: config.Paths, ext: str, data: bytes) -> int:
+    """How many registered names a picture carries besides its pixels (`name_findings`), the weak ones included."""
+    return len(name_findings(p, ext, data))
+
+
+def refusal(n: int, found: list[dict]) -> str:
+    """Why picture `n` is held: the class, the picture and the places of its blocking hits, never the value."""
+    places = sorted({f["place"] for f in found}, key=lambda s: (len(s), s))
+    return ("picture %d carries a registered name (class name) in %s and is not released; look at it on the vault "
+            "side, or accept it by its hash: awb check ignore --picture CUST FILEID %d --reason TEXT --owner-word TEXT"
+            % (n, ", ".join(places), n))
 
 
 def _data_of(p: config.Paths, path: Path, sealed: bool) -> bytes:
@@ -424,11 +423,63 @@ def _land_in_project(folder_: Path, file_id: str, ready: list[tuple[int, str, by
             os.close(fd)
 
 
+WARNINGS: list[str] = []
+"""The warnings of the last `release`: a weak hit (awb/checktier.py `weak_name`) holds no picture; main prints them."""
+
+
+def ignore_path(p: config.Paths, customer: str) -> Path:
+    """The accepted pictures of a customer (awb check ignore --picture), beside its held files on the vault side."""
+    return folder(p, customer) / checktier.PICTURE_IGNORES
+
+
+def accepted(p: config.Paths, customer: str, file_id: str, n: int, sha256: str) -> bool:
+    """True when the owner accepted picture `n` of `file_id` by its hash with his word."""
+    fp = checktier.picture_fingerprint(customer, file_id, n, sha256)
+    try:
+        rows = checktier.read_rows(ignore_path(p, customer))
+    except checktier.TierError:
+        return False
+    return any(r["sha"] == fp and r["cls"] == checktier.PICTURE and r["word"] for r in rows)
+
+
+def accept(p: config.Paths, customer: str, file_id: str, n: int, reason: str, word: str | None) -> str:
+    """`awb check ignore --picture CUST FILEID N --reason TEXT --owner-word TEXT`: accept one held picture by its
+    hash. Its hits are registered forms, so the owner's word is needed; a picture with weak hits alone is released as
+    it is. Returns the line to print; ImageError or checktier.TierError when it is refused."""
+    from awb import ownerword
+
+    if config.is_work_user():
+        raise ImageError("the pictures are held on the vault side, the owner accepts them")
+    reason = checktier.clean_reason(reason)
+    where = folder(p, customer, file_id)
+    rows = {int(i["n"]): i for i in load_manifest(where)["images"]}
+    if n not in rows:
+        raise ImageError("%d is no held picture of that file" % n)
+    row = rows[n]
+    src = where / ("img-%03d.%s" % (n, row["ext"]) + (".gpg" if row.get("sealed") else ""))
+    data = _data_of(p, src, bool(row.get("sealed")))
+    if hashlib.sha256(data).hexdigest() != row["sha256"]:
+        raise ImageError("picture %d does not match its hash in the manifest" % n)
+    if not any(not f["weak"] for f in name_findings(p, row["ext"], scrubbed(row["ext"], data))):
+        return "picture %d holds no registered name that blocks: awb images release releases it as it is" % n
+    if not word:
+        raise ImageError("picture %d carries a registered name: the class name is not ignorable without "
+                         "--owner-word" % n)
+    try:
+        stamp = ownerword.stamp(word)
+    except ownerword.WordError as err:
+        raise ImageError(str(err)) from None
+    fp = checktier.picture_fingerprint(customer, file_id, n, row["sha256"])
+    checktier.append_rows(ignore_path(p, customer), [(fp, checktier.PICTURE, checktier.today(), reason)], word=stamp)
+    return "picture %d of %s accepted by its hash with the owner's word: awb images release releases it" % (n, file_id)
+
+
 def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | None = None, *,
             today: str | None = None, project: str | None = None) -> list[Path]:
     """Copy the chosen pictures (all held ones when `numbers` is None) into input/<file id>-img/ of the project of the
     customer (its outbox when it has no project) and mark them released. A number that was not held is an error and
     nothing is copied."""
+    WARNINGS.clear()
     where = folder(p, customer, file_id)
     m = load_manifest(where)
     rows = {int(i["n"]): i for i in m["images"]}
@@ -447,9 +498,12 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
         if hashlib.sha256(data).hexdigest() != row["sha256"]:
             raise ImageError("picture %d does not match its hash in the manifest" % n)
         data = scrubbed(row["ext"], data)
-        if names_in(p, row["ext"], data):
-            raise ImageError("picture %d carries a registered name in its metadata or text and is not released; "
-                             "look at it on the vault side" % n)
+        found = name_findings(p, row["ext"], data)
+        held_by = [f for f in found if not f["weak"]]
+        if held_by and not accepted(p, customer, file_id, n, row["sha256"]):
+            raise ImageError(refusal(n, held_by))
+        WARNINGS.extend("picture %d: %s in %s (%s), a warning" % (n, f["cls"], f["place"], checktier.SHORT_REASON)
+                        for f in found if f["weak"])
         ready.append((n, name, data))
     target = project_folder(p, customer, project)
     if target is not None:
@@ -508,6 +562,8 @@ def main(argv: list[str] | None = None) -> int:
 
             ownerrun.note(out[0].parents[2].name if out and out[0].parent.name == "%s-img" % args.file else None,
                           released=len(out))
+            for line in WARNINGS:
+                print("awb images: %s" % line, file=sys.stderr)
             print("awb images: %d picture(s) of %s released to %s" % (len(out), args.file, where))
             return 0
         rows = held(p, args.customer)
@@ -516,7 +572,7 @@ def main(argv: list[str] | None = None) -> int:
                   % (r["customer"], r["file"], r["kind"], r["held"], r["released"], r["left_out"], r["path"]))
         print("awb images: %d file(s) with pictures" % len(rows))
         return 0
-    except ImageError as err:
+    except (ImageError, checktier.TierError) as err:
         print("awb images: %s" % err, file=sys.stderr)
         return 1
     except OSError as err:

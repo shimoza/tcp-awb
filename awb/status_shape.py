@@ -108,12 +108,12 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed", "import_held",
-                   "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions")
+                   "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions", "check_ignores")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
                 "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels", "demand",
-                "questions")
+                "questions", "check_ignores")
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
 FACTS_OPTIONAL = {"no_source"}
@@ -418,6 +418,17 @@ LAB_RUN_KEYS = {"project", "id", "tenant", "started", "last_call", "calls", "liv
 """The optional fields of awb/tcp/ownerextra.py; an older status file has none and stays valid."""
 
 
+def check_ignores_ok(view) -> bool:
+    """The optional status field `check_ignores` (awb/checktier.py): {project, count} per live project with check
+    fingerprints, at most 1000."""
+    from awb import codes
+
+    return isinstance(view, list) and len(view) <= 1000 and all(
+        isinstance(r, dict) and set(r) == {"project", "count"} and isinstance(r["project"], str)
+        and codes.is_project_code(r["project"]) and type(r["count"]) is int and 0 <= r["count"] <= 10 ** 6
+        for r in view)
+
+
 def validate_extras(status: dict) -> None:
     def bad(field):
         raise StatusError("the status field %s has an unexpected shape" % field)
@@ -513,6 +524,8 @@ def validate_extras(status: dict) -> None:
         bad("demand")
     if "questions" in status and not questions_ok(status["questions"]):
         bad("questions")
+    if "check_ignores" in status and not check_ignores_ok(status["check_ignores"]):
+        bad("check_ignores")
     if "channels" in status:
         from awb import channels
 

@@ -4545,6 +4545,9 @@ paths:
                           key: rds
                           gaps: 2
                           misses: 2
+                    check_ignores:
+                      - project: tcp-q7m4
+                        count: 3
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -10140,6 +10143,21 @@ components:
           "$ref": "#/components/schemas/OwnerDemand"
         questions:
           "$ref": "#/components/schemas/OwnerQuestions"
+        check_ignores:
+          type: array
+          description: "The live projects with check fingerprints (B-122), by code, at most 1000; never a reason or a value. Empty for a status file without them."
+          items:
+            type: object
+            properties:
+              project:
+                type: string
+                description: The project code.
+              count:
+                type: integer
+                description: "The fingerprints in .awb/check-ignore.tsv of the project (awb check ignore and the baseline): heuristic findings that are silent there."
+            required:
+              - project
+              - count
       required:
         - vault
         - keys

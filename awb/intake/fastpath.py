@@ -11,6 +11,8 @@ wiped from every member, text and code alike:
 - mail addresses and phone numbers (`patterns.find_kinds`), as their tokens;
 - secrets as in wipe mode (cleanlogs.wipe_secrets first, the lines the gate still finds a secret in after the rest);
   a reference (${VAR}, $(cmd), {{ .Values.x }}, lookup(...), var.x, an IAM action name, a key name alone) is none;
+  a value under a key word with the shape of a name (kms_master_key_name) is the heuristic tier of B-122: it stays,
+  is counted as `secret-shape` and the copy gets a note, never a silent [secret];
 - the persons the rules of COMMENT_PERSON_RULES find in the comment text of a code member, never in its code (dev
   ask 2026-12-10-tcp-bqxi-26): one cheap step, as comments are small;
 - home paths and the blocklist lines that are patterns (gate.wipe_gate_classes).
@@ -84,7 +86,9 @@ def _prepare(batch: list[tuple[str, str]]) -> list[tuple[str, dict, list[tuple[i
     out = []
     for source, profile in batch:
         wiped: Counter = Counter()
-        text = cleanlogs.wipe_secrets(source, wiped, intake.code_secret_guard(profile) if profile else None)
+        # a name-shaped value under a key word is a heuristic finding: kept and counted, never wiped silently (B-122)
+        with cleanlogs.keeping_name_shapes():
+            text = cleanlogs.wipe_secrets(source, wiped, intake.code_secret_guard(profile) if profile else None)
         found = [(s.start, s.end, s.cls) for s in patterns.find_kinds(text, KINDS)]
         out.append((text, dict(wiped), found + (comment_persons(text, profile) if profile else [])))
     return out

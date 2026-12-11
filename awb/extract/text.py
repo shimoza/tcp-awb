@@ -459,7 +459,9 @@ def encoded_blocks(text: str, depth: int = 3, more: list | None = None) -> list[
             except ValueError:
                 raw = None
             if raw:
-                strings = binary_strings(raw)
+                from awb.extract.media import carried_strings
+
+                strings, _ = carried_strings(raw)       # a picture by its metadata blocks only (B-122)
                 if strings:
                     out.append((start, "\n".join(strings)))
             continue

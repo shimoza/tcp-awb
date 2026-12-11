@@ -2289,7 +2289,8 @@ def _expand(paths: Iterable[Path]) -> list[Path]:
 
 PROJECT_FREE = ("identifier",)
 """The classes `awb gate PATH` left out of a check run in a project folder (task GT, 2026-10-27): a log of our own
-lab runs keeps its ids. A commit of a project runs no content check at all (INSIDE_KEPT)."""
+lab runs keeps its ids. A commit of a project runs no content check at all (INSIDE_KEPT). Of the rest, a heuristic
+class in an internal file of the project only warns (`project_tiers`, B-122)."""
 
 
 EXIT_FREE = frozenset(("identifier",))
@@ -2301,6 +2302,20 @@ INSIDE_KEPT = frozenset(("attribution", "owner-date", "too-large", "local-licenc
 """What a check inside still reports (a commit of a project, a build clone or the working copy of a public
 repository, the deploy): a co-author line that names an assistant, an owner item without a date and a text over the
 size limit. No name, secret, key, token, path or id is looked for there; the exit checks them at the push."""
+
+
+def project_tiers(findings: list[Finding]) -> tuple[list[Finding], list[Finding]]:
+    """(blocking, warnings) of the findings of `awb gate PATH` in a project folder (B-122, awb/checktier.py): a
+    heuristic class (a candidate, any class without a register behind it) in an internal file of its project only
+    warns; the register, blocklist and secret classes and every finding outside the internal files block."""
+    from awb import checktier
+
+    block: list[Finding] = []
+    warn: list[Finding] = []
+    for f in findings:
+        where = checktier.project_of(f.file) if checktier.heuristic(f.cls) else None
+        (warn if where is not None and checktier.tier(f.cls, where[1]) == checktier.WARN else block).append(f)
+    return block, warn
 
 
 def in_project(where: Path) -> bool:
@@ -2403,6 +2418,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
     findings: list[Finding] = []
+    warnings: list[Finding] = []
     here = args.repo if args.repo is not None else Path.cwd()
     # a commit inside (a project, an ask project, a build clone, the working copy of a public repository) runs no
     # content check; the exit checks (a push, a merge message) do (B-087)
@@ -2434,7 +2450,7 @@ def main(argv: list[str] | None = None) -> int:
             findings = [f for f in findings if f.cls in INSIDE_KEPT]
         elif args.paths and not (args.staged or args.pushed or args.message):
             if in_project(here):
-                findings = [f for f in findings if f.cls not in PROJECT_FREE]
+                findings, warnings = project_tiers([f for f in findings if f.cls not in PROJECT_FREE])
         else:
             findings = [f for f in findings if f.cls not in EXIT_FREE]
         lines = ["%s  %s:%d" % (f.cls, withheld_path(masked_path(f.file, matcher)), f.line) for f in findings]
@@ -2443,6 +2459,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     for line in lines:
         print(line)
+    for f in warnings:
+        print("awb gate: warning, nothing blocks for it: %s  %s:%d" % (
+            f.cls, withheld_path(masked_path(f.file, matcher)), f.line), file=sys.stderr)
     if findings and (args.staged or args.pushed or args.message):
         # a block of the commit gate counts for the weekly line of the learning (awb/fplearn.py): classes alone
         from awb import fplearn

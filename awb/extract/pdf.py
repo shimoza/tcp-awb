@@ -630,6 +630,17 @@ def _keyed_in(data: bytes) -> list[str]:
     return out
 
 
+_PIXEL_DICT_RE = re.compile(rb"/Subtype\s*/Image\b|/Length[123]\b|/Subtype\s*/(?:Type1C|CIDFontType0C|OpenType)\b")
+"""A stream dictionary of pixels (an image XObject) or of a font program: its inflated bytes carry no string a
+viewer shows; their noise spelled short registered forms (B-122, the owner's word of 2026-12-11)."""
+
+
+def _stream_dict(data: bytes, at: int) -> bytes:
+    """The dictionary right before the stream keyword at `at`: from the last "obj" before it."""
+    start = data.rfind(b"obj", max(0, at - 4096), at)
+    return data[start if start >= 0 else max(0, at - 4096):at]
+
+
 def _chunks(path: Path) -> list[bytes]:
     try:
         with open(path, "rb") as fh:
@@ -643,6 +654,8 @@ def _chunks(path: Path) -> list[bytes]:
             break
         end = data.find(b"endstream", m.end())
         if end < 0:
+            continue
+        if _PIXEL_DICT_RE.search(_stream_dict(data, m.start())):
             continue
         body = data[m.end():end]
         d = zlib.decompressobj()

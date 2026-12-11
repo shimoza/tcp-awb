@@ -1258,6 +1258,13 @@ def _schemas() -> dict:
             "channels": ref("OwnerChannels"),
             "demand": ref("OwnerDemand"),
             "questions": ref("OwnerQuestions"),
+            "check_ignores": array(obj({
+                "project": string("The project code."),
+                "count": integer("The fingerprints in .awb/check-ignore.tsv of the project (awb check ignore and "
+                                 "the baseline): heuristic findings that are silent there."),
+            }, required=["project", "count"]),
+                "The live projects with check fingerprints (B-122), by code, at most 1000; never a reason or a value. "
+                "Empty for a status file without them."),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
         "OwnerFacts": obj({
             "readable": boolean("false when the owner's timer could not read the knowledge base or the check history; "
@@ -2902,7 +2909,8 @@ def _owner_paths() -> dict:
                               "gaps": [{"date": "2026-12-07", "project": "tcp-q7m4", "qtype": "how-to",
                                         "services": ["rds"], "gap": "no fact on a backup of one database to a bucket"}],
                               "miss_services": [{"service": "rds", "count": 2}, {"service": "none", "count": 1}],
-                              "candidates": [{"kind": "service", "key": "rds", "gaps": 2, "misses": 2}]}},
+                              "candidates": [{"kind": "service", "key": "rds", "gaps": 2, "misses": 2}]},
+                "check_ignores": [{"project": "tcp-q7m4", "count": 3}]},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "

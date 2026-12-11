@@ -26,6 +26,8 @@ Nothing here prints, logs or raises with a value.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import ipaddress
 import re
 from collections import Counter
@@ -382,10 +384,37 @@ def reference_field(m) -> bool:
             and not secret_shape(value))
 
 
+def name_shaped(value: str) -> bool:
+    """`value` (quotes and blanks around it taken off) has the shape of a setting's name the gate never calls a
+    secret (gate._is_name_shape): asks 2026-12-10-tcp-bqxi-24 and 2026-12-11-tcp-bqxi-8."""
+    from awb import gate
+
+    v = value.strip().strip("\"'").strip()
+    return bool(v) and gate._is_name_shape(v)
+
+
+KEEP_NAME_SHAPES: contextvars.ContextVar[bool] = contextvars.ContextVar("keep_name_shapes", default=False)
+"""Set by the trusted import (awb/intake/fastpath.py, `keeping_name_shapes`): `wipe_secrets` keeps a name-shaped value
+under a key word and counts it as "secret-shape" (B-122)."""
+
+
+@contextlib.contextmanager
+def keeping_name_shapes():
+    token = KEEP_NAME_SHAPES.set(True)
+    try:
+        yield
+    finally:
+        KEEP_NAME_SHAPES.reset(token)
+
+
 def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
     """Every secret of the rules above replaced; the counts per class go into `counts` (never a value). With `guard`
     (a code copy of the intake) a value is replaced only where guard(text, start, end) allows it: in a string or a
-    comment, never over a call, a variable or the syntax around it (tcp-7c7b 2026-11-29)."""
+    comment, never over a call, a variable or the syntax around it (tcp-7c7b 2026-11-29). Under `keeping_name_shapes`
+    (the trusted import, B-122) a value under a key word that has the shape of a name (a snake, kebab, dotted or env
+    name without a digit, which the gate never calls a secret) stays as it is and is counted as "secret-shape": a
+    heuristic finding warns, it is never wiped silently."""
+    keep_names = KEEP_NAME_SHAPES.get()
     from awb import labsecrets
 
     def ok(m, group=0) -> bool:
@@ -426,6 +455,9 @@ def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
         if (guard is not None and not m.group("q") and getattr(guard, "prose", None) is not None
                 and guard.prose(m.string, *m.span("value")) and code_prose_value(value)):
             return m.group(0)      # sk: secret_key from the response, token: str in a docstring (ask 2026-12-10-8)
+        if keep_names and name_shaped(value):
+            counts["secret-shape"] += 1
+            return m.group(0)      # secret = "kms_master_key_name": a key name, kept with a warning (B-122)
         if not ok(m, "value"):
             return m.group(0)
         counts["secret"] += 1

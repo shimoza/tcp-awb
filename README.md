@@ -80,6 +80,11 @@ flowchart LR
   the service fills the real name into a call of that customer's project and writes the token in its answers.
 - **Exit check.** A deliverable is reviewed (claims, evidence, house style) before it leaves. The commit gate
   (`awb gate`) refuses registered names, secrets, home paths and a local blocklist at the push of a public repository.
+  The name and data check (`awb check`) works in tiers, as other scanners do: registered names, the blocklist and
+  secrets block everywhere; a pattern without a register behind it (a URL, an IP address and the like) only warns in
+  the internal files of a project (notes, evidence, reviews, calc, terraform, STATE.md, OPEN.md, RESOURCES.md) and
+  blocks in deliverables and in what leaves. A false warning or finding gets a fingerprint with a reason
+  (`awb check ignore`), never its value; a picture is read by its metadata, never by its pixels.
 - **Build queue.** The Workbench builds itself: a task runs as a separate build user in a sandbox, the whole test
   suite runs on its commit and only a green commit reaches `main`.
 - **Public dataset.** The checked facts leave every week as the open dataset

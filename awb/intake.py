@@ -1139,7 +1139,8 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
                 found = engine.detect("%s detect" % part_id, "\n".join(t for t in pieces if t))
             for c in found:
                 rec.candidates.append((part_id, c))
-            engine.detect("%s raw parts" % part_id, getattr(pex, "scan_text", "") or "", names_only=True)
+            raw_parts = (getattr(pex, "scan_text", ""), getattr(pex, "scan_binary", ""))
+            engine.detect("%s raw parts" % part_id, "\n".join(t for t in raw_parts if t), names_only=True)
         rec.files.append(fr)
     seen: set[str] = set()
     unique: list[tuple[str, str]] = []
@@ -1628,6 +1629,9 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
                 views_of[part.part_id] = (body, pex.code)
             bodies[part.part_id] = body
             part.counts.update(counts)
+            if counts.get("secret-shape"):
+                part.public_notes.append("%d value(s) under a secret key word kept: the shape of a name, no secret "
+                                         "(a warning of the heuristic tier)" % counts["secret-shape"])
             for note in part.notes:
                 part.public_notes.append(_clean_note(engine, note, "%s note" % part.part_id))
             for fault in copycheck.faults(pex.code, source, body):

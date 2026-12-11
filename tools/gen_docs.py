@@ -103,7 +103,7 @@ def _parsers() -> list[tuple[str, str, argparse.ArgumentParser]]:
                   "report": [[], ["--period"], ["--codes"]],
                   "write": [[], ["translate"]],
                   "refresh": [[], ["apply"], ["weekly"]],
-                  "check": [[], ["learn"], ["allow"]]}
+                  "check": [[], ["learn"], ["allow"], ["ignore"], ["baseline"]]}
         # never run with --help: `awb check allow --help` would put the word --help on the allow list
         never_run = {("check", "learn"), ("check", "allow"), ("refresh", "weekly")}
         for extra in extras.get(name, [[]]):
