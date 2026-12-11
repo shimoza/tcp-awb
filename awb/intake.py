@@ -63,6 +63,7 @@ the one door every caller imports."""
 from awb.intake import wipe  # noqa: E402
 from awb.intake import copycheck  # noqa: E402
 from awb.intake import fastpath as _fastpath  # noqa: E402
+from awb import putbase as _putbase  # noqa: E402
 from awb.intake.engine import FILE_ID_RE, IntakeError, _Engine, _body_hits  # noqa: E402
 from awb.intake.keep import load_keep  # noqa: E402
 from awb.matcher import Span  # noqa: E402
@@ -149,6 +150,7 @@ class IntakeResult:
     lab_input: dict = field(default_factory=dict)     # the copies put into input/ of the lab bucket (awb/inputcopy.py)
     trees: dict = field(default_factory=dict)         # file id -> its folder of member copies in the outbox (packages)
     members: Counter = field(default_factory=Counter)  # member copies: copied, withheld
+    returned: dict = field(default_factory=dict)      # file id -> the return path of a put (awb/putbase.py, B-133)
 
     @property
     def blocked(self) -> bool:
@@ -1069,8 +1071,10 @@ def run(files: list[Path], customer: str, p: config.Paths, *, review: bool = Fal
 
 
 def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | None = None, trusted: bool = False,
-                paths: dict | None = None, progress=None):
-    """Steps 2 to 4: the customer, file ids, extraction, detection and the forms the run learns. No stop."""
+                paths: dict | None = None, progress=None, project: str | None = None):
+    """Steps 2 to 4: the customer, file ids, extraction, detection and the forms the run learns. No stop. With
+    `project` a text file that comes back from a put of the project (awb/putbase.py, B-133) is detected on the lines
+    the owner changed or added alone."""
     entries = register.load(p.register)
     cust, is_new = _resolve_customer(customer, entries, p)
     _validate_redo(files, redo, p, cust)
@@ -1101,6 +1105,7 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
                 with os.fdopen(os.dup(fd), "rb") as stream, snapshot.open("xb") as output:
                     os.fchmod(output.fileno(), 0o600)
                     shutil.copyfileobj(stream, output)
+                data = snapshot.read_bytes() if project and snapshot.stat().st_size <= _putbase.MAX_BYTES else b""
                 from awb.extract import archive as _archive
 
                 tick = _Ticker(progress)
@@ -1122,6 +1127,9 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
         parts = list(_walk(ex, fid))
         extractions[fid] = parts
         fr.tree = _member_paths(ex, fid)
+        if data and len(parts) == 1 and parts[0][1].kind == "text" and not parts[0][1].code:
+            # the return path of a review round: a text the project put and the owner sent back
+            fr.base = _putbase.find(p, project, src.name, data)
         tick = _Ticker(progress)
         for number, (part_id, pex) in enumerate(parts):
             tick("%s checking" % fid, number, len(parts))
@@ -1129,6 +1137,12 @@ def _detect_all(files: list[Path], customer: str, p: config.Paths, redo: dict | 
             fr.parts.append(_report.Part(part_id=part_id, label=label, kind=pex.kind, state=pex.state,
                                          notes=list(pex.notes), meta=dict(pex.meta)))
             if trusted:
+                continue
+            if fr.base is not None:
+                # only the owner's lines are customer side; the project's own lines teach and find nothing
+                with code_prose(engine, pex.code):
+                    found = engine.detect("%s detect" % part_id, _owner_text(fr.base, _source_text(pex)))
+                rec.candidates += [(part_id, c) for c in found]
                 continue
             pieces = [pex.detect_text or ""]
             if pex.text and not pex.code and pex.text not in pieces[0]:
@@ -1176,7 +1190,8 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
     encrypted = vault_encrypted(p)
     if progress:
         progress("checking %d file%s" % (len(files), "" if len(files) == 1 else "s"))
-    cust, engine, rec, extractions, now, sources = _detect_all(files, customer, p, redo, trusted, paths, progress)
+    cust, engine, rec, extractions, now, sources = _detect_all(files, customer, p, redo, trusted, paths, progress,
+                                                               project=project)
     rec.reviewed = reviewed
     stamp = now.strftime("%Y-%m-%d-%H%M%S")
     private_path = p.private_reports / cust / ("%s.md" % stamp)
@@ -1312,7 +1327,8 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                         pictures=pictures_total, reviewed=reviewed, candidates=len(rec.candidates),
                         kept=kept_counts(rec), learn=Counter(rec.learn), stamp=run_stamp,
                         failed=[r[0] for r in log_rows if importfail.is_failure(r[2], r[3], r[4])],
-                        trees={final.name: final for final in placed}, members=members)
+                        trees={final.name: final for final in placed}, members=members,
+                        returned={f.file_id: dict(f.returned) for f in rec.files if f.returned})
 
 
 @_quiet_io
@@ -1602,6 +1618,9 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
     member of a package (`fr.tree`, kinds TREE_KINDS) is checked on its own and gets a copy of its own in a staging
     folder that `_run` puts in place as `<file id>/` when the run succeeds (`trees`); its body is not repeated in the
     Markdown copy, which lists it. A member the final check finds something in is withheld alone."""
+    if fr.base is not None:
+        _write_returned(engine, by_id_of(extractions, fr), outdir, outputs, check_failed, replace, fr)
+        return
     bodies: dict[str, str] = {}
     # (body, as the checks read it, its prose alone, its prose pieces) of every code file
     views_of: dict[str, tuple[str, str, str, list[str]]] = {}
@@ -1727,6 +1746,97 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         # classes and counts only (the public report carries codes, classes and counts): what the wipe missed can be
         # fixed without the private report (2026-12-06, six withheld files of tcp-7c7b named no class)
         fr.parts[0].public_notes.append("final check failed (%s), output deleted" % classes)
+        return
+    fr.output = out
+
+
+def by_id_of(extractions, fr):
+    """The extraction of the one part of a returned file."""
+    return dict(extractions[fr.file_id])[fr.file_id]
+
+
+def _owner_text(base, source: str) -> str:
+    """The lines of `source` the owner changed or added against the put `base`, one text."""
+    lines = source.split("\n")
+    return "\n".join(line for j1, j2, _, _ in _putbase.owner_blocks(base.text, source) for line in lines[j1:j2])
+
+
+def _wipe_lines(engine: _Engine, lines: list[str], where: str) -> list[tuple[str, Counter]]:
+    """Each line of the owner wiped on its own, as the body of a copy is wiped (the trusted fast path or wipe mode):
+    the secret wipe, the registered forms and the guessing of wipe mode, the gate classes, a line the gate still
+    finds a secret in removed. One line in, one line out, so that every wipe has its line."""
+    if engine.fast is not None:
+        out = engine.fast.bodies([(line, "", where, "") for line in lines])
+    else:
+        out = []
+        for line in lines:
+            wiped: Counter = Counter()
+            body, counts = engine.sanitize(cleanlogs.wipe_secrets(line, wiped), where)
+            body = cleanlogs.drop_secret_lines(body, wiped)
+            body, gate_counts = gate.wipe_gate_classes(body)
+            counts.update(wiped)
+            counts.update(gate_counts)
+            out.append((body, counts))
+    return [(body.replace("\n", " "), counts) for body, counts in out]
+
+
+def _write_returned(engine: _Engine, pex, outdir: Path, outputs: list[Path], check_failed: set[str], replace: bool,
+                    fr) -> None:
+    """The copy of a file that comes back from a put of the project (B-133): the document itself, no head; the lines
+    the owner changed or added wiped and checked, every other line as the project wrote it. `fr.returned` records the
+    put, the counts and every line the wipe changed with its place against the put (the public report lists them)."""
+    part = fr.parts[0]
+    source = _source_text(pex)
+    lines = source.split("\n")
+    blocks = _putbase.owner_blocks(fr.base.text, source)
+    where = "%s output" % part.part_id
+    at = [(j, block) for block in blocks for j in range(block[0], block[1])]
+    done = _wipe_lines(engine, [lines[j] for j, _ in at], where)
+    wipes, owner = [], []
+    for (j, block), (body, counts) in zip(at, done):
+        part.counts.update(counts)
+        owner.append(body)
+        if body != lines[j]:
+            wipes.append({"line": j + 1, "against": _putbase.against_base(j, block),
+                          "replaced": _report.counts_text(counts) if counts else "changed"})
+            lines[j] = body
+    text = "\n".join(lines)
+    fr.returned = {"key": fr.base.key.rsplit("/", 1)[-1], "date": fr.base.date[:10], "same": fr.base.same,
+                   "kept": max(0, len(source.rstrip("\n").split("\n")) - len(at)), "checked": len(at), "wipes": wipes}
+    part.public_notes.append("returned from the put %s: %d line(s) as the project wrote them, %d owner line(s) "
+                             "checked, %d wiped" % (fr.returned["key"], fr.returned["kept"], len(at), len(wipes)))
+    for note in part.notes:
+        part.public_notes.append(_clean_note(engine, note, "%s note" % part.part_id))
+    if not text.strip():
+        fr.reasons.append("no text to write, no output")
+        return
+    # the final check reads what the owner wrote, as wiped: the project's own lines carry nothing of the customer
+    hits = _final_hits(engine, "\n".join(owner), []) if owner else []
+    out = outdir / ("%s.md" % fr.file_id)
+    if not hits:
+        existed = os.path.lexists(out)
+        try:
+            written = (_report.write_replace if replace else _report.write_new)(out, text, 0o640, 0o750)
+        except BaseException:
+            if not existed:
+                out.unlink(missing_ok=True)
+            raise
+        if written != out:
+            written.unlink(missing_ok=True)
+            raise IntakeError("output %s already exists" % fr.file_id)
+        outputs.append(out)
+        with open(out, encoding="utf-8", newline="") as fh:
+            if fh.read() != text:
+                out.unlink(missing_ok=True)
+                outputs.remove(out)
+                hits = [Span(0, 0, "readback")]
+    if hits:
+        check_failed.add(fr.file_id)
+        fr.state = "failed"
+        fr.check_classes = Counter(h.cls for h in hits)
+        classes = _report.counts_text(fr.check_classes, raw=True)
+        fr.reasons.append("final check found %s in the owner's lines, output deleted" % classes)
+        part.public_notes.append("final check failed in the owner's lines (%s), output deleted" % classes)
         return
     fr.output = out
 
