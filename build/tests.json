@@ -42440,8 +42440,43 @@
    "name": "bucket emails/: take all takes in and emails each under its folder",
    "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_take_all_takes_in_and_emails_each_under_its_folder",
    "status": "passing"
+  },
+  {
+   "id": "WO1211-01",
+   "phase": "write-check-own-state",
+   "name": "write check: prose on our own test state blocks in doc and mail",
+   "run": ".venv/bin/pytest tests/test_write_check_own_state_1211.py::test_prose_on_our_test_state_blocks",
+   "status": "passing"
+  },
+  {
+   "id": "WO1211-02",
+   "phase": "write-check-own-state",
+   "name": "write check: status cells, list items and a legend of our lab state block per line",
+   "run": ".venv/bin/pytest tests/test_write_check_own_state_1211.py::test_status_cells_list_items_and_legend_block_each_line",
+   "status": "passing"
+  },
+  {
+   "id": "WO1211-03",
+   "phase": "write-check-own-state",
+   "name": "write check: the own test state hint names the rule and the way out",
+   "run": ".venv/bin/pytest tests/test_write_check_own_state_1211.py::test_the_hint_names_the_rule_and_the_way_out",
+   "status": "passing"
+  },
+  {
+   "id": "WO1211-04",
+   "phase": "write-check-own-state",
+   "name": "write check: instructions to the reader and product names stay free",
+   "run": ".venv/bin/pytest tests/test_write_check_own_state_1211.py::test_instructions_and_product_names_stay_free",
+   "status": "passing"
+  },
+  {
+   "id": "WO1211-05",
+   "phase": "write-check-own-state",
+   "name": "write check: chat mode is unchanged for our own test state",
+   "run": ".venv/bin/pytest tests/test_write_check_own_state_1211.py::test_chat_mode_is_unchanged",
+   "status": "passing"
   }
  ],
- "total_tests": 6063,
+ "total_tests": 6068,
  "checked": "2026-11-22"
 }

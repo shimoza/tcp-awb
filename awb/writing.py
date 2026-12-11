@@ -30,6 +30,11 @@ Blocking classes:
                      lines on what was not tested, verified or proven (also nicht geprüft, не проверено), on a
                      test or proof a step lacks (still lacks a proof, still to be tested) and on the state of a lab
                      run (the lab run is still open); a run named after while, when or if is a rule, not a state
+                     and, in modes doc and mail, the marks of our own test state: no run or test on a tenant
+                     (kein Lauf, liegt nicht vor), a status value of our lab in a table cell, list item, label or
+                     legend (ran on TCP, check before production, auf TCP gelaufen, vor Produktion prüfen) and our
+                     test or lab as the basis of a claim (in our test, in unserem Test); an instruction to the reader
+                     ("Test the restore before you go live.") stays free
     sales-tone       praise instead of a fact (game changer, state-of-the-art, perfect fit, peace of mind)
     draft-history    the history of the draft (previous draft, updated version, based on your feedback)
     source-trace     the trace of a source (tcp-bqxi, the owner's word of 2026-12-08): a fact or file id (KB-Q7M4,
@@ -406,6 +411,49 @@ def _conditional_state(text: str, m) -> bool:
     """A weakness hit on a run state that a condition word opens: a true statement of when something holds."""
     return m.lastgroup is not None and bool(_CONDITION_RE.search(text[max(0, m.start() - 40):m.start()])) \
         and text[m.start():m.end()].split()[0].lower() in ("lab", "test", "run", "runs")
+
+
+# the marks of our own test state in a text for others: a statement that something has no run, test or proof on a
+# tenant or in a lab, a status value of our lab ("ran on TCP", "check before production" as a table cell) and our
+# test or lab as the basis of a claim. Such a mark is an obvious trace of AI work (tcp-bqxi, the owner's word of
+# 2026-12-11, dev ask 2026-12-11-tcp-bqxi-15). Modes doc and mail only: a chat reply may speak of our runs.
+_TARGET = (r"(?:(?:a|an|the|our|any|one|einem|dem|unserem|einer|der|unserer)\s+)?(?:(?:live|test|lab|real)[\s-]+)?"
+           r"(?:tenants?|TCP|labs?|environments?|Tenant|Labor|Umgebung|Test-?Tenant)")
+_STATUS_START = r"(?m:(?:^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+|(?<=[|(;=])[ \t]*|(?<=[:|(;=][ \t]))(?:[^\w\s|]+[ \t]*)?)"
+_STATUS_END = (r"(?=[ \t]*[.!]?[ \t]*(?:$|[|);=:,]|\s[-\u2013]\s)"
+               r"|\s+(?:means|stands\s+for|bedeutet|hei\u00dft)\b)")
+_STATUS_VALUES = (
+    r"(?:ran|run|tested|checked|verified|deployed)\s+on\s+TCP", r"lab[\s-]tested", r"ran", r"not\s+(?:yet\s+)?run",
+    r"(?:check|test|verify|validate)\s+before\s+(?:production|go[\s-]live|going\s+live)",
+    r"auf\s+TCP\s+(?:gelaufen|getestet|geprüft)", r"(?:noch\s+)?(?:nicht\s+)?gelaufen",
+    r"vor\s+(?:der\s+|dem\s+)?(?:Produktion|Produktivbetrieb|Produktivnahme|Go-Live)\s+(?:prüfen|testen)",
+)
+OWN_STATE = (
+    # nothing ran: there is no run on a tenant, not run on TCP, no live test, kein Lauf
+    ("no run", r"no\s+(?:(?:live|lab|test|real)[\s-]+)*(?:runs?|tests?|proofs?|checks?|verifications?)\s+"
+               r"(?:on|in|against)\s+%s" % _TARGET),
+    ("no run", r"no\s+(?:(?:live|lab|real)[\s-]+|test\s+(?=runs?\b))+(?:runs?|tests?|proofs?|checks?)"),
+    ("no run", r"(?:has|have|was|were|is|are)?\s*not\s+(?:yet\s+)?(?:been\s+)?(?:run|tested|verified|checked|"
+               r"proven)\s+(?:on|in|against)\s+%s" % _TARGET),
+    ("no run", r"not\s+(?:yet\s+)?(?:been\s+)?(?:run|tested|verified)\s+live"),
+    ("kein Lauf", r"(?:kein|keine|keinen)\s+(?:(?:Live|Labor|Test)-?)?(?:Lauf|Läufe|Testlauf|Livetest|Live-Test)"),
+    ("kein Lauf", r"(?:kein|keine|keinen)\s+(?:Test|Nachweis|Prüfung)\s+(?:auf|in|im|gegen)\s+%s" % _TARGET),
+    ("kein Lauf", r"(?:Lauf|Test|Testlauf|Nachweis|Prüfung)\s+(?:auf|in|im)\s+%s[^.!?\n|]{0,40}?\s+liegt\b"
+                  r"[^.!?\n|]{0,30}?\bnicht\s+vor" % _TARGET),
+    ("kein Lauf", r"(?:noch\s+)?nicht\s+(?:auf|in|im)\s+%s\s+(?:gelaufen|getestet|geprüft)" % _TARGET),
+    # our lab as the state or the basis of a claim: tested in our lab, ran on our test tenant, in unserem Test
+    ("own lab", r"(?:ran|tested|checked|verified|proven|seen|confirmed|deployed)\s+(?:on|in)\s+"
+                r"(?:our|the)\s+(?:own\s+)?(?:(?:test|lab)[\s-]+tenant|lab)"),
+    ("own lab", r"(?:in|on|from|per|after)\s+our\s+(?:own\s+)?(?:tests?|lab(?:\s+runs?)?|test[\s-]+(?:runs?|tenant)|"
+                r"lab[\s-]+tenant)"),
+    ("unser Test", r"(?:in|auf|nach)\s+unser(?:em|en|er)\s+(?:eigenen\s+)?(?:Tests?|Labor|Test-?Tenant|Testlauf|"
+                   r"Lauf)"),
+    ("unser Test", r"(?:im|in\s+unserem)\s+Labor\s+(?:getestet|gelaufen|geprüft|bestätigt)"),
+    # a status value of our lab state: a table cell, a list item, a label value, a parenthesis
+    ("status", r"%s(?:(?:status|state|stand)\s*[:=]?\s*)?(?:%s)%s"
+               % (_STATUS_START, "|".join(_STATUS_VALUES), _STATUS_END)),
+)
+_OWN_LABELS = frozenset(lab for lab, _ in OWN_STATE)
 # sales tone: a fact instead of praise (7 of his deletions)
 SALES_TONE = (
     "game changer", "game-changer", "cutting-edge", "cutting edge", "state-of-the-art", "state of the art",
@@ -562,6 +610,7 @@ class _Compiled:
     others: tuple | None = None
     his: tuple | None = None
     weakness: tuple | None = None
+    own_state: tuple | None = None
     sales: tuple | None = None
     history: tuple | None = None
     labels: tuple | None = None
@@ -589,6 +638,7 @@ def _compiled(rules: Rules, rules_dir: Path | None = None) -> _Compiled:
                        if c not in rules.banned_words], ci),
         his=_named([(c, _phrase_source(c)) for c in rules.connectors], ci),
         weakness=_named([(lab, _phrase_source(p)) for lab, p in WEAKNESS] + list(WEAKNESS_STATE), ci),
+        own_state=_named(OWN_STATE, ci),
         sales=_named([(_label_word(p), _phrase_source(p)) for p in SALES_TONE], ci),
         history=_named(DRAFT_HISTORY, ci),
         labels=_named(INVENTED_LABEL),
@@ -806,6 +856,8 @@ def _prose_hits(text: str, mode: str, scope: str, comp: _Compiled) -> list[_Hit]
     hits += _find(text, comp.commitments, "commitment")
     hits += _find(text, comp.earlier, "earlier-mail")
     hits += _find(text, comp.weakness, "weakness", skip=_conditional_state)
+    if mode != "chat":
+        hits += _find(text, comp.own_state, "weakness")
     hits += _find(text, comp.sales, "sales-tone")
     hits += _find(text, comp.history, "draft-history")
     hits += _find(text, comp.labels, "invented-label")
@@ -825,6 +877,9 @@ def _hint(cls: str, label: str = "") -> str:
         return 'banned word "%s" (rules/%s)' % (label, WORDS_FILE)
     if cls == "banned-phrase":
         return 'banned phrase with "%s" (rules/%s)' % (label, PHRASES_FILE)
+    if cls == "weakness" and label in _OWN_LABELS:
+        return ('our own test state (%s): state the fact without our test state, or move it into an internal file'
+                % label)
     if cls == "weakness":
         return 'an admission of weakness with "%s": say what is known and what is open, without apology' % label
     if cls == "sales-tone":
