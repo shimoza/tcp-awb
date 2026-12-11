@@ -41663,8 +41663,29 @@
    "name": "trusted import: a registered form in a comment keeps its code",
    "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_registered_form_in_a_comment_keeps_its_code",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-1211-3-keep-logs-1",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-3",
+   "name": "side take: no result and no commit keeps the client log and .err/.json/.state in notes/side-logs, secrets wiped",
+   "run": ".venv/bin/pytest tests/test_side_keep_logs_1211.py::test_a_side_without_result_or_commit_keeps_its_logs_before_merge_removes_it",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-1211-3-keep-logs-2",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-3",
+   "name": "side take: a plain take keeps the logs too, a second take gets a folder of its own",
+   "run": ".venv/bin/pytest tests/test_side_keep_logs_1211.py::test_a_plain_take_keeps_them_too_and_a_second_take_gets_its_own_folder",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-1211-3-keep-logs-3",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-3",
+   "name": "side take: a side with a result keeps no logs",
+   "run": ".venv/bin/pytest tests/test_side_keep_logs_1211.py::test_a_side_with_a_result_keeps_no_logs",
+   "status": "passing"
   }
  ],
- "total_tests": 5952,
+ "total_tests": 5955,
  "checked": "2026-11-22"
 }
