@@ -1,4 +1,5 @@
-"""`awb write translate FILE --to de|en|ru [--to ...] [--mode mail|doc] [--scope tcp|hcs] [--model MODEL] [--verify]`
+"""`awb write translate FILE --to de|en|ru [--to ...] [--mode mail|doc] [--scope tcp|hcs] [--model MODEL] [--parts]
+[--verify]`
 
 The German version and his Russian reading copy of a draft are made from the accepted text in one step, never by
 rewriting (the work profile of 2026-10, proposal 4: 95 requests about translation, German texts polished in 38 % of
@@ -25,6 +26,11 @@ For each language it writes FILE.<lang>.md next to FILE (the suffix of FILE drop
    session, itself a model, then translates along the prompt into FILE.<lang>.md and runs the same command with
    `--verify`.
 3. `writing.keep(source, result, across=True)` proves that every number, identifier and code block is still there.
+   A number word of the source counts as its value (drei Schritte and 3 steps, двадцать три and 23; ein, eine and
+   один only pair with a 1 of the same paragraph, they never ask for one), and when source and translation have the
+   same number of paragraphs the numbers and identifiers are compared paragraph by paragraph, so a 1 standing for an
+   ein of another paragraph is found. The report says when the counts differ and the comparison runs over the whole
+   file.
    A difference refuses (exit 1): the model's text goes to the prompt folder as <name>.<lang>.refused.md and
    nothing is written next to FILE; with `--verify` the session's file stays where it is and must be fixed.
 4. `writing.check_text` on the result in the mode of the source. A blocking tell refuses (exit 1). The Russian
@@ -34,6 +40,14 @@ The prompt file lies in <project>/reviews/.translate/ when FILE is in a project 
 deliverable), else next to FILE. The text goes to the model the sessions use anyway, so it is inside (B-089): no
 content check runs over it and a registered name in it is sent as written. Messages carry kinds, counts, line numbers
 and the language, never a value and never the file name.
+
+A file over MAX_SOURCE_CHARS characters is refused unless `--parts` is given. With it the source is split at
+its Markdown headings (outside code blocks) into parts of at most MAX_SOURCE_CHARS characters, a section longer than
+that at its blank lines, and each part is translated on its own; the parts are joined in order and step 3 and 4 run
+on the joined file against the whole source. Without a model answer for a part the prompt folder gets one prompt per
+missing part (<name>.<lang>.part<N>.prompt.md, the answers <name>.<lang>.part<N>.md, parts already translated are
+kept there); `--verify --parts` joins the part answers into FILE.<lang>.md when all are there, deletes them and
+proves the joined file. A single paragraph over the limit stays an error: split it by hand.
 
 Exit codes: 0 every language written and clean, 1 refused (source not accepted, keep or check failed), 2 a usage
 or read problem, 3 no model path or no answer of the client (the prompt file is written).
@@ -103,6 +117,53 @@ class Result:
     out: Path | None = None
     prompt: Path | None = None
     lines: list[str] = field(default_factory=list)
+    parts: int = 0                 # prompts written for parts of a long file (0: one prompt for the whole file)
+
+
+def split_parts(text: str, limit: int | None = None) -> list[str]:
+    """The text in parts of at most `limit` characters that join back to it exactly: cut before a Markdown heading
+    (outside a fenced code block), a section longer than `limit` also at its blank lines. Raises TranslateError for
+    a paragraph longer than `limit` (MAX_SOURCE_CHARS without it)."""
+    limit = limit or MAX_SOURCE_CHARS
+    lines = text.splitlines(keepends=True)
+    inside = set()
+    for a, b in writing._fences([x.rstrip("\r\n") for x in lines]):
+        inside.update(range(a, b + 1))
+    cuts = [i for i, x in enumerate(lines) if i and i not in inside and writing._HEADING_RE.match(x)]
+    sections = ["".join(lines[a:b]) for a, b in zip([0] + cuts, cuts + [len(lines)])]
+    pieces: list[str] = []
+    for sec in sections:
+        if len(sec) <= limit:
+            pieces.append(sec)
+            continue
+        sec_lines = sec.splitlines(keepends=True)
+        sec_inside = set()
+        for a, b in writing._fences([x.rstrip("\r\n") for x in sec_lines]):
+            sec_inside.update(range(a, b + 1))
+        para_cuts = [i for i in range(1, len(sec_lines)) if i not in sec_inside and not sec_lines[i - 1].strip()
+                     and sec_lines[i].strip()]
+        for a, b in zip([0] + para_cuts, para_cuts + [len(sec_lines)]):
+            para = "".join(sec_lines[a:b])
+            if len(para) > limit:
+                raise TranslateError("a paragraph is longer than %d characters: split it by hand" % limit)
+            pieces.append(para)
+    parts: list[str] = []
+    for piece in pieces:
+        if parts and len(parts[-1]) + len(piece) <= limit:
+            parts[-1] += piece
+        else:
+            parts.append(piece)
+    return parts or [text]
+
+
+def join_parts(sources: list[str], results: list[str]) -> str:
+    """The translations of the parts in order, with a blank line between two parts where the source has one."""
+    out = ""
+    for i, r in enumerate(results):
+        if i:
+            out += "\n\n" if re.search(r"\n[ \t]*\n$", sources[i - 1]) else "\n"
+        out += r.strip("\n")
+    return out + "\n"
 
 
 def target_path(path: Path, lang: str) -> Path:
@@ -282,6 +343,10 @@ def _keep_lines(source: str, result: str) -> tuple[bool, list[str]]:
     kept = writing.keep(source, result, across=True)
     lines = [line.replace("BEFORE", "the source").replace("AFTER", "the translation")
              for line in writing.keep_lines(kept)]
+    n_src, n_out = writing.paragraph_counts(source, result)
+    lines.append("paragraphs  %d in both, numbers and identifiers compared one by one" % n_src if n_src == n_out
+                 else "paragraphs  %d in the source, %d in the translation: numbers and identifiers compared over "
+                      "the whole file" % (n_src, n_out))
     return all(k.same for k in kept), lines
 
 
@@ -295,23 +360,98 @@ def _check_lines(result: str, lang: str, mode: str, scope: str) -> tuple[bool, l
     return not block, lines
 
 
+def _part_name(out: Path, lang: str, k: int, suffix: str) -> str:
+    """<name>.<lang>.part<k><suffix>: the prompt or the answer of one part of a long file."""
+    return "%s.%s.part%d%s" % (out.name[: -len(".%s.md" % lang)], lang, k, suffix)
+
+
+def _verify_cmd(path: Path, lang: str, mode: str, scope: str, parts: bool) -> str:
+    return "awb write translate %s --to %s --mode %s --scope %s%s --verify" % (
+        path, lang, mode, scope, " --parts" if parts else "")
+
+
+def _join_part_files(path: Path, out: Path, lang: str, chunks: list[str]) -> Result | None:
+    """With every part answer of the session in the prompt folder: join them into FILE.<lang>.md and delete them
+    and their prompts. A Result when only some are there, None otherwise."""
+    folder = prompt_folder(path)
+    files = [folder / _part_name(out, lang, k, ".md") for k in range(1, len(chunks) + 1)]
+    there = [f for f in files if f.is_file()]
+    if not there:
+        return None
+    if len(there) < len(files):
+        return Result(lang, "refused", lines=["%d of %d parts of the %s version are there: write the rest first"
+                                              % (len(there), len(files), NAMES[lang])])
+    try:
+        texts = [writing.read_text(f) for f in files]
+    except (OSError, writing.WritingError):
+        return Result(lang, "refused", lines=["a part of the %s version is not text: write it again" % NAMES[lang]])
+    _write(out, join_parts(chunks, texts))
+    for k, f in enumerate(files, 1):
+        for gone in (f, folder / _part_name(out, lang, k, ".prompt.md")):
+            try:
+                gone.unlink()
+            except FileNotFoundError:
+                pass
+    return None
+
+
+def _write_prompts(path: Path, out: Path, lang: str, mode: str, scope: str, system: str, chunks: list[str],
+                   got: dict[int, str]) -> Result:
+    """The prompt of every part without an answer and the answers there are, in the prompt folder."""
+    folder = prompt_folder(path)
+    first = None
+    missing = 0
+    for k, chunk in enumerate(chunks, 1):
+        answer = folder / _part_name(out, lang, k, ".md")
+        if k in got:
+            _write(answer, got[k])
+            continue
+        prompt = folder / _part_name(out, lang, k, ".prompt.md")
+        _write(prompt, prompt_text(system, chunk, answer, _verify_cmd(path, lang, mode, scope, True)))
+        first = first or prompt
+        missing += 1
+    return Result(lang, "prompt", out=out, prompt=first, parts=missing)
+
+
 def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, scope: str, verify: bool,
-                  model) -> Result:
+                  model, chunks: list[str] | None = None) -> Result:
     out = target_path(path, lang)
+    many = chunks is not None and len(chunks) > 1
     if verify:
+        if many:
+            partial = _join_part_files(path, out, lang, chunks)
+            if partial is not None:
+                return partial
         try:
             result = writing.read_text(out)
         except (OSError, writing.WritingError):
             return Result(lang, "refused", lines=["the %s version is not there or not text: write it first"
                                                   % NAMES[lang]])
+    elif many:
+        system, _ = build_prompt(source, src_lang, lang)
+        got: dict[int, str] = {}
+        for k, chunk in enumerate(chunks, 1):
+            if model is None:
+                break
+            if isinstance(model, ClientModel):
+                try:
+                    got[k] = model.ask(system, chunk, _project_root(path.resolve()) or path.resolve().parent)
+                except ClientFailed as err:
+                    failed = _write_prompts(path, out, lang, mode, scope, system, chunks, got)
+                    failed.lines = ["the client gave no %s translation of part %d of %d: %s"
+                                    % (NAMES[lang], k, len(chunks), err)]
+                    return failed
+            else:
+                got[k] = ask_model(system, chunk, *model)
+        if len(got) < len(chunks):
+            return _write_prompts(path, out, lang, mode, scope, system, chunks, got)
+        result = join_parts(chunks, [got[k] for k in range(1, len(chunks) + 1)])
     else:
         system, user = build_prompt(source, src_lang, lang)
         folder = prompt_folder(path)
         if model is None:
             prompt = folder / ("%s.%s.prompt.md" % (out.name[: -len(".%s.md" % lang)], lang))
-            verify_cmd = "awb write translate %s --to %s --mode %s --scope %s --verify" % (
-                path, lang, mode, scope)
-            _write(prompt, prompt_text(system, user, out, verify_cmd))
+            _write(prompt, prompt_text(system, user, out, _verify_cmd(path, lang, mode, scope, False)))
             return Result(lang, "prompt", out=out, prompt=prompt)
         if isinstance(model, ClientModel):
             try:
@@ -337,9 +477,10 @@ def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, 
 
 
 def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp", verify: bool = False,
-              model=None, client_model: str | None = None) -> tuple[list[Result], list[str]]:
+              model=None, client_model: str | None = None, parts: bool = False) -> tuple[list[Result], list[str]]:
     """(results, notes). `model` is (sender, key) of the Ask path or a ClientModel; None asks `default_sender`
-    and then `default_client` (with `client_model` as its model) unless `verify` is set. Raises TranslateError for
+    and then `default_client` (with `client_model` as its model) unless `verify` is set. `parts` splits a long
+    source at its headings (`split_parts`) and translates each part on its own. Raises TranslateError for
     a usage, read or check problem and writing.Refused when the source is not accepted."""
     path = Path(path)
     langs = list(dict.fromkeys(langs))
@@ -350,12 +491,16 @@ def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp
         source = writing.read_text(path)
     except OSError as err:
         raise TranslateError("the file cannot be read (%s)" % type(err).__name__) from None
-    if len(source) > MAX_SOURCE_CHARS:
-        raise TranslateError("the file is longer than %d characters: translate it in parts" % MAX_SOURCE_CHARS)
+    if len(source) > MAX_SOURCE_CHARS and not parts:
+        raise TranslateError("the file is longer than %d characters: run the command with --parts"
+                             % MAX_SOURCE_CHARS)
+    chunks = split_parts(source) if parts else None
     src_lang = writing.language_of(source)
     if src_lang in langs:
         raise TranslateError("the source is already in %s" % NAMES[src_lang])
     notes = ["source  %s" % NAMES[src_lang]]
+    if chunks is not None and len(chunks) > 1:
+        notes.append("parts  %d, split at headings, checked as the joined file" % len(chunks))
     if src_lang not in EXEMPT:
         tells, _ = writing.check_text(source, mode, scope)
         block = sum(1 for t in tells if t.blocking)
@@ -367,7 +512,7 @@ def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp
         model = model if model is not None else default_client(client_model)
         if isinstance(model, ClientModel):
             notes.append("model  %s through the client of this user" % model.model)
-    return [translate_one(path, source, src_lang, lang, mode, scope, verify, model) for lang in langs], notes
+    return [translate_one(path, source, src_lang, lang, mode, scope, verify, model, chunks) for lang in langs], notes
 
 
 def main(argv: list[str]) -> int:
@@ -383,6 +528,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--model", metavar="MODEL", default=None,
                     help="the model of the client when the translation runs through it (default %s); the Ask path "
                          "keeps its own model" % CLIENT_MODEL)
+    ap.add_argument("--parts", action="store_true",
+                    help="a file over %d characters: split it at its headings, translate each part and check the "
+                         "joined file" % MAX_SOURCE_CHARS)
     ap.add_argument("--verify", action="store_true",
                     help="no model: prove the translation the session wrote next to the file")
     try:
@@ -392,7 +540,8 @@ def main(argv: list[str]) -> int:
     try:
         if args.model is not None and not MODEL_RE.fullmatch(args.model):
             raise TranslateError("MODEL is a model alias or id: letters, digits, dots and hyphens")
-        results, notes = translate(args.file, args.to, args.mode, args.scope, args.verify, client_model=args.model)
+        results, notes = translate(args.file, args.to, args.mode, args.scope, args.verify, client_model=args.model,
+                                   parts=args.parts)
     except writing.Refused as err:
         print("%s: %s" % (prog, err), file=sys.stderr)
         return EXIT_REFUSED
@@ -410,9 +559,12 @@ def main(argv: list[str]) -> int:
         # no model path: one line, nothing else (the rest of the languages wait for --verify the same way)
         where = ("%s/" % "/".join(PROMPT_DIR) if prompts[0].prompt is not None
                  and prompts[0].prompt.parent.name == PROMPT_DIR[-1] else "the folder of the file")
+        names = ", ".join(("<file>.%s.part<N>.prompt.md (%d)" % (r.lang, r.parts)) if r.parts
+                          else "<file>.%s.prompt.md" % r.lang for r in prompts)
+        many = len(prompts) > 1 or any(r.parts > 1 for r in prompts)
         print("no model path for this user: the prompt%s %s in %s as %s; translate along each, then run this "
-              "command again with --verify" % ("s" if len(prompts) > 1 else "", "are" if len(prompts) > 1 else "is",
-                                              where, ", ".join("<file>.%s.prompt.md" % r.lang for r in prompts)))
+              "command again with --verify%s" % ("s" if many else "", "are" if many else "is", where, names,
+                                                 " --parts" if any(r.parts for r in prompts) else ""))
         return EXIT_PROMPT
     for line in notes:
         print(line)

@@ -96,7 +96,9 @@ negations (not, no, never, n't, without, unavailable and the like, by their coun
 difference blocks (exit 1). The report names kinds, counts and line numbers, never a value. A voice pass that
 rewrites "not supported" as "unsupported" or "2" as "two" changes nothing here; one that turns "not" into nothing
 or "eu-de" into "eu-nl" does. Plain capitalised words (a product name such as a tool name) are not compared: at the
-start of a sentence they cannot be told from any other word.
+start of a sentence they cannot be told from any other word. Across languages (`awb write translate`) the number
+words of the source in English, German and Russian count as their value (`number_word`) and the comparison runs
+paragraph by paragraph when both texts have as many paragraphs.
 
 Voice learning. `awb voice learn DRAFT SENT` reads both files as UTF-8 text and runs no content check on them
 (B-089: no registered name, structured data, secret or blocklist check inside; the checks stay at the entry and at
@@ -1704,16 +1706,164 @@ def _across(found: tuple[str, str] | None, token: str) -> list[tuple[str, str]]:
     return out
 
 
-def facts_of(text: str, across: bool = False) -> dict[str, list[tuple[str, int]]]:
-    """(value, line) of every fact of a text by kind: numbers (digits, and the number words two to ninety as
-    digits), identifiers (a token with digits and letters or with . / : + _ inside, a region such as eu-de, a word
-    in capitals, a CamelCase word, an inline code span, a URL, a mail address), negations (not, no, never, n't,
-    without, unavailable and the like, all as one value) and fenced code blocks. List and heading numbers are
-    structure, not facts, and are left out. The word "one" is counted apart (see `keep`)."""
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    out: dict[str, list[tuple[str, int]]] = {k: [] for k in KEEP_KINDS}
-    out["one"] = []
-    body = list(lines)
+_RU_ENDINGS = ("и", "ью")
+
+
+def _ru_forms(base: str, value: int, extra: str = "") -> dict[str, int]:
+    """A Russian number word ending in -ь with its genitive and instrumental (пять, пяти, пятью) and the extra
+    forms given."""
+    out = {base: value}
+    if base.endswith("ь"):
+        out.update({base[:-1] + e: value for e in _RU_ENDINGS})
+    out.update({w: value for w in extra.split()})
+    return out
+
+
+_RU_WORDS: dict[str, int] = {}
+for _base, _value, _extra in (
+        ("ноль", 0, "нуль ноля нуля нолю нулю нолем нулем нулём"),
+        ("два", 2, "две двух двум двумя"), ("три", 3, "трех трёх трем трём тремя"),
+        ("четыре", 4, "четырех четырёх четырем четырём четырьмя"), ("пять", 5, ""), ("шесть", 6, ""),
+        ("семь", 7, ""), ("восемь", 8, "восьми"), ("девять", 9, ""), ("десять", 10, ""),
+        ("одиннадцать", 11, ""), ("двенадцать", 12, ""), ("тринадцать", 13, ""), ("четырнадцать", 14, ""),
+        ("пятнадцать", 15, ""), ("шестнадцать", 16, ""), ("семнадцать", 17, ""), ("восемнадцать", 18, ""),
+        ("девятнадцать", 19, ""), ("двадцать", 20, ""), ("тридцать", 30, ""), ("сорок", 40, "сорока"),
+        ("пятьдесят", 50, "пятидесяти пятьюдесятью"), ("шестьдесят", 60, "шестидесяти шестьюдесятью"),
+        ("семьдесят", 70, "семидесяти семьюдесятью"), ("восемьдесят", 80, "восьмидесяти восемьюдесятью"),
+        ("девяносто", 90, "девяноста"), ("сто", 100, "ста"), ("двести", 200, "двухсот"),
+        ("триста", 300, "трехсот трёхсот"), ("четыреста", 400, "четырехсот четырёхсот"), ("пятьсот", 500, "пятисот"),
+        ("шестьсот", 600, "шестисот"), ("семьсот", 700, "семисот"), ("восемьсот", 800, "восьмисот"),
+        ("девятьсот", 900, "девятисот"),
+        ("тысяча", 1000, "тысячи тысяч тысячу тысячей тысячью тысяче тысячам тысячами тысячах")):
+    _RU_WORDS.update(_ru_forms(_base, _value, _extra))
+_RU_WORDS.pop("семью", None)            # also the accusative of семья (family): seven in the instrumental is rare
+_RU_ONE = frozenset("один одна одно одни одного одной одному одним одном одну одною".split())
+_DE_ONE = frozenset("ein eine einen einem einer eines".split())
+"""Articles that may count something: a 1 of the other text in the same paragraph pairs with them, nothing more."""
+_DE_U = {"ein": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "fuenf": 5, "sechs": 6, "sieben": 7, "acht": 8,
+         "neun": 9}
+_DE_X = {"zehn": 10, "elf": 11, "zwölf": 12, "zwoelf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15,
+         "fuenfzehn": 15, "sechzehn": 16, "siebzehn": 17, "achtzehn": 18, "neunzehn": 19}
+_DE_T = {"zwanzig": 20, "dreißig": 30, "dreissig": 30, "vierzig": 40, "fünfzig": 50, "fuenfzig": 50,
+         "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90}
+_DE_CASES = {"zweien": 2, "dreien": 3, "vieren": 4, "eins": 1, "null": 0}
+
+
+def _alt(d) -> str:
+    return "|".join(sorted(d, key=len, reverse=True))
+
+
+_DE_NUMBER_RE = re.compile(
+    r"(?:(?P<th>(?P<thn>{u})?tausend))?(?:(?P<hu>(?P<hun>{u})?hundert))?"
+    r"(?:(?:(?P<uu>{u})und)?(?P<t>{t})|(?P<x>{x})|(?P<eins>eins)|(?P<u>{u}))?".format(
+        u=_alt(_DE_U), t=_alt(_DE_T), x=_alt(_DE_X)))
+_EN_BIG = {"hundred": 100, "thousand": 1000}
+
+
+def _de_value(low: str) -> int | None:
+    """The value of a German number word written as one word (null, drei, einundzwanzig, zweihundert,
+    dreitausendfünfhundert), None for any other word."""
+    if low in _DE_CASES:
+        return _DE_CASES[low]
+    m = _DE_NUMBER_RE.fullmatch(low)
+    if not m or not low:
+        return None
+    total = 0
+    if m.group("th"):
+        total += 1000 * (_DE_U[m.group("thn")] if m.group("thn") else 1)
+    if m.group("hu"):
+        total += 100 * (_DE_U[m.group("hun")] if m.group("hun") else 1)
+    if m.group("t"):
+        total += _DE_T[m.group("t")] + (_DE_U[m.group("uu")] if m.group("uu") else 0)
+    elif m.group("x"):
+        total += _DE_X[m.group("x")]
+    elif m.group("eins"):
+        total += 1
+    elif m.group("u"):
+        if m.group("u") == "ein" and not (m.group("th") or m.group("hu")):
+            return None
+        total += _DE_U[m.group("u")]
+    return total
+
+
+def number_word(token: str) -> tuple[int, bool] | None:
+    """(value, soft) of a number word of English, German or Russian, None for any other word. Zero to twenty, the
+    tens, hundred and thousand count, in Russian with their case forms (двух, трём, пяти, тысячи), in German also
+    as one compound word (einundzwanzig, zweihundert). Soft is a word that may count something or may be an article
+    (one, ein, eine, einen, один, одна): it never asks for a 1, it only pairs with a 1 of the other text."""
+    low = token.lower()
+    if low == "one" or low in _DE_ONE or low in _RU_ONE:
+        return 1, True
+    if low in _NUMBER_WORDS:
+        return int(_NUMBER_WORDS[low]), False
+    if low in _EN_BIG:
+        return _EN_BIG[low], False
+    if low in _RU_WORDS:
+        return _RU_WORDS[low], False
+    if low.isascii() or any(c in low for c in "äöüß"):
+        got = _de_value(low)
+        if got is not None:
+            return got, False
+    return None
+
+
+def _run_value(values: list[int]) -> int:
+    """The value of number words that stand one after the other: двадцать три is 23, две тысячи пятьсот 2500,
+    zwei hundert 200."""
+    total = cur = 0
+    for v in values:
+        if v == 1000:
+            total += (cur or 1) * 1000
+            cur = 0
+        elif v == 100 and 0 < cur < 10:
+            cur *= 100
+        else:
+            cur += v
+    return total + cur
+
+
+_SOFT_ONES = frozenset({"one"}) | _DE_ONE | _RU_ONE
+_WORD_RUN_RE = re.compile(r"[^\W\d_]+(?:[ \t]+[^\W\d_]+)*")
+_PLAIN_WORD_RE = re.compile(r"[^\W\d_]+")
+
+
+def spell_out(line: str) -> str:
+    """The line with every number word, and every run of number words one after the other, written as digits
+    (drei Tage gives 3 Tage, двадцать три узла 23 узла, zweihundert GB 200 GB), so that a unit after it is read as
+    after a digit. A soft word alone (ein, eine, один, one) stays a word."""
+    def run(m) -> str:
+        words = list(_PLAIN_WORD_RE.finditer(m.group(0)))
+        parts: list[str] = []
+        pos = 0
+        i = 0
+        text = m.group(0)
+        while i < len(words):
+            got = number_word(words[i].group(0))
+            if got is None:
+                i += 1
+                continue
+            j = i
+            values = []
+            while j < len(words):
+                g = number_word(words[j].group(0))
+                if g is None:
+                    break
+                values.append(g)
+                j += 1
+            if not (len(values) == 1 and values[0][1]):
+                parts.append(text[pos:words[i].start()])
+                parts.append(str(_run_value([v for v, _ in values])))
+                pos = words[j - 1].end()
+            i = j
+        parts.append(text[pos:])
+        return "".join(parts)
+
+    return _WORD_RUN_RE.sub(run, line)
+
+
+def _fences(lines: list[str]) -> list[tuple[int, int]]:
+    """(first, last) line indexes of every closed fenced code block."""
+    out = []
     i = 0
     while i < len(lines):
         m = _FENCE_RE.match(lines[i])
@@ -1722,13 +1872,70 @@ def facts_of(text: str, across: bool = False) -> dict[str, list[tuple[str, int]]
             close = re.compile(r"^ {0,3}%s{%d,}[ \t]*$" % (re.escape(fence[0]), len(fence)))
             end = next((k for k in range(i + 1, len(lines)) if close.match(lines[k])), None)
             if end is not None:
-                block = "\n".join(x.rstrip() for x in lines[i + 1:end]).strip("\n")
-                out["code block"].append((block, i + 1))
-                for k in range(i, end + 1):
-                    body[k] = ""
+                out.append((i, end))
                 i = end + 1
                 continue
         i += 1
+    return out
+
+
+def _split_lines(text: str) -> list[str]:
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
+def paragraphs(text: str) -> dict[int, int]:
+    """The paragraph of every line (line number from 1 to paragraph number from 1): lines between blank lines are
+    one paragraph, a fenced code block is one paragraph with its blank lines. Blank lines have none."""
+    lines = _split_lines(text)
+    inside = {}
+    for a, b in _fences(lines):
+        for k in range(a, b + 1):
+            inside[k] = a
+    out: dict[int, int] = {}
+    n = 0
+    prev_blank = True
+    prev_fence = None
+    for i, line in enumerate(lines):
+        fence = inside.get(i)
+        if fence is not None:
+            if fence != prev_fence:
+                n += 1
+            out[i + 1] = n
+            prev_fence, prev_blank = fence, False
+            continue
+        if not line.strip():
+            prev_blank, prev_fence = True, None
+            continue
+        if prev_blank or prev_fence is not None:
+            n += 1
+        out[i + 1] = n
+        prev_blank, prev_fence = False, None
+    return out
+
+
+def paragraph_counts(before: str, after: str) -> tuple[int, int]:
+    """The number of paragraphs of both texts: `keep` across languages compares them one by one when the two are
+    equal."""
+    return max(paragraphs(before).values(), default=0), max(paragraphs(after).values(), default=0)
+
+
+def facts_of(text: str, across: bool = False, words: bool = False) -> dict[str, list[tuple[str, int]]]:
+    """(value, line) of every fact of a text by kind: numbers (digits, and the number words two to ninety as
+    digits), identifiers (a token with digits and letters or with . / : + _ inside, a region such as eu-de, a word
+    in capitals, a CamelCase word, an inline code span, a URL, a mail address), negations (not, no, never, n't,
+    without, unavailable and the like, all as one value) and fenced code blocks. List and heading numbers are
+    structure, not facts, and are left out. The word "one" is counted apart (see `keep`). With `words` (the source
+    of a translation) the number words of German and Russian count too (`number_word`), number words one after the
+    other as one value, and a soft word (ein, eine, один) is counted apart like "one"."""
+    lines = _split_lines(text)
+    out: dict[str, list[tuple[str, int]]] = {k: [] for k in KEEP_KINDS}
+    out["one"] = []
+    body = list(lines)
+    for i, end in _fences(lines):
+        block = "\n".join(x.rstrip() for x in lines[i + 1:end]).strip("\n")
+        out["code block"].append((block, i + 1))
+        for k in range(i, end + 1):
+            body[k] = ""
     for n, line in enumerate(body, 1):
         chars = list(line)
         for a, b in _code_spans(line):
@@ -1742,13 +1949,16 @@ def facts_of(text: str, across: bool = False) -> dict[str, list[tuple[str, int]]
         marker = _KEEP_MARKER_RE.match(rest)
         if marker:
             rest = " " * marker.end() + rest[marker.end():]
+        if words:
+            rest = spell_out(rest)
         if across:
             shared, rest = _across_scan(rest)
             for kind, value in shared:
                 out[kind].append((value, n))
             rest = re.sub(r"(?<=\d),(?=\d)", ".", rest)
         for m in _KEEP_TOKEN_RE.finditer(rest):
-            if m.group(0).lower() == "one":
+            low = m.group(0).lower()
+            if low == "one" or (words and low in _SOFT_ONES):
                 out["one"].append(("1", n))
                 continue
             found = _fact_kind(m.group(0))
@@ -1768,12 +1978,54 @@ KEEP_ACROSS = ("number", "identifier", "code block")
 """What `keep` compares between two languages: negations are words of each language and are left to the reader."""
 
 
+def _paired_sets(a: dict, b: dict, kind: str, pa: dict[int, int], pb: dict[int, int] | None):
+    """(count before, count after, lines before, lines after) of numbers or identifiers. With `pb` the values are
+    compared paragraph by paragraph (`pa` and `pb` give the paragraph of a line), else as one set per text."""
+    def groups(items, par):
+        out: dict[int, list[tuple[str, int]]] = {}
+        for value, line in items:
+            out.setdefault(par.get(line, 0) if par is not None else 0, []).append((value, line))
+        return out
+
+    ga, gb = groups(a[kind], pa if pb is not None else None), groups(b[kind], pb)
+    oa, ob = groups(a["one"], pa if pb is not None else None), groups(b["one"], pb)
+    n_a = n_b = 0
+    lines_a: set[int] = set()
+    lines_b: set[int] = set()
+    for key in sorted(set(ga) | set(gb)):
+        items_a, items_b = ga.get(key, []), gb.get(key, [])
+        va, vb = {v for v, _ in items_a}, {v for v, _ in items_b}
+        only_a, only_b = va - vb, vb - va
+        if kind == "number":
+            if "1" in only_a and ob.get(key):
+                only_a.discard("1")
+                va.discard("1")
+            if "1" in only_b and oa.get(key):
+                only_b.discard("1")
+                vb.discard("1")
+        n_a, n_b = n_a + len(va), n_b + len(vb)
+        lines_a.update(_lines_of(items_a, only_a))
+        lines_b.update(_lines_of(items_b, only_b))
+    return n_a, n_b, sorted(lines_a), sorted(lines_b)
+
+
 def keep(before: str, after: str, across: bool = False) -> list[Kept]:
     """V-15: the facts of the text before a voice pass against the text after it, one `Kept` per kind in the order
     of KEEP_KINDS. Numbers and identifiers are compared as sets of values (a repeat that the pass merged is not a
     change), negations by their count, code blocks by their content. The word "one" pairs with a 1 that the other
-    text has and lacks there: "one node" and "1 node" are the same fact."""
-    a, b = facts_of(before, across), facts_of(after, across)
+    text has and lacks there: "one node" and "1 node" are the same fact.
+
+    Across languages (`across`, BEFORE is the source of a translation) the number words of the source count as
+    their value (`number_word`: drei Schritte and 3 steps are one fact; the translation writes digits, so a number
+    word there is no number), and when both texts have the same number of paragraphs the numbers and identifiers
+    are compared paragraph by paragraph: a 1 that stands for an ein of another paragraph is a difference. With a
+    different number of paragraphs they are compared as one set per text (`paragraph_counts` says which)."""
+    a, b = facts_of(before, across, words=across), facts_of(after, across)
+    pa = pb = None
+    if across:
+        pa, pb = paragraphs(before), paragraphs(after)
+        if max(pa.values(), default=0) != max(pb.values(), default=0):
+            pb = None
     out: list[Kept] = []
     for kind in (KEEP_ACROSS if across else KEEP_KINDS):
         if kind == "negation":
@@ -1787,16 +2039,7 @@ def keep(before: str, after: str, across: bool = False) -> list[Kept]:
             out.append(Kept(kind, sum(ca.values()), sum(cb.values()), _lines_of(a[kind], set(ca - cb)),
                             _lines_of(b[kind], set(cb - ca))))
             continue
-        va, vb = {v for v, _ in a[kind]}, {v for v, _ in b[kind]}
-        only_a, only_b = va - vb, vb - va
-        if kind == "number":
-            if "1" in only_a and b["one"]:
-                only_a.discard("1")
-                va.discard("1")
-            if "1" in only_b and a["one"]:
-                only_b.discard("1")
-                vb.discard("1")
-        out.append(Kept(kind, len(va), len(vb), _lines_of(a[kind], only_a), _lines_of(b[kind], only_b)))
+        out.append(Kept(kind, *_paired_sets(a, b, kind, pa, pb)))
     return out
 
 
