@@ -27,7 +27,8 @@ a TERM or KILL signal without that record is named as a signal from outside (tcp
 holds its own notes/side-NAME.md, never over it; not
 one equal to the SIDE-RESULT.md of the start commit: an earlier result a merge brought in) and lists the
 commits and files of the branch; with `--merge` it merges side/NAME into the main branch (no fast-forward; a
-conflict is aborted and named) and removes the worktree and the branch. `stop` ends a running side session,
+conflict is aborted and named) and removes the worktree and the branch. A side session that ended with no result and no commit leaves its last client log and its .err, .json and .state files in
+notes/side-logs/NAME-STAMP/ (secrets wiped as awb clean wipes them) before anything is removed. `stop` ends a running side session,
 `drop` removes its worktree and branch without taking anything.
 
 `open` is for the owner who wants to talk to a side session himself (tcp-bytg 2026-11-30-10). A headless session
@@ -726,6 +727,8 @@ def take(name: str, merge: bool = False, cwd: Path | None = None) -> list[str]:
     out += ["  " + (ln if _display_safe(ln) else "[withheld]") for ln in log.splitlines()[:20]]
     out.append("files: %s" % (", ".join(f if _display_safe(f) else "[withheld]" for f in files[:30])
                               if files else "none"))
+    if fresh is None and not log:
+        out.append(_keep_logs(root, name, p))
     if merge and log:
         try:
             _merge(root, name, fresh, note or _plain_note(name))
@@ -739,6 +742,87 @@ def take(name: str, merge: bool = False, cwd: Path | None = None) -> list[str]:
     if merge:
         out.append(_drop(root, name))
     return out
+
+
+LOGS = "side-logs"
+MAX_LOG = 16 * 1024 * 1024
+"""Bytes of the client's transcript `take` keeps at most (its end, where the side session stopped)."""
+
+
+def _transcript(root: Path, p: dict[str, Path]) -> Path | None:
+    """The side session's last client log: the transcript of the conversation the answer names, else the newest
+    transcript in the client's folder of the worktree; None when there is none."""
+    folder = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(p["wt"]))
+    sid = _conversation(root, p)
+    if sid:
+        f = folder / (sid + ".jsonl")
+        if f.is_file() and not f.is_symlink():
+            return f
+    try:
+        found = [(f.stat().st_mtime, f) for f in folder.iterdir()
+                 if f.suffix == ".jsonl" and _SESSION_RE.fullmatch(f.stem) and f.is_file() and not f.is_symlink()]
+    except OSError:
+        return None
+    return max(found)[1] if found else None
+
+
+def _read_tail(path: Path, limit: int) -> str:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError("not a regular file")
+        if st.st_size > limit:
+            f.seek(st.st_size - limit)
+            raw = f.read(limit)
+            raw = raw[raw.find(b"\n") + 1:]
+        else:
+            raw = f.read(limit)
+    return raw.decode("utf-8", errors="replace")
+
+
+def _keep_logs(root: Path, name: str, p: dict[str, Path]) -> str:
+    """Ask 2026-12-11-tcp-bqxi-3: a side session that ended with no result and no commit leaves its trace. Its last
+    client log and its .err, .json and .state files go to notes/side-logs/NAME-STAMP/ of the main folder, each with
+    its secrets wiped as `awb clean` wipes them (cleanlogs), so `take --merge` and `drop` no longer lose why it
+    ended. One line says where they are."""
+    from collections import Counter
+
+    from awb import cleanlogs
+
+    found: list[tuple[str, str]] = []
+    for key, suffix in (("err", ".err"), ("out", ".json"), ("state", ".state")):
+        try:
+            if _plain(root, p[key]):
+                found.append((name + suffix, _read(root, p[key], MAX_LOG)))
+        except (OSError, ValueError, SideError):
+            continue
+    try:
+        log = _transcript(root, p)
+        if log is not None:
+            found.append(("client-log.jsonl", _read_tail(log, MAX_LOG)))
+    except (OSError, ValueError):
+        pass
+    if not found:
+        return "logs: none kept (no client log and no .err, .json or .state file)"
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    base = root / NOTES / LOGS
+    rel = "%s/%s/%s-%s" % (NOTES, LOGS, name, stamp)
+    n = 1
+    while os.path.lexists(root / rel):
+        n += 1
+        rel = "%s/%s/%s-%s-%d" % (NOTES, LOGS, name, stamp, n)
+    for folder in (root / NOTES, base, root / rel):
+        if os.path.lexists(folder) and not _plain(root, folder, directory=True):
+            return "logs: none kept (%s is not a plain folder)" % folder.relative_to(root).as_posix()
+        folder.mkdir(mode=0o700, exist_ok=True)
+    counts: Counter = Counter()
+    for fname, text in found:
+        clean = cleanlogs.drop_secret_lines(cleanlogs.wipe_secrets(text, counts), counts)
+        _write(root, root / rel / fname, clean)
+    wiped = sum(counts.values())
+    return ("logs: no result and no commit, so its client log and .err, .json and .state files are kept in %s/ "
+            "(%d file(s), %d secret(s) wiped)" % (rel, len(found), wiped))
 
 
 def _plain_note(name: str) -> str:
