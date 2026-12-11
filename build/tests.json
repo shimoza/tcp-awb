@@ -42153,6 +42153,69 @@
    "name": "lab Terraform plan: a custom role may carry only the two OIDC key rotation IAM actions, each named exactly",
    "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_a_custom_role_may_carry_only_the_two_oidc_key_rotation_actions",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-13-drop-removes-the-match-and-keeps-the-line-whole-in-the-dropped-file",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: drop removes the match and keeps the line whole in the dropped file",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_drop_removes_the_match_and_keeps_the_line_whole_in_the_dropped_file",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-drop-dry-run-lists-without-change",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: drop dry run lists without change",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_drop_dry_run_lists_without_change",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-drop-filters-by-inside-and-project",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: drop filters by inside and project",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_drop_filters_by_inside_and_project",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-drop-refuses-nothing-and-more-than-five-and-names-each",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: drop refuses nothing and more than five and names each",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_drop_refuses_nothing_and_more_than_five_and_names_each",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-rename-sets-the-done-text-of-exactly-one",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: rename sets the done text of exactly one",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_rename_sets_the_done_text_of_exactly_one",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-a-project-session-drops-only-its-own-entries",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: a project session drops only its own entries",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_a_project_session_drops_only_its_own_entries",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-the-report-by-project-folds-smaller-steps-of-one-day",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: the report by project folds smaller steps of one day",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_the_report_by_project_folds_smaller_steps_of_one_day",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-a-request-is-never-folded",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: a request is never folded",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_a_request_is_never_folded",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-13-the-period-report-lists-work-with-steps-folded",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-13",
+   "name": "ledger blocks: the period report lists work with steps folded",
+   "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_the_period_report_lists_work_with_steps_folded",
+   "status": "passing"
   }
  ],
  "total_tests": 6022,

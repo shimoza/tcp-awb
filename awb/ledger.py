@@ -7,7 +7,9 @@
     awb ledger request --done TEXT --started HH:MM|--start-words TEXT|--minutes N [--ended HH:MM] [--inside C]
                        [--tag T]... [--kind K] [--outcome TEXT] [--deliverable P]... [--date D]
     awb ledger fix-request [--started HH:MM] [--ended HH:MM] [--minutes N] [--inside C]
-    awb report --by customer|tech|kind|project [--from D] [--to D] [--format md|html]
+    awb ledger drop --date D --match TEXT [--inside C|--project C] [--reason TEXT] [--dry-run]
+    awb ledger rename --date D --match TEXT --done NEW [--inside C|--project C] [--reason TEXT] [--dry-run]
+    awb report --by customer|tech|kind|project [--from D] [--to D] [--format md|html] [--steps]
     awb report --by questions                     the monthly count of replies that end with a question
     awb report --period [--from D] [--to D] ...   the period report in three blocks (awb/period.py)
     awb report --codes [--out FILE] [--put] ...   the codes file of the report workbook (awb/reportcodes.py)
@@ -38,6 +40,17 @@ every request is one line of its own. The start is given (--started HH:MM), take
 (--minutes N); the end is --ended HH:MM or now. `awb ledger fix-request` sets the start or the end of the newest
 request again when the owner corrects them. An entry without the five fields is an ordinary entry, so every older
 week file stays valid.
+
+Drop and rename (dev ask 2026-12-11-tcp-bqxi-13). The report holds blocks of work, not every small step.
+`awb ledger drop` removes the entries of one date whose done text holds a text (case-insensitive), at most
+`MAX_DROP` at once; `awb ledger rename` sets the done text of exactly one. The week file is rewritten under the
+same exclusive lock as an append. History stays append-only: every removed or renamed line goes whole into
+`<shared>/ledger/dropped/YYYY-Www.jsonl` (`DROP_FIELDS`: dropped_at, action, reason, entry). A session that runs
+in a project folder may touch only entries whose inside or project is that project's code.
+
+Smaller steps. `awb report --by project` (and `awb report --period`, awb/period.py) folds the entries of one
+project and one day of a kind of `STEP_KINDS` without a deliverable into one line "N smaller steps" under the block
+entries of that day, when there are two or more; `--steps` lists every entry. A request is never folded.
 
 Questions. An inquiry entry (kind inquiry) of a customer or partner question carries four more fields,
 `INQUIRY_FIELDS`: qtype (the type of the question, one of `QTYPES`), services (the service keys it was about, as
@@ -110,6 +123,15 @@ _TAG_RE = re.compile(r"[a-z0-9][a-z0-9.+-]{0,47}")
 _DASH_RE = re.compile(r"\s*\u2014\s*|\s+\u2013\s+")
 _COMMA_AND_OR_RE = re.compile(r",\s*(?=(?:and|or)\b)", re.IGNORECASE)
 _SPACES_RE = re.compile(r"[ \t]{2,}")
+MAX_DROP = 5
+"""Entries one `awb ledger drop` removes at most."""
+DROP_FIELDS = ("dropped_at", "action", "reason", "entry")
+"""The fields of a line of `<shared>/ledger/dropped/YYYY-Www.jsonl`; entry is the removed line whole."""
+DROPPED_DIR = "dropped"
+STEP_KINDS = ("other", "proof", "inquiry")
+"""Kinds of an entry that is a smaller step when it has no deliverable (`is_step`)."""
+SHOW_CHARS = 80
+"""Characters of a done text a drop or rename shows per match."""
 _CHECK_CHUNK = 500_000
 """Characters per request of the joined name check (the vault daemon takes requests up to 4 MB)."""
 
@@ -143,6 +165,8 @@ class Entry:
     services: list[str] = field(default_factory=list)
     facts: list[str] = field(default_factory=list)
     gap: str = ""
+    folded: int = 0
+    """Only on a line of a report (`fold`): the number of smaller steps it stands for. Never written."""
 
     def as_dict(self) -> dict:
         keys = FIELDS + (REQUEST_FIELDS if self.request else ()) + (INQUIRY_FIELDS if self.qtype else ())
@@ -780,8 +804,46 @@ def _entries_word(n: int) -> str:
     return "%d %s" % (n, "entry" if n == 1 else "entries")
 
 
-def render(entries: list[Entry], by: str, fmt: str = "md", start=None, end=None) -> str:
-    """The report text: Markdown or a small HTML page with one table per group."""
+def is_step(e: Entry) -> bool:
+    """A smaller step: an entry of a project, a kind of STEP_KINDS and no deliverable; never a request."""
+    return not e.request and e.project != NONE and e.kind in STEP_KINDS and not e.deliverables
+
+
+FOLD_RULE = ("Smaller steps (kind %s without a deliverable) of one project and one day are one line \"N smaller "
+             "steps\" under the block entries of that day; --steps lists every entry." % (", ".join(STEP_KINDS[:-1]) + " or " + STEP_KINDS[-1]))
+
+
+def fold(entries: list[Entry]) -> list[Entry]:
+    """The entries with the smaller steps of one project and one day folded into one line after the other entries
+    of that project and day, when there are two or more of them. The days and the entries keep their order. A
+    folded line is an Entry made for the report only (`folded` holds the count, kind the kinds with counts)."""
+    days: dict[tuple[str, str], list[Entry]] = {}
+    for e in entries:
+        days.setdefault((e.project, e.date), []).append(e)
+    out: list[Entry] = []
+    for (project, day), rows in days.items():
+        steps = [e for e in rows if is_step(e)]
+        if len(steps) < 2:
+            out += rows
+            continue
+        out += [e for e in rows if not is_step(e)]
+        kinds: dict[str, int] = {}
+        for e in steps:
+            kinds[e.kind] = kinds.get(e.kind, 0) + 1
+        customers = {e.customer for e in steps}
+        partners = {e.partner for e in steps}
+        out.append(Entry(
+            date=day, project=project, customer=customers.pop() if len(customers) == 1 else NONE,
+            partner=partners.pop() if len(partners) == 1 else NONE,
+            tags=list(dict.fromkeys(t for e in steps for t in e.tags)),
+            kind=", ".join("%s %d" % kv for kv in sorted(kinds.items(), key=lambda kv: (-kv[1], kv[0]))),
+            done="%d smaller steps" % len(steps), folded=len(steps)))
+    return out
+
+
+def render(entries: list[Entry], by: str, fmt: str = "md", start=None, end=None, steps: bool = False) -> str:
+    """The report text: Markdown or a small HTML page with one table per group. By project the smaller steps of
+    one day are folded (`fold`) unless `steps`."""
     if fmt not in FORMATS:
         raise LedgerError("format must be md or html")
     start = parse_date(start) if start is not None else None
@@ -792,16 +854,22 @@ def render(entries: list[Entry], by: str, fmt: str = "md", start=None, end=None)
                "%s in %s." % (_entries_word(len(entries)), _plural(len(groups), "group"))]
     if by == "tech":
         summary.append("An entry with several tags is listed under each tag.")
+    shown = groups
+    if by == "project" and not steps:
+        shown = {k: fold(rows) for k, rows in groups.items()}
+        if any(e.folded for rows in shown.values() for e in rows):
+            summary.append(FOLD_RULE)
     if fmt == "html":
-        return _render_html(title, summary, groups)
-    return _render_md(title, summary, groups)
+        return _render_html(title, summary, groups, shown)
+    return _render_md(title, summary, groups, shown)
 
 
 def _md_cell(text: str) -> str:
     return text.replace("\\", "\\\\").replace("|", "\\|")
 
 
-def _render_md(title: str, summary: list[str], groups: dict[str, list[Entry]]) -> str:
+def _render_md(title: str, summary: list[str], groups: dict[str, list[Entry]], shown=None) -> str:
+    shown = groups if shown is None else shown
     out = ["# %s" % title, "", " ".join(summary), ""]
     if not groups:
         out.append("No entries in the period.")
@@ -814,7 +882,7 @@ def _render_md(title: str, summary: list[str], groups: dict[str, list[Entry]]) -
         out += ["## %s (%s)" % (k, _entries_word(len(rows))), ""]
         out.append("| %s |" % " | ".join(COLUMNS))
         out.append("|%s" % (" --- |" * len(COLUMNS)))
-        for e in rows:
+        for e in shown[k]:
             out.append("| %s |" % " | ".join(_md_cell(c) for c in _cells(e)))
         out.append("")
     return "\n".join(out).rstrip("\n") + "\n"
@@ -826,7 +894,8 @@ _STYLE = ("body{font-family:sans-serif;margin:1.5em;color:#222}"
           "th{background:#eee}")
 
 
-def _render_html(title: str, summary: list[str], groups: dict[str, list[Entry]]) -> str:
+def _render_html(title: str, summary: list[str], groups: dict[str, list[Entry]], shown=None) -> str:
+    shown = groups if shown is None else shown
     esc = html.escape
     out = ["<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
            "<title>%s</title>" % esc(title), "<style>%s</style>" % _STYLE, "</head>", "<body>",
@@ -846,7 +915,7 @@ def _render_html(title: str, summary: list[str], groups: dict[str, list[Entry]])
             out.append("<table>")
             out.append("<thead><tr>%s</tr></thead>" % "".join("<th>%s</th>" % c for c in COLUMNS))
             out.append("<tbody>")
-            for e in rows:
+            for e in shown[k]:
                 out.append("<tr>%s</tr>" % "".join("<td>%s</td>" % esc(c) for c in _cells(e)))
             out.append("</tbody>")
             out.append("</table>")
@@ -854,12 +923,13 @@ def _render_html(title: str, summary: list[str], groups: dict[str, list[Entry]])
     return "\n".join(out) + "\n"
 
 
-def report(by: str, start=None, end=None, fmt: str = "md", p: config.Paths | None = None) -> str:
+def report(by: str, start=None, end=None, fmt: str = "md", p: config.Paths | None = None,
+           steps: bool = False) -> str:
     """Load and render the entries as written."""
     p = p or config.paths()
     if start is not None and end is not None and parse_date(start) > parse_date(end):
         raise LedgerError("--from is after --to")
-    return render(load(p, start, end), by, fmt, start, end)
+    return render(load(p, start, end), by, fmt, start, end, steps)
 
 
 # --------------------------------------------------------------------------- requests
@@ -1016,6 +1086,113 @@ def fix_request(started=None, ended=None, minutes=None, inside=None, p: config.P
     raise LedgerError("no request in this week or the week before%s" % (" inside that project" if inside else ""))
 
 
+# --------------------------------------------------------------------------- drop and rename
+
+
+@dataclass
+class Changed:
+    """What a drop or rename found (and did unless dry): the week file, the matched entries, the new done text."""
+    week: str
+    matches: list[Entry]
+    done: str = ""
+    dry: bool = False
+
+
+def _shown(e: Entry) -> str:
+    """One match as a drop or rename shows it: date, start-end and the first SHOW_CHARS characters of done."""
+    span = "%s-%s" % (moment(e.start).strftime("%H:%M"), moment(e.end).strftime("%H:%M")) if e.request else "-"
+    text = e.done if len(e.done) <= SHOW_CHARS else e.done[:SHOW_CHARS] + "..."
+    return "%s %s %s" % (e.date, span, text)
+
+
+def _owned_by(e: Entry, code: str) -> bool:
+    return e.inside == code or e.project == code
+
+
+def _scope(inside, project, host: str) -> tuple[str | None, str | None]:
+    """The filters of a drop or rename, checked against the project of the session (`host`, none outside one)."""
+    if inside not in (None, "") and project not in (None, ""):
+        raise LedgerError("give --inside or --project, not both")
+    inside = clean_code(inside, "project") if inside not in (None, "") else None
+    project = clean_code(project, "project") if project not in (None, "") else None
+    if host != NONE:
+        given = inside or project
+        if given not in (None, host):
+            raise LedgerError("a project session drops or renames only entries of its own project %s" % host)
+    return inside, project
+
+
+def change(day, match: str, *, new_done=None, inside=None, project=None, reason="", dry_run: bool = False,
+           host: str | None = None, p: config.Paths | None = None) -> Changed:
+    """Drop (new_done None) or rename the entries of `day` whose done text holds `match` (case-insensitive) and
+    whose inside or project matches the filter. A drop takes 1 to MAX_DROP entries, a rename exactly one; otherwise
+    LedgerError names the count and shows each match. The removed or old lines go whole into the dropped file of
+    the week first, then the week file is rewritten under its exclusive lock (the lock of `append_line`)."""
+    from awb import when
+
+    p = p or config.paths()
+    d = parse_date(day)
+    match = clean_text(match, "--match", required=True, limit=MAX_TEXT)
+    reason = clean_text(reason, "--reason", limit=MAX_ITEM)
+    if new_done is not None:
+        new_done = clean_text(new_done, "--done", required=True)
+    host = host_project() if host is None else host
+    inside, project = _scope(inside, project, host)
+    needle = match.casefold()
+    path = week_file(p, d)
+    action = "drop" if new_done is None else "rename"
+    try:
+        with _directory(path.parent) as folder:
+            with _regular(folder, path.name, os.O_RDWR) as fd:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                if os.fstat(fd).st_size > MAX_FILE_BYTES:
+                    raise LedgerError("ledger %s is too large" % path.name)
+                lines = os.pread(fd, MAX_FILE_BYTES, 0).decode("utf-8").split("\n")
+                found: list[tuple[int, dict, Entry]] = []
+                for n, line in enumerate(lines):
+                    if not line.strip():
+                        continue
+                    try:
+                        obj = jsonlimit.loads(line, object_pairs_hook=_unique_object)
+                        e = _entry_from(obj)
+                    except (ValueError, RecursionError, LedgerError):
+                        raise LedgerError("ledger %s line %d cannot be read" % (path.name, n + 1)) from None
+                    if e.date != d.isoformat() or needle not in e.done.casefold():
+                        continue
+                    if (inside and e.inside != inside) or (project and e.project != project):
+                        continue
+                    if host != NONE and not _owned_by(e, host):
+                        continue
+                    found.append((n, obj, e))
+                most = MAX_DROP if new_done is None else 1
+                if not found or len(found) > most:
+                    shown = "".join("\n  %s" % _shown(e) for _, _, e in found)
+                    raise LedgerError("%d entries of %s match; %s takes %s%s" % (
+                        len(found), d.isoformat(), action, "1 to %d" % most if most > 1 else "exactly 1", shown))
+                result = Changed(path.name[:-len(".jsonl")], [e for _, _, e in found], new_done or "", dry_run)
+                if dry_run:
+                    return result
+                at_now = stamp(when.now())
+                for _, obj, _ in found:
+                    append_line(path.parent / DROPPED_DIR / path.name,
+                                {"dropped_at": at_now, "action": action, "reason": reason, "entry": obj})
+                drop = {n for n, _, _ in found}
+                if new_done is None:
+                    lines = [line for n, line in enumerate(lines) if n not in drop]
+                else:
+                    n, obj, _ = found[0]
+                    lines[n] = json.dumps(_entry_from(dict(obj, done=new_done)).as_dict(), ensure_ascii=False)
+                new = "\n".join(lines).encode("utf-8")
+                os.pwrite(fd, new, 0)
+                os.ftruncate(fd, len(new))
+                os.fsync(fd)
+                return result
+    except FileNotFoundError:
+        raise LedgerError("no ledger file for %s" % d.isoformat()) from None
+    except UnicodeDecodeError:
+        raise LedgerError("ledger %s is not valid UTF-8" % path.name) from None
+
+
 # --------------------------------------------------------------------------- command line
 
 
@@ -1097,6 +1274,22 @@ def _cmd_fix_request(args, p: config.Paths) -> int:
     return EXIT_OK
 
 
+def _cmd_change(args, p: config.Paths) -> int:
+    new = getattr(args, "done", None)
+    r = change(args.date, args.match, new_done=new, inside=args.inside, project=args.project, reason=args.reason,
+               dry_run=args.dry_run, p=p)
+    verb = ("would drop" if r.dry else "dropped") if new is None else ("would rename" if r.dry else "renamed")
+    print("ledger: %s %d entr%s of %s:" % (verb, len(r.matches), "y" if len(r.matches) == 1 else "ies", r.week))
+    for e in r.matches:
+        print("  %s" % _shown(e))
+    if new is not None:
+        print("ledger: new done text: %s" % new)
+    if not r.dry:
+        print("ledger: the old line%s kept whole in %s/%s/%s.jsonl" % (
+            " is" if len(r.matches) == 1 else "s are", "ledger", DROPPED_DIR, r.week))
+    return EXIT_OK
+
+
 def _cmd_list(args, p: config.Paths) -> int:
     if args.start and args.end and args.start > args.end:
         raise LedgerError("--from is after --to")
@@ -1145,6 +1338,8 @@ def _main_report(argv: list[str]) -> int:
     ap.add_argument("--by", required=True, choices=BY + ("questions",))
     _range_args(ap)
     ap.add_argument("--format", dest="fmt", choices=FORMATS, default="md")
+    ap.add_argument("--steps", action="store_true",
+                    help="by project: list every smaller step instead of one line per project and day")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
@@ -1154,7 +1349,7 @@ def _main_report(argv: list[str]) -> int:
         sys.stdout.write(questions.render(config.paths()))
         return EXIT_OK
     try:
-        text = report(args.by, args.start, args.end, args.fmt)
+        text = report(args.by, args.start, args.end, args.fmt, steps=args.steps)
     except (LedgerError, OSError) as err:
         return _fail(prog, err)
     sys.stdout.write(text)
@@ -1219,6 +1414,21 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--minutes", type=int, default=None, metavar="N", help="the start counted back from the end")
     s.add_argument("--inside", default=None, help="the host project code of the request")
     s.set_defaults(func=_cmd_fix_request)
+    for name, text in (("drop", "remove up to %d entries of one day whose done text holds TEXT; the lines are kept "
+                                "whole in ledger/dropped/" % MAX_DROP),
+                       ("rename", "set the done text of exactly one entry of one day; the old line is kept whole in "
+                                  "ledger/dropped/")):
+        s = sub.add_parser(name, help=text)
+        s.add_argument("--date", required=True, type=iso_date, metavar="D", help="the date of the entries (ISO)")
+        s.add_argument("--match", required=True, metavar="TEXT",
+                       help="a text the done text holds (case-insensitive)")
+        if name == "rename":
+            s.add_argument("--done", required=True, metavar="NEW", help="the new done text (one line)")
+        s.add_argument("--inside", default=None, metavar="C", help="only entries done inside this project")
+        s.add_argument("--project", default=None, metavar="C", help="only entries of this project")
+        s.add_argument("--reason", default="", metavar="TEXT", help="why, kept in the dropped file")
+        s.add_argument("--dry-run", dest="dry_run", action="store_true", help="list the matches, change nothing")
+        s.set_defaults(func=_cmd_change)
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:

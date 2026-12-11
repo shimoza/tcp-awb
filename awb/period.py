@@ -1,6 +1,6 @@
 """The period report for the owner: every project with activity in a period, in three blocks.
 
-    awb report --period [--from D] [--to D] [--format md|html] [--reveal [--out PATH] [--replace]]
+    awb report --period [--from D] [--to D] [--format md|html] [--steps] [--reveal [--out PATH] [--replace]]
 
 What counts as activity of a project: its ledger entries, the commits of its repository and the changes of its
 STATE.md (the commits that touch it and the time the file was last written), each on a date inside the period.
@@ -11,7 +11,9 @@ Each project goes into one block by the rules of `BLOCKS` and `block_of`, the on
 prints them at its end. Per project: code, customer code, kind and state, first and last activity, the goal line
 of SCOPE.md, the ledger kinds and technologies with counts, the files of deliverables/ by type, whether a test
 tenant was used (rows of RESOURCES.md and calls of the key service's log, counts only) and the Status line of
-STATE.md. Above the blocks a summary: projects per block and per kind, ledger entries per kind and per technology.
+STATE.md, then its work: one line per ledger entry (date, kind, done), the smaller steps of one day folded into one
+line "N smaller steps" under the block entries of that day (`ledger.fold`, dev ask 2026-12-11-tcp-bqxi-13) unless
+`--steps`. Above the blocks a summary: projects per block and per kind, ledger entries per kind and per technology.
 
 Requests (`awb ledger request`, a side task done inside a project session) come after the three blocks in a block of
 their own, one line per request: date, start and end in German time with the minutes, kind, technologies, the project
@@ -86,6 +88,7 @@ class Item:
     deliverables: Counter = field(default_factory=Counter)
     resources: int = 0
     calls: int | None = 0                                    # None: the call log cannot be read here
+    work: list = field(default_factory=list)                 # the ledger entries of the project, oldest first
     block: int = 3
 
 
@@ -188,6 +191,7 @@ def gather(p: config.Paths, start: date | None, end: date) -> tuple[list[Item], 
         d = date.fromisoformat(e.date)
         dates[e.project].append(d)
         it.sources["ledger"] += 1
+        it.work.append(e)
         it.ledger_kinds[e.kind] += 1
         it.tech.update(e.tags)
         if e.customer != ledger.NONE and e.project not in rows:
@@ -260,6 +264,13 @@ def _fields(it: Item) -> list[tuple[str, str]]:
     ]
 
 
+def work_lines(it: Item, steps: bool = False) -> list[str]:
+    """The work of a project: one line per ledger entry, oldest first; smaller steps folded unless `steps`."""
+    rows = it.work if steps else ledger.fold(it.work)
+    return ["%s %s: %s" % (e.date, e.kind, e.done) if not e.folded else "%s %s (%s)" % (e.date, e.done, e.kind)
+            for e in rows]
+
+
 def _tally(rows: list[tuple[str, int]]) -> str:
     count: Counter = Counter()
     minutes: Counter = Counter()
@@ -304,7 +315,7 @@ def _summary(items: list[Item], entries: list[ledger.Entry]) -> list[tuple[str, 
 
 
 def render(items: list[Item], entries: list[ledger.Entry], start: date | None, end: date, fmt: str = "md",
-           written: date | None = None) -> str:
+           written: date | None = None, steps: bool = False) -> str:
     """The report as Markdown or as a small HTML page. Codes only."""
     if fmt not in ledger.FORMATS:
         raise PeriodError("format must be md or html")
@@ -317,9 +328,12 @@ def render(items: list[Item], entries: list[ledger.Entry], start: date | None, e
     rules.append("Activity: ledger entries, commits of the project's repository and changes of its STATE.md in the "
                  "period. The rules are applied in the order 3, 1, 2.")
     rules.append(REQUESTS_RULE)
+    if not steps:
+        rules.append(ledger.FOLD_RULE)
+    work = {it.code: work_lines(it, steps) for it in items}
     req_lines, req_counts = request_lines(entries)
     if fmt == "html":
-        return _render_html(title, intro, summary, blocks, rules, req_lines, req_counts)
+        return _render_html(title, intro, summary, blocks, rules, req_lines, req_counts, work)
     out = ["# %s" % title, "", intro, "", "## Summary", ""]
     out += ["- %s: %s" % kv for kv in summary]
     out.append("")
@@ -330,6 +344,9 @@ def render(items: list[Item], entries: list[ledger.Entry], start: date | None, e
         for it in its:
             out += ["### %s" % it.code, ""]
             out += ["- %s: %s" % kv for kv in _fields(it)]
+            if work[it.code]:
+                out.append("- work:")
+                out += ["  - %s" % line for line in work[it.code]]
             out.append("")
     out += ["## %s (%d)" % (REQUESTS_TITLE, len(req_lines)), ""]
     out += ["- %s" % line for line in req_lines] or ["none"]
@@ -339,10 +356,17 @@ def render(items: list[Item], entries: list[ledger.Entry], start: date | None, e
         out.append("")
     out += ["## Block rules", ""]
     out += ["- %s" % r for r in rules]
-    return "\n".join(ledger.plain(line) if line else line for line in out) + "\n"
+    return "\n".join(_plain_md(line) for line in out) + "\n"
 
 
-def _render_html(title, intro, summary, blocks, rules, req_lines=(), req_counts=()) -> str:
+def _plain_md(line: str) -> str:
+    """`ledger.plain` on a line, the indent of a nested list item kept."""
+    if line.startswith("  - "):
+        return "  - " + ledger.plain(line[4:])
+    return ledger.plain(line) if line else line
+
+
+def _render_html(title, intro, summary, blocks, rules, req_lines=(), req_counts=(), work=None) -> str:
     esc = lambda s: html.escape(ledger.plain(s))  # noqa: E731
     out = ["<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
            "<title>%s</title>" % esc(title), "<style>%s</style>" % ledger._STYLE, "</head>", "<body>",
@@ -356,6 +380,10 @@ def _render_html(title, intro, summary, blocks, rules, req_lines=(), req_counts=
         for it in its:
             out += ["<h3>%s</h3>" % esc(it.code), "<table><tbody>"]
             out += ["<tr><th>%s</th><td>%s</td></tr>" % (esc(k), esc(v)) for k, v in _fields(it)]
+            lines = (work or {}).get(it.code) or []
+            if lines:
+                out.append("<tr><th>work</th><td><ul>%s</ul></td></tr>" % "".join("<li>%s</li>" % esc(x)
+                                                                                for x in lines))
             out.append("</tbody></table>")
     out.append("<h2>%s (%d)</h2>" % (REQUESTS_TITLE, len(req_lines)))
     if not req_lines:
@@ -368,7 +396,7 @@ def _render_html(title, intro, summary, blocks, rules, req_lines=(), req_counts=
     return "\n".join(out) + "\n"
 
 
-def report(start=None, end=None, fmt: str = "md", p: config.Paths | None = None) -> str:
+def report(start=None, end=None, fmt: str = "md", p: config.Paths | None = None, steps: bool = False) -> str:
     """Gather and render, the texts as written."""
     p = p or config.paths()
     start = ledger.parse_date(start) if start is not None else None
@@ -376,7 +404,7 @@ def report(start=None, end=None, fmt: str = "md", p: config.Paths | None = None)
     if start is not None and start > end:
         raise PeriodError("--from is after --to")
     items, entries = gather(p, start, end)
-    return render(items, entries, start, end, fmt)
+    return render(items, entries, start, end, fmt, steps=steps)
 
 
 # --------------------------------------------------------------------------- names back, owner side only
@@ -454,6 +482,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--to", dest="end", type=ledger.iso_date, default=None, metavar="D",
                     help="last date (ISO); default today")
     ap.add_argument("--format", dest="fmt", choices=ledger.FORMATS, default="md")
+    ap.add_argument("--steps", action="store_true",
+                    help="list every smaller step of a project instead of one line per project and day")
     ap.add_argument("--reveal", action="store_true",
                     help="put the registered names back: the owner only, in his own terminal, never inside an "
                          "assistant session; to the terminal or to --out")
@@ -474,7 +504,7 @@ def main(argv: list[str]) -> int:
                 out = check_out(args.out, p)
             elif not sys.stdout.isatty():
                 raise PeriodError("--reveal prints to a terminal only, never to a pipe or a file; give --out PATH")
-        text = report(args.start, args.end, args.fmt, p)
+        text = report(args.start, args.end, args.fmt, p, steps=args.steps)
         if args.reveal:
             text, n = reveal_report(text, p, args.fmt)
             if out is not None:
