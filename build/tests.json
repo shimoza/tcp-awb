@@ -42440,8 +42440,92 @@
    "name": "bucket emails/: take all takes in and emails each under its folder",
    "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_take_all_takes_in_and_emails_each_under_its_folder",
    "status": "passing"
+  },
+  {
+   "id": "doctrace-a-traced-docx-reports-every-kind-by-class-and-place-never-the-font-name",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: a traced docx reports every kind by class and place never the font name",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_a_traced_docx_reports_every_kind_by_class_and_place_never_the_font_name",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-standard-fonts-pass-in-every-spelling",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: standard fonts pass in every spelling",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_standard_fonts_pass_in_every_spelling",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-comments-tracked-changes-and-hidden-text-are-reported-and-left-without-accept",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: comments tracked changes and hidden text are reported and left without accept",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_comments_tracked_changes_and_hidden_text_are_reported_and_left_without_accept",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-fix-writes-a-clean-copy-beside-the-file-that-word-readers-still-open",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: fix writes a clean copy beside the file that word readers still open",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_fix_writes_a_clean_copy_beside_the_file_that_word_readers_still_open",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-in-place-replaces-the-file",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: in place replaces the file",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_in_place_replaces_the_file",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-a-pptx-with-an-embedded-house-font-is-cleaned",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: a pptx with an embedded house font is cleaned",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_a_pptx_with_an_embedded_house_font_is_cleaned",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-an-xlsx-of-openpyxl-is-blocked-and-cleaned",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: an xlsx of openpyxl is blocked and cleaned",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_an_xlsx_of_openpyxl_is_blocked_and_cleaned",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-a-foreign-pdf-is-reported-only",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: a foreign pdf is reported only",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_a_foreign_pdf_is_reported_only",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-our-writers-write-clean-properties",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: our writers write clean properties",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_our_writers_write_clean_properties",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-no-owner-name-gives-an-empty-author-never-a-tool",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: no owner name gives an empty author never a tool",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_no_owner_name_gives_an_empty_author_never_a_tool",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-write-check-blocks-a-tool-name-and-passes-the-cleaned-file",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: write check blocks a tool name and passes the cleaned file",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_write_check_blocks_a_tool_name_and_passes_the_cleaned_file",
+   "status": "passing"
+  },
+  {
+   "id": "doctrace-xchg-put-refuses-a-traced-file-with-the-fix-command",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean: xchg put refuses a traced file with the fix command",
+   "run": ".venv/bin/pytest tests/test_doctrace_b137.py::test_xchg_put_refuses_a_traced_file_with_the_fix_command",
+   "status": "passing"
   }
  ],
- "total_tests": 6063,
+ "total_tests": 6075,
  "checked": "2026-11-22"
 }

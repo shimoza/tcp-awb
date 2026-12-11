@@ -57,6 +57,7 @@ def binary_pdf(path: Path, text: str = "A plain page about block storage and its
     picture = path.with_suffix(".png")
     picture.write_bytes(png_bytes())
     c = canvas.Canvas(str(path))
+    c.setProducer("")       # B-137: a put refuses a PDF whose info names a tool; this test is about the bytes
     c.drawString(72, 750, text)
     c.drawImage(ImageReader(str(picture)), 72, 400, 200, 200)
     c.save()

@@ -221,8 +221,14 @@ def _sheet_xml(sheet: Sheet, index: int, strings: dict[str, int]) -> str:
     return "".join(out)
 
 
-def build(sheets: list[Sheet], *, title: str = "", created: str = "2026-01-01T00:00:00Z") -> bytes:
-    """The bytes of the workbook."""
+def build(sheets: list[Sheet], *, title: str = "", created: str = "2026-01-01T00:00:00Z",
+          author: str | None = None) -> bytes:
+    """The bytes of the workbook. Author and last modified by are `author`, else the owner's display name
+    (awb/doctrace.py); app.xml names no program (B-137)."""
+    if author is None:
+        from awb import doctrace
+
+        author = doctrace.owner_name()
     if not sheets:
         raise XlsxError("a workbook needs a sheet")
     names = [s.name for s in sheets]
@@ -263,13 +269,12 @@ def build(sheets: list[Sheet], *, title: str = "", created: str = "2026-01-01T00
             '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
             'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '
             'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>%s</dc:title>'
-            '<dc:creator>awb pricebook</dc:creator>'
+            '<dc:creator>%s</dc:creator><cp:lastModifiedBy>%s</cp:lastModifiedBy>'
             '<dcterms:created xsi:type="dcterms:W3CDTF">%s</dcterms:created>'
             '<dcterms:modified xsi:type="dcterms:W3CDTF">%s</dcterms:modified></cp:coreProperties>'
-            % (_text(title), created, created))
+            % (_text(title), _text(author), _text(author), created, created))
     app = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-           '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
-           '<Application>awb pricebook</Application></Properties>')
+           '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"/>')
     members = ([("[Content_Types].xml", _CONTENT_TYPES % overrides), ("_rels/.rels", _ROOT_RELS),
                 ("docProps/core.xml", core), ("docProps/app.xml", app), ("xl/workbook.xml", workbook),
                 ("xl/_rels/workbook.xml.rels", wb_rels), ("xl/styles.xml", _STYLES),

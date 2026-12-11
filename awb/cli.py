@@ -1069,7 +1069,8 @@ DELEGATED = {
     "docs": ("tcp.docsreport", "proven errors of the TCP documentation as drafts of issues, reviewed in the owner console: "
                                "report find, draft, list, show, set, approve, drop, rework, rewrite, restore, history, "
                                "record, migrate"),
-    "doc": ("tcp.doc", "public documentation of an allowed host as text, fetched on the owner's side: fetch, hosts"),
+    "doc": ("tcp.doc", "public documentation of an allowed host as text, fetched on the owner's side: fetch, hosts; "
+                       "clean: traces of tools, AI or the customer in a DOCX, PPTX, XLSX or PDF"),
     "start": ("start", "a piece of work in one command: register, spawn, grant, import, the open line (owner side)"),
     "fetch": ("tcp.fetch", "what a project put for you, in one folder with the names back (owner side)"),
     "material": ("material", "keep pasted text that holds no name as project material: add (inside a project folder)"),

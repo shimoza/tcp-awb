@@ -4,6 +4,7 @@
     awb doc fetch URL --links          the same, then the links of the page as absolute URLs with their texts
     awb doc find URL WORDS             the pages of a help system whose title or path holds every word (task DL)
     awb doc hosts                      the hosts a page may come from (rules/allow-domains.txt)
+    awb doc clean FILE... [--fix]      traces of tools, AI or the customer in a DOCX, PPTX, XLSX or PDF (awb/doctrace.py)
 
 The egress filter of the work user lets a session reach the model API and a few hosts of the client, never a
 documentation host: a session could send data out to it (seal/egress/ALLOW.md). So a session asks the key service,
@@ -74,7 +75,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
 
-from awb import codes
+from awb import codes, doctrace
 
 RULES_DIR = Path(__file__).resolve().parent.parent.parent / "rules"
 HOSTS_FILE = RULES_DIR / "allow-domains.txt"
@@ -1329,6 +1330,11 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("words", metavar="WORDS", nargs="+", help="words that must all be in the title or the path")
     d.add_argument("--out", metavar="FILE", help="write the list to FILE inside the project folder")
     d.set_defaults(func=_fetch_cmd)
+    c = sub.add_parser("clean", help="technical traces of tools, AI or the customer in a DOCX, PPTX, XLSX or PDF "
+                                     "(properties, comments, tracked changes, hidden text, fonts, labels, thumbnails, "
+                                     "invisible characters); --fix writes a cleaned copy")
+    doctrace.add_arguments(c)
+    c.set_defaults(func=doctrace.run)
     h = sub.add_parser("hosts", help="the hosts a page may come from (rules/allow-domains.txt and the owner-side "
                                      "file); `add HOST [--why TEXT]` allows one more, owner side")
     h.add_argument("rest", nargs="*", metavar="add HOST")

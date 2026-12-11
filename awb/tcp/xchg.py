@@ -1066,6 +1066,25 @@ def inbox_list() -> list[str]:
     return lines
 
 
+def _refuse_traces(snapshot: Path, path: Path) -> None:
+    """B-137: a DOCX, PPTX, XLSX or PDF whose properties name a tool or a model, or whose fonts or properties carry a
+    registered name, is refused with the fix command (awb/doctrace.py). A file the trace check cannot read is left
+    to the checks before (they already refuse what cannot be read safely)."""
+    from awb import doctrace
+
+    if snapshot.suffix.lower().lstrip(".") not in doctrace.KINDS:
+        return
+    try:
+        rep = doctrace.report(snapshot)
+    except (doctrace.DocTraceError, OSError):
+        return
+    if rep.blocking:
+        fix = ("awb doc clean %s --fix --in-place" % path.name if rep.kind in doctrace.OFFICE
+               else "build it again from its source with awb pdf")
+        raise XchgError("the file carries traces of a tool or a name (%s): %s, then put it again"
+                        % (doctrace.blocking_summary(rep), fix))
+
+
 def put(path: Path, as_name: str | None = None, image: bool = False, reason: str | None = None,
         kind_word: str | None = None, lang: str | None = None, mirror_image: bool = False,
         place: str | None = None) -> str:
@@ -1109,6 +1128,7 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
         problems = check_problems(snapshot, image=image, mirror_image=mirror_image, names=False)
         if problems:
             raise XchgError("; ".join(problems))
+        _refuse_traces(snapshot, path)
         line = putcopy.review_line(root, snapshot)
         copy = Path(tmp) / "upload"
         secrets = putcopy.scrub(snapshot, copy)

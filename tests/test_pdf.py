@@ -106,7 +106,10 @@ def test_a_markdown_sample_with_every_element_reads_back_with_the_poppler_tools(
     info = poppler("pdfinfo", out)
     assert re.search(r"^Pages:\s+1$", info, re.M) and re.search(r"^Page size:\s+595 x 842 pts \(A4\)$", info, re.M)
     assert re.search(r"^Title:\s+Offer for CUST-Q7M4$", info, re.M)
-    assert re.search(r"^Author:\s+%s$" % re.escape(pdf.AUTHOR), info, re.M)
+    # B-137: the author is the owner's display name (none when none is known), no Producer names the writer
+    author = pdf.default_author()
+    assert re.search(r"^Author:\s+%s$" % re.escape(author), info, re.M) if author else "Author:" not in info
+    assert not re.search(r"^(Producer|Creator):", info, re.M)
     text = poppler("pdftotext", out)
     lines = [" ".join(x.split()) for x in text.splitlines()]
     for heading in ("Offer for CUST-Q7M4", "Before you start", "The commands"):
@@ -250,7 +253,7 @@ def test_the_dataset_how_to_pdf_is_made_by_the_shared_writer(home, facts, tmp_pa
     built = dataset.build(home, out=tmp_path / "ds", today=TODAY)
     path = built.folder / "HOW-TO.pdf"
     info = poppler("pdfinfo", path)
-    assert re.search(r"^Producer:\s+awb pdf$", info, re.M)
+    assert not re.search(r"^(Producer|Creator):", info, re.M)        # B-137: no tool name in the info
     assert re.search(r"^Title:\s+TCP Facts 2026-10-08: how to use it$", info, re.M)
     assert re.search(r"^Author:\s+TCP Facts, github.com/shimoza/tcp-facts$", info, re.M)
     text = poppler("pdftotext", path)

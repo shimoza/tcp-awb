@@ -756,8 +756,7 @@ class _Writer:
              'xsi:type="dcterms:W3CDTF">%s</dcterms:modified></cp:coreProperties>'
              % (self.text(self.title), self.text(author), self.text(author), when, when)),
             ("docProps/app.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://'
-             'schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>awb docx'
-             '</Application></Properties>'),
+             'schemas.openxmlformats.org/officeDocument/2006/extended-properties"/>'),
             ("word/document.xml", document),
             ("word/_rels/document.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
              '<Relationships xmlns="%s">%s</Relationships>' % (NS_PR, doc_rels)),
@@ -797,9 +796,11 @@ def _screen_blocks(blocks: list, title: str, author: str, css: str) -> None:
     pdf._screen("\n".join(values))
 
 
-def render(blocks: list, title: str, author: str = pdf.AUTHOR, css: str = "",
+def render(blocks: list, title: str, author: str | None = pdf.AUTHOR, css: str = "",
            h1_page: bool = False) -> tuple[bytes, dict]:
-    """The DOCX of the blocks and its counts (headings, figures, tables, code, svg_alone, replaced)."""
+    """The DOCX of the blocks and its counts (headings, figures, tables, code, svg_alone, replaced). The author is
+    the owner's display name unless the caller names one; app.xml names no program (B-137)."""
+    author = pdf.default_author() if author is None else author
     _screen_blocks(blocks, title, author, css)
     w = _Writer(blocks, title, css, h1_page)
     data = w.package(author)
@@ -808,7 +809,7 @@ def render(blocks: list, title: str, author: str = pdf.AUTHOR, css: str = "",
 
 
 def convert(path: Path, out: Path | None = None, title: str | None = None, start: Path | None = None,
-            author: str = pdf.AUTHOR, h1_page: bool = False) -> tuple[Path, dict, dict]:
+            author: str | None = pdf.AUTHOR, h1_page: bool = False) -> tuple[Path, dict, dict]:
     """Write a DOCX atomically (0664 in a project, 0600 in the scratch folder, as `awb pdf`); (DOCX, counts, what the figures left out)."""
     try:
         path = Path(path)
