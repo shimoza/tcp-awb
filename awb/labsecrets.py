@@ -20,6 +20,10 @@ JWT). Only these are touched:
                            shortened to their first 8 characters, "..." and the length: `MIIEhgYJ...(4321 chars)`
     permanent key          an access or secret key without a security token beside it is never written: [secret]
     private key            [private key]
+    KMS plain data key     the plain text of a KMS answer (`plain_text`, `datakey_plain_text`, `plain_text_base64`
+                           of create-datakey, decrypt-datakey and decrypt-data, also as a JSON text inside JSON) is
+                           shortened like a temporary key; a value of 8 characters or less becomes [secret]
+                           (tcp-bqxi ask 2026-12-10-27)
     anything else the gate still takes for a secret, a private key or a token: the value becomes [secret] (a
     token is shortened); a line where that fails becomes [secret] as a whole
 
@@ -79,6 +83,36 @@ PS_PASSWORD_RE = re.compile(
 (`-Password 'x'`, `ConvertTo-SecureString "x" -AsPlainText`)."""
 _PS_CODE_RE = re.compile(r"\$(?:env:)?[\w:]+|" + r"(?:New|Get|Set|Read|ConvertTo|ConvertFrom|Import|Export|Invoke)-"
                          r"[A-Z][A-Za-z]+")
+
+
+_KMS_PLAIN_RE = re.compile(
+    r"(?i)" + _AFTER_BREAK + r"(?P<key>[\"']?(?:datakey[_-]?)?plain[_-]?text(?:[_-]?base64)?" + _SEP + r")"
+    + _QVALUE)
+"""The plain text field of a KMS answer: `plain_text` of create-datakey and decrypt-data, `datakey_plain_text` of
+decrypt-datakey and `plain_text_base64`, quoted (with a space or a comma, also the escaped quote of a JSON text
+inside JSON) or not (tcp-bqxi ask 2026-12-10-27: create-datakey wrote the data key into the run log in full)."""
+
+
+def _kms_plain_sub(text: str, counts: Counter) -> str:
+    """`text` with every KMS plain text shortened to its first 8 characters, "..." and the length; a value of 8
+    characters or less would stand whole in that form and becomes [secret]. A placeholder, null and a value
+    shortened before stay."""
+    def sub(m):
+        m = _Field(m)
+        value = m.group("value")
+        if _PLACEHOLDER_RE.search(value.strip()) or _REFERENCE_RE.match(value.strip()):
+            return m.group(0)
+        if len(value) <= KEEP:
+            counts["secret"] += 1
+            new = SECRET
+        else:
+            head = value[:KEEP]
+            if (len(head) - len(head.rstrip("\\"))) % 2:
+                head = head[:-1]            # never cut a JSON escape in two
+            counts["shortened"] += 1
+            new = "%s...(%d chars)" % (head, len(value))
+        return m.group("key") + m.group("q") + new + m.string[m.end("value"):m.end()]
+    return _KMS_PLAIN_RE.sub(sub, text)
 
 
 def ps_password_sub(text: str, counts: Counter) -> str:
@@ -296,6 +330,7 @@ def _shorten(text: str, counts: Counter) -> tuple[str, Counter]:
             return m.group("key") + m.group("q") + new + m.string[m.end("value"):m.end()]
         return sub
 
+    text = _kms_plain_sub(text, counts)
     text = _console_passwords(text, counts)
     text = _PASSWORD_RE.sub(field("secret"), text)
     text = _PASSWORD_FOR_RE.sub(field("secret"), text)

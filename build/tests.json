@@ -41663,8 +41663,57 @@
    "name": "trusted import: a registered form in a comment keeps its code",
    "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_registered_form_in_a_comment_keeps_its_code",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-27-kms-create-datakey",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-27",
+   "name": "lab secrets: a create-datakey answer in a log keeps 8 characters and the length",
+   "run": ".venv/bin/pytest tests/test_labsecrets_kms_1211.py -k test_a_create_datakey_answer_in_a_log_keeps_8_characters_and_the_length",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-27-kms-decrypt",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-27",
+   "name": "lab secrets: decrypt-datakey, decrypt-data and plain_text_base64 shortened",
+   "run": ".venv/bin/pytest tests/test_labsecrets_kms_1211.py -k test_decrypt_datakey_and_decrypt_data_answers_and_the_base64_field",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-27-kms-nested",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-27",
+   "name": "lab secrets: KMS plain text nested, as JSON inside JSON and as a Python repr",
+   "run": ".venv/bin/pytest tests/test_labsecrets_kms_1211.py -k test_nested_json_a_json_text_inside_json_and_a_python_repr",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-27-kms-short-value",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-27",
+   "name": "lab secrets: a short KMS plain text becomes [secret], a placeholder stays",
+   "run": ".venv/bin/pytest tests/test_labsecrets_kms_1211.py -k test_a_short_plain_text_becomes_secret_and_a_placeholder_stays",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-27-kms-run-log",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-27",
+   "name": "lab secrets: the run log masks a create-datakey answer",
+   "run": ".venv/bin/pytest tests/test_labsecrets_kms_1211.py -k test_the_run_log_masks_a_create_datakey_answer",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-27-kms-answer",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-27",
+   "name": "lab secrets: the key service answer stays JSON with the data key shortened",
+   "run": ".venv/bin/pytest tests/test_labsecrets_kms_1211.py -k test_the_answer_the_key_service_hands_back_stays_json_with_the_key_shortened",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-27-kms-printed",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-27",
+   "name": "lab secrets: printed lab output shortens the KMS plain text",
+   "run": ".venv/bin/pytest tests/test_labsecrets_kms_1211.py -k test_printed_output_shortens_the_plain_text",
+   "status": "passing"
   }
  ],
- "total_tests": 5952,
+ "total_tests": 5959,
  "checked": "2026-11-22"
 }
