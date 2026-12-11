@@ -41607,8 +41607,64 @@
    "name": "images: jpeg scan data is no text only its segments are",
    "run": ".venv/bin/pytest tests/test_images.py::test_jpeg_scan_data_is_no_text_only_its_segments_are",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-24-reference-stays",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "secret wipe: a reference (shell, template, Terraform, IAM action, key name) stays in wipe mode and the line check",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_reference_stays_in_wipe_mode_and_in_the_line_check",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-24-yaml-guard",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "secret wipe: Helm values keep their references with the guard of a code copy",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_the_yaml_values_keep_their_references_with_the_guard_of_a_code_copy",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-24-literal-still-wiped",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "secret wipe: a literal and a known key format next to the same keys are still wiped",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_literal_and_a_known_key_format_next_to_the_same_keys_are_still_wiped",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-24-gate-literal",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "gate: a literal after a password key is still found, a Terraform reference is none",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_the_gate_still_finds_a_literal_after_a_terraform_reference_word",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-24-trusted-package",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "trusted import keeps the references of a landing zone package",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_trusted_import_keeps_the_references_of_a_landing_zone_package",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-26-comment-rules",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "trusted fast path: the person rules run on the comments of a code member only",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_the_person_rules_run_on_the_comments_of_a_code_member_only",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-26-tf-comment-names",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "trusted import wipes the person names of tf comments, the code stays",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_trusted_import_wipes_the_person_names_of_tf_comments",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-26-registered-in-comment",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-24-26",
+   "name": "trusted import: a registered form in a comment keeps its code",
+   "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_registered_form_in_a_comment_keeps_its_code",
+   "status": "passing"
   }
  ],
- "total_tests": 5944,
+ "total_tests": 5952,
  "checked": "2026-11-22"
 }

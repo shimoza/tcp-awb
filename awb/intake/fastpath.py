@@ -10,6 +10,9 @@ wiped from every member, text and code alike:
   one search per form; a registered form becomes its code, a blocklist form [withheld];
 - mail addresses and phone numbers (`patterns.find_kinds`), as their tokens;
 - secrets as in wipe mode (cleanlogs.wipe_secrets first, the lines the gate still finds a secret in after the rest);
+  a reference (${VAR}, $(cmd), {{ .Values.x }}, lookup(...), var.x, an IAM action name, a key name alone) is none;
+- the persons the rules of COMMENT_PERSON_RULES find in the comment text of a code member, never in its code (dev
+  ask 2026-12-10-tcp-bqxi-26): one cheap step, as comments are small;
 - home paths and the blocklist lines that are patterns (gate.wipe_gate_classes).
 
 The final check of a copy reads the registered forms and the plain blocklist forms the way the matcher finds them
@@ -82,7 +85,34 @@ def _prepare(batch: list[tuple[str, str]]) -> list[tuple[str, dict, list[tuple[i
     for source, profile in batch:
         wiped: Counter = Counter()
         text = cleanlogs.wipe_secrets(source, wiped, intake.code_secret_guard(profile) if profile else None)
-        out.append((text, dict(wiped), [(s.start, s.end, s.cls) for s in patterns.find_kinds(text, KINDS)]))
+        found = [(s.start, s.end, s.cls) for s in patterns.find_kinds(text, KINDS)]
+        out.append((text, dict(wiped), found + (comment_persons(text, profile) if profile else [])))
+    return out
+
+
+COMMENT_PERSON_RULES = ("_first_name_pair_candidates", "_title_candidates")
+"""The person rules the comments of a code copy get (dev ask 2026-12-10-tcp-bqxi-26): a run of name words that opens
+with a listed first name and the name words after a title (Herr, Mr, Dr)."""
+
+
+def comment_persons(text: str, profile: str) -> list[tuple[int, int, str]]:
+    """(start, end, "person") of every person the rules of COMMENT_PERSON_RULES find in the comments of a code copy
+    (# ..., // ..., /* ... */, -- ..., REM ...): the comment text alone, never the code, the strings or a docstring."""
+    from awb.extract import text as _text
+    from awb.intake import engine, wipe
+
+    if profile == "json":
+        return []           # JSON has no comments
+    out = []
+    for a, b, literal in _text.code_segments(text, profile):
+        piece = text[a:b]
+        if not literal or not piece.lstrip().startswith(_text._COMMENT_STARTS):
+            continue
+        blocked = wipe._Mask(len(piece), wipe._stop_spans(piece))
+        for rule in COMMENT_PERSON_RULES:
+            for x, y in getattr(wipe, rule)(piece, blocked):
+                if not wipe._technical_value(piece[x:y]) and not engine._allowed_candidate(piece[x:y]):
+                    out.append((a + x, a + y, "person"))
     return out
 
 
@@ -210,7 +240,11 @@ class FastWipe:
                 code = self.table.get(_key(m.group(0)), gate.WITHHELD_TOKEN)
                 cls = "blocklist" if code == gate.WITHHELD_TOKEN else "name"
                 spans.append(Span(m.start(), m.end(), cls, code if cls == "name" else None))
-        spans += patterns.find_kinds(text, KINDS) if found is None else found
+        known = list(spans)
+        for s in patterns.find_kinds(text, KINDS) if found is None else found:
+            # a person of a comment gives way to a registered or blocklist form it touches: that keeps its code
+            if s.cls != "person" or not any(k.start < s.end and s.start < k.end for k in known):
+                spans.append(s)
         spans.sort(key=lambda s: (s.start, -(s.end - s.start)))
         out: list[Span] = []
         for s in spans:

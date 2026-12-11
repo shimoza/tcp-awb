@@ -356,6 +356,32 @@ def secret_shape(value: str) -> bool:
     return gate.secret_shape(value)
 
 
+_IAM_SERVICE_RE = re.compile(r"(?:^|[\s\"'\[,])[a-z][a-z0-9-]*:\Z")
+_IAM_ACTION_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*\*?")
+_OBJECT_NAME_RE = re.compile(r"[a-z][a-z0-9]*(?:[-.][a-z][a-z0-9]*)+")
+
+
+def reference_field(m) -> bool:
+    """A match of a secret field whose value names something and holds no secret (dev ask 2026-12-10-tcp-bqxi-24):
+    a reference (gate.reference_value: ${VAR}, $(cmd), {{ .Values.x }}, lookup(...), var.x, a key name alone), an
+    IAM action name after its service prefix ("iam:credentials:listCredentials" of a JSON policy) or the name of
+    a Kubernetes secret under a key that ends in secret (existingSecret: app-db-secret). A literal of secret shape
+    and a password, token or key value of words stay secrets."""
+    from awb import gate
+
+    value = m.group("value")
+    if gate.reference_value(value):
+        return True
+    if m.re is not _SECRET_FIELD_RE:
+        return False
+    key = m.group("key")
+    if (m.group("sep") == ":" and _IAM_ACTION_RE.fullmatch(value)
+            and _IAM_SERVICE_RE.search(m.string, max(0, m.start("key") - 64), m.start("key"))):
+        return True
+    return (key.casefold().endswith("secret") and bool(_OBJECT_NAME_RE.fullmatch(value))
+            and not secret_shape(value))
+
+
 def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
     """Every secret of the rules above replaced; the counts per class go into `counts` (never a value). With `guard`
     (a code copy of the intake) a value is replaced only where guard(text, start, end) allows it: in a string or a
@@ -378,6 +404,8 @@ def wipe_secrets(text: str, counts: Counter, guard=None) -> str:
         value = m.group("value")
         if _PLACEHOLDER.match(value.strip()) or len(value.strip()) < 3:
             return m.group(0)
+        if reference_field(m):
+            return m.group(0)      # ${VAR}, lookup(...), var.x, an IAM action, a key name alone (bqxi-24)
         if m.re is _SECRET_FLAG_RE and _p_flag_no_secret(m):
             return m.group(0)      # mkdir -p /var/tmp/x, ssh -p 22, docker run -p 8080:80: parents or port
         if not m.group("q") and re.match(r"\(|\$(?:env:)?[A-Za-z_]\w*$", value):

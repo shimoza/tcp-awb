@@ -147,7 +147,10 @@ customer data out of the model as far as it can:
   material holds no unknown name, so no name is guessed. Every member, text and code alike, gets the registered forms
   and the plain forms of your blocklist replaced (one compiled search per run: exact, in any case, standing as a word
   of its own), secrets as in wipe mode, mail addresses, phone numbers and home paths. No detection, candidate rule,
-  learned form, heading rule or prose view of code runs, so a name the register does not hold stays as written. The
+  learned form, heading rule or prose view of code runs, so a name the register does not hold stays as written. One
+  cheap step is the exception (dev ask 2026-12-10-tcp-bqxi-26): the person rules of a listed first name and of a title
+  read the comment text of a code member, never its code, and wipe the names there. A secret value that is a reference
+  (`${VAR}`, `$(cmd)`, `{{ .Values.x }}`, `lookup(...)`, `var.x`, an IAM action name, a key name alone) stays. The
   final check reads the registered forms (also glued into an identifier or spread out), the blocklist and the secret
   classes and withholds that member alone. The folder tree, the progress line and the limits stay as they are; the
   report says `trusted fast path: no names guessed` in its head. A package of 1500 text members with a few files of

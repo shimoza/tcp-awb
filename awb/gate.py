@@ -362,6 +362,8 @@ def prose_password_spans(text: str) -> list[tuple[int, int]]:
     awb clean and the intake (awb/cleanlogs.py)."""
     out: list[tuple[int, int]] = []
     for m in _PROSE_WORD_RE.finditer(text):
+        if text[m.start() - 1:m.start()] == "=":
+            continue           # the word is the value of a flag (vault kv get -field=pw and a path), not prose
         starts = [m.end()]
         clause = _PROSE_CLAUSE_RE.match(text, m.end())
         if clause:
@@ -699,8 +701,29 @@ def _is_name_shape(v: str) -> bool:
     return _entropy(v) < _NAME_SHAPE_ENTROPY or not any(c.isdigit() for c in v)
 
 
+_HCL_REFERENCE_RE = re.compile(r"(?:var|local|data|module|each|self|path|terraform|count)\.[A-Za-z_][\w.-]*(?:\[|$)")
+"""A Terraform reference (var.x, local.x, data.vault_secret.db.data["pw"] cut at its quote): code, never a value
+(dev ask 2026-12-10-tcp-bqxi-24)."""
+_CALL_START_RE = re.compile(r"[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)*\([A-Za-z_$\"')]")
+"""A call as the value, cut at its comma or its quote: lookup(var.passwords, base64decode(var.x)."""
+_KEY_ALONE_RE = re.compile(r"[A-Za-z_][\w.-]*:")
+"""A key name alone, read as the value of the key on the line before it (secret:\\n  create: true)."""
+
+
+def reference_value(value: str) -> bool:
+    """`value` after a key word names where a secret comes from and holds none (dev ask 2026-12-10-tcp-bqxi-24): a
+    template or a shell expansion (${...}, {{ .Values.x }}, $(cmd)), also cut at a quote inside it, a call
+    (lookup(...)), a Terraform reference (var.x, local.x, data.x.y["k"]) or a key name alone. A literal stays a
+    value. Shared by the gate and the secret wipe (awb/cleanlogs.py)."""
+    v = value.strip()
+    return bool(v.startswith(("${", "{{", "$(")) or _CALL_START_RE.match(v) or _HCL_REFERENCE_RE.match(v)
+                or _KEY_ALONE_RE.fullmatch(v))
+
+
 def _is_placeholder_or_reference(v: str, quoted: bool = False) -> bool:
     if _PLACEHOLDER_RE.search(v) or _REFERENCE_PREFIX_RE.match(v) or "://" in v:
+        return True
+    if not quoted and _HCL_REFERENCE_RE.match(v):
         return True
     if not quoted and (v[0] in "&*%/~.<{[(\\" or "(" in v or ")" in v):
         return True
