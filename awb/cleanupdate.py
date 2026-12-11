@@ -17,10 +17,8 @@ An update is a `git pull --ff-only` and never touches local changes: a refusal s
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
-import pwd
 import re
 import shlex
 import shutil
@@ -31,13 +29,15 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
-from awb import laptop, safefile
+from awb import laptop, portable, safefile
 
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
 BOOT_STAMP = "boot-update.id"
 RECORD = "update-last.json"
 LOG = "update.log"
 LOCK = "update.lock"
+RULES_LOCK = "rules.lock"
+"""The lock file of `awb clean update` on Windows, which cannot lock the rules folder itself (B-138)."""
 VERSION_FILE = "VERSION"
 BOOT_TIMEOUT = 60
 """Seconds the shell gives the boot update (`timeout 60`); git inside it gets GIT_TIMEOUT."""
@@ -47,6 +47,11 @@ APT_FILE = Path("/etc/apt/apt.conf.d/99awb-clean")
 RUNUSER = "/usr/sbin/runuser"
 COMMIT_URL = "https://api.github.com/repos/shimoza/tcp-awb/commits/main"
 COMPARE_URL = "https://api.github.com/repos/shimoza/tcp-awb/compare/%s...main"
+RELEASE_ZIP = "https://github.com/shimoza/tcp-awb/archive/refs/heads/main.zip"
+"""The zip of the public main: the first install on Windows, `py -m pip install --user RELEASE_ZIP` (B-138)."""
+ARCHIVE_URL = "https://github.com/shimoza/tcp-awb/archive/%s.zip"
+"""The zip of one commit: `awb clean update` on Windows installs the commit it checked, so VERSION is that commit."""
+PIP_TIMEOUT = 300
 BOOT_BEGIN = "# >>> awb clean update at the first shell after a boot >>>"
 BOOT_END = "# <<< awb clean update at boot <<<"
 ZSH_UPDATE_FILE = "awb-update.zsh"
@@ -133,21 +138,82 @@ def write_stamp(rules: Path, tree_sha: str | None, fetch, *, dir_fd: int | None 
     if not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) and tree == tree_sha
             and isinstance(day, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)):
         return False
+    return _put_stamp(rules, sha, day, dir_fd=dir_fd)
+
+
+def _put_stamp(rules: Path, sha: str, day: str, *, dir_fd: int | None = None) -> bool:
     tmp = ".%s.%d.tmp" % (VERSION_FILE, os.getpid())
     target = Path(tmp) if dir_fd is not None else rules / tmp
     try:
-        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644, dir_fd=dir_fd)
-        with os.fdopen(fd, "w", encoding="ascii") as fh:
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.NOFOLLOW | portable.BINARY, 0o644,
+                     dir_fd=dir_fd)
+        with os.fdopen(fd, "w", encoding="ascii", newline="\n") as fh:
             fh.write("%s %s\n" % (sha, day))
-        os.replace(target, VERSION_FILE if dir_fd is not None else rules / VERSION_FILE, src_dir_fd=dir_fd,
-                   dst_dir_fd=dir_fd)
+        if dir_fd is not None:
+            os.replace(target, VERSION_FILE, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        else:
+            os.replace(target, rules / VERSION_FILE)
     except OSError:
         try:
-            os.unlink(target, dir_fd=dir_fd)
+            os.unlink(target, dir_fd=dir_fd) if dir_fd is not None else os.unlink(target)
         except OSError:
             pass
         return False
     return True
+
+
+# --------------------------------------------------------------------------- the update of a pip install (Windows)
+
+
+def user_install() -> bool:
+    """awb lies in the user site of this Python (pip install --user), so its update goes there as well."""
+    import site
+
+    try:
+        return Path(__file__).resolve().is_relative_to(Path(site.getusersitepackages()).resolve())
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def pip_command(sha: str) -> list[str]:
+    """pip of this very Python (py -m pip of the install line), the zip of one commit, the package alone; the same
+    version installed again (--force-reinstall), since the version of pyproject.toml does not move per commit."""
+    return ([sys.executable, "-m", "pip", "install", "--upgrade", "--force-reinstall", "--no-deps",
+             "--disable-pip-version-check", "--quiet"] + (["--user"] if user_install() else []) + [ARCHIVE_URL % sha])
+
+
+def update_pip(rules: Path, *, fetch, run=subprocess.run) -> str:
+    """`awb clean update` of a pip install on Windows: the commit of the public main (COMMIT_URL), nothing to do when
+    the VERSION stamp names it already, else pip installs the zip of that commit and the stamp names it. Returns the
+    line of how; raises CleanError with the fix, never the text of pip."""
+    from awb import clean
+
+    try:
+        data = json.loads(fetch(COMMIT_URL).decode("utf-8"))
+        sha = data["sha"]
+        day = data["commit"]["committer"]["date"][:10]
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        raise clean.CleanError("the public repository did not name its last commit") from None
+    if not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha)
+            and isinstance(day, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)):
+        raise clean.CleanError("the public repository named its last commit in an unexpected form")
+    stamp = read_stamp(rules)
+    if stamp and stamp[0] == sha:
+        return "pip install of the public main not needed, this install is %s" % sha[:7]
+    cmd = pip_command(sha)
+    shown = "py -m pip install --upgrade --force-reinstall --no-deps%s %s" % (
+        " --user" if "--user" in cmd else "", ARCHIVE_URL % sha)
+    try:
+        got = run(cmd, capture_output=True, text=True, timeout=PIP_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise clean.CleanError("pip did not finish within %d s; run it yourself: %s" % (PIP_TIMEOUT, shown)) from None
+    except (OSError, subprocess.SubprocessError):
+        raise clean.CleanError("pip could not be started; run it yourself: %s" % shown) from None
+    if got.returncode != 0:
+        raise clean.CleanError("pip could not install the zip of the public main (exit %d); run it yourself to see "
+                               "why: %s" % (got.returncode, shown))
+    _put_stamp(rules, sha, day)
+    return "pip install of the zip of the public main %s (%s)" % (sha[:7], ARCHIVE_URL % sha)
 
 
 def behind_line(rules: Path | None = None, fetch=None) -> str:
@@ -191,14 +257,14 @@ def behind_line(rules: Path | None = None, fetch=None) -> str:
 def _home() -> Path:
     path = laptop.home()
     path.mkdir(parents=True, exist_ok=True)
-    os.chmod(path, 0o700)
+    portable.chmod(path, 0o700)
     return path
 
 
 def _write_json(path: Path, data: dict) -> None:
     tmp = path.with_name(".%s.%d.tmp" % (path.name, os.getpid()))
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.NOFOLLOW | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(data, fh)
     os.replace(tmp, path)
 
@@ -213,8 +279,8 @@ def read_record() -> dict | None:
 
 def _log(home: Path, line: str) -> None:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    fd = os.open(home / LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "a", encoding="utf-8") as fh:
+    fd = os.open(home / LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND | portable.NOFOLLOW | portable.BINARY, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8", newline="\n") as fh:
         fh.write("%s %s\n" % (stamp, line))
 
 
@@ -270,11 +336,9 @@ def boot(rules: Path | None = None, *, update=None) -> int:
     if not re.fullmatch(r"[0-9a-f-]{8,64}", boot_id):
         return 0
     home = _home()
-    fd = os.open(home / LOCK, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fd = os.open(home / LOCK, os.O_WRONLY | os.O_CREAT | portable.NOFOLLOW | portable.BINARY, 0o600)
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not portable.try_lock(fd):
             return 0
         stamp = home / BOOT_STAMP
         try:
@@ -414,10 +478,10 @@ def boot_setup(awb: str | None = None) -> list[str]:
 
 
 def _user() -> str:
-    if os.geteuid() == 0:
+    if portable.is_root():
         raise UpdateSetupError("run awb clean apt-hook as your own user, not as root: the hook runs the update as "
                                "the user who printed it")
-    name = pwd.getpwuid(os.getuid()).pw_name
+    name = portable.user_name()
     if not SAFE_USER_RE.fullmatch(name):
         raise UpdateSetupError("the user name is not a plain login name")
     return name
@@ -466,6 +530,9 @@ def apt_hook_main(argv: list[str]) -> int:
         args = ap.parse_args(argv)
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else 2
+    if portable.windows():
+        print("awb clean apt-hook: Windows has no apt; awb clean update updates this install (pip)", file=sys.stderr)
+        return 2
     try:
         if args.check:
             line, code = apt_check()

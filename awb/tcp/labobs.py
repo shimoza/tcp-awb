@@ -102,6 +102,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 from xml.sax.saxutils import escape
 
+from awb import rulesdir
 from awb import labruns, tenantname
 from awb import jsonlimit
 
@@ -131,7 +132,7 @@ _BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\Z")
 _KEY_RE = re.compile(r"^[A-Za-z0-9_.=~@+-][A-Za-z0-9_.:/=~@+-]{0,799}\Z")
 RESUME_LINE = "%s the same file again to resume"
 LIMIT_LINE = "refused: the %s is %.1f GB, over the limit of %s GB (lab_obs_max_gb in keys.conf)"
-VENDOR_FILE = Path(__file__).resolve().parent.parent.parent / "rules" / "vendor-hosts.txt"
+VENDOR_FILE = rulesdir.RULES_DIR / "vendor-hosts.txt"
 FETCH_MAX_GB = 16
 MAX_REDIRECTS = 3
 VENDOR_AGENT = "Architect-Workbench-vendor-fetch/1 (+https://github.com/shimoza/tcp-awb)"

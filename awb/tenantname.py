@@ -13,7 +13,9 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-WINDOW_FILE = Path(__file__).resolve().parents[1] / "rules" / "tenant-alias-window.txt"
+from awb import rulesdir
+
+WINDOW_FILE = rulesdir.RULES_DIR / "tenant-alias-window.txt"
 WINDOW_DAYS = 30
 _OLD_RE = re.compile(r"test-([0-9]{5,6})\Z")
 _NEW_RE = re.compile(r"tcp-([0-9]{5,6})\Z")

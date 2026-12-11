@@ -23,6 +23,7 @@ from datetime import date
 from pathlib import Path
 
 from awb import codes as _codes
+from awb import portable
 
 HEADER = ("code", "kind", "form", "added", "status")
 STATUSES = ("active", "retired")
@@ -239,7 +240,7 @@ def save(path: Path, entries: list[Entry]) -> None:
         raise RegisterError("register folder cannot be secured: %s" % exc.__class__.__name__) from None
     fd, tmp = tempfile.mkstemp(prefix=".%s." % path.name, suffix=".tmp", dir=parent)
     try:
-        os.fchmod(fd, 0o600)
+        portable.fchmod(fd, 0o600)                      # Windows: the profile ACL (B-138)
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
             fh.flush()
@@ -252,6 +253,8 @@ def save(path: Path, entries: list[Entry]) -> None:
             pass
         raise
     os.chmod(path, 0o600)
+    if portable.windows():
+        return                                          # Windows cannot open a folder to fsync it
     try:
         dfd = os.open(parent, os.O_RDONLY)
         try:

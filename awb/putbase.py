@@ -38,7 +38,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from awb import codes
+from awb import codes, portable
 
 FOLDER = "putbase"
 RECORDS = "puts.jsonl"
@@ -84,7 +84,7 @@ def _text(data: bytes) -> str | None:
 
 def _private_dir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    os.chmod(path, 0o700)
+    portable.chmod(path, 0o700)
 
 
 def record(p, project, key, name, body) -> bool:
@@ -105,14 +105,14 @@ def record(p, project, key, name, body) -> bool:
         target = top / ("%s.txt" % digest)
         if not target.exists():
             tmp = top / (".%s.tmp" % digest)
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.BINARY, 0o600)
             with os.fdopen(fd, "wb") as fh:
                 fh.write(data)
             os.replace(tmp, target)
         row = {"date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "key": key,
                "name": name if isinstance(name, str) else "", "sha256": digest, "size": len(data)}
-        fd = os.open(top / RECORDS, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, "a", encoding="utf-8") as fh:
+        fd = os.open(top / RECORDS, os.O_WRONLY | os.O_CREAT | os.O_APPEND | portable.BINARY, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         return True
     except (OSError, ValueError, TypeError):

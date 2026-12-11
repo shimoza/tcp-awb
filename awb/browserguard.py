@@ -37,6 +37,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, unquote_plus
 
+from awb import rulesdir
 from awb import codes, config
 
 SERVER = "mcp__claude-in-chrome__"
@@ -52,7 +53,7 @@ NOT_IN_BATCH = ("browser_batch", "select_browser", "switch_browser", "list_conne
 CONF_KEY = "browser_device"
 """The host file key (/etc/awb/paths.conf) that names the one browser a session may use: its deviceId as
 list_connected_browsers shows it."""
-DENY_HOSTS = Path(__file__).resolve().parent.parent / "rules" / "browser-deny-hosts.txt"
+DENY_HOSTS = rulesdir.RULES_DIR / "browser-deny-hosts.txt"
 TEXT_LIMIT = 64 * 1024
 _DEVICE_RE = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
 _SID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")

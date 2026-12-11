@@ -7,7 +7,10 @@ request to the key service (awb/projects.py uses it too).
 from __future__ import annotations
 
 import datetime
-import fcntl
+try:
+    import fcntl
+except ImportError:          # Windows laptop: not on the clean path there (B-138)
+    fcntl = None
 import hashlib
 import json
 import os

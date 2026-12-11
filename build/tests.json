@@ -42440,8 +42440,127 @@
    "name": "bucket emails/: take all takes in and emails each under its folder",
    "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_take_all_takes_in_and_emails_each_under_its_folder",
    "status": "passing"
+  },
+  {
+   "id": "clean-windows-every-clean-module-imports-without-fcntl-pwd-and-the-posix-flags",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: every clean module imports without fcntl pwd and the posix flags",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_every_clean_module_imports_without_fcntl_pwd_and_the_posix_flags",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-the-lock-helper-on-linux-excludes-a-second-descriptor",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: the lock helper on linux excludes a second descriptor",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_the_lock_helper_on_linux_excludes_a_second_descriptor",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-the-lock-helper-on-windows-locks-the-first-byte-with-msvcrt",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: the lock helper on windows locks the first byte with msvcrt",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_the_lock_helper_on_windows_locks_the_first_byte_with_msvcrt",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-the-windows-lock-excludes-another-process",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: the windows lock excludes another process",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_the_windows_lock_excludes_another_process",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-init-register-use-and-a-clean-run-give-the-bytes-of-linux",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: init register use and a clean run give the bytes of linux",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_init_register_use_and_a_clean_run_give_the_bytes_of_linux",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-office-mail-and-html-files-clean-on-windows",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: office mail and html files clean on windows",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_office_mail_and_html_files_clean_on_windows",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-a-pdf-without-poppler-names-the-windows-zip-and-with-awb-poppler-is-read",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: a pdf without poppler names the windows zip and with awb poppler is read",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_a_pdf_without_poppler_names_the_windows_zip_and_with_awb_poppler_is_read",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-poppler-is-looked-for-in-awb-poppler-first-with-the-exe-suffix",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: poppler is looked for in awb poppler first with the exe suffix",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_poppler_is_looked_for_in_awb_poppler_first_with_the_exe_suffix",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-doctor-on-windows-names-python-home-poppler-proxy-and-the-models-of-the-local-server",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: doctor on windows names python home poppler proxy and the models of the local server",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_doctor_on_windows_names_python_home_poppler_proxy_and_the_models_of_the_local_server",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-doctor-model-lines-without-a-server-and-with-another-model-name",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: doctor model lines without a server and with another model name",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_doctor_model_lines_without_a_server_and_with_another_model_name",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-doctor-says-when-the-laptop-home-is-outside-the-profile",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: doctor says when the laptop home is outside the profile",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_doctor_says_when_the_laptop_home_is_outside_the_profile",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-shell-on-windows-prints-the-powershell-lines-and-writes-nothing",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: shell on windows prints the powershell lines and writes nothing",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_shell_on_windows_prints_the_powershell_lines_and_writes_nothing",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-update-on-windows-installs-the-zip-of-the-public-main-with-pip-and-stamps-it",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: update on windows installs the zip of the public main with pip and stamps it",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_update_on_windows_installs_the_zip_of_the_public_main_with_pip_and_stamps_it",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-windows-paths-stay-as-they-are-on-windows",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: windows paths stay as they are on windows",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_windows_paths_stay_as_they_are_on_windows",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-the-console-takes-any-character-on-a-cp1252-windows-console",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: the console takes any character on a cp1252 windows console",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_the_console_takes_any_character_on_a_cp1252_windows_console",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-the-rules-folder-is-found-inside-an-installed-package-first",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: the rules folder is found inside an installed package first",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_the_rules_folder_is_found_inside_an_installed_package_first",
+   "status": "passing"
+  },
+  {
+   "id": "clean-windows-the-wheel-carries-the-rule-lists-the-namespace-packages-and-the-awb-command",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean on Windows: the wheel carries the rule lists the namespace packages and the awb command",
+   "run": ".venv/bin/pytest tests/test_clean_windows.py::test_the_wheel_carries_the_rule_lists_the_namespace_packages_and_the_awb_command",
+   "status": "passing"
   }
  ],
- "total_tests": 6063,
+ "total_tests": 6080,
  "checked": "2026-11-22"
 }

@@ -48,6 +48,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from awb import rulesdir
 from awb import config
 from awb import jsonlimit
 
@@ -676,7 +677,7 @@ def doc_host_lines() -> list[str]:
     # doc.extra_hosts and doc.allowed_hosts: the file the paths.conf line doc_hosts names, rules/allow-domains.txt.
     value = config.host_conf().get("doc_hosts", "").strip()
     extra = lines(Path(value) if value.startswith("/") else None)
-    repo = set(lines(Path(__file__).resolve().parent.parent / "rules" / "allow-domains.txt"))
+    repo = set(lines(rulesdir.RULES_DIR / "allow-domains.txt"))
     n = len({h for h in extra if h not in repo})
     return ["%d host%s added on the host, not in the repository" % (n, "" if n == 1 else "s")] if n else []
 

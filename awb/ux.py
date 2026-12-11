@@ -18,20 +18,24 @@ under an exclusive lock.
 from __future__ import annotations
 
 import datetime as dt
-import fcntl
+try:
+    import fcntl
+except ImportError:          # Windows laptop: not on the clean path there (B-138)
+    fcntl = None
 import os
 import re
 import stat
 import sys
 from pathlib import Path
 
+from awb import rulesdir
 from awb import codes, config, safefile
 
 FOLDER = "ux"
 EVENTS_FILE = "events.tsv"
 FOLDER_MODE = safefile.SHARED_DIR   # 2775, the table of awb/safefile.py
 FILE_MODE = safefile.SHARED        # 664
-PHRASES = Path(__file__).resolve().parent.parent / "rules" / "ux-phrases.tsv"
+PHRASES = rulesdir.RULES_DIR / "ux-phrases.tsv"
 WHOLE_CLASSES = ("bare-yes",)
 """Classes whose phrase must be the whole prompt (spaces and the marks of STRIP around it aside)."""
 STRIP = " \t\r\n.!,?;:"

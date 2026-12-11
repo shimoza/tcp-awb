@@ -23,10 +23,11 @@ import re
 from pathlib import Path
 from typing import Callable, Iterable, NamedTuple
 
+from awb import rulesdir
 from awb import codes
 from awb.matcher import Span
 
-RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
+RULES_DIR = rulesdir.RULES_DIR
 
 
 def _load_allow_domains() -> tuple[str, ...]:

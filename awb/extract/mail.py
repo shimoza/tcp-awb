@@ -48,6 +48,7 @@ from email.header import decode_header, make_header
 from email.message import Message
 from pathlib import Path
 
+from awb import portable
 from awb.extract import INCOMPLETE, MAX_ARCHIVE_DEPTH, MBOX_SEPARATOR_RE, Extraction, looks_mbox, make_temp_dir
 from awb.extract.text import decode_bytes, html_attribute_values, strip_html, unfold_calendar
 
@@ -595,7 +596,7 @@ def _extract_attachments(ex: Extraction, attachments: list[tuple[str | None, Mes
                 break
             total += len(data)
             dst = _temp_path(tmp, index, name, ctype)
-            fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
             with os.fdopen(fd, "wb") as fh:
                 fh.write(data)
             child = extract_file(dst, depth + 1)
@@ -651,7 +652,7 @@ def _read_mbox(path: Path, messages: list[tuple[str, bytes]], depth: int) -> Ext
                 ex.meta[INCOMPLETE] = True
                 break
             dst = tmp / ("%04d.eml" % index)
-            fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
             with os.fdopen(fd, "wb") as fh:
                 fh.write(body)
             child = extract_file(dst, depth + 1)

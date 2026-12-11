@@ -26,7 +26,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from awb import laptop
+from awb import laptop, portable
 
 FETCHED = "fetched.tsv"
 DIR_FILE = "fetch-dir"
@@ -50,8 +50,8 @@ def fetched() -> set[tuple[str, str]]:
 
 def _remember(key: str, etag: str) -> None:
     laptop.init()
-    fd = os.open(_fetched_file(), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-    with os.fdopen(fd, "a", encoding="utf-8") as out:
+    fd = os.open(_fetched_file(), os.O_WRONLY | os.O_CREAT | os.O_APPEND | portable.BINARY, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8", newline="\n") as out:
         out.write("%s\t%s\t%s\n" % (key, etag, date.today().isoformat()))
 
 
@@ -65,8 +65,8 @@ def saved_dir() -> Path | None:
 
 def save_dir(folder: Path) -> None:
     laptop.init()
-    fd = os.open(laptop.home() / DIR_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(laptop.home() / DIR_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(str(folder) + "\n")
 
 
@@ -131,7 +131,7 @@ def fetch(project: str, to: Path | None, *, client=None, save: bool = False, aga
             try:
                 c.get(key, part, if_match=etag)
                 try:
-                    os.chmod(part, 0o600)
+                    portable.chmod(part, 0o600)
                 except OSError:
                     pass                                         # a Windows folder keeps no mode
                 os.replace(part, folder / name)

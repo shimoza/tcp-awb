@@ -36,7 +36,10 @@ owner's side; is_build_user() and build_root() say how the build user is known w
 from __future__ import annotations
 
 import os
-import pwd
+try:
+    import pwd
+except ImportError:          # Windows: the laptop edition has no work, build or host users (B-138)
+    pwd = None
 import re
 import stat
 from dataclasses import dataclass
@@ -121,7 +124,7 @@ def work_user() -> str | None:
 def is_work_user() -> bool:
     """True when this process runs as the work user of a sealed host."""
     want = work_user()
-    if not want:
+    if not want or pwd is None:
         return False
     try:
         return pwd.getpwuid(os.geteuid()).pw_name == want
@@ -168,6 +171,8 @@ def is_build_user() -> bool:
     read, its `build_user` decides by name. When it exists but is closed to this uid (640 root:awb, or /etc/awb made
     inaccessible by the task unit), the password database decides: the build user's home lies inside BUILD_ROOT
     (seal/setup.sh makes it so). Neither file nor home can be changed by a session."""
+    if pwd is None:
+        return False
     euid = os.geteuid()
     if euid == 0:
         return False

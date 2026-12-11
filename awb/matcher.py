@@ -37,14 +37,14 @@ import itertools
 import re
 import unicodedata
 from dataclasses import dataclass
-from pathlib import Path
 
+from awb import rulesdir
 from awb import confusables_latin
 
 MIN_GLUED_LETTERS = 5
 SHORT_GLUED_LETTERS = (3, 4)
 """A form of this many letters (and nothing else) is found glued between digits and the affixes below."""
-GLUE_AFFIX_FILE = Path(__file__).resolve().parent.parent / "rules" / "glue-affixes.txt"
+GLUE_AFFIX_FILE = rulesdir.RULES_DIR / "glue-affixes.txt"
 _DEFAULT_AFFIXES = (
     "backup", "bkp", "prod", "dev", "test", "stage", "staging", "vpn", "db", "sql", "srv", "server", "web", "app",
     "fw", "lb", "net", "vpc", "mail", "dc", "k8s", "cluster", "data", "share", "log", "mon", "gw", "api", "portal",

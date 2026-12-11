@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-VENDOR_FILE = Path(__file__).resolve().parent.parent / "rules" / "vendor-hosts.txt"
+from awb import rulesdir
+
+VENDOR_FILE = rulesdir.RULES_DIR / "vendor-hosts.txt"
 
 
 def read(path: Path | None = None) -> tuple[list[str], list[str]]:

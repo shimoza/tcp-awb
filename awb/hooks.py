@@ -166,8 +166,12 @@ import subprocess
 import importlib
 import json
 import os
-import pwd
 import re
+
+try:
+    import pwd
+except ImportError:          # Windows laptop: no host users there (B-138)
+    pwd = None
 import shlex
 import signal
 import sys

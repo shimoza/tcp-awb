@@ -131,6 +131,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from awb import rulesdir
 from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, obs, offered, pdf, register
 from awb.kbreview import (changes, datasets_dir, latest, read_facts, record_release, released, released_path,  # noqa: F401
                           require_review, review, review_path)
@@ -271,7 +272,7 @@ class DatasetError(Exception):
     """A dataset step cannot be done. The message carries counts and dates, never a value of a file."""
 
 
-THIRD_PARTY = Path(__file__).resolve().parents[2] / "rules" / "dataset-third-party.txt"
+THIRD_PARTY = rulesdir.RULES_DIR / "dataset-third-party.txt"
 
 
 def third_party_names(path: Path = THIRD_PARTY) -> list[str]:
