@@ -396,9 +396,7 @@ def scripts_dir() -> Path:
     the Python itself."""
     import sysconfig
 
-    from awb import cleanupdate
-
-    scheme = "nt_user" if cleanupdate.user_install() else sysconfig.get_default_scheme()
+    scheme = "nt_user" if portable.user_install() else sysconfig.get_default_scheme()
     return Path(sysconfig.get_path("scripts", scheme))
 
 

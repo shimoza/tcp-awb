@@ -167,12 +167,7 @@ def _put_stamp(rules: Path, sha: str, day: str, *, dir_fd: int | None = None) ->
 
 def user_install() -> bool:
     """awb lies in the user site of this Python (pip install --user), so its update goes there as well."""
-    import site
-
-    try:
-        return Path(__file__).resolve().is_relative_to(Path(site.getusersitepackages()).resolve())
-    except (OSError, ValueError, AttributeError):
-        return False
+    return portable.user_install()
 
 
 def pip_command(sha: str) -> list[str]:

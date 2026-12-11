@@ -133,3 +133,15 @@ def utf8_console() -> None:
             reconfigure(encoding="utf-8", errors="replace")
         except (ValueError, OSError):
             pass
+
+
+def user_install() -> bool:
+    """awb lies in the user site of this Python (pip install --user). Here and not in awb/cleanupdate.py, so that
+    awb/laptop.py does not pull the laptop edition into the units of the host (the deploy table)."""
+    import site
+    from pathlib import Path
+
+    try:
+        return Path(__file__).resolve().is_relative_to(Path(site.getusersitepackages()).resolve())
+    except (OSError, ValueError, AttributeError):
+        return False
