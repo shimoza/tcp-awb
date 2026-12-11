@@ -723,9 +723,14 @@ words, case-insensitive), `commitment` (I will, I'll, we will, I am raising,
 I'm raising, will come back, I promise, I commit), `earlier-mail` (as mentioned, as discussed, in my last mail, as
 per my previous, as I wrote), `vendor-name` (scope tcp: words of `rules/vendor-names.txt`), `certification` (BSI, ISO
 27001, SOC 2, TISAX, KRITIS, C5, IT-Grundschutz), `bold-lead-list` (a run of three or more bullets where more than one
-starts with bold). Reported, not blocking: sentence count, median and 90th percentile of words per sentence against
-targets from `rules/voice.txt` (median 11, p90 21), words longer than nine letters (count), lists of exactly three
-items. Headings, tables and the file name are checked too. `awb write check FILE [--mode mail|doc|chat] [--scope
+starts with bold). Reported, not blocking: sentence count, median, mean, variation and 90th percentile of words per
+sentence of running prose, words longer than nine letters (count), lists of exactly three items. Rhythm since
+2026-12-11 (modes mail and doc, targets in `rules/voice.txt`): `long-sentence` (over 25 words) and `choppy` (three
+sentences of 7 words or fewer in a row, an order to the reader excepted) block, so does `closing-summary` (a last
+heading Conclusion, Summary or To sum up); `sentence-length` (median outside 14 to 16, mean outside 16 to 18, over 10%
+of the sentences above 22 words), `flat-rhythm` (stdev / mean under 0.45), `flat-paragraph`, `rule-of-three`,
+`hedge-stack` and `no-concrete` (a technical claim without a number, version, date or region) are reported. With a
+profile of `awb voice profile` the check prints the Burrows Delta of the draft as an info line. Headings, tables and the file name are checked too. `awb write check FILE [--mode mail|doc|chat] [--scope
 tcp|hcs]` prints `cls  line  hint` and the metrics, exit 1 on a blocking tell.
 
 Package 6 (T-52, T-53) added four reported classes, each with its line, none blocking: `fragment` (a sentence of

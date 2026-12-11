@@ -42727,8 +42727,561 @@
    "name": "awb doc clean --fix keeps a provenance part",
    "run": ".venv/bin/pytest tests/test_doctrace_provenance_1211.py::test_the_fix_keeps_a_provenance_part",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_sentence_over_25_words_blocks_and_25_does_not[mail]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a sentence over 25 words blocks and 25 does not[mail]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_sentence_over_25_words_blocks_and_25_does_not[mail]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_sentence_over_25_words_blocks_and_25_does_not[doc]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a sentence over 25 words blocks and 25 does not[doc]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_sentence_over_25_words_blocks_and_25_does_not[doc]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_rhythm_rules_stay_out_of_chat",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the rhythm rules stay out of chat",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_rhythm_rules_stay_out_of_chat'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_three_short_sentences_in_a_row_block[mail]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "three short sentences in a row block[mail]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_three_short_sentences_in_a_row_block[mail]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_three_short_sentences_in_a_row_block[doc]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "three short sentences in a row block[doc]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_three_short_sentences_in_a_row_block[doc]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_two_short_sentences_and_a_longer_one_are_not_choppy",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "two short sentences and a longer one are not choppy",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_two_short_sentences_and_a_longer_one_are_not_choppy'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_an_imperative_instruction_is_not_choppy",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "an imperative instruction is not choppy",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_an_imperative_instruction_is_not_choppy'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_technical_list_is_not_choppy",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a technical list is not choppy",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_technical_list_is_not_choppy'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_greetings_sign_offs_headings_and_code_are_no_sentences",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "greetings sign offs headings and code are no sentences",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_greetings_sign_offs_headings_and_code_are_no_sentences'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_short_sentences_in_separate_paragraphs_are_no_run",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "short sentences in separate paragraphs are no run",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_short_sentences_in_separate_paragraphs_are_no_run'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_flat_rhythm_is_reported_on_eight_sentences",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a flat rhythm is reported on eight sentences",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_flat_rhythm_is_reported_on_eight_sentences'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_varied_rhythm_in_the_target_range_is_quiet",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a varied rhythm in the target range is quiet",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_varied_rhythm_in_the_target_range_is_quiet'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_fewer_than_eight_sentences_get_no_median_or_variation_tell",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "fewer than eight sentences get no median or variation tell",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_fewer_than_eight_sentences_get_no_median_or_variation_tell'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_too_many_sentences_over_22_words_are_reported",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "too many sentences over 22 words are reported",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_too_many_sentences_over_22_words_are_reported'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_paragraph_without_a_longer_sentence_is_reported",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a paragraph without a longer sentence is reported",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_paragraph_without_a_longer_sentence_is_reported'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-underscores]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-underscores]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-underscores]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-fostering]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-fostering]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-fostering]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-pivotal]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-pivotal]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-pivotal]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-vital]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-vital]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-vital]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-multifaceted]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-multifaceted]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-multifaceted]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-vibrant]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-vibrant]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-vibrant]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-testament]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-testament]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-testament]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-interplay]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-interplay]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-interplay]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-groundbreaking]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-groundbreaking]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-groundbreaking]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-supercharge]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-supercharge]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-supercharge]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-elevate]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-elevate]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-elevate]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-embark]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-embark]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-embark]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-bolster]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-bolster]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-bolster]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-showcases]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[mail-showcases]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[mail-showcases]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-underscores]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-underscores]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-underscores]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-fostering]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-fostering]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-fostering]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-pivotal]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-pivotal]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-pivotal]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-vital]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-vital]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-vital]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-multifaceted]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-multifaceted]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-multifaceted]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-vibrant]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-vibrant]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-vibrant]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-testament]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-testament]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-testament]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-interplay]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-interplay]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-interplay]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-groundbreaking]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-groundbreaking]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-groundbreaking]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-supercharge]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-supercharge]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-supercharge]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-elevate]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-elevate]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-elevate]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-embark]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-embark]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-embark]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-bolster]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-bolster]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-bolster]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-showcases]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned words block[doc-showcases]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_words_block[doc-showcases]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_technical_unlock_and_a_test_harness_stay_free",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a technical unlock and a test harness stay free",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_technical_unlock_and_a_test_harness_stay_free'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The gateway serves as the entry point for the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[The gateway serves as the entry point for the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The gateway serves as the entry point for the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The design stands as the base for the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[The design stands as the base for the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The design stands as the base for the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The quota plays a pivotal role for the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[The quota plays a pivotal role for the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The quota plays a pivotal role for the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The setup is a testament to the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[The setup is a testament to the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The setup is a testament to the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[This is setting the stage for the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[This is setting the stage for the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[This is setting the stage for the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[Experts say the 3 subnets in eu-de are enough.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[Experts say the 3 subnets in eu-de are enough.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[Experts say the 3 subnets in eu-de are enough.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The cluster is not just fast but cheap for the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[The cluster is not just fast but cheap for the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The cluster is not just fast but cheap for the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[Despite its age, it still faces no limit for the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[Despite its age, it still faces no limit for the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[Despite its age, it still faces no limit for the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[It's not a quota problem, it's a flavor problem in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[It's not a quota problem, it's a flavor problem in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[It's not a quota problem, it's a flavor problem in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[To sum up, the 3 subnets in eu-de are enough.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[To sum up, the 3 subnets in eu-de are enough.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[To sum up, the 3 subnets in eu-de are enough.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[I harness the power of the 3 subnets in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[I harness the power of the 3 subnets in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[I harness the power of the 3 subnets in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The 3 subnets in eu-de unlock the potential of the platform.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the new banned phrases block[The 3 subnets in eu-de unlock the potential of the platform.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_new_banned_phrases_block[The 3 subnets in eu-de unlock the potential of the platform.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_near_misses_of_the_gap_phrases_are_free",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "near misses of the gap phrases are free",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_near_misses_of_the_gap_phrases_are_free'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## Conclusion]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a closing summary section blocks[## Conclusion]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## Conclusion]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## Summary]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a closing summary section blocks[## Summary]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## Summary]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## In summary]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a closing summary section blocks[## In summary]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## In summary]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## To sum up]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a closing summary section blocks[## To sum up]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_closing_summary_section_blocks[## To sum up]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_summary_heading_that_is_not_the_last_is_free",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a summary heading that is not the last is free",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_summary_heading_that_is_not_the_last_is_free'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_two_inline_triplets_are_reported_and_one_is_not",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "two inline triplets are reported and one is not",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_two_inline_triplets_are_reported_and_one_is_not'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_stacked_hedges_are_reported_and_one_hedge_is_not",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "stacked hedges are reported and one hedge is not",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_stacked_hedges_are_reported_and_one_hedge_is_not'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_technical_claim_without_a_figure_is_reported",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a technical claim without a figure is reported",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_technical_claim_without_a_figure_is_reported'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports high throughput and the database scales well under load in eu-de.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a version region date or number counts as concrete[The new cluster supports high throughput and the database scales well under load in eu-de.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports high throughput and the database scales well under load in eu-de.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports high throughput and the database scales well under load since version 8.0.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a version region date or number counts as concrete[The new cluster supports high throughput and the database scales well under load since version 8.0.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports high throughput and the database scales well under load since version 8.0.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports high throughput and the database scales well under load since 2026-11-30.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a version region date or number counts as concrete[The new cluster supports high throughput and the database scales well under load since 2026-11-30.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports high throughput and the database scales well under load since 2026-11-30.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports 400 MB/s of throughput and the database scales well under load.]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a version region date or number counts as concrete[The new cluster supports 400 MB/s of throughput and the database scales well under load.]",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_version_region_date_or_number_counts_as_concrete[The new cluster supports 400 MB/s of throughput and the database scales well under load.]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_a_paragraph_without_a_technical_claim_is_not_judged",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a paragraph without a technical claim is not judged",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_a_paragraph_without_a_technical_claim_is_not_judged'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_the_old_median_target_is_gone_and_the_new_targets_are_read",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "the old median target is gone and the new targets are read",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_the_old_median_target_is_gone_and_the_new_targets_are_read'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_voice_profile_builds_from_the_pairs_and_a_folder",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "voice profile builds from the pairs and a folder",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_voice_profile_builds_from_the_pairs_and_a_folder'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_voice_profile_needs_two_texts",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "voice profile needs two texts",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_voice_profile_needs_two_texts'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_burrows_delta_is_lower_for_his_own_style",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "burrows delta is lower for his own style",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_burrows_delta_is_lower_for_his_own_style'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_rhythm_1211.py::test_write_check_prints_the_delta_as_info_only",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "write check prints the delta as info only",
+   "run": ".venv/bin/pytest 'tests/test_write_rhythm_1211.py::test_write_check_prints_the_delta_as_info_only'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[long-sentence-18]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "remaining blocking tells are found once[long-sentence-18]",
+   "run": ".venv/bin/pytest 'tests/test_writing.py::test_remaining_blocking_tells_are_found_once[long-sentence-18]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[choppy-19]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "remaining blocking tells are found once[choppy-19]",
+   "run": ".venv/bin/pytest 'tests/test_writing.py::test_remaining_blocking_tells_are_found_once[choppy-19]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[closing-summary-20]",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "remaining blocking tells are found once[closing-summary-20]",
+   "run": ".venv/bin/pytest 'tests/test_writing.py::test_remaining_blocking_tells_are_found_once[closing-summary-20]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_a_sentence_over_25_words_blocks",
+   "phase": "owner-word-2026-12-11-rhythm",
+   "name": "a sentence over 25 words blocks",
+   "run": ".venv/bin/pytest 'tests/test_writing.py::test_a_sentence_over_25_words_blocks'",
+   "status": "pass"
   }
  ],
- "total_tests": 6097,
+ "total_tests": 6176,
  "checked": "2026-11-22"
 }

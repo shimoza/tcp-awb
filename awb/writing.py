@@ -4,6 +4,7 @@
     awb write keep BEFORE AFTER
     awb write translate FILE --to de|en|ru [--to ...] [--verify]     (awb/translate.py)
     awb voice learn DRAFT SENT
+    awb voice profile [--from DIR]
 
 `check_text` reads a text the way he writes it (Markdown or plain text) and returns tells and metrics. A tell is
 (line, class, blocking, hint). The hint names the rule and quotes at most one word. That word always comes from
@@ -53,9 +54,28 @@ So does the reported `extra-section`: one tell at the first
 section the request did not ask for, its hint names every such heading (with the request: a heading that shares no
 content word with it; without: a heading of EXTRA_HEADINGS such as Background or Next steps; the title never).
 
+Rhythm (the owner's word of 2026-12-11, modes mail and doc; the targets are in rules/voice.txt). The sentences of
+running prose count: list items, table cells, headings, code, greetings and sign-offs do not.
+
+    long-sentence    blocking: a sentence of more than 25 words
+    choppy           blocking: three or more sentences of 7 words or fewer in a row inside one paragraph; an order
+                     to the reader ("Open the console.") is a step and does not count
+    closing-summary  blocking (reported in chat): the last heading is Conclusion, Summary, In summary or To sum up
+    sentence-length  reported on 8 or more sentences: the median outside 14 to 16 or the mean outside 16 to 18
+                     words, or more than 10% of the sentences over 22 words
+    flat-rhythm      reported on 8 or more sentences: stdev / mean of the sentence lengths under 0.45 (calibrate on
+                     his sent mails)
+    flat-paragraph   reported: a paragraph of 3 or more sentences and none of 18 words or more (steps excepted)
+    rule-of-three    reported: two or more lists of three written inline in one text
+    hedge-stack      reported: stacked hedges in one sentence (may potentially, could possibly, perhaps and maybe)
+    no-concrete      reported: a paragraph with a technical claim (a claim verb and a technical word or an acronym)
+                     and no number, version, date or region
+
+Banned phrases with a gap (not just X but Y, despite its X it faces, it's not X, it's Y) are BANNED_PATTERNS and
+block as banned-phrase. Additionally, moreover and furthermore are banned words, so as an opener they block already.
+
 Reported, not blocking: the tell `list-of-three` for every list of exactly three items (a bullet list with three
-top-level items or three items inline such as "fast, cheap and simple") and the tell `sentence-length` when the
-median or the 90th percentile of words per sentence is above its target in rules/voice.txt (median 11, p90 21).
+top-level items or three items inline such as "fast, cheap and simple").
 Also reported, each with its line (T-52, T-53):
 
     fragment         a sentence of running prose (not a bullet item) of at most 12 words that ends with . ! or ?
@@ -69,7 +89,8 @@ Also reported, each with its line (T-52, T-53):
 
 A finite verb is found by rule, without a tagger (see the comment above `_finite`), so the three structural counts
 are a signal for a look and never a gate.
-The metrics carry the sentence count, the words, the median and p90 of words per sentence (p90 by nearest rank),
+The metrics carry the sentence count (all and of running prose), the words, the median, mean, variation and p90 of
+words per sentence of running prose (p90 by nearest rank), the share of sentences over 22 words,
 the words longer than nine letters, the lists of three, the fragments and their share of the sentences, the comma
 splices and the headings written as verdicts (of all headings). Per 1000 words they carry the commas before and/or,
 the dashes, his connectors and the other connectors.
@@ -120,6 +141,12 @@ in wipe mode for the customer of the project (the project code for a project wit
 CODE --paste` does: the customer forms become its code, every other name a token, and a secret refuses the whole call
 with its class. The original is written nowhere. The wiped copy is the sent text of the pair.
 
+Voice profile. `awb voice profile [--from DIR]` builds `<shared>/voice/profile.json` from the sent texts of the
+stored pairs and the text files of DIR (his sent mails): the sentence length mean and stdev, the shares over 22 and
+under 8 words, the rates of and, but, so, because, also and then and per text mean and stdev of his 100 most frequent
+function words. It holds numbers and function words, no text. With a profile `awb write check` prints the Burrows
+Delta of the draft against it and the three words that differ most, as info lines that never block.
+
 Messages carry classes, counts and line numbers. They never carry a file name, a matched name or a register line.
 The sent text of `awb voice learn DRAFT -` is customer material and still enters through the wipe of the intake.
 """
@@ -161,11 +188,12 @@ VOICE_FILE = "voice.txt"
 
 BLOCKING = ("em-dash", "comma-and-or", "banned-word", "banned-phrase", "commitment",
             "earlier-mail", "vendor-name", "certification", "bold-lead-list", "bold-lead",
-            "invented-label", "weakness", "sales-tone", "draft-history", "source-trace")
+            "invented-label", "weakness", "sales-tone", "draft-history", "source-trace", "long-sentence",
+            "choppy", "closing-summary")
 REPORTED = ("list-of-three", "sentence-length", "fragment", "comma-splice", "verdict-heading", "connector",
-            "extra-section")
+            "extra-section", "flat-rhythm", "flat-paragraph", "rule-of-three", "hedge-stack", "no-concrete")
 CHAT_SOFT = ("bold-lead-list", "bold-lead", "invented-label", "weakness", "sales-tone", "draft-history",
-             "source-trace")
+             "source-trace", "closing-summary")
 """Blocking in mode mail and doc, reported only in mode chat: a chat answer is for him, not a draft for others."""
 CLASSES = BLOCKING + REPORTED
 
@@ -173,8 +201,19 @@ FILE_NAME_LINE = 0
 """The line number of a tell found in the file name."""
 
 DEFAULT_TARGETS = {
-    "median_sentence_words": 11.0,
-    "p90_sentence_words": 21.0,
+    "median_sentence_words_min": 14.0,
+    "median_sentence_words_max": 16.0,
+    "mean_sentence_words_min": 16.0,
+    "mean_sentence_words_max": 18.0,
+    "rhythm_min_sentences": 8.0,
+    "max_sentence_words": 25.0,
+    "long_sentence_words": 22.0,
+    "long_sentence_share_max": 10.0,
+    "sentence_cv_min": 0.45,
+    "short_sentence_words": 7.0,
+    "choppy_run": 3.0,
+    "paragraph_min_sentences": 3.0,
+    "paragraph_long_words": 18.0,
     "comma_before_and_or_per_1000": 0.0,
     "em_dash_per_1000": 0.0,
     "other_connectors_per_1000": 0.0,
@@ -333,6 +372,15 @@ def load_rules(rules_dir: Path | None = None) -> Rules:
 
 
 # --------------------------------------------------------------------------- patterns
+
+_GAP = r"[^.!?;\n]{1,80}?"
+BANNED_PATTERNS = (
+    ("just", r"not\s+just\b" + _GAP + r"\bbut"),
+    ("despite", r"despite\s+(?:its|their|the)\b" + _GAP + r"\b(?:it|they)\s+(?:still\s+)?faces?"),
+    ("not", r"(?:it[\'\u2019]s|it\s+is)\s+not\s+[^.!?;\n]{1,60}?[,;]\s*(?:it[\'\u2019]s|it\s+is)(?!\w)"),
+)
+"""Banned phrases with a gap (the owner's word of 2026-12-11): not just X but Y, despite its X it faces, it's not X,
+it's Y. They block as class banned-phrase; the hint quotes the label word."""
 
 _APOSTROPHES = "'\u2019"
 _HYPHENS = "-\u2010\u2011"
@@ -629,7 +677,8 @@ def _compiled(rules: Rules, rules_dir: Path | None = None) -> _Compiled:
     ci = re.IGNORECASE
     comp = _Compiled(
         words=_named([(w, _phrase_source(w)) for w in rules.banned_words], ci),
-        phrases=_named([(_label_word(p), _phrase_source(p)) for p in rules.banned_phrases], ci),
+        phrases=_named([(_label_word(p), _phrase_source(p)) for p in rules.banned_phrases]
+                       + list(BANNED_PATTERNS), ci),
         vendors=_named([("", _phrase_source(v)) for v in rules.vendor_names], ci),
         commitments=_named([(lab, _phrase_source(p)) for lab, p in COMMITMENTS + COMMITMENTS_MORE], ci),
         earlier=_named([(lab, _phrase_source(p)) for lab, p in EARLIER_MAIL + EARLIER_MAIL_MORE], ci),
@@ -897,6 +946,8 @@ def _hint(cls: str, label: str = "") -> str:
         return "a vendor name in TCP prose (rules/%s): keep literal identifiers in code" % VENDORS_FILE
     if cls == "certification":
         return 'a certification claim with "%s": state it only with a source' % label
+    if cls == "closing-summary":
+        return "a closing section that sums up: end with the last point or the ask"
     if cls == "source-trace":
         return ('a source trace (%s): give what holds, without its id, release or check date; sources stay in '
                 'reviews/ and STATE.md' % label)
@@ -936,6 +987,7 @@ class _Sentence:
     text: str
     words: int
     bullet: bool = False
+    unit: int = -1      # the paragraph or bullet item it belongs to
 
 
 FRONT_MATTER_LINES = 40
@@ -1040,21 +1092,21 @@ def _is_abbreviation(seg: str, pos: int) -> bool:
 def _sentences(text: str, units: list[tuple[int, int, bool]]) -> list[_Sentence]:
     out: list[_Sentence] = []
 
-    def add(offset: int, piece: str, bullet: bool) -> None:
+    def add(offset: int, piece: str, bullet: bool, unit: int) -> None:
         n = len(_WORD_RE.findall(piece))
         if n:
             lead = len(piece) - len(piece.lstrip())
-            out.append(_Sentence(offset + lead, piece.strip(), n, bullet))
+            out.append(_Sentence(offset + lead, piece.strip(), n, bullet, unit))
 
-    for a, b, bullet in units:
+    for k, (a, b, bullet) in enumerate(units):
         seg = text[a:b]
         start = 0
         for m in _END_RE.finditer(seg):
             if m.group(0).rstrip("\"')]\u2019\u201d") == "." and _is_abbreviation(seg, m.start()):
                 continue
-            add(a + start, seg[start:m.end()], bullet)
+            add(a + start, seg[start:m.end()], bullet, k)
             start = m.end()
-        add(a + start, seg[start:], bullet)
+        add(a + start, seg[start:], bullet, k)
     return out
 
 
@@ -1239,6 +1291,88 @@ def _splices(sentence: str) -> int:
             continue
         count += 1
     return count
+
+
+# --------------------------------------------------------------------------- rhythm (the owner's word of 2026-12-11)
+# His texts read choppy with a median target of 11 words. The rhythm rules count the sentences of running prose in
+# modes mail and doc: a list item, a table cell, a heading, code, a greeting and a sign-off are no sentences.
+
+_GREETING_WORDS = frozenset("""
+hi hello hey dear hallo servus moin thanks thank regards best kind cheers br greetings viele beste mit lg vg
+""".split())
+GREETING_MAX_WORDS = 6
+_ORDER_EXTRA = frozenset("click pick select press type tick paste download sign log go".split())
+_HEDGES = frozenset("perhaps possibly potentially maybe arguably presumably conceivably somewhat".split())
+_STACKED_HEDGE_RE = re.compile(r"(?i)(?<!\w)(?:may|might|could|would)\s+(?:perhaps|possibly|potentially|maybe"
+                               r"|conceivably)(?!\w)")
+_CLAIM_VERBS = frozenset("""
+support supports provide provides offer offers handle handles scale scales enable enables allow allows deliver
+delivers guarantee guarantees reduce reduces improve improves increase increases cost costs run runs need needs
+require requires limit limits perform performs replicate replicates encrypt encrypts protect protects
+""".split())
+_TECH_WORDS = frozenset("""
+cluster clusters database databases region regions flavor flavors instance instances bandwidth latency throughput
+storage network backup backups quota quotas node nodes memory disk disks volume volumes subnet subnets server
+servers vm vms gpu gpus cpu vcpu vcpus iops snapshot snapshots replica replicas
+""".split())
+_ACRONYM_RE = re.compile(r"(?<!\w)[A-Z]{2,6}(?!\w)")
+_CONCRETE_RE = re.compile(r"\d|(?<![\w-])[a-z]{2}-[a-z]{2}(?:-[a-z0-9]+)*(?![\w-])")
+SUMMARY_HEADINGS = frozenset(("conclusion", "conclusions", "summary", "in summary", "to sum up", "in conclusion",
+                              "summing up", "wrap-up", "wrap up"))
+
+
+def _rhythm_sentence(s: _Sentence) -> bool:
+    """A sentence of running prose that counts for the rhythm: not a list item and not a greeting or sign-off."""
+    if s.bullet:
+        return False
+    words = _lowered(s.text)
+    return not (words and words[0] in _GREETING_WORDS and len(words) <= GREETING_MAX_WORDS)
+
+
+def _is_order(s: _Sentence) -> bool:
+    """An order to the reader ("Open the console.", "Please pick eu-de."): a short one is a step, not choppiness."""
+    words = _lowered(s.text)
+    if words and words[0] == "please":
+        words = words[1:]
+    return bool(words) and (words[0] in _VERB_BASES or words[0] in _ORDER_EXTRA)
+
+
+def _choppy_runs(sentences: list[_Sentence], short: int, run: int) -> list[_Sentence]:
+    """The first sentence of each run of `run` or more short sentences in a row inside one paragraph. A sentence
+    of at most `short` words is short unless it is an order to the reader."""
+    out: list[_Sentence] = []
+    cur: list[_Sentence] = []
+    for s in sentences + [None]:
+        if s is not None and s.words <= short and not _is_order(s) and (not cur or cur[-1].unit == s.unit):
+            cur.append(s)
+            continue
+        if len(cur) >= run:
+            out.append(cur[0])
+        cur = [s] if s is not None and s.words <= short and not _is_order(s) else []
+    return out
+
+
+def _hedge_stack(sentence: str) -> bool:
+    words = set(_lowered(sentence))
+    return bool(_STACKED_HEDGE_RE.search(sentence)) or len(words & _HEDGES) >= 2
+
+
+def _vague_claim(paragraph: str) -> bool:
+    """A paragraph that makes a technical claim (a claim verb and a technical word or an acronym) without a number,
+    a version, a date or a region."""
+    if _CONCRETE_RE.search(paragraph):
+        return False
+    words = set(_lowered(paragraph))
+    if len(_WORD_RE.findall(paragraph)) < 8 or not words & _CLAIM_VERBS:
+        return False
+    return bool(words & _TECH_WORDS) or bool(_ACRONYM_RE.search(paragraph))
+
+
+def _cv(counts: list[int]) -> float:
+    if len(counts) < 2:
+        return 0.0
+    mean = statistics.fmean(counts)
+    return statistics.pstdev(counts) / mean if mean else 0.0
 
 
 _HEADING_MARKS_RE = re.compile(r"^ {0,3}#{1,6}[ \t]*|[ \t]+#+[ \t]*$")
@@ -1431,16 +1565,33 @@ def check_text(text: str, mode: str = "doc", scope: str = "tcp",
 
     counts = [s.words for s in sentences]
     words = sum(counts)
-    median = float(statistics.median(counts)) if counts else 0.0
-    p90 = _p90(counts)
     targets = {key: value for key, value in rules.targets.items() if key in DEFAULT_TARGETS}
-    t_median = targets.get("median_sentence_words", DEFAULT_TARGETS["median_sentence_words"])
-    t_p90 = targets.get("p90_sentence_words", DEFAULT_TARGETS["p90_sentence_words"])
-    if counts and (median > t_median or p90 > t_p90):
-        longest = max(sentences, key=lambda s: s.words)
-        tells.append(Tell(line_of(longest.start), "sentence-length", False,
-                          "median %s and p90 %s words per sentence, targets %s and %s"
-                          % (_num(median), _num(p90), _num(t_median), _num(t_p90))))
+    rhythm = [s for s in sentences if _rhythm_sentence(s)]
+    rcounts = [s.words for s in rhythm]
+    median = float(statistics.median(rcounts)) if rcounts else 0.0
+    mean = round(statistics.fmean(rcounts), 1) if rcounts else 0.0
+    cv = round(_cv(rcounts), 2)
+    p90 = _p90(rcounts)
+    long_share = round(100.0 * sum(1 for n in rcounts if n > targets["long_sentence_words"]) / len(rcounts), 1) \
+        if rcounts else 0.0
+    triads = 0
+    if mode != "chat":
+        tells.extend(_rhythm_tells(rhythm, targets, median, mean, cv, long_share, line_of))
+        for s in sentences:
+            triads += _triads(s.text)
+            if _hedge_stack(s.text):
+                tells.append(Tell(line_of(s.start), "hedge-stack", False,
+                                  "hedges stacked in one sentence: say it once, plainly"))
+        if triads >= 2:
+            tells.append(Tell(line_of(next(s.start for s in sentences if _triads(s.text))), "rule-of-three", False,
+                              "%d lists of three written inline: keep one, write the others as they are" % triads))
+        for a, b, bullet in _units(lines):
+            if not bullet and _vague_claim(masked[a:b]):
+                tells.append(Tell(line_of(a), "no-concrete", False,
+                                  "a technical claim without a number, version, region or date: give the figure"))
+        heads = [i for i, ln in enumerate(lines) if ln.kind == "heading"]
+        if heads and heading_text(lines[heads[-1]].text).lower().strip(" .:") in SUMMARY_HEADINGS:
+            tells.append(Tell(heads[-1] + 1, "closing-summary", True, _hint("closing-summary")))
     tokens = [w for s in sentences for w in _WORD_RE.findall(s.text)]
     long_words = sum(1 for w in tokens for part in _LETTERS_RE.findall(w) if len(part) > LONG_WORD_LETTERS)
 
@@ -1451,7 +1602,11 @@ def check_text(text: str, mode: str = "doc", scope: str = "tcp",
         "scope": scope,
         "sentences": len(counts),
         "words": words,
+        "prose_sentences": len(rcounts),
         "median_sentence_words": median,
+        "mean_sentence_words": mean,
+        "sentence_cv": cv,
+        "long_sentence_share": long_share,
         "p90_sentence_words": p90,
         "long_words": long_words,
         "lists_of_three": lists_of_three,
@@ -1470,6 +1625,49 @@ def check_text(text: str, mode: str = "doc", scope: str = "tcp",
         "reported": sum(1 for t in tells if not t.blocking),
     }
     return tells, metrics
+
+
+def _rhythm_tells(rhythm: list[_Sentence], t: dict, median: float, mean: float, cv: float, long_share: float,
+                  line_of) -> list[Tell]:
+    """The rhythm tells of modes mail and doc over the sentences of running prose (targets in rules/voice.txt)."""
+    out: list[Tell] = []
+    cap = int(t["max_sentence_words"])
+    for s in rhythm:
+        if s.words > cap:
+            out.append(Tell(line_of(s.start), "long-sentence", True,
+                            "a sentence of %d words, the cap is %d: split it" % (s.words, cap)))
+    for s in _choppy_runs(rhythm, int(t["short_sentence_words"]), int(t["choppy_run"])):
+        out.append(Tell(line_of(s.start), "choppy", True,
+                        "%d or more sentences of %d words or fewer in a row: join two of them"
+                        % (int(t["choppy_run"]), int(t["short_sentence_words"]))))
+    paragraphs: dict[int, list[_Sentence]] = {}
+    for s in rhythm:
+        paragraphs.setdefault(s.unit, []).append(s)
+    for group in paragraphs.values():
+        if sum(1 for s in group if _is_order(s)) * 2 > len(group):
+            continue        # steps for the reader
+        if len(group) >= t["paragraph_min_sentences"] and max(s.words for s in group) < t["paragraph_long_words"]:
+            out.append(Tell(line_of(group[0].start), "flat-paragraph", False,
+                            "a paragraph of %d sentences and none of %d words or more: let one sentence carry "
+                            "the reason or the detail" % (len(group), int(t["paragraph_long_words"]))))
+    if len(rhythm) < t["rhythm_min_sentences"]:
+        return out
+    first = line_of(rhythm[0].start)
+    lo_m, hi_m = t["median_sentence_words_min"], t["median_sentence_words_max"]
+    lo_a, hi_a = t["mean_sentence_words_min"], t["mean_sentence_words_max"]
+    if not (lo_m <= median <= hi_m and lo_a <= mean <= hi_a):
+        out.append(Tell(first, "sentence-length", False,
+                        "median %s and mean %s words per sentence, targets %s to %s and %s to %s"
+                        % (_num(median), _num(mean), _num(lo_m), _num(hi_m), _num(lo_a), _num(hi_a))))
+    if long_share > t["long_sentence_share_max"]:
+        out.append(Tell(first, "sentence-length", False,
+                        "%s%% of the sentences over %d words, at most %s%%"
+                        % (_num(long_share), int(t["long_sentence_words"]), _num(t["long_sentence_share_max"]))))
+    if cv < t["sentence_cv_min"]:
+        out.append(Tell(first, "flat-rhythm", False,
+                        "sentence lengths vary too little (variation %.2f, at least %.2f; calibrate on his sent "
+                        "mails): mix short and longer sentences" % (cv, t["sentence_cv_min"])))
+    return out
 
 
 def name_as_text(name: str) -> str:
@@ -2432,6 +2630,148 @@ def learn(draft: Path, sent: Path, p: config.Paths | None = None, day=None) -> L
 # --------------------------------------------------------------------------- command line
 
 
+# --------------------------------------------------------------------------- his voice profile (2026-12-11)
+# `awb voice profile [--from DIR]` measures his rhythm and his function words on the sent sides of the stored pairs
+# and on a folder of his sent mails. `awb write check` then prints the Burrows Delta of a draft against it: the mean
+# over the function words of |f - mean| / stdev, f per 1000 words, mean and stdev over his texts. Info lines only.
+
+PROFILE_NAME = "profile.json"
+PROFILE_CONNECTORS = ("and", "but", "so", "because", "also", "then")
+PROFILE_WORDS = 100
+PROFILE_MIN_TEXTS = 2
+PROFILE_SUFFIXES = (".md", ".txt", ".eml", ".text")
+PROFILE_MAX_FILES = 5000
+LONG_PROFILE_WORDS = 22
+SHORT_PROFILE_WORDS = 8
+
+
+def _profile_parts(text: str) -> tuple[list[int], list[str]]:
+    """The lengths of the prose sentences and the lower-cased words of a text."""
+    masked = prose(text)
+    _, sentences = _structure(masked)
+    return [s.words for s in sentences if _rhythm_sentence(s)], _learn_words(text)
+
+
+def _rate(words: list[str], word: str) -> float:
+    return 1000.0 * words.count(word) / len(words) if words else 0.0
+
+
+def build_profile(texts: list[str]) -> dict:
+    """His profile from his own texts: sentence length mean, stdev, shares over 22 and under 8 words, his connector
+    rates and mean and stdev per text of the PROFILE_WORDS most frequent function words (per 1000 words)."""
+    parts = [_profile_parts(x) for x in texts]
+    parts = [(c, w) for c, w in parts if w]
+    if len(parts) < PROFILE_MIN_TEXTS:
+        raise WritingError("a profile needs at least %d texts with words" % PROFILE_MIN_TEXTS)
+    lengths = [n for c, _ in parts for n in c]
+    pooled: Counter = Counter(w for _, ws in parts for w in ws)
+    total = sum(pooled.values())
+    function = sorted((w for w in pooled if w in _FUNCTION_WORDS), key=lambda w: (-pooled[w], w))[:PROFILE_WORDS]
+    features = list(dict.fromkeys(function + list(PROFILE_CONNECTORS)))
+    stats = {}
+    for w in features:
+        rates = [_rate(ws, w) for _, ws in parts]
+        stats[w] = {"mean": round(statistics.fmean(rates), 3), "stdev": round(statistics.pstdev(rates), 3)}
+    n = len(lengths)
+    return {
+        "version": 1,
+        "texts": len(parts),
+        "words": total,
+        "sentences": n,
+        "sentence_mean": round(statistics.fmean(lengths), 2) if lengths else 0.0,
+        "sentence_stdev": round(statistics.pstdev(lengths), 2) if lengths else 0.0,
+        "share_over_22": round(100.0 * sum(1 for x in lengths if x > LONG_PROFILE_WORDS) / n, 1) if n else 0.0,
+        "share_under_8": round(100.0 * sum(1 for x in lengths if x < SHORT_PROFILE_WORDS) / n, 1) if n else 0.0,
+        "connectors_per_1000": {c: round(1000.0 * pooled[c] / total, 1) for c in PROFILE_CONNECTORS},
+        "function_words": stats,
+    }
+
+
+def burrows_delta(text: str, profile: dict) -> tuple[float, list[tuple[str, float]]] | None:
+    """(Delta, the three features with the largest |z| as (word, z)) of a text against a profile, or None when the
+    text has no words or the profile no feature with a spread."""
+    _, words = _profile_parts(text)
+    if not words:
+        return None
+    zs: list[tuple[str, float]] = []
+    for w, st in (profile.get("function_words") or {}).items():
+        try:
+            mean, sd = float(st["mean"]), float(st["stdev"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if sd > 0:
+            zs.append((w, (_rate(words, w) - mean) / sd))
+    if not zs:
+        return None
+    delta = sum(abs(z) for _, z in zs) / len(zs)
+    top = sorted(zs, key=lambda wz: (-abs(wz[1]), wz[0]))[:3]
+    return round(delta, 2), [(w, round(z, 1)) for w, z in top]
+
+
+def _profile_texts(folder: Path) -> list[str]:
+    """The text files of a folder of his sent mails (recursive, PROFILE_SUFFIXES, links not followed)."""
+    out: list[str] = []
+    files = sorted(f for f in Path(folder).rglob("*")
+                   if f.suffix.lower() in PROFILE_SUFFIXES and f.is_file() and not f.is_symlink())
+    for f in files[:PROFILE_MAX_FILES]:
+        try:
+            out.append(_read_voice_file(f, "mail"))
+        except WritingError:
+            continue
+    return out
+
+
+def make_profile(p: config.Paths | None = None, source: Path | None = None) -> tuple[Path, dict]:
+    """Build and write `<shared>/voice/profile.json` from the sent sides of the stored pairs and the folder
+    `source`. Holds numbers and function words only."""
+    import json
+
+    p = p or config.paths()
+    root = _voice_root(p)
+    texts = []
+    for _, _, folder in _pairs(root):
+        pair = _load_pair(folder)
+        if pair is not None and pair[1].strip():
+            texts.append(pair[1])
+    if source is not None:
+        if not Path(source).is_dir():
+            raise WritingError("--from takes a folder of sent mails")
+        texts += _profile_texts(Path(source))
+    profile = build_profile(texts)
+    _mkdir(root)
+    out = root / PROFILE_NAME
+    _write(out, json.dumps(profile, indent=1, sort_keys=True) + "\n")
+    return out, profile
+
+
+def load_profile(p: config.Paths | None = None) -> dict | None:
+    """His profile, or None when there is none or it cannot be read."""
+    import json
+
+    try:
+        p = p or config.paths()
+        data = json.loads((_voice_root(p) / PROFILE_NAME).read_text(encoding="utf-8"))
+    except Exception:       # no profile is no error: the lines are info only
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def profile_lines(text: str, profile: dict | None) -> list[str]:
+    """The info lines of `awb write check` against his profile; empty without a profile."""
+    if not profile:
+        return []
+    res = burrows_delta(text, profile)
+    if res is None:
+        return []
+    delta, top = res
+    lines = ["voice profile: delta %.2f against his profile of %d texts (Burrows, lower is closer, info only)"
+             % (delta, int(profile.get("texts", 0)))]
+    if top:
+        lines.append("voice profile: most different: " + ", ".join(
+            '"%s" %s (z %+.1f)' % (w, "more" if z > 0 else "less", z) for w, z in top))
+    return lines
+
+
 def _exit_code(exc: SystemExit) -> int:
     if exc.code is None:
         return EXIT_OK
@@ -2456,12 +2796,23 @@ def metric_lines(metrics: dict) -> list[str]:
     def target(key: str) -> str:
         return " (target %s)" % _num(t[key]) if key in t else ""
 
+    def span(key: str) -> str:
+        lo, hi = key + "_min", key + "_max"
+        return " (target %s to %s)" % (_num(t[lo]), _num(t[hi])) if lo in t and hi in t else ""
+
     return [
-        "sentences  %d" % metrics["sentences"],
+        "sentences  %d (%d of running prose)" % (metrics["sentences"], metrics.get("prose_sentences", 0)),
         "words  %d" % metrics["words"],
-        "median words per sentence  %s%s" % (_num(metrics["median_sentence_words"]),
-                                             target("median_sentence_words")),
-        "p90 words per sentence  %s%s" % (_num(metrics["p90_sentence_words"]), target("p90_sentence_words")),
+        "median words per sentence  %s%s" % (_num(metrics["median_sentence_words"]), span("median_sentence_words")),
+        "mean words per sentence  %s%s" % (_num(metrics.get("mean_sentence_words", 0)), span("mean_sentence_words")),
+        "variation of sentence length  %.2f%s" % (metrics.get("sentence_cv", 0.0),
+                                                  " (at least %.2f)" % t["sentence_cv_min"]
+                                                  if "sentence_cv_min" in t else ""),
+        "sentences over %s words  %s%%%s" % (_num(t.get("long_sentence_words", 22)),
+                                            _num(metrics.get("long_sentence_share", 0)),
+                                            " (at most %s%%)" % _num(t["long_sentence_share_max"])
+                                            if "long_sentence_share_max" in t else ""),
+        "p90 words per sentence  %s" % _num(metrics["p90_sentence_words"]),
         "words longer than nine letters  %d" % metrics["long_words"],
         "lists of exactly three  %d" % metrics["lists_of_three"],
         "commas before and/or per 1000 words  %s%s" % (_num(metrics["comma_before_and_or_per_1000"]),
@@ -2516,6 +2867,13 @@ def _main_write(argv: list[str]) -> int:
     print("metrics:")
     for line in metric_lines(metrics):
         print("  " + line)
+    profile = load_profile()
+    if profile:
+        try:
+            for line in profile_lines(read_text(args.file), profile):
+                print(line)
+        except (WritingError, OSError):
+            pass
     blocking = sum(1 for t in tells if t.blocking)
     print("result: %d blocking, %d reported" % (blocking, len(tells) - blocking))
     return EXIT_FINDINGS if blocking else EXIT_OK
@@ -2651,16 +3009,31 @@ def _main_voice(argv: list[str]) -> int:
     from awb.cli import SafeParser
 
     prog = "awb voice"
-    ap = SafeParser(prog=prog, description="Learn from a draft and the version that was sent.")
+    ap = SafeParser(prog=prog, description="Learn from a draft and the version that was sent, build his voice profile.")
     sub = ap.add_subparsers(dest="command", parser_class=SafeParser)
     s = sub.add_parser("learn", help="store a pair and write the suggestions report")
     s.add_argument("draft", type=Path)
     s.add_argument("sent", type=Path, help="the sent text as a file, or - for the owner: the text on standard input")
     s.add_argument("--project", default=None, help="with SENT as -: the project (default: the folder DRAFT lies in)")
+    pr = sub.add_parser("profile", help="build his voice profile from the sent texts of the pairs (and --from DIR)")
+    pr.add_argument("--from", dest="source", type=Path, default=None,
+                    help="a folder of his sent mails (.md, .txt, .eml)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
         return _exit_code(exc)
+    if args.command == "profile":
+        try:
+            _, prof = make_profile(source=args.source)
+        except (WritingError, OSError) as err:
+            return _fail(prog, err)
+        print("voice: profile of %d texts, %d sentences, %d words written to %s/%s"
+              % (prof["texts"], prof["sentences"], prof["words"], VOICE_DIR, PROFILE_NAME))
+        print("voice: sentence length mean %s, stdev %s, %s%% over 22 words, %s%% under 8"
+              % (prof["sentence_mean"], prof["sentence_stdev"], prof["share_over_22"], prof["share_under_8"]))
+        print("voice: connectors per 1000 words " + ", ".join(
+            "%s %s" % (c, prof["connectors_per_1000"][c]) for c in PROFILE_CONNECTORS))
+        return EXIT_OK
     if args.command != "learn":
         ap.print_usage(sys.stderr)
         return EXIT_ERROR
@@ -2683,7 +3056,7 @@ def _main_voice(argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`awb write check ...` (argv without "write") and `awb voice learn ...` when argv[0] is "voice"."""
+    """`awb write check ...` (argv without "write") and `awb voice learn|profile ...` when argv[0] is "voice"."""
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "voice":
         return _main_voice(argv[1:])

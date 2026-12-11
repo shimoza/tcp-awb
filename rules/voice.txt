@@ -1,6 +1,26 @@
-# targets taken from his own typed English (2,039 prompts, measured 2026-09-19)
-median_sentence_words = 11
-p90_sentence_words = 21
+# rhythm of a text in his name, modes mail and doc (the owner's word of 2026-12-11: the old median 11 made texts
+# choppy). Plain-language guidance: EU "How to write clearly" about 20 words on average with some short ones, the EU
+# web guide splits sentences over 25, ASD-STE100 caps descriptive sentences at 25. Code lines, list items, table
+# cells, headings, greetings and sign-offs are no sentences.
+median_sentence_words_min = 14
+median_sentence_words_max = 16
+mean_sentence_words_min = 16
+mean_sentence_words_max = 18
+# texts with fewer sentences get no median, mean or variation warning
+rhythm_min_sentences = 8
+# a sentence over this many words blocks
+max_sentence_words = 25
+# at most this percent of the sentences over long_sentence_words
+long_sentence_words = 22
+long_sentence_share_max = 10
+# stdev / mean of words per sentence; calibrate on his sent mails (awb voice profile)
+sentence_cv_min = 0.45
+# a run of choppy_run sentences of at most short_sentence_words in a row blocks (an order to the reader is not counted)
+short_sentence_words = 7
+choppy_run = 3
+# a paragraph of paragraph_min_sentences or more needs one sentence of paragraph_long_words or more (soft)
+paragraph_min_sentences = 3
+paragraph_long_words = 18
 comma_before_and_or_per_1000 = 0
 em_dash_per_1000 = 0
 i_my_me_per_1000 = 29.5

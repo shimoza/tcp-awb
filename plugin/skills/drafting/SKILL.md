@@ -32,8 +32,8 @@ edit short. It does not replace his review and it cannot promise that no reader 
 
 ## How he writes
 
-The owner chooses by context: "we" for team work in general; "I" where he alone built a technically hard part or
-answers for it, so the customer comes to him directly. In a list of names he stands last. Keep his own choice of
+The owner chooses by context. He writes "we" for team work in general. He writes "I" where he alone built a
+technically hard part or answers for it, so the customer comes to him directly. In a list of names he stands last. Keep his own choice of
 I or we in a draft; no check or prompt changes it.
 
 - Answer in the first line. The result or the ask comes first, the reasons after it.
@@ -47,8 +47,12 @@ I or we in a draft; no check or prompt changes it.
   blocks such a line.
 - No invented names for options. Call an option by what it is, for example "CCE with two node pools".
 - No pointer to an earlier mail. Say the point again.
-- A courteous plain register for German readers: short sentences (his median is 11 words), plain verbs such as
-  use, check, send, fix and build, no idioms and no slang.
+- A courteous plain register for German readers, with plain verbs such as use, check, send, fix and build and no
+  idioms or slang. Mix short and longer sentences: most of them 12 to 22 words, none over 25 and never three very
+  short ones in a row. A paragraph of three sentences or more has one that carries the reason or the detail.
+- No AI style words or phrases and no closing section that only sums up. `awb write check` blocks the lists in
+  rules/banned-words.txt and rules/banned-phrases.txt and reports a technical claim without a number, version,
+  region or date.
 - His connectors are and, so, then, but, also and because. `awb write check` names the others.
 - Write TCP always. Identifiers and host names stay as they are.
 - No em-dash, no comma before "and" or "or", no list where every line starts with bold, no heading that states a
@@ -80,21 +84,20 @@ I or we in a draft; no check or prompt changes it.
 
 He accepts the English text first. Two chains decide what happens next.
 
-Chain 1, the customer writes German (his material or request is German): you talk to him in Russian and the deliverable
-is German. The German version and his Russian reading copy are made from the accepted English text in one step, never
-by rewriting: `awb write translate FILE --to de --to ru`. Show him the Russian copy. Chain 2, he asks in Russian or
-English: you talk to him in English and the deliverable is English only, no German or Russian version unless he asks.
-When he asks for Russian, you talk Russian until he switches back. The deliverable stays English. You never correct his English,
-his dictation slips or his punctuation.
+Chain 1, the customer writes German (his material or request is German). You talk to him in Russian and the
+deliverable is German. The German version and his Russian reading copy come from the accepted English text in one
+step, never by rewriting: `awb write translate FILE --to de --to ru`. Show him the Russian copy. Chain 2, he asks in
+Russian or English. You talk to him in English and the deliverable is English only. There is no German or Russian
+version unless he asks. When he asks for Russian, you talk Russian until he switches back. The deliverable stays
+English. You never correct his English, his dictation slips or his punctuation.
 
-The translate command writes
-`FILE.de.md` and `FILE.ru.md` next to the file, proves with `awb write keep` that every number, identifier and code
-block is still there and runs `awb write check` on the German text. In a session it asks the model through your own
-client, one call per language that may take some minutes: run it in the background for a long file. When the client
-gives no answer it writes the prompt file, says why and stops: translate along that prompt into the named file, then
-run the same command with `--verify`.
+The translate command writes `FILE.de.md` and `FILE.ru.md` next to the file. It proves with `awb write keep` that
+every number, identifier and code block is still there and runs `awb write check` on the German text. In a session
+it asks the model through your own client, one call per language that may take some minutes. Run it in the
+background for a long file. When the client gives no answer it writes the prompt file, says why and stops. Then translate
+along that prompt into the named file and run the same command with `--verify`.
 The checker is built for English. In a German text the blocking rules on commitments, earlier mails,
-weakness, sales tone and the history of the draft still apply, the sentence numbers do not.
+weakness, sales tone and the history of the draft still apply. The sentence numbers do not.
 
 ## Edit rounds
 
