@@ -6,6 +6,7 @@ github.com
 learn.microsoft.com
 docs.microsoft.com
 microsoft.com
+microsoftonline.com
 docs.aws.amazon.com
 aws.amazon.com
 cloud.google.com

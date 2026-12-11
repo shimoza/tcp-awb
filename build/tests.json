@@ -42216,8 +42216,22 @@
    "name": "ledger blocks: the period report lists work with steps folded",
    "run": ".venv/bin/pytest tests/test_ledger_drop.py::test_the_period_report_lists_work_with_steps_folded",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-14-the-entra-sign-in-host-with-a-placeholder-path-is-no-finding",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-14",
+   "name": "check: the Entra sign-in host with a placeholder path is no finding",
+   "run": ".venv/bin/pytest tests/test_allow_entra_hosts_1211.py::test_the_entra_sign_in_host_with_a_placeholder_path_is_no_finding",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-14-a-host-that-only-contains-the-entra-domain-is-still-a-finding",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-14",
+   "name": "check: a host that only contains the Entra domain is still a finding",
+   "run": ".venv/bin/pytest tests/test_allow_entra_hosts_1211.py::test_a_host_that_only_contains_the_entra_domain_is_still_a_finding",
+   "status": "passing"
   }
  ],
- "total_tests": 6022,
+ "total_tests": 6033,
  "checked": "2026-11-22"
 }
