@@ -36,7 +36,10 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
-import fcntl
+try:
+    import fcntl
+except ImportError:          # Windows laptop: only find_folder and _local_name run there (B-138)
+    fcntl = None
 import functools
 import hashlib
 import html

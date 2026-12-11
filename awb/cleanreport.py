@@ -34,7 +34,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from awb import laptop, reportbook
+from awb import laptop, portable, reportbook
 
 DIR_FILE = "report-dir"
 FOLDER_NAME = "awb-report"
@@ -80,8 +80,8 @@ def saved_dir() -> Path | None:
 
 def save_dir(folder: Path) -> None:
     laptop.init()
-    fd = os.open(laptop.home() / DIR_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(laptop.home() / DIR_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(str(folder) + "\n")
 
 
@@ -232,7 +232,7 @@ def _bring(c, folder: Path, csv_name: str, meta_name: str, previous_name: str, h
         raise ReportError("the sha256 of %s does not match %s (the host may be writing it: run it again in a "
                           "minute); nothing was replaced" % (csv_name, meta_name))
     try:
-        os.chmod(part, 0o600)
+        portable.chmod(part, 0o600)
     except OSError:
         pass                                             # a Windows folder keeps no mode
     head, rows, withheld = _rows(data)

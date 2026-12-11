@@ -45,7 +45,7 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-from awb import laptop
+from awb import laptop, portable
 
 DEFAULT_URL = "http://localhost:4891/v1/chat/completions"
 URL_ENV = "AWB_CLEAN_LLM_URL"
@@ -360,11 +360,11 @@ def teach(action: str, word: str, kind: str | None = None) -> None:
     tmp = path.with_name(".teach.tsv.tmp")
     if tmp.exists():
         tmp.unlink()
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("".join("%s\t%s\t%s\n" % e for e in entries))
     os.replace(tmp, path)
-    os.chmod(path, 0o600)
+    portable.chmod(path, 0o600)
 
 
 def teach_counts() -> Counter:

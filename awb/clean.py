@@ -28,11 +28,13 @@ line. Without `--project` the copies go into `clean/` of the work folder (with i
 `--kind` defaults to logs for a file ending in .log and to docs for every other file. A customer that is not
 registered on the laptop is asked for once on the terminal, as `awb clean register` asks (no terminal: refused).
 `awb clean put` sends the clean copies listed in the reports of the last run of the project, without cleaning
-again. A Windows path (D:\\Documents\\x.docx or D:/Documents/x.docx) is read as /mnt/d/Documents/x.docx.
+again. A Windows path (D:\\Documents\\x.docx or D:/Documents/x.docx) is read as /mnt/d/Documents/x.docx under WSL
+and as it is on Windows.
 `awb clean serve` is the same flow as a local page (awb/cleanserve.py, task LC5).
 
-It runs on a plain Linux (Ubuntu under WSL) with no vault daemon, no key service and no work user, and opens no
-network connection: the only network use is his own `--put`, `awb clean put`, `awb clean fetch` and `awb clean
+It runs on a plain Linux (Ubuntu under WSL) and natively on Windows 11 with the Python of Windows (B-138: a pip
+install of the zip of the public main, awb/portable.py for what differs, docs/install.md "Windows without WSL"), with
+no vault daemon, no key service and no work user, and opens no network connection: the only network use is his own `--put`, `awb clean put`, `awb clean fetch` and `awb clean
 update` (`awb clean serve` listens on 127.0.0.1 only and connects nowhere; `--llm` calls a local model on a loopback
 address only, never through a proxy).
 
@@ -122,7 +124,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from awb import cleanlogs, codes, laptop
+from awb import cleanlogs, codes, laptop, portable
 from awb import jsonlimit
 
 EXIT_OK, EXIT_HELD, EXIT_ERROR = 0, 1, 2
@@ -155,10 +157,12 @@ WINDOWS_PATH_RE = re.compile(r"^([A-Za-z]):[\\/](.*)$", re.S)
 
 def windows_path(text: str) -> str:
     """A Windows path as WSL sees it: D:\\Documents\\x.docx and D:/Documents/x.docx are /mnt/d/Documents/x.docx.
-    Any other text is returned as it is."""
+    Any other text, and every text on native Windows, is returned as it is (without the quotes around it)."""
     text = (text or "").strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
         text = text[1:-1]
+    if portable.windows():
+        return text                                     # Windows Python reads D:\x itself (B-138)
     m = WINDOWS_PATH_RE.match(text)
     if not m:
         return text
@@ -239,7 +243,7 @@ def _no_links(path: Path) -> None:
 def _regular_bytes(path: Path, *, dir_fd: int | None = None, limit: int | None = None) -> bytes:
     """Read a regular file through the checked descriptor, without following a final link or blocking on a FIFO."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+        fd = os.open(path, os.O_RDONLY | portable.NOFOLLOW | portable.NONBLOCK | portable.BINARY, dir_fd=dir_fd)
         with os.fdopen(fd, "rb") as fh:
             if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
                 raise CleanError("a file is not a regular file")
@@ -326,6 +330,13 @@ def _secret_pass(text: str, counts: Counter) -> str:
     return cleanlogs.wipe_secrets(text, counts)
 
 
+def _pdf_missing(ex) -> bool:
+    """The PDF could not be read because pdftotext or pdfinfo is missing (B-138)."""
+    from awb.extract import pdf
+
+    return any(n in (pdf.MISSING_NOTE, portable.POPPLER_HINT_WINDOWS) for n in ex.notes)
+
+
 def run(files: list[Path], project: str, kind: str, out: Path | None = None, *, put: bool = False,
         say=print, llm=None) -> RunResult:
     """Clean `files` for `project` into `out` (default ./clean/). See the module text. `llm` (a cleanlm.Model) adds
@@ -351,7 +362,7 @@ def run(files: list[Path], project: str, kind: str, out: Path | None = None, *, 
     out = Path(out) if out is not None else Path.cwd() / "clean"
     _no_links(out)
     out.mkdir(parents=True, exist_ok=True)
-    os.chmod(out, 0o700)
+    portable.chmod(out, 0o700)
 
     # the owner's local corrections (teach.tsv): wipe words matched like registered forms, keep words never wiped
     engine = cleanlm.engine(laptop.entries(), cleanlm.wipe_words())
@@ -391,6 +402,8 @@ def run(files: list[Path], project: str, kind: str, out: Path | None = None, *, 
         fr.kind = ex.kind
         if ex.kind not in DOC_EXTRACT_KINDS or ex.state == "failed" or not (ex.text or "").strip():
             fr.state, fr.why = "skipped", "no text could be read (%s)" % ex.kind
+            if ex.kind == "pdf" and _pdf_missing(ex):
+                fr.why = "no text could be read (pdf): %s" % portable.poppler_hint()
             continue
         for part_id, pex in intake._walk(ex, str(number)):
             pieces = [pex.detect_text or ""]
@@ -449,7 +462,7 @@ def run(files: list[Path], project: str, kind: str, out: Path | None = None, *, 
             fr.state, fr.why = "skipped", "a copy of that name is in the output folder already"
             continue
         try:
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
         except FileExistsError:
             fr.state, fr.why = "skipped", "a copy of that name is in the output folder already"
             continue
@@ -494,12 +507,12 @@ def _write_report(out: Path, project: str, customer: str, kind: str, results: li
     lines += ["", "Kinds and counts only. The values and their tokens stay in the vault folder of this laptop."]
     while True:
         try:
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
             break
         except FileExistsError:
             n += 1
             path = out / ("clean-report-%s-%d.md" % (stamp, n))
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
     return path
 
@@ -699,16 +712,17 @@ def _update_https(rules: Path, fetch=_fetch, *, dir_fd: int | None = None) -> st
 def update(rules: Path | None = None, *, run=subprocess.run, fetch=_fetch) -> list[str]:
     """`awb clean update`: the lists of public terms from the public repository. Returns the lines of what changed."""
     from awb import cleanupdate, patterns
-    import fcntl
 
     rules = Path(rules or patterns.RULES_DIR)
     repo = rules.parent
     _no_links(rules)
+    if portable.windows():
+        return _update_windows(rules, run=run, fetch=fetch)
     try:
         fd = os.open(rules, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             # Lock the directory inode, not a replaceable lock file. Independent runs serialize the full update.
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            portable.lock(fd)
             before = _snapshot(rules, dir_fd=fd)
             if (repo / ".git").exists():
                 _no_links(repo / ".git")
@@ -735,6 +749,41 @@ def update(rules: Path | None = None, *, run=subprocess.run, fetch=_fetch) -> li
     return ["update: %s" % how, moved] + (changed or ["the lists are up to date: nothing changed"])
 
 
+def _update_windows(rules: Path, *, run=subprocess.run, fetch=_fetch) -> list[str]:
+    """`awb clean update` on Windows (B-138): Windows cannot open or lock a folder, so a lock file of the laptop
+    folder serializes the runs. A clone is pulled ff-only as on Linux; a pip install is installed again from the zip
+    of the commit of the public main (awb/cleanupdate.py, update_pip), with the same version line and counts."""
+    import urllib.error
+
+    from awb import cleanupdate
+
+    repo = rules.parent
+    try:
+        home = cleanupdate._home()
+        fd = os.open(home / cleanupdate.RULES_LOCK, os.O_RDWR | os.O_CREAT | portable.BINARY, 0o600)
+        try:
+            portable.lock(fd)
+            before = _snapshot(rules)
+            old = cleanupdate.version(rules)
+            if (repo / ".git").exists():
+                _no_links(repo / ".git")
+                _update_git(repo, run=run)
+                how = "git pull --ff-only of %s" % PUBLIC_REPO
+            else:
+                how = cleanupdate.update_pip(rules, fetch=fetch, run=run)
+            changed = _changes(before, _snapshot(rules))
+            new = cleanupdate.version(rules)
+        finally:
+            os.close(fd)
+    except OSError as err:
+        if isinstance(err, urllib.error.URLError):
+            raise
+        raise CleanError("the rule lists could not be read or updated safely") from None
+    moved = ("version: updated %s -> %s" % (cleanupdate.short(old), cleanupdate.short(new)) if old != new
+             else "version: still %s" % cleanupdate.short(new))
+    return ["update: %s" % how, moved] + (changed or ["the lists are up to date: nothing changed"])
+
+
 # --------------------------------------------------------------------------- awb clean doctor
 
 PROXY_VARS = ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy")
@@ -748,6 +797,20 @@ FIX_LOGIN = ("the proxy wants a login: put user and password into the proxy URL 
 FIX_TLS = ("TLS verification failed: a TLS-inspecting corporate proxy. Copy its root certificate (.crt, PEM) to "
            "/usr/local/share/ca-certificates/, run sudo update-ca-certificates, and if Python still fails export "
            "SSL_CERT_FILE=%s" % CA_BUNDLE)
+
+
+FIX_TLS_WINDOWS = ("TLS verification failed: Python on Windows trusts the Windows certificate store, so the root "
+                   "certificate of the TLS-inspecting corporate proxy is missing there: ask IT to roll it out, or "
+                   "import its .crt with certmgr.msc into Trusted Root Certification Authorities of your user")
+FIX_NO_ROUTE_WINDOWS = ("no direct way out: this network needs a proxy, set it in Windows Settings, Network, Proxy, or "
+                        "for this PowerShell only $env:HTTPS_PROXY = \"http://HOST:PORT\"")
+FIX_LOGIN_WINDOWS = ("the proxy wants a login: put user and password into the proxy URL of $env:HTTPS_PROXY for this "
+                     "PowerShell only, never into a file or setx")
+FIX_UNREACHABLE_WINDOWS = ("the proxy cannot be reached: check the host and port of the proxy in Windows Settings, "
+                           "Network, Proxy and in HTTPS_PROXY (ask IT for the proxy of the office network and of the "
+                           "VPN)")
+MODEL_HINT = ("in GPT4All open Settings, Application, tick Enable Local API Server (port 4891), download one small "
+              "model and leave GPT4All running; another server: AWB_CLEAN_LLM_URL")
 
 
 def proxy_host(value: str | None) -> str:
@@ -788,14 +851,26 @@ def classify(err: BaseException) -> str:
 
     reason = getattr(err, "reason", err) if isinstance(err, urllib.error.URLError) else err
     text = str(reason)
+    win = portable.windows()
     if isinstance(reason, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in text:
-        return FIX_TLS
+        return FIX_TLS_WINDOWS if win else FIX_TLS
     if "407" in text:
-        return FIX_LOGIN
-    proxied = any(os.environ.get(k) for k in PROXY_VARS[:4])
+        return FIX_LOGIN_WINDOWS if win else FIX_LOGIN
+    proxied = any(os.environ.get(k) for k in PROXY_VARS[:4]) or (win and bool(_system_proxy()))
+    if win:
+        return FIX_UNREACHABLE_WINDOWS if proxied else FIX_NO_ROUTE_WINDOWS
     if isinstance(reason, (ConnectionRefusedError, TimeoutError, OSError)) or "timed out" in text:
         return FIX_UNREACHABLE if proxied else FIX_NO_ROUTE
     return FIX_UNREACHABLE if proxied else FIX_NO_ROUTE
+
+
+def _system_proxy() -> str | None:
+    """The https proxy urllib uses: the environment, else on Windows the proxy of Windows Settings (the registry)."""
+    try:
+        got = urllib.request.getproxies()
+    except Exception:  # noqa: BLE001 - a doctor line, never a crash
+        return None
+    return got.get("https") or got.get("http") or None
 
 
 def doctor_targets() -> list[tuple[str, str]]:
@@ -808,13 +883,90 @@ def doctor_targets() -> list[tuple[str, str]]:
             ("github.com", "https://github.com/")]
 
 
-def doctor(opener=None) -> tuple[list[str], int]:
+def windows_home_line() -> str:
+    """Where the laptop folder is and what keeps it private on Windows, which has no folder modes (B-138)."""
+    home = laptop.home()
+    where = "%s (%s)" % (home, "AWB_LAPTOP_HOME" if os.environ.get(laptop.HOME_ENV) else "%USERPROFILE%\\awb-laptop")
+    state = "there" if home.is_dir() else "not there yet, awb clean init makes it"
+    profile = os.environ.get("USERPROFILE") or str(Path.home())
+    try:
+        inside = home.resolve().is_relative_to(Path(profile).resolve())
+    except (OSError, ValueError):
+        inside = False
+    if inside:
+        return ("laptop home: %s, %s; Windows has no folder modes (700, 600 change nothing there): the ACL of your "
+                "user profile keeps the vault folder to your user" % (where, state))
+    return ("laptop home: %s, %s; it is NOT under your user profile, so no profile ACL keeps the vault folder to your "
+            "user: set AWB_LAPTOP_HOME under %%USERPROFILE%% or unset it" % (where, state))
+
+
+def poppler_lines() -> list[str]:
+    """One line per poppler tool awb clean uses (where it was found) and the hint when one is missing."""
+    found = {name: portable.poppler(name) for name in portable.POPPLER_TOOLS}
+    folder = os.environ.get(portable.POPPLER_ENV)
+    lines = ["poppler: %s" % ", ".join("%s %s" % (n, "found" if p else "MISSING") for n, p in found.items())
+             + (" (AWB_POPPLER is set)" if folder else " (on PATH; AWB_POPPLER not set)")]
+    if not all(found.values()):
+        lines.append(portable.poppler_hint())
+    return lines
+
+
+def model_lines(url: str | None = None, opener=None, timeout: float = 5.0) -> list[str]:
+    """The local model of --llm: GET <server>/v1/models on loopback, never through a proxy, and the model names it
+    lists (the names of public models, cut to plain characters), or the hint to switch the API server on."""
+    import urllib.parse
+
+    from awb import cleanlm
+
+    try:
+        chat = cleanlm.check_url(url or os.environ.get(cleanlm.URL_ENV) or cleanlm.DEFAULT_URL)
+    except cleanlm.LLMError:
+        return ["local model: AWB_CLEAN_LLM_URL is not a loopback URL, awb clean --llm refuses it"]
+    u = urllib.parse.urlsplit(chat)
+    base = "%s://%s" % (u.scheme, u.netloc)
+    models_url = base + "/v1/models"
+    opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(urllib.request.Request(models_url, headers={"User-Agent": USER_AGENT}),
+                         timeout=timeout) as resp:
+            data = jsonlimit.loads(resp.read(cleanlm.MAX_ANSWER).decode("utf-8"))
+        names = [str(m.get("id")) for m in data.get("data", []) if isinstance(m, dict) and m.get("id")]
+    except Exception:  # noqa: BLE001 - every failure gets the hint, never its text
+        return ["local model: no answer at %s; %s" % (models_url, MODEL_HINT)]
+    names = [re.sub(r"[^\w .:+()/-]", "", n)[:80] for n in names][:20]
+    if not names:
+        return ["local model: %s answers but lists no model; download one small model in GPT4All" % models_url]
+    lines = ["local model: %s answers, models: %s" % (models_url, "; ".join(names))]
+    want = os.environ.get(cleanlm.MODEL_ENV) or cleanlm.DEFAULT_MODEL
+    if want not in names:
+        lines.append("local model: awb clean --llm asks for the model %s, which is not among them: set "
+                     "AWB_CLEAN_LLM_MODEL to one of the names above (setx AWB_CLEAN_LLM_MODEL \"NAME\", then open a "
+                     "new terminal)" % re.sub(r"[^\w .:+()/-]", "", want)[:80])
+    return lines
+
+
+def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
     """`awb clean doctor`: the proxy settings and one HEAD request to each target through the environment's proxy.
-    Returns the lines and the exit code (0 all reachable, 1 a target failed)."""
+    On Windows also Python, the install, the laptop home and its ACL, poppler, the proxy of Windows Settings and the
+    local model of --llm (B-138). Returns the lines and the exit code (0 all reachable, 1 a target failed)."""
+    import platform
     import urllib.error
 
-    lines = ["%s: %s" % (k, proxy_host(os.environ.get(k)) if "NO_PROXY" not in k.upper()
-                         else _proxy_bypass(os.environ.get(k))) for k in PROXY_VARS]
+    from awb import cleanupdate
+
+    win = portable.windows()
+    lines = []
+    if win:
+        lines.append("python: %s" % platform.python_version())
+        lines.append("install: %s" % ("a git clone" if cleanupdate.is_clone() else
+                                      "pip%s (awb clean update installs the public main again)"
+                                      % (" --user" if cleanupdate.user_install() else "")))
+        lines.append(windows_home_line())
+        lines.extend(poppler_lines())
+    lines += ["%s: %s" % (k, proxy_host(os.environ.get(k)) if "NO_PROXY" not in k.upper()
+                          else _proxy_bypass(os.environ.get(k))) for k in PROXY_VARS]
+    if win:
+        lines.append("proxy in use (environment, else Windows Settings): %s" % proxy_host(_system_proxy()))
     if os.environ.get("SSL_CERT_FILE"):
         lines.append("SSL_CERT_FILE: set")
     hint = laptop.shell_hint()
@@ -838,7 +990,7 @@ def doctor(opener=None) -> tuple[list[str], int]:
                 lines.append("%s: reachable (HTTP %d)" % (label, resp.status))
         except urllib.error.HTTPError as err:
             if err.code == 407:
-                lines.append("%s: failed, %s" % (label, FIX_LOGIN))
+                lines.append("%s: failed, %s" % (label, FIX_LOGIN_WINDOWS if win else FIX_LOGIN))
                 code = EXIT_HELD
             else:
                 lines.append("%s: reachable (HTTP %d)" % (label, err.code))
@@ -846,6 +998,8 @@ def doctor(opener=None) -> tuple[list[str], int]:
         except Exception as err:  # noqa: BLE001 - every failure gets its fix, never its text
             lines.append("%s: failed, %s" % (label, classify(err)))
             code = EXIT_HELD
+    if win:
+        lines.extend(model_lines(opener=model_opener))
     return lines, code
 
 
@@ -987,6 +1141,7 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     from awb import cleanupdate
 
+    portable.utf8_console()                             # a cp1252 console of Windows never crashes on a character
     try:
         cleanupdate.banner(argv)
     except Exception:  # noqa: BLE001 - the version line never stops a command
@@ -1009,7 +1164,11 @@ def main(argv: list[str] | None = None) -> int:
                        "~/.config/winrelay.sh: a marked block in ~/.bashrc and, when ~/.oh-my-zsh exists, the file "
                        "awb.zsh of its custom folder; ~/.zshrc is never touched. Also the start of awb clean update "
                        "--boot at the first shell after a boot (a second block, awb-update.zsh), in the background "
-                       "with a timeout of 60 s.").parse_args(argv[1:])
+                       "with a timeout of 60 s. On Windows it prints the PowerShell lines of the user PATH (the "
+                       "Scripts folder of awb.exe) and of AWB_POPPLER and writes nothing.").parse_args(argv[1:])
+            if portable.windows():
+                print("\n".join(laptop.powershell_lines()))
+                return EXIT_OK
             print("\n".join(laptop.shell_setup() + cleanupdate.boot_setup()))
             return EXIT_OK
         if argv[:1] == ["apt-hook"]:
@@ -1017,7 +1176,9 @@ def main(argv: list[str] | None = None) -> int:
         if argv[:1] == ["doctor"]:
             SafeParser(prog="awb clean doctor", description="The proxy settings and whether the object storage and "
                        "github.com can be reached through them, with the fix when not, and how many commits this "
-                       "install is behind the public main.").parse_args(argv[1:])
+                       "install is behind the public main. On Windows also Python, the install, the laptop home, the "
+                       "poppler tools, the proxy of Windows Settings and the local model of --llm (GET "
+                       "http://localhost:4891/v1/models).").parse_args(argv[1:])
             lines, code = doctor()
             lines.append(cleanupdate.behind_line())
             print("\n".join(lines))
@@ -1050,7 +1211,8 @@ def main(argv: list[str] | None = None) -> int:
             return _serve_main(argv[1:])
         if argv[:1] == ["update"]:
             ap = SafeParser(prog="awb clean update", description="The lists of public terms (and the clone) from "
-                            "the public repository, ff-only: local changes are never touched.")
+                            "the public repository, ff-only: local changes are never touched. A pip install on "
+                            "Windows is installed again from the zip of the public main (py -m pip).")
             mode = ap.add_mutually_exclusive_group()
             mode.add_argument("--boot", action="store_true", help="the start after a boot: once per boot (boot id "
                               "against ~/awb-laptop/boot-update.id), the result printed once by the next command")

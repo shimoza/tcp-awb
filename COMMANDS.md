@@ -1957,7 +1957,7 @@ The folders of the laptop.
 
 ### `awb clean shell`
 
-The PATH line of ~/.local/bin and the source line of ~/.config/winrelay.sh: a marked block in ~/.bashrc and, when ~/.oh-my-zsh exists, the file awb.zsh of its custom folder; ~/.zshrc is never touched. Also the start of awb clean update --boot at the first shell after a boot (a second block, awb-update.zsh), in the background with a timeout of 60 s.
+The PATH line of ~/.local/bin and the source line of ~/.config/winrelay.sh: a marked block in ~/.bashrc and, when ~/.oh-my-zsh exists, the file awb.zsh of its custom folder; ~/.zshrc is never touched. Also the start of awb clean update --boot at the first shell after a boot (a second block, awb-update.zsh), in the background with a timeout of 60 s. On Windows it prints the PowerShell lines of the user PATH (the Scripts folder of awb.exe) and of AWB_POPPLER and writes nothing.
 
 ### `awb clean apt-hook [--check]`
 
@@ -1966,7 +1966,7 @@ The one sudo command that makes sudo apt update also run awb clean update as you
 
 ### `awb clean doctor`
 
-The proxy settings and whether the object storage and github.com can be reached through them, with the fix when not, and how many commits this install is behind the public main.
+The proxy settings and whether the object storage and github.com can be reached through them, with the fix when not, and how many commits this install is behind the public main. On Windows also Python, the install, the laptop home, the poppler tools, the proxy of Windows Settings and the local model of --llm (GET http://localhost:4891/v1/models).
 
 ### `awb clean fetch [tcp-xxxx] [--to DIR] [--save] [--again NAME]`
 
@@ -2028,7 +2028,7 @@ The same flow as a local page on 127.0.0.1: open the URL it prints (with its tok
 
 ### `awb clean update [--boot] [--quiet]`
 
-The lists of public terms (and the clone) from the public repository, ff-only: local changes are never touched.
+The lists of public terms (and the clone) from the public repository, ff-only: local changes are never touched. A pip install on Windows is installed again from the zip of the public main (py -m pip).
 - `--boot`: the start after a boot: once per boot (boot id against ~/awb-laptop/boot-update.id), the result printed once by the next command
 - `--quiet`: the apt hook: no output, exit 0, the result printed once by the next command and in ~/awb-laptop/update.log
 

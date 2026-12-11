@@ -45,7 +45,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from awb import bucket_layout, cleaninventory, cleanreport, codes, laptop, reportbook
+from awb import bucket_layout, cleaninventory, cleanreport, codes, laptop, portable, reportbook
 
 PLAN_COLUMNS = ("id", "place", "action", "target", "project", "path", "keeper", "reason", "size")
 """The columns of PLAN.tsv, as `awb files plan` writes them (filesplan.COLUMNS; a test pins both)."""
@@ -89,7 +89,7 @@ def _vault_dir(name: str) -> Path:
     laptop.init()
     folder = laptop.vault() / name
     folder.mkdir(parents=True, exist_ok=True)
-    os.chmod(folder, 0o700)
+    portable.chmod(folder, 0o700)
     return folder
 
 
@@ -140,7 +140,7 @@ def fetch_plan(spec: str | None = None, *, client=None) -> str:
         part = folder / (".%s.part" % stamp)
         try:
             c.get(bucket_layout.plan_key(stamp), part)
-            os.chmod(part, 0o600)
+            portable.chmod(part, 0o600)
             if part.stat().st_size > MAX_PLAN:
                 raise FilesError("the plan %s is larger than %d MB" % (stamp, MAX_PLAN // (1024 * 1024)))
             read_plan(part)
@@ -333,12 +333,16 @@ def move_file(src: Path, dst: Path, sha256: str) -> Path:
     while True:
         dst = free_name(dst)
         try:
-            os.link(src, dst, follow_symlinks=False)
+            if portable.windows():
+                os.link(src, dst)                       # Windows takes no follow_symlinks (B-138)
+            else:
+                os.link(src, dst, follow_symlinks=False)
         except FileExistsError:
             continue
         except OSError as err:
-            if err.errno not in (errno.EXDEV, errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EMLINK,
-                                 errno.EACCES):
+            # Windows: another drive, FAT or exFAT, a share: every failed link falls back to the checked copy
+            if not portable.windows() and err.errno not in (errno.EXDEV, errno.EPERM, errno.ENOTSUP,
+                                                            errno.EOPNOTSUPP, errno.EMLINK, errno.EACCES):
                 raise
             dst = _copy_checked(src, dst, sha256)
         os.unlink(src)
@@ -348,7 +352,7 @@ def move_file(src: Path, dst: Path, sha256: str) -> Path:
 def _copy_checked(src: Path, dst: Path, sha256: str) -> Path:
     while True:
         try:
-            fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
             break
         except FileExistsError:
             dst = free_name(dst)
@@ -366,7 +370,7 @@ def _copy_checked(src: Path, dst: Path, sha256: str) -> Path:
 
 def _journal_line(path: Path, values: tuple[str, ...]) -> None:
     new = not path.exists()
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | portable.BINARY, 0o600)
     with os.fdopen(fd, "a", encoding="utf-8", newline="\n") as fh:
         if new:
             fh.write("\t".join(JOURNAL_COLUMNS) + "\n")

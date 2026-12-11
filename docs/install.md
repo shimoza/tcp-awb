@@ -60,7 +60,8 @@ needs no vault daemon, no key service, no register and no work user. Run it agai
 
 ### Clean material on your laptop first (`awb clean`)
 
-The anonymization of customer material can run on your own laptop (Ubuntu under WSL on Windows 11), so the host gets
+The anonymization of customer material can run on your own laptop (Windows 11 itself, see Windows without WSL below, or
+Ubuntu under WSL), so the host gets
 clean files only and imports them in seconds. The same laptop edition: no vault daemon, no key service, no work user.
 `awb init --laptop` (or `awb clean init`) makes `~/awb-laptop` (`AWB_LAPTOP_HOME` names another folder) with its
 vault folder (700). `awb clean shell` then puts the PATH line of `~/.local/bin` and the source line of
@@ -68,6 +69,47 @@ vault folder (700). `awb clean shell` then puts the PATH line of `~/.local/bin` 
 `${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/awb.zsh`; `~/.zshrc` is never touched, since oh-my-zsh replaces it on
 install. `awb clean register CUST-XXXX` asks the written forms of the customer once on the terminal, as
 `awb import` does; they stay in that vault folder and nowhere else.
+
+#### Windows without WSL
+
+A corporate VPN can block every packet from WSL, even to the Windows host, so a WSL `awb clean` cannot reach the
+local model of `--llm`. `awb clean` therefore runs on Windows 11 itself with the Python of Windows, no WSL and no git.
+There the corporate proxy works and Python trusts the Windows certificate store, which holds the root certificates
+of a TLS-inspecting proxy. Everything happens as your own user, in PowerShell:
+
+1. Install Python 3.12 or newer from python.org (tick "Add python.exe to PATH") or use the `py` launcher.
+2. Install awb from the zip of the public main:
+   `py -m pip install --user https://github.com/shimoza/tcp-awb/archive/refs/heads/main.zip`.
+   The wheel carries the rule lists (`awb/_rules`) and the `awb` command.
+3. `awb clean shell` prints the PowerShell lines that put the Scripts folder of `awb.exe` on your user PATH and set
+   `AWB_POPPLER`. Run them once and open a new PowerShell window. Until then `py -m awb clean ...` works the same.
+4. poppler for PDF files: download the release zip of poppler-windows
+   (github.com/oschwartz10612/poppler-windows/releases), unpack it, for example to `C:\Tools\poppler`, and set
+   `AWB_POPPLER` to its `Library\bin` folder. `pdftotext.exe`, `pdfinfo.exe` and `pdftoppm.exe` are looked for there
+   first, then on PATH. Without them a PDF is skipped with that hint, never with a traceback.
+5. GPT4All for `--llm`: install the desktop app, under Settings, Application tick Enable Local API Server (port
+   4891), download one small model and leave the app running. Set `AWB_CLEAN_LLM_MODEL` to the model name as
+   `awb clean doctor` lists it (`setx AWB_CLEAN_LLM_MODEL "NAME"`, then a new window).
+6. `awb clean doctor` prints Python, the install, the laptop home, the poppler tools, the proxy (the variables and
+   the proxy of Windows Settings), TLS to the object storage and to github.com and the local model: `GET
+   http://localhost:4891/v1/models` with the model names it lists, or the hint to switch the API server on.
+7. Then as on Linux:
+
+   ```powershell
+   awb clean init
+   awb clean register CUST-XXXX
+   awb clean use tcp-xxxx
+   awb clean measure --llm
+   ```
+
+The laptop home is `%USERPROFILE%\awb-laptop` (`AWB_LAPTOP_HOME` names another folder). Windows has no folder
+modes: the 700 and 600 of Linux change nothing there, and the ACL of your user profile keeps the vault folder to
+your user. `awb clean doctor` says so and warns when the laptop home lies outside the profile. Paths are typed as
+Windows paths (`D:\Work\x.docx`), the copies are written with the same bytes as on Linux (LF line ends) and the
+console prints UTF-8. `awb clean update` installs the zip of the newest commit of the public main again with
+`py -m pip install --upgrade --force-reinstall --no-deps` and writes that commit into the `VERSION` stamp; it prints
+the version before and after and the counts of the lists that changed. The boot update and `awb clean apt-hook`
+are for WSL only.
 
     awb clean use tcp-xxxx
     awb clean FILE... [--project tcp-xxxx] [--kind docs|logs] [--out DIR] [--put] [--llm [URL]]

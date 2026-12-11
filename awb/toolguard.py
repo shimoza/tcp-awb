@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import datetime
 import errno
-import fcntl
+try:
+    import fcntl
+except ImportError:          # Windows laptop: not on the clean path there (B-138)
+    fcntl = None
 import stat
 import time
 from collections import deque

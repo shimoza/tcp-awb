@@ -46,6 +46,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+from awb import portable
 from awb.extract import INCOMPLETE, MAX_ARCHIVE_DEPTH, Extraction, make_temp_dir
 
 MAX_MEMBERS = 20000
@@ -262,7 +263,7 @@ def _gzip_header_strings(path: Path) -> list[str]:
 def _copy_capped(src, dst: Path, budget: int) -> int:
     """Copy a member stream to `dst`, never more than `budget` bytes. Returns bytes read, budget + 1 if cut."""
     written = 0
-    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
     with os.fdopen(fd, "wb") as out:
         while True:
             chunk = src.read(65536)

@@ -17,8 +17,7 @@ test = ["pytest", "pytest-timeout", "python-docx", "python-pptx", "openpyxl", "r
 [project.scripts]
 awb = "awb.cli:main"
 
-[tool.setuptools.packages.find]
-include = ["awb*"]
+# the packages and the rule lists of the wheel: setup.py (B-138)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

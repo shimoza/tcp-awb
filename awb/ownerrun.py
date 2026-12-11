@@ -15,7 +15,10 @@ file 664, one append under a lock). Nothing here raises into the command.
 from __future__ import annotations
 
 import datetime as dt
-import fcntl
+try:
+    import fcntl
+except ImportError:          # Windows: the laptop edition keeps no owner-run log (B-138)
+    fcntl = None
 import os
 import re
 import stat
@@ -80,7 +83,7 @@ def record(argv: list[str], exit_code: int, p: config.Paths | None = None) -> bo
     _NOTED["code"], _NOTED["counts"] = None, {}
     try:
         name = name_of(list(argv))
-        if name is None or config.is_work_user() or config.is_build_user():
+        if name is None or fcntl is None or config.is_work_user() or config.is_build_user():
             return False
         code = noted["code"] or next((a for a in argv if codes.is_project_code(a)), None)
         from awb import ux

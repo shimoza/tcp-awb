@@ -62,7 +62,10 @@ Messages name fields, counts, week files and line numbers. They never carry a te
 """
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:          # Windows laptop: not on the clean path there (B-138)
+    fcntl = None
 import html
 import json
 import os
@@ -75,6 +78,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 
+from awb import rulesdir
 from awb import codes, config
 from awb import jsonlimit
 
@@ -114,7 +118,7 @@ MAX_ITEM = 500
 MAX_ITEMS = 50
 """Deliverables or open items of one entry."""
 
-RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
+RULES_DIR = rulesdir.RULES_DIR
 TAGS_FILE = RULES_DIR / "tags.txt"
 
 _WEEK_FILE_RE = re.compile(r"(?P<year>[0-9]{4})-W(?P<week>[0-9]{2})\.jsonl")

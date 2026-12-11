@@ -36,7 +36,10 @@ from __future__ import annotations
 import html
 import os
 import re
-import resource
+try:
+    import resource
+except ImportError:          # Windows laptop: no unit runner there, only the direct one (B-138)
+    resource = None
 import shutil
 import signal
 import subprocess
@@ -45,7 +48,7 @@ import time
 import zlib
 from pathlib import Path
 
-from awb import config
+from awb import config, portable
 from awb import extract as _extract
 from awb.extract import MAX_ARCHIVE_DEPTH, Extraction, make_temp_dir
 
@@ -68,6 +71,11 @@ MAX_OUTPUT = 64 * 1024 * 1024
 PAGE_NOTE = "page %d has no extractable text, review the original"
 ALL_EMPTY_NOTE = "no page has extractable text, review the original"
 MISSING_NOTE = "poppler tools pdftotext and pdfinfo are missing, install poppler-utils"
+
+
+def missing_note() -> str:
+    """The note of a PDF that cannot be read for want of poppler: on Windows where to get the zip (B-138)."""
+    return portable.POPPLER_HINT_WINDOWS if portable.windows() else MISSING_NOTE
 
 _STANDARD_KEYS = {
     "Title": "title",
@@ -92,9 +100,10 @@ class _Missing(Exception):
 
 class _Tools:
     def __init__(self, runner: "Runner | None" = None) -> None:
-        self.pdftotext = shutil.which("pdftotext")
-        self.pdfinfo = shutil.which("pdfinfo")
-        self.pdfdetach = shutil.which("pdfdetach")
+        # AWB_POPPLER (a folder, the poppler-windows zip on a Windows laptop) first, then PATH (B-138)
+        self.pdftotext = portable.poppler("pdftotext")
+        self.pdfinfo = portable.poppler("pdfinfo")
+        self.pdfdetach = portable.poppler("pdfdetach")
         self.runner = runner or Runner()
 
     def run(self, tool: str, options: list[str], target: str, out: bool = False) -> tuple[int, str, str]:
@@ -201,6 +210,8 @@ def runner_for(path: Path) -> Runner:
     """Direct when paths.conf is not there or has no extract_user and for the work user (T7), else the unit runner
     with the bytes of the file. A host file that is there and cannot be read raises OSError: the file fails, it is
     never run direct (K19)."""
+    if portable.windows():
+        return Runner()                                 # the laptop: no host file, no units (B-138)
     user = config.host_conf(strict=True).get("extract_user", "").strip()
     if not user or config.is_work_user():
         # T7: only the owner's uid may start the unit (the sudoers line of seal/setup.sh). The work user is itself
@@ -312,13 +323,13 @@ def extract(path: Path, depth: int = 0) -> Extraction:
     tools = _Tools(runner)
     if not tools.present:
         ex.state = "failed"
-        ex.notes.append(MISSING_NOTE)
+        ex.notes.append(missing_note())
         return ex
     target = str(path.resolve())
     try:
         return _read(ex, tools, target, depth)
     except _Missing:
-        return Extraction(path, "pdf", "failed", meta=dict(ex.meta), notes=[MISSING_NOTE])
+        return Extraction(path, "pdf", "failed", meta=dict(ex.meta), notes=[missing_note()])
     except subprocess.TimeoutExpired:
         return Extraction(path, "pdf", "failed", meta=dict(ex.meta), notes=["pdfinfo timed out, review the original"])
     except OSError as err:

@@ -27,7 +27,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from awb import codes, register
+from awb import codes, portable, register
 
 HOME_ENV = "AWB_LAPTOP_HOME"
 DEFAULT_HOME = "~/awb-laptop"
@@ -55,7 +55,7 @@ def home() -> Path:
 
 def _dir(path: Path, mode: int = 0o700) -> Path:
     path.mkdir(parents=True, exist_ok=True)
-    os.chmod(path, mode)
+    portable.chmod(path, mode)                          # Windows: the ACL of the user profile (B-138)
     return path
 
 
@@ -114,8 +114,8 @@ def layout_root() -> Path | None:
 
 def save_layout(root: Path) -> None:
     init()
-    fd = os.open(home() / LAYOUT, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(home() / LAYOUT, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(str(root) + "\n")
 
 
@@ -183,8 +183,8 @@ def use(project: str, month: str | None = None) -> Path:
     else:
         folder = work_dir(project)
         folder.mkdir(parents=True, exist_ok=True)
-    fd = os.open(home() / CURRENT, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(home() / CURRENT, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(project + "\n")
     return folder
 
@@ -237,8 +237,8 @@ def resolve_project(given: str | None, cwd: Path | None = None) -> tuple[str, st
 def record_run(project: str, reports: list[Path]) -> None:
     """The reports of the last run of `project`, for `awb clean put`."""
     folder = _dir(home() / LAST_RUN)
-    fd = os.open(folder / project, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(folder / project, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("".join("%s\n" % os.path.abspath(r) for r in reports))
 
 
@@ -285,8 +285,8 @@ def ask_forms(customer: str, read=None, tty=None, say=print) -> int:
             say("that line cannot go into the register (brackets, pipes, hashes or a form it holds already); type "
                 "it again or end with an empty line")
     if not added and customer not in _issued():
-        fd = os.open(vault() / ISSUED, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, "a", encoding="utf-8") as fh:
+        fd = os.open(vault() / ISSUED, os.O_WRONLY | os.O_CREAT | os.O_APPEND | portable.BINARY, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(customer + "\n")
     say("registered %d form(s) of %s" % (added, customer) if added else "%s registered without a form" % customer)
     return added
@@ -303,8 +303,8 @@ def write_map(project: str, rows: list[tuple[str, str, str, str]]) -> Path | Non
     while path.exists():
         n += 1
         path = folder / ("%s-%d.tsv" % (stamp, n))
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("token\tclass\tvalue\tfile\n")
         for row in rows:
             fh.write("\t".join(" ".join(str(c).split()) for c in row) + "\n")
@@ -391,8 +391,53 @@ def _bash_has_lines(text: str) -> bool:
     return SHELL_BEGIN in text or (".local/bin" in text and "winrelay.sh" in text)
 
 
+def scripts_dir() -> Path:
+    """The folder of awb.exe on Windows: the Scripts folder of the user site for pip install --user, else the one of
+    the Python itself."""
+    import sysconfig
+
+    from awb import cleanupdate
+
+    scheme = "nt_user" if cleanupdate.user_install() else sysconfig.get_default_scheme()
+    return Path(sysconfig.get_path("scripts", scheme))
+
+
+def _on_path(folder: Path) -> bool:
+    want = os.path.normcase(os.path.normpath(str(folder)))
+    return any(os.path.normcase(os.path.normpath(p)) == want for p in os.environ.get("PATH", "").split(os.pathsep) if p)
+
+
+def powershell_lines() -> list[str]:
+    """`awb clean shell` on Windows (B-138): the PowerShell lines that put the Scripts folder of awb.exe on the user
+    PATH and name the poppler folder in AWB_POPPLER, for the user only, nothing written by this command."""
+    from awb import portable
+
+    scripts = scripts_dir()
+    out = ["# PowerShell, as your own user (no admin); each line once, then open a new PowerShell window"]
+    if _on_path(scripts):
+        out.append("# PATH: has %s already" % scripts)
+    else:
+        out.append('[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", '
+                   '"User") + ";%s", "User")' % scripts)
+    poppler = os.environ.get(portable.POPPLER_ENV)
+    if poppler:
+        out.append("# AWB_POPPLER: set to %s" % poppler)
+    else:
+        out.append("# the bin folder of the poppler-windows zip (%s), where you unpacked it:" % portable.POPPLER_URL)
+        out.append('[Environment]::SetEnvironmentVariable("AWB_POPPLER", "C:\\Tools\\poppler\\Library\\bin", '
+                   '"User")')
+    out.append("# then: awb clean doctor")
+    return out
+
+
 def shell_missing() -> str | None:
     """The line of `awb init --laptop` while the PATH and proxy lines are missing in a shell, else None."""
+    from awb import portable
+
+    if portable.windows():
+        if _on_path(scripts_dir()):
+            return None
+        return "shell: the Scripts folder of awb is not on PATH; awb clean shell prints the PowerShell lines"
     try:
         bash = _bash_has_lines((user_home() / ".bashrc").read_text(encoding="utf-8"))
     except OSError:

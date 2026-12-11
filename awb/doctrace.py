@@ -45,10 +45,12 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from awb import rulesdir
+
 KINDS = ("docx", "pptx", "xlsx", "pdf")
 OFFICE = ("docx", "pptx", "xlsx")
 REPLACEMENT_FONT = "Calibri"
-FONTS_FILE = Path(__file__).resolve().parent.parent / "rules" / "standard-fonts.txt"
+FONTS_FILE = rulesdir.RULES_DIR / "standard-fonts.txt"
 POPPLER_TIMEOUT = 60
 
 TOOL_WORDS = ("Claude", "Anthropic", "ChatGPT", "OpenAI", "GPT-4", "GPT-5", "Copilot", "Gemini", "python-docx",

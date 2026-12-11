@@ -75,9 +75,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
 
+from awb import rulesdir
 from awb import codes, doctrace
 
-RULES_DIR = Path(__file__).resolve().parent.parent.parent / "rules"
+RULES_DIR = rulesdir.RULES_DIR
 HOSTS_FILE = RULES_DIR / "allow-domains.txt"
 USER_AGENT = "Architect-Workbench-doc-reader/1 (+https://github.com/shimoza/tcp-awb)"
 MAX_PATH = 300

@@ -55,6 +55,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from awb import portable
 from awb.extract import INCOMPLETE, MAX_ARCHIVE_DEPTH, Extraction, make_temp_dir
 
 MAX_PART_BYTES = 64 * 1024 * 1024
@@ -2026,7 +2027,7 @@ def _child_of(data: bytes, name: str, index: int, depth: int, tmp: Path, default
 
     _, dot, suffix = name.rpartition("/")[2].rpartition(".")
     dst = tmp / ("%04d.%s" % (index, re.sub(r"[^A-Za-z0-9]", "", suffix)[:8] if dot else default))
-    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
     with os.fdopen(fd, "wb") as fh:
         fh.write(data)
     if mail:
@@ -2175,7 +2176,22 @@ def _join_lines(lines: list[str]) -> str:
 
 @contextmanager
 def _source_file(path: Path):
-    """Pin a regular source through non-linked directories; never block opening a FIFO."""
+    """Pin a regular source through non-linked directories; never block opening a FIFO. Windows cannot open a
+    folder (B-138): there the path and its parents are checked for links and the file is opened by its path."""
+    if not portable.dir_fd_ok():
+        if any(p.is_symlink() for p in (path, *path.parents)):
+            raise OSError("a link on the way to the file")
+        fd = os.open(path, os.O_RDONLY | portable.BINARY)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError("not a regular file")
+            fh = os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
+        with fh:
+            yield fh
+        return
     parent_fd = os.open("/" if path.is_absolute() else ".", os.O_RDONLY | os.O_DIRECTORY)
     fd = None
     try:

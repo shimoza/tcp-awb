@@ -31,7 +31,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from awb import clean, laptop
+from awb import clean, laptop, portable
 
 DEFAULT_PORT = 8765
 BIND = "127.0.0.1"
@@ -140,12 +140,12 @@ def run_page(state: State, fields: dict[str, str], uploads: list[tuple[str, byte
         return
     tmp = Path(tempfile.mkdtemp(prefix="upload-", dir=laptop.tmp_dir()))
     try:
-        os.chmod(tmp, 0o700)
+        portable.chmod(tmp, 0o700)
         files: list[Path] = []
         taken: set[str] = set()
         for name, data in uploads:
             path = tmp / _safe_upload_name(name, taken)
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
             with os.fdopen(fd, "wb") as fh:
                 fh.write(data)
             files.append(path)

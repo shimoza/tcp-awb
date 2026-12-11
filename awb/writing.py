@@ -141,6 +141,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from awb import rulesdir
 from awb import codes, config
 
 EXIT_OK = 0
@@ -150,7 +151,7 @@ EXIT_ERROR = 2
 MODES = ("mail", "doc", "chat")
 SCOPES = ("tcp", "hcs")
 
-RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
+RULES_DIR = rulesdir.RULES_DIR
 WORDS_FILE = "banned-words.txt"
 PHRASES_FILE = "banned-phrases.txt"
 ALLOWED_FILE = "allowed-terms.txt"
