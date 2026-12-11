@@ -176,3 +176,16 @@ def test_rights_an_agency_or_a_custom_role_never_carries_admin_or_iam():
     role["change"]["after"]["statement"] = [{"effect": "Allow", "action": ["kms:cmk:list", "kms:cmk:create"]}]
     agency["change"]["after"].update(domain_roles=[], project_role=[{"project": "eu-de", "roles": ["KMS Administrator"]}])
     assert labterraform.plan_check(_plan(agency, role), PROJECT, [], sorted(labtf.TF_DELETES)) == []
+
+
+def test_rights_a_custom_role_may_carry_only_the_two_oidc_key_rotation_actions():
+    role = _resource("opentelekomcloud_identity_role_v3", "r", tags=None)
+    rotate = ["iam:identityProviders:getOpenIDConnectConfig", "iam:identityProviders:updateOpenIDConnectConfig"]
+    role["change"]["after"] = {"display_name": "%s-rotate" % PROJECT,
+                               "statement": [{"effect": "Allow", "action": rotate + ["functiongraph:function:list"]}]}
+    assert labterraform.plan_check(_plan(role), PROJECT, [], sorted(labtf.TF_DELETES)) == []
+    for wider in ("iam:identityProviders:*", "iam:identityProviders:updateIdentityProvider",
+                  "iam:identityProviders:createOpenIDConnectConfig", "iam:users:createUser"):
+        role["change"]["after"]["statement"] = [{"effect": "Allow", "action": rotate + [wider]}]
+        out = " ".join(labterraform.plan_check(_plan(role), PROJECT, [], sorted(labtf.TF_DELETES)))
+        assert "the custom role allows %s (no IAM action" % wider in out

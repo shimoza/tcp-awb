@@ -460,12 +460,19 @@ def _grant_refusals(plan: dict, have: set) -> list[str]:
         elif rtype == "opentelekomcloud_identity_role_v3":
             actions = [a for st in after.get("statement") or [] if isinstance(st, dict)
                        for a in st.get("action") or []]
-            bad = sorted({a for a in actions if not isinstance(a, str) or a.lower().startswith(("iam:", "*"))})
+            bad = sorted({a for a in actions if not isinstance(a, str)
+                          or (a.lower().startswith(("iam:", "*")) and a.lower() not in ROLE_IAM_ALLOWED)})
             if bad:
                 out.append("%s: the custom role allows %s (no IAM action and no wildcard service)"
                            % (addr, ", ".join(map(str, bad))))
     return out
 
+
+
+ROLE_IAM_ALLOWED = frozenset(a.lower() for a in (
+    "iam:identityProviders:getOpenIDConnectConfig", "iam:identityProviders:updateOpenIDConnectConfig"))
+"""The only IAM actions a custom role of a lab plan may carry, each named exactly (no wildcard): the signing key
+rotation of an OpenID Connect provider by a FunctionGraph function with an agency (dev ask 2026-12-11-tcp-bqxi-12)."""
 
 def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied."""

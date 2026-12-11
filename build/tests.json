@@ -42146,8 +42146,15 @@
    "name": "check tiers: the trusted wipe keeps a name shaped value and counts it",
    "run": ".venv/bin/pytest tests/test_check_tiers_1211.py -k test_the_trusted_wipe_keeps_a_name_shaped_value_and_counts_it",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-12-a-custom-role-may-carry-only-the-two-oidc-key-rotation-actions",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-12",
+   "name": "lab Terraform plan: a custom role may carry only the two OIDC key rotation IAM actions, each named exactly",
+   "run": ".venv/bin/pytest tests/test_lab_tf_rights.py::test_rights_a_custom_role_may_carry_only_the_two_oidc_key_rotation_actions",
+   "status": "passing"
   }
  ],
- "total_tests": 6021,
+ "total_tests": 6022,
  "checked": "2026-11-22"
 }
