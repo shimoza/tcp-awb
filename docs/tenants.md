@@ -326,6 +326,46 @@ it finds one; an object over 8 MiB (an image) is not read, and what the run's ow
 printed once and the logs keep only the bucket, the key's hash and the minutes. The module doc is in
 `awb/tcp/labobs.py`.
 
+### Entra ID test directories through Microsoft Graph
+
+A project session does the Entra side of an OIDC test by API itself (dev ask 2026-12-11-tcp-bqxi-10): app
+registrations (redirect URIs, ID token issuance, homePageUrl, groupMembershipClaims), test users and groups, service
+principals with appRoleAssignmentRequired and app role assignments. The key service holds one client credential per
+test directory, takes an app token by the client credentials flow, keeps it in memory and signs the call with it; the
+secret and the token never reach the session and every answer passes the secret mask:
+
+    awb cloud call GET graph /v1.0/applications --tenant entra-test --query '$select=id,appId,displayName'
+    awb cloud call PATCH graph /v1.0/applications/<object id> --tenant entra-test --role lab --body app.json
+
+The read role sends GET only, the lab role every method; a write needs the code of an active project and a session
+calls from the folder of a granted project, like a call to a test tenant. Every call is a line of
+`<vault>/log/cloud-YYYY-MM.tsv` (service graph, region `-`). Refused for every call: a credential made, removed or
+read back (addPassword, addKey, federatedIdentityCredentials, passwordCredentials and keyCredentials in a body, the
+authentication methods of a user), delegated grants, directory roles and `$batch`, a write that names its object
+in the `(appId='...')` form, any change of the key service's own app registration or service principal, a change of
+a service principal of another organisation's app (Microsoft Graph among them) and an app role assignment whose
+resource is not an app of the test directory itself. The module doc is in `awb/tcp/graph.py`.
+
+Your steps, once per test directory (the first alias is entra-test):
+
+1. In the Entra admin center of the test directory: App registrations, New registration, a name such as
+   awb-key-service, single tenant, no redirect URI.
+2. API permissions, Add a permission, Microsoft Graph, Application permissions: Application.ReadWrite.All,
+   AppRoleAssignment.ReadWrite.All, User.ReadWrite.All and Group.ReadWrite.All. Then Grant admin consent for the
+   directory.
+3. Certificates & secrets, New client secret, at most 12 months. Copy its value at once (it is shown once).
+4. In your own terminal on the host, as your user (not awb), load the three values into pass:
+
+       pass insert awb/entra/entra-test/tenant_id        # the Directory (tenant) ID of the Overview page
+       pass insert awb/entra/entra-test/client_id        # the Application (client) ID of the Overview page
+       pass insert awb/entra/entra-test/client_secret    # the secret value of step 3
+
+5. Add the line `entra_test = entra-test` to keys.conf (more directories: `entra_test = entra-test entra-two`, each
+   alias reads entra-<name>). Without the line no Graph call is made.
+6. `awb keys unlock`. It prints `entra_test: client credentials of entra-test` and `awb keys status` shows the alias
+   with `Entra test directory: graph calls`. A new secret later: `pass edit awb/entra/entra-test/client_secret`, then
+   `awb keys unlock` again.
+
 ## The internal MCP server (awb mcp serve)
 
 `awb mcp serve` is a second MCP server next to the public TCP Facts server, and the two stay apart. TCP Facts is

@@ -49,6 +49,11 @@ deleted at the end of the run. The session never gets the password or a whole to
 awb/tcp/labobs.py) moves a large file to or from OBS in such a run as a background job of the service; the file comes
 as an open descriptor over the socket (SCM_RIGHTS, at most MAX_FDS with the request line), never as a path.
 
+A call of the service `graph` (dev ask 2026-12-11-tcp-bqxi-10, awb/tcp/graph.py) goes to Microsoft Graph on one of
+the owner's Entra ID test directories (the entra_test line of keys.conf, its client credential in
+awb/entra/<alias>/tenant_id, client_id and client_secret in pass, loaded at `awb keys unlock`), signed with an app
+token the service takes by the client credentials flow and holds in memory; graph.py says what it refuses.
+
 `doc_get` (task DF) fetches one page of public documentation for a session (awb/tcp/doc.py says what it checks):
 the service runs as the owner and has internet, the work user does not. It needs no unlock and reads no key.
 
@@ -808,6 +813,10 @@ class Service:
         self.doc_getter = doc.https_get
         self.doc_hosts = None   # None: rules/allow-domains.txt at each fetch
         self.tokens = readonly.Tokens()   # the login tokens of read-only tenants, in memory only, never handed over
+        from awb.tcp import graph
+
+        self.graph_tokens = graph.Tokens()   # the app tokens of the Entra test directories, memory only
+        self.graph_http = graph.https        # the tests put a stand-in here
         self.domains: dict[tuple[str, str], str] = {}   # (alias, ak) -> the account of a test tenant's key, read once
         from awb.tcp import labadmin
 
@@ -877,6 +886,7 @@ class Service:
         with self.lock:
             self.tenants = {}
         self.tokens.clear()
+        self.graph_tokens.clear()
         self.lab.clear()
 
     def leave(self) -> None:
@@ -901,6 +911,7 @@ class Service:
             self.tenants = {}
             self.settings = {}
         self.tokens.clear()
+        self.graph_tokens.clear()
         self.lab.clear()
 
     def serve_forever(self) -> None:
@@ -1289,6 +1300,7 @@ class Service:
             self.obs_jobs.stop_all("the key service was locked: after awb keys unlock put or get the same file "
                                    "again to resume")
             self.tokens.clear()
+            self.graph_tokens.clear()
             self.lab.clear()
             return {"ok": True}
         if op in ("load_alias", "test_login"):
@@ -1334,6 +1346,7 @@ class Service:
                 self.settings = settings
                 ended = was - set(self._write_aliases())
             self.tokens.clear()
+            self.graph_tokens.clear()
             self.lab.clear()
             for alias in sorted(ended):
                 self._write_ended(alias)
@@ -1475,6 +1488,8 @@ class Service:
                     out[a].update(auth="login")
                 if "admin" in t:
                     out[a].update(admin=True)     # LR: an admin login of a lab tenant is held, never its value
+                if "entra" in t:
+                    out[a].update(entra=True)     # an Entra test directory's client credential is held, never a value
                 if t.get("store_times"):
                     files = set(_store_files(a, t).values())
                     out[a]["store_times"] = {entry: stamp for entry, stamp in t["store_times"].items()
@@ -1935,6 +1950,11 @@ class Service:
             if not self.tenants:
                 raise Refused("the key service is locked: the owner runs awb keys unlock")
             tenant = self.tenants.get(alias) if isinstance(alias, str) else None
+        if tenant is None and service == "graph" and isinstance(alias, str):
+            from awb.tcp import graph
+
+            raise Refused(graph.UNLOADED_LINE % (alias, alias) if alias in graph.of_settings(self.settings)
+                          else graph.CLOSED_LINE % alias)
         if tenant is None:
             raise Refused("the key service holds no tenant of that alias")
         # F4 of the review of 2026-11-26: the folder token of an ask project names it as the caller, so the ask
@@ -1952,6 +1972,8 @@ class Service:
                 raise Refused(askkind.TENANT_LINE % ask_code)
             if req.get("project") not in (None, "", ask_code):
                 raise Refused(askkind.TENANT_LINE % ask_code)
+        if service == "graph" or "entra" in tenant:
+            return self._call_graph(req, uid, caller, alias, tenant, ask_code)
         entry = self._readonly(alias)
         if entry is not None:
             return self._call_readonly(req, uid, caller, alias, tenant, entry)
@@ -1979,21 +2001,7 @@ class Service:
                 raise Refused("the console reads with the read key only")
         elif uid != os.getuid():
             # a session reaches a tenant only from a project of the kind project, never from a query
-            from awb import projects as _projects
-
-            if caller is not _NOT_ASKED and caller != project:
-                # K4: the project is the one whose key token the session presents, never the one the request names
-                raise self._unbound(project, caller, "a call to a test tenant runs from the folder of an active "
-                                                     "project")
-            row = self._project_row(project)
-            if row is None:
-                raise Refused("a call to a test tenant runs from the folder of an active project")
-            if not _projects.tenant_reach(row.kind):
-                raise Refused("%s is a query: it has no test tenant; the owner switches it with awb projects kind "
-                              "%s project" % (project, project))
-            if not self._granted(project):
-                raise Refused("%s has no grant of the owner: he runs awb projects kind %s project in his own "
-                              "terminal" % (project, project))
+            self._session_reach(project, caller)
         if method in WRITE_METHODS:
             if not (isinstance(project, str) and _PROJECT_RE.fullmatch(project) and self._active_project(project)):
                 raise Refused("a write needs the code of an active project")
@@ -2081,6 +2089,88 @@ class Service:
         if tagged and 200 <= int(answer["status"] or 0) < 300:
             answer["tagged"] = self._tag_after(client, alias, project, service, path, answer.get("data"), tagged)
         return self._mask(answer, tenant, drawn)
+
+    def _session_reach(self, project, caller) -> None:
+        """A session reaches a test tenant (or an Entra test directory) only from the folder of a granted project of
+        the kind project, never from a query."""
+        from awb import projects as _projects
+
+        if caller is not _NOT_ASKED and caller != project:
+            # K4: the project is the one whose key token the session presents, never the one the request names
+            raise self._unbound(project, caller, "a call to a test tenant runs from the folder of an active "
+                                                 "project")
+        row = self._project_row(project)
+        if row is None:
+            raise Refused("a call to a test tenant runs from the folder of an active project")
+        if not _projects.tenant_reach(row.kind):
+            raise Refused("%s is a query: it has no test tenant; the owner switches it with awb projects kind "
+                          "%s project" % (project, project))
+        if not self._granted(project):
+            raise Refused("%s has no grant of the owner: he runs awb projects kind %s project in his own "
+                          "terminal" % (project, project))
+
+    def _call_graph(self, req: dict, uid: int, caller, alias: str, tenant: dict, ask_code) -> dict:
+        """One Microsoft Graph call on an Entra test directory (awb/tcp/graph.py): the checks, the app token, the
+        lookups a write needs, the call, the log line and the masked answer."""
+        from awb.tcp import graph
+
+        role = req.get("role") or "read"
+        method = str(req.get("method") or "GET").upper()
+        service, path = req.get("service"), req.get("path")
+        cred = tenant.get("entra")
+        if not cred:
+            raise Refused(graph.NOT_GRAPH_LINE % alias)
+        if service != graph.SERVICE:
+            raise Refused(graph.ONLY_GRAPH_LINE % alias)
+        with self.lock:
+            listed = alias in graph.of_settings(self.settings)
+        if not listed:
+            raise Refused(graph.CLOSED_LINE % alias)
+        if not isinstance(role, str) or role not in graph.METHODS:
+            raise Refused("the role is read or lab")
+        if method not in graph.METHODS[role]:
+            raise Refused("the %s role allows %s only on graph" % (role, ", ".join(graph.METHODS[role])))
+        project = req.get("project") or ask_code or ""
+        if ask_code is None and uid != os.getuid():
+            if uid == self._console_uid():
+                raise Refused(graph.CONSOLE_LINE)
+            self._session_reach(project, caller)
+        if method in WRITE_METHODS:
+            if not (isinstance(project, str) and _PROJECT_RE.fullmatch(project) and self._active_project(project)):
+                raise Refused("a write needs the code of an active project")
+        if not graph.path_ok(path):
+            raise Refused(graph.PATH_LINE)
+        try:
+            query = graph.query_string(req.get("query"))
+        except ValueError as err:
+            raise Refused(str(err)) from None
+        body = req.get("body")
+        if body is not None:
+            if method == "GET":
+                raise Refused("a GET carries no body")
+            if not isinstance(body, (dict, list)) or len(json.dumps(body)) > MAX_BODY:
+                raise Refused("a body is a JSON object of at most %d bytes" % MAX_BODY)
+        line = graph.refusal(method, path, body, cred["client_id"])
+        if line:
+            raise Refused(line)
+        drawn: list[str] = []
+        if body is not None:
+            body = fill(body, {}, drawn=drawn)
+        extra = call_headers(dict(req, service=graph.SERVICE))
+        sender = graph.Caller(self.graph_tokens, alias, cred, self.graph_http)
+        try:
+            line = graph.lookup_refusal(sender, method, path, body)
+            if line:
+                raise Refused(line)
+            status, raw = sender.send(method, path + query,
+                                      json.dumps(body).encode("utf-8") if body is not None else None, extra)
+        except graph.GraphError as err:
+            self._log(uid, alias, role, method, graph.SERVICE, "-", 0, project)
+            raise KeysError(str(err)) from None
+        finally:
+            body = None
+        self._log(uid, alias, role, method, graph.SERVICE, "-", status, project)
+        return self._mask(graph.answer_of(status, raw), tenant, drawn)
 
     def _tag_after(self, client, alias: str, project: str, service: str, path: str, data, how: str) -> str:
         """The tag of a create that answered 2xx: "inline" as sent, the tag call of an "after" service, or one
@@ -2795,7 +2885,8 @@ class Service:
         values += [v for k, v in (tenant.get("login") or {}).items() if k == "password"]
         values += [v for k, v in (tenant.get("write_login") or {}).items() if k == "password"]
         values += [v for k, v in (tenant.get("admin") or {}).items() if k == "password"]
-        values += self.tokens.values() + self.lab.values()
+        values += [v for k, v in (tenant.get("entra") or {}).items() if k == "client_secret"]
+        values += self.tokens.values() + self.lab.values() + self.graph_tokens.values()
         for value in values:
             for form in _variants(value):
                 text = text.replace(form, MASK)
@@ -2864,6 +2955,10 @@ def _without_writes(tenants: dict, settings: dict) -> dict:
                 # helper of a lab run (the owner's word of 2026-11-30, tcp-bytg ask 6)
                 t["secrets"] = {}
         out[alias] = t
+    from awb.tcp import graph
+
+    entra = set(graph.of_settings(settings))
+    out = {a: t for a, t in out.items() if not (isinstance(t, dict) and "entra" in t and a not in entra)}
     return labadmin.only_allowed(out, settings, held)
 
 
@@ -3053,14 +3148,20 @@ def _store_files(alias: str, tenant: dict) -> dict[str, str]:
                                  ("write_login", STORE_PREFIX, "write/login/")):
         for part in sorted(tenant.get(kind, {})):
             files["%s/%s" % (kind, part)] = "%s/%s/%s%s" % (prefix, alias, suffix, part)
+    if tenant.get("entra"):
+        from awb.tcp import graph
+
+        files.update(graph.store_files(alias))
     return files
 
 
 def unlock(sock: Path | None = None, entries: list[str] | None = None, reader=pass_reader,
-           settings: dict | None = None, admin_reader=None, alias: str | None = None) -> dict:
+           settings: dict | None = None, admin_reader=None, alias: str | None = None, entra_reader=None) -> dict:
     """Load every tenant of the password store into the service. Returns the summary (aliases, roles, secret
     names). The admin login of each tenant of the lab_admin line (LR) comes from awb/admin/<alias>/domain, user and
-    password; `admin_reader` takes the entry below awb/admin. With `alias`, replace only that tenant."""
+    password; `admin_reader` takes the entry below awb/admin. The client credential of each Entra test directory of
+    the entra_test line comes from awb/entra/<alias>/tenant_id, client_id and client_secret; `entra_reader` takes the
+    entry below awb/entra. With `alias`, replace only that tenant."""
     from awb.tcp import labadmin, xchg
 
     settings = xchg.read_settings() if settings is None else settings
@@ -3091,6 +3192,19 @@ def unlock(sock: Path | None = None, entries: list[str] | None = None, reader=pa
             raise KeysError(str(err)) from None
         for name, login in logins.items():
             tenants.setdefault(name, {"roles": {}, "secrets": {}})["admin"] = login
+    from awb.tcp import graph
+
+    entra = graph.of_settings(settings) if alias is None else []
+    if entra:
+        read_entra = entra_reader or (lambda e: pass_reader(e, graph.STORE_PREFIX))
+        try:
+            creds = graph.load_creds(entra, lambda e: tracked(e, graph.STORE_PREFIX, read_entra))
+        except graph.GraphError as err:
+            raise KeysError(str(err)) from None
+        for name, cred in creds.items():
+            if name in tenants:
+                raise KeysError("%s is an Entra test directory and a tenant at once" % name)
+            tenants[name] = {"roles": {}, "secrets": {}, "entra": cred}
     if not tenants:
         raise KeysError("the password store holds nothing under awb/tenant")
     for name, tenant in tenants.items():
@@ -3171,6 +3285,9 @@ def main(argv: list[str] | None = None) -> int:
             none = "no line, no lab run (lab_admin = %s)" % " ".join(labadmin.ALLOWED)
             print("lab_admin: %s" % ("admin logins of %s, lab runs on them (awb lab run)" % ", ".join(admins)
                                      if admins else none))
+            entra = sorted(a for a, t in summary.items() if t.get("entra"))
+            print("entra_test: %s" % ("client credentials of %s, Graph calls on them (awb cloud call GET graph ...)"
+                                      % ", ".join(entra) if entra else "no line, no Graph call"))
             return 0
         if args.command == "lab-writes":
             # a child process and no import: lab.py and recheckwatch.py belong to no unit, so a change of them must
@@ -3220,6 +3337,8 @@ def _print_freshness(tenants: dict) -> None:
         # Summary fields contain no credential values. Rebuild only the field handles.
         shape = {"roles": {r: {"ak": None, "sk": None} for r in tenant["roles"]},
                  "secrets": dict.fromkeys(tenant["secrets"])}
+        if tenant.get("entra"):
+            shape["entra"] = True
         for kind, present in (("admin", tenant.get("admin")), ("login", tenant.get("auth") == "login"),
                               ("write_login", tenant.get("write") == "login")):
             if present:
@@ -3248,6 +3367,7 @@ def _print_summary(tenants: dict) -> None:
         kind = "  kind: readonly (%s)" % t.get("auth") if t.get("kind") == "readonly" else ""
         kind += "  mode: write (%s)" % (t.get("write") or "no write credential") if t.get("mode") == "write" else ""
         kind += "  admin login: lab runs" if t.get("admin") else ""
+        kind += "  Entra test directory: graph calls" if t.get("entra") else ""
         kind += "  out of the project grants" if _no_grant_alias(alias) else ""
         print("%-12s keys: %-10s secrets: %s%s%s" % (alias, ", ".join(t["roles"]) or "-",
                                                      ", ".join(t["secrets"]) or "-",

@@ -26,6 +26,10 @@ taken out, never the key; the code and message of an OBS error in XML come as `c
 An OBS list in XML comes whole as data (awb/obs.py `xml_result`): the buckets, the keys of a bucket, the tags of a
 bucket. Any other answer that is not JSON keeps the first CUT bytes as text and says that it was cut and how long the
 whole was (`cut`, `size`).
+
+`call` with the service `graph` and `--tenant entra-<name>` goes to Microsoft Graph on an Entra ID test directory of
+the owner (PATH /v1.0/... or /beta/..., `--query '$filter=...'`; GET with the read role, writes with `--role lab`
+and a project code): the key service signs it with an app token of the directory (awb/tcp/graph.py).
 """
 from __future__ import annotations
 
@@ -442,7 +446,9 @@ def main(argv: list[str] | None = None) -> int:
     u = sub.add_parser("usage", help="calls to the TCP API per day and every 429, from the call log")
     u.add_argument("--month", default=None, metavar="YYYY-MM")
     sub.add_parser("tenants", help="the tenants of the key service, their keys and the names of their secrets")
-    k = sub.add_parser("call", help="one call through the key service: the key never reaches this process")
+    k = sub.add_parser("call", help="one call through the key service: the key never reaches this process (the "
+                                    "service graph with --tenant entra-<name>: Microsoft Graph on an Entra test "
+                                    "directory)")
     k.add_argument("method")
     k.add_argument("service")
     k.add_argument("path")
@@ -680,6 +686,8 @@ def create_label(method: str, service: str, path: str, query) -> tuple[str, str]
         if method == "PUT" and bucket and not key and not query:
             return "obs bucket", bucket
         return None
+    if service == "graph":
+        return None             # an Entra object is no resource of a TCP tenant: no RESOURCES.md row
     if projecttags.is_create(method, service, path):
         segs = [s for s in path.strip("/").split("/") if s and "{" not in s]
         return "%s %s" % (service, segs[-1] if segs else "resource"), ""

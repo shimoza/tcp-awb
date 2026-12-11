@@ -2192,7 +2192,7 @@ the tenants of the key service, their keys and the names of their secrets
 
 ### `awb cloud call METHOD SERVICE PATH --tenant TENANT [--role ROLE] [--region REGION] [--query K=V] [--body FILE] [--header K=V] [--project PROJECT] [--scope NAME|ID] [--json]`
 
-one call through the key service: the key never reaches this process
+one call through the key service: the key never reaches this process (the service graph with --tenant entra-<name>: Microsoft Graph on an Entra test directory)
 - `METHOD`
 - `SERVICE`
 - `PATH`
