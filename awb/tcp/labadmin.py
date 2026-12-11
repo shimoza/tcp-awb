@@ -2429,7 +2429,9 @@ def _read_gone(svc, signer, run_id: str, d: dict) -> tuple[bool, int]:
             return False, 0
         return status == 404 or (status == 200 and _kms_gone(raw)), status
     try:
-        status, _headers, raw, _path = _send(svc, signer, run_id, "HEAD" if d["service"] == "obs" else "GET",
+        # OBS reads with HEAD; a subresource that HEAD does not answer (the policy of a bucket) names GET
+        obs_head = d["service"] == "obs" and not (read and read.get("method") == "GET")
+        status, _headers, raw, _path = _send(svc, signer, run_id, "HEAD" if obs_head else "GET",
                                              d["service"], read["path"] if read else _read_path(d),
                                              (read.get("query") if read else d.get("query")) or {}, None,
                                              dict(d.get("headers") or {}), d.get("scope"), None, None)

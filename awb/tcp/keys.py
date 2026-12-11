@@ -1642,8 +1642,12 @@ class Service:
                 return (labadmin.serve_call if op == "lab_call" else labadmin.serve_run)(self, req, uid, caller)
             except Refused as err:
                 line = refusal_line(str(err))
-                return {"ok": False, "error": str(err)} if line == str(err) else \
+                out = {"ok": False, "error": str(err)} if line == str(err) else \
                     {"ok": False, "error": str(err), "refusal": line}
+                reasons = getattr(err, "reasons", None)
+                if isinstance(reasons, list) and reasons and all(isinstance(r, str) for r in reasons):
+                    out["reasons"] = reasons      # each reason of a refused credential whole (labtf.credential)
+                return out
             except KeysError as err:
                 return {"ok": False, "error": str(err)}
             except labadmin.LabAdminError as err:

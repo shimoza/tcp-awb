@@ -227,6 +227,13 @@ type outside this table is refused before the apply; development adds the type h
 | `opentelekomcloud_smn_subscription_v2` | terraform smn subscriptions | `DELETE smn /v2/{project_id}/notifications/subscriptions/{urn}`; gone when the subscriptions no longer name it |
 | `opentelekomcloud_identity_login_policy_v3`, `_password_policy_v3`, `_protection_policy_v3`, `opentelekomcloud_identity_acl_v3` | terraform iam login-policy, password-policy, protect-policy, acl-policy | a domain setting: `PUT iam /v3.0/OS-SECURITYPOLICY/domains/{domain_id}/...` with the value read before the first apply, proven by a read that answers it |
 | `opentelekomcloud_rms_resource_recorder_v1` | terraform rms tracker-config | a domain setting: the recorder read before the first apply is put back, one that was not there is deleted |
+| `opentelekomcloud_er_flow_log_v3` | terraform er flow-logs | `DELETE er /v3/{project_id}/enterprise-router/{instance_id}/flow-logs/{id}` |
+| `opentelekomcloud_vpc_secgroup_v3` | terraform vpc security-groups | `DELETE vpc /v3/{project_id}/vpc/security-groups/{id}` |
+| `opentelekomcloud_vpc_secgroup_rule_v3` | terraform vpc security-group-rules | `DELETE vpc /v3/{project_id}/vpc/security-group-rules/{id}` |
+| `opentelekomcloud_vpc_route_v2` | terraform vpc routes | its own delete: `DELETE vpc /v2.0/vpc/routes/{id}` |
+| `opentelekomcloud_vpc_route_table_route_v1` | terraform vpc routetable-routes | no delete of its own: `PUT vpc /v1/{project_id}/routetables/{route_table_id}` takes its destination out; gone when the table no longer names it (or the table or its VPC is gone) |
+| `opentelekomcloud_vpc_peering_connection_accepter_v2` | terraform vpc peerings | deleted with what it belongs to: `DELETE vpc /v2.0/vpc/peerings/{id}` of the peering connection (its id is the peering's; either side may delete it) |
+| `opentelekomcloud_obs_bucket_policy` | terraform obs bucket-policy | its own delete: `DELETE obs /{bucket}?policy`; gone when `GET /{bucket}?policy` answers 404 |
 
 Kept by the owner's word of 2026-12-09 (`labtf.TF_KEPT`): an enterprise project, a WORM bucket and a KMS key pending
 deletion may stay after the run. The end sends their action, reads them and sets them to kept with the reason, so
@@ -244,6 +251,9 @@ credential of a run whose folder names its type, and kept in the run record; a s
 the credential. The folder's whole top folder (`terraform/` of `terraform/lab/hub`) and every local module a `.tf`
 file names go to the Terraform unit, so a module added after the last `terraform init` and a file a module reads
 with `file()` are there.
+
+A folder that names a type outside this table gets no credential: `awb lab run terraform` prints every reason in
+full, one per line (dev ask 2026-12-10-tcp-bqxi-25).
 
 No state row is refused (dev ask 2026-12-10-tcp-bqxi-10). A type outside this table, a row without an id or with a
 type or id out of form is recorded as kept, with the reason "unknown type, kept, listed for the owner" (or what

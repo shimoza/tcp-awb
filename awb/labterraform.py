@@ -521,7 +521,8 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
 
 
 STATE_ATTRS = ("vpc_id", "bucket", "instance_id", "route_table_id", "attachment_id", "group_id", "role_id",
-               "domain_id", "project_id", "tracker_name", "provider_id", "protocol", "function_urn", "type")
+               "domain_id", "project_id", "tracker_name", "provider_id", "protocol", "function_urn", "type",
+               "destination")
 """The attributes of a state row a delete of the key service needs (labtf.TF_DELETES)."""
 
 
@@ -599,6 +600,12 @@ def _credential(root: Path, project: str, tenant: str, run: str, types: tuple[li
     answer = labclient._request({"op": "lab_run", "action": "credential", "project": project, "tenant": tenant,
                                  "run": run, "resources": types[0], "data": types[1]}, root)
     if not answer.get("ok"):
+        reasons = answer.get("reasons")
+        if isinstance(reasons, list) and reasons and all(isinstance(r, str) for r in reasons):
+            # every reason in full, one per line (ask 2026-12-10-tcp-bqxi-25), each as the screen leaves it
+            raise LabClientError("refused: the key service gives no credential for this folder (%d reasons):\n%s"
+                                 % (len(reasons), "\n".join("  " + " ".join(labclient._safe_text(r).split())
+                                                            for r in reasons)))
         raise LabClientError(labclient._service_error(answer))
     if not all(isinstance(answer.get(k), str) and answer.get(k) for k in ("access", "secret", "securitytoken",
                                                                          "auth_url", "region", "project_name")):

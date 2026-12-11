@@ -41992,8 +41992,50 @@
    "name": "graph on an Entra test directory: a service principal made a moment ago is read again until Graph shows it",
    "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_service_principal_made_a_moment_ago_is_read_again_until_graph_shows_it",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-25-the-seven-types-get-rights-and-fit",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-25",
+   "name": "lab terraform net types: the seven types get rights and the policy still fits",
+   "run": ".venv/bin/pytest tests/test_lab_tf_net_types_1210.py::test_net_the_seven_types_get_rights_and_the_policy_still_fits",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-25-each-type-gets-its-rest-delete",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-25",
+   "name": "lab terraform net types: each type gets its rest delete",
+   "run": ".venv/bin/pytest tests/test_lab_tf_net_types_1210.py::test_net_each_type_gets_its_rest_delete",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-25-a-flow-log-without-its-router",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-25",
+   "name": "lab terraform net types: a flow log without its router is not recorded",
+   "run": ".venv/bin/pytest tests/test_lab_tf_net_types_1210.py::test_net_a_flow_log_without_its_router_is_not_recorded",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-25-a-route-of-a-table-by-its-put",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-25",
+   "name": "lab terraform net types: a route of a table is taken out by the put of its table and read there",
+   "run": ".venv/bin/pytest tests/test_lab_tf_net_types_1210.py::test_net_a_route_of_a_table_is_taken_out_by_the_put_of_its_table_and_read_there",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-25-a-bucket-policy-own-delete-get",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-25",
+   "name": "lab terraform net types: a bucket policy is deleted by its own delete and read with get",
+   "run": ".venv/bin/pytest tests/test_lab_tf_net_types_1210.py::test_net_a_bucket_policy_is_deleted_by_its_own_delete_and_read_with_get",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-25-every-reason-printed-whole",
+   "phase": "dev-ask-2026-12-10-tcp-bqxi-25",
+   "name": "lab terraform net types: every reason of a refused folder is printed whole one per line",
+   "run": ".venv/bin/pytest tests/test_lab_tf_net_types_1210.py::test_net_every_reason_of_a_refused_folder_is_printed_whole_one_per_line",
+   "status": "passing"
   }
  ],
- "total_tests": 5999,
+ "total_tests": 6005,
  "checked": "2026-11-22"
 }

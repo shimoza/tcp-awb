@@ -38,6 +38,8 @@ TF_ADDRESS_RE = re.compile(r"^[A-Za-z0-9_.\[\]\"-]{1,300}$")
 TF_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 TF_ROW_ID_RE = re.compile(r"^[A-Za-z0-9_.:/-]{1,256}$")
 ROW_TEXT_RE = re.compile(r"[^\x20-\x7e]")
+CIDR_RE = re.compile(r"^[0-9A-Fa-f.:]{2,39}/[0-9]{1,3}$")
+"""The destination of a route (an attribute of the state that holds a slash: no path takes it, only a body)."""
 UNKNOWN_TYPE = "unknown type, kept, listed for the owner: the end has no delete for %s"
 ODD_ROW = "kept, listed for the owner: the state row has %s"
 """The id of a state row: a composite id of the provider (an IAM role assignment) holds a slash. Only a value of
@@ -139,6 +141,24 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
                                          "/v3.0/OS-SECURITYPOLICY/domains/{domain_id}/{acl}-acl-policy"),
     "opentelekomcloud_rms_resource_recorder_v1": ("rms tracker-config", "rms", "PUT",
                                                   "/v1/resource-manager/domains/{domain_id}/tracker-config"),
+    # the partner landing zone network modules (ask 2026-12-10-tcp-bqxi-25), paths of the public TCP API docs
+    "opentelekomcloud_er_flow_log_v3": ("er flow-logs", "er", "DELETE",
+                                        "/v3/{project_id}/enterprise-router/{instance_id}/flow-logs/{id}"),
+    "opentelekomcloud_vpc_secgroup_v3": ("vpc security-groups", "vpc", "DELETE",
+                                         "/v3/{project_id}/vpc/security-groups/{id}"),
+    "opentelekomcloud_vpc_secgroup_rule_v3": ("vpc security-group-rules", "vpc", "DELETE",
+                                              "/v3/{project_id}/vpc/security-group-rules/{id}"),
+    "opentelekomcloud_vpc_route_v2": ("vpc routes", "vpc", "DELETE", "/v2.0/vpc/routes/{id}"),
+    # a route of a route table has no delete of its own: the PUT of its table takes its destination out (gone when
+    # the table no longer names it, or the table or its VPC is gone)
+    "opentelekomcloud_vpc_route_table_route_v1": ("vpc routetable-routes", "vpc", "PUT",
+                                                  "/v1/{project_id}/routetables/{route_table_id}"),
+    # the accepter is the peering connection seen from the accepting side (its id is the peering's): the end
+    # deletes the peering connection it belongs to, which either side may do
+    "opentelekomcloud_vpc_peering_connection_accepter_v2": ("vpc peerings", "vpc", "DELETE",
+                                                            "/v2.0/vpc/peerings/{id}"),
+    # its own delete DELETE /{bucket}?policy, read with GET /{bucket}?policy (404 when gone)
+    "opentelekomcloud_obs_bucket_policy": ("obs bucket-policy", "obs", "DELETE", "/{bucket}"),
 }
 """The resource types of the OpenTelekomCloud provider a Terraform run of a lab run may make, with the REST delete
 the end of the run sends for what Terraform left (docs/lab-creates.md, section Terraform). The client refuses a plan
@@ -443,7 +463,11 @@ def credential(svc, req: dict, uid: int, caller) -> dict:
     resources, data = _types(req, "resources"), _types(req, "data")
     allow, refused = rights(resources, data)
     if refused:
-        raise _refused("refused: " + "; ".join(refused))
+        # the field error keeps every reason; the answer carries them as a list too, so the client prints each in
+        # full on its own line (ask 2026-12-10-tcp-bqxi-25: the one-line relay form cut them after 300 characters)
+        err = _refused("refused: " + "; ".join(refused))
+        err.reasons = list(refused)
+        raise err
     region = labadmin._regions(svc, alias)[0]
     signer = labadmin.auth(svc, alias, login, region)
     _read_settings(svc, _p, project, alias, signer, resources)
@@ -622,6 +646,15 @@ def entry(row: dict, region: str, folder: str) -> dict:
     elif rtype == "opentelekomcloud_fgs_trigger_v2" and attrs.get("type") not in FGS_TRIGGER_TYPES:
         return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
                                                       "path": "/" + rtype, "region": region})
+    elif rtype == "opentelekomcloud_vpc_route_table_route_v1":
+        dest = attrs.get("destination")
+        if not isinstance(dest, str) or not CIDR_RE.match(dest):
+            return dict(base, state="unrecorded", delete={"method": "POST", "service": "terraform",
+                                                          "path": "/" + rtype, "region": region})
+        # the check "routes" of labadmin: gone when the table holds the destination no longer (or answers 404)
+        delete.update(body={"routetable": {"routes": {"del": [{"destination": dest}]}}}, check="routes")
+    elif rtype == "opentelekomcloud_obs_bucket_policy":
+        delete.update(query={"policy": ""}, read={"path": path, "query": {"policy": ""}, "method": "GET"})
     elif rtype == "opentelekomcloud_enterprise_project_v1":
         delete.update(body={"action": "disable"}, scope="domain", check="eps", rid=rid,
                       read={"path": path.rsplit("/", 1)[0]})
@@ -661,7 +694,7 @@ def _rows(req: dict) -> list[dict]:
         attrs = r.get("attrs") if isinstance(r.get("attrs"), dict) else {}
         row = {"type": rtype, "id": rid, "address": addr,
                "attrs": {k: v for k, v in attrs.items() if isinstance(k, str) and re.match(r"^[a-z_]{1,40}$", k)
-                         and isinstance(v, str) and TF_ID_RE.match(v)}}
+                         and isinstance(v, str) and (TF_ID_RE.match(v) or k == "destination" and CIDR_RE.match(v))}}
         if odd:
             row["odd"] = " and ".join(odd)
         out.append(row)
