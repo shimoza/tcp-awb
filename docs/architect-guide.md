@@ -108,6 +108,9 @@ for the session. It keeps facts, not English spellings.
 A number with its unit (12-month, 12 Monate), a date (2026-10-21, 21.10.2026) and a number format (1,340.15,
 1.340,15) are the same fact in both languages. An identifier inside a hyphenated word (g7v-Host) counts. A changed
 value is still refused.
+A number word of a German or Russian source counts as its value (drei Schritte and 3 steps), and the numbers are
+compared paragraph by paragraph. A file over 60000 characters is translated with `--parts`, part by part, and the
+joined file is checked.
 
 **Few questions.** A session asks at most one question per reply, at its end, with the default it takes. Every other
 open decision goes into the project's `OPEN.md` with its default. `awb report --by questions` counts the replies that

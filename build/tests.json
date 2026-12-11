@@ -41663,6 +41663,118 @@
    "name": "trusted import: a registered form in a comment keeps its code",
    "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_registered_form_in_a_comment_keeps_its_code",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-number-word-of-the-source-is-its-value",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a number word of the source is its value",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_number_word_of_the_source_is_its_value",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-changed-value-of-a-number-word-is-refused",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a changed value of a number word is refused",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_changed_value_of_a_number_word_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-number-word-in-the-translation-is-no-number",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a number word in the translation is no number",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_number_word_in_the_translation_is_no_number",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-an-article-never-asks-for-a-1",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: an article never asks for a 1",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_an_article_never_asks_for_a_1",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-1-for-an-ein-of-another-paragraph-is-found",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a 1 for an ein of another paragraph is found",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_1_for_an_ein_of_another_paragraph_is_found",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-value-moved-to-another-paragraph-is-found",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a value moved to another paragraph is found",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_value_moved_to_another_paragraph_is_found",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-different-paragraph-count-compares-the-whole-file",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a different paragraph count compares the whole file",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_different_paragraph_count_compares_the_whole_file",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-paragraphs-keep-a-code-block-with-blank-lines-whole",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: paragraphs keep a code block with blank lines whole",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_paragraphs_keep_a_code_block_with_blank_lines_whole",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-the-same-language-keep-is-unchanged",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: the same language keep is unchanged",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_the_same_language_keep_is_unchanged",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-split-parts-cuts-at-headings-joins-back-exactly-and-never-inside-code",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: split parts cuts at headings joins back exactly and never inside code",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_split_parts_cuts_at_headings_joins_back_exactly_and_never_inside_code",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-long-section-is-cut-at-blank-lines-and-a-long-paragraph-is-an-error",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a long section is cut at blank lines and a long paragraph is an error",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_long_section_is_cut_at_blank_lines_and_a_long_paragraph_is_an_error",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-join-parts-keeps-the-blank-line-of-the-source",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: join parts keeps the blank line of the source",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_join_parts_keeps_the_blank_line_of_the_source",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-long-file-needs-parts-and-with-parts-each-part-is-translated-and-the-joined-file-checked",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a long file needs parts and with parts each part is translated and the joined file checked",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_long_file_needs_parts_and_with_parts_each_part_is_translated_and_the_joined_file_checked",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-lost-number-in-one-part-refuses-the-joined-file",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a lost number in one part refuses the joined file",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_lost_number_in_one_part_refuses_the_joined_file",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-without-a-model-the-parts-get-prompts-and-verify-joins-the-answers",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: without a model the parts get prompts and verify joins the answers",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_without_a_model_the_parts_get_prompts_and_verify_joins_the_answers",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-2-a-client-failure-keeps-the-parts-already-translated",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-2",
+   "name": "translate: a client failure keeps the parts already translated",
+   "run": ".venv/bin/pytest tests/test_translate_numbers.py::test_a_client_failure_keeps_the_parts_already_translated",
+   "status": "passing"
   }
  ],
  "total_tests": 5952,
