@@ -41537,8 +41537,15 @@
    "name": "check: customer hosts, www hosts and addresses stay findings",
    "run": ".venv/bin/pytest tests/test_check_config_suffix_chain.py::test_hosts_stay_findings",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-5-0307-1",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-5",
+   "name": "lab admin: a 401 APIGW.0307 drops the cached token, logs in once more and repeats the call once",
+   "run": ".venv/bin/pytest tests/test_tenant_admin_change.py::test_lab_401_apigw_0307_drops_the_cached_token_and_repeats_the_call_once",
+   "status": "passing"
   }
  ],
- "total_tests": 5934,
+ "total_tests": 5935,
  "checked": "2026-11-22"
 }

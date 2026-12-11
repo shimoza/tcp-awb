@@ -1280,10 +1280,11 @@ def _held_project(svc, region: str, held_cred, scope: str) -> str:
 
 
 def _send(svc, auth: _Auth, run: str, method: str, service: str, path: str, query: dict, body, headers: dict,
-          scope: str | None, held_token: str | None, held_cred, foreign: bool = False
+          scope: str | None, held_token: str | None, held_cred, foreign: bool = False, renewed: bool = False
           ) -> tuple[int, dict, bytes, str]:
     """One call with the admin login, the write credential of a customer tenant (TW) or a held token or credential
-    of the run. Returns (status, headers, raw, the expanded path); a 401 stops without another login. `foreign`:
+    of the run. Returns (status, headers, raw, the expanded path); a 401 stops without another login, except a
+    401 APIGW.0307 of a cached admin token: its tokens are dropped and the call is repeated once. `foreign`:
     the held key came from an assume_role (the key of an agency), so `{project_id}` is its own project from IAM."""
     from awb import obs, sign
     from awb.tcp import cloud
@@ -1356,6 +1357,14 @@ def _send(svc, auth: _Auth, run: str, method: str, service: str, path: str, quer
         else:
             hdrs["X-Auth-Token"] = auth.token(tscope)[0]
     status, rh, raw = _http(method, url, hdrs, data)
+    if status == 401 and not renewed and not held_token and not held_cred and b"APIGW.0307" in (raw or b""):
+        # the gateway's "the token must be updated": a cached admin token it no longer takes, not a stale login.
+        # Drop the cached tokens of this call, log in once more and repeat the call once; only a second 401 is
+        # the stale login (ask 2026-12-11-tcp-bqxi-5)
+        for name in {tscope, "domain", project or auth.region}:
+            auth.drop(name)
+        return _send(svc, auth, run, method, service, path, query, body, headers, scope, held_token, held_cred,
+                     foreign, renewed=True)
     if status == 401:
         raise LabAdminError(stale_line(raw))
     return status, rh, raw, expanded

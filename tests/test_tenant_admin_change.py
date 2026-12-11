@@ -211,3 +211,33 @@ def test_optional_login_401_is_one_attempt_and_keeps_new_store_value(rig, monkey
     assert rig.values["awb/admin/%s/password" % fx.TENANT_ONE] == NEW
     assert rig.svc.tenants[fx.TENANT_ONE]["admin"]["password"] == NEW
     assert HINT in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("second", [200, 401], ids=["renewed-token-works", "second-401-is-stale"])
+def test_lab_401_apigw_0307_drops_the_cached_token_and_repeats_the_call_once(rig, monkeypatch, second):
+    """Ask 2026-12-11-tcp-bqxi-5: a 401 APIGW.0307 is the gateway's "the token must be updated" of a cached admin
+    token. The call drops the cached token, logs in once more and repeats once; only a second 401 is the stale
+    login. A plain 401 still gives the stale hint after one login (the test above)."""
+    login_calls, api_calls = [], []
+
+    def http(method, url, headers, data, **kwargs):
+        if "/v3/auth/tokens" in url:
+            login_calls.append(url)
+            return 201, {"X-Subject-Token": "invented-token-%d" % len(login_calls)}, b'{"token": {}}'
+        api_calls.append(headers.get("X-Auth-Token"))
+        if len(api_calls) == 1 or second == 401:
+            return 401, {}, b'{"error_code": "APIGW.0307", "error_msg": "The token must be updated."}'
+        return 200, {}, b'{"users": []}'
+
+    monkeypatch.setattr(labadmin, "_http", http)
+    auth = labadmin._Auth(rig.svc, fx.TENANT_ONE, rig.svc.tenants[fx.TENANT_ONE]["admin"], "eu-de")
+    if second == 200:
+        status = labadmin._send(rig.svc, auth, "run-1", "GET", "iam", "/v3/users", {}, None, {}, None, None, None)[0]
+        assert status == 200
+        assert api_calls == ["invented-token-1", "invented-token-2"]
+    else:
+        with pytest.raises(labadmin.LabAdminError) as err:
+            labadmin._send(rig.svc, auth, "run-1", "GET", "iam", "/v3/users", {}, None, {}, None, None, None)
+        assert HINT in str(err.value)
+        assert len(api_calls) == 2
+    assert len(login_calls) == 2
