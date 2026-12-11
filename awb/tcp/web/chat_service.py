@@ -287,7 +287,8 @@ def engine(paths, messages, sender, key, context=None, inputs=None, tool_runner=
     for _ in range(ask.MAX_ROUNDS):
         cap = ask._max_tokens()
         body = {'model': ask.MODEL, 'max_tokens': cap, 'output_config': {'effort': ask._effort()},
-                'system': system, 'tools': tools, 'messages': messages}
+                'system': system, 'tools': tools, 'messages': messages,
+                'cache_control': {'type': 'ephemeral'}}   # automatic caching: each tool round reads the prefix of the last
         # Bytes provide a conservative input token allowance plus protocol overhead.
         reserve = len(json.dumps(body, ensure_ascii=False).encode()) + cap + 4096
         day = dt.date.today().isoformat()
