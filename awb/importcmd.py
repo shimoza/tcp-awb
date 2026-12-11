@@ -79,6 +79,14 @@ the project's customer in wipe mode. A secret refuses the whole paste with its c
 the outbox as `mail-<date>-<n>.md`, `transcript-<date>-<n>.md`, `table-<date>-<n>.csv` or `paste-<date>-<n>.md`
 (no kind). The paste takes no FILE, --customer, --review or --redo. Refused for the work user and inside an assistant
 session with `codes.PASTE_HOLD_LINE`.
+
+The return path of a review round (B-133, awb/putbase.py): the key service records every text a session puts
+(`awb xchg put`) in the vault. A text file of the import that comes back from such a put (the same bytes, the same
+name with a copy tail and half its lines alike, or most of its lines alike) is diffed against the put: only the
+lines the owner changed or added go through the name and secret checks, every other line stays as the project wrote
+it, and the copy is the document itself, with no `# F-XXXX` head. The import prints one line per such file and the
+public report lists every wiped line with its place against the put. A file that matches no put takes the normal
+path.
 """
 from __future__ import annotations
 
@@ -642,6 +650,12 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         from awb import wipelearn
 
         _say("wipe learning: %s" % wipelearn.counts_text(res.learn))
+    for fid, r in sorted(res.returned.items()):
+        # the return path of a review round (B-133): the file came back from a put of the project
+        _say("%s: back from a put of the project (%s%s): %d line(s) as the project wrote them, %d owner line(s) "
+             "checked, %d wiped%s" % (fid, r.get("date") or "-", ", same bytes" if r.get("same") else "",
+                                      r.get("kept", 0), r.get("checked", 0), len(r.get("wipes") or ()),
+                                      " (each with its line in intake-report.md)" if r.get("wipes") else ""))
     pkg = res.members.get("pictures", 0)
     # a PNG or JPEG member of a package is held like every picture and released at its path in the tree (dev ask
     # 2026-12-11-tcp-bqxi-1)

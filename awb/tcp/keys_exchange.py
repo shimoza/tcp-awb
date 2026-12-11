@@ -277,6 +277,14 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
                         raise XchgError("the key service built no valid key")
                 c.put_file(key, body, "application/octet-stream")
                 size = body.stat().st_size
+                # the put record of the return path (B-133): a text the owner edits and sends back through in/ is
+                # diffed against these bytes by the import; never fails the put
+                from awb import putbase
+
+                try:
+                    putbase.record(ctx.paths_fn(), project, key, req.get("name"), body)
+                except Exception:  # noqa: BLE001  the record never fails a put that went up
+                    pass
                 # the page is made from the bytes that went up
                 name = req.get("name")
                 page = put_page(c, key, name, body, project, title_ok=valid_name(name))

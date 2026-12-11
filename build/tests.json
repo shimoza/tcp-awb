@@ -42272,8 +42272,99 @@
    "name": "images: a tampered path lands as a plain numbered picture and the outbox stays flat",
    "run": ".venv/bin/pytest tests/test_images_package_members.py::test_a_tampered_path_lands_as_a_plain_numbered_picture_and_the_outbox_stays_flat",
    "status": "passing"
+  },
+  {
+   "id": "B-133-the-record-keeps-the-bytes-and-a-row-owner-only",
+   "phase": "B-133",
+   "name": "return path of a review round: the record keeps the bytes and a row owner only",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_the_record_keeps_the_bytes_and_a_row_owner_only",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-a-binary-a-large-file-and-a-bad-code-get-no-record",
+   "phase": "B-133",
+   "name": "return path of a review round: a binary a large file and a bad code get no record",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_a_binary_a_large_file_and_a_bad_code_get_no_record",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-the-key-service-records-a-put-of-a-session",
+   "phase": "B-133",
+   "name": "return path of a review round: the key service records a put of a session",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_the_key_service_records_a_put_of_a_session",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-the-same-bytes-a-renamed-edit-and-an-unrelated-file",
+   "phase": "B-133",
+   "name": "return path of a review round: the same bytes a renamed edit and an unrelated file",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_the_same_bytes_a_renamed_edit_and_an_unrelated_file",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-a-name-match-needs-half-the-lines-another-name-most-of-them",
+   "phase": "B-133",
+   "name": "return path of a review round: a name match needs half the lines another name most of them",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_a_name_match_needs_half_the_lines_another_name_most_of_them",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-the-copy-tails-of-a-name-are-no-part-of-its-stem",
+   "phase": "B-133",
+   "name": "return path of a review round: the copy tails of a name are no part of its stem",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_the_copy_tails_of_a_name_are_no_part_of_its_stem",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-a-trusted-return-keeps-the-projects-lines-and-wipes-the-owners",
+   "phase": "B-133",
+   "name": "return path of a review round: a trusted return keeps the projects lines and wipes the owners",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_a_trusted_return_keeps_the_projects_lines_and_wipes_the_owners",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-the-public-report-lists-every-wipe-with-its-line",
+   "phase": "B-133",
+   "name": "return path of a review round: the public report lists every wipe with its line",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_the_public_report_lists_every_wipe_with_its_line",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-the-same-bytes-come-back-whole",
+   "phase": "B-133",
+   "name": "return path of a review round: the same bytes come back whole",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_the_same_bytes_come_back_whole",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-wipe-mode-reads-only-the-owners-lines",
+   "phase": "B-133",
+   "name": "return path of a review round: wipe mode reads only the owners lines",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_wipe_mode_reads_only_the_owners_lines",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-a-secret-the-owner-added-is-removed-and-listed",
+   "phase": "B-133",
+   "name": "return path of a review round: a secret the owner added is removed and listed",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_a_secret_the_owner_added_is_removed_and_listed",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-a-file-that-matches-no-put-takes-the-normal-path",
+   "phase": "B-133",
+   "name": "return path of a review round: a file that matches no put takes the normal path",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_a_file_that_matches_no_put_takes_the_normal_path",
+   "status": "passing"
+  },
+  {
+   "id": "B-133-without-a-project-nothing-is-matched",
+   "phase": "B-133",
+   "name": "return path of a review round: without a project nothing is matched",
+   "run": ".venv/bin/pytest tests/test_import_return_path.py::test_without_a_project_nothing_is_matched",
+   "status": "passing"
   }
  ],
- "total_tests": 6033,
+ "total_tests": 6052,
  "checked": "2026-11-22"
 }

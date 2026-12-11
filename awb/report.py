@@ -63,6 +63,8 @@ class FileRecord:
     tree: dict = field(default_factory=dict)         # part id -> path of a member in the archive tree: private only
     tree_public: dict = field(default_factory=dict)  # part id -> the same path wiped, its copy below <file id>/
     tree_state: dict = field(default_factory=dict)   # part id -> copied | withheld (the member copies of a package)
+    base: object = None       # the put this file comes back from (awb/putbase.py Base, B-133): private only, never shown
+    returned: dict = field(default_factory=dict)     # the return path: put key, date, lines kept, checked, every wipe
 
     def counts(self) -> Counter:
         total: Counter = Counter()
@@ -281,6 +283,7 @@ def render_public(run: Run) -> str:
                   "| file id | path |", "| --- | --- |"]
         lines += ["| %s | %s |" % (f.file_id, _cell(f.public_path)) for f in paths]
         lines.append("")
+    lines += returned_lines(run)
     rules = wiped_by_rule(run)
     if rules:
         lines += ["## Wiped", "",
@@ -293,6 +296,35 @@ def render_public(run: Run) -> str:
     lines += _decision_lines(run, MAX_DECISIONS)
     lines += learn_lines(run)
     return "\n".join(lines)
+
+
+RETURNED_SECTION = "## Returned files"
+
+
+def returned_lines(run: Run) -> list[str]:
+    """The files that came back from a put of the project (the return path, awb/putbase.py, B-133): which put, how
+    many lines passed as the project wrote them, how many lines of the owner were checked, and every line the wipe
+    changed with its place against the put, so that nothing of a review round is lost without a word."""
+    back = [f for f in run.files if f.returned]
+    if not back:
+        return []
+    lines = [RETURNED_SECTION, "",
+             "A file that matches a copy the project put: only the lines the owner changed or added were checked, every "
+             "other line is the project's own and stays as written. No head is added to the copy.", "",
+             "| file id | put | date | lines as written | owner lines checked | lines wiped |",
+             "| --- | --- | --- | --- | --- | --- |"]
+    for f in back:
+        r = f.returned
+        lines.append("| %s | %s | %s | %d | %d | %d |" % (
+            f.file_id, _cell(r.get("key") or "-") + (" (same bytes)" if r.get("same") else ""),
+            _cell(r.get("date") or "-"), int(r.get("kept", 0)), int(r.get("checked", 0)), len(r.get("wipes") or ())))
+    wipes = [(f.file_id, w) for f in back for w in f.returned.get("wipes") or ()]
+    if wipes:
+        lines += ["", "| file id | line | against the put | replaced |", "| --- | --- | --- | --- |"]
+        lines += ["| %s | %d | %s | %s |" % (fid, w["line"], _cell(w["against"]), _cell(w["replaced"]))
+                  for fid, w in wipes]
+    lines.append("")
+    return lines
 
 
 LEARN_SECTION = "## Learned exceptions"
