@@ -126,7 +126,8 @@ customer data out of the model as far as it can:
   A plain blocklist line (a name between its boundaries, `\b`, `(?i:...)`) is found in a copy the way a registered
   form is: in any case, glued and spread out; the commit gate still reads your lines as you wrote them.
   `awb images release CUST-XXXX FILEID N... [--project CODE]` puts a released picture into `input/FILEID-img/` of the
-  project and the take note says so; the commit gate of a project checks no content (DMZ 3), so it can be committed. A
+  project and the take note says so; a PNG or JPEG member of a package is held the same way (also with --trusted) and
+  lands there at its wiped path in the tree of the package; the commit gate of a project checks no content (DMZ 3), so it can be committed. A
   script line that only reads or sets a variable (`pm.environment.set("token", pm.response.json().access_token)`,
   `const ak = pm.environment.get(\"access_key\")` inside a JSON string, a header built from a variable, `{{token}}`,
   `$env:TOKEN`) is no secret; a literal password or key still is `[secret]`, also in quotes escaped inside a JSON

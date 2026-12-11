@@ -627,7 +627,7 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                   learn_waiting=int(res.learn.get("waiting", 0)), learn_refused=int(res.learn.get("refused", 0)))
     _say("files taken: %d" % len(res.states))
     _say("copies written: %d%s" % (len(copies), " (replacing the earlier ones)" if redo else ""))
-    if res.members:
+    if res.members.get("copied") or res.members.get("withheld"):
         # a source package: each text member a wiped copy of its own, its folder tree kept (dev asks of 2026-12-10)
         _say("member copies of packages: %d in %s, %d withheld; the project's awb inbox take --outbox puts them into "
              "input/<file id>/" % (res.members.get("copied", 0), ", ".join("%s/" % f for f in sorted(res.trees)) or "-",
@@ -642,7 +642,11 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         from awb import wipelearn
 
         _say("wipe learning: %s" % wipelearn.counts_text(res.learn))
-    _say("pictures held: %d" % res.pictures)
+    pkg = res.members.get("pictures", 0)
+    # a PNG or JPEG member of a package is held like every picture and released at its path in the tree (dev ask
+    # 2026-12-11-tcp-bqxi-1)
+    _say("pictures held: %d%s" % (res.pictures, " (%d of them members of packages, awb images release puts them at "
+                                               "their path in the tree in input/<file id>-img/)" % pkg if pkg else ""))
     if res.gate_left:
         left = sorted({c for classes in res.gate_left.values() for c in classes})
         _say("gate check: %d of %d copies hold %s" % (len(res.gate_left), len(copies), ", ".join(left)))

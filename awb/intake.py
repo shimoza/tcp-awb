@@ -138,7 +138,7 @@ class IntakeResult:
     unsealed: int = 0         # vault files of this run left in plaintext because sealing failed (encrypted vault)
     wiped: Counter = field(default_factory=Counter)   # token class (person, company, place, name) -> replacements
     held: list[str] = field(default_factory=list)     # file ids the final check withheld; their originals stay
-    pictures: int = 0         # pictures held on the vault side, released only by awb images release
+    pictures: int = 0         # pictures held on the vault side, released only by awb images release (package members too)
     reviewed: int = 0         # candidates handed to the review of --review
     candidates: int = 0       # distinct values the candidate rules found in detection (all of them wiped)
     gate_left: dict[str, list[str]] = field(default_factory=dict)   # output name -> gate classes still in the copy
@@ -1207,6 +1207,7 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
         # step 8: move the originals of every file that passed the final check; seal them in an encrypted vault
         unsealed = 0
         pictures_total = 0
+        member_pictures = 0
         for src, fr in zip(files, rec.files):
             if redo is not None:
                 # the original has lain in the vault since its first import, its pictures are held
@@ -1219,15 +1220,25 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                 continue
             dst = p.originals / cust / ("%s%s" % (fr.file_id, _suffix(src.name, engine)))
             try:
-                pictures = _images.hold(p, cust, fr.file_id, src, fr.kind, encrypted=encrypted)
+                pictures = _images.hold(p, cust, fr.file_id, src, fr.kind, encrypted=encrypted,
+                                        tree=_picture_tree(engine, fr.file_id))
             except (_images.ImageError, OSError) as err:
                 pictures = 0
                 fr.reasons.append("pictures not held (%s)" % type(err).__name__)
             if pictures:
                 pictures_total += pictures
-                fr.parts[0].public_notes.append("%d picture(s) held on the vault side, released only by awb images "
-                                                "release after a look, then into input/%s-img/ of the project"
-                                                % (pictures, fr.file_id))
+                if fr.kind in _images.PACKAGE_KINDS:
+                    # the PNG and JPEG members of a package follow the rule of every picture (dev ask
+                    # 2026-12-11-tcp-bqxi-1): held, also when --trusted, released at their path in the tree
+                    member_pictures += pictures
+                    fr.parts[0].public_notes.append(
+                        "%d picture member(s) of the package held on the vault side, released only by awb images "
+                        "release after a look, then into input/%s-img/ of the project at their path in the tree"
+                        % (pictures, fr.file_id))
+                else:
+                    fr.parts[0].public_notes.append("%d picture(s) held on the vault side, released only by awb "
+                                                    "images release after a look, then into input/%s-img/ of the "
+                                                    "project" % (pictures, fr.file_id))
             try:
                 _move_original(src, dst, sources[src])
                 fr.original = dst
@@ -1297,6 +1308,8 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
     members: Counter = Counter()
     for f in rec.files:
         members.update(v for k, v in f.tree_state.items() if f.output is not None or v == "withheld")
+    if member_pictures:
+        members["pictures"] = member_pictures
     gate_left = {}
     for out in outputs:
         try:
@@ -1775,6 +1788,30 @@ def _tree_public(engine: _Engine, fr, by_id: dict, progress=None) -> dict[str, s
                         if not _path_line_clean(engine, out[pid]):
                             out[pid] = PATH_WITHHELD
     return out
+
+
+def _picture_tree(engine: _Engine, fid: str):
+    """member name -> the wiped path in the tree of a picture member of a package (awb/images.py `hold`), wiped
+    piece by piece and checked like the paths of the member copies (`_tree_public`); None when it is withheld or its
+    wiped name lost the picture suffix."""
+    pieces: dict[str, str] = {}
+
+    def tree(member: str) -> str | None:
+        rel = _member_rel(member)
+        if not rel:
+            return None
+        clean = []
+        for piece in rel.split("/"):
+            if piece not in pieces:
+                pieces[piece] = _path_piece(engine, piece, "%s path" % fid, False)
+            clean.append(pieces[piece])
+        if not all(clean):
+            return None
+        path = "/".join(clean)
+        if Path(path).suffix.lower() != Path(rel).suffix.lower() or not _path_line_clean(engine, path):
+            return None
+        return path
+    return tree
 
 
 def _member_copies(engine: _Engine, fr, by_id: dict, bodies: dict[str, str],

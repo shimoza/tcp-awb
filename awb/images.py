@@ -7,12 +7,16 @@
 
 The intake keeps only text. A picture can show a logo, a name, a signature or a network plan with addresses that
 no text check sees, so the intake holds every picture of a file (the media of docx, pptx, xlsx, odt, odp and ods,
-the images of a pdf through pdfimages, an image file itself) and nothing reaches the outbox before he releases it
-by number after a look. Released pictures land in the project folder at `input/<file id>-img/img-001.png` (the
+the images of a pdf through pdfimages, an image file itself, the PNG and JPEG members of a package) and nothing reaches
+the outbox before he releases it by number after a look, `awb import --trusted` included. Released pictures land in the project folder at `input/<file id>-img/img-001.png` (the
 project of the code or the only project of the customer; `--project CODE` names one of several). The project commit
 gate checks no content since B-087, so a released picture can be committed. A customer that has no active or parked
 project gets them in `<outbox>/<CUST>/images/<file id>-img-001.png`. The manifest names no member and no file: a member name can carry
-a name as well.
+a name as well. A PNG or JPEG member of a package (zip, tar; its outer level, below no tool folder) keeps its path in
+the tree, wiped like the paths of the member copies (awb/intake.py): the manifest row carries that wiped path alone and
+the release puts the picture at `input/<file id>-img/<path>`, the folder tree of the package mirrored beside the member
+copies in `input/<file id>/` (which the take and a redo replace whole). A member whose wiped path is withheld is
+released as `img-NNN.png` like any other picture (dev ask 2026-12-11-tcp-bqxi-1).
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -49,6 +54,10 @@ PICTURE_KINDS = ("image", "svg")
 """Kinds of a top-level file that is held as one picture: a raster or metafile picture and an svg, whose text
 nodes are read like html while the picture itself waits for a look."""
 OFFICE_KINDS = ("docx", "xlsx", "pptx", "odt", "ods", "odp")
+PACKAGE_KINDS = ("zip", "tar")
+"""Kinds of a package whose PNG and JPEG members are held, each with its path in the tree."""
+PACKAGE_PICTURE_EXTS = ("png", "jpg", "jpeg")
+_PLAIN_NAME_RE = re.compile(r"^img-\d+\.[a-z0-9]+$")
 PDFIMAGES_TIMEOUT = 120
 _FILE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$")
 
@@ -131,6 +140,57 @@ def pictures(src: Path, kind: str) -> tuple[list[tuple[str, bytes]], int]:
     return found, more
 
 
+def package_pictures(src: Path, kind: str) -> tuple[list[tuple[str, str, bytes]], int]:
+    """(member name, extension, bytes) of every PNG or JPEG member of a package (zip or tar, the outer level only; a
+    member below a tool folder such as .git or node_modules is skipped like the walk of the intake skips it) and how
+    many more were left out by the limits or could not be read. Never raises: a package that cannot be read holds no
+    picture. The member names stay in the caller, never in the manifest."""
+    from awb.extract import archive
+
+    found: list[tuple[str, str, bytes]] = []
+    more = 0
+    total = 0
+
+    def wanted(name: str) -> str | None:
+        name = name.replace("\\", "/")
+        ext = _ext(name.rsplit("/", 1)[-1])
+        return ext if ext in PACKAGE_PICTURE_EXTS and archive.tool_folder(name) is None else None
+
+    def take(name: str, ext: str, size: int, opener) -> None:
+        nonlocal more, total
+        if len(found) >= MAX_IMAGES or size > MAX_IMAGE_BYTES or total + size > MAX_TOTAL_IMAGE_BYTES:
+            more += 1
+            return
+        try:
+            with opener() as member:
+                data = member.read(MAX_IMAGE_BYTES + 1)
+        except (OSError, RuntimeError, ValueError, zipfile.BadZipFile, tarfile.TarError, EOFError):
+            more += 1
+            return
+        if len(data) > MAX_IMAGE_BYTES or total + len(data) > MAX_TOTAL_IMAGE_BYTES:
+            more += 1
+            return
+        total += len(data)
+        found.append((name, "jpg" if ext == "jpeg" else ext, data))
+
+    try:
+        if kind == "zip":
+            with zipfile.ZipFile(src) as z:
+                for info in z.infolist():
+                    ext = None if info.is_dir() else wanted(info.filename)
+                    if ext:
+                        take(info.filename, ext, info.file_size, lambda info=info: z.open(info))
+        elif kind == "tar":
+            with tarfile.open(src, "r:*") as t:
+                for info in t:
+                    ext = wanted(info.name) if info.isreg() else None
+                    if ext:
+                        take(info.name, ext, info.size, lambda info=info: t.extractfile(info))
+    except (OSError, zipfile.BadZipFile, tarfile.TarError, RuntimeError, ValueError, EOFError):
+        return [], 0
+    return found, more
+
+
 def _write_private(path: Path, data: bytes) -> None:
     safefile.write_new(path, data, mode=0o600)
 
@@ -153,11 +213,18 @@ def load_manifest(where: Path) -> dict:
 
 
 def hold(p: config.Paths, customer: str, file_id: str, src: Path, kind: str, *, encrypted: bool = False,
-         today: str | None = None) -> int:
+         today: str | None = None, tree=None) -> int:
     """Hold the pictures of one file of an intake. Returns how many were held. In an encrypted vault each
     picture is sealed through the vault daemon; one that cannot be sealed is removed again (never left in
-    plaintext) and counted in the manifest as not held."""
-    found, more = pictures(Path(src), kind)
+    plaintext) and counted in the manifest as not held. For a package (PACKAGE_KINDS) `tree(member name)` gives the
+    wiped path of a picture member in the tree, or None when it is withheld; the row keeps that path alone."""
+    paths: list[str | None] = []
+    if kind in PACKAGE_KINDS:
+        members, more = package_pictures(Path(src), kind)
+        found = [(ext, data) for _, ext, data in members]
+        paths = _tree_paths([name for name, _, _ in members], tree)
+    else:
+        found, more = pictures(Path(src), kind)
     if not found and not more:
         return 0
     where = folder(p, customer, file_id)
@@ -180,12 +247,46 @@ def hold(p: config.Paths, customer: str, file_id: str, src: Path, kind: str, *, 
                 path.unlink(missing_ok=True)
                 not_held += 1
                 continue
-        rows.append({"n": n, "ext": ext, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
-                     "sealed": sealed, "state": "held", "released": ""})
+        row = {"n": n, "ext": ext, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+               "sealed": sealed, "state": "held", "released": ""}
+        if paths and paths[n - 1]:
+            row["path"] = paths[n - 1]
+        rows.append(row)
     manifest = {"customer": customer, "file": file_id, "kind": kind, "date": today or datetime.date.today().isoformat(),
                 "left_out": more, "not_held": not_held, "images": rows}
     _save_manifest(where, manifest)
     return len(rows)
+
+
+def _tree_paths(names: list[str], tree) -> list[str | None]:
+    """The wiped path in the tree of each picture member (`tree(name)`), None where it is withheld, not a safe path,
+    taken twice, a folder of another one or a plain picture name (img-001.png, the name of a picture without a path)."""
+    out: list[str | None] = []
+    for name in names:
+        try:
+            path = tree(name) if tree is not None else None
+        except Exception:  # noqa: BLE001  a path that cannot be wiped is withheld, the picture is still held
+            path = None
+        out.append(path if isinstance(path, str) and safe_tree_path(path) else None)
+    seen: set[str] = set()
+    for i, path in enumerate(out):
+        if path is None:
+            continue
+        if path in seen or ("/" not in path and _PLAIN_NAME_RE.match(path)):
+            out[i] = None
+        else:
+            seen.add(path)
+    folders = {"/".join(x.split("/")[:k]) for x in seen for k in range(1, x.count("/") + 1)}
+    return [None if x in folders else x for x in out]
+
+
+def safe_tree_path(path: str) -> bool:
+    """A relative path of plain pieces: no empty, dot or dot-dot piece, no backslash, no control character, no piece
+    longer than 255 bytes, a picture suffix at its end. Nothing it names lands outside its folder."""
+    pieces = path.split("/")
+    return (bool(path) and len(path) <= 1024 and _ext(pieces[-1]) in PACKAGE_PICTURE_EXTS
+            and all(x not in ("", ".", "..") and "\\" not in x and len(x.encode("utf-8")) <= 255
+                    and not any(ord(c) < 32 or ord(c) == 127 for c in x) for x in pieces))
 
 
 def held(p: config.Paths, customer: str | None = None) -> list[dict]:
@@ -401,7 +502,9 @@ def _share(fd: int, gid: int) -> None:
 
 
 def _land_in_project(folder_: Path, file_id: str, ready: list[tuple[int, str, bytes]]) -> list[Path]:
-    """Write the pictures into input/<file id>-img/ of the project folder, each file new and private to the group."""
+    """Write the pictures into input/<file id>-img/ of the project folder, each file new and private to the group. A
+    picture member of a package lands at its path in the tree below that folder, each folder opened without
+    following a link."""
     root = os.open(folder_, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     fds = [root]
     try:
@@ -409,18 +512,38 @@ def _land_in_project(folder_: Path, file_id: str, ready: list[tuple[int, str, by
         fds.append(_open_folder(fds[-1], "input", gid))     # C-43: a new input/ is the project group's too
         fds.append(_open_folder(fds[-1], "%s-img" % file_id, gid))
         written = []
-        for _, name, data in ready:
-            safefile.write_atomic(name, data, dir_fd=fds[-1], mode=0o640, chmod=True)
-            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fds[-1])
+        for _, rel, data in ready:
+            pieces = rel.split("/")
+            if len(pieces) > 1 and not safe_tree_path(rel):
+                raise ImageError("a picture path in the manifest is no safe path")
+            here = [_open_folder(fds[-1], pieces[0], gid)] if len(pieces) > 1 else []
             try:
-                _share(fd, gid)
+                for piece in pieces[1:-1]:
+                    here.append(_open_folder(here[-1], piece, gid))
+                at = here[-1] if here else fds[-1]
+                name = pieces[-1]
+                safefile.write_atomic(name, data, dir_fd=at, mode=0o640, chmod=True)
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=at)
+                try:
+                    _share(fd, gid)
+                finally:
+                    os.close(fd)
             finally:
-                os.close(fd)
-            written.append(folder_ / "input" / ("%s-img" % file_id) / name)
+                for fd in here:
+                    os.close(fd)
+            written.append(folder_ / "input" / ("%s-img" % file_id) / rel)
         return written
     finally:
         for fd in fds:
             os.close(fd)
+
+
+def _project_of(path: Path, file_id: str) -> str | None:
+    """The project folder name of a released picture at input/<file id>-img/..., None for one in the outbox."""
+    for parent in path.parents:
+        if parent.name == "%s-img" % file_id and parent.parent.name == "input":
+            return parent.parent.parent.name
+    return None
 
 
 WARNINGS: list[str] = []
@@ -494,6 +617,8 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
         row = rows[n]
         name = "img-%03d.%s" % (n, row["ext"])
         src = where / (name + (".gpg" if row.get("sealed") else ""))
+        if isinstance(row.get("path"), str) and safe_tree_path(row["path"]):
+            name = row["path"]          # a picture member of a package: its wiped path in the tree
         data = _data_of(p, src, bool(row.get("sealed")))
         if hashlib.sha256(data).hexdigest() != row["sha256"]:
             raise ImageError("picture %d does not match its hash in the manifest" % n)
@@ -512,6 +637,7 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
         outdir = config.make_dir(p.outbox / customer / IMAGES, 0o750, shared=True)
         written = []
         for n, name, data in ready:
+            name = "img-%03d.%s" % (n, rows[n]["ext"])      # the outbox folder is flat: no path of a tree
             dest = outdir / ("%s-%s" % (file_id, name))
             tmp = outdir / (".%s.tmp" % dest.name)
             tmp.write_bytes(data)
@@ -556,12 +682,12 @@ def main(argv: list[str] | None = None) -> int:
                 print("awb images: give picture numbers or --all", file=sys.stderr)
                 return 2
             out = release(p, args.customer, args.file, None if args.all else args.numbers, project=args.project)
-            where = ("input/%s-img/ of the project %s" % (args.file, out[0].parents[2].name)
-                     if out and out[0].parent.name == "%s-img" % args.file else "the outbox of %s" % args.customer)
+            proj = _project_of(out[0], args.file) if out else None
+            where = ("input/%s-img/ of the project %s" % (args.file, proj) if proj
+                     else "the outbox of %s" % args.customer)
             from awb import ownerrun
 
-            ownerrun.note(out[0].parents[2].name if out and out[0].parent.name == "%s-img" % args.file else None,
-                          released=len(out))
+            ownerrun.note(proj, released=len(out))
             for line in WARNINGS:
                 print("awb images: %s" % line, file=sys.stderr)
             print("awb images: %d picture(s) of %s released to %s" % (len(out), args.file, where))

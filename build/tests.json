@@ -42230,6 +42230,48 @@
    "name": "check: a host that only contains the Entra domain is still a finding",
    "run": ".venv/bin/pytest tests/test_allow_entra_hosts_1211.py::test_a_host_that_only_contains_the_entra_domain_is_still_a_finding",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-1-package-pictures-reads-png-and-jpeg-members-outside-tool-folders--zip-zip",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-1",
+   "name": "images: package pictures reads png and jpeg members outside tool folders (_zip-zip)",
+   "run": ".venv/bin/pytest tests/test_images_package_members.py::test_package_pictures_reads_png_and_jpeg_members_outside_tool_folders[_zip-zip]",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-1-package-pictures-reads-png-and-jpeg-members-outside-tool-folders--tgz-tar",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-1",
+   "name": "images: package pictures reads png and jpeg members outside tool folders (_tgz-tar)",
+   "run": ".venv/bin/pytest tests/test_images_package_members.py::test_package_pictures_reads_png_and_jpeg_members_outside_tool_folders[_tgz-tar]",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-1-hold-keeps-the-wiped-tree-path-alone-and-drops-an-unsafe-or-double-one",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-1",
+   "name": "images: hold keeps the wiped tree path alone and drops an unsafe or double one",
+   "run": ".venv/bin/pytest tests/test_images_package_members.py::test_hold_keeps_the_wiped_tree_path_alone_and_drops_an_unsafe_or_double_one",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-1-the-intake-holds-the-picture-members-with-wiped-paths-and-counts-them-False",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-1",
+   "name": "images: the intake holds the picture members with wiped paths and counts them (False)",
+   "run": ".venv/bin/pytest tests/test_images_package_members.py::test_the_intake_holds_the_picture_members_with_wiped_paths_and_counts_them[False]",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-1-the-intake-holds-the-picture-members-with-wiped-paths-and-counts-them-True",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-1",
+   "name": "images: the intake holds the picture members with wiped paths and counts them (True)",
+   "run": ".venv/bin/pytest tests/test_images_package_members.py::test_the_intake_holds_the_picture_members_with_wiped_paths_and_counts_them[True]",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-1-a-tampered-path-lands-as-a-plain-numbered-picture-and-the-outbox-stays-flat",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-1",
+   "name": "images: a tampered path lands as a plain numbered picture and the outbox stays flat",
+   "run": ".venv/bin/pytest tests/test_images_package_members.py::test_a_tampered_path_lands_as_a_plain_numbered_picture_and_the_outbox_stays_flat",
+   "status": "passing"
   }
  ],
  "total_tests": 6033,
