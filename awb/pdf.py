@@ -82,7 +82,15 @@ from urllib.parse import quote, unquote
 from awb import pdffig, pdffont
 from awb.labclient import SCRATCH
 
-AUTHOR = "Architect Workbench"
+AUTHOR = None
+"""The author of the document info when the caller names none: the owner's display name (awb/doctrace.py
+owner_name), never the name of a tool (B-137). The info names no Producer and no Creator."""
+
+
+def default_author() -> str:
+    from awb import doctrace
+
+    return doctrace.owner_name()
 PAGE_W, PAGE_H, MARGIN = 595, 842, 56          # A4 in points
 TEXT_W = PAGE_W - 2 * MARGIN
 MAX_INPUT = 16 * 1024 * 1024
@@ -814,14 +822,14 @@ def _block(pages: _Pages, blocks: list[Block], i: int, b: Block, h1_page: bool, 
         raise PdfError("unknown block kind")
 
 
-def render(blocks: list[Block], title: str, author: str = AUTHOR, unicode: bool = False, fonts=None,
+def render(blocks: list[Block], title: str, author: str | None = AUTHOR, unicode: bool = False, fonts=None,
            h1_page: bool = False) -> bytes:
     """The PDF of the blocks: A4, the standard fonts (or with `unicode` or a given font set `fonts` the embedded
     fonts of the host), a page number on every page, title and author in the info; with `h1_page` a new page before
     each level-1 heading."""
     token = _EMBEDDED.set(fonts if fonts is not None else unicode_fonts() if unicode else None)
     try:
-        return _render(blocks, title, author, h1_page)
+        return _render(blocks, title, default_author() if author is None else author, h1_page)
     finally:
         _EMBEDDED.reset(token)
 
@@ -900,7 +908,9 @@ def _render(blocks: list[Block], title: str, author: str, h1_page: bool = False)
     assert add(b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % i for i in page_ids) + b"] /Count %d >>"
                % len(page_ids)) == pages_id
     catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)
-    info = add(b"<< /Title %s /Author %s /Producer (awb pdf) >>" % (_info_string(title), _info_string(author)))
+    # title and author only: no Producer or Creator names the writer (B-137), no author when no name is known
+    info = add(b"<< /Title %s%s >>" % (_info_string(title),
+                                      b" /Author " + _info_string(author) if author else b""))
     out = io.BytesIO()
     out.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
@@ -1684,7 +1694,7 @@ def _publish(target: Path, data: bytes) -> None:
 
 
 def convert(path: Path, out: Path | None = None, title: str | None = None, replace: bool = False,
-            start: Path | None = None, author: str = AUTHOR, unicode: bool = False,
+            start: Path | None = None, author: str | None = AUTHOR, unicode: bool = False,
             h1_page: bool = False) -> tuple[Path, int, int]:
     """Write a PDF atomically (0664 in a project, 0600 in the scratch folder); (PDF, pages, replaced character count). Text outside WinAnsi
     embeds the fonts of the host, unless `replace` alone asks for the standard fonts with ? (`unicode` and

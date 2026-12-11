@@ -2509,6 +2509,7 @@ def _main_write(argv: list[str]) -> int:
         tells, metrics = check_file(args.file, args.mode, args.scope, request=args.request)
     except (WritingError, OSError) as err:
         return _fail(prog, err)
+    tells = tells + file_trace_tells(args.file)
     for t in tells:
         print("%s  %d  %s%s" % (t.cls, t.line, t.hint, "" if t.blocking else " (not blocking)"))
     print("metrics:")
@@ -2517,6 +2518,24 @@ def _main_write(argv: list[str]) -> int:
     blocking = sum(1 for t in tells if t.blocking)
     print("result: %d blocking, %d reported" % (blocking, len(tells) - blocking))
     return EXIT_FINDINGS if blocking else EXIT_OK
+
+
+def file_trace_tells(path: Path) -> list[Tell]:
+    """The technical traces of a DOCX, PPTX, XLSX or PDF (awb/doctrace.py, B-137) as tells of class `file-trace` on
+    line 0: a tool or model named in a property and a font or property of class name block, the rest is reported.
+    A blocking tell names the fix command. Empty for any other file."""
+    from awb import doctrace
+
+    path = Path(path)
+    if path.suffix.lower().lstrip(".") not in doctrace.KINDS:
+        return []
+    try:
+        rep = doctrace.report(path)
+    except (doctrace.DocTraceError, OSError) as err:
+        return [Tell(0, "file-trace", False, "the file traces were not checked: %s" % err)]
+    return [Tell(0, "file-trace", f.blocking, "%s in %s: %s%s" % (f.cls, f.place, f.hint, (
+        ", fix: %s" % doctrace.fix_command(path) if f.fixable and path.suffix.lower() != ".pdf" else "")
+        if f.blocking else "")) for f in rep.findings]
 
 
 def _main_keep(prog: str, before: Path, after: Path) -> int:
