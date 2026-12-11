@@ -260,7 +260,8 @@ CHECK_CALLS = frozenset(("check_text", "check_file", "check_remote", "record_rem
 """The calls that run the name check. `screen` counts when it is called on the module `ledger` or `check`."""
 
 ALLOWED_CALLERS = frozenset((
-    "awb/browserguard.py", "awb/calibrate.py", "awb/career.py", "awb/check.py", "awb/fplearn.py", "awb/hooks.py",
+    "awb/browserguard.py", "awb/calibrate.py", "awb/career.py", "awb/check.py", "awb/doctrace.py", "awb/fplearn.py",
+    "awb/hooks.py",
     "awb/images.py", "awb/kb.py", "awb/ledger.py",
     "awb/projectfacts.py",
     "awb/tcp/dataset.py", "awb/tcp/keys_exchange.py",
