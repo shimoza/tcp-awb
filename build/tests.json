@@ -41663,8 +41663,148 @@
    "name": "trusted import: a registered form in a comment keeps its code",
    "run": ".venv/bin/pytest tests/test_intake_trusted_refs_1210.py::test_a_registered_form_in_a_comment_keeps_its_code",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-10-the-entra-test-line-of-keys-conf",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: the entra test line of keys conf",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_the_entra_test_line_of_keys_conf",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-unlock-loads-the-credential-and-the-status-names-no-value",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: unlock loads the credential and the status names no value",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_unlock_loads_the_credential_and_the_status_names_no_value",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-without-the-line-no-credential-is-read",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: without the line no credential is read",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_without_the_line_no_credential_is_read",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-missing-or-malformed-part-names-the-entry-never-a-value",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a missing or malformed part names the entry never a value",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_missing_or_malformed_part_names_the_entry_never_a_value",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-the-store-files-of-the-freshness-lines",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: the store files of the freshness lines",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_the_store_files_of_the_freshness_lines",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-read-takes-one-token-signs-with-it-and-masks-the-answer",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a read takes one token signs with it and masks the answer",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_read_takes_one_token_signs_with_it_and_masks_the_answer",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-filter-with-blanks-and-quotes-reaches-graph-encoded",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a filter with blanks and quotes reaches graph encoded",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_filter_with_blanks_and_quotes_reaches_graph_encoded",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-token-near-its-end-is-taken-again-and-a-401-renews-it-once",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a token near its end is taken again and a 401 renews it once",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_token_near_its_end_is_taken_again_and_a_401_renews_it_once",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-refused-client-credential-names-the-code-never-the-secret",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a refused client credential names the code never the secret",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_refused_client_credential_names_the_code_never_the_secret",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-closed-without-the-line-and-only-graph-on-an-entra-alias",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: closed without the line and only graph on an entra alias",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_closed_without_the_line_and_only_graph_on_an_entra_alias",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-path-that-is-not-plain-graph-is-refused",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a path that is not plain graph is refused",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_path_that_is_not_plain_graph_is_refused",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-write-needs-the-lab-role-and-an-active-project",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a write needs the lab role and an active project",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_write_needs_the_lab_role_and_an_active_project",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-credentials-grants-batch-and-name-forms-are-refused-before-a",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: credentials grants batch and name forms are refused before any call",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_credentials_grants_batch_and_name_forms_are_refused_before_any_call",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-credential-read-is-refused-too",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a credential read is refused too",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_credential_read_is_refused_too",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-the-own-app-registration-and-a-foreign-service-principal-sta",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: the own app registration and a foreign service principal stay untouched",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_the_own_app_registration_and_a_foreign_service_principal_stay_untouched",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-app-roles-are-assigned-only-of-an-app-of-the-test-directory",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: app roles are assigned only of an app of the test directory",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_app_roles_are_assigned_only_of_an_app_of_the_test_directory",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-test-user-password-may-be-drawn-and-never-comes-back",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a test user password may be drawn and never comes back",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_test_user_password_may_be_drawn_and_never_comes_back",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-a-session-calls-only-from-a-granted-project-and-the-console-",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: a session calls only from a granted project and the console not at all",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_a_session_calls_only_from_a_granted_project_and_the_console_not_at_all",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-lock-forgets-the-token",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: lock forgets the token",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_lock_forgets_the_token",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-10-awb-cloud-call-reaches-graph-through-the-service",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-10",
+   "name": "graph on an Entra test directory: awb cloud call reaches graph through the service",
+   "run": ".venv/bin/pytest tests/test_graph_entra.py::test_awb_cloud_call_reaches_graph_through_the_service",
+   "status": "passing"
   }
  ],
- "total_tests": 5952,
+ "total_tests": 5972,
  "checked": "2026-11-22"
 }
