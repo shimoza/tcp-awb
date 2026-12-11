@@ -85,6 +85,10 @@ CASES = [
     ("sales-tone", "The cluster is a game changer for the team.", "doc", "changer"),
     ("draft-history", "Compared to the previous draft the quota is lower.", "doc", "draft"),
     ("source-trace", "The quota is 50 volumes per project (KB-Q7M4).", "doc", None),
+    ("long-sentence", "The cluster in the first region runs the database and the queue on four nodes with "
+                      "enough memory for the load of the whole month and the backup window at night.", "doc", None),
+    ("choppy", "The node is down. The disk is full. The log is empty.", "doc", None),
+    ("closing-summary", "## Summary", "doc", None),
 ]
 
 
@@ -255,18 +259,18 @@ def test_metrics_median_and_p90_on_a_known_text():
     assert m["words"] == 110
     assert m["median_sentence_words"] == 11
     assert m["p90_sentence_words"] == 18      # nearest rank: the 9th of 10
-    assert m["targets"]["median_sentence_words"] == 11 and m["targets"]["p90_sentence_words"] == 21
+    # the median-11 target is gone (the owner's word of 2026-12-11): median 11 is now below 14 to 16
+    assert m["targets"]["median_sentence_words_min"] == 14 and m["targets"]["max_sentence_words"] == 25
     assert m["long_words"] == 0
-    assert [t for t in tells if t.cls == "sentence-length"] == []
+    assert [t.blocking for t in tells if t.cls == "sentence-length"] == [False]
 
 
-def test_long_sentences_are_reported_not_blocking():
+def test_a_sentence_over_25_words_blocks():
+    """Was test_long_sentences_are_reported_not_blocking (median-11 rule); since 2026-12-11 the cap of 25 blocks."""
     long = " ".join(["data"] * 30) + "."
     tells, m = writing.check_text("Short one.\n\n%s\n" % long)
     assert m["median_sentence_words"] == 16 and m["p90_sentence_words"] == 30
-    found = [t for t in tells if t.cls == "sentence-length"]
-    assert len(found) == 1 and not found[0].blocking and found[0].line == 3
-    assert blocking(tells) == []
+    assert blocking(tells) == [("long-sentence", 3)]
 
 
 def test_word_and_punctuation_metrics_have_no_pronoun_rate():
@@ -353,8 +357,8 @@ def test_cli_write_check_prints_class_line_hint_and_metrics(tmp_path, capsys):
     out = capsys.readouterr().out
     lines = _tell_lines(out)
     assert lines[0][:2] == ("banned-word", 3) and '"robust"' in lines[0][2]
-    assert "median words per sentence  5 (target 11)" in out
-    assert "p90 words per sentence  5 (target 21)" in out
+    assert "median words per sentence  5 (target 14 to 16)" in out
+    assert "p90 words per sentence  5\n" in out
     assert "words longer than nine letters  0" in out
     assert "result: 1 blocking" in out
     f.write_text("# Note\n\nThe design is fine.\n", encoding="utf-8")
@@ -536,12 +540,12 @@ def test_the_learn_function_returns_what_it_wrote(home, day, tmp_path):
 def test_rule_files_are_read_with_comments_and_repeats_dropped(tmp_path):
     for name in ("banned-words.txt", "banned-phrases.txt", "vendor-names.txt"):
         (tmp_path / name).write_text("# a comment\nFoo\nfoo\n\nbar  baz\n", encoding="utf-8")
-    (tmp_path / "voice.txt").write_text("# targets\nmedian_sentence_words = 9\nconnectors = and, so\n",
+    (tmp_path / "voice.txt").write_text("# targets\nmax_sentence_words = 30\nconnectors = and, so\n",
                                         encoding="utf-8")
     rules = writing.load_rules(tmp_path)
     assert rules.banned_words == ("foo", "bar baz")
     assert rules.vendor_names == ("Foo", "bar baz")
-    assert rules.targets["median_sentence_words"] == 9 and rules.targets["p90_sentence_words"] == 21
+    assert rules.targets["max_sentence_words"] == 30 and rules.targets["sentence_cv_min"] == 0.45
     (tmp_path / "banned-words.txt").unlink()
     with pytest.raises(writing.WritingError):
         writing.load_rules(tmp_path)

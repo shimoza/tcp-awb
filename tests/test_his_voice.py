@@ -94,9 +94,11 @@ def test_connectors_outside_his_set_are_reported_with_the_rule_word():
 
 def test_long_drafts_have_no_pronoun_target_or_metric():
     """Replaces test_the_i_rate_of_a_mail (owner rule 2026-11-17): keep owner choices and remaining checks."""
-    for sentence in ("The cluster runs on TCP. The quota is fine.",
-                     "I checked TCP. My numbers show the quota is fine.",
-                     "We checked TCP. Our numbers show the quota is fine."):
+    # sentences of 18 words or more since the rhythm rules of 2026-12-11 (a run of 5-word sentences is choppy)
+    for sentence in ("The cluster runs on TCP in eu-de and the quota is fine for the 12 nodes of the first test.",
+                     "I checked TCP in eu-de and my numbers show that the quota is fine for the 12 nodes of the test.",
+                     "We checked TCP in eu-de and our numbers show that the quota is fine for the 12 nodes "
+                     "of the test."):
         for mode in writing.MODES:
             tells, metrics = writing.check_text(" ".join([sentence] * 5), mode=mode)
             assert metrics["words"] >= 40 and tells == []
