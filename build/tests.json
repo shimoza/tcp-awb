@@ -42699,6 +42699,34 @@
    "name": "awb clean keeps a plain file name",
    "run": ".venv/bin/pytest tests/test_clean_glob_1211.py::test_a_plain_name_is_kept",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_doctrace_provenance_1211.py::test_a_c2pa_part_is_reported_as_provenance_and_does_not_block",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean reports a C2PA part as provenance and does not block",
+   "run": ".venv/bin/pytest tests/test_doctrace_provenance_1211.py::test_a_c2pa_part_is_reported_as_provenance_and_does_not_block",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_doctrace_provenance_1211.py::test_a_part_outside_the_standard_layout_is_named",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean names a part outside the standard package layout",
+   "run": ".venv/bin/pytest tests/test_doctrace_provenance_1211.py::test_a_part_outside_the_standard_layout_is_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_doctrace_provenance_1211.py::test_a_plain_package_has_no_unknown_part",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean finds no unknown part in a plain package",
+   "run": ".venv/bin/pytest tests/test_doctrace_provenance_1211.py::test_a_plain_package_has_no_unknown_part",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_doctrace_provenance_1211.py::test_the_fix_keeps_a_provenance_part",
+   "phase": "owner-word-2026-12-11-doc-clean",
+   "name": "awb doc clean --fix keeps a provenance part",
+   "run": ".venv/bin/pytest tests/test_doctrace_provenance_1211.py::test_the_fix_keeps_a_provenance_part",
+   "status": "pass"
   }
  ],
  "total_tests": 6097,

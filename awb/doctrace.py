@@ -224,6 +224,11 @@ _TRACK_RE = re.compile(r"<w:(?:ins|del|moveFrom|moveTo|rPrChange|pPrChange|sectP
                        r"tcPrChange|tblGridChange|numberingChange)\b")
 _EMBED_FONT_PART = re.compile(r"(?i)^(?:word|ppt|xl)/fonts/|\.(?:odttf|fntdata)$")
 _THUMB_PART = re.compile(r"(?i)^docProps/thumbnail\.\w+$")
+_PROVENANCE_PART = re.compile(r"(?i)c2pa|provenance|contentcredential")
+"""A part that carries provenance (C2PA manifest, the Office marker of AI text since 2026-11). Reported, never removed:
+provenance is kept on purpose (the owner's word of 2026-12-11)."""
+_STANDARD_PART = re.compile(r"(?i)^(?:\[Content_Types\]\.xml|_rels/|docProps/|word/|xl/|ppt/|customXml/)")
+"""The folders of a standard DOCX, XLSX or PPTX package. Any other member is named as unknown-part."""
 _LABEL_PARTS = ("docMetadata/LabelInfo.xml",)
 _CUSTOM_PART = "docProps/custom.xml"
 _DOCX_COMMENT_PARTS = re.compile(r"^word/(?:comments|commentsExtended|commentsIds|commentsExtensible|people)\.xml$")
@@ -320,6 +325,15 @@ def _office_report(path: Path, kind: str, names: _Names) -> Report:
     for label in _LABEL_PARTS:
         if label in members:
             f.append(Finding("label", label, "a sensitivity label part", False, True))
+    for m in members:
+        if _PROVENANCE_PART.search(m):
+            f.append(Finding("provenance", m, "a provenance or content credential part: reported and kept, "
+                             "say yourself whether the file leaves with it", False, False))
+        elif m.endswith("/") or _STANDARD_PART.match(m):
+            continue
+        else:
+            f.append(Finding("unknown-part", m, "a part outside the standard layout (an AI provenance marker of "
+                             "Office has no published name): look at it before the file leaves", False, False))
     for m in members:
         if _THUMB_PART.match(m):
             f.append(Finding("thumbnail", m, "a picture of the first page", False, True))
