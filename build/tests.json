@@ -42230,8 +42230,85 @@
    "name": "check: a host that only contains the Entra domain is still a finding",
    "run": ".venv/bin/pytest tests/test_allow_entra_hosts_1211.py::test_a_host_that_only_contains_the_entra_domain_is_still_a_finding",
    "status": "passing"
+  },
+  {
+   "id": "emails-the-layout-names-emails-beside-in-and-no-other-folder",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: the layout names emails beside in and no other folder",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_the_layout_names_emails_beside_in_and_no_other_folder",
+   "status": "passing"
+  },
+  {
+   "id": "emails-a-file-of-emails-is-an-original-the-client-keeps-from-a-session",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: a file of emails is an original the client keeps from a session",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_a_file_of_emails_is_an_original_the_client_keeps_from_a_session",
+   "status": "passing"
+  },
+  {
+   "id": "emails-the-move-plan-reads-a-file-of-emails-as-an-original",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: the move plan reads a file of emails as an original",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_the_move_plan_reads_a_file_of_emails_as_an_original",
+   "status": "passing"
+  },
+  {
+   "id": "emails-a-session-never-reads-a-mail-of-the-lab-bucket-raw",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: a session never reads a mail of the lab bucket raw",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_a_session_never_reads_a_mail_of_the_lab_bucket_raw",
+   "status": "passing"
+  },
+  {
+   "id": "emails-spawn-makes-the-emails-folder-beside-in",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: spawn makes the emails folder beside in",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_spawn_makes_the_emails_folder_beside_in",
+   "status": "passing"
+  },
+  {
+   "id": "emails-bucket-folder-and-sync-make-emails-once",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: bucket folder and sync make emails once",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_bucket_folder_and_sync_make_emails_once",
+   "status": "passing"
+  },
+  {
+   "id": "emails-awb-import-takes-emails-beside-in-and-names-each-folder",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: awb import takes emails beside in and names each folder",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_awb_import_takes_emails_beside_in_and_names_each_folder",
+   "status": "passing"
+  },
+  {
+   "id": "emails-awb-import-of-emails-alone-names-emails",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: awb import of emails alone names emails",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_awb_import_of_emails_alone_names_emails",
+   "status": "passing"
+  },
+  {
+   "id": "emails-the-owner-cli-may-get-and-drop-a-mail-and-put-only-the-emails-mark",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: the owner cli may get and drop a mail and put only the emails mark",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_the_owner_cli_may_get_and_drop_a_mail_and_put_only_the_emails_mark",
+   "status": "passing"
+  },
+  {
+   "id": "emails-take-the-emails-runs-the-intake-and-names-the-folder",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: take the emails runs the intake and names the folder",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_take_the_emails_runs_the_intake_and_names_the_folder",
+   "status": "passing"
+  },
+  {
+   "id": "emails-take-all-takes-in-and-emails-each-under-its-folder",
+   "phase": "owner-word-2026-12-11-emails",
+   "name": "bucket emails/: take all takes in and emails each under its folder",
+   "run": ".venv/bin/pytest tests/test_bucket_emails.py::test_take_all_takes_in_and_emails_each_under_its_folder",
+   "status": "passing"
   }
  ],
- "total_tests": 6033,
+ "total_tests": 6044,
  "checked": "2026-11-22"
 }

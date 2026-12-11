@@ -4,7 +4,8 @@ service (`awb/tcp/keys_exchange.py`), the exchange (`awb/tcp/xchg.py`) and the m
 One layout for both buckets (the owner's yes of 2026-12-05, docs/bucket-layout.md): one working folder per
 project, `<YYYY-MM>/<project-code>/`, the month the project was created. Results lie flat in it, what the owner sends
 or opens at the top and the source and working copies in `src/` (`place_of`, 2026-12-09); `in/` holds the owner's
-originals before the intake; `_archive/` keeps older versions and older issues of a name. Files that belong to no
+originals before the intake and `emails/` the project's correspondence (the owner's word of 2026-12-11: what he asks
+and the mail of customers or partners), both read only through the intake; `_archive/` keeps older versions and older issues of a name. Files that belong to no
 project lie under `shared/` (`shared/inbox/`, `shared/images/`). The older forms (`out/` of the owner bucket,
 `<code>/from-session/<date>/<kind>/` and `inbox/` of the lab bucket) are still read while `awb bucket relayout`
 moves them. The gateway imports no module of awb and keeps its own copy of `MAX_UPLOAD`; tests/test_bucket_layout.py
@@ -16,6 +17,13 @@ from __future__ import annotations
 import re
 
 IN = "in/"
+EMAILS = "emails/"
+"""The correspondence of a project folder (the owner's word of 2026-12-11): what the owner asks and the mail that comes
+from customers or partners. Originals as in/: they enter the project through the intake and its anonymisation alone,
+never read raw by a session. The layout grows only by the owner's word."""
+ORIGINALS = (IN, EMAILS)
+"""The folders of the originals of a project folder, in/ first: `awb import CODE` and the take of the exchange read
+both and keep the folder of each file in what they report."""
 OUT = "out/"
 """The results folder of the old layout: written no more, still read until the move (`awb bucket relayout`)."""
 SHARED = "shared/"
@@ -105,6 +113,16 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
 def is_keep(key: str) -> bool:
     """True for the .keep file of a layout folder (by its last segment)."""
     return key.rsplit("/", 1)[-1] == KEEP
+
+
+def original_folder(folder: str, key: str) -> str | None:
+    """The folder of the originals (in/ or emails/) `key` lies in below the project folder `folder`, None outside
+    both."""
+    if isinstance(key, str) and key.startswith(folder):
+        for sub in ORIGINALS:
+            if key.startswith(folder + sub):
+                return sub
+    return None
 
 
 def folder_of(month: str, code: str) -> str:
@@ -208,11 +226,11 @@ def place_of(name: str, lang: str | None = None) -> str:
 
 def is_result(folder: str, key: str) -> bool:
     """A result of a project folder: a file at its top or in its src/, or one of out/ of the old layout. Never in/,
-    input/ (the sanitised copies of the intake), _archive/, a .keep, the lab INDEX.md or a folder mark."""
+    emails/, input/ (the sanitised copies of the intake), _archive/, a .keep, the lab INDEX.md or a folder mark."""
     if not key.startswith(folder) or key.endswith("/"):
         return False
     rest = key[len(folder):]
-    if rest.startswith((IN, INPUT)):
+    if rest.startswith(ORIGINALS + (INPUT,)):
         return False
     if rest.startswith(OUT):
         rest = rest[len(OUT):]

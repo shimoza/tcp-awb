@@ -3,8 +3,9 @@
     awb import CODE [FILE...] [--customer CUST-XXXX|new] [--review] [--redo [N]]
     awb import CODE --redo-list
 
-The one door of wipe mode. It takes the FILE arguments, else every new file of the project's in/ folder in the
-owner bucket, else every file of the vault inbox, and says how many from where. It runs the intake for the
+The one door of wipe mode. It takes the FILE arguments, else every new file of the project's in/ and emails/
+folders in the owner bucket (emails/ holds the correspondence, the owner's word of 2026-12-11; a file of it keeps
+`emails/<name>` as its path in the copy and the report), else every file of the vault inbox, and says how many from where. It runs the intake for the
 project's customer: the copies carry the customer as its code and every other name the candidate rules recognise as
 a token, nothing stops and no editor opens. It prints the files taken, the copies written, the values wiped per
 class, the pictures held and the files withheld, and leaves a notice for the sessions of the project (rulesync).
@@ -181,6 +182,15 @@ def _from_bucket(p: config.Paths, code: str) -> dict | None:
             return bucket.fetch(p, c, code)
     except (bucket.BucketError, obs.OBSError, OSError):
         return None
+
+
+def bucket_where(code: str, pulled: dict) -> str:
+    """Where the files of a fetch came from, by folder: "the bucket folder in/ of tcp-xxxx", the same with emails/,
+    or "the bucket folders in/ (2) and emails/ (1) of tcp-xxxx" (the owner's word of 2026-12-11)."""
+    folders = {k: int(v) for k, v in (pulled.get("folders") or {}).items() if int(v or 0) > 0}
+    if len(folders) > 1:
+        return "the bucket folders %s of %s" % (" and ".join("%s (%d)" % kv for kv in folders.items()), code)
+    return "the bucket folder %s of %s" % (next(iter(folders), "in/"), code)
 
 
 def _bucket_lines(code: str, pulled: dict) -> None:
@@ -579,7 +589,8 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                 RETRY[:] = [fid for _, _, fid in pulled.get("retry") or []]
                 origins = {f: (k, e) for f, k, e in zip(pulled["files"], pulled["keys"], pulled.get("etags") or [])}
             if pulled and pulled["files"]:
-                files, where = pulled["files"], "the bucket folder in/ of %s" % code
+                files, where = pulled["files"], bucket_where(code, pulled)
+                paths = {**(paths or {}), **(pulled.get("paths") or {})}
             elif vault.in_assistant_session():
                 # the vault inbox may hold files of another customer: a session takes the bucket folder alone
                 if pulled is None:

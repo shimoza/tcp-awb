@@ -10,6 +10,7 @@ the files of a project are in one place in both.
     <results, flat>                  what the owner sends or opens: HTML, pdf, docx, xlsx, pptx, pictures
     src/                             lab bucket: Markdown, Russian reading copies, evidence and scripts
     in/                              the owner's originals before the intake
+    emails/                          the correspondence: what the owner asks, mail of customers or partners
     input/                           lab bucket: the sanitised copy of every file the intake took
     _archive/                        older issues of a name, old put-<hex> names, puts fetched 30 days ago
     INDEX.md                         lab bucket only: what the project put, written by the key service
@@ -20,6 +21,14 @@ shared/images/                       vendor images for lab runs (lab bucket)
 There are no day, task, `out/` or `from-session/` folders any more. `in/` stays apart because it holds material
 before the intake: every reader that takes originals (`awb import`, `awb bucket pull`, the console's materials
 service) reads `in/` only, and every reader of results (`awb clean fetch`, `awb fetch`) never opens it.
+
+`emails/` was added by the owner's word of 2026-12-11 and holds the project's correspondence: what the owner asks
+and the mail that comes from customers or partners. It is material before the intake as `in/` is: `awb import CODE`,
+`awb bucket pull`, the import timer and `awb inbox take` find its files beside those of `in/`, run them through the
+same intake and anonymisation and name the folder in what they report (`the bucket folders in/ (2) and emails/ (1)
+of tcp-xxxx`; the copy and the intake report carry the path `emails/<name>`). No session reads a file of it raw,
+and no reader of results opens it. `awb bucket folder` and `awb bucket sync` make it (its folder mark). The layout
+grows only by the owner's word.
 `datasets/` and `reports/` of the owner bucket keep their place.
 
 The month is the one the project started (the created date of its row) and never changes. A row without that date

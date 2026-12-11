@@ -1,9 +1,9 @@
-"""The owner's bucket: one working folder per project, `<YYYY-MM>/<project-code>/` with `in/` for his originals
-and the results flat beside it (his decisions of 2026-09-24 and the one layout of 2026-12-05, docs/bucket-layout.md).
+"""The owner's bucket: one working folder per project, `<YYYY-MM>/<project-code>/` with `in/` for his originals,
+`emails/` for the project's correspondence (his word of 2026-12-11, read like in/) and the results flat beside it (his decisions of 2026-09-24 and the one layout of 2026-12-05, docs/bucket-layout.md).
 
     awb bucket sync                         the folders of every active project; folders that match no project
     awb bucket folder CODE                  the folder of one project, created when missing
-    awb bucket pull CODE [--again]          new files of in/ into the vault inbox, then the intake of its customer
+    awb bucket pull CODE [--again]          new files of in/ and emails/ into the vault inbox, then the intake of its customer
     awb bucket put CODE FILE [--replace] [--reveal]   FILE into the folder; --reveal puts the real names back first;
                                             a Markdown FILE goes as FILE.md and FILE.html (paste into a mail);
                                             it ends with the line "get it: ..." (Total Commander or the laptop);
@@ -57,8 +57,9 @@ from pathlib import Path
 
 from awb import codes
 from awb import config, obs
-from awb.bucket_layout import (IN, KEEP, KEEP_TEXT, MONTH, OUT, OWNER_BUCKET, REGION, TEXT_SUFFIXES, folder_of, is_keep,
-                               is_result)
+from awb.bucket_layout import (EMAILS, IN, KEEP, KEEP_TEXT, MONTH, OUT, OWNER_BUCKET, REGION, TEXT_SUFFIXES, folder_of, is_keep,
+                               is_result, original_folder)
+from awb.bucket_layout import ORIGINALS as ORIGINAL_FOLDERS
 from awb import jsonlimit
 
 PULLED = "bucket-pulled.tsv"
@@ -67,7 +68,7 @@ ORIGINALS = ("pull", "move")
 The fetch of `awb import` is refused by `awb import` itself, and the client gives no file of in/ to a session."""
 _MONTH_RE = re.compile(MONTH + "/")
 _UNSAFE_RE = re.compile(r"[\x00-\x1f/\\\x7f]")
-_IN_SEGMENT = IN.rstrip("/")
+_IN_SEGMENTS = tuple(sub.rstrip("/") for sub in ORIGINAL_FOLDERS)
 
 
 class BucketError(Exception):
@@ -191,8 +192,9 @@ def owner_terminal(what: str) -> None:
 
 
 def _is_original(key) -> bool:
-    """A key under an in/ folder: `<month>/<code>/in/<file>` and any other key with an in/ segment."""
-    return isinstance(key, str) and _IN_SEGMENT in key.split("/")[:-1]
+    """A key under an in/ or emails/ folder: `<month>/<code>/in/<file>`, `<month>/<code>/emails/<file>` and any other
+    key with such a segment."""
+    return isinstance(key, str) and any(seg in _IN_SEGMENTS for seg in key.split("/")[:-1])
 
 
 class KeyServiceClient:
@@ -370,7 +372,7 @@ class KeyServiceClient:
         (the bytes the vault holds) the file is deleted only while it still has that etag: False when another
         file was put under the same name since the fetch, which stays in in/ for the next import."""
         if not _is_original(key):
-            raise BucketError("only a file of in/ is dropped after its import")
+            raise BucketError("only a file of in/ or emails/ is dropped after its import")
         owner_terminal("a drop of a file of in/")
         req = {"op": "bucket_drop_in", "key": key}
         if etag:
@@ -433,6 +435,15 @@ def ensure_folder(c: obs.Client, project) -> tuple[str, bool]:
     return folder, created
 
 
+def ensure_emails(c: obs.Client, folder: str) -> bool:
+    """The folder mark of emails/ in a project folder (the owner's word of 2026-12-11: the correspondence, read like
+    in/), put when missing by `awb bucket folder`, `awb bucket sync` and spawn; True when it was put."""
+    if c.head(folder + EMAILS) is not None:
+        return False
+    c.put_bytes(folder + EMAILS, b"")
+    return True
+
+
 def sync(p: config.Paths, c: obs.Client) -> list[str]:
     from awb import projects
     rows = projects.load(p)
@@ -442,6 +453,7 @@ def sync(p: config.Paths, c: obs.Client) -> list[str]:
         if r.state not in projects.LIVE_STATES:
             continue
         folder, created = ensure_folder(c, r)
+        ensure_emails(c, folder)
         lines.append("%s  %s%s" % (r.code, folder, "  created" if created else ""))
     drift = Counter(month for month, name in project_folders(c) if name not in known)
     for month, n in sorted(drift.items()):
@@ -628,7 +640,9 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
     id) of the files of in/ that were fetched before and whose import failed (`failed_objects`): the caller runs
     their file ids again, they are never skipped without a word. A file that cannot be downloaded is counted in
     "get_errors" and tried again by the next fetch; the files that came down are still returned (they would lie
-    in the vault inbox unseen), and only a fetch that brought nothing raises."""
+    in the vault inbox unseen), and only a fetch that brought nothing raises. The files of emails/ come as those of
+    in/ (the owner's word of 2026-12-11); "folders" counts the new files per folder and "paths" maps each file of
+    emails/ to `emails/<name>`, the path its copy and the import report carry."""
     owner_terminal("awb bucket pull")
     _project(p, code)
     from awb import askkind
@@ -639,8 +653,8 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
     if folder is None:
         raise BucketError("%s has no folder in the bucket; awb bucket folder %s creates it" % (code, code))
     objects = [o for o in c.list(folder).objects if not o[0].endswith("/") and not is_keep(o[0])]
-    incoming = [o for o in objects if o[0].startswith(folder + IN)]
-    outside = [o for o in objects if not o[0].startswith((folder + IN, folder + "_archive/"))
+    incoming = [o for o in objects if original_folder(folder, o[0])]
+    outside = [o for o in objects if not original_folder(folder, o[0]) and not o[0].startswith(folder + "_archive/")
                and not is_result(folder, o[0])]
     done = set() if again else pulled(p)
     fresh = [o for o in incoming if (o[0], o[2]) not in done and _key(o[0]) and _plain(o[2])]
@@ -648,7 +662,8 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
     retry = [(o[0], o[2], broke[(o[0], o[2])][1]) for o in incoming
              if (o[0], o[2]) in done and broke.get((o[0], o[2]), ("",))[0] == code]
     result = {"new": len(fresh), "known": len(incoming) - len(fresh), "outside": len(outside), "intake": None,
-              "files": [], "keys": [], "etags": [], "retry": retry, "get_errors": 0}
+              "files": [], "keys": [], "etags": [], "retry": retry, "get_errors": 0,
+              "folders": {sub: 0 for sub in ORIGINAL_FOLDERS}, "paths": {}}
     if not fresh:
         return result
     files = []
@@ -674,7 +689,8 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
                         target.flush()
                         os.fsync(target.fileno())
                         while True:
-                            name = _local_name(key[len(folder) + len(IN):], directory)
+                            sub = original_folder(folder, key)
+                            name = _local_name(key[len(folder) + len(sub):], directory)
                             try:
                                 os.link(stage, name, src_dir_fd=directory, dst_dir_fd=directory,
                                         follow_symlinks=False)
@@ -687,6 +703,9 @@ def fetch(p: config.Paths, c: obs.Client, code: str, *, again: bool = False) -> 
                             os.unlink(name, dir_fd=directory)
                             raise
                 files.append(p.inbox / name)
+                result["folders"][sub] += 1
+                if sub != IN:
+                    result["paths"][p.inbox / name] = sub + key[len(folder) + len(sub):]
                 result["keys"].append(key)
                 result["etags"].append(etag)
           except (BucketError, obs.OBSError, OSError) as err:
@@ -1142,13 +1161,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "folder":
             folder, created = ensure_folder(c, _project(p, args.code))
+            ensure_emails(c, folder)
             print("%s  %s%s" % (args.code, folder, "  created" if created else ""))
             return 0
         if args.command == "pull":
             r = pull(p, c, args.code, again=args.again)
-            line = "%s: %d new files from in/, %d taken before" % (args.code, r["new"], r["known"])
+            line = "%s: %d new files from in/ and emails/, %d taken before" % (args.code, r["new"], r["known"])
             if r["outside"]:
-                line += ", %d outside in/ and the results left alone" % r["outside"]
+                line += ", %d outside in/, emails/ and the results left alone" % r["outside"]
             print(line)
             res = r["intake"]
             if res is None:

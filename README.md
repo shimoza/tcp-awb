@@ -204,7 +204,9 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 
 Both buckets, the lab bucket `awb-lab-eu-de` and the owner bucket `awb`, have one layout (the owner's word of
 2026-12-05): `<YYYY-MM>/<project-code>/` with the results flat in it, `in/` for the owner's originals before the
-intake and `_archive/` for older versions; files of no project lie in `shared/inbox/` and `shared/images/`. In the
+intake, `emails/` for the correspondence (what the owner asks, mail of customers or partners; the owner's word of
+2026-12-11), read through the same intake as `in/` by `awb import` and `awb inbox take`, and `_archive/` for older
+versions; files of no project lie in `shared/inbox/` and `shared/images/`. In the
 lab bucket what the owner sends or opens (the HTML letter, pdf, docx, xlsx) lies at the top of the folder and the
 Markdown, Russian reading copies and evidence in `src/`; an older issue of a name moves to `_archive/` three days
 after a newer one was put (2026-12-09). Every intake for a project also puts its sanitised copies into `input/` of

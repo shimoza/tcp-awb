@@ -66,7 +66,8 @@ def own_folder(key: str, project: str | None, folder: str | None = None) -> str 
 def allowed_key(key: str, method: str, project: str | None, folder: str | None = None) -> bool:
     """The object keys a session may touch: a file of an inbox (shared/inbox/, the old inbox/) to look at (head),
     and inside its own active project's folders: `<YYYY-MM>/<code>/` (in/ and its results) and, until the move, the
-    old `<code>/in/` and `<code>/from-session/`. A put by key only into from-session/ (the old put-<hex> form; every
+    old `<code>/in/` and `<code>/from-session/`; never its emails/ (the correspondence enters through the intake
+    alone). A put by key only into from-session/ (the old put-<hex> form; every
     other put has the key the service builds, and in/ is written by serve_take_lab with a copy of the service). A
     get or a delete of the lab inbox goes through serve_take_lab alone, so the name check of the service cannot be
     skipped (F6). `folder` is the project's month folder (lab_folder); without it no key of the new layout passes.
@@ -81,6 +82,9 @@ def allowed_key(key: str, method: str, project: str | None, folder: str | None =
     if project and _CODE_RE.match(project):
         mine = own_folder(key, project, folder) if folder is not None else None
         if mine is not None and len(key) > len(mine):
+            if key.startswith(mine + bucket_layout.EMAILS):
+                # the correspondence (the owner's word of 2026-12-11) enters through the intake alone, never raw
+                return False
             if key.startswith((mine + bucket_layout.ARCHIVE + "/", mine + bucket_layout.INPUT)):
                 # the older versions are kept and input/ is the key service's (the sanitised copies of the intake):
                 # read, never deleted by a session
@@ -1172,8 +1176,8 @@ refuses, a folder mark, a key with a tab or a line break. Counts only, never a n
 
 
 def _project_files(ctx: Context, code: str, skipped: dict | None = None) -> list[dict]:
-    """The new files of the project's own folder in/ of the owner bucket (not yet taken by a take, an import or a
-    pull). A project whose folder is missing gets it here: the first take makes it when spawn could not. `skipped`,
+    """The new files of the project's own folders in/ and emails/ of the owner bucket (not yet taken by a take, an
+    import or a pull), each with the folder it lies in ("folder"). A project whose folder is missing gets it here: the first take makes it when spawn could not. `skipped`,
     when given, gets the count of every key left out per reason of SKIP_REASONS (the .keep file is not counted)."""
     from awb import bucket
 
@@ -1187,25 +1191,27 @@ def _project_files(ctx: Context, code: str, skipped: dict | None = None) -> list
         if project is None:
             return []
         folder, _ = bucket.ensure_folder(c, project)
-    base = folder + IN
     done = bucket.pulled(ctx.paths_fn())
     out = []
-    listing = c.list(base)
     counts = dict.fromkeys(SKIP_REASONS, 0)
-    for key, size, etag in listing.objects:
-        rel = key[len(base):]
-        if not rel or bucket_layout.is_keep(key):
-            continue
-        if key.endswith("/"):
-            counts["mark"] += 1
-        elif "\t" in key or "\n" in key or "\r" in key:
-            counts["unreadable"] += 1
-        elif not all(valid_name(part) for part in rel.split("/")):
-            counts["name"] += 1
-        elif (key, etag) in done:
-            counts["taken"] += 1
-        else:
-            out.append({"key": key, "rel": rel, "size": size, "etag": etag, "modified": listing.modified.get(key, "")})
+    for sub in bucket_layout.ORIGINALS:
+        base = folder + sub
+        listing = c.list(base)
+        for key, size, etag in listing.objects:
+            rel = key[len(base):]
+            if not rel or bucket_layout.is_keep(key):
+                continue
+            if key.endswith("/"):
+                counts["mark"] += 1
+            elif "\t" in key or "\n" in key or "\r" in key:
+                counts["unreadable"] += 1
+            elif not all(valid_name(part) for part in rel.split("/")):
+                counts["name"] += 1
+            elif (key, etag) in done:
+                counts["taken"] += 1
+            else:
+                out.append({"key": key, "rel": rel, "size": size, "etag": etag, "folder": sub,
+                            "modified": listing.modified.get(key, "")})
     if skipped is not None:
         skipped.update(counts)
     return out
@@ -1232,15 +1238,21 @@ def serve_inbox_find(ctx: Context, req: dict, caller: str | None = None) -> dict
         hidden = _name_hits([f["rel"] for f in found], ctx.paths_fn()) if which == "lab" else set(range(len(found)))
         for i, f in enumerate(found):
             files.append(f)
-            entries.append({"id": _file_id(which, f["key"], f["etag"]), "bucket": which,
-                            "name": None if i in hidden else f["rel"], "kind": suffix(f["rel"]).upper() or "FILE",
-                            "size": f["size"], "modified": f["modified"]})
+            entry = {"id": _file_id(which, f["key"], f["etag"]), "bucket": which,
+                     "name": None if i in hidden else f["rel"], "kind": suffix(f["rel"]).upper() or "FILE",
+                     "size": f["size"], "modified": f["modified"]}
+            if which == "project":
+                entry["folder"] = f["folder"]
+            entries.append(entry)
     if len(entries) > FIND_MAX:
         raise XchgError("the inboxes hold %d files, more than %d; the owner clears them first" % (len(entries), FIND_MAX))
     if ident is not None:
         picked = [i for i, e in enumerate(entries) if e["id"] == ident]
     elif req.get("all"):
         picked = list(range(len(entries)))
+    elif words is not None and from_emails(words):
+        picked = [i for i, e in enumerate(entries)
+                  if e["bucket"] == "project" and e.get("folder") == bucket_layout.EMAILS]
     elif words is not None and from_in(words):
         picked = [i for i, e in enumerate(entries) if e["bucket"] == "project"]
     elif words is not None:
@@ -1263,8 +1275,17 @@ def from_in(words: str) -> bool:
     return bool(tokens) and ("in" in tokens or "in/" in tokens) and set(tokens) <= _IN_WORDS
 
 
+_EMAILS_WORDS = (_IN_WORDS - {"in", "in/"}) | {"emails", "emails/", "mails", "correspondence"}
+
+
+def from_emails(words: str) -> bool:
+    """His words name the project's folder emails/ as a whole: "take the emails", "all of emails/"."""
+    tokens = re.findall(r"[^\s|,.;:!?\"'`]+", (words or "").lower())
+    return bool(tokens) and bool({"emails", "emails/"} & set(tokens)) and set(tokens) <= _EMAILS_WORDS
+
+
 def serve_owner_folder(ctx: Context, req: dict) -> dict:
-    """The folder <YYYY-MM>/<code>/ with in/ of an active project in the owner bucket, made when missing
+    """The folder <YYYY-MM>/<code>/ with in/ and emails/ of an active project in the owner bucket, made when missing
     (op owner_folder, asked by spawn). The caller never holds the bucket key; the service makes empty folder markers
     of a registered active project and nothing else."""
     from awb import bucket
@@ -1273,7 +1294,9 @@ def serve_owner_folder(ctx: Context, req: dict) -> dict:
     project = ctx.active_project(code) if isinstance(code, str) and _CODE_RE.match(code) else None
     if project is None:
         return {"ok": False, "kind": "refused", "error": "the project is not an active project"}
-    folder, created = bucket.ensure_folder(ctx.client("owner"), project)
+    c = ctx.client("owner")
+    folder, created = bucket.ensure_folder(c, project)
+    bucket.ensure_emails(c, folder)
     return {"ok": True, "folder": folder, "created": created, "project": code}
 
 
@@ -1465,18 +1488,21 @@ def _take_project(ctx: Context, code: str, project, ident: str, named: str | Non
             return {"ok": True, "state": "busy"}
         _TAKING.add((f["key"], f["etag"]))
     dst = p.inbox / bucket._local_name(f["rel"], p.inbox)
+    sub = f.get("folder") or IN
     try:
         ctx.client("owner").get(f["key"], dst)
         os.chmod(dst, 0o600)
         try:
             with _input_direct(ctx):
-                res = intake.run([dst], customer, p, project=code)
+                # a mail of emails/ carries its folder into the copy and the report (the owner's word of 2026-12-11)
+                res = intake.run([dst], customer, p, project=code,
+                                 paths={dst: sub + f["rel"]} if sub != IN else None)
         except intake.IntakeError:
             return _hold(ctx, code, customer, "intake")
         # taken only once the intake ran: a take that failed or was cut leaves the file new in in/, so the next take
         # runs it again (dev ask of 2026-12-10: a failed take marked the file taken with no copy)
         bucket._remember(p, f["key"], f["etag"])
-        return _taken(ctx, code, customer, res)
+        return dict(_taken(ctx, code, customer, res), folder=sub)
     finally:
         # the intake moved the original into the vault, or took the run back: what is left in the vault inbox is
         # this take's download and goes
@@ -1689,9 +1715,9 @@ def lab_list_ok(prefix, delimiter) -> bool:
 
 
 def owner_key_ok(ctx: Context, key, method: str) -> bool:
-    """The keys of the owner bucket the owner's CLI may touch. GET: a file of a project's in/ and a laptop
-    inventory of reports/inventory/ (the plan of R5 reads it). DELETE (`bucket_drop_in`): a file of a project's in/.
-    PUT: the folder marks (an empty put), the .keep of in/, a result (a file at the top of the folder; out/ of the old
+    """The keys of the owner bucket the owner's CLI may touch. GET: a file of a project's in/ or emails/ and a laptop
+    inventory of reports/inventory/ (the plan of R5 reads it). DELETE (`bucket_drop_in`): a file of a project's in/
+    or emails/. PUT: the folder marks (an empty put, emails/ too), the .keep of in/, a result (a file at the top of the folder; out/ of the old
     layout, .keep too, while the move runs), the dataset files, the two
     files of reports/ (bucket_layout.REPORT_KEYS) and the laptop part of a move plan (reports/plan/<stamp>/PLAN.tsv,
     the plan of R5); the project is active."""
@@ -1707,8 +1733,8 @@ def owner_key_ok(ctx: Context, key, method: str) -> bool:
         return False
     rest = key[m.end():]
     if method in ("GET", "DELETE"):
-        return rest.startswith(bucket_layout.IN) and len(rest) > len(bucket_layout.IN)
-    if rest in ("", bucket_layout.IN, bucket_layout.OUT, bucket_layout.IN + bucket_layout.KEEP):
+        return any(rest.startswith(sub) and len(rest) > len(sub) for sub in bucket_layout.ORIGINALS)
+    if rest in ("", bucket_layout.IN, bucket_layout.EMAILS, bucket_layout.OUT, bucket_layout.IN + bucket_layout.KEEP):
         return True
     if rest and "/" not in rest and not rest.startswith(("_", ".")):
         return True
