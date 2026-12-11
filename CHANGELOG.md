@@ -5,6 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 50, 2026-12-07 to 2026-12-13 (in progress)
 ### Added
+- `awb images release`: the name check of a PNG or JPEG reads its metadata blocks only (text chunks, also compressed ones, APP and COM segments), no longer the printable runs of its compressed pixels, which gave chance hits of a short registered form and held plain diagrams.
 - Lab runs, Terraform: a folder with `backend "s3"` keeps its state in an OBS bucket of the lab tenant. The run's temporary key goes to Terraform also as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`, the credential gets the object rights of a state (head, list, get, put and delete), `init` gets the credential in such a folder only, and `AWS_REQUEST_CHECKSUM_CALCULATION` and `AWS_RESPONSE_CHECKSUM_VALIDATION` of the session (`when_required` or `when_supported`) pass to Terraform unchanged (asks 2026-12-11-tcp-bqxi-6 and -7).
 - Side sessions: when the host gives every client the API key (a managed apiKeyHelper), `awb side start` drops the login the desktop app hands its session (its token, scopes and proxy), so a side runs on the key, not on the subscription (ask 2026-12-11-tcp-bqxi-4).
 - Lab runs: a 401 APIGW.0307 (the gateway's "the token must be updated") of a cached admin token drops that token, logs in once more and repeats the call once; only a second 401 gives the stale login line (ask 2026-12-11-tcp-bqxi-5).

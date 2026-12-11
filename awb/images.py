@@ -269,6 +269,52 @@ def scrubbed(ext: str, data: bytes) -> bytes:
     return data
 
 
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_PIXEL_CHUNKS = {b"IDAT", b"IEND", b"PLTE", b"tRNS"}
+
+
+def metadata_bytes(ext: str, data: bytes) -> bytes | None:
+    """The bytes of a picture's metadata blocks: every PNG chunk but the pixel ones (tEXt, zTXt, iTXt, eXIf and any
+    unknown chunk, zTXt and iTXt inflated), every JPEG segment but the scan data (APPn, COM). None when the file is
+    neither or cannot be walked: then the caller reads the whole file."""
+    import zlib
+    low = ext.lower()
+    if low == "png" and data.startswith(PNG_SIGNATURE):
+        out, pos = [], len(PNG_SIGNATURE)
+        while pos + 8 <= len(data):
+            size = int.from_bytes(data[pos:pos + 4], "big")
+            kind = data[pos + 4:pos + 8]
+            body = data[pos + 8:pos + 8 + size]
+            if len(body) < size:
+                return None
+            if kind not in PNG_PIXEL_CHUNKS and kind != b"IHDR":
+                out.append(body)
+                if kind in (b"zTXt", b"iTXt"):
+                    try:
+                        start = body.index(b"\0") + (2 if kind == b"zTXt" else 3)
+                        if kind == b"iTXt":
+                            start = body.index(b"\0", body.index(b"\0", start) + 1) + 1
+                        out.append(zlib.decompress(body[start:]))
+                    except (ValueError, zlib.error):
+                        pass
+            if kind == b"IEND":
+                return b"\n".join(out)
+            pos += 12 + size
+        return None
+    if low in ("jpg", "jpeg") and data.startswith(b"\xff\xd8"):
+        out, pos = [], 2
+        while pos + 4 <= len(data) and data[pos] == 0xFF:
+            marker = data[pos + 1]
+            if marker == 0xDA:          # start of scan: pixels follow
+                return b"\n".join(out)
+            size = int.from_bytes(data[pos + 2:pos + 4], "big")
+            if 0xE0 <= marker <= 0xEF or marker == 0xFE:
+                out.append(data[pos + 4:pos + 2 + size])
+            pos += 2 + size
+        return None
+    return None
+
+
 def names_in(p: config.Paths, ext: str, data: bytes) -> int:
     """Registered names in what a picture carries besides its pixels: its text nodes (svg) or the printable
     strings of its bytes (metadata a viewer shows in a panel). Through the name check, positions only."""
@@ -278,7 +324,10 @@ def names_in(p: config.Paths, ext: str, data: bytes) -> int:
     if ext == "svg":
         text = data.decode("utf-8", errors="replace")
     else:
-        text = "\n".join(binary_strings(data))
+        meta = metadata_bytes(ext, data)
+        # PNG and JPEG: the metadata blocks only; the printable runs of compressed pixels gave chance hits of a short
+        # registered form (2026-12-11, three plain diagrams of tcp-bqxi held even after a re-save without metadata)
+        text = "\n".join(binary_strings(meta if meta is not None else data))
     if not text.strip():
         return 0
     return sum(1 for h in check.check_text(text, p.register) if h.get("cls") == "name")

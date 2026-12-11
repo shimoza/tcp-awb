@@ -41593,8 +41593,22 @@
    "name": "lab terraform s3 backend: init gets the credential in a folder with an s3 backend",
    "run": ".venv/bin/pytest tests/test_lab_tf_s3_backend_1211.py::test_s3b_init_gets_the_credential_in_a_folder_with_an_s3_backend",
    "status": "passing"
+  },
+  {
+   "id": "img-meta-1211-png-pixels-are-",
+   "phase": "owner-2026-12-11-images",
+   "name": "images: png pixels are no text only its metadata chunks are",
+   "run": ".venv/bin/pytest tests/test_images.py::test_png_pixels_are_no_text_only_its_metadata_chunks_are",
+   "status": "passing"
+  },
+  {
+   "id": "img-meta-1211-jpeg-scan-data-",
+   "phase": "owner-2026-12-11-images",
+   "name": "images: jpeg scan data is no text only its segments are",
+   "run": ".venv/bin/pytest tests/test_images.py::test_jpeg_scan_data_is_no_text_only_its_segments_are",
+   "status": "passing"
   }
  ],
- "total_tests": 5942,
+ "total_tests": 5944,
  "checked": "2026-11-22"
 }

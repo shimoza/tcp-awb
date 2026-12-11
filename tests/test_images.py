@@ -228,3 +228,36 @@ def test_the_images_command_refuses_the_work_user(monkeypatch, capsys):
     assert cli.main(["images", "list"]) == 1
     err = capsys.readouterr().err
     assert "vault side" in err and "/" not in err
+
+
+def _png(chunks):
+    import struct
+    import zlib
+    out = images.PNG_SIGNATURE
+    for kind, body in chunks:
+        out += struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    return out
+
+
+def test_png_pixels_are_no_text_only_its_metadata_chunks_are(home, tmp_path):
+    """2026-12-11 (tcp-bqxi): three plain diagrams were held because the printable runs of their compressed pixels
+    spelled a short registered form by chance. A PNG is read by its metadata chunks only; a name in a text chunk,
+    also a compressed one, still keeps it on the vault side."""
+    import zlib
+    name = fx.CUSTOMER_FORMS[0].encode("utf-8")
+    ihdr = (1).to_bytes(4, "big") * 2 + b"\x08\x00\x00\x00\x00"
+    pixels = _png([(b"IHDR", ihdr), (b"IDAT", b"\x00" * 7 + name + b"\x00" * 7), (b"IEND", b"")])
+    assert images.metadata_bytes("png", pixels) == b""
+    assert images.names_in(home, "png", pixels) == 0
+    for chunk in ((b"tEXt", b"Author\x00" + name), (b"zTXt", b"Author\x00\x00" + zlib.compress(name))):
+        meta = _png([(b"IHDR", ihdr), chunk, (b"IDAT", b"\x00" * 8), (b"IEND", b"")])
+        assert images.names_in(home, "png", meta) >= 1, chunk[0]
+    assert images.metadata_bytes("png", b"not a png") is None
+
+
+def test_jpeg_scan_data_is_no_text_only_its_segments_are(home):
+    name = fx.CUSTOMER_FORMS[0].encode("utf-8")
+    com = b"\xff\xfe" + (len(name) + 2).to_bytes(2, "big") + name
+    sos = b"\xff\xda\x00\x02"
+    assert images.names_in(home, "jpg", b"\xff\xd8" + sos + name + b"\xff\xd9") == 0
+    assert images.names_in(home, "jpg", b"\xff\xd8" + com + sos + b"\x00" + b"\xff\xd9") >= 1
