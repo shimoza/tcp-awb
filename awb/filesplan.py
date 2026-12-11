@@ -125,8 +125,8 @@ _CODE_RE = re.compile("^%s$" % _CODE)
 _LAYOUT_RE = re.compile(r"(?:^|/)(%s)/(%s)/(private|clean|out)/" % (bucket_layout.MONTH, _CODE))
 _OWNER_RE = re.compile(r"^(%s)/(%s)/(in|out)/" % (bucket_layout.MONTH, _CODE))
 _LAB_RE = re.compile(r"^(%s)/(in|from-session)/" % _CODE)
-_FOLDER_RE = re.compile(r"^(%s)/(%s)/(?:(in)/|(?:src/)?([^/_.][^/]*)$)" % (bucket_layout.MONTH, _CODE))
-"""The layout of 2026-12-05 in both buckets: `<YYYY-MM>/<code>/in/...` (group 3) or a result at the top of the folder
+_FOLDER_RE = re.compile(r"^(%s)/(%s)/(?:(in|emails)/|(?:src/)?([^/_.][^/]*)$)" % (bucket_layout.MONTH, _CODE))
+"""The layout of 2026-12-05 in both buckets: `<YYYY-MM>/<code>/in/...` or `emails/...` (originals, group 3) or a result at the top of the folder
 or in its src/ (2026-12-09) (group 4)."""
 
 

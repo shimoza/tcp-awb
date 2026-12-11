@@ -1,7 +1,7 @@
 """The exchange between the owner and the sessions through OBS (T-102): two inboxes and the project folders of the lab bucket.
 
     awb inbox take WORDS... [--project CODE] [--customer CUST-XXXX]   the file the owner describes, from an inbox
-                                                                      or the project's own folder in/
+                                                                      or the project's own folder in/ or emails/
     awb inbox take --all | --id ID...                                 every file of both inboxes, or the ones named
     awb inbox take --outbox                                           the copies of this project's own awb import
                                                                       from <shared>/outbox/ into input/
@@ -40,7 +40,9 @@ to be that customer's (F5), and a session's --customer only has to agree with it
 nothing from the owner inbox: its material comes from its own folder `in/` of the owner bucket (spawn makes it, op
 owner_folder; the first take makes it when spawn could not), whose new files a find lists beside the two inboxes for
 every project; the key service runs the same intake for them, for the project's customer or, without one, under the
-project code with no customer code. "take the files from in" takes every new file of `in/`. Every refusal of a take
+project code with no customer code. "take the files from in" takes every new file of `in/` and `emails/`, "take the
+emails" those of `emails/`: the project's correspondence (the owner's word of 2026-12-11), listed and taken as `in/`
+is, through the same intake, its folder named in the list and the answer and carried into the copy. Every refusal of a take
 is the one line of the work rules (`hold_line`). Results go back
 with `awb xchg put` into `<lab bucket>/<YYYY-MM>/<code>/`: never refused for a review state, a name or
 structured data or a secret (task GT, B-089: no content check, the copy is the file). The owner gets a mail through the SMN topic of the settings
@@ -516,10 +518,15 @@ def _size(n: int) -> str:
     return "%.0f KB" % (n / 1024) if n < 1024 * 1024 else "%.1f MB" % (n / 1024 / 1024)
 
 
+def _folder(e: dict) -> str:
+    """The folder of the originals a file of the project lies in: in/, or emails/ (the owner's word of 2026-12-11)."""
+    return e.get("folder") if e.get("folder") in bucket_layout.ORIGINALS else IN
+
+
 def describe(e: dict) -> str:
     """One inbox file for the session and for him: id, inbox, kind, size, time and, for the lab inbox, the name."""
     when = _shown_time(e.get("modified") or "")
-    where = {"lab": "lab inbox", "project": "folder in/"}.get(e["bucket"], "owner inbox")
+    where = {"lab": "lab inbox", "project": "folder %s" % _folder(e)}.get(e["bucket"], "owner inbox")
     if e["bucket"] in ("owner", "project"):
         name = "name not shown"
     else:
@@ -612,7 +619,7 @@ def _take_one_locked(root: Path, code: str, e: dict, customer: str | None) -> st
 
     what = "%s of %s" % (e["kind"], _size(e["size"]))
     if e["bucket"] in ("owner", "project"):
-        whence = "the owner inbox" if e["bucket"] == "owner" else "the project's folder in/"
+        whence = "the owner inbox" if e["bucket"] == "owner" else "the project's folder %s" % _folder(e)
         a = _take_owner_call({"op": "take_owner", "id": e["id"], "project": code, "customer": customer})
         if a.get("state") == "held":
             cls = a.get("class") if a.get("class") in ("unreadable",) else None
@@ -727,6 +734,8 @@ def take(words: str | None = None, project: str | None = None, customer: str | N
         a = _ok(_call({"op": "inbox_find", "words": words, "project": code}))
         picked = a.get("matches", [])
         everything = "\n".join("  " + describe(e) for e in a.get("files", [])) or "  both inboxes are empty"
+        if not picked and from_emails(words):
+            raise XchgError(_with_skipped("the folder emails/ of %s holds no new file" % code, code, a))
         if not picked and from_in(words):
             raise XchgError(_with_skipped("the folder in/ of %s holds no new file" % code, code, a))
         if not picked:

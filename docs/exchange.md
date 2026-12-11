@@ -12,7 +12,10 @@ words which one you mean ("the pdf", "the newest", a part of its name). The sess
 | the lab inbox | material without customer content: vendor images, test data, public documents | the file itself, after the name check |
 | the owner inbox | anything that may hold customer material | only the sanitised copies of the owner's intake, never the original |
 
-Every project also has its own folder `<YYYY-MM>/<code>/in/` in the owner bucket. `awb spawn` makes it through
+Every project also has its own folder `<YYYY-MM>/<code>/in/` in the owner bucket, and beside it `emails/` for the
+correspondence (the owner's word of 2026-12-11: what he asks, mail of customers or partners). A file of `emails/`
+is listed, taken and imported as one of `in/` is, through the same intake, and the list, the answer of a take and
+`awb import` name its folder; "take the emails" takes the new files of `emails/` alone. `awb spawn` makes it through
 the key service. The console puts files there, each of at most 25 MiB and of a kind the console reads; the key
 service moves at most `max_mb` of keys.conf (default 100) in one object. `awb/bucket_layout.py` sets the folders, the
 kinds and both limits for every side. Each project folder holds a small file `.keep` in `in/` (one line of text) so

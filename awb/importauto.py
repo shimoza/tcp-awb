@@ -3,7 +3,8 @@ lc-laptop-clean, his yes of 2026-10-22). seal/setup.sh runs it as the owner ever
 (awb-import-auto.timer).
 
 For each active project whose import is not running (a lock per project, which `awb import` takes as well), the new
-files of `<YYYY-MM>/<code>/in/` come down into the vault inbox. The clean copies of `awb clean` (a name that ends in
+files of `<YYYY-MM>/<code>/in/` and `<YYYY-MM>/<code>/emails/` (the correspondence, the owner's word of 2026-12-11)
+come down into the vault inbox. The clean copies of `awb clean` (a name that ends in
 `.clean.md`, `.clean.log` ...) are imported with `--trusted`: no name is guessed, the registered forms, the secret
 check, mail addresses and phones still apply. Any other file is imported in plain wipe mode, as `awb import` does.
 The original of each file the intake took moves into the vault (the intake does that) and is then deleted from
@@ -179,7 +180,9 @@ def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 quiet_out, quiet_err = io.StringIO(), io.StringIO()
                 try:
                     with contextlib.redirect_stdout(quiet_out), contextlib.redirect_stderr(quiet_err):
-                        importcmd.run(p, pr.code, group, tty=False, trusted=trust, auto=True, origins=origins)
+                        importcmd.run(p, pr.code, group, tty=False, trusted=trust, auto=True, origins=origins,
+                                      paths={f: rel for f, rel in (got_files.get("paths") or {}).items()
+                                             if f in group} or None)
                     rerun = {fid for _, kind, fid in importcmd.DUPLICATES if kind == "again"}
                     bad += len([fid for fid in importcmd.LAST_FAILED if fid not in rerun])
                     bad_again += len([fid for fid in importcmd.LAST_FAILED if fid in rerun])
