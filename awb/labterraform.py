@@ -293,6 +293,15 @@ def config_tree(folder: Path, root: Path) -> list[Path]:
 BLOCK_HEAD = re.compile(r'(?m)^\s*(resource|data)\s+"([A-Za-z0-9_-]{1,80})"\s+"')
 
 
+BACKEND_S3 = re.compile(r'\bbackend\s+"s3"\s*\{')
+BACKEND_S3_TYPE = "awb_backend_s3"
+"""The pseudo data type that asks the key service for the rights of a Terraform S3 backend on OBS."""
+CHECKSUM_ENV = ("AWS_REQUEST_CHECKSUM_CALCULATION", "AWS_RESPONSE_CHECKSUM_VALIDATION")
+"""The two checksum settings of the AWS SDK a session may set for a run (when_required or when_supported); the run
+passes them to Terraform unchanged, every other AWS_* variable comes from the run's credential."""
+CHECKSUM_VALUES = ("when_required", "when_supported")
+
+
 def folder_types(folder: Path, root: Path) -> tuple[list[str], list[str]]:
     """(resource types, data source types) the .tf files of DIR and its modules name: what the credential of the run
     gets rights for (ask 2026-12-10-tcp-bqxi-1). A plan of any other type is refused."""
@@ -302,6 +311,10 @@ def folder_types(folder: Path, root: Path) -> tuple[list[str], list[str]]:
             raw = re.sub(r"/\*.*?\*/", " ", path.read_text(encoding="utf-8", errors="replace"), flags=re.S)
             for kind, rtype in BLOCK_HEAD.findall(raw):
                 found[kind].add(rtype)
+            if where == folder and BACKEND_S3.search(raw):
+                # the state in an OBS bucket of the lab tenant: the credential gets the object rights of a state
+                # (ask 2026-12-11-tcp-bqxi-6/-7)
+                found["data"].add(BACKEND_S3_TYPE)
     return sorted(found["resource"]), sorted(found["data"])
 
 
@@ -558,6 +571,14 @@ class _Cred:
         if isinstance(domain, str) and re.fullmatch(r"[0-9a-f]{32}", domain):
             # the provider's IAM calls go to the account, not the project (ask 2026-12-10-tcp-bqxi-21)
             self.env["OS_DOMAIN_ID"] = domain
+        # the same temporary key for an S3 backend on OBS, and the checksum settings of the session (ask
+        # 2026-12-11-tcp-bqxi-6/-7)
+        self.env.update({"AWS_ACCESS_KEY_ID": answer["access"], "AWS_SECRET_ACCESS_KEY": answer["secret"],
+                         "AWS_SESSION_TOKEN": answer["securitytoken"]})
+        for name in CHECKSUM_ENV:
+            value = os.environ.get(name, "")
+            if value in CHECKSUM_VALUES:
+                self.env[name] = value
         self.until = time.monotonic() + max(0, int(answer.get("seconds") or 0) - SLACK)
         self.recorded = [str(i) for i in answer.get("recorded") or []]
         self.types = [str(t) for t in answer.get("types") or []]

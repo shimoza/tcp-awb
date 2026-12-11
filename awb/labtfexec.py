@@ -50,7 +50,11 @@ MAX_IN = 64 * 1024 * 1024
 MAX_FILES = 4000
 MAX_OUT = 48 * 1024 * 1024
 ENV_KEYS = ("OS_ACCESS_KEY", "OS_SECRET_KEY", "OS_SECURITY_TOKEN", "OS_AUTH_URL", "OS_REGION_NAME", "OS_PROJECT_NAME",
-            "OS_DOMAIN_ID")
+            "OS_DOMAIN_ID", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+            "AWS_REQUEST_CHECKSUM_CALCULATION", "AWS_RESPONSE_CHECKSUM_VALIDATION")
+"""The credential of the run (OS_* for the provider, the same key as AWS_* for an S3 backend on OBS) and the two
+checksum settings of the AWS SDK (ask 2026-12-11-tcp-bqxi-6/-7)."""
+CHECKSUM_KEYS = ("AWS_REQUEST_CHECKSUM_CALCULATION", "AWS_RESPONSE_CHECKSUM_VALIDATION")
 PATH_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}(?:/[A-Za-z0-9_.-]{1,128}){0,15}$")
 PLAN_FILE_RE = r"\.awb-lab-[A-Za-z0-9-]{1,80}\.tfplan"
 ARG_RE = re.compile(r"^(?:-input=false|-no-color|-destroy|-json|-auto-approve|-out=%s|%s)$" % (PLAN_FILE_RE,
@@ -192,12 +196,25 @@ def _check(req) -> tuple[str, list[str], dict, int, dict]:
         raise ExecError("args are plan, show or apply with the options of awb lab run terraform only")
     if not isinstance(env, dict) or set(env) - set(ENV_KEYS) or not all(isinstance(v, str) for v in env.values()):
         raise ExecError("env carries the credential of the run only")
+    if any(env.get(k, "when_required") not in ("when_required", "when_supported") for k in CHECKSUM_KEYS):
+        raise ExecError("a checksum setting is when_required or when_supported")
     if not isinstance(seconds, int) or not 0 < seconds <= 3700:
         raise ExecError("seconds is the life of the credential")
     if not isinstance(files, dict) or len(files) > MAX_FILES \
             or not all(isinstance(k, str) and _ok_path(k) and isinstance(v, str) for k, v in files.items()):
         raise ExecError("files are paths relative to the project with their content")
     return rel, args, env, seconds, files
+
+
+_BACKEND_S3 = re.compile(rb'\bbackend\s+"s3"\s*\{')
+
+
+def _s3_backend(folder: Path) -> bool:
+    """A .tf file of the folder itself declares a Terraform S3 backend."""
+    try:
+        return any(_BACKEND_S3.search(p.read_bytes()) for p in folder.glob("*.tf") if p.is_file())
+    except OSError:
+        return False
 
 
 def _snapshot(folder: Path) -> dict[str, bytes]:
@@ -232,8 +249,11 @@ def execute(req, terraform: str | None = None, mirror: str | None = None, work: 
         base_env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "TF_CLI_CONFIG_FILE": str(cfg),
                     "TF_IN_AUTOMATION": "1", "TF_INPUT": "0", "CHECKPOINT_DISABLE": "1", "LANG": "C.UTF-8"}
         before = _snapshot(folder)
+        # init gets no credential, except in a folder with an S3 backend: init reads its state in the OBS bucket
+        # (ask 2026-12-11-tcp-bqxi-6)
+        init_env = dict(base_env, **env) if _s3_backend(folder) else base_env
         init = subprocess.run([terraform, "-chdir=%s" % folder, "init", "-input=false", "-no-color",
-                               "-lockfile=readonly"], env=base_env, capture_output=True, timeout=600,
+                               "-lockfile=readonly"], env=init_env, capture_output=True, timeout=600,
                               stdin=subprocess.DEVNULL)
         if init.returncode != 0:
             return {"code": init.returncode, "out": "", "files": {},

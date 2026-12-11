@@ -250,7 +250,16 @@ setting type of the folder allows its own get and update (TF_SETTINGS), and the 
 MAX_TYPES = 200
 
 
+BACKEND_S3_TYPE = "awb_backend_s3"
+BACKEND_S3_RIGHTS = ("obs:bucket:HeadBucket", "obs:bucket:ListBucket", "obs:object:GetObject", "obs:object:PutObject",
+                     "obs:object:DeleteObject")
+"""The rights of a Terraform S3 backend on an OBS bucket of the lab tenant (state, lock file and its delete): the
+client names the pseudo data type when the folder's backend block is "s3" (ask 2026-12-11-tcp-bqxi-6/-7)."""
+
+
 def _data_rights(rtype: str) -> tuple[str, ...] | None:
+    if rtype == BACKEND_S3_TYPE:
+        return BACKEND_S3_RIGHTS
     if rtype in LOCAL_DATA:
         return ()
     if rtype in DATA_IAM_RIGHTS:

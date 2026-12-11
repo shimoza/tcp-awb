@@ -41565,8 +41565,36 @@
    "name": "side: a broken managed file is no helper",
    "run": ".venv/bin/pytest tests/test_side_key_env_1211.py::test_a_broken_managed_file_is_no_helper",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-6-a-backend-block-asks-for-the-st",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-6",
+   "name": "lab terraform s3 backend: a backend block asks for the state rights",
+   "run": ".venv/bin/pytest tests/test_lab_tf_s3_backend_1211.py::test_s3b_a_backend_block_asks_for_the_state_rights",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-6-the-run-key-goes-as-aws-keys-an",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-6",
+   "name": "lab terraform s3 backend: the run key goes as aws keys and the checksum settings pass",
+   "run": ".venv/bin/pytest tests/test_lab_tf_s3_backend_1211.py::test_s3b_the_run_key_goes_as_aws_keys_and_the_checksum_settings_pass",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-6-the-unit-refuses-another-checks",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-6",
+   "name": "lab terraform s3 backend: the unit refuses another checksum value",
+   "run": ".venv/bin/pytest tests/test_lab_tf_s3_backend_1211.py::test_s3b_the_unit_refuses_another_checksum_value",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-6-init-gets-the-credential-in-a-f",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-6",
+   "name": "lab terraform s3 backend: init gets the credential in a folder with an s3 backend",
+   "run": ".venv/bin/pytest tests/test_lab_tf_s3_backend_1211.py::test_s3b_init_gets_the_credential_in_a_folder_with_an_s3_backend",
+   "status": "passing"
   }
  ],
- "total_tests": 5938,
+ "total_tests": 5942,
  "checked": "2026-11-22"
 }
