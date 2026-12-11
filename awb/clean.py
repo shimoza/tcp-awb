@@ -155,6 +155,24 @@ USER_AGENT = "tcp-awb-clean-update"
 WINDOWS_PATH_RE = re.compile(r"^([A-Za-z]):[\\/](.*)$", re.S)
 
 
+def expand_files(args: list[str]) -> list[Path]:
+    """The file arguments as paths. A pattern with * or ? is expanded here, sorted, because PowerShell and cmd hand it
+    over as it is (bash expands it before awb sees it); a pattern that matches nothing stays as it is and is reported
+    as a missing file. A name that exists as written is never expanded."""
+    import glob
+
+    out: list[Path] = []
+    for raw in args:
+        text = windows_path(raw)
+        if any(c in text for c in "*?") and not os.path.exists(text):
+            hits = sorted(h for h in glob.glob(text) if os.path.isfile(h))
+            if hits:
+                out.extend(Path(h) for h in hits)
+                continue
+        out.append(Path(text))
+    return out
+
+
 def windows_path(text: str) -> str:
     """A Windows path as WSL sees it: D:\\Documents\\x.docx and D:/Documents/x.docx are /mnt/d/Documents/x.docx.
     Any other text, and every text on native Windows, is returned as it is (without the quotes around it)."""
@@ -1250,7 +1268,7 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_ERROR
     try:
         project, source = laptop.resolve_project(args.project)
-        files = [Path(windows_path(f)) for f in args.files]
+        files = expand_files(args.files)
         if args.out:
             out = Path(windows_path(args.out))
         elif source == "--project":

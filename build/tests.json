@@ -42678,6 +42678,27 @@
    "name": "awb clean on Windows: the wheel carries the rule lists the namespace packages and the awb command",
    "run": ".venv/bin/pytest tests/test_clean_windows.py::test_the_wheel_carries_the_rule_lists_the_namespace_packages_and_the_awb_command",
    "status": "passing"
+  },
+  {
+   "id": "tests/test_clean_glob_1211.py::test_a_pattern_is_expanded_sorted_and_only_to_files",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean expands a file pattern itself, sorted and to files only",
+   "run": ".venv/bin/pytest tests/test_clean_glob_1211.py::test_a_pattern_is_expanded_sorted_and_only_to_files",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_glob_1211.py::test_a_pattern_without_a_match_stays_as_written",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean keeps a pattern without a match as written",
+   "run": ".venv/bin/pytest tests/test_clean_glob_1211.py::test_a_pattern_without_a_match_stays_as_written",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_glob_1211.py::test_a_plain_name_is_kept",
+   "phase": "owner-word-2026-12-11-clean-windows",
+   "name": "awb clean keeps a plain file name",
+   "run": ".venv/bin/pytest tests/test_clean_glob_1211.py::test_a_plain_name_is_kept",
+   "status": "pass"
   }
  ],
  "total_tests": 6097,
