@@ -283,6 +283,34 @@ def _environment() -> dict[str, str]:
             if k not in _DROP_ENV and (not k.startswith("GIT_") or k in identity)}
 
 
+APP_LOGIN_ENV = ("CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_SCOPES", "ANTHROPIC_BASE_URL")
+"""The login the desktop app hands its session (its subscription token and its proxy). A side drops them when the
+host gives every client the API key (a managed apiKeyHelper), so the side runs on the key (ask 2026-12-11-tcp-bqxi-4)."""
+MANAGED_SETTINGS = Path("/etc/claude-code/managed-settings.d")
+
+
+def _host_key_helper(folder: Path = MANAGED_SETTINGS) -> bool:
+    try:
+        files = sorted(folder.glob("*.json"))
+    except OSError:
+        return False
+    for f in files:
+        try:
+            if json.loads(f.read_text()).get("apiKeyHelper"):
+                return True
+        except (OSError, ValueError, AttributeError):
+            continue
+    return False
+
+
+def _client_environment() -> dict[str, str]:
+    env = _environment()
+    if _host_key_helper(MANAGED_SETTINGS):
+        for k in APP_LOGIN_ENV:
+            env.pop(k, None)
+    return env
+
+
 def _git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
     r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, errors="replace",
                        env=_environment())
@@ -404,7 +432,7 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
         for key in ("out", "err"):
             fds.append(os.open(p[key].name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                                0o600, dir_fd=basefd))
-        env = _environment()
+        env = _client_environment()
         proc = subprocess.Popen([sys.executable, "-I", "-c", _WRAPPER, *client_argv(client, model, effort),
                                  *map(str, fds), p["exit"].name], cwd=str(p["wt"]), env=env,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

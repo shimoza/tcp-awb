@@ -41544,8 +41544,29 @@
    "name": "lab admin: a 401 APIGW.0307 drops the cached token, logs in once more and repeats the call once",
    "run": ".venv/bin/pytest tests/test_tenant_admin_change.py::test_lab_401_apigw_0307_drops_the_cached_token_and_repeats_the_call_once",
    "status": "passing"
+  },
+  {
+   "id": "bqxi-4-side-key-1",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-4",
+   "name": "side: with a host key helper the side drops the app login",
+   "run": ".venv/bin/pytest tests/test_side_key_env_1211.py::test_with_a_host_key_helper_the_side_drops_the_app_login",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-4-side-key-2",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-4",
+   "name": "side: without a host key helper the side keeps the app login",
+   "run": ".venv/bin/pytest tests/test_side_key_env_1211.py::test_without_a_host_key_helper_the_side_keeps_the_app_login",
+   "status": "passing"
+  },
+  {
+   "id": "bqxi-4-side-key-3",
+   "phase": "dev-ask-2026-12-11-tcp-bqxi-4",
+   "name": "side: a broken managed file is no helper",
+   "run": ".venv/bin/pytest tests/test_side_key_env_1211.py::test_a_broken_managed_file_is_no_helper",
+   "status": "passing"
   }
  ],
- "total_tests": 5935,
+ "total_tests": 5938,
  "checked": "2026-11-22"
 }
