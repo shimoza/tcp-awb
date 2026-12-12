@@ -123,7 +123,7 @@ BUILD_PENDING=/opt/tcp-awb/BUILD-PENDING   # awb/deploy.py BUILD_PENDING: the bu
 # minutes by awb host watch (awb/hostwatch.py), which names a file that differs and says that only the seal repairs it.
 #   step_users      makes accounts and changes group memberships
 #   step_homes      chmod and chown of the two homes
-#   step_moves      moves the shared side and chowns its whole tree
+#   step_moves      moves the shared side and chowns its whole tree (a tree already there keeps its file owners)
 #   step_ssh        copies the owner's ssh keys to the work user and reloads sshd
 #   step_winlab     the lab broker: its own flag --winlab, a key and an sshd drop-in
 #   step_work_jobs  cron.deny and the crontab of the work user (its units are step_work_units in a deploy)
@@ -685,9 +685,19 @@ move_projects() {
 step_moves() {
     local shared="$work_home/tcp-shared" kb="$work_home/tcp-kb"
     info "the shared side, the knowledge base and the projects move to the work user"
+    local settled=0
+    # a shared tree that already stands on the work side holds files of two users on purpose: in a folder with the
+    # sticky bit (tenants, outbox, build, notices) the owner replaces only a file of his own, so a chown of the whole
+    # tree stops his jobs (the host move of 2026-12-12: billed costs and the build line of the board)
+    if [ -d "$shared" ] && [ "$(stat -c %U -- "$shared")" = "$WORK_USER" ]; then settled=1; fi
     move_folder tcp-shared
     run mkdir -p "$shared/outbox" "$shared/ledger" "$shared/tenants"
-    run chown -R "$WORK_USER:$WORK_GROUP" "$shared"
+    if [ "$settled" -eq 1 ]; then
+        info "the shared tree is already the work user's: the owner of each file stays"
+        run chown "$WORK_USER:$WORK_GROUP" "$shared" "$shared/outbox" "$shared/ledger" "$shared/tenants"
+    else
+        run chown -R "$WORK_USER:$WORK_GROUP" "$shared"
+    fi
     run chmod 2750 "$shared"
     run chmod -R u+rwX,g+rwX,o-rwx "$shared/outbox" "$shared/tenants"
     # setgid keeps the group, the sticky bit keeps one user from renaming or removing another user's entries

@@ -43343,8 +43343,22 @@
    "name": "SafeParser keeps a value with an apostrophe out on the running Python",
    "run": ".venv/bin/pytest tests/test_safe_usage_1212.py::test_a_real_parser_keeps_the_value_out",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_shared_owner_1212.py::test_a_shared_tree_that_stands_on_the_work_side_keeps_its_file_owners",
+   "phase": "host-2604-2026-12-12",
+   "name": "a repeated seal setup keeps the file owners of the shared tree",
+   "run": ".venv/bin/pytest tests/test_seal_shared_owner_1212.py::test_a_shared_tree_that_stands_on_the_work_side_keeps_its_file_owners",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_shared_owner_1212.py::test_a_tree_that_just_moved_goes_to_the_work_user_whole",
+   "phase": "host-2604-2026-12-12",
+   "name": "a shared tree that just moved goes to the work user whole",
+   "run": ".venv/bin/pytest tests/test_seal_shared_owner_1212.py::test_a_tree_that_just_moved_goes_to_the_work_user_whole",
+   "status": "pass"
   }
  ],
- "total_tests": 6192,
+ "total_tests": 6194,
  "checked": "2026-11-22"
 }
