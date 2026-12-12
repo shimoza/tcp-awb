@@ -43322,8 +43322,29 @@
    "name": "awb lab run keep --run --tenant keeps a failed delete of an ended run and writes its row",
    "run": ".venv/bin/pytest tests/test_lk_lab_keep.py::test_lk_labclient_keeps_a_failed_delete_of_an_ended_run_with_run_and_tenant",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_safe_usage_1212.py::test_the_typed_value_is_cut_whatever_its_quotes",
+   "phase": "host-2604-2026-12-12",
+   "name": "a usage error never repeats the typed value, whatever its quotes",
+   "run": ".venv/bin/pytest tests/test_safe_usage_1212.py::test_the_typed_value_is_cut_whatever_its_quotes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_safe_usage_1212.py::test_the_choices_and_a_plain_message_stay_readable",
+   "phase": "host-2604-2026-12-12",
+   "name": "a usage error keeps the list of choices",
+   "run": ".venv/bin/pytest tests/test_safe_usage_1212.py::test_the_choices_and_a_plain_message_stay_readable",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_safe_usage_1212.py::test_a_real_parser_keeps_the_value_out",
+   "phase": "host-2604-2026-12-12",
+   "name": "SafeParser keeps a value with an apostrophe out on the running Python",
+   "run": ".venv/bin/pytest tests/test_safe_usage_1212.py::test_a_real_parser_keeps_the_value_out",
+   "status": "pass"
   }
  ],
- "total_tests": 6189,
+ "total_tests": 6192,
  "checked": "2026-11-22"
 }

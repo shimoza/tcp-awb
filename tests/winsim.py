@@ -22,6 +22,7 @@ import io
 import os
 import signal
 import sys
+import sysconfig
 import types
 
 FAKE_BINARY = 0x8000
@@ -156,6 +157,8 @@ def install() -> None:
     sys.modules["msvcrt"] = _fake_msvcrt(real_fcntl)
     # the Windows certificate store is not on Linux: the default context reads the files of the system instead
     ssl.SSLContext._load_windows_store_certs = lambda self, storename, purpose: self.set_default_verify_paths()
+    # Python 3.14 reads the build data of the interpreter on first use, by a name made of sys.platform: read it now
+    sysconfig.get_config_vars()
     sys.platform = "win32"
 
     real_io_open = io.open

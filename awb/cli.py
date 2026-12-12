@@ -45,15 +45,28 @@ EXIT_FINDINGS = 1
 EXIT_ERROR = 2
 
 
+# what argparse says before the repr of a typed value; the list of choices behind it is the program's own text
+_TYPED_VALUE = re.compile(r"(invalid choice: |invalid [^:]* value: |ignored explicit argument )"
+                          r".*?( \(choose from [^()]*\))?\Z", re.DOTALL)
+
+
+def safe_usage(message: str) -> str:
+    """A usage error of argparse without the value that was typed. The value is cut by its place in the message, never
+    by its quotes: repr puts a value with an apostrophe into double quotes, and Python 3.14 lists the choices without
+    quotes, so a rule on single quotes let such a value through (2026-12-12)."""
+    for start in ("unrecognized arguments", "ambiguous option"):
+        if message.startswith(start):
+            return start
+    message = _TYPED_VALUE.sub(lambda m: "%s'...'%s" % (m.group(1), m.group(2) or ""), message)
+    return re.sub(r"'[^']*'", "'...'", message)
+
+
 class SafeParser(argparse.ArgumentParser):
     """argparse with usage errors that never echo an argument value (awb check and awb gate use it too)."""
 
     def error(self, message: str):  # noqa: D401 - argparse hook
         self.print_usage(sys.stderr)
-        if message.startswith("unrecognized arguments"):
-            message = "unrecognized arguments"
-        message = re.sub(r"'[^']*'", "'...'", message)
-        print("%s: error: %s" % (self.prog, message), file=sys.stderr)
+        print("%s: error: %s" % (self.prog, safe_usage(message)), file=sys.stderr)
         raise SystemExit(EXIT_ERROR)
 
 
