@@ -43392,8 +43392,15 @@
    "name": "the command prints the table",
    "run": ".venv/bin/pytest tests/test_clients.py::test_the_command_prints_the_table",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_winlab_ports_1212.py::test_a_registered_port_inside_the_range_is_not_named_twice",
+   "phase": "host-2604-2026-12-12",
+   "name": "a registered port inside the range is not named twice",
+   "run": ".venv/bin/pytest tests/test_seal_winlab_ports_1212.py::test_a_registered_port_inside_the_range_is_not_named_twice",
+   "status": "pass"
   }
  ],
- "total_tests": 6199,
+ "total_tests": 6200,
  "checked": "2026-11-22"
 }

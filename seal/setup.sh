@@ -1026,7 +1026,10 @@ step_winlab() {
     run chmod 600 "$WINLAB_DIR/id_ed25519"
     if [ "$real" -eq 1 ] && [ -r "$reg" ]; then
         for p in $(winlab_ports "$reg"); do
-            ports="$ports, $p"
+            # a port of the range is in the set already: named twice, the file differs from the plan of a dry run
+            if [ "$p" -lt 2200 ] || [ "$p" -gt 2299 ]; then
+                ports="$ports, $p"
+            fi
         done
     fi
     for u in $WINLAB_DENY_USERS; do
