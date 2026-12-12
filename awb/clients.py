@@ -196,10 +196,14 @@ def login_command(role: str, conf: dict | None = None) -> str:
     return ""
 
 
-def warnings(view: dict) -> list[tuple[str, str]]:
-    """(role, words) per client whose login needs him."""
+def warnings(view: dict, conf: dict | None = None) -> list[tuple[str, str]]:
+    """(role, words) per client whose login needs him. While the builds run on the key (build_model = key in the host
+    file) the login of the build user is not used and its end is in the table only."""
+    conf = config.host_conf() if conf is None else conf
     out = []
     for r in view["rows"]:
+        if r["user"] == "build" and conf.get("build_model") == "key" and r["state"] in ("soon", "over"):
+            continue
         if r["state"] == "soon":
             by = r["until"] or r["from"]
             out.append((r["user"], "the Claude login of the %s user ends by %s, possibly from %s: sign in again"

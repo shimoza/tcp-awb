@@ -111,3 +111,10 @@ def test_an_old_build_client_is_named_to_development_and_not_to_him(tmp_path, mo
     clients.write(dict(view, rows=[dict(row, updated="2020-01-01")]), path)
     item, = ownerwait.client_items(path)
     assert item.kind == "dev" and item.block is None
+
+
+def test_the_build_login_is_no_step_of_his_while_the_builds_run_on_the_key():
+    view = {"written": None, "rows": [{"user": "build", "version": "2.1.346", "updated": "2026-12-12",
+                                       "from": "2026-12-18", "until": "2026-12-21", "state": "soon"}]}
+    assert clients.warnings(view, {"build_model": "key"}) == []
+    assert len(clients.warnings(view, {"build_model": "login"})) == 1 == len(clients.warnings(view, {}))

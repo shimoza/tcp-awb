@@ -43406,8 +43406,15 @@
    "name": "an old build client is named to development and not to him",
    "run": ".venv/bin/pytest tests/test_clients.py::test_an_old_build_client_is_named_to_development_and_not_to_him",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_the_build_login_is_no_step_of_his_while_the_builds_run_on_the_key",
+   "phase": "clients-2026-12-12",
+   "name": "the build login is no step of his while the builds run on the key",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_the_build_login_is_no_step_of_his_while_the_builds_run_on_the_key",
+   "status": "pass"
   }
  ],
- "total_tests": 6201,
+ "total_tests": 6202,
  "checked": "2026-11-22"
 }
