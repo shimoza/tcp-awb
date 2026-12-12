@@ -145,6 +145,7 @@ KEEP_ANCHOR_LINE = ("refused: keep needs a live row in RESOURCES.md of %s on %s,
                     "live there")
 KEEP_REASON_LINE = "refused: keep takes a reason of 3 to %d plain characters"
 KEEP_ITEM_LINE = "refused: run %s records no live create %s: awb lab run status lists them"
+KEEP_ENDED_LINE = "refused: %s is no ended lab run of %s on %s: awb lab run status lists the runs with leftovers"
 LISTED_DELETE_LINE = ("refused: the delete names %s, listed live in RESOURCES.md of %s: give delete_listed=True "
                       "(labclient.call) and mark its row deleted after")
 REASON_MAX = 200
@@ -3558,11 +3559,21 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             svc._log(uid, alias, "admin", "ANSWER", "lab-run", "-", "ok", project)
             return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "answers": run["answers"]}
         if action == "keep":
+            states = ("live",)
+            named = req.get("run")
+            if named is not None and (run is None or run["id"] != named):
+                # dev ask 2026-12-12-tcp-bqxi-1: a failed or left delete of an ended run may stay on purpose (a free
+                # resource the next run uses); the run then stops listing it for a retry
+                run = next((r for r in load_runs(p) if r.get("id") == named and r.get("project") == project
+                            and tenantname.same(r.get("tenant"), alias) and r.get("state") == "ended"), None)
+                if run is None:
+                    raise _refused(KEEP_ENDED_LINE % (str(named)[:64], project, alias))
+                states = ("failed", "left")
             if run is None:
                 raise _refused(NO_RUN_LINE % (project, alias, alias))
             reason = keep_reason(req.get("reason"))
             item = str(req.get("item") or "")
-            entry = next((c for c in run.get("created", []) if c.get("state") == "live" and item and
+            entry = next((c for c in run.get("created", []) if c.get("state") in states and item and
                           item in (str(c.get("n")), entry_id(c), str(c.get("name") or ""))), None)
             if entry is None:
                 shown = item if re.match(r"^[A-Za-z0-9_.:-]{1,64}$", item) else "of that number"

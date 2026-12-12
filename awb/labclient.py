@@ -2,6 +2,7 @@
 
     awb lab run start --tenant T [--note TEXT]    open a run of this folder's project (only on his word)
     awb lab run keep ITEM --reason TEXT [--tenant T]   keep one recorded create (its number or id) past the end
+    awb lab run keep ITEM --reason TEXT --run RUN --tenant T   keep a failed or left delete of an ended run
     awb lab run end [--tenant T]                  delete what the run made, newest first; report and close it
     awb lab run status                            the open runs of this project and their leftovers
     awb lab run end --keep NAME[,NAME...]         end the run and leave the named OBS buckets (the kept list)
@@ -1136,8 +1137,9 @@ def _parser(action: str) -> argparse.ArgumentParser:
     from awb.cli import SafeParser
 
     helps = {"start": "open a lab run of this folder's project on a lab tenant, only on his word",
-             "keep": "keep one recorded create of the open run past its end (a change to a stand the project holds); "
-                     "its row goes into RESOURCES.md as live",
+             "keep": "keep one recorded create of the open run past its end (a change to a stand the project holds), "
+                     "or with --run and --tenant one failed or left delete of an ended run; its row goes into "
+                     "RESOURCES.md as live",
              "end": "delete what the run made, newest first, report created, removed and failed, close the run",
              "status": "the open runs of this project and their leftovers",
              "answer": "the open run backs this answer: its end waits until the owner has checked the answer",
@@ -1165,6 +1167,9 @@ def _parser(action: str) -> argparse.ArgumentParser:
     if action == "keep":
         ap.add_argument("item", help="the number of the recorded create (awb lab run status) or its id")
         ap.add_argument("--reason", required=True, help="why it stays, one line")
+        ap.add_argument("--run", default=None, metavar="RUN_ID",
+                        help="an ended run whose failed or left deletes it lists (default: the open run of the "
+                             "tenant); the create then stays and the run stops listing it")
     if action in ("start", "end", "keep", "answer", "clear"):
         ap.add_argument("--tenant", required=action == "start", default=None,
                         help="tcp-10491, tcp-10497, tcp-10503 or a granted customer tenant in write mode (end: "
@@ -1219,7 +1224,7 @@ def run_main(argv: list[str]) -> int:
                                      "owner's words that order it")
             return _start(root, project, args.tenant, args.note, listed, args.owner_word)
         if action == "keep":
-            return _keep(root, project, args.tenant, args.item, args.reason)
+            return _keep(root, project, args.tenant, args.item, args.reason, args.run)
         if action == "answer":
             return _answer(root, project, args.tenant, args.answer, args.run)
         if action == "clear":
@@ -1284,10 +1289,15 @@ def _start(root: Path | None, project: str, tenant: str, note: str, listed: list
 
 
 @_boundary
-def _keep(root: Path | None, project: str, tenant: str | None, item: str, reason: str) -> int:
+def _keep(root: Path | None, project: str, tenant: str | None, item: str, reason: str, run: str | None = None) -> int:
     if root is None:
         raise LabClientError("keep runs from the project folder: its RESOURCES.md gets the row")
-    tenant, run = _pick(root, tenant, None)
+    if run is not None and tenant is not None:
+        # an ended run (dev ask 2026-12-12-tcp-bqxi-1): no open run is needed, the key service checks the run
+        _identifier(run, "run")
+        _identifier(tenant, "tenant")
+    else:
+        tenant, run = _pick(root, tenant, run)
     answer = _request({"op": "lab_run", "action": "keep", "project": project, "tenant": tenant, "run": run,
                        "item": item, "reason": reason}, root)
     if not answer.get("ok"):

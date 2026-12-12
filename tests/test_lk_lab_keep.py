@@ -161,3 +161,56 @@ def test_lk_kb_add_says_which_flags_are_required(capsys):
         kb._parser().parse_args(["add", "a statement"])
     err = capsys.readouterr().err
     assert "required: --scope, --tag, --grade, --class, --source and the statement" in err
+
+
+def test_lk_a_failed_delete_of_an_ended_run_is_kept_by_its_run_and_a_second_end_leaves_it(stand, fake):
+    """Dev ask 2026-12-12-tcp-bqxi-1: a free resource whose delete failed (a VPC held by a port the platform left)
+    stays on purpose for the next run: keep with --run names the ended run, the run stops listing it and a second
+    end does not try it again."""
+    svc, uid, _f = stand
+    run = run_op(svc, uid, "start")["run"]
+    vpc = lab_call(svc, uid, "POST", "vpc", "/v1/{project_id}/vpcs", run, body={"vpc": {"name": "lk"}})
+    path = "/v1/%s/vpcs/%s" % ("e" * 32, vpc["data"]["vpc"]["id"])
+    fake.fail.add(path)
+    ended = run_op(svc, uid, "end")
+    assert len(ended["failed"]) == 1
+    no_run = run_op(svc, uid, "keep", item="1", reason="free, the next run uses it")
+    assert not no_run["ok"] and no_run["error"] == labadmin.NO_RUN_LINE % (PROJECT, LAB, LAB)
+    wrong = run_op(svc, uid, "keep", item="1", reason="free, the next run uses it", run="run-20200101-000000-abcd")
+    assert not wrong["ok"] and wrong["error"] == labadmin.KEEP_ENDED_LINE % ("run-20200101-000000-abcd", PROJECT, LAB)
+    kept = run_op(svc, uid, "keep", item="1", reason="free, the next run uses it", run=run)
+    assert kept["ok"] and kept["kept"][0]["id"] == vpc["data"]["vpc"]["id"], kept
+    assert run_op(svc, uid, "status")["runs"] == []
+    fake.fail.clear()
+    again = run_op(svc, uid, "end")
+    assert not again["ok"]                      # nothing left to retry: the run is settled
+    assert path not in fake.deleted
+
+
+def test_lk_keep_of_an_ended_run_takes_only_a_failed_or_left_create(stand, fake):
+    svc, uid, _f = stand
+    run = run_op(svc, uid, "start")["run"]
+    lab_call(svc, uid, "POST", "vpc", "/v1/{project_id}/vpcs", run, body={"vpc": {"name": "lk"}})
+    assert run_op(svc, uid, "end")["failed"] == []
+    removed = run_op(svc, uid, "keep", item="1", reason="free, the next run uses it", run=run)
+    assert not removed["ok"] and removed["error"] == labadmin.KEEP_ITEM_LINE % (run, "1")
+
+
+def test_lk_labclient_keeps_a_failed_delete_of_an_ended_run_with_run_and_tenant(svc, fake, tmp_path, monkeypatch,
+                                                                                 capsys):
+    folder = _folder(tmp_path, STAND)
+    svc._project_row = lambda code: SimpleNamespace(code=code, kind="project", state="active", customer=None,
+                                                    path=str(folder)) if code == PROJECT else None
+    monkeypatch.chdir(folder)
+    monkeypatch.setattr(config, "is_work_user", lambda: False)
+    assert labclient.run_main(["start", "--tenant", LAB]) == 0
+    _s, _h, body = labclient.call("POST", "vpc", "/v1/{project_id}/vpcs", body={"vpc": {"name": "lk"}})
+    fake.fail.add("/v1/%s/vpcs/%s" % ("e" * 32, body["vpc"]["id"]))
+    run = next((folder / "notes" / "lab-runs").glob("run-*.log")).stem
+    labclient.run_main(["end"])
+    capsys.readouterr()
+    assert labclient.run_main(["keep", "1", "--reason", "free, the next run uses it"]) != 0   # no open run
+    assert labclient.run_main(["keep", "1", "--reason", "free, the next run uses it", "--run", run,
+                               "--tenant", LAB]) == 0
+    assert "kept vpc vpcs %s" % body["vpc"]["id"] in capsys.readouterr().out
+    assert "| live | kept from lab run" in (folder / "RESOURCES.md").read_text(encoding="utf-8")

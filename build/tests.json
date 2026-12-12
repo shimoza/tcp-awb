@@ -43301,8 +43301,29 @@
    "name": "awb clean measure without a pack names the zip and AWB_REPO",
    "run": ".venv/bin/pytest tests/test_clean_measure_repo_1211.py::test_a_missing_pack_names_the_zip_and_the_variable",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lk_lab_keep.py::test_lk_a_failed_delete_of_an_ended_run_is_kept_by_its_run_and_a_second_end_leaves_it",
+   "phase": "dev-ask-2026-12-12-tcp-bqxi-1",
+   "name": "lab run keep --run keeps a failed delete of an ended run and a second end leaves it",
+   "run": ".venv/bin/pytest tests/test_lk_lab_keep.py::test_lk_a_failed_delete_of_an_ended_run_is_kept_by_its_run_and_a_second_end_leaves_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lk_lab_keep.py::test_lk_keep_of_an_ended_run_takes_only_a_failed_or_left_create",
+   "phase": "dev-ask-2026-12-12-tcp-bqxi-1",
+   "name": "lab run keep --run takes only a failed or left create of an ended run",
+   "run": ".venv/bin/pytest tests/test_lk_lab_keep.py::test_lk_keep_of_an_ended_run_takes_only_a_failed_or_left_create",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lk_lab_keep.py::test_lk_labclient_keeps_a_failed_delete_of_an_ended_run_with_run_and_tenant",
+   "phase": "dev-ask-2026-12-12-tcp-bqxi-1",
+   "name": "awb lab run keep --run --tenant keeps a failed delete of an ended run and writes its row",
+   "run": ".venv/bin/pytest tests/test_lk_lab_keep.py::test_lk_labclient_keeps_a_failed_delete_of_an_ended_run_with_run_and_tenant",
+   "status": "pass"
   }
  ],
- "total_tests": 6186,
+ "total_tests": 6189,
  "checked": "2026-11-22"
 }
