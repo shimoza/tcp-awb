@@ -13,8 +13,9 @@ dates (between A and B): `from` is the first day the login may end, `until` the 
 file was written. state: ok; soon (from is less than WARN_DAYS away); over (until is past, or the client says it is
 not signed in while the work user or the build user needs the login); off (the owner's client without a login: he
 works in the desktop app, which has its own); unknown (signed in, no date: a client before 2.1.318 names none);
-silent (no answer). The build client is pinned on purpose by seal/setup.sh (BUILD_CLIENT_VERSION): it is never
-updated here.
+silent (no answer). The build client is pinned by version and digest in seal/setup.sh (BUILD_CLIENT_VERSION), so it
+never changes under a running build; BUILD_DAYS after it was installed `old_build` asks development to raise the pin
+(it stood on one version from October to 2026-12-12, until the owner asked why).
 
 Only the sign-in line and the version are taken from the answers. The account, the organisation, a token or a
 credential file is never read, kept or printed.
@@ -35,6 +36,7 @@ from awb import jsonlimit
 
 NAME = "clients.json"                   # beside the state of the host watch
 WARN_DAYS = 7
+BUILD_DAYS = 30
 TIMEOUT = 30
 STATE_MAX = 16 * 1024
 USERS = ("owner", "work", "build")
@@ -207,6 +209,18 @@ def warnings(view: dict) -> list[tuple[str, str]]:
         elif r["state"] == "silent":
             out.append((r["user"], "the Claude client of the %s user gives no answer about its login" % r["user"]))
     return out
+
+
+def old_build(view: dict, today: dt.date | None = None) -> str:
+    """The words for development when the pinned build client is older than BUILD_DAYS, else ""."""
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    for r in view["rows"]:
+        if r["user"] == "build" and r["version"] and r["updated"]:
+            days = (today - dt.date.fromisoformat(r["updated"])).days
+            if days > BUILD_DAYS:
+                return "the build client %s is %d days old: raise BUILD_CLIENT_VERSION in seal/setup.sh" % (
+                    r["version"], days)
+    return ""
 
 
 def show(view: dict) -> str:

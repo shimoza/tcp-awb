@@ -88,8 +88,10 @@ BUILD_FLOOR_GB=10                     # the image is made only when / keeps this
 BUILD_FSTAB="$BUILD_IMAGE $BUILD_ROOT ext4 loop,nofail,nodev,nosuid,noatime 0 0"
 FSTAB=/etc/fstab
 BUILD_CLIENT=/opt/claude-build
-BUILD_CLIENT_VERSION=2.1.296          # the client the build user runs, pinned by version and digest
-BUILD_CLIENT_SHA256=24972e3bc859fab2b46ed4c1e51f7d6130f06d3bd550811a114640de3370d0de
+BUILD_CLIENT_VERSION=2.1.346          # the client the build user runs, pinned by version and digest
+# the digest is the one of the published manifest (downloads.claude.ai/claude-code-releases/VERSION/manifest.json);
+# awb/clients.py asks development for a newer one BUILD_DAYS after it was installed
+BUILD_CLIENT_SHA256=b76dfbed1b73751a5485bb8d44ea15325854909ac82010a77143b6210c220d06
 INSTALL_ONLY="awb-buildd.service"     # installed, never enabled here: the steering session starts it by hand
 CHECK_LEARN_UNIT=awb-check-learn         # .service and .timer: awb check learn as the owner every night (task FP)
 BUILD_FAILED_UNIT=awb-task-failed@.service   # OnFailure= of every task unit (awb/build_units.py FAILED_UNIT, SB5)

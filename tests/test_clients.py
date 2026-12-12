@@ -98,3 +98,16 @@ def test_the_command_prints_the_table(tmp_path, monkeypatch, capsys):
     clients.write(sample(tmp_path, "Sign-in ends: between 2027-01-07 and 2027-01-10 (2027-01-10T07:48:58.664Z)"))
     assert hostwatch.main(["clients"]) == 0
     assert "2027-01-07 .. 2027-01-10" in capsys.readouterr().out
+
+
+def test_an_old_build_client_is_named_to_development_and_not_to_him(tmp_path, monkeypatch):
+    row = {"user": "build", "version": "2.1.296", "updated": "2026-11-12", "from": None, "until": None,
+           "state": "unknown"}
+    view = {"written": "2026-12-12T17:00:00Z", "rows": [row]}
+    assert clients.old_build(view, TODAY) == ""
+    assert "2.1.296 is 31 days old" in clients.old_build(view, TODAY + dt.timedelta(days=1))
+    assert clients.warnings(view) == []
+    path = tmp_path / "clients.json"
+    clients.write(dict(view, rows=[dict(row, updated="2020-01-01")]), path)
+    item, = ownerwait.client_items(path)
+    assert item.kind == "dev" and item.block is None

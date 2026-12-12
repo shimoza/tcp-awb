@@ -1023,8 +1023,11 @@ def client_items(path: Path | None = None) -> list[Item]:
     from awb import clients
 
     try:
-        return [Item("login", text, WHERE_TERMINAL, clients.login_command(role), source="claude login %s" % role)
-                for role, text in clients.warnings(clients.read(path))]
+        view = clients.read(path)
+        out = [Item("login", text, WHERE_TERMINAL, clients.login_command(role), source="claude login %s" % role)
+               for role, text in clients.warnings(view)]
+        old = clients.old_build(view)
+        return out + ([Item("build client", old, "", kind="dev", source="build client old")] if old else [])
     except Exception:
         return []
 

@@ -1392,6 +1392,8 @@ def test_setup_plans_the_build_side_and_its_failure_oneshot_in_the_seal_and_in_e
     two keys and the runner's unit, installed and not enabled; in that order where it matters (the user before its
     folders, the mount before anything on the image). --units-only touches none of it. Planted: the plan of a
     first seal without the build step (cut from a copy of the script) fails every check."""
+    client = re.search(r"^BUILD_CLIENT_VERSION=([0-9.]+)\s", (SEAL / "setup.sh").read_text(encoding="utf-8"), re.M).group(1)
+
     def problems(out: str) -> list[str]:
         lines = out.splitlines()
         cmds = commands(out)
@@ -1420,11 +1422,11 @@ def test_setup_plans_the_build_side_and_its_failure_oneshot_in_the_seal_and_in_e
         if not any(c.startswith("+ runuser -u %s -- env HOME=%s git init --bare --quiet -b main "
                                 "/srv/awb-build/main.git" % (USER, OWNER_HOME)) for c in cmds):
             out_.append("missing: git init")
-        if not any(".local/share/claude/versions/2.1.296 /opt/claude-build/versions/2.1.296.partial  # if missing; "
-                   "kept only with sha256 " in c for c in cmds):
+        if not any((".local/share/claude/versions/%s /opt/claude-build/versions/%s.partial  # if missing; "
+                    "kept only with sha256 " % (client, client)) in c for c in cmds):
             out_.append("missing: the client copy")
         for key in ("build_user = awb-build", "build_root = /srv/awb-build",
-                    "exec /opt/claude-build/versions/2.1.296 \"$@\"", "DISABLE_AUTOUPDATER=1", "Type=oneshot",
+                    "exec /opt/claude-build/versions/%s \"$@\"" % client, "DISABLE_AUTOUPDATER=1", "Type=oneshot",
                     "User=%s" % USER, "ExecStart=/usr/local/bin/awb build failed %i"):
             if "    | " + key not in lines:
                 out_.append("missing: %s" % key)

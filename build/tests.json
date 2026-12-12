@@ -43399,8 +43399,15 @@
    "name": "a registered port inside the range is not named twice",
    "run": ".venv/bin/pytest tests/test_seal_winlab_ports_1212.py::test_a_registered_port_inside_the_range_is_not_named_twice",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_an_old_build_client_is_named_to_development_and_not_to_him",
+   "phase": "clients-2026-12-12",
+   "name": "an old build client is named to development and not to him",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_an_old_build_client_is_named_to_development_and_not_to_him",
+   "status": "pass"
   }
  ],
- "total_tests": 6200,
+ "total_tests": 6201,
  "checked": "2026-11-22"
 }
