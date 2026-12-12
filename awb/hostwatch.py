@@ -8,6 +8,7 @@ writes what it finds where the owner reads it.
     sudo awb host watch            print the findings, write nothing
     sudo awb host watch --write    write them to /var/lib/awb-host-watch/state.json (awb-host-watch.timer, root,
                                    every 15 minutes)
+    awb host clients [--json]      the Claude Code clients of this host and the end of their logins (awb/clients.py)
 
 Drift. The plan of the full seal (`seal/setup.sh --dry-run` of the live release) names every file the seal writes
 with its content, mode and owner (`+ write`), every file it copies (`+ install SRC DST`), every line it appends
@@ -511,6 +512,17 @@ def line(view: dict) -> str:
     return "host: " + "; ".join(parts)
 
 
+def _write_clients() -> None:
+    """The Claude Code clients of the host and the end of their logins (awb/clients.py), beside the state; a fault
+    there never stops the check of the host."""
+    from awb import clients
+
+    try:
+        clients.write(clients.collect())
+    except Exception as err:
+        print("awb host watch: the Claude clients were not checked (%s)" % type(err).__name__, file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     """`awb host watch [--write]`: 0 when the check ran (findings are its result, not its failure), 1 when the
     state could not be written, 2 on a usage error."""
@@ -521,10 +533,19 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("watch", help="as root: the files of the seal against the live release, the awb units whose "
                                      "last run failed and what one side wrote and the other cannot read")
     w.add_argument("--write", action="store_true", help="write the state the console and the board read")
+    c = sub.add_parser("clients", help="the Claude Code clients of this host: version, last update and the end of "
+                                       "each login, from the last check")
+    c.add_argument("--json", action="store_true")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else 2
+    if args.command == "clients":
+        from awb import clients
+
+        seen = clients.read()
+        print(json.dumps(seen, sort_keys=True) if args.json else clients.show(seen))
+        return 0
     if args.command != "watch":
         ap.print_usage(sys.stderr)
         return 2
@@ -537,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as err:
             print("awb host watch: the state could not be written (%s)" % type(err).__name__, file=sys.stderr)
             return 1
+        _write_clients()
     else:
         # every row counts in a run by hand: the reader is looking at this check
         state["drift"] = [dict(r, seen=max(r["seen"], SEEN)) for r in state["drift"]]

@@ -544,7 +544,7 @@ def collect(p: config.Paths | None = None) -> dict:
             "import_failed": import_failed(p), "import_held": import_held(p), **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
             "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels(),
-            "demand": demand(p), "questions": questions(p), "check_ignores": check_ignores(p)}
+            "demand": demand(p), "questions": questions(p), "check_ignores": check_ignores(p), "clients": clients()}
 
 
 def check_ignores(p: config.Paths) -> list[dict]:
@@ -567,6 +567,16 @@ def channels() -> dict:
         return ch.view()
     except Exception:
         return {"rows": [], "bad": 0}
+
+
+def clients() -> dict:
+    """The Claude Code clients of the host and the end of their logins (awb/clients.py); never stops the status."""
+    from awb import clients as cl
+
+    try:
+        return cl.read()
+    except Exception:
+        return {"written": None, "rows": []}
 
 
 def host() -> dict:

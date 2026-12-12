@@ -462,7 +462,11 @@ def host_line(now: dt.datetime | None = None) -> str:
             row["since"] = when(row["since"])
     if view["written"]:
         view["written"] = when(view["written"])
-    return hostwatch.line(view)
+    text = hostwatch.line(view)
+    from awb import clients
+
+    logins = "; ".join(words for _, words in clients.warnings(clients.read()))
+    return "; ".join(t for t in (text, ("" if text else "host: ") + logins if logins else "") if t)
 
 
 def packages_line(p) -> str:

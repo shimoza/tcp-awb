@@ -1017,6 +1017,18 @@ def host_items(path: Path | None = None, now: datetime.datetime | None = None) -
     return [Item("host", text[len("host: "):], "", source=key)]
 
 
+def client_items(path: Path | None = None) -> list[Item]:
+    """A Claude login of this host that ends soon or has ended (awb/clients.py), with the command that renews it: the
+    login is his alone, in his browser."""
+    from awb import clients
+
+    try:
+        return [Item("login", text, WHERE_TERMINAL, clients.login_command(role), source="claude login %s" % role)
+                for role, text in clients.warnings(clients.read(path))]
+    except Exception:
+        return []
+
+
 def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path | None = None,
             view: str = "decisions", code: str | None = None, record: bool = False,
             now: datetime.datetime | None = None) -> tuple[list[Item], int]:
@@ -1034,6 +1046,7 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
               for n in projects.held_notes(p) if n["after"] not in commits]
     items += build_items(runs)
     items += host_items()
+    items += client_items()
     items += billed_items(p)
     items += dataset_items()
     items += refresh_items()

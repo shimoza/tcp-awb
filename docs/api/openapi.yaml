@@ -10139,6 +10139,8 @@ components:
           "$ref": "#/components/schemas/OwnerFacts"
         channels:
           "$ref": "#/components/schemas/OwnerChannels"
+        clients:
+          "$ref": "#/components/schemas/OwnerClients"
         demand:
           "$ref": "#/components/schemas/OwnerDemand"
         questions:
@@ -11214,6 +11216,68 @@ components:
         - drift
         - access
         - unchecked
+    OwnerClients:
+      type: object
+      description: "The Claude Code command lines of the host, their version and the end of their login (awb host clients), checked every 15 minutes with the host check; no account data. No rows for a status file without it."
+      properties:
+        written:
+          type:
+            - string
+            - "null"
+          description: When the check last wrote.
+        rows:
+          type: array
+          description: The Claude Code clients of the host, at most 3.
+          items:
+            type: object
+            properties:
+              user:
+                type: string
+                description: "Whose client: owner, work or build."
+                enum:
+                  - owner
+                  - work
+                  - build
+              version:
+                type:
+                  - string
+                  - "null"
+                description: The version it names.
+              updated:
+                type:
+                  - string
+                  - "null"
+                description: The day its program file was written.
+              from:
+                type:
+                  - string
+                  - "null"
+                description: The first day its login may end.
+              until:
+                type:
+                  - string
+                  - "null"
+                description: The last day its login may end.
+              state:
+                type: string
+                description: ok, soon (less than 7 days), over (ended or missing), off (the owner's client without a login), unknown (signed in, no date) or silent (no answer).
+                enum:
+                  - ok
+                  - soon
+                  - over
+                  - "off"
+                  - unknown
+                  - silent
+            required:
+              - user
+              - version
+              - updated
+              - from
+              - until
+              - state
+      required:
+        - written
+        - rows
     OwnerChannels:
       type: object
       description: "The liveness of the owner's alert channels (awb watch channels, awb/channels.py) as the owner's timer read it; no rows for a status file without it."

@@ -335,6 +335,7 @@ These only cut a text for display or refuse an oversize input or state file. Ver
 - awb/tcp/web/nowhealth.py: `NOTICE_MAX` 4096, `STALE_HOURS` 24, `CACHE_SECONDS` 15, `LISTS_EVERY` 300 s; awb/tcp/web/holds.py: `HOLDS_MAX` 256 KB, `NAMES_MAX` 20.
 - awb/tcp/docsreport.py: `TEXT_MAX` 4000, `TITLE_MAX` 120, `FETCH_MAX` 4 MB, `ROWS_MAX` 200; awb/tcp/docsreview.py: `COMMENT_MAX` 2000, `NOTE_MAX` 300, `FIELD_MAX` 20 000, `ISSUE_MAX` 60 000, `HISTORY_MAX` 2 MB; awb/tcp/docsgithub.py: `LINE_MAX` 4096, `ANSWER_MAX` 2 MB, `FOUND_MAX` 10.
 - awb/reportcodes.py: `MAX_BYTES` 4 MB, `TEXT_MAX` 2000; awb/devask.py: `MAX_BYTES` 128 KB.
+- awb/clients.py: `WARN_DAYS` 7, `TIMEOUT` 30 s per answer of a client, `STATE_MAX` 16 KB.
 - awb/hostwatch.py: `ROWS_MAX` 50, `STATE_MAX` 64 KB; awb/tcp/recheckwatch.py: `STATE_MAX` 64 KB.
 - awb/winlabsession.py: `PRINT_MAX` 2000, `PRINT_SIDE` 1000, `BROKER_MAX_ANSWER` 64 MB; awb/tcp/winbroker.py: `MAX_OUTPUT` 16 MB, `MAX_REQUEST` 16 MB, `MAX_CHUNK` 8 MB, `SENT_MAX` 16 MB.
 - awb/tcp/keys_exchange.py: `STEM_MAX` 40, `CLASH_MAX` 99, `INDEX_MAX` 4 MB, `WEB_MAX_OBJECTS` 2000, `WEB_MAX_ROOT` 1000; awb/tcp/xchg.py: `FIND_MAX` 50.

@@ -43357,8 +43357,43 @@
    "name": "a shared tree that just moved goes to the work user whole",
    "run": ".venv/bin/pytest tests/test_seal_shared_owner_1212.py::test_a_tree_that_just_moved_goes_to_the_work_user_whole",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_the_sign_in_line_gives_the_state_and_the_days",
+   "phase": "clients-2026-12-12",
+   "name": "the sign in line gives the state and the days",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_the_sign_in_line_gives_the_state_and_the_days",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_the_state_carries_no_account_data_and_reads_back",
+   "phase": "clients-2026-12-12",
+   "name": "the state carries no account data and reads back",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_the_state_carries_no_account_data_and_reads_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_a_login_that_ends_soon_reaches_his_list_the_board_and_the_console",
+   "phase": "clients-2026-12-12",
+   "name": "a login that ends soon reaches his list the board and the console",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_a_login_that_ends_soon_reaches_his_list_the_board_and_the_console",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_a_fault_of_the_client_check_never_stops_the_host_check",
+   "phase": "clients-2026-12-12",
+   "name": "a fault of the client check never stops the host check",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_a_fault_of_the_client_check_never_stops_the_host_check",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_the_command_prints_the_table",
+   "phase": "clients-2026-12-12",
+   "name": "the command prints the table",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_the_command_prints_the_table",
+   "status": "pass"
   }
  ],
- "total_tests": 6194,
+ "total_tests": 6199,
  "checked": "2026-11-22"
 }

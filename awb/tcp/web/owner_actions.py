@@ -121,6 +121,8 @@ FACTS_NONE = {"readable": False}
 """`budget` of a status file without it: the model budget is not known."""
 CHANNELS_NONE = {"rows": [], "bad": 0}
 """`channels` of a status file without it: no channel check is known."""
+CLIENTS_NONE = {"written": None, "rows": []}
+"""`clients` of a status file without it: no check of the Claude clients is known."""
 HOST_OFF = {"state": "off", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
 """`host` of a status file without it: no regular check of the host is known."""
 
@@ -154,7 +156,8 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "demand": status.get("demand", {"readable": False}),
                      "questions": status.get("questions", {"readable": False}),
                      "check_ignores": status.get("check_ignores", []),
-                     "channels": status.get("channels", CHANNELS_NONE), **meta}
+                     "channels": status.get("channels", CHANNELS_NONE),
+                     "clients": status.get("clients", CLIENTS_NONE), **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/ui-runs":

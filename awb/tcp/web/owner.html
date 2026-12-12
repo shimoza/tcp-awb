@@ -693,6 +693,9 @@ function loadState(){
     /* awb watch channels */
     var cb=((s.channels||{}).rows||[]).filter(function(r){return /^(silent|failing)$/.test(r.state);});
     if(s.channels){tile(box,"Alert channels",cb.map(function(r){return r.channel+" "+r.state;}).join(", ")||"alive",cb.length?"bad":"ok");}
+    /* awb host clients: the Claude command lines of the host and the end of each login */
+    var cl=(s.clients||{}).rows||[],clw=cl.filter(function(r){return /^(soon|over|silent)$/.test(r.state);});
+    if(cl.length){tile(box,"Claude logins",cl.map(function(r){return r.user+" "+(r.version||"?")+(r.state==="ok"||r.state==="soon"?", ends "+(r.until||r.from):r.state==="over"?", login ended":r.state==="off"?", no login":r.state==="unknown"?", end not named":", no answer");}).join("; "),clw.some(function(r){return r.state!=="soon";})?"bad":clw.length?"warn":"ok");}
     if(s.stale){tile(box,"Owner status","not written since "+when(s.written),"bad");}
     var note=[];
     if(bad.length){note.push(bad.length+" imported file(s) failed and have no copy. The originals are in the vault: fix the cause, then run the redo command of the tile Failed imports.");}

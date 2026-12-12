@@ -108,12 +108,12 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed", "import_held",
-                   "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions", "check_ignores")
+                   "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions", "check_ignores", "clients")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
                 "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels", "demand",
-                "questions", "check_ignores")
+                "questions", "check_ignores", "clients")
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
 FACTS_OPTIONAL = {"no_source"}
@@ -526,6 +526,11 @@ def validate_extras(status: dict) -> None:
         bad("questions")
     if "check_ignores" in status and not check_ignores_ok(status["check_ignores"]):
         bad("check_ignores")
+    if "clients" in status:
+        from awb import clients
+
+        if not clients.view_ok(status["clients"]):
+            bad("clients")
     if "channels" in status:
         from awb import channels
 

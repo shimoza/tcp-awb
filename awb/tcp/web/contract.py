@@ -1256,6 +1256,7 @@ def _schemas() -> dict:
             "budget": ref("OwnerBudget"),
             "facts": ref("OwnerFacts"),
             "channels": ref("OwnerChannels"),
+            "clients": ref("OwnerClients"),
             "demand": ref("OwnerDemand"),
             "questions": ref("OwnerQuestions"),
             "check_ignores": array(obj({
@@ -1506,6 +1507,21 @@ def _schemas() -> dict:
                        "minutes) as the owner's timer read it into the status file; off for a status file without it. "
                        "While the owner's timer itself fails the page shows the stale status as a red tile and "
                        "awb board show still reads the check's own file."),
+        "OwnerClients": obj({
+            "written": string("When the check last wrote.", nullable=True),
+            "rows": array(obj({
+                "user": string("Whose client: owner, work or build.", enum=["owner", "work", "build"]),
+                "version": string("The version it names.", nullable=True),
+                "updated": string("The day its program file was written.", nullable=True),
+                "from": string("The first day its login may end.", nullable=True),
+                "until": string("The last day its login may end.", nullable=True),
+                "state": string("ok, soon (less than 7 days), over (ended or missing), off (the owner's client "
+                                "without a login), unknown (signed in, no date) or silent (no answer).",
+                                enum=["ok", "soon", "over", "off", "unknown", "silent"]),
+            }), "The Claude Code clients of the host, at most 3."),
+        }, description="The Claude Code command lines of the host, their version and the end of their login "
+                       "(awb host clients), checked every 15 minutes with the host check; no account data. No rows "
+                       "for a status file without it."),
         "OwnerChannels": obj({
             "rows": array(obj({
                 "channel": string("mail (the key service's notify to the SMN topic), delivery (confirmed subscriptions "
