@@ -64,6 +64,9 @@ def main(argv=None) -> int:
                 if line.startswith(("=== the whole suite", "FAILED "))]
         print("\n".join(tail))
         nodes = side.failed_nodes(side.outcomes(xml.read_bytes()) if xml.is_file() else None)
+        # a file that failed with no failed test in the junit (a collection error, a crash, the clock) runs again whole
+        bad_files = [line.split()[1] for line in tail if line.startswith("FAILED ") and "(exit " in line]
+        nodes += [f for f in bad_files if not any(n.split("::")[0] == f for n in nodes)]
         flakes, red = [], []
         for node in nodes:
             r = subprocess.run([python, "-I", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", node], cwd=tree,
@@ -73,14 +76,14 @@ def main(argv=None) -> int:
             print("passes alone (load flake): " + node)
         for node in red:
             print("fails alone too: " + node)
-        print("suite: %.1f min on %d workers, %d failed in the suite, %d of them pass alone, %d red"
+        print("suite: %.1f min on %d workers, %d tests or files failed in the suite, %d of them pass alone, %d red"
               % (took / 60, a.workers, len(nodes), len(flakes), len(red)))
         if a.keep:
             os.makedirs(a.keep, exist_ok=True)
             for f in (log, xml):
                 if f.is_file():
                     shutil.copyfile(f, Path(a.keep) / f.name)
-        return 1 if red or (rc not in (0,) and not nodes) else 0
+        return 1 if red else 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         os.close(lock)

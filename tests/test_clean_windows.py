@@ -384,8 +384,13 @@ def test_the_wheel_carries_the_rule_lists_the_namespace_packages_and_the_awb_com
     except ImportError:
         pytest.skip("no setuptools to build the wheel offline")
     tree = tmp_path / "tree"
-    files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                           capture_output=True, check=True).stdout.decode().split("\0")
+    if (ROOT / ".git").exists():
+        files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others",
+                                "--exclude-standard"], capture_output=True, check=True).stdout.decode().split("\0")
+    else:
+        # the build runner's suite runs on an exported tree without .git (tools/suite.py does too): every file
+        files = [str(f.relative_to(ROOT)) for f in ROOT.rglob("*")
+                 if f.is_file() and "__pycache__" not in f.parts and not f.name.endswith(".pyc")]
     for name in files:
         if name and (ROOT / name).is_file() and not name.startswith((".venv", "build/", "tests/")):
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
