@@ -2,7 +2,7 @@
 
 A login of a claude.ai account ends after some weeks whether the client is used or not, and only the owner renews it, in
 his browser. On 2026-12-12 the login of the work user was hours from its end and nothing had said so. The regular
-check of the host (`sudo awb host watch --write`, root, every 15 minutes) asks each client for its version and for
+check of the host (`sudo awb host watch --write`, root) asks, every EVERY_HOURS, each client for its version and for
 `claude auth status --text` as its own user and writes the answer here; the console, the board and the owner's list
 read it and warn WARN_DAYS before the end.
 
@@ -37,6 +37,7 @@ from awb import jsonlimit
 NAME = "clients.json"                   # beside the state of the host watch
 WARN_DAYS = 7
 BUILD_DAYS = 30
+EVERY_HOURS = 12                        # a login ends once in weeks; while one needs him each run of the host check asks
 TIMEOUT = 30
 STATE_MAX = 16 * 1024
 USERS = ("owner", "work", "build")
@@ -184,6 +185,15 @@ def read(path: Path | None = None) -> dict:
     except (OSError, ValueError, TypeError, RecursionError):
         pass
     return {"written": None, "rows": []}
+
+
+def due(view: dict, now: dt.datetime | None = None) -> bool:
+    """Is it time to ask the clients again: no check yet, the last one EVERY_HOURS old, or a warning stands (so it
+    goes away minutes after he signed in)."""
+    if not view["written"] or not view["rows"] or warnings(view):
+        return True
+    last = dt.datetime.strptime(view["written"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    return not dt.timedelta(0) <= (now or dt.datetime.now(dt.timezone.utc)) - last < dt.timedelta(hours=EVERY_HOURS)
 
 
 def login_command(role: str, conf: dict | None = None) -> str:

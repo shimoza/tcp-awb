@@ -518,7 +518,8 @@ def _write_clients() -> None:
     from awb import clients
 
     try:
-        clients.write(clients.collect())
+        if clients.due(clients.read()):
+            clients.write(clients.collect())
     except Exception as err:
         print("awb host watch: the Claude clients were not checked (%s)" % type(err).__name__, file=sys.stderr)
 

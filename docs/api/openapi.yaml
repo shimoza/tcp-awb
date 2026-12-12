@@ -11218,7 +11218,7 @@ components:
         - unchecked
     OwnerClients:
       type: object
-      description: "The Claude Code command lines of the host, their version and the end of their login (awb host clients), checked every 15 minutes with the host check; no account data. No rows for a status file without it."
+      description: "The Claude Code command lines of the host, their version and the end of their login (awb host clients), checked twice a day with the host check; no account data. No rows for a status file without it."
       properties:
         written:
           type:

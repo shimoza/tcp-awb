@@ -43413,8 +43413,15 @@
    "name": "the build login is no step of his while the builds run on the key",
    "run": ".venv/bin/pytest tests/test_clients.py::test_the_build_login_is_no_step_of_his_while_the_builds_run_on_the_key",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clients.py::test_the_clients_are_asked_twice_a_day_and_at_each_run_while_a_warning_stands",
+   "phase": "clients-2026-12-12",
+   "name": "the clients are asked twice a day and at each run while a warning stands",
+   "run": ".venv/bin/pytest tests/test_clients.py::test_the_clients_are_asked_twice_a_day_and_at_each_run_while_a_warning_stands",
+   "status": "pass"
   }
  ],
- "total_tests": 6202,
+ "total_tests": 6203,
  "checked": "2026-11-22"
 }

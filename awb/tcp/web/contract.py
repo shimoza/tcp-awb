@@ -1520,7 +1520,7 @@ def _schemas() -> dict:
                                 enum=["ok", "soon", "over", "off", "unknown", "silent"]),
             }), "The Claude Code clients of the host, at most 3."),
         }, description="The Claude Code command lines of the host, their version and the end of their login "
-                       "(awb host clients), checked every 15 minutes with the host check; no account data. No rows "
+                       "(awb host clients), checked twice a day with the host check; no account data. No rows "
                        "for a status file without it."),
         "OwnerChannels": obj({
             "rows": array(obj({

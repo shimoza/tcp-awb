@@ -118,3 +118,13 @@ def test_the_build_login_is_no_step_of_his_while_the_builds_run_on_the_key():
                                        "from": "2026-12-18", "until": "2026-12-21", "state": "soon"}]}
     assert clients.warnings(view, {"build_model": "key"}) == []
     assert len(clients.warnings(view, {"build_model": "login"})) == 1 == len(clients.warnings(view, {}))
+
+
+def test_the_clients_are_asked_twice_a_day_and_at_each_run_while_a_warning_stands():
+    row = {"user": "work", "version": "2.1.346", "updated": "2026-12-12", "from": "2027-01-07", "until": "2027-01-10",
+           "state": "ok"}
+    view = {"written": "2026-12-12T17:00:00Z", "rows": [row]}
+    assert clients.due({"written": None, "rows": []}, NOW)
+    assert not clients.due(view, NOW + dt.timedelta(hours=11))
+    assert clients.due(view, NOW + dt.timedelta(hours=12))
+    assert clients.due(dict(view, rows=[dict(row, state="soon")]), NOW + dt.timedelta(minutes=15))
