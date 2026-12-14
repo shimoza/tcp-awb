@@ -1978,7 +1978,7 @@ The one sudo command that makes sudo apt update also run awb clean update as you
 
 ### `awb clean doctor`
 
-The proxy settings and whether the object storage and github.com can be reached through them, with the fix when not, and how many commits this install is behind the public main. On Windows also Python, the install, the laptop home, the poppler tools, the proxy of Windows Settings and the local model of --llm (GET http://localhost:4891/v1/models).
+The proxy settings and whether the object storage and github.com can be reached through them, with the fix when not, and how many commits this install is behind the public main. On Windows also Python, the install, the laptop home, the poppler tools, the proxy of Windows Settings and the local model of --llm (GET http://localhost:4891/v1/models); on macOS also Python, the laptop home, poppler and the local model.
 
 ### `awb clean fetch [tcp-xxxx] [--to DIR] [--save] [--again NAME]`
 

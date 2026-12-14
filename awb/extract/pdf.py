@@ -74,8 +74,8 @@ MISSING_NOTE = "poppler tools pdftotext and pdfinfo are missing, install poppler
 
 
 def missing_note() -> str:
-    """The note of a PDF that cannot be read for want of poppler: on Windows where to get the zip (B-138)."""
-    return portable.POPPLER_HINT_WINDOWS if portable.windows() else MISSING_NOTE
+    """The note of a PDF that cannot be read for want of poppler: the way to get it on Windows (B-138) and macOS."""
+    return portable.poppler_hint() if portable.windows() or portable.mac() else MISSING_NOTE
 
 _STANDARD_KEYS = {
     "Title": "title",

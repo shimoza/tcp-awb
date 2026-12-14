@@ -957,16 +957,18 @@ def model_lines(url: str | None = None, opener=None, timeout: float = 5.0) -> li
     lines = ["local model: %s answers, models: %s" % (models_url, "; ".join(names))]
     want = os.environ.get(cleanlm.MODEL_ENV) or cleanlm.DEFAULT_MODEL
     if want not in names:
+        how = ('the line export AWB_CLEAN_LLM_MODEL="NAME" in ~/.zshrc' if portable.mac()
+               else 'setx AWB_CLEAN_LLM_MODEL "NAME"')
         lines.append("local model: awb clean --llm asks for the model %s, which is not among them: set "
-                     "AWB_CLEAN_LLM_MODEL to one of the names above (setx AWB_CLEAN_LLM_MODEL \"NAME\", then open a "
-                     "new terminal)" % re.sub(r"[^\w .:+()/-]", "", want)[:80])
+                     "AWB_CLEAN_LLM_MODEL to one of the names above (%s, then open a new terminal)"
+                     % (re.sub(r"[^\w .:+()/-]", "", want)[:80], how))
     return lines
 
 
 def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
     """`awb clean doctor`: the proxy settings and one HEAD request to each target through the environment's proxy.
     On Windows also Python, the install, the laptop home and its ACL, poppler, the proxy of Windows Settings and the
-    local model of --llm (B-138). Returns the lines and the exit code (0 all reachable, 1 a target failed)."""
+    local model of --llm (B-138); on macOS the same without the proxy of the system. Returns the lines and the exit code (0 all reachable, 1 a target failed)."""
     import platform
     import urllib.error
 
@@ -980,6 +982,12 @@ def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
                                       "pip%s (awb clean update installs the public main again)"
                                       % (" --user" if cleanupdate.user_install() else "")))
         lines.append(windows_home_line())
+        lines.extend(poppler_lines())
+    elif portable.mac():
+        home = laptop.home()
+        lines.append("python: %s" % platform.python_version())
+        lines.append("laptop home: %s, %s" % (home, "there" if home.is_dir() else
+                                              "not there yet, awb clean init makes it"))
         lines.extend(poppler_lines())
     lines += ["%s: %s" % (k, proxy_host(os.environ.get(k)) if "NO_PROXY" not in k.upper()
                           else _proxy_bypass(os.environ.get(k))) for k in PROXY_VARS]
@@ -1016,7 +1024,7 @@ def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
         except Exception as err:  # noqa: BLE001 - every failure gets its fix, never its text
             lines.append("%s: failed, %s" % (label, classify(err)))
             code = EXIT_HELD
-    if win:
+    if win or portable.mac():
         lines.extend(model_lines(opener=model_opener))
     return lines, code
 
@@ -1196,7 +1204,8 @@ def main(argv: list[str] | None = None) -> int:
                        "github.com can be reached through them, with the fix when not, and how many commits this "
                        "install is behind the public main. On Windows also Python, the install, the laptop home, the "
                        "poppler tools, the proxy of Windows Settings and the local model of --llm (GET "
-                       "http://localhost:4891/v1/models).").parse_args(argv[1:])
+                       "http://localhost:4891/v1/models); on macOS also Python, the laptop home, poppler and the "
+                       "local model.").parse_args(argv[1:])
             lines, code = doctor()
             lines.append(cleanupdate.behind_line())
             print("\n".join(lines))

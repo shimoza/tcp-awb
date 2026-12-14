@@ -33,6 +33,7 @@ POPPLER_URL = "https://github.com/oschwartz10612/poppler-windows/releases"
 POPPLER_HINT_WINDOWS = ("poppler is missing: download the release zip of poppler-windows (%s), unpack it, for "
                         "example to C:\\Tools\\poppler, and set AWB_POPPLER to its Library\\bin folder (setx "
                         "AWB_POPPLER C:\\Tools\\poppler\\Library\\bin, then open a new terminal)" % POPPLER_URL)
+POPPLER_HINT_MAC = "poppler is missing: install it with Homebrew (brew install poppler)"
 POPPLER_HINT_LINUX = "poppler is missing: install poppler-utils (sudo apt install poppler-utils)"
 
 NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
@@ -43,6 +44,10 @@ BINARY = getattr(os, "O_BINARY", 0)
 
 def windows() -> bool:
     return sys.platform == "win32"
+
+
+def mac() -> bool:
+    return sys.platform == "darwin"
 
 
 def dir_fd_ok() -> bool:
@@ -118,6 +123,8 @@ def poppler(name: str) -> str | None:
 
 
 def poppler_hint() -> str:
+    if mac():
+        return POPPLER_HINT_MAC
     return POPPLER_HINT_WINDOWS if windows() else POPPLER_HINT_LINUX
 
 

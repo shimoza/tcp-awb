@@ -43427,8 +43427,22 @@
    "name": "the weekly publish step makes the flavors folder for the owner",
    "run": ".venv/bin/pytest tests/test_seal_flavors_folder_1214.py::test_the_weekly_publish_step_makes_the_flavors_folder_for_the_owner",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_mac.py::test_the_doctor_on_a_mac_names_python_home_poppler_and_the_model",
+   "phase": "clean-mac-2026-12-14",
+   "name": "the doctor on a mac names python home poppler and the model",
+   "run": ".venv/bin/pytest tests/test_clean_mac.py::test_the_doctor_on_a_mac_names_python_home_poppler_and_the_model",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_mac.py::test_a_mac_gets_no_setx_line_for_the_model",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a mac gets no setx line for the model",
+   "run": ".venv/bin/pytest tests/test_clean_mac.py::test_a_mac_gets_no_setx_line_for_the_model",
+   "status": "pass"
   }
  ],
- "total_tests": 6204,
+ "total_tests": 6206,
  "checked": "2026-11-22"
 }
