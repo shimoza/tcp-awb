@@ -37,6 +37,9 @@ MARKER = "# awb-local-rules: de-words (GPL or share-alike, never committed)"
 """The first line of the file; the commit gate refuses every file that carries it (class local-licence)."""
 TALK_MARK = "#t "
 """A line of the file that only the rules of a talk read; every other reader takes it for a comment."""
+RU_DIC, RU_AFF = Path("/usr/share/hunspell/ru_RU.dic"), Path("/usr/share/hunspell/ru_RU.aff")
+RU_STEM, RU_RULE = "#r ", "#R "
+"""Lines of the Russian part of the same file: an entry `stem/flags` in small letters, a suffix rule `FLAG strip add cond`."""
 MIN_LEN = 4
 
 SURNAMES = frozenset(w.casefold() for w in """
@@ -277,7 +280,79 @@ def talk_words(dic_text: str, aff: Aff, words: set[str]) -> set[str]:
     return out
 
 
-def build(dic: Path = DIC, aff_path: Path = AFF, out: Path | None = None, today: str | None = None) -> tuple[Path, int]:
+class Russian:
+    """The Russian dictionary as its entries and suffix rules: `word in Russian` takes the ending off and asks for
+    the entry. All forms written out would be some 40 MB."""
+
+    def __init__(self, entries, rules):
+        self.entries: dict[str, str] = {}
+        for stem, flags in entries:
+            stem = stem.replace("ё", "е")
+            self.entries[stem] = self.entries.get(stem, "") + flags
+        self.rules: dict[str, list] = {}
+        for flag, strip, add, cond in rules:
+            self.rules.setdefault(add.replace("ё", "е"), []).append(
+                (flag, strip.replace("ё", "е"), re.compile("" if cond == "." else "(?:%s)$" % cond.replace("ё", "е"))))
+        self.longest = max((len(a) for a in self.rules), default=0)
+
+    def __contains__(self, word: str) -> bool:
+        word = word.casefold().replace("ё", "е")
+        if word in self.entries:
+            return True
+        for n in range(min(self.longest, len(word) - 1) + 1):
+            for flag, strip, cond in self.rules.get(word[len(word) - n:], ()):
+                stem = word[:len(word) - n] + strip
+                if flag in self.entries.get(stem, "") and cond.search(stem):
+                    return True
+        return False
+
+    def __bool__(self) -> bool:
+        return bool(self.entries)
+
+
+def russian_lines(dic: Path, aff: Path) -> list[str]:
+    """The lines of the Russian dictionary for the local file; an entry with a capital is a proper name and stays out.
+    Nothing without the dictionary: it is optional (hunspell-ru)."""
+    try:
+        dic_text, aff_text = dic.read_text(encoding="utf-8"), aff.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return []
+    out = []
+    for raw in dic_text.splitlines()[1:]:
+        entry = raw.split()[0] if raw.strip() else ""
+        stem = entry.partition("/")[0]
+        if len(stem) >= 2 and stem == stem.lower() and re.fullmatch(r"[а-яё-]+", stem):
+            out.append(RU_STEM + entry)
+    for raw in aff_text.splitlines():
+        parts = raw.split()
+        if len(parts) >= 5 and parts[0] == "SFX":
+            strip, add = ("" if x == "0" else x for x in (parts[2], parts[3].partition("/")[0]))
+            out.append(RU_RULE + "\t".join((parts[1], strip, add, parts[4])))
+    return out
+
+
+def load_russian(path: Path | None = None) -> Russian:
+    """The Russian part of the local file; empty for a missing file and for one built without hunspell-ru."""
+    path = path if path is not None else local_path()
+    try:
+        text = path.read_text(encoding="utf-8") if path is not None else ""
+    except OSError:
+        text = ""
+    entries, rules = [], []
+    if text.startswith(MARKER):
+        for line in text.splitlines():
+            if line.startswith(RU_STEM):
+                stem, _, flags = line[len(RU_STEM):].partition("/")
+                entries.append((stem, flags))
+            elif line.startswith(RU_RULE):
+                parts = line[len(RU_RULE):].split("\t")
+                if len(parts) == 4:
+                    rules.append(parts)
+    return Russian(entries, rules)
+
+
+def build(dic: Path = DIC, aff_path: Path = AFF, out: Path | None = None, today: str | None = None,
+          ru_dic: Path = RU_DIC, ru_aff: Path = RU_AFF) -> tuple[Path, int]:
     """Expand and filter the dictionary and write the local file (mode 644). Returns its path and word count."""
     out = Path(out) if out else local_path()
     if out is None:
@@ -294,9 +369,13 @@ def build(dic: Path = DIC, aff_path: Path = AFF, out: Path | None = None, today:
     head = [MARKER, "# source: hunspell de_DE (igerman98), GPLv2/GPLv3", "# version: %s" % (aff.version or "unknown"),
             "# built: %s" % today, "# words: %d" % len(words),
             "# dropped: %d proper-name entries, %d forms by the leak guard" % (counts["proper"], counts["dropped"])]
+    russian = russian_lines(ru_dic, ru_aff)
+    if russian:
+        head.append("# russian: %d entries of hunspell ru_RU (ru_RU.aff and .dic, its own licence)"
+                    % sum(x.startswith(RU_STEM) for x in russian))
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".tmp")
-    tmp.write_text("\n".join(head + sorted(words) + [TALK_MARK + w for w in sorted(talk)]) + "\n", encoding="utf-8")
+    tmp.write_text("\n".join(head + sorted(words) + [TALK_MARK + w for w in sorted(talk)] + russian) + "\n", encoding="utf-8")
     os.chmod(tmp, 0o644)
     os.replace(tmp, out)
     return out, len(words)

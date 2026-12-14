@@ -56,6 +56,9 @@ DEFAULT_TIMEOUT = 120.0
 PIECE = 2000
 MIN_SPLIT = 200
 """A piece of this many characters or more that got no valid answer is asked once more in halves."""
+MAX_TOKENS = 300
+"""Room for some 15 names in a piece. A small model that starts to repeat itself (Herr, Frau, Herr ...) goes on to the
+limit: with 1024 a piece took two minutes on eight cores; the whole objects of a cut answer count (`parse_spans`)."""
 MAX_ANSWER = 1024 * 1024
 KINDS = ("person", "company", "place")
 LOOPBACK_NAMES = ("localhost",)
@@ -70,7 +73,8 @@ PROMPT = (
     "[owner] or [secret] and codes such as CUST-Q7M4 are replaced already: never return them. Products, services, technical "
     "terms, teams, roles and job titles are no names. Copy each name exactly as it stands in the text. Answer with a "
     "JSON list and nothing else, one object per name: [{\"text\": \"...\", \"kind\": \"person\"}], the kind is person, "
-    "company or place. When there is no name, answer [].")
+    "company or place. Name each one once. A title such as Herr, Frau or Mr alone is no name. When there is no name, "
+    "answer [].")
 
 
 class LLMError(Exception):
@@ -133,7 +137,7 @@ class Model:
         """The spans the model proposes for one piece; None when it did not answer, timed out or gave no valid
         JSON."""
         self.sent += 1
-        body = json.dumps({"model": self.model, "temperature": 0, "max_tokens": 1024,
+        body = json.dumps({"model": self.model, "temperature": 0, "max_tokens": MAX_TOKENS,
                            "messages": [{"role": "system", "content": PROMPT},
                                         {"role": "user", "content": piece}]}).encode("utf-8")
         req = urllib.request.Request(self.url, data=body, method="POST",

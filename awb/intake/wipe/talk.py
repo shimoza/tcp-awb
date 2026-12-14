@@ -42,6 +42,8 @@ _TALK_STAMPED, _TALK_PLAIN = 0.015, 0.05
 def is_talk(text: str) -> bool:
     """The words of people who speak to each other (ich, wir, ja, also, yeah, we, ну, вот) are 15 in 1000 of a text
     with four time stamps at its lines or more, 5 in 100 of any other text. Minutes that name who was there are a talk too."""
+    if _recording(text):
+        return True
     if _MINUTES_RE.search(text[:2000]):
         return True
     words = [w.casefold().replace("’", "'") for w in _WORD_RE.findall(text[:200_000])]
@@ -62,12 +64,26 @@ _CAP_RE = re.compile(r"(?<![\w.@/\\&+#-])(?P<v>[%s][%s'’]{2,}(?:-[%s][%s]{2,})
 _CAP_RU_RE = re.compile(r"(?<![\w.@/\\&+#-])(?P<v>[А-ЯЁ][а-яё]{2,}(?:-[А-ЯЁа-яё][а-яё]+)*)(?![\w@/\\+#]|\.\w|-\w)")
 
 
+def _recording(text: str) -> bool:
+    """The running text of a phone recorder: 60 words and more, hardly a capital and hardly a mark."""
+    words = len(re.findall(r"[^\W\d_]{2,}", text))
+    return words >= 60 and _small_letters(text) and len(re.findall(r"[^\w\s'’-]", text)) <= 0.02 * words
+
+
 @functools.lru_cache(maxsize=1)
 def _german_forms() -> frozenset[str]:
     """Every form of the German dictionary the long list of this host or laptop carries for a talk."""
     from awb import dewords
 
     return dewords.load_talk()
+
+
+@functools.lru_cache(maxsize=1)
+def _russian_words():
+    """The Russian dictionary of the same file (hunspell-ru), empty where it was built without one."""
+    from awb import dewords
+
+    return dewords.load_russian()
 
 
 def _german_part(low: str) -> bool:
@@ -90,9 +106,10 @@ def _compound(low: str) -> bool:
     return False
 
 
-def _plain_russian(low: str) -> bool:
-    """A Russian word of the lists, in any case form."""
-    if low in TALK_WORDS or _known_word(low):
+def _plain_russian(low: str, dictionary: bool = False) -> bool:
+    """A Russian word of the lists, in any case form; with `dictionary` also one of the Russian dictionary. A word
+    with a capital is never asked there: a surname or a village is often a word too (Бондарь, Устье)."""
+    if low in TALK_WORDS or _known_word(low) or dictionary and all(w in _russian_words() for w in low.split("-")):
         return True
     for e in _RU_ENDINGS:
         if low.endswith(e) and len(low) - len(e) >= 3:
@@ -255,6 +272,8 @@ def _lower_unknown_words(text: str, blocked) -> list[tuple[int, int, str]]:
     if not _small_letters(text):
         return []
     letters = [c for c in text[:100_000] if c.isalpha()]
+    if sum("а" <= c.lower() <= "я" for c in letters) > 0.8 * len(letters):
+        return _lower_unknown_russian(text, blocked)
     german = _german_text(text)
     if german and not _german_forms():
         return []
@@ -268,6 +287,14 @@ def _lower_unknown_words(text: str, blocked) -> list[tuple[int, int, str]]:
     rx = re.compile(r"(?<![\w.@/'’-])(?P<v>[a-zäöüß]{5,})(?![\w@/'’-])")
     return [(*m.span("v"), "unknown") for m in rx.finditer(text)
             if not word(m.group("v")) and not blocked.hit(*m.span("v"))]
+
+
+def _lower_unknown_russian(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The same in a Russian recording (лицензии надо у врелкова спросить), only with the Russian dictionary."""
+    if not _russian_words():
+        return []
+    return [(*m.span("v"), "unknown") for m in re.finditer(r"(?<![\w.@/'’-])(?P<v>[а-яё]{4,}(?:-[а-яё]+)?)(?![\w@/'’-])", text)
+            if not _plain_russian(m.group("v"), True) and not _technical_word(m.group("v")) and not blocked.hit(*m.span("v"))]
 
 
 _MONTH_NAMES = frozenset(("june", "april", "may", "august", "march", "juni", "juli", "jan"))

@@ -49,7 +49,8 @@ flowchart LR
   secrets are taken out. The register of names lives in an
   encrypted vault that a session cannot read; a session only gets a yes or no from it. Word lists keep ordinary
   words from being taken for names: the lists in `rules/` and, on a host that builds it, a local German list from
-  the hunspell dictionary (`sudo awb rules build-de-words`), which is GPL and so never enters this repository.
+  the hunspell dictionary (`sudo awb rules build-de-words`, with `hunspell-ru` installed also a Russian one), which is
+  GPL and so never enters this repository.
   A speech recognition writes names in lower case, and the wipe reads them there too: a first name or a common
   surname that is no word, a full name, a name after a title, a name glued to a machine word and a company before
   a company word or a legal form. In running speech it also reads a name from the words around it: a first name

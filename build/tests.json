@@ -44043,8 +44043,50 @@
    "name": "the place right after a site word",
    "run": ".venv/bin/pytest tests/test_clean_talk.py::test_the_place_right_after_a_site_word",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_dewords_russian.py::test_a_form_is_found_by_its_entry_and_its_ending",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a form is found by its entry and its ending",
+   "run": ".venv/bin/pytest tests/test_dewords_russian.py::test_a_form_is_found_by_its_entry_and_its_ending",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dewords_russian.py::test_a_proper_name_and_a_missing_dictionary_give_nothing",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a proper name and a missing dictionary give nothing",
+   "run": ".venv/bin/pytest tests/test_dewords_russian.py::test_a_proper_name_and_a_missing_dictionary_give_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dewords_russian.py::test_the_german_readers_take_no_russian_line",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the german readers take no russian line",
+   "run": ".venv/bin/pytest tests/test_dewords_russian.py::test_the_german_readers_take_no_russian_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dewords_russian.py::test_a_russian_surname_in_small_letters_goes_with_the_dictionary_only",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a russian surname in small letters goes with the dictionary only",
+   "run": ".venv/bin/pytest tests/test_dewords_russian.py::test_a_russian_surname_in_small_letters_goes_with_the_dictionary_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dewords_russian.py::test_the_running_text_of_a_recorder_is_a_talk",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the running text of a recorder is a talk",
+   "run": ".venv/bin/pytest tests/test_dewords_russian.py::test_the_running_text_of_a_recorder_is_a_talk",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dewords_russian.py::test_the_answer_of_the_model_is_capped",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the answer of the model is capped",
+   "run": ".venv/bin/pytest tests/test_dewords_russian.py::test_the_answer_of_the_model_is_capped",
+   "status": "pass"
   }
  ],
- "total_tests": 6292,
+ "total_tests": 6298,
  "checked": "2026-11-22"
 }
