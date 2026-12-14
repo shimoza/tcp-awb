@@ -81,8 +81,11 @@ Budget, Lab and grants (grants, kept buckets, lab runs, lab sends), Tenants and 
 address: `#docsrep` opens the documentation reports, `#decisions` the decisions; an old name such as `#asks`,
 `#wipe` or `#health` opens the section it moved into. The first screen, Waits on you, shows only what needs the
 owner: six counter tiles (decisions with how many have a default, documentation drafts that wait, asks that block,
-rows of the name review (the wipe review and the open cross-check candidates), budget warnings and proposals, red and amber health tiles), each a link to its section,
-then the drafts that wait (each opens its draft on `/docs`), the asks that block and the decisions per project.
+rows of the name review (the wipe review and the open cross-check candidates), budget warnings and proposals, red and amber health tiles together with the host check, the alert channels, the Claude logins and the failed imports), each a link to its section,
+then the drafts that wait (each opens its draft on `/docs`), the asks that block with the open project requests and
+the decisions per project. What could not be read is said there and its tile has no colour. The state and the health
+are read every 60 seconds; the decisions and the project requests too, but only while their section is off screen, so
+no button moves under a finger. `Take the default` sends the handle and the digest of the item (docs/owner-guide.md).
 Light, dark or the system theme is chosen in the rail for the visit; the page keeps nothing in a store of the
 browser. The cross-check review in Name review lists the open candidates of `awb anon crosscheck` with codes, each
 with its line of the anonymised copy and the flagged words marked (fetched per row through the owner API, never in

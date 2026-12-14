@@ -153,6 +153,16 @@ a call is checked before the first note is written: a handle whose item was sett
 an item that was answered before are refused in one line. An answered item leaves your list at once (`--all` still
 lists it) and comes off for good when the project settles it. The owner page of the console shows the same handles.
 
+`Take the default` on that page answers the item you read, by its handle and its text and never by its place in the
+list. When the session settled or rewrote the item since the page read it, nothing is sent: the page says that the
+list changed, reads it again and you choose again. The server builds the list every 15 minutes, so a settled item can
+still stand there for a while; its button is off.
+
+The first screen of the console also shows the project requests of the readers that wait for your answer. Its
+`System` tile counts the host check, the alert channels, the Claude logins and the failed imports too and says when
+something could not be read. The decisions and the project requests are read again every minute while their section
+is not on your screen.
+
 ### What your own commands left behind
 
 A session that hands you `awb import`, `awb start`, `awb images release`, `awb register keep` or

@@ -36,6 +36,7 @@ body{margin:0}
 .cc .rail .item:hover{background:var(--surface-sunk);color:var(--ink)}
 .cc .rail .item[aria-current="page"]{background:var(--accent-wash);color:var(--ink);font-weight:500}
 .cc .rail .item .count{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+.cc .rail .item[aria-current="page"] .count{color:var(--ink-soft)}
 .cc .dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
 .cc .dot.ok{background:var(--ok)}.cc .dot.warn{background:var(--warn)}.cc .dot.crit{background:var(--crit)}.cc .dot.idle{background:var(--ink-faint)}
 .cc .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding:0 8px;font-size:12px;color:var(--ink-faint)}
@@ -173,7 +174,7 @@ body{margin:0}
 <div class="tiles" id="home-tiles"><p class="muted">Loading.</p></div>
 <div class="pair">
 <section class="panel" aria-labelledby="h-home-docs"><header><h2 id="h-home-docs">Documentation drafts</h2><a class="btn primary" href="/docs">Open the review</a></header><ul class="wait-list" id="home-docs"><li class="muted">Loading.</li></ul></section>
-<section class="panel" aria-labelledby="h-home-asks"><header><h2 id="h-home-asks">Asks that block</h2><a class="hint" href="#work">All open work</a></header><ul class="wait-list" id="home-asks"><li class="muted">Loading.</li></ul></section>
+<section class="panel" aria-labelledby="h-home-asks"><header><h2 id="h-home-asks">Asks that block and project requests</h2><a class="hint" href="#work">All open work</a></header><ul class="wait-list" id="home-asks"><li class="muted">Loading.</li></ul></section>
 </div>
 <section class="panel" aria-labelledby="h-home-dec"><header><h2 id="h-home-dec">Decisions per project</h2><a class="hint" href="#decisions">Answer them</a></header><ul class="wait-grid" id="home-decisions"><li class="muted">Loading.</li></ul></section>
 </section>
@@ -223,9 +224,9 @@ body{margin:0}
 <h3 id="h-m-history">In the project</h3><div class="scroll"><table aria-labelledby="h-m-history"><thead><tr><th>Id</th><th>Type</th><th>State</th><th>Imported</th></tr></thead><tbody id="m-history"></tbody></table></div>
 <p class="note" id="m-note" role="status"></p></section>
 </div>
-<section class="panel" aria-labelledby="h-requests"><header><h2 id="h-requests">Project requests</h2><span class="hint" id="rq-hint"></span></header>
+<section class="panel" aria-labelledby="h-project-requests"><header><h2 id="h-project-requests">Project requests</h2><span class="hint" id="rq-hint"></span></header>
 <p class="note muted">What readers of the portal asked for (a reader cannot create a project). Create fills New project with the goal of the request: choose the customer there and press Create; the requesting login may open the new code at once. Decline takes an optional short reason the reader sees, without names. Same in the terminal: awb web requests list, create ID or decline ID.</p>
-<div class="scroll"><table aria-labelledby="h-requests"><thead><tr><th>Id</th><th>Sent</th><th>Login</th><th>Kind</th><th>Goal and notes</th><th>State</th><th>Action</th></tr></thead><tbody id="requests"></tbody></table></div><p class="note" id="rq-note" role="status"></p></section>
+<div class="scroll"><table aria-labelledby="h-project-requests"><thead><tr><th>Id</th><th>Sent</th><th>Login</th><th>Kind</th><th>Goal and notes</th><th>State</th><th>Action</th></tr></thead><tbody id="project-requests"></tbody></table></div><p class="note" id="rq-note" role="status"></p></section>
 <section class="panel" aria-labelledby="h-customers"><header><h2 id="h-customers">Customers</h2><span class="hint">New customers are registered in your own terminal.</span></header><div class="scroll"><table><thead><tr><th>Code</th><th>State</th><th>Projects</th></tr></thead><tbody id="customers"></tbody></table></div></section>
 </section>
 
@@ -258,7 +259,7 @@ body{margin:0}
 
 <section class="view" id="v-tenants" aria-labelledby="t-tenants" hidden>
 <div class="head"><div><h1 id="t-tenants" tabindex="-1">Tenants</h1><p class="sub">The tenants of the Workbench with their IAM domain, servers and disks.</p></div></div>
-<section class="panel" aria-labelledby="h-tenants"><header><h2 id="h-tenants">Tenants</h2></header><div class="scroll"><table><thead><tr><th>Tenant</th><th>IAM domain</th><th>Status</th><th>Servers</th><th>Disks</th></tr></thead><tbody id="tenants"></tbody></table></div><p class="note muted">An assistant asks the same without a shell: the internal read-only server <code>awb mcp serve</code> (tenants, billed cost, the estimate, the projects and the board; codes and handles only). Claude Code on the host: <code>claude mcp add awb -- awb mcp serve</code>. It is never public.</p></section>
+<section class="panel" aria-labelledby="h-tenants"><header><h2 id="h-tenants">Tenants</h2></header><div class="scroll"><table><thead><tr><th>Tenant</th><th>IAM domain</th><th>Status</th><th>Servers running</th><th>Disks</th></tr></thead><tbody id="tenants"></tbody></table></div><p class="note muted">An assistant asks the same without a shell: the internal read-only server <code>awb mcp serve</code> (tenants, billed cost, the estimate, the projects and the board; codes and handles only). Claude Code on the host: <code>claude mcp add awb -- awb mcp serve</code>. It is never public.</p></section>
 </section>
 
 <section class="view" id="v-requests" aria-labelledby="t-requests" hidden>
@@ -345,7 +346,7 @@ function route(moved){
   var name=viewOf(typeof location!=="undefined"?location.hash:"");
   VIEWS.forEach(function(v){var s=el("v-"+v);if(s){s.hidden=v!==name;}});
   var rail=el("rail");
-  Array.prototype.forEach.call(rail?rail.children:[],function(a){if(a.getAttribute){a.setAttribute("aria-current",a.getAttribute("data-view")===name?"page":"false");}});
+  Array.prototype.forEach.call(rail?rail.children:[],function(a){if(a.getAttribute){a.setAttribute("aria-current",a.getAttribute("data-view")===name?"page":"false");if(a.getAttribute("data-view")===name&&a.scrollIntoView){a.scrollIntoView({block:"nearest",inline:"center"});}}});
   document.title=TITLE[name]+" · AWB owner";
   if(typeof window!=="undefined"&&window.scrollTo){window.scrollTo(0,0);}
   if(moved){var h=el("t-"+name);if(h&&h.focus){h.focus();}}
@@ -363,7 +364,7 @@ function themeInit(){
   setTheme(now);
 }
 /* ----- the counters of the rail and the first screen, from the answers the sections already fetch ----- */
-var SEEN={state:null,items:null,health:null,tenants:null,projects:null,cross:null};
+var SEEN={state:null,items:null,health:null,tenants:null,projects:null,cross:null,asked:[],error:""};
 var DOC_WAITS={draft:"waits for your yes",approved:"approved, not posted",publishing:"post outcome not known"};
 function railCount(name,n,dot){
   var c=el("n-"+name),d=el("dot-"+name);
@@ -399,6 +400,14 @@ function paintHome(){
     var b=s?(s.budget||{}):{},bWarn=(b.warnings||[]).length,bAsk=(b.proposals||[]).length;
     var tiles=h?h.health:[],bad=tiles.filter(function(t){return t.state==="bad";}).length,warn=tiles.filter(function(t){return t.state==="warn";}).length;
     if(s&&s.stale){bad+=1;}
+    /* the State tiles that ask for an action count too: the host check, the alert channels, the logins, the imports */
+    if(s){
+      if(s.host&&!/^(ok|off)$/.test(s.host.state)){bad+=1;}
+      if(((s.channels||{}).rows||[]).some(function(r){return /^(silent|failing)$/.test(r.state);})){bad+=1;}
+      var logins=((s.clients||{}).rows||[]).filter(function(r){return r.user!=="build"&&/^(soon|over|silent)$/.test(r.state);});
+      if(logins.some(function(r){return r.state!=="soon";})){bad+=1;}else if(logins.length){warn+=1;}
+      if((s.import_failed||[]).length){warn+=1;}
+    }
     var runs=s?(s.lab_runs||[]):[],live=runs.filter(function(r){return r.live_creates;}).length;
     var g=s?(s.grants||{bucket:[],egress:[]}):{bucket:[],egress:[]},grantCount=(g.bucket||[]).length+(g.egress||[]).length+(s?(s.kept||[]).length:0);
     var req=s?((s.requests||{}).rows||[]):[];
@@ -412,20 +421,22 @@ function paintHome(){
       railCount("lab",runs.length+grantCount,live?"warn":"idle");
       railCount("requests",req.length,"idle");
     }
-    if(h||s){railCount("system",bad+warn||"",bad?"crit":warn?"warn":"ok");}
+    if(h||s){railCount("system",bad+warn||"",bad?"crit":warn?"warn":s&&h?"ok":"");}
     if(SEEN.tenants){railCount("tenants",SEEN.tenants.length,"idle");}
     if(SEEN.projects){railCount("projects",SEEN.projects.length,"idle");}
-    var waiting=(d?items.length:0)+docsWait.length+blocking.length+bAsk;
-    railCount("home",waiting,waiting?"warn":"ok");
+    var waiting=(d?items.length:0)+docsWait.length+blocking.length+bAsk+SEEN.asked.length;
+    railCount("home",waiting,waiting?"warn":s&&d?"ok":"");
     /* the counter tiles */
     var box=el("home-tiles");clear(box);
-    countTile(box,"decisions","Decisions",d?String(items.length):"-",d?(items.length?withDefault+" with a default":"none open"):"not read yet",d&&items.length?"warn":"ok");
-    countTile(box,"docsrep","Documentation drafts",s?String(docsWait.length):"-",s?(docs.length?docsWait.length+" of "+docs.length+" wait for you":"no draft"):"not read yet",docsWait.length?"warn":"ok");
-    countTile(box,"work","Asks that block",s?String(blocking.length):"-",s?asks.length+" open asks, "+(q.readable?(q.rows||[]).length+" queue rows":"queue not readable"):"not read yet",blocking.length?"crit":!q.readable?"warn":"ok");
-    countTile(box,"names","Name review",s?String(namesWait):"-",s?wipeWait+" wipe, "+xc+" cross-check; "+(wl.learned||0)+" learned, "+(wl.refused||0)+" refused":"not read yet",namesWait?"warn":"ok");
+    countTile(box,"decisions","Decisions",d?String(items.length):"-",d?(items.length?withDefault+" with a default":"none open"):"not read yet",!d?"":items.length?"warn":"ok");
+    countTile(box,"docsrep","Documentation drafts",s?String(docsWait.length):"-",s?(docs.length?docsWait.length+" of "+docs.length+" wait for you":"no draft"):"not read yet",!s?"":docsWait.length?"warn":"ok");
+    countTile(box,"work","Asks that block",s?String(blocking.length):"-",s?asks.length+" open asks, "+(q.readable?(q.rows||[]).length+" queue rows":"queue not readable"):"not read yet",!s?"":blocking.length?"crit":!q.readable?"warn":"ok");
+    countTile(box,"names","Name review",s?String(namesWait):"-",s?wipeWait+" wipe, "+xc+" cross-check; "+(wl.learned||0)+" learned, "+(wl.refused||0)+" refused":"not read yet",!s?"":namesWait?"warn":"ok");
     countTile(box,"budget","Budget",s?String(bWarn+bAsk):"-",!s?"not read yet":!b.readable?"not known":bWarn+" warnings, "+bAsk+" wait on you",!s||!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
-    countTile(box,"system","System",h||s?String(bad+warn):"-",h||s?(bad||warn?bad+" red, "+warn+" amber":"all green"):"not read yet",bad?"crit":warn?"warn":"ok");
+    countTile(box,"system","System",h||s?String(bad+warn):"-",h||s?(bad||warn?bad+" red, "+warn+" amber":s&&h?"all green":s?"health not read":"state not read"):"not read yet",bad?"crit":warn?"warn":s&&h?"ok":"");
     if(s){el("home-sub").textContent="Only what needs your word or your eye. Every tile opens its section. As of "+when(s.written)+(s.stale?", older than five minutes":"")+".";}
+    if(SEEN.error){el("home-sub").textContent="The owner state could not be read: "+SEEN.error+(s?" The counters are from "+when(s.written)+".":" The counters below are not complete.")+" The page tries again every minute.";
+      if(!s){waitEmpty(el("home-docs"),"Not read.");waitEmpty(el("home-asks"),"Not read.");}}
     /* the drafts, the asks that block and the decisions per project */
     if(s){
       var list=el("home-docs");clear(list);
@@ -433,6 +444,8 @@ function paintHome(){
       docsWait.forEach(function(x){waitRow(list,x.id,x.title+" · "+DOC_WAITS[x.state],"/docs#"+x.id,"Open");});
       list=el("home-asks");clear(list);
       if(!blocking.length){waitEmpty(list,asks.length?"No ask blocks a project. "+asks.length+" open asks in Open work.":"No open ask.");}
+      if(SEEN.asked.length&&!blocking.length){clear(list);}
+      SEEN.asked.forEach(function(r){waitRow(list,r.id,"project request of "+r.login+", "+age(r.created),"#projects","Answer");});
       blocking.forEach(function(x){waitRow(list,x.a.code,(x.a.title!=null?x.a.title:"withheld by the name check ("+x.a.withheld+")")+" · "+x.kind+", "+age(x.a.created));});
     }
     if(d){
@@ -584,7 +597,7 @@ function showDocsReports(s){
     el("docsrep-note").textContent=(r.readable?"":"The drafts could not be read. ")+(rows.length?waiting+" of "+rows.length+" wait for you."+(r.folder?" The files lie in "+r.folder+".":""):"");
     if(!rows.length){empty(body,6,"No draft.");return;}
     rows.forEach(function(x){
-      var tr=document.createElement("tr");cell(tr,x.id,"mono");cell(tr,words[x.state]||x.state);cell(tr,x.repo.replace("opentelekomcloud-docs/",""),"mono");
+      var tr=document.createElement("tr");var idc=cell(tr,"","mono"),open=document.createElement("a");open.href="/docs#"+x.id;open.textContent=x.id;idc.appendChild(open);cell(tr,words[x.state]||x.state);cell(tr,x.repo.replace("opentelekomcloud-docs/",""),"mono");
       cell(tr,x.title+(x.url?" ("+x.url+")":""));cell(tr,x.kb+", "+x.checked,"mono");cell(tr,x.drafted);body.appendChild(tr);
     });
   }catch(e){empty(el("docsrep"),6,"Documentation reports unavailable.");}
@@ -657,7 +670,7 @@ function showSent(s){
 function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==="plain"?"ok":d.state==="locked"?"warn":"bad";return [d.state+(d.since?" since "+when(d.since):""),t];}
 function loadState(){
   return api("/api/owner/state").then(function(s){
-    csrf=s.csrf||"";SEEN.state=s;showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");showDemand(s.demand||{});showQuestions(s.questions||{});var box=el("state");clear(box);
+    csrf=s.csrf||"";SEEN.state=s;SEEN.error="";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");showDemand(s.demand||{});showQuestions(s.questions||{});var box=el("state");clear(box);
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");
@@ -703,12 +716,12 @@ function loadState(){
     hd.forEach(function(d){note.push(d.path+" differs from the release ("+d.what+") since "+when(d.since)+": "+(d.repair==="deploy"?"the next deploy repairs it.":"only the full seal repairs it."));});
     cb.forEach(function(r){note.push(r.channel+": "+r.why+".");});
     ha.forEach(function(a){note.push(a.count+" file"+(a.count===1?"":"s")+" under "+a.area+" cannot be read by the other side (owner or work user).");});
-    if(s.vault&&s.vault.state==="locked"){note.push("The vault is locked. Unlock it in your terminal.");}
-    if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Unlock it in your terminal.");}
+    if(s.vault&&s.vault.state==="locked"){note.push("The vault is locked. Run awb unlock as ubuntu in your own terminal.");}
+    if(s.keys&&s.keys.state==="locked"){note.push("The key service is locked. Run awb unlock as ubuntu in your own terminal.");}
     if(s.stale){note.push("The status is older than five minutes ("+when(s.written)+").");}
     el("state-note").textContent=note.join(" ");
     paintHome();
-  }).catch(function(e){el("state-note").textContent=e.message;});
+  }).catch(function(e){el("state-note").textContent=e.message;SEEN.error=e.message;paintHome();});
 }
 function loadIntake(){
   return api("/api/owner/intake").then(function(d){
@@ -725,30 +738,47 @@ function loadIntake(){
     });
   }).catch(function(){empty(el("intake"),3,"Not available.");});
 }
+/* what he sent in this visit and what the server refused as changed, by the item itself and never by its place: the
+   server builds the list every 15 minutes, so a sent or settled item can come back once more */
+var SENT={},GONE={};
+function itemKey(item){return [item.code,handle(item),item.digest||"",item.text].join(" ");}
 function loadDecisions(){
   return api("/api/owner/items").then(function(d){
     SEEN.items=d;paintHome();
     var body=el("decisions");clear(body);
     el("decisions-note").textContent=d.stale?"The decisions are older than five minutes ("+when(d.written)+"). Reload for the latest status.":"";
-    if(!d.items.length){empty(body,3,"No decisions.");return;}
+    if(!d.items.length){empty(body,3,"No decisions.");return true;}
     d.items.forEach(function(item){
       var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);
       var action=cell(tr,"");
       if(item.has_default){
-        var button=document.createElement("button");button.type="button";button.textContent="Take the default";
+        var key=itemKey(item),button=document.createElement("button");button.type="button";button.textContent="Take the default";
         var note=document.createElement("p");note.className="note";note.setAttribute("role","status");
         button.addEventListener("click",function(){
           if(button.disabled){return;}
           button.disabled=true;note.textContent="Sending.";
-          api("/api/owner/items/take-default",{method:"POST",body:{code:item.code,item:item.item}})
-          .then(function(){note.textContent="sent to the session";note.className="note ok";})
-          .catch(function(e){note.textContent=e.message;note.className="note bad";button.disabled=false;});
+          /* the handle and the digest name the item he reads; its place moves when an item above is settled */
+          api("/api/owner/items/take-default",{method:"POST",body:{code:item.code,item:item.item,handle:item.handle,digest:item.digest}})
+          .then(function(){SENT[key]=true;note.textContent="sent to the session";note.className="note ok";})
+          .catch(function(e){
+            note.textContent=e.message;note.className="note bad";button.disabled=false;
+            if(!/^The list changed/.test(e.message)){return;}
+            if(item.handle&&item.digest){GONE[key]=true;}
+            return loadDecisions().then(function(read){el("decisions-note").textContent="The list changed: "+(handle(item)||"the item")+" of "+item.code+" was settled or rewritten since you read it. Nothing was sent. "+(read?"The list was read again, choose again.":"The list could not be read again, reload the page.");});
+          });
         });
+        if(SENT[key]){button.disabled=true;note.textContent="sent to the session";note.className="note ok";}
+        else if(GONE[key]){button.disabled=true;note.textContent="settled or rewritten since; the list follows within 15 minutes";}
         action.appendChild(button);action.appendChild(note);
       }else{action.textContent=item.app;}
       body.appendChild(tr);
     });
-  }).catch(function(e){empty(el("decisions"),3,"Decisions unavailable.");el("decisions-note").textContent=e.message;});
+    return true;
+  }).catch(function(e){
+    /* a list that was read before stays on screen: one failed reading of the minute does not empty it */
+    if(!SEEN.items){empty(el("decisions"),3,"Decisions unavailable.");waitEmpty(el("home-decisions"),"Not read.");}
+    el("decisions-note").textContent=(SEEN.items?"The list could not be read again: ":"")+e.message;return false;
+  });
 }
 function loadCustomers(){
   return api("/api/customers").then(function(d){
@@ -810,10 +840,13 @@ function uploadFiles(ev){
   .then(function(){el("m-send").disabled=false;});
 }
 /* the project requests of the readers: Create runs New project below with the goal of the request, Decline marks it */
+var rqError="";   /* the last failed reading of the list: the next good one takes it off the screen */
 var fromRequest=null;   /* {id, login, rid}: New project creates this request's project; the rid stays for a retry */
 function loadRequests(){
   return api("/api/owner/project-requests").then(function(d){
-    var body=el("requests");clear(body);el("rq-hint").textContent=d.open+" open";
+    var body=el("project-requests");clear(body);el("rq-hint").textContent=d.open+" open";
+    if(rqError&&el("rq-note").textContent===rqError){el("rq-note").textContent="";}rqError="";
+    SEEN.asked=d.requests.filter(function(r){return r.state==="open";});paintHome();
     if(!d.requests.length){empty(body,7,"No requests.");return;}
     d.requests.forEach(function(r){
       var tr=document.createElement("tr");cell(tr,r.id,"mono");cell(tr,when(r.created));cell(tr,r.login,"mono");cell(tr,r.kind);
@@ -829,7 +862,10 @@ function loadRequests(){
       }
       body.appendChild(tr);
     });
-  }).catch(function(e){empty(el("requests"),7,"Not available.");el("rq-note").textContent=e.message;});
+  }).catch(function(e){
+    if(!el("project-requests").firstChild){empty(el("project-requests"),7,"Not available.");}
+    rqError="The requests could not be read: "+e.message;el("rq-note").textContent=rqError;
+  });
 }
 function takeRequest(r){
   if(!fromRequest||fromRequest.id!==r.id){fromRequest={id:r.id,login:r.login,rid:rid()};}
@@ -870,7 +906,7 @@ function loadTenants(){
     SEEN.tenants=d.tenants;paintHome();
     var body=el("tenants");clear(body);
     if(!d.tenants.length){empty(body,5,"No tenants.");return;}
-    d.tenants.forEach(function(t){var tr=document.createElement("tr");cell(tr,t.old_alias?t.name+" (was "+t.old_alias+")":t.name||t.alias);cell(tr,t.domain_name);cell(tr,t.project_grants===false?t.status+", out of the project grants":t.status);cell(tr,t.counts?t.counts.ecs:null);cell(tr,t.counts?t.counts.evs:null);body.appendChild(tr);});
+    d.tenants.forEach(function(t){var tr=document.createElement("tr");cell(tr,t.old_alias?t.name+" (was "+t.old_alias+")":t.name||t.alias);cell(tr,t.domain_name);cell(tr,t.project_grants===false?t.status+", out of the project grants":t.status);cell(tr,t.counts?(t.counts.running==null?"?":t.counts.running)+" of "+(t.counts.ecs==null?"?":t.counts.ecs):null);cell(tr,t.counts?t.counts.evs:null);body.appendChild(tr);});
   }).catch(function(){empty(el("tenants"),5,"Not available.");});
 }
 /* the review queue of the wipe learning loop (awb/tcp/web/wipe_review.py): the rows carry codes; the value of a
@@ -971,7 +1007,11 @@ try{themeInit();}catch(e){}
 route(false);
 if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",function(){route(true);});}
 loadState().then(function(){loadHealth();loadDecisions();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadRequests();loadTenants();});
-setInterval(function(){loadState();loadHealth();},60000);
+setInterval(function(){
+  /* the lists with buttons are read again only while their section is off screen: nothing moves under his finger */
+  var here=viewOf(location.hash);loadState();loadHealth();
+  if(here!=="decisions"){loadDecisions();}if(here!=="projects"){loadRequests();}
+},60000);
 })();
 </script>
 </body>

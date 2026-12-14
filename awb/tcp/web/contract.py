@@ -1802,12 +1802,17 @@ def _schemas() -> dict:
         }, required=["request"]),
         "TakeDefaultRequest": obj({
             "code": ref("ProjectCode"),
-            "item": integer("Zero-based index into the project's OPEN.md owner items, in owner status --all CODE "
-                            "order. The service reads the list itself.", minimum=0),
-        }, description="Additional fields are ignored; no request text enters the note."),
+            "item": integer("The place the item had in the list. It never chooses the item: a place moves when an "
+                            "item above is settled.", minimum=0),
+            "handle": string("The handle of the item on the page, from GET /api/owner/items.",
+                             pattern=r"^[a-z0-9]{4}-([1-9][0-9]{2}|[1-9][0-9]{4})$"),
+            "digest": string("The digest of the item on the page, from GET /api/owner/items.",
+                             pattern=r"^[0-9a-f]{16}$"),
+        }, description="The service answers the open item that has this handle and this digest. Additional fields are "
+                       "ignored; no request text enters the note."),
         "TakeDefaultResult": obj({
             "code": ref("ProjectCode"),
-            "item": integer(minimum=0),
+            "item": integer("The place of the item in OPEN.md now.", minimum=0),
             "note": string("Project-relative note handle under notes/from-dev/."),
             "taken": boolean("True for a new note; false for an item already recorded in the ledger."),
         }),
@@ -2070,6 +2075,8 @@ def _schemas() -> dict:
             "handle": string("The handle of `awb owner answer`: the four signs of the project code and digits from "
                              "the hash of the item text. It belongs to the text, not to the place of the item.",
                              pattern=r"^[a-z0-9]{4}-([1-9][0-9]{2}|[1-9][0-9]{4})$"),
+            "digest": string("The first 16 signs of the SHA-256 of the whole item text. take-default needs it beside "
+                             "the handle: a handle can come back for another text.", pattern=r"^[0-9a-f]{16}$"),
         }, required=["code", "item", "text", "has_default", "app"], closed=True),
         "OwnerItems": obj({"items": array(ref("OwnerItem"), "Project decisions in owner status order and limits."),
                            "written": string(format="date-time"), "stale": boolean()}),
@@ -2980,7 +2987,7 @@ def _owner_paths() -> dict:
                         "has_default": False, "app": "app: SSH host awb-test, folder /work/tcp-q7m4"}]},
             "From the status file written by awb owner status --write, including the checked app line. "
             "Owner-actions reads no project files. Old status files return an empty items list. "
-            "The page posts code and item to take-default only when has_default is true.")},
+            "The page posts code, item, handle and digest to take-default only when has_default is true.")},
         "/api/owner/wipe-review": {"get": operation(
             "listWipeReview", "owner", "The waiting rows of the review queue of the wipe learning loop.", {
                 "200": answer("From the review queue of the vault (awb wipe-learn list), codes only.",
@@ -3173,10 +3180,14 @@ def _owner_paths() -> dict:
                                             "note": "notes/from-dev/2026-11-14-1.md", "taken": True},
                                   "repeat": {"code": "tcp-q7m4", "item": 0,
                                              "note": "notes/from-dev/2026-11-14-1.md", "taken": False}}),
-                "400": refusal("A project code and an integer item index are required.",
+                "400": refusal("A project code and an integer item are required, handle and digest are strings.",
                                "Invalid take-default request."),
                 "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
-                "409": refusal("The project is not active, the index is out of range or the item fails its check.",
+                "409": refusal("No open owner item has this handle and this digest (it was settled or rewritten; a page "
+                               "from before 2026-12-14 names none). Nothing is written and the page "
+                               "reads its list again. An inactive project and an item without a Default: are "
+                               "refused with the second text.",
+                               "The list changed. Nothing was sent. Reload the page and choose again.",
                                "The project or owner item is unavailable."),
                 "503": refusal("The project, note writer, name check or ledger is unavailable.",
                                "The owner action could not finish."),
@@ -3189,7 +3200,8 @@ def _owner_paths() -> dict:
                            "Extra body fields are ignored. A receipt for the full item prevents duplicate writes "
                            "across concurrent requests and service restarts. At its next prompt the session reads "
                            "the note, acts on the default and closes the item under UX6.",
-            body=json_body("TakeDefaultRequest", {"first": {"code": "tcp-q7m4", "item": 0}}), post=True)},
+            body=json_body("TakeDefaultRequest", {"first": {
+                "code": "tcp-q7m4", "item": 0, "handle": "q7m4-417", "digest": "0123456789abcdef"}}), post=True)},
         "/api/owner/publish": {"post": operation(
             "publishOwnerRun", "owner", "Publish the newest PASS run of the UI queue.", {
                 "200": answer("Published; the page before is kept as a backup and the newest 10 backups stay.",

@@ -282,12 +282,14 @@ def project_app(p: config.Paths, code: str, root: Path) -> str:
 
 
 def page_items(p: config.Paths) -> list[dict]:
-    """Only the checked project decisions of the normal owner status view, with stable source indexes."""
-    from awb import codes
+    """Only the checked project decisions of the normal owner status view, with their source indexes.
+    The handle and the digest of the whole text name the item for the button of the page: the index moves."""
+    from awb import codes, owneranswer
 
     items, _ = collect(p)
     return [{"code": it.label, "item": it.item, "text": it.text,
-             "has_default": it.has_default, "app": it.app, **({"handle": it.handle} if it.handle else {})}
+             "has_default": it.has_default, "app": it.app,
+             **({"handle": it.handle, "digest": owneranswer.item_hash(it.source)} if it.handle else {})}
             for it in items if it.kind == "owner" and it.item is not None and codes.is_project_code(it.label)]
 
 
@@ -333,7 +335,10 @@ def _validate_decisions(status: dict) -> None:
         if isinstance(row, dict) and "handle" in row and not (isinstance(row["handle"], str)
                                                               and handle_re.fullmatch(row["handle"])):
             raise status_shape.StatusError("the status field decisions has an unexpected shape")
-        if (not isinstance(row, dict) or set(row) - {"handle"} != keys or not isinstance(row["code"], str) or
+        if isinstance(row, dict) and "digest" in row and not (isinstance(row["digest"], str)
+                                                              and re.fullmatch(r"[0-9a-f]{16}", row["digest"])):
+            raise status_shape.StatusError("the status field decisions has an unexpected shape")
+        if (not isinstance(row, dict) or set(row) - {"handle", "digest"} != keys or not isinstance(row["code"], str) or
                 not codes.is_project_code(row["code"]) or type(row["item"]) is not int or row["item"] < 0 or
                 not isinstance(row["has_default"], bool) or
                 not isinstance(row["text"], str) or not 0 < len(row["text"]) <= TEXT_MAX or

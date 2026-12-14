@@ -418,7 +418,8 @@ def _decisions(p: config.Paths, path: Path | None = None) -> tuple[list, int]:
         old = jsonlimit.loads(raw)
         ownerwait._validate_decisions(old)
         built = old.get("decisions_built")
-        if type(built) is int and 0 <= now - built < DECISIONS_EVERY and "decisions" in old:
+        if type(built) is int and 0 <= now - built < DECISIONS_EVERY and "decisions" in old and \
+                all("digest" in row for row in old["decisions"]):      # a list of an older release: its buttons fail
             return old["decisions"], built
     except (OSError, ValueError, AttributeError, TypeError, RecursionError, StatusError):
         pass

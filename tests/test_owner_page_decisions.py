@@ -1,7 +1,5 @@
-"""UX21: status-file decisions and the owner page's real JavaScript, without npm dependencies."""
+"""UX21: status-file decisions of the owner page. The page itself: tests/test_owner_ux_1214.py."""
 import json
-import re
-import subprocess
 from pathlib import Path
 from email.message import Message
 from types import SimpleNamespace
@@ -16,7 +14,6 @@ from tests import fixtures as fx
 from tests.test_web_owner_api import OWNER, status_doc
 from tests.test_owner_take_default import Body, Site, DOMAIN
 
-PAGE = Path(__file__).resolve().parents[1] / "awb/tcp/web/owner.html"
 ROUTE = "/api/owner/items"
 
 
@@ -141,96 +138,6 @@ def test_malformed_decisions_are_refused_on_write_and_read(tmp_path, change):
     assert path.read_bytes() == before
     path.write_text(json.dumps(broken))
     assert owner_actions.read_status(path) is None
-
-
-# Run the complete inline script with a tiny DOM and deferred fetch. Assertions exercise
-# actual click listeners and promise transitions; no copied implementation or source matching.
-HARNESS = r'''
-const assert = require("assert");
-const vm = require("vm");
-class Element {
-  constructor(tag) { this.tagName=tag; this.children=[]; this.listeners={}; this.disabled=false; this.value=""; this.textContent=""; }
-  appendChild(c) { this.children.push(c); return c; }
-  removeChild(c) { this.children.splice(this.children.indexOf(c),1); }
-  get firstChild() { return this.children[0]; }
-  setAttribute(k,v) { this[k]=v; }
-  addEventListener(k,f) { (this.listeners[k] ||= []).push(f); }
-  fire() { for (const f of this.listeners.click||[]) f({preventDefault(){}}); }
-}
-const nodes={};
-for (const id of INPUT.html.matchAll(/id="([^"]+)"/g)) nodes[id[1]]=new Element("div");
-const document={getElementById:id=>nodes[id],createElement:tag=>new Element(tag)};
-let calls=[],pending=[],intervals=[];
-const row={code:"tcp-q7m4",item:7,text:"owner: review ecs-1.",has_default:true,app:"app: SSH host awb-test, folder /work/tcp-q7m4"};
-function response(status,data) {return {status,ok:status>=200&&status<300,headers:{get:()=>"application/json"},json:()=>Promise.resolve(data)};}
-function fetch(path,opts) {
-  if (opts.method==="POST") { calls.push({path,...opts}); return new Promise(resolve=>pending.push(resolve)); }
-  let data={};
-  if(path==="/api/owner/state") data={csrf:"csrf-test",vault:{state:"unlocked"},keys:{state:"unlocked"}};
-  if(path==="/api/owner/items") data={items:[row,{...row,item:8,has_default:false}],stale:false};
-  if(path.endsWith("ui-runs")) data={runs:[]};
-  if(path.endsWith("intake")||path.endsWith("customers")) data={customers:[]};
-  if(path.endsWith("project-options")) data={kinds:[],tags:[]};
-  if(path.endsWith("projects")) data={projects:[]};
-  if(path.endsWith("tenants")) data={tenants:[]};
-  return Promise.resolve(response(200,data));
-}
-vm.runInNewContext(INPUT.script,{document,fetch,location:{},setInterval:f=>intervals.push(f)});
-const settle=()=>new Promise(resolve=>setImmediate(resolve));
-function all(node,tag) { return (node.tagName===tag?[node]:[]).concat(...node.children.map(c=>all(c,tag))); }
-function text(node) {return node.textContent+node.children.map(text).join(" ");}
-(async()=>{
- await settle();
- assert(nodes.decisions,"Decisions section is missing");
- let rows=nodes.decisions.children;
- assert.equal(rows.length,2);
- let button=all(rows[0],"button")[0];
- assert(button,"default item has no button");
- assert.equal(button.textContent,"Take the default");
- if(INPUT.case==="no-default") {
-   assert.equal(all(rows[1],"button").length,0);
-   assert(text(rows[1]).includes(row.app));
- } else if(INPUT.case==="one-call") {
-   button.fire();
-   assert.equal(calls.length,1);
-   assert.equal(calls[0].path,"/api/owner/items/take-default");
-   assert.deepEqual(JSON.parse(calls[0].body),{code:row.code,item:7});
-   assert.equal(calls[0].headers["X-AWB-CSRF"],"csrf-test");
-   assert.equal(calls[0].credentials,"same-origin");
- } else if(INPUT.case==="disabled") {
-   button.fire();
-   assert(button.disabled,"button enabled during request");
-   button.fire();
-   assert.equal(calls.length,1,"duplicate click sent another request");
-   pending.shift()(response(200,{taken:true,code:row.code,item:7}));
-   await settle();
-   assert(button.disabled,"button enabled after success");
-   assert(text(rows[0]).includes("sent to the session"));
-   button.fire();
-   assert.equal(calls.length,1);
-   for(const refresh of intervals) refresh();
-   await settle();
-   button=all(nodes.decisions.children[0],"button")[0];
-   assert(button.disabled,"refresh reenabled the sent item");
- } else if(INPUT.case==="refusal") {
-   button.fire();
-   pending.shift()(response(409,{error:"The project or owner item is unavailable."}));
-   await settle();
-   assert(text(rows[0]).includes("The project or owner item is unavailable."));
-   assert(!text(rows[0]).includes("sent to the session"));
-   assert(!button.disabled,"refusal prevents retry");
- }
-})().catch(e=>{console.error(e);process.exitCode=1;});
-'''
-
-
-@pytest.mark.parametrize("case", ["one-call", "disabled", "refusal", "no-default"])
-def test_page_decision_interaction(case):
-    html = PAGE.read_text()
-    script = re.search(r"<script>(.*?)</script>", html, re.S)[1]
-    result = subprocess.run(["node", "-"], input="const INPUT=" + json.dumps({"case": case, "html": html,
-                             "script": script}) + ";\n" + HARNESS, capture_output=True, text=True, timeout=15)
-    assert result.returncode == 0, result.stderr
 
 
 def test_the_decisions_are_rebuilt_at_most_every_fifteen_minutes(tmp_path, monkeypatch):

@@ -31,6 +31,9 @@ TAKE_DEFAULT = '/api/owner/items/take-default'
 DEFAULT_INVALID = 'Invalid take-default request.'
 DEFAULT_REFUSED = 'The project or owner item is unavailable.'
 DEFAULT_DOWN = 'The owner action could not finish.'
+DEFAULT_CHANGED = 'The list changed. Nothing was sent. Reload the page and choose again.'
+"""The item the page showed is not open any more as it was written or the page is older than the handles. The page
+(owner.html) knows this refusal by its first words."""
 REQUEST = re.compile(r'[a-f0-9]{32}')
 CUSTOMER = re.compile(codes.CUST)
 WEB_REGISTER_OFF = "New customers are registered on the owner's terminal, not in the console."
@@ -248,14 +251,20 @@ class ProjectStore:
     def text_check(self, texts):
         return text_check(self.p, texts)
 
-    def take_default(self, code: str, item: int) -> tuple[int, dict, str]:
-        """Index the same OPEN.md items as owner status --all CODE, never request text.
+    def take_default(self, code: str, item: int, handle: str | None = None,
+                     digest: str | None = None) -> tuple[int, dict, str]:
+        """Answer the open owner item that has both the handle and the digest of the item on the page.
+
+        ITEM is the place the item had when the list was built. A place moves when the session settles an item above
+        it, so it never chooses the item. Without a handle and a digest nothing is written; the same when no open item
+        has both (DEFAULT_CHANGED). The digest is the hash of the whole text (`owneranswer.item_hash`): a handle has
+        three digits and can come back for another text.
 
         The project lock serializes clicks across threads and processes, including park/close. The ledger
         receipt hashes the full item, so retries survive restarts and equal displayed prefixes stay distinct.
         The session receives the existing note notice and carries out and closes the item under UX6.
         """
-        from awb import devnote, ownerwait
+        from awb import devnote, owneranswer, ownerwait
 
         p = self.p
         try:
@@ -269,9 +278,14 @@ class ProjectStore:
                 fd = os.open(root / "OPEN.md", os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
                 with os.fdopen(fd, encoding="utf-8") as stream:
                     items = projects._owner_items(stream.read())
-                if item < 0 or item >= len(items):
-                    return 409, {"error": DEFAULT_REFUSED}, "refused"
+                found = [n for n, name in enumerate(owneranswer.handles(code, items))
+                         if name == handle and owneranswer.item_hash(items[n]) == digest]
+                if not found:
+                    return 409, {"error": DEFAULT_CHANGED}, "changed"
+                item = item if item in found else found[0]          # two items found have the same text
                 selected = items[item]
+                if owneranswer.default_of(selected) is None:
+                    return 409, {"error": DEFAULT_REFUSED}, "refused"
                 receipt = "owner-default sha256 " + hashlib.sha256(selected.encode("utf-8")).hexdigest()
                 previous = next((entry for entry in ledger.load(p)
                                  if entry.project == code and entry.outcome == receipt), None)
@@ -489,11 +503,13 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError
                     data = json.loads(raw)
                     if not isinstance(data, dict) or not isinstance(data.get('code'), str) or \
-                            not codes.is_project_code(data['code']) or type(data.get('item')) is not int:
+                            not codes.is_project_code(data['code']) or type(data.get('item')) is not int or \
+                            any(not isinstance(data[k], str) for k in ('handle', 'digest') if k in data):
                         raise ValueError
                 except (ValueError, UnicodeError):
                     raise Problem(400, DEFAULT_INVALID) from None
-                status, result, _ = store.take_default(data['code'], data['item'])
+                status, result, _ = store.take_default(data['code'], data['item'], data.get('handle'),
+                                                     data.get('digest'))
                 return self.reply(status, result)
             route = '/api/customers' if self.server.mode == 'customers' else '/api/projects'
             if self.path != route:
