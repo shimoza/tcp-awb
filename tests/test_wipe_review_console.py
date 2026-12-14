@@ -299,3 +299,19 @@ def test_only_the_owner_level_reaches_the_review_and_a_reader_sees_nothing_of_it
     calls = site.unix["materials"].calls
     assert [(c[0], c[1]) for c in calls] == [("GET", wipe_review.VALUE + "?id=WL-0001"), ("POST", wipe_review.DECIDE)]
     assert all(c[2].get("X-AWB-Level") == "owner" for c in calls)
+
+
+def test_rows_read_while_a_decision_ends_never_say_that_it_ended(home, queue, service, monkeypatch):
+    review = service.srv.review
+    review.running = True
+    real = wipe_review.wipelearn._read_rows
+
+    def read(*args):
+        got = real(*args)
+        review.running = False          # the decision ends right after its old rows were read
+        return got
+
+    monkeypatch.setattr(wipe_review.wipelearn, "_read_rows", read)
+    first = review.rows()
+    assert first["rows"] and first["running"], "the page asks again and does not show old rows as the result"
+    assert not review.rows()["running"]

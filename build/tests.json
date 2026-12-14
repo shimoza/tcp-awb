@@ -44638,8 +44638,22 @@
    "name": "a host that only ends like it is still found",
    "run": ".venv/bin/pytest tests/test_check_kubernetes_hosts.py::test_a_host_that_only_ends_like_it_is_still_found",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_console.py::test_rows_read_while_a_decision_ends_never_say_that_it_ended",
+   "phase": "wipe-review-race-2026-12-15",
+   "name": "rows read while a decision ends never say that it ended",
+   "run": ".venv/bin/pytest tests/test_wipe_review_console.py::test_rows_read_while_a_decision_ends_never_say_that_it_ended",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_kubernetes_hosts.py::test_the_prefix_of_a_cce_pod_annotation_is_public",
+   "phase": "check-kubernetes-hosts-2026-12-14",
+   "name": "the prefix of a cce pod annotation is public",
+   "run": ".venv/bin/pytest tests/test_check_kubernetes_hosts.py::test_the_prefix_of_a_cce_pod_annotation_is_public",
+   "status": "pass"
   }
  ],
- "total_tests": 6377,
+ "total_tests": 6379,
  "checked": "2026-11-22"
 }

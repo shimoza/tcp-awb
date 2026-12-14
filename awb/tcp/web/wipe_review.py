@@ -78,6 +78,10 @@ class Review:
     def rows(self) -> dict:
         """The waiting rows (everything the imports left since the last decision), each with the stamp of the import
         that took its file, and the groups per customer and import, newest import first, with their count."""
+        # the state first: a decision that ends while the rows are read leaves an answer that says running, never
+        # one that calls it ended and still lists its rows as waiting
+        with self.lock:
+            running, results = self.running, list(self.results)
         waiting = [r for r in wipelearn._read_rows(wipelearn.review_file(self.p), wipelearn._RW)
                    if r[1] == wipelearn.WAITING]
         owners = _projects_of(self.p) if waiting else {}
@@ -96,8 +100,6 @@ class Review:
             g["count"] += 1
             g["rows"].append(r[0])
         order = sorted(groups.values(), key=lambda g: (g["stamp"] != "-", g["stamp"], g["customer"]), reverse=True)
-        with self.lock:
-            running, results = self.running, list(self.results)
         return {"rows": out, "groups": order, "running": running, "results": results}
 
     def value(self, row_id: str) -> dict:

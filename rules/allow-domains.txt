@@ -112,3 +112,5 @@ envoyproxy.io
 istio.io
 # the Kubernetes project: its API groups (networking.k8s.io/v1), labels and the public registry stand in every manifest (tcp-bqxi, 2026-12-14)
 k8s.io
+# the prefix of the CCE pod annotations (security groups of a pod), public documentation (tcp-bqxi, 2026-12-14)
+yangtse.io
