@@ -307,7 +307,8 @@ _TECH_FORMS = _TECH_SINGLE | _TECH_MULTI | frozenset(t.replace(" ", "-") for t i
 _TECH_MARKED = sorted((t for t in _TECH_CANON if not t.isalpha() or t != t.lower()), key=len, reverse=True)
 """The terms that are marked in a text: those written with a capital, a digit or a sign (KVM, Hyper-V, Credential
 Guard). A plain lower-case tool name (grep, curl) is known but never marked: it gives no candidate by itself."""
-_TECH_RE = re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % "|".join(re.escape(t).replace(r"\ ", "[ \\t-]") for t in _TECH_MARKED)
+# (?=\S): no term starts with a blank, and a position on a blank fails before the alternatives are tried (B-141)
+_TECH_RE = re.compile(r"(?<![\w-])(?=\S)(?:%s)(?![\w-])" %"|".join(re.escape(t).replace(r"\ ", "[ \\t-]") for t in _TECH_MARKED)
                       if _TECH_MARKED else r"(?!)", re.I)
 
 _CODE_BACKTICK_RE = re.compile(r"`[^`\n]{1,400}`")

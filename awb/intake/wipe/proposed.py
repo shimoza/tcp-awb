@@ -316,9 +316,19 @@ _QUOTE_HEAD_RE = re.compile(r"(?im)^[ \t>]*(?P<v>" + _NAME_RUN + r")[ \t]*(?:<[^
 _REPLY_NOVERB_RE = re.compile(r"(?im)^[ \t>]*(?:[^\n<]{4,80}?,[ \t]*)(?P<v>" + _NAME_RUN + r")[ \t]*<[^>\n]*>[ \t]*:[ \t]*$")
 
 
+_REPLY_NEEDLES = ((_REPLY_DE_RE, re.compile(r"(?i)schrieb")), (_REPLY_EN_RE, re.compile(r"(?i)wrote:")),
+                  (_REPLY_RU_RE, re.compile(r"(?i)написал|пишет|писал")), (_QUOTE_HEAD_RE, re.compile("(?i)" + _VERB)),
+                  (_REPLY_NOVERB_RE, re.compile(r"<")))
+"""Each reply pattern with the word every match of it holds: a text without that word is not read with the pattern
+(B-141). The patterns begin with blanks and a run of any characters, and on a long line of blanks (a code file as the
+rules read it) each of them took a second per 100000 characters."""
+
+
 def _reply_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     out = []
-    for rx in (_REPLY_DE_RE, _REPLY_EN_RE, _REPLY_RU_RE, _QUOTE_HEAD_RE, _REPLY_NOVERB_RE):
+    for rx, needle in _REPLY_NEEDLES:
+        if not needle.search(text):
+            continue
         for m in rx.finditer(text):
             a, b = m.start("v"), m.end("v")
             words = _value_words(text, a, b)
@@ -565,8 +575,9 @@ _PLACE_LABELS = ("site", "sites", "datacenter", "data center", "rechenzentrum", 
                  "sitz der gesellschaft", "registergericht", "amtsgericht", "handelsregister", "firmensitz",
                  "hauptsitz", "niederlassung", "büro", "office", "lieferadresse", "rechnungsadresse", "postanschrift",
                  "город", "адрес", "место", "юридический адрес")
+# (?=\w): every label starts with a letter, and a position on a blank fails before the labels are tried (B-141)
 _LABEL_VALUE_RE = re.compile(
-    r"(?im)(?<![A-Za-zÀ-ÿА-Яа-я-])_*(?P<label>%s)_*[\"']?[ \t]*[:=][ \t]*(?P<q>[\"']?)(?P<v>[^\n|\"]{1,160})" % "|".join(
+    r"(?im)(?<![A-Za-zÀ-ÿА-Яа-я-])(?=\w)_*(?P<label>%s)_*[\"']?[ \t]*[:=][ \t]*(?P<q>[\"']?)(?P<v>[^\n|\"]{1,160})" % "|".join(
         re.escape(l) for l in sorted(_PERSON_LABELS + _COMPANY_LABELS + _PLACE_LABELS, key=len, reverse=True)))
 _ITEM_SPLIT_RE = re.compile(r"[ \t]*(?:;|,|/|&| und | and | и |\+)[ \t]*")
 
@@ -743,6 +754,13 @@ _TABLE_ROW_RE = re.compile(r"(?m)^[ \t]*\|(.*)\|[ \t]*$")
 _TABLE_SEP_RE = re.compile(r"^[ \t]*\|?[ \t:]*-{2,}[ \t:]*(?:\|[ \t:]*-{2,}[ \t:]*)*\|?[ \t]*$")
 
 
+def _table_sep(line: str) -> bool:
+    """Whether `line` is the separator line of a Markdown table (`_TABLE_SEP_RE`). A line without two dashes is none,
+    and the pattern is not tried on it (B-141): its two runs of blanks backtrack against each other on a long line of
+    blanks (a minified JSON file as the rules read it) and took minutes."""
+    return "--" in line and _TABLE_SEP_RE.match(line) is not None
+
+
 def _table_cells(line_start: int, body: str) -> list[tuple[int, int]]:
     """(start, end) in the text of every cell of one Markdown row body (between its outer pipes)."""
     cells = []
@@ -764,7 +782,7 @@ _LEGAL_ONLY_RE = re.compile(r"^(?:%s)$" % _FORM_ALT)
 
 def _row_cells(text: str, start: int, line: str) -> list[tuple[int, int]] | None:
     """The cells of a pipe row, with or without outer pipes; None for a line without a pipe."""
-    if "|" not in line or _TABLE_SEP_RE.match(line):
+    if "|" not in line or _table_sep(line):
         return None
     body = line
     lead = 0
@@ -841,7 +859,7 @@ def _table_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     for line in lines:
         starts.append(pos)
         pos += len(line) + 1
-    rows = [(_row_cells(text, starts[i], lines[i]), _TABLE_SEP_RE.match(lines[i]) is not None) for i in range(len(lines))]
+    rows = [(_row_cells(text, starts[i], lines[i]), _table_sep(lines[i])) for i in range(len(lines))]
     # the key-value pass: label cells in the first column class the second column (never the header row)
     all_labels = _PERSON_LABELS + _COMPANY_LABELS + _PLACE_LABELS
     for i, (cells, sep) in enumerate(rows):
@@ -904,7 +922,7 @@ def _table_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
                 # a cell that is only a legal form: the cell before it is the company
                 if _LEGAL_ONLY_RE.match(cell) and k >= 1:
                     pa, pb = rc[k - 1]
-                    if not blocked.hit(pa, pb) and text[pa:pb].strip() and not _TABLE_SEP_RE.match(text[pa:pb]):
+                    if not blocked.hit(pa, pb) and text[pa:pb].strip() and not _table_sep(text[pa:pb]):
                         out.append((pa, pb, "company"))
                     continue
                 if cls == "host":

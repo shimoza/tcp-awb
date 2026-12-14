@@ -42,8 +42,9 @@ def _load_stop_words() -> tuple[frozenset[str], tuple[re.Pattern, ...], tuple[st
 
 
 _STOP_SINGLES, _STOP_PHRASES, _STOP_FIRSTS = _load_stop_words()
-# one scan finds which first words occur in a text, so only the phrases that can match run (there are hundreds)
-_STOP_FIRST_RE = re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % "|".join(
+# one scan finds which first words occur in a text, so only the phrases that can match run (there are hundreds); a
+# first word has no blank, and a position on a blank fails before the words are tried (B-141)
+_STOP_FIRST_RE = re.compile(r"(?<![\w-])(?=\S)(?:%s)(?![\w-])" % "|".join(
     re.escape(w) for w in sorted(set(_STOP_FIRSTS), key=len, reverse=True)), re.IGNORECASE) if _STOP_FIRSTS else None
 
 _OPENERS_FILE = patterns.RULES_DIR / "sentence-openers.txt"

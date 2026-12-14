@@ -19,8 +19,11 @@ from awb import intake, patterns
 from awb.extract import text as extract_text
 from awb.intake.wipe import proposed
 from tests import fixtures as fx
+from tests import test_intake_trusted_fast as tf
 
 SURNAME = fx.SECOND_LAST                 # no list knows it
+BEFORE = "did not finish in 30 min (its 1496 small members alone: 403 s)"
+"""The same package on main before B-141, on the build machine (two cores)."""
 
 
 def _code_file(tmp_path):
@@ -143,3 +146,58 @@ def test_a_line_of_blanks_costs_the_speaker_rule_no_more_than_a_line_of_words():
     assert proposed._speaker_candidates(text, _Open()) == []
     took = time.monotonic() - started
     assert took < 1.0, "the speaker rule on 20000 blanks took %.2f s" % took
+
+
+def test_a_table_separator_is_the_line_of_the_pattern():
+    rnd = random.Random(1413)
+    for _ in range(20000):
+        line = "".join(rnd.choice(" \t|:-x") for _ in range(rnd.randint(0, 16)))
+        assert proposed._table_sep(line) == (proposed._TABLE_SEP_RE.match(line) is not None), line
+    assert proposed._table_sep("| --- | :---: |") and not proposed._table_sep("| - | - |")
+
+
+def test_a_reply_pattern_matches_only_where_its_word_stands():
+    lines = ("Am 3. März 2026 um 10:12 schrieb %s <x@example.test>:" % fx.SECOND_PERSON,
+             "On Mon, 3 Mar 2026 at 10:12, %s <x@example.test>\nwrote:" % fx.SECOND_PERSON,
+             "%s написал:" % fx.CYRILLIC_PERSON,
+             "%s wrote the following:" % fx.SECOND_PERSON,
+             "Montag, 3. März 2026, %s <x@example.test>:" % fx.SECOND_PERSON)
+    for (rx, needle), line in zip(proposed._REPLY_NEEDLES, lines):
+        text = line + "\n> der Plan\n"
+        assert rx.search(text) and needle.search(text), line
+        assert proposed._reply_candidates(text, _Open()), line
+        assert not needle.search(" " * 500 + "\n")
+
+
+@pytest.mark.wallclock
+def test_the_candidate_rules_read_a_line_of_100000_blanks_in_seconds():
+    text = " " * 100000 + "\nencoding: utf-8\nmember: repo/data/rules.min.json\n"
+    started = time.monotonic()
+    for rule in proposed.PROPOSED_RULES:
+        rule(text, _Open())
+    took = time.monotonic() - started
+    assert took < 15, "the candidate rules on 100000 blanks took %.1f s" % took
+
+
+# --------------------------------------------------------------------------- the package
+
+
+@pytest.mark.wallclock
+@pytest.mark.long   # 1500 members and four of 1 to 2 MB without --trusted: the size of a partner's package is the proof
+@pytest.mark.timeout(1200)   # the import takes up to ten minutes; the zip and the reading of the tree come on top
+def test_a_package_of_1500_members_imports_without_trusted_in_under_ten_minutes(home, tmp_path, capsys):
+    members = tf.timing_members()
+    path = tf._zip(tmp_path / "package.zip", members)
+    started = time.monotonic()
+    res = intake.run([path], fx.CUSTOMER_CODE, home)
+    took = time.monotonic() - started
+    with capsys.disabled():
+        print("\nwithout --trusted: %d text members (%.1f MB) in %.1f s; before B-141 %s" % (
+            len(members), sum(len(t) for t in members.values()) / 1e6, took, BEFORE))
+    assert res.members["copied"] == len(members), res.members
+    (fid,) = res.trees
+    planted = (home.outbox / fx.CUSTOMER_CODE / fid / "repo/modules/vpc/network/v0/f0000.tf").read_text(encoding="utf-8")
+    assert tf.REGISTERED not in planted and fx.SECOND_PERSON not in planted, "a name of the package is wiped"
+    private = res.private_report.read_text(encoding="utf-8")
+    assert "left in data: not counted, the copy has more than %d characters" % intake.LEFT_IN_DATA_MAX in private
+    assert took < 600, "the import of 1500 members without --trusted took %.1f s" % took
