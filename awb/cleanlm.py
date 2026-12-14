@@ -260,6 +260,31 @@ def is_term(value: str) -> bool:
                or lexicon._technical_word(w) or w.casefold().strip(".!?\"'") in SPOKEN for w in words)
 
 
+NAME_WORDS = {"person": 4, "place": 4, "company": 7}
+"""A proposed span with more words than this is looked at as a sentence."""
+
+
+def names_in(value: str, kind: str) -> list[str]:
+    """What of a proposed span is a name: the span itself, or, when the model returned a whole sentence (more words
+    than NAME_WORDS, at least half of them known words), the capitalised runs of it that are no term (every such
+    run in a text typed without capitals). A small model
+    copies a line into its list (the measure of 2026-12-14: one call lost 50 of its words to four such spans)."""
+    parts = [w for w in re.split(r"\s+", value) if any(c.isalnum() for c in w)]
+    known = sum(1 for w in parts if is_term(w))
+    if len(parts) <= NAME_WORDS.get(kind, 4) or known * 2 < len(parts):
+        return [value]
+    runs: list[str] = []
+    for part in re.split(r"[,;:.!?\u2026\"()]+(?:\s+|$)", value):
+        run: list[str] = []
+        for w in part.split() + [""]:
+            if w and (w[:1].isupper() or value.islower()) and not is_term(w):
+                run.append(w)
+            elif run:
+                runs.append(" ".join(run))
+                run = []
+    return runs
+
+
 def _speaks(value: str, text: str) -> bool:
     """The value stands as the label of a speaker at the start of a line ("TB: yes", "TB 00:12"): initials that are a
     unit or an acronym elsewhere are a person there. A longer label (Speaker 1, Note, Action) is a plain word."""
@@ -316,8 +341,7 @@ def model_pass(engine, body: str, where: str, model: Model, taken: dict[str, str
             continue
         seen: set[tuple[str, str]] = set()
         guard = _protected(piece)
-        for item in proposed:
-            value, kind = item["text"], item["kind"]
+        for value, kind in [(v, i["kind"]) for i in proposed for v in names_in(i["text"], i["kind"])]:
             if (value, kind) in seen:
                 continue
             seen.add((value, kind))

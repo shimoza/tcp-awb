@@ -44610,8 +44610,22 @@
    "name": "the unit takes the flags with a plan only",
    "run": ".venv/bin/pytest tests/test_lab_tf_plan_flags.py::test_the_unit_takes_the_flags_with_a_plan_only",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_a_whole_sentence_the_model_returns_as_a_name_stays_and_the_name_in_it_goes",
+   "phase": "clean-llm-sentence-2026-12-14",
+   "name": "a whole sentence the model returns as a name stays and the name in it goes",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_a_whole_sentence_the_model_returns_as_a_name_stays_and_the_name_in_it_goes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_a_long_name_is_taken_as_it_stands",
+   "phase": "clean-llm-sentence-2026-12-14",
+   "name": "a long name is taken as it stands",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_a_long_name_is_taken_as_it_stands",
+   "status": "pass"
   }
  ],
- "total_tests": 6373,
+ "total_tests": 6375,
  "checked": "2026-11-22"
 }

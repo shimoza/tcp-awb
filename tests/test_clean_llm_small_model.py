@@ -103,3 +103,16 @@ def test_a_company_typed_in_latin_is_found_in_a_russian_transcript(tmp_path, mon
 def test_the_cases_of_a_company_in_russian_letters_are_found(tmp_path, monkeypatch):
     clean = _run(tmp_path, monkeypatch, "мы из зиксвермы и с зиксвермой\n", form="Zyxwerma GmbH")
     assert "зиксверм" not in clean and clean.count("CUST-Q7M4") == 2
+
+
+def test_a_whole_sentence_the_model_returns_as_a_name_stays_and_the_name_in_it_goes(tmp_path, monkeypatch):
+    line = "Heute hängt jeder Standort mit einer eigenen Leitung am Netz, sagt %s." % NAME
+    clean = _run(tmp_path, monkeypatch, line + "\n", _Model([{"text": line, "kind": "person"}]))
+    assert "Heute hängt jeder Standort mit einer eigenen Leitung am Netz, sagt [" in clean and NAME not in clean
+    assert cleanlm.names_in(line.lower(), "person") == [NAME.lower()]
+
+
+def test_a_long_name_is_taken_as_it_stands():
+    for value, kind in ((" ".join(["Anna"] + [NAME] * 5), "person"), ("Anna %s" % NAME, "person"),
+                        ("Gesellschaft für technische Zusammenarbeit %s mbH" % NAME, "company")):
+        assert cleanlm.names_in(value, kind) == [value]
