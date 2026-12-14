@@ -46,7 +46,7 @@ def test_a_term_the_model_proposes_stays_and_a_name_goes(tmp_path, monkeypatch):
     clean = _run(tmp_path, monkeypatch, "die Datenbank hinter dem Load Balancer und die ECS baut wohl %s\n"
                  % NAME.lower(), model)
     assert "Datenbank" in clean and "Load Balancer" in clean and "ECS" in clean and NAME.lower() not in clean
-    assert not cleanlm.is_term("Anna Schmidt") and not cleanlm.is_term(NAME) and cleanlm.is_term("Speaker 1")
+    assert not cleanlm.is_term("Anna %s" % NAME) and not cleanlm.is_term(NAME) and cleanlm.is_term("Speaker 1")
 
 
 def test_a_piece_without_a_valid_answer_is_asked_again_in_halves():
