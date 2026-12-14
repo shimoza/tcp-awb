@@ -2018,6 +2018,8 @@ dataset_weekly_unit() {
     info "$DATASET_WEEKLY_UNIT.timer: every Monday 06:00 UTC (07:00 Berlin in winter) awb dataset weekly as the owner"
     info "builds the dataset TCP Facts, reviews it with his mark and puts it into the bucket and the public repository"
     info "(task KS); a failure stops the run and shows in awb owner status, a success is one line of the 08:00 mail"
+    # the flavor capture of the run writes its lists here; the owner cannot make a folder in tcp-shared himself (2750)
+    run install -d -o "$owner" -g "$WORK_GROUP" -m 2775 "$work_home/tcp-shared/flavors"
     write_file "$UNITS_DIR/$DATASET_WEEKLY_UNIT.service" 644 root:root <<EOF
 # Written by seal/setup.sh (task KS, his decision of 2026-10-28). awb dataset weekly as the owner: awb dataset build,
 # awb kb review (his own mark, refused for the work user) and awb dataset put --github, the next step only after the

@@ -3,7 +3,11 @@
 What changed in the Architect Workbench, one entry per week (ISO week, Monday to Sunday), newest first. The form
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and projects appear as codes only.
 
-## Week 50, 2026-12-07 to 2026-12-13 (in progress)
+## Week 51, 2026-12-14 to 2026-12-20 (in progress)
+### Fixed
+- `seal/setup.sh` makes the folder `tcp-shared/flavors` for the owner: the first weekly publish of TCP Facts with the flavor capture could not create it, so the dataset was built without the zone states and the RDS flavors.
+
+## Week 50, 2026-12-07 to 2026-12-13
 ### Added
 - `awb host clients` and the console tile Claude logins (the owner's word of 2026-12-12, `awb/clients.py`): the check of the host asks, twice a day, the Claude Code clients of the owner, the work user and the build user for their version and the end of their login; from 7 days before the end the console, the board and the owner's list warn, with the command that renews the login; the login of the build user counts only while the builds run on it. No account data is kept.
 - `tools/suite.py` runs the whole suite by hand the way the build runner's suite unit does (one pytest per test file, eight at a time, under the host's pytest lock) and runs each failed test once more alone, so a load flake is told from a red test.

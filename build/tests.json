@@ -43420,8 +43420,15 @@
    "name": "the clients are asked twice a day and at each run while a warning stands",
    "run": ".venv/bin/pytest tests/test_clients.py::test_the_clients_are_asked_twice_a_day_and_at_each_run_while_a_warning_stands",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_flavors_folder_1214.py::test_the_weekly_publish_step_makes_the_flavors_folder_for_the_owner",
+   "phase": "host-2604-2026-12-12",
+   "name": "the weekly publish step makes the flavors folder for the owner",
+   "run": ".venv/bin/pytest tests/test_seal_flavors_folder_1214.py::test_the_weekly_publish_step_makes_the_flavors_folder_for_the_owner",
+   "status": "pass"
   }
  ],
- "total_tests": 6203,
+ "total_tests": 6204,
  "checked": "2026-11-22"
 }
