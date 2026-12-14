@@ -3012,11 +3012,17 @@ CCE_LABELS = ("cce clusters", "cce nodes", "cce nodepools")
 _POOL_KEY = "kubernetes.io/node-pool.id"
 
 
+def _cce_label(c: dict) -> str | None:
+    """The label of CCE_LABELS of a record, also of one Terraform made ("terraform cce clusters"); else None."""
+    label = str(c.get("label") or "").removeprefix("terraform ")
+    return label if label in CCE_LABELS else None
+
+
 def _cce_targets(run: dict) -> list[tuple[str, str, str, str]]:
     """(project id, cluster id, kind, uid) of each live CCE cluster, node or node pool record of the run."""
     out = []
     for c in run.get("created", []):
-        if c.get("label") not in CCE_LABELS or c.get("state") not in ("live", "failed"):
+        if _cce_label(c) is None or c.get("state") not in ("live", "failed"):
             continue
         segs = _segs((c.get("delete") or {}).get("path"))
         if len(segs) >= 6 and segs[:2] == ["api", "v3"] and segs[2] == "projects" and segs[4] == "clusters":
@@ -3098,7 +3104,23 @@ NODE_WAIT = "waits for its CCE node to go: the next end deletes it"
 
 def _cce_pending(run: dict) -> bool:
     """True while a CCE cluster, node or node pool of the run is not removed yet."""
-    return any(c.get("label") in CCE_LABELS and c.get("state") in ("live", "failed") for c in run.get("created", []))
+    return any(_cce_label(c) and c.get("state") in ("live", "failed") for c in run.get("created", []))
+
+
+def _end_order(rows: list[dict]) -> list[dict]:
+    """The order of the deletes of an end: newest first, the EIP of a CCE node last, after its node (review of
+    2026-12-06, L7): its delete is refused while it is bound. Terraform reports a state by address, not by time, so
+    with a CCE record of Terraform among them the objects of a cluster go first, then nodes and node pools, then the
+    clusters, then the rest (key pair, subnet, VPC; ask 2026-12-14-tcp-bqxi-12)."""
+    from_state = any(c.get("tf_type") and _cce_label(c) for c in rows)
+
+    def rank(c: dict) -> int:
+        if not from_state:
+            return 0
+        label = _cce_label(c)
+        return 0 if _k8s_object(c) else 3 if label is None else 2 if label == "cce clusters" else 1
+
+    return sorted(rows, key=lambda c: (bool(c.get("cce_node_eip")), rank(c), -int(c.get("n") or 0)))
 
 
 def _eips_unread(run: dict, project_id: str, region: str, addresses: set[str]) -> None:
@@ -3133,7 +3155,7 @@ def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
         return
     region = _regions(svc, alias)[0]
     for c in run.get("created", []):
-        if c.get("label") in CCE_LABELS or c in waiting:
+        if _cce_label(c) or c in waiting:
             region = (c.get("delete") or {}).get("region") or region
             break
     signer = auth(svc, alias, login, region)
@@ -3159,6 +3181,9 @@ def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
     for other in load_runs(p) if p is not None else []:
         if other.get("id") != run.get("id") and tenantname.same(other.get("tenant"), run.get("tenant")):
             taken |= {entry_id(c).lower() for c in other.get("created", []) if c.get("state") != "removed"}
+    # an EIP this run records already, also by Terraform, whose paths keep {project_id}
+    taken |= {entry_id(c).lower() for c in run.get("created", []) if "/publicips/" in
+              str((c.get("delete") or {}).get("path"))}
     made = []
     for pid, addresses in by_project.items():
         if not addresses:
@@ -3172,7 +3197,7 @@ def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
             unread.add(pid)
             continue
         made += [m for m in node_eip_records(_parse("vpc", status, raw)[0], addresses, pid, region, since, taken)
-                 if m["delete"]["path"] not in known]
+                 if m["delete"]["path"] not in known and m["name"] not in {x["name"] for x in made}]
         if pid not in unread:                   # read in full now: the row of an earlier end has done its work
             run["created"] = [c for c in run.get("created", []) if not (
                 c in waiting and (c.get("delete") or {}).get("path") == "/v1/%s/publicips" % pid)]
@@ -3201,9 +3226,7 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)
         _resolve_jobs(svc, run, alias, login)
-        # newest first; the EIP of a CCE node last, after its node (review of 2026-12-06, L7): its delete is
-        # refused while it is bound, and it was sent first and retried only while the time of this end lasted
-        for c in sorted(leftovers(run), key=lambda c: (bool(c.get("cce_node_eip")), -int(c.get("n") or 0))):
+        for c in _end_order(leftovers(run)):
             if c.get("state") in ("unrecorded", "left"):
                 continue
             d = c["delete"]

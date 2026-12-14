@@ -117,8 +117,9 @@ not on it.
 | destination | port | set | why |
 |---|---|---|---|
 | `iam.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | the provider's login and project lookup, IAM groups, role assignments and agencies |
-| `ecs.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | servers |
+| `ecs.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | servers and key pairs |
 | `evs.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | volumes |
+| `cce.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | CCE clusters and node pools |
 | `vpc.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | VPCs, subnets, security groups, elastic IPs, route tables, peerings |
 | `nat.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | NAT gateways and SNAT rules |
 | `elb.eu-de.otc.t-systems.com` | `tcp 443` | `tf` | load balancers |

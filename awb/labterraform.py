@@ -29,7 +29,8 @@ which zips files of the folder into the folder), there is no provisioner and no
 import, a create is of a type the end can delete (TF_DELETES of the key service), carries the tags awb-project
 (the project code) and awb-expiry when its type takes tags and has a name with the project code, and an update or a
 delete touches only a resource the run recorded from Terraform, a role assignment goes to a group of the run and
-grants no administrator role, an agency names none and a custom role allows no IAM action. A plan that fails the
+grants no administrator role, an agency names none and a custom role allows no IAM action. A key pair gives its public
+key and a CCE cluster keeps its admin key out of the state and takes its volumes along (`_cce_refusals`). A plan that fails the
 check is never applied.
 
 After an apply (also a failed one) the client reads the state (`terraform show -json`) and reports every managed
@@ -482,6 +483,48 @@ IMPORT_TYPES = ("opentelekomcloud_enterprise_project_v1",)
 rebuild in the same run meets the disabled one (ask 2026-12-14-tcp-bqxi-4)."""
 
 
+NODE_POOL = "opentelekomcloud_cce_node_pool_v3"
+TAG_KEYS = {NODE_POOL: "user_tags"}
+"""Types whose tags are an attribute other than tags: a node pool hands user_tags to the servers of its nodes."""
+PUBLIC_KEY_RE = re.compile(r"^(?:ssh-|ecdsa-sha2-)[a-z0-9-]+ [A-Za-z0-9+/=]+(?: [^\n]*)?$")
+CLUSTER_STORAGE = ("delete_efs", "delete_evs", "delete_obs", "delete_sfs")
+CLUSTER_NETWORK = ("delete_eni", "delete_net")
+
+
+def _cluster_takes_all(after: dict) -> bool:
+    """True when the provider's delete of this CCE cluster takes what the cluster made: both delete_all_* "true", or
+    without them each single flag. One delete_all_* alone makes the provider pass over the single flags."""
+    both = [after.get("delete_all_storage"), after.get("delete_all_network")]
+    if any(v not in (None, "", "false") for v in both):
+        return both == ["true", "true"]
+    return all(after.get(k) in ("true", "block") for k in CLUSTER_STORAGE + CLUSTER_NETWORK)
+
+
+def _cce_refusals(rtype: str, after: dict) -> list[str]:
+    """The rules of a CCE cluster and a key pair (ask 2026-12-14-tcp-bqxi-12): no private key in the plan or the
+    state, and nothing the destroy leaves behind or deletes though the run did not make it."""
+    out = []
+    if rtype == "opentelekomcloud_compute_keypair_v2":
+        key = after.get("public_key")
+        if not isinstance(key, str) or not PUBLIC_KEY_RE.match(key.strip()):
+            out.append("its public_key is not given in the plan (without one the platform makes the pair and the "
+                       "private key lands in the state)")
+        if after.get("shared") is True:
+            out.append("a key pair of this name and key is there already: the run did not make it")
+    elif rtype == "opentelekomcloud_cce_cluster_v3":
+        if after.get("ignore_certificate_users_data") is not True:
+            out.append("set ignore_certificate_users_data = true (else the private key of the cluster's admin lands "
+                       "in the state)")
+        if after.get("authenticating_proxy"):
+            out.append("authenticating_proxy carries a private key")
+        if not _cluster_takes_all(after):
+            out.append('set delete_all_storage = "true" and delete_all_network = "true" (else the destroy leaves the '
+                       "volumes and load balancers the cluster made)")
+        if after.get("enable_deletion_protection") is True:
+            out.append("enable_deletion_protection keeps the cluster from its delete")
+    return out
+
+
 def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied."""
     out: list[str] = _grant_refusals(plan, set(recorded))
@@ -522,13 +565,18 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
                 out.append("%s: the end of a run cannot delete type %s yet (ask development to add it)" % (addr, rtype))
             after = change.get("after") if isinstance(change.get("after"), dict) else {}
             unknown = change.get("after_unknown") if isinstance(change.get("after_unknown"), dict) else {}
-            if "tags" in after or "tags" in unknown:
-                tags = after.get("tags") if isinstance(after.get("tags"), dict) else {}
-                if unknown.get("tags") is True or tags.get(TAG_PROJECT) != project or not tags.get(TAG_EXPIRY):
-                    out.append("%s: tags %s=%s and %s=DATE are missing" % (addr, TAG_PROJECT, project, TAG_EXPIRY))
+            tag_key = TAG_KEYS.get(rtype, "tags")
+            if tag_key in after or tag_key in unknown or rtype in TAG_KEYS:
+                tags = after.get(tag_key) if isinstance(after.get(tag_key), dict) else {}
+                if unknown.get(tag_key) is True or tags.get(TAG_PROJECT) != project or not tags.get(TAG_EXPIRY):
+                    out.append("%s: %s %s=%s and %s=DATE are missing" % (addr, tag_key, TAG_PROJECT, project,
+                                                                         TAG_EXPIRY))
             why = _named(after, rtype, project)
             if why:
                 out.append("%s: %s" % (addr, why))
+        if "create" in actions or "update" in actions:
+            after = change.get("after") if isinstance(change.get("after"), dict) else {}
+            out += ["%s: %s" % (addr, why) for why in _cce_refusals(rtype, after)]
         if "delete" in actions or "update" in actions:
             before = change.get("before") if isinstance(change.get("before"), dict) else {}
             if str(before.get("id")) not in have:
@@ -538,7 +586,7 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
 
 STATE_ATTRS = ("pool_id", "policy_id", "vpc_id", "bucket", "instance_id", "route_table_id", "attachment_id", "group_id", "role_id",
                "domain_id", "project_id", "tracker_name", "provider_id", "protocol", "function_urn", "type",
-               "destination")
+               "destination", "cluster_id")
 """The attributes of a state row a delete of the key service needs (labtf.TF_DELETES)."""
 
 

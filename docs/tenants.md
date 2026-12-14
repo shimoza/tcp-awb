@@ -280,7 +280,8 @@ Before an apply the plan must pass: only resources and data sources of the OpenT
 and no import, every create of a type the end can delete (the Terraform table of [lab-creates.md](lab-creates.md))
 with the tags `awb-project` (the project code) and `awb-expiry` when its type takes tags and a name with the project
 code (a bucket starts with `<code>-`), and an update or delete only of a resource the run recorded from Terraform. A
-plan that fails is never applied; the findings are printed and logged. After an apply (also a failed one) the client
+plan that fails is never applied; the findings are printed and logged. A key pair, a CCE cluster and a node pool have
+rules of their own ([lab-creates.md](lab-creates.md), section Terraform). After an apply (also a failed one) the client
 reads the state and the run records each managed resource with its REST delete; `notes/lab-runs/<run>.terraform` keeps
 the folder. `awb lab run end` asks the key service whether the end is held, runs the destroy of each such folder, and
 then the end of the key service deletes what Terraform left and proves every create gone with a read (404). By the

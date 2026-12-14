@@ -238,6 +238,23 @@ type outside this table is refused before the apply; development adds the type h
 | `opentelekomcloud_vpc_route_table_route_v1` | terraform vpc routetable-routes | no delete of its own: `PUT vpc /v1/{project_id}/routetables/{route_table_id}` takes its destination out; gone when the table no longer names it (or the table or its VPC is gone) |
 | `opentelekomcloud_vpc_peering_connection_accepter_v2` | terraform vpc peerings | deleted with what it belongs to: `DELETE vpc /v2.0/vpc/peerings/{id}` of the peering connection (its id is the peering's; either side may delete it) |
 | `opentelekomcloud_obs_bucket_policy` | terraform obs bucket-policy | its own delete: `DELETE obs /{bucket}?policy`; gone when `GET /{bucket}?policy` answers 404 |
+| `opentelekomcloud_cce_cluster_v3` | terraform cce clusters | `DELETE cce /api/v3/projects/{project_id}/clusters/{id}` with the flags of a cluster made by a REST call (`delete_evs`, `delete_eni`, `delete_net`, `delete_obs`, `delete_sfs`, `delete_efs`), after its node pools; read without the flags |
+| `opentelekomcloud_cce_node_pool_v3` | terraform cce nodepools | `DELETE cce /api/v3/projects/{project_id}/clusters/{cluster_id}/nodepools/{id}`, before its cluster |
+| `opentelekomcloud_compute_keypair_v2` | terraform ecs os-keypairs | `DELETE ecs /v2.1/{project_id}/os-keypairs/{name}` (its id is its name) |
+
+Rules of a plan with CCE (dev ask 2026-12-14-tcp-bqxi-12), so that no private key lands in the plan or the state and
+the destroy leaves nothing behind:
+
+- A key pair gives its `public_key` in the plan. Without one the platform makes the pair and the private key lands in
+  the state. A pair of the same name and key that is there already (`shared`) is refused: the run did not make it.
+- A cluster sets `ignore_certificate_users_data = true` (else the state holds the private key of its admin), no
+  `authenticating_proxy` and no `enable_deletion_protection`.
+- A cluster sets `delete_all_storage = "true"` and `delete_all_network = "true"`. The destroy of Terraform runs before
+  the end and takes the volumes and load balancers of the cluster only with them.
+- A node pool carries `awb-project` and `awb-expiry` in `user_tags`, which go to the servers of its nodes.
+
+With a CCE record of Terraform in the run the end deletes the Kubernetes objects first, then nodes and node pools,
+then clusters, then the rest newest first and the elastic IP of a node last.
 
 Kept by the owner's word of 2026-12-09 (`labtf.TF_KEPT`): an enterprise project, a WORM bucket and a KMS key pending
 deletion may stay after the run. The end sends their action, reads them and sets them to kept with the reason, so

@@ -44099,8 +44099,120 @@
    "name": "of a host of everybody only the documentation of tcp is read",
    "run": ".venv/bin/pytest tests/test_doc_hosts_add.py::test_of_a_host_of_everybody_only_the_documentation_of_tcp_is_read",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_the_cluster_goes_with_what_it_made_and_is_read_without_the_flags",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce the cluster goes with what it made and is read without the flags",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_the_cluster_goes_with_what_it_made_and_is_read_without_the_flags",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_a_node_pool_is_deleted_below_its_cluster",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce a node pool is deleted below its cluster",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_a_node_pool_is_deleted_below_its_cluster",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_a_node_pool_without_its_cluster_is_not_recorded",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce a node pool without its cluster is not recorded",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_a_node_pool_without_its_cluster_is_not_recorded",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_a_key_pair_is_deleted_by_its_name",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce a key pair is deleted by its name",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_a_key_pair_is_deleted_by_its_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_the_state_row_holds_the_cluster_and_no_key",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce the state row holds the cluster and no key",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_the_state_row_holds_the_cluster_and_no_key",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_the_three_types_get_rights_and_the_terraform_uid_reaches_cce",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce the three types get rights and the terraform uid reaches cce",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_the_three_types_get_rights_and_the_terraform_uid_reaches_cce",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_a_plan_of_the_three_types_passes",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce a plan of the three types passes",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_a_plan_of_the_three_types_passes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_the_plan_check_refuses",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce the plan check refuses",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_the_plan_check_refuses",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_a_public_key_known_only_after_the_apply_is_refused",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce a public key known only after the apply is refused",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_a_public_key_known_only_after_the_apply_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_an_update_cannot_take_the_flags_back",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce an update cannot take the flags back",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_an_update_cannot_take_the_flags_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_the_end_takes_the_node_pool_then_the_cluster_then_the_network",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce the end takes the node pool then the cluster then the network",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_the_end_takes_the_node_pool_then_the_cluster_then_the_network",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_the_eip_of_a_node_of_the_pool_goes_after_the_cluster",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce the eip of a node of the pool goes after the cluster",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_the_eip_of_a_node_of_the_pool_goes_after_the_cluster",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_an_eip_terraform_made_is_not_recorded_a_second_time",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce an eip terraform made is not recorded a second time",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_an_eip_terraform_made_is_not_recorded_a_second_time",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_the_order_keeps_objects_first_and_a_run_without_terraform_newest_first",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce the order keeps objects first and a run without terraform newest first",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_the_order_keeps_objects_first_and_a_run_without_terraform_newest_first",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_a_key_pair_and_a_bucket_of_one_name_are_both_recorded",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce a key pair and a bucket of one name are both recorded",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_a_key_pair_and_a_bucket_of_one_name_are_both_recorded",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_cce.py::test_cce_apply_and_end_through_the_commands",
+   "phase": "lab-tf-cce-2026-12-14",
+   "name": "cce apply and end through the commands",
+   "run": ".venv/bin/pytest tests/test_lab_tf_cce.py::test_cce_apply_and_end_through_the_commands",
+   "status": "pass"
   }
  ],
- "total_tests": 6300,
+ "total_tests": 6316,
  "checked": "2026-11-22"
 }

@@ -167,6 +167,13 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
                                                             "/v2.0/vpc/peerings/{id}"),
     # its own delete DELETE /{bucket}?policy, read with GET /{bucket}?policy (404 when gone)
     "opentelekomcloud_obs_bucket_policy": ("obs bucket-policy", "obs", "DELETE", "/{bucket}"),
+    # CCE (ask 2026-12-14-tcp-bqxi-12): the cluster goes with the query of a cluster made by a REST call
+    # (labadmin.CLUSTER_DELETE_QUERY), the end sends the node pools before it (labadmin._end_order)
+    "opentelekomcloud_cce_cluster_v3": ("cce clusters", "cce", "DELETE", "/api/v3/projects/{project_id}/clusters/{id}"),
+    "opentelekomcloud_cce_node_pool_v3": ("cce nodepools", "cce", "DELETE",
+                                          "/api/v3/projects/{project_id}/clusters/{cluster_id}/nodepools/{id}"),
+    # a key pair of ECS has its name as its id
+    "opentelekomcloud_compute_keypair_v2": ("ecs os-keypairs", "ecs", "DELETE", "/v2.1/{project_id}/os-keypairs/{id}"),
 }
 """The resource types of the OpenTelekomCloud provider a Terraform run of a lab run may make, with the REST delete
 the end of the run sends for what Terraform left (docs/lab-creates.md, section Terraform). The client refuses a plan
@@ -661,6 +668,8 @@ def entry(row: dict, region: str, folder: str) -> dict:
                                                           "path": "/" + rtype, "region": region})
         # the check "routes" of labadmin: gone when the table holds the destination no longer (or answers 404)
         delete.update(body={"routetable": {"routes": {"del": [{"destination": dest}]}}}, check="routes")
+    elif rtype == "opentelekomcloud_cce_cluster_v3":
+        delete.update(query=dict(labadmin.CLUSTER_DELETE_QUERY), read={"path": path})   # the read takes no flag
     elif rtype == "opentelekomcloud_obs_bucket_policy":
         delete.update(query={"policy": ""}, read={"path": path, "query": {"policy": ""}, "method": "GET"})
     elif rtype == "opentelekomcloud_enterprise_project_v1":
@@ -723,12 +732,14 @@ def report(svc, req: dict, uid: int, caller) -> dict:
     doubt: list[tuple] = []
     with svc.lab.lock:
         run = labadmin.open_run(p, project, alias) or run
-        now_ids = {r["id"] for r in rows}
-        have = {str(c.get("tf_id")) for c in run.get("created", []) if c.get("tf_id")
+        # by type and id: the id of a key pair, a bucket or an identity provider is its name, so two of them may
+        # share one (ask 2026-12-14-tcp-bqxi-12)
+        now_ids = {(r["type"], r["id"]) for r in rows}
+        have = {(c.get("tf_type"), str(c.get("tf_id"))) for c in run.get("created", []) if c.get("tf_id")
                 and c.get("state") in ("live", "failed", "unrecorded", "kept")}
         n = len(run.get("created", []))
         for r in rows:
-            if r["id"] in have:
+            if (r["type"], r["id"]) in have:
                 continue
             n += 1
             e = entry(r, region, folder)
@@ -736,17 +747,18 @@ def report(svc, req: dict, uid: int, caller) -> dict:
                 e = setting_entry(e, r, run.get("settings") or {}, region)
             e = dict(e, n=n, at=labadmin._now())
             run.setdefault("created", []).append(e)
-            have.add(r["id"])
+            have.add((r["type"], r["id"]))
             added.append(e)
         for c in run.get("created", []):
-            if c.get("tf_dir") == folder and c.get("tf_id") and c["tf_id"] not in now_ids and c.get("tf_kept") \
+            in_state = (c.get("tf_type"), c.get("tf_id")) in now_ids
+            if c.get("tf_dir") == folder and c.get("tf_id") and not in_state and c.get("tf_kept") \
                     and c.get("state") == "kept":
                 # kept for the owner because the end has no delete for it: Terraform removed it, no read can prove it
                 c.update(state="removed", removed_in="terraform destroy", reason=None,
                          note="left the state; no read is known for its type")
                 gone.append(c)
                 continue
-            if c.get("tf_dir") == folder and c.get("tf_id") and c["tf_id"] not in now_ids \
+            if c.get("tf_dir") == folder and c.get("tf_id") and not in_state \
                     and c.get("state") in ("live", "failed", "unrecorded") and not c.get("kept_word"):
                 # a key or an enterprise project the owner's word keeps stays live: the end takes its action, reads
                 # it and names it kept
