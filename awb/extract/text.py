@@ -264,7 +264,7 @@ def _base64_bytes(block: str) -> bytes | None:
     padded = block + "=" * (-len(block) % 4)
     try:
         if alphabet == "-_":
-            raw = base64.urlsafe_b64decode(padded)
+            raw = base64.b64decode(padded.translate(str.maketrans("-_", "+/")))   # mixed alphabets too
         else:
             raw = base64.b64decode(padded, validate=True)
     except (binascii.Error, ValueError):

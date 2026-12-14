@@ -1,7 +1,11 @@
 """`awb clean doctor` on macOS (the owner's MacBook, 2026-12-14): it names Python, the laptop home, poppler and the local
 model as on Windows; before, a Mac got the lines of Linux and no word about poppler or the model."""
 import sys
+import warnings
+from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from awb import clean, portable
 
@@ -59,3 +63,24 @@ def test_a_pdf_without_poppler_on_a_mac_is_named_as_such(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     assert "brew install poppler" in pdf.missing_note()
     assert clean._pdf_missing(SimpleNamespace(notes=[pdf.missing_note()]))
+
+
+def test_the_system_links_of_a_mac_pass_and_every_other_link_is_refused(tmp_path, monkeypatch):
+    own = tmp_path / "link"
+    own.symlink_to(tmp_path)
+    real = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda p: str(p) in ("/var", "/tmp") or real(p))
+    with pytest.raises(clean.CleanError):
+        clean._no_links(Path("/var/folders/x/clean"))
+    monkeypatch.setattr(sys, "platform", "darwin")
+    clean._no_links(Path("/var/folders/x/clean"))
+    with pytest.raises(clean.CleanError):
+        clean._no_links(own / "clean")
+
+
+def test_a_block_of_both_base64_alphabets_is_read_without_a_warning():
+    from awb.extract import text
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert text._base64_bytes("ab-/cd_+") == text._base64_bytes("ab+/cd/+")
