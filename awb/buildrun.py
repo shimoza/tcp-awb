@@ -862,8 +862,11 @@ class Runner:
     # ------------------------------------------------------------------ the end of a run
 
     def finish(self, ctx: Ctx, state: str, note: str = "", mail: bool = True) -> None:
+        from awb import build_risk
+
         h = self.host
         prev = _text(ctx.folder / "state") or ""
+        build_risk.note(h, ctx, state)          # before the state: `awb build check` prints the line once it ended
         self.state(ctx, state)
         self.event_end(ctx.tid, state)
         with contextlib.suppress(FileNotFoundError):
@@ -1168,7 +1171,7 @@ def _subjects(host: Host, ctx: Ctx) -> list[str]:
 def write_result(host: Host, ctx: Ctx, state: str, info: dict, note: str = "") -> None:
     """result.md: fixed fields only (state, commits after the gate, the suite line, the check lines, the diff stat,
     the lines lost in shared files, live / main / not deployed). The agent's text is in message.txt, not here."""
-    from awb import when as _when
+    from awb import build_risk, when as _when
 
     lines = ["# build %s run %d" % (ctx.tid, ctx.n), "",
              "state: %s" % state, "since: %s" % _when.full(host.now().astimezone())]
@@ -1203,6 +1206,9 @@ def write_result(host: Host, ctx: Ctx, state: str, info: dict, note: str = "") -
     lines.append("live %s / main %s / %s tasks not deployed%s" % (
         info["live"], info["main"], info["not_deployed"],
         "; daemon code behind: %s" % ", ".join(behind) if behind else ""))
+    risk = build_risk.line_of(ctx.folder)
+    if risk:
+        lines.append(risk)
     lines.append("next: %s" % next_step(ctx, state))
     if ctx.tail:
         lines += ["", "suite.log, the last %d lines:" % TAIL_LINES, "```"] + ctx.tail + ["```"]
@@ -1437,7 +1443,8 @@ def check_main(ref: str, host: Host | None = None, allow_protected: bool = False
     """`awb build check REF` (F2 G1): REF of the owner's working copy into the quarantine of main.git, then the checks
     of a task on it (check_branch) through the runner's lock: at once when no runner holds it, else the runner takes
     it between two tasks and this waits. The state line and the check lines; exit 0 for `passed`, else 1. It never
-    merges, pushes or deploys and starts no model session. `allow_protected` lets the branch change a protected path
+    merges, pushes or deploys and starts no model session. The last line is the risk class of the diff, advice alone
+    (awb/build_risk.py). `allow_protected` lets the branch change a protected path
     (R2), which the owner reads first. `tests_replaced` names the tests the branch replaced on purpose: check 10 lets
     them go, as it does for the `tests_replaced:` field of a queued task."""
     if config.is_work_user() or config.is_build_user():
@@ -1503,6 +1510,11 @@ def check_main(ref: str, host: Host | None = None, allow_protected: bool = False
     for ln in (_text(r.folder / "checks.log") or "").split("\n"):
         if ln.strip():
             print("  " + ln)
+    from awb import build_risk
+
+    risk = build_risk.line_of(r.folder)
+    if risk:
+        print(risk)
     return 0 if r.state == "passed" else 1
 
 

@@ -36,6 +36,8 @@ awb build quick              # before the full run: import rules, test list, rep
 awb build check pr-12        # a branch from outside: the gate and the suite as awb-build, nothing merged
 awb build check pr-12 --allow-protected   # the same, a change of seal/, plugin/hooks/, rules/ ... let through
 awb build check pr-12 --tests-replaced tests/test_x.py::test_old,SB1-20   # the same, these tests may go
+awb build risk pr-12         # the risk class of the diff alone, LOW or HIGH with the reasons; advice, nothing is blocked
+awb build risk --month       # the merges of the last 31 days: how often LOW was right
 awb pr take 12               # gh says it is yours; fetch, rebase onto main, the check, merge --no-ff, push, close
 ```
 
@@ -162,6 +164,42 @@ passed merges it with `--no-ff` (the merge message gets the exit check: names, s
 id), pushes `main` to origin and to `main.git` of the build and closes the pull request with a comment that names the
 merge commit. On a failure `main` stays as it was. It never deploys;
 `awb pr take N --dry-run` prints the steps.
+
+### The risk class
+
+The last line of `awb build check` and a line of `result.md` is the risk class of the diff: `risk: LOW` or
+`risk: HIGH (reasons)`, so you know which diff to read. It is advice: it changes no state, blocks nothing and merges
+nothing. `awb build risk REF` gives it alone, for a branch against its merge base with `main` and for a commit that is
+in `main` against its parent.
+
+The rules come first and need no model (`awb/build_risk.py`, `RULES`). A diff is HIGH, each reason with the first path
+it met, when it
+
+- touches a protected path (the list of check 7 itself), a git hook, the key service, the intake and the name check,
+  the vault, the lab writes, the ways out (egress, browser, `awb doc`), the build checks and the deploy, an allow list,
+  a dependency file or `conftest.py`
+- edits or removes a test that was there (a test function, a helper or a constant of a test file, a test data file, a
+  row of `build/tests.json`) or adds a skip marker
+- adds a package import, a network call, a new web address or code run from data (`eval`, `import_module`)
+- changes a list in the code whose name says allow, exempt, trust, protected, only, hosts or free
+- adds a link, a submodule or an executable, or holds a file the rules cannot read
+- changes more than 300 lines of code or 2000 lines in all.
+
+A diff of documents and new tests alone is LOW. Any other small change of code is LOW too, but the rules leave it open:
+with the line `build_risk_model = on` in `/etc/awb/paths.conf` (off without it; restart the runner after a change) a
+model reads an open diff of a run that ended well, one call without a tool, as `awb anon crosscheck` makes it: the model
+and the pot of the class mechanical of the model budget, on the key inside the daily budget of the Ask path. The model
+may raise LOW to HIGH and never lower anything, and a diff the rules call HIGH never goes to it. The diff is untrusted
+data: the answer must be LOW or HIGH and at most three reasons of 80 plain characters, and any other answer, no answer
+and a diff above 24000 characters are HIGH. Such a reason stands in `result.md` after the word `model:`; read it as
+text from outside.
+
+Each task that went into `main` and each branch check that passed adds one line to `runs/risk.jsonl`: `time`, `id`,
+`run`, `commit` and `commits`, `class`, `reasons`, `open` (no rule met it), `model`, `usd`, `files`, `lines` and `paths`
+(the changed code). `awb build risk --month` reads the last 31 days against `main`: how many were merged with each
+class, how many LOW were right (seven days with no revert and no later commit on the same code), which LOW were changed
+again or reverted and by which commit, and the reasons of HIGH by count. A later change is no proof of a fault: read the
+named commit. A commit pushed into `main` without a check has no record.
 
 What the build side does not prove (the accepted limits of `presentations/self-build/THREAT-MODEL.md`, section 6):
 

@@ -44421,8 +44421,176 @@
    "name": "a host that only looks like an address is still found",
    "run": ".venv/bin/pytest tests/test_check_tf_address.py::test_a_host_that_only_looks_like_an_address_is_still_found",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_every_protected_path_of_the_checks_is_high_in_the_table",
+   "phase": "build-risk-2026-12-14",
+   "name": "every protected path of the checks is high in the table",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_every_protected_path_of_the_checks_is_high_in_the_table",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_rules_by_path",
+   "phase": "build-risk-2026-12-14",
+   "name": "the rules by path",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_rules_by_path",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_paths_the_table_names_exist",
+   "phase": "build-risk-2026-12-14",
+   "name": "the paths the table names exist",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_paths_the_table_names_exist",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_documents_and_new_tests_alone_are_low",
+   "phase": "build-risk-2026-12-14",
+   "name": "documents and new tests alone are low",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_documents_and_new_tests_alone_are_low",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_a_small_change_of_plain_code_is_low_and_left_open",
+   "phase": "build-risk-2026-12-14",
+   "name": "a small change of plain code is low and left open",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_a_small_change_of_plain_code_is_low_and_left_open",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_each_rule_is_high_and_named",
+   "phase": "build-risk-2026-12-14",
+   "name": "each rule is high and named",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_each_rule_is_high_and_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_comments_docstrings_and_own_modules_meet_no_content_rule",
+   "phase": "build-risk-2026-12-14",
+   "name": "comments docstrings and own modules meet no content rule",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_comments_docstrings_and_own_modules_meet_no_content_rule",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_a_link_a_new_executable_and_a_strange_path_are_high",
+   "phase": "build-risk-2026-12-14",
+   "name": "a link a new executable and a strange path are high",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_a_link_a_new_executable_and_a_strange_path_are_high",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_attributes_of_the_branch_hide_no_line_and_content_is_never_a_head",
+   "phase": "build-risk-2026-12-14",
+   "name": "attributes of the branch hide no line and content is never a head",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_attributes_of_the_branch_hide_no_line_and_content_is_never_a_head",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_model_keeps_low_or_raises_with_its_reasons",
+   "phase": "build-risk-2026-12-14",
+   "name": "the model keeps low or raises with its reasons",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_model_keeps_low_or_raises_with_its_reasons",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_any_other_answer_is_high",
+   "phase": "build-risk-2026-12-14",
+   "name": "any other answer is high",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_any_other_answer_is_high",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_no_answer_is_high_and_names_no_text_of_the_error",
+   "phase": "build-risk-2026-12-14",
+   "name": "no answer is high and names no text of the error",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_no_answer_is_high_and_names_no_text_of_the_error",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_model_never_sees_a_diff_the_rules_decided",
+   "phase": "build-risk-2026-12-14",
+   "name": "the model never sees a diff the rules decided",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_model_never_sees_a_diff_the_rules_decided",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_a_diff_too_long_for_one_call_is_high_without_a_call",
+   "phase": "build-risk-2026-12-14",
+   "name": "a diff too long for one call is high without a call",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_a_diff_too_long_for_one_call_is_high_without_a_call",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_without_a_model_path_the_diff_is_high",
+   "phase": "build-risk-2026-12-14",
+   "name": "without a model path the diff is high",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_without_a_model_path_the_diff_is_high",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_model_is_off_unless_the_host_file_says_on",
+   "phase": "build-risk-2026-12-14",
+   "name": "the model is off unless the host file says on",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_model_is_off_unless_the_host_file_says_on",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_a_merged_task_carries_the_line_and_one_record",
+   "phase": "build-risk-2026-12-14",
+   "name": "a merged task carries the line and one record",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_a_merged_task_carries_the_line_and_one_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_a_question_has_no_risk_and_no_record",
+   "phase": "build-risk-2026-12-14",
+   "name": "a question has no risk and no record",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_a_question_has_no_risk_and_no_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_a_fault_of_the_risk_never_changes_the_state",
+   "phase": "build-risk-2026-12-14",
+   "name": "a fault of the risk never changes the state",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_a_fault_of_the_risk_never_changes_the_state",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_last_line_of_build_check_is_the_risk",
+   "phase": "build-risk-2026-12-14",
+   "name": "the last line of build check is the risk",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_last_line_of_build_check_is_the_risk",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_risk_of_a_branch_and_of_a_commit_of_main",
+   "phase": "build-risk-2026-12-14",
+   "name": "risk of a branch and of a commit of main",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_risk_of_a_branch_and_of_a_commit_of_main",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_risk_refuses_an_unknown_ref_and_neither_or_both",
+   "phase": "build-risk-2026-12-14",
+   "name": "risk refuses an unknown ref and neither or both",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_risk_refuses_an_unknown_ref_and_neither_or_both",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_month_counts_how_often_low_was_right",
+   "phase": "build-risk-2026-12-14",
+   "name": "the month counts how often low was right",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_month_counts_how_often_low_was_right",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_risk.py::test_the_month_without_a_record_counts_nothing",
+   "phase": "build-risk-2026-12-14",
+   "name": "the month without a record counts nothing",
+   "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_month_without_a_record_counts_nothing",
+   "status": "pass"
   }
  ],
- "total_tests": 6346,
+ "total_tests": 6370,
  "checked": "2026-11-22"
 }

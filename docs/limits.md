@@ -198,6 +198,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | L-BUILD-15 | `LOGIN_EXPIRY_STEP_MS` | 48 h | awb/build_unit_side.py:47 | K8: a login goes back only as a refresh (f6785b347). | The task's login is not copied back. | right |
 | L-BUILD-16 | `NUDGE_MINUTES`, nudge unit | 15 min, 300 s | awb/buildrun.py:97, seal/setup.sh:1716 | A6: one mail when a task waits on him (22ea0547c). | A mail. | right |
 | L-BUILD-17 | `WARM_SECONDS` | 300 s | awb/build_unit_side.py:74 | The bytecode warm pass (9a8f71c42). | The suite compiles from source; only slower. | right |
+| L-BUILD-18 | risk `SIZE_CODE`, `SIZE_ALL` | 300, 2000 lines | awb/build_risk.py | The risk class of a diff, tuned on 40 commits of `main` (2026-12-14). | The diff is called HIGH; nothing is blocked. | owner: default: keep, look again after a month |
 
 ## TEST
 

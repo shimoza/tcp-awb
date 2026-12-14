@@ -14,6 +14,8 @@
                                  once per state; the ExecStart of awb-build-nudge.service, its timer every 15 minutes
     awb build check REF          the gate and the whole suite of a branch from outside (a cloud pull request) as the
                                  build user in a task unit, through the runner's lock; never merges (F2 G1)
+    awb build risk REF           the risk class of the diff of a branch or commit, LOW or HIGH with the reasons; with
+                                 --month how often LOW was right (awb/build_risk.py). Advice, it blocks nothing
     awb build serve              the runner of the build queue, the ExecStart of awb-buildd.service
     awb build selftest           the runner's planted cases of THREAT-MODEL N6 to N12 and the push, in a throw-away world
     awb build probe              the probe unit with a task's own properties (the runner's systemd-run form): the
@@ -1324,6 +1326,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="tests the branch replaced on purpose, as the tests_replaced field of a queued task takes "
                         "them (ids of build/tests.json or test node ids): check 10 lets their loss pass and names "
                         "them, any other lost test stays red: tests lost")
+    s = sub.add_parser("risk", help="the risk class of the diff of a branch or commit against main, LOW or HIGH with "
+                                    "the reasons: advice, it blocks and merges nothing")
+    s.add_argument("ref", nargs="?", help="a branch or commit of your working copy")
+    s.add_argument("--month", action="store_true",
+                   help="instead of REF: the records of the last 31 days, how often LOW was right")
     s = sub.add_parser("quick", help="a short test run before the full one: the import rules, the test list, the "
                                      "repository rules, the gate selftest and the test files of the modules "
                                      "changed since REF (default main)")
@@ -1379,6 +1386,10 @@ def main(argv: list[str] | None = None) -> int:
     why = _owner_only()
     if why:
         return _err(why)
+    if args.command == "risk":
+        from awb import build_risk
+
+        return build_risk.main(args.ref, args.month)
     try:
         if args.command == "add":
             return cmd_add(args.file)

@@ -409,13 +409,14 @@ state, the nudge, `check_main`, `serve_main`) and its parts are `awb/build_units
 run's `Ctx`, the units, `_hidden`, `model_allow`, `name_binds`, the board files), `awb/build_unit_side.py` (what
 runs in the units as the build user: `unit_main`, `unit_allowed`, `outcomes`, `failed_nodes`),
 `awb/build_checks.py` (checks 1 to 11, `git`, `unit_run`, the checks of `awb build check`), `awb/build_probe.py`
-(`awb build probe`) and `awb/build_selftest.py` (`World`, `SELFTEST_CASES`, `selftest`). Every name below still
+(`awb build probe`), `awb/build_risk.py` (not joined into `buildrun`: `RULES`, `assess(host, a, b) -> Risk`, `ask`, `note`
+at the end of a run, `line_of(folder)`, `month_lines`) and `awb/build_selftest.py` (`World`, `SELFTEST_CASES`, `selftest`). Every name below still
 answers as `buildrun.NAME` (`awb/parts.py`: `parts.join(name, *parts)` copies the names of the parts into the old
 module and hands a name set on it on to the part that holds the same object; the selftest, which imports the
 runner, is loaded on the first use of one of its names). `Host` (every place and stand-in: `root`, `runs`, `queue`, `units`, `board`,
 `deployed`, `model_key`, `model` (`login` or `key`, from `build_model`), `register`, `build_uid`, `git_run`, `wall`, `now`, `sleep`, `minute`, `poll`, `tick`,
 `suite_seconds`, `retry_wait`, `push`, `push_url`, `mail`, `precheck`, `resolve`, `python`, `hooks_path`, `client`,
-`awb`, `quiet`; `Host.from_config()`), `build_root()` (`AWB_BUILD_ROOT`, which the tests set, else
+`awb`, `quiet`, `risk_model` (`build_risk_model = on`); `Host.from_config()`), `build_root()` (`AWB_BUILD_ROOT`, which the tests set, else
 `config.build_root()`). The units: `Spec(name, argv, seconds, cwd, home, rw, hidden, binds, allow, netns,
 env, stdin, stdout, stderr)` (`netns`: `PrivateNetwork=yes`; the suite unit has it with `SUITE_ALLOW`, loopback
 alone), `Ended(result, code)`, `Units` with `start(spec)` (a handle with `poll() -> Ended | None`),

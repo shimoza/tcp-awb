@@ -1114,7 +1114,7 @@ DELEGATED = {
     "budget": ("budget", "the model budget: show, decide, model CLASS, observe sub, statusline, credit set, sync, "
                          "share propose|accept, keys, rules show|set"),
     "build": ("build", "the self-build: the task queue (add, draft, list, status, show, answer, retry, widen, stop), "
-                      "a quick test run (quick) and its runner (serve, selftest, probe)"),
+                      "a quick test run (quick), the risk class of a diff (risk) and its runner (serve, selftest, probe)"),
     "pr": ("prtake", "take a pull request of a cloud session: rebase, awb build check, merge, push, close"),
     "deploy": ("deploy", "bring a commit live: sudo awb deploy; awb deploy --dry-run and awb deploy status as the owner"),
     "winlab": ("winlab", "the owner's Windows lab machines and their windows, for Windows migration tests only: add, "

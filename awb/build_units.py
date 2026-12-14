@@ -217,6 +217,9 @@ class Host:
     working: Path | None = None
     """The owner's working copy `awb build check` takes a branch or commit from; None is the current folder."""
 
+    risk_model: bool = False
+    """The host file's `build_risk_model = on`: a model reads a diff the risk rules leave open (awb/build_risk.py)."""
+
     @property
     def build_mode(self) -> str:
         return self.mode or self.model
@@ -263,7 +266,7 @@ class Host:
             uid = pwd.getpwnam(user).pw_uid
         except KeyError:
             uid = None
-        from awb import budget, buildbudget
+        from awb import budget, build_risk, buildbudget
 
         mode = conf.get("build_model", "login")
         model = "login" if mode == "auto" else mode
@@ -275,7 +278,7 @@ class Host:
                    register=p.register, build_uid=uid, push=conf.get("build_push", "yes") in ("yes", "deployed"),
                    push_deployed=conf.get("build_push", "yes") == "deployed",
                    push_url=conf.get("build_push_url", PUSH_URL), mail=send_mail, pytest_lock=PYTEST_LOCK,
-                   budget_dir=budget.state_dir())
+                   budget_dir=budget.state_dir(), risk_model=build_risk.model_on(conf))
 
 
 def build_root() -> Path:
