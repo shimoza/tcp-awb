@@ -2443,6 +2443,41 @@ def _person_context_candidates(text: str, blocked) -> list[tuple[int, int, str]]
     return out
 
 
+def _unlisted_word(word: str, lows) -> bool:
+    """A capitalised word in the shape of a name that is in no word list: no known, dictionary, technical or product
+    word, no first name of the list, no plain word that is also a name and no word the text writes in lower case."""
+    low = word.casefold()
+    return _unknown_name(word, lows, least=3) and low not in _FIRST_NAMES and low not in _NAME_WORDS
+
+
+_INTRO_WORD = r"[A-ZÄÖÜА-ЯЁ][^\W\d_]+(?:['’-][^\W\d_]+)*"
+_INTRO_RE = re.compile(r"(?<![\w-])(?i:ich[ \t]+bin|mein[ \t]+name[ \t]+ist|ich[ \t]+hei(?:ß|ss)e|i[ \t]+am|"
+                       r"my[ \t]+name[ \t]+is|меня[ \t]+зовут)[ \t]+(?P<x>%s)[ \t]+(?P<y>%s)(?![\w'’-])"
+                       % (_INTRO_WORD, _INTRO_WORD))
+
+
+def _introduction_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A speaker who says his name (B-142, dev ask 2026-12-14-tcp-bqxi-2, a misheard name of a speech to text): two
+    capitalised words after ich bin, mein Name ist, ich heiße, I am, my name is or меня зовут, at least one of them in
+    no word list (`_unlisted_word`). A role, a product or a place stays: ich bin Architekt, ich bin Product Owner,
+    I am Cloud Architect; so does a word of a company (Consulting) or a legal form."""
+    out = []
+    lows = None
+    for m in _INTRO_RE.finditer(text):
+        a, b = m.start("x"), m.end("y")
+        if blocked.hit(a, b):
+            continue
+        words = (m.group("x"), m.group("y"))
+        if any(w.isupper() or not _name_shaped(w) or _generic_word(w) or w.casefold() in _GENERIC_COMPANY_WORDS
+               or codes.is_code(w) for w in words):
+            continue
+        if lows is None:
+            lows = _text_lows(text)
+        if any(_unlisted_word(w, lows) for w in words):
+            out.append((a, b, "person"))
+    return out
+
+
 _SPELLED_MAIL_RE = re.compile(r"(?i)(?<![\w.@-])(?P<a>[^\W\d_]{2,})[ \t]+(?:dot|punkt)[ \t]+(?P<b>[^\W\d_]{2,})[ \t]+"
                               r"(?:at|ät|et|klammeraffe)[ \t]+(?P<c>[^\W\d_][\w-]{1,})[ \t]+(?:dot|punkt)[ \t]+"
                               r"(?P<t>[a-z]{2,10})(?![\w-])")
@@ -2640,6 +2675,7 @@ PROPOSED_RULES = (
     _salutation_candidates,
     _signoff_candidates,
     _speaker_candidates,
+    _introduction_candidates,
     _address_candidates,
     _spaced_after_title_candidates,
     _title_candidates_cut,

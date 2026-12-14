@@ -11,7 +11,8 @@ neither knows: strings shaped like the name of a person, a company or a place. I
                            a machine word: henrik qwendt, herr qwendt, svenjapc), a first name of the list
                            next to a word of a spoken sentence, a word no list knows in a sentence about a
                            person (mein Kollege X, mit X telefoniert, X's script), a mail address said in
-                           words, @first.last ...
+                           words, @first.last, a speaker who says his name (ich bin X Y, my name is X Y), the rest
+                           of a name a speech to text cut off after a comma (mit [person 4], Xxxxxx, dass) ...
     owner     [owner]      every mention of the owner of the host (`owner_name` of the host file, AWB_OWNER_NAME on a
                            laptop): his full name, his surname, his first name while no other person of the text
                            carries it, in their case forms and letter cases; one token, never a number (B-142)

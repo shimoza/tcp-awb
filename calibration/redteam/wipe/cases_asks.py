@@ -2,7 +2,8 @@
 2026-11-29 to 2026-12-02 about names an import left in a meeting transcript or in meeting notes, rebuilt with invented
 names. A colleague named in a sentence by a speaker (a first name of the list and one no list holds), the IT service
 company of a customer in the spellings a speech recognition gave it, a hotel with its brand, a server with an
-internal domain that reads like a short form of the customer, the name over a block of action items; and the
+internal domain that reads like a short form of the customer, the name over a block of action items, a speaker who
+says his name and the rest of a name a speech to text cut off after a comma (dev ask 2026-12-14-tcp-bqxi-2); and the
 sentences around them that name nobody and must stay.
 
 Not one of the nine dimensions of harness.DIMENSIONS (their count is fixed by tests/test_redteam_pack.py): `awb clean
@@ -28,6 +29,7 @@ N["DOM"] = fx.INTERNAL_DOMAIN_LABEL
 N["HOST"] = fx.INTERNAL_HOST
 N["ACCOUNT"] = fx.WINDOWS_ACCOUNT
 N["PRODUCT"] = fx.INVENTED_PRODUCT
+N["REST"] = fx.HEARD_REST
 
 MARK = "stage two of the invented plan"
 TALK = ("Besprechung zur Migration, Transkript der Aufnahme. Wir haben die Server und das Netz besprochen und dann "
@@ -129,4 +131,22 @@ CASES = [
     de("ask-products-stay", "a product in the sentences that give a person away",
        "ME: Wie ist das bei {PRODUCT}, geht das dort auch so?\nME: {PRODUCT} macht das automatisch.\nME: Dafür "
        "nehmen wir {PRODUCT} und das Monitoring läuft über Grafana.", [], ["{PRODUCT}".format(**N), "Grafana"]),
+    # ------------------------------------------------------------------ a misheard name (dev ask 2026-12-14-tcp-bqxi-2)
+    de("ask-intro-ich-bin", "a speaker says his name: an unlisted first name and a misheard surname after ich bin",
+       "SPEAKER 2: Hallo zusammen, ich bin {U1} {REST}, ich mache bei uns das Netz.", ["{U1}", "{REST}"], ["Netz"]),
+    de("ask-intro-mein-name", "a speaker says his name after mein Name ist: an unlisted first name and a misheard "
+       "surname", "SPEAKER 2: Guten Morgen, mein Name ist {U2} {REST} und ich bin neu im Team.", ["{U2}", "{REST}"],
+       ["Team"]),
+    en("ask-intro-my-name", "a speaker says his name after my name is: an unlisted first name and a misheard surname",
+       "SPEAKER 2: Hello, my name is {U2} {REST}, I run the network.", ["{U2}", "{REST}"], ["network"]),
+    de("ask-intro-roles-stay", "ich bin before a role, a product role and a time of day: no name",
+       "ME: Ich bin Architekt, ich bin Product Owner für das Backup und ich bin Montag Vormittag im Büro.", [],
+       ["Architekt", "Product Owner", "Montag Vormittag"]),
+    de("ask-rest-after-comma", "the rest of a name the speech to text cut off after a comma, before dass",
+       "ME: Das habe ich mit {J} {JL}, {REST}, dass es geht, abgestimmt.", ["{JL}", "{REST}"]),
+    de("ask-rest-end-of-sentence", "the rest of a name after a comma at the end of a sentence",
+       "ME: Das Angebot schickt {A} {AL}, {REST}.\nSPEAKER 2: Gut, danke.", ["{AL}", "{REST}"]),
+    de("ask-rest-words-stay", "words of the lists after a person and a comma: no rest of a name",
+       "ME: Das habe ich mit {J} {JL}, Grafana, Terraform und dem Kunden abgestimmt.", ["{JL}"],
+       ["Grafana", "Terraform"]),
 ]

@@ -393,7 +393,7 @@ def tokenize_speakers(engine: intake._Engine, text: str) -> tuple[str, int]:
     last = 0
     for a, b, label in spans:
         if _owner_label(text, a, b, mine):
-            # the owner of the host speaks: [owner], never a number, and his name teaches no person form (B-142)
+            # the owner of the host speaks: [owner], never a number; his name teaches no person form (B-142)
             engine.record("paste speaker", Span(a, b, wipe.OWNER, None, "speaker label"), label, wipe.OWNER_TOKEN)
             out += [text[last:a], wipe.OWNER_TOKEN]
             last = b

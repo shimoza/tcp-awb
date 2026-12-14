@@ -478,6 +478,11 @@ The shapes behind the development asks of 2026-11-29 to 2026-12-02 about names l
 through the built intake on 2026-12-05 with `calibration/redteam/wipe/harness.py` and the local German list: 1 case
 leaks a value, none loses a term, no output is withheld.
 
+The shapes of dev ask 2026-12-14-tcp-bqxi-2 (B-142: a speaker who says his name, the rest of a name a speech to text
+cut off after a comma and sentences of both shapes that name nobody) are 7 more cases of the module, 31 in all. On
+2026-12-14 through the built intake 4 of them leaked before B-142 and none after; the other cases of the pack kept
+their outcome.
+
 - ask-unlisted-preposition-only: leak. a first name no list holds that stands only after a preposition and nowhere in a sentence about a person (limit)
 
 ## wipe-harmless

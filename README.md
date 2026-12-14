@@ -54,7 +54,8 @@ flowchart LR
   surname that is no word, a full name, a name after a title, a name glued to a machine word and a company before
   a company word or a legal form. In running speech it also reads a name from the words around it: a first name
   inside a sentence, a colleague or a contact no list knows, a company before IT, a hotel, a mail address said in
-  words. The wipe learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
+  words, a speaker who says his name (ich bin, my name is) and the rest of a name it cut off after a comma. The wipe
+  learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
   calibration pack shows it opens no leak, a word that could be a name waits for a review, and the learned words
   stay in the vault, never in this repository. The owner reviews the waiting words on the owner console: he marks
   the real names, one button learns the rest through the pack in one run.

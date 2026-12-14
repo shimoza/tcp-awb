@@ -2048,7 +2048,7 @@ def kept_text(counts: Counter) -> str:
 
 
 def wiped_text(counts: Counter) -> str:
-    """The wiped values per token class in one line: "person 3, owner 2, company 1, name 2", or "nothing"."""
+    """The wiped values per token class in one line: "person 3, owner 2, company 1, name 2" or "nothing"."""
     items = [(word, counts.get(word, 0)) for word in ("person", "owner", "company", "place", "name")]
     return ", ".join("%s %d" % kv for kv in items if kv[1]) or "nothing"
 
