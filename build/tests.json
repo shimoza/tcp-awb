@@ -43546,8 +43546,22 @@
    "name": "a note takes the group of the folder or is refused",
    "run": ".venv/bin/pytest tests/test_note_group_1214.py::test_a_note_takes_the_group_of_the_folder_or_is_refused",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_initials_of_a_speaker_go_also_when_they_are_a_unit_elsewhere",
+   "phase": "clean-mac-2026-12-14",
+   "name": "initials of a speaker go also when they are a unit elsewhere",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_initials_of_a_speaker_go_also_when_they_are_a_unit_elsewhere",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_the_measure_names_the_cases_that_leak_or_lose",
+   "phase": "clean-mac-2026-12-14",
+   "name": "the measure names the cases that leak or lose",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_the_measure_names_the_cases_that_leak_or_lose",
+   "status": "pass"
   }
  ],
- "total_tests": 6221,
+ "total_tests": 6223,
  "checked": "2026-11-22"
 }

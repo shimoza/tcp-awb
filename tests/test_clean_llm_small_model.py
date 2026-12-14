@@ -61,3 +61,20 @@ def test_the_whole_objects_of_a_cut_answer_count():
     assert cleanlm.parse_spans(cut) == [{"text": NAME, "kind": "person"}]
     assert cleanlm.parse_spans('{"text": "%s", "kind": "person"}' % NAME) == [{"text": NAME, "kind": "person"}]
     assert cleanlm.parse_spans("there are no names") is None
+
+
+def test_initials_of_a_speaker_go_also_when_they_are_a_unit_elsewhere(tmp_path, monkeypatch):
+    model = _Model([{"text": "TB", "kind": "person"}])
+    clean = _run(tmp_path, monkeypatch, "TB: the disk is full\nTQ: how full\nTB: all of it\n", model)
+    assert "TB" not in clean
+    model = _Model([{"text": "TB", "kind": "person"}])
+    other = tmp_path / "second"
+    other.mkdir()
+    assert "2 TB" in _run(other, monkeypatch, "the disk has 2 TB and the copy has 4 TB\n", model)
+    assert cleanlm._speaks("TB", "TB 00:12\nyes") and not cleanlm._speaks("TB", "a disk of 2 TB: full")
+
+
+def test_the_measure_names_the_cases_that_leak_or_lose(monkeypatch):
+    lines = []
+    cleanlm.measure(only=["transcripts"], say=lines.append)
+    assert any(x.strip().startswith("transcripts ") and x.endswith(": leak") for x in lines[4:]), lines

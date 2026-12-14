@@ -251,6 +251,12 @@ def is_term(value: str) -> bool:
                or lexicon._technical_word(w) for w in words)
 
 
+def _speaks(value: str, text: str) -> bool:
+    """The value stands as the label of a speaker at the start of a line ("TB: yes", "TB 00:12"): initials that are a
+    unit or an acronym elsewhere are a person there."""
+    return re.search(r"(?m)^[ \t>*_\[]*%s[\]*_]*[ \t]*(?::|[(\[]?\d{1,2}:\d{2})" % re.escape(value), text) is not None
+
+
 _BRACKET_RE = re.compile(r"\[[^\[\]\n]{1,40}\]")
 
 
@@ -306,7 +312,8 @@ def model_pass(engine, body: str, where: str, model: Model, taken: dict[str, str
             seen.add((value, kind))
             stats["proposed " + kind] += 1
             key = _key(value)
-            if key in public or key in kept or is_term(value):
+            speaker = kind == "person" and _speaks(value, body)
+            if key in kept or (key in public or is_term(value)) and not speaker:
                 stats["public " + kind] += 1
                 continue
             if not re.search(r"[^\W\d_]{2}", value) or not _occurrences(piece, value, guard):
@@ -501,6 +508,7 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
     say("measure: the wipe pack through awb clean (docs), invented cases only; leaks and losses count cases")
     say("%-14s %5s | %-11s | %-11s" % ("module", "cases", "rules", "with model" if model else "model"))
     say("%-14s %5s | %5s %5s | %5s %5s" % ("", "", "leak", "loss", "leak", "loss"))
+    named: list[str] = []                               # the ids of the invented cases that leak or lose
     result: dict = {"modules": {}, "rules": Counter(), "model": Counter() if model else None}
     try:
         for name, path in modules:
@@ -515,6 +523,10 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
                     if not rec["error"]:                # a case that could not run says nothing about the cleaning
                         row[col]["leak"] += bool(rec["leaks"])
                         row[col]["loss"] += bool(rec["losses"])
+                        if col == "model" or model is None:
+                            found = [w for w, k in (("leak", "leaks"), ("loss", "losses")) if rec[k]]
+                            if found:
+                                named.append("%s %s: %s" % (name, case["id"], " and ".join(found)))
             result["modules"][name] = row
             result["rules"].update(row["rules"])
             if model:
@@ -524,6 +536,8 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
                                   "rules": result["rules"], "model": result["model"]}))
         if model:
             say("model: %d pieces sent, %d missed" % (model.sent, model.missed))
+        for line in named:
+            say("  " + line)
         errors = result["rules"]["error"] + (result["model"]["error"] if model else 0)
         if errors:
             say("%d case runs ended in an error (a case that needs python-docx or reportlab on this laptop)" % errors)

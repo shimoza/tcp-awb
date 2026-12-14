@@ -129,6 +129,8 @@ from awb import jsonlimit
 
 EXIT_OK, EXIT_HELD, EXIT_ERROR = 0, 1, 2
 KINDS = ("docs", "logs")
+COPY_THERE = ("a copy of that name is in the output folder already: delete it or name another folder with --out, "
+              "then run again")
 LOG_SUFFIXES = (".txt", ".log", ".csv", ".tsv", ".json", ".jsonl", ".ndjson", ".yaml", ".yml", ".conf", ".cfg",
                 ".ini", ".xml", ".out", ".err", ".toml", ".properties", ".env", ".trace")
 DOC_EXTRACT_KINDS = ("docx", "xlsx", "pptx", "odt", "ods", "odp", "pdf", "text", "html", "csv", "json", "eml",
@@ -487,12 +489,12 @@ def run(files: list[Path], project: str, kind: str, out: Path | None = None, *, 
             continue
         path = out / name
         if path.exists():
-            fr.state, fr.why = "skipped", "a copy of that name is in the output folder already"
+            fr.state, fr.why = "skipped", COPY_THERE
             continue
         try:
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | portable.BINARY, 0o600)
         except FileExistsError:
-            fr.state, fr.why = "skipped", "a copy of that name is in the output folder already"
+            fr.state, fr.why = "skipped", COPY_THERE
             continue
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(body)
