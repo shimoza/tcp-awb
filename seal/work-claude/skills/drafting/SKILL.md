@@ -64,7 +64,7 @@ I or we in a draft; no check or prompt changes it.
 ## The order of the checks: facts first, voice second
 
 1. Facts. For a deliverable in a project run `awb review init`, `awb review claims` and give every claim its
-   evidence and verdict. From tier 2 the lenses run too. For a short reply outside a project, check every number,
+   evidence and verdict. At tier 3 the lenses run too. For a short reply outside a project, check every number,
    price, service name and negative against its source.
 2. Keep the checked version before the voice pass. For a deliverable save it as
    `reviews/<name>/before-voice.md` in the project. For a reply save it in your scratch folder.

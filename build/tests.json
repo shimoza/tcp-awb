@@ -43539,8 +43539,15 @@
    "name": "the whole objects of a cut answer count",
    "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_the_whole_objects_of_a_cut_answer_count",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_note_group_1214.py::test_a_note_takes_the_group_of_the_folder_or_is_refused",
+   "phase": "dev-note-2026-12-14",
+   "name": "a note takes the group of the folder or is refused",
+   "run": ".venv/bin/pytest tests/test_note_group_1214.py::test_a_note_takes_the_group_of_the_folder_or_is_refused",
+   "status": "pass"
   }
  ],
- "total_tests": 6220,
+ "total_tests": 6221,
  "checked": "2026-11-22"
 }

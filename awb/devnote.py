@@ -3,8 +3,8 @@ without him passing it on.
 
     awb projects note CODE --title "..." FILE|-
 
-writes notes/from-dev/<YYYY-MM-DD>-<n>.md in the project folder (mode 640, owned by whoever writes it: run it as the
-work user, `sudo -n -u awb -H awb projects note ...`, on a sealed host) and leaves a notice in <shared>/notices/
+writes notes/from-dev/<YYYY-MM-DD>-<n>.md in the project folder (mode 640, owned by whoever writes it, with the group
+of the folder, so the sessions of the project read it) and leaves a notice in <shared>/notices/
 like the "new input" notice of `awb import` (awb/rulesync.py). The prompt hook of a session of that project shows
 it once per session: "note from development: TITLE (notes/from-dev/FILE): read it first". The work rules of the
 project (projects._claude) say a note is followed like his word on the Workbench and never overrides his own word
@@ -79,6 +79,19 @@ def _project(p: config.Paths, code: str):
     raise NoteError("%s is not a registered project" % code)
 
 
+def _project_group(fd: int, folder: Path) -> None:
+    """The group of the notes folder on a new note: written as the owner it carried the owner's own group and the
+    sessions of the project (the work user) could not read it (2026-12-14, three notes of tcp-bqxi)."""
+    want = os.stat(folder).st_gid
+    if os.fstat(fd).st_gid == want:
+        return
+    try:
+        os.fchown(fd, -1, want)
+    except PermissionError:
+        raise NoteError("the note would not be readable for the project: run it as the work user (sudo -n -u awb -H "
+                        "awb projects note ...)") from None
+
+
 def write(p: config.Paths, code: str, title: str, text: str, today: date | None = None) -> Path:
     """Write the note into the project and leave its notice. Returns the path of the note."""
     title = clean_title(title)
@@ -108,6 +121,7 @@ def write(p: config.Paths, code: str, title: str, text: str, today: date | None 
             raise NoteError("cannot write into %s: run it as the work user (sudo -n -u awb -H awb projects note "
                             "...)" % code) from None
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            _project_group(fd, folder)
             os.fchmod(fd, 0o640)
             fh.write(body)
         break
