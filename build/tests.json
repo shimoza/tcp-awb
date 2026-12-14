@@ -43679,8 +43679,22 @@
    "name": "the measure reads the list of the laptop",
    "run": ".venv/bin/pytest tests/test_clean_de_words.py::test_the_measure_reads_the_list_of_the_laptop",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_a_copy_above_the_size_gets_no_count_of_left_in_data_and_the_private_report_says_so",
+   "phase": "B-141",
+   "name": "a copy above the size gets no count of left in data and the private report says so",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_a_copy_above_the_size_gets_no_count_of_left_in_data_and_the_private_report_says_so",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_the_limit_of_left_in_data_is_above_a_usual_code_file",
+   "phase": "B-141",
+   "name": "the limit of left in data is above a usual code file",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_the_limit_of_left_in_data_is_above_a_usual_code_file",
+   "status": "pass"
   }
  ],
- "total_tests": 6240,
+ "total_tests": 6242,
  "checked": "2026-11-22"
 }

@@ -108,7 +108,8 @@ customer data out of the model as far as it can:
   A literal is a SQL statement only with a second keyword or a mark of a statement ("Update for Herr NAME" is a
   sentence), a quoted value inside a statement is prose, a placeholder (`${name}`, `%(name)s`) cuts a literal and the
   sentence around it is read, and the private report says `left in data: N guessed name(s)` for a code file in whose
-  data literals the rules still read a name (G7 of the review of 2026-11-28).
+  data literals the rules still read a name (G7 of the review of 2026-11-28); a copy of more than 100000 characters
+  is not counted and the report says `left in data: not counted` (B-141).
   In code a learned name counts only capitalised (asks 2026-12-09-tcp-7c7b-1 and -2): a column, a host, an id, a
   service user and a module path in lower case keep their words, also in a comment and in a SQL statement in triple
   quotes. In a data literal a word glued by a hyphen or a slash stays (`tok-Name`), the fields of an f-string are code

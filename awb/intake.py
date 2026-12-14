@@ -1510,6 +1510,11 @@ def _source_text(pex) -> str:
 
 LEFT_IN_DATA = "left in data: %d guessed name(s) in the data literals of the code, not wiped"
 """The note of the private report on a code file whose keys, identifiers or statements still read like a name."""
+LEFT_IN_DATA_MAX = 100_000
+"""The largest code copy (characters) whose data literals the rules read again for the count of LEFT_IN_DATA (B-141):
+the count is a statistic of the private report alone and costs a second run of every candidate rule, so a larger
+member of a source package goes without it and its note says so (LEFT_IN_DATA_SKIPPED)."""
+LEFT_IN_DATA_SKIPPED = "left in data: not counted, the copy has more than %d characters"
 
 
 @contextmanager
@@ -1708,10 +1713,13 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         if pex.code:
             # the trade of the code wipe, measured (G7): what the candidate rules and the learned forms would still
             # take in the data literals, which stay as written so that the file runs; the private report alone
-            with code_prose(engine, True):
-                left = len(_body_hits(engine, _extract_text.data_literals(body, pex.code)))
-            if left:
-                part.notes.append(LEFT_IN_DATA % left)
+            if len(body) > LEFT_IN_DATA_MAX:
+                part.notes.append(LEFT_IN_DATA_SKIPPED % LEFT_IN_DATA_MAX)
+            else:
+                with code_prose(engine, True):
+                    left = len(_body_hits(engine, _extract_text.data_literals(body, pex.code)))
+                if left:
+                    part.notes.append(LEFT_IN_DATA % left)
     if not any(b.strip() for b in bodies.values()):
         fr.reasons.append("no text to write, no output")
         fr.public_path = ""
