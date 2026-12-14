@@ -27,6 +27,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb lab run terraform` takes CCE clusters, CCE node pools and ECS key pairs (dev ask 2026-12-14-tcp-bqxi-12, `awb/tcp/labtf.py`, `awb/labterraform.py`, `awb/tcp/labadmin.py`): the end deletes the node pools, then the cluster with the volumes and load balancers it made, then the rest and the elastic IPs of the nodes, and proves each gone. The plan check refuses a key pair without a public key, a cluster whose admin key would land in the state or whose destroy would leave volumes behind and a node pool without the two tags in `user_tags`. Two resources of different types with one name (a key pair and a bucket) are both recorded. The Terraform uid reaches `cce.eu-de.otc.t-systems.com` (`seal/egress/ALLOW.md`).
 
 ### Fixed
+- `awb check`: the hosts of Kubernetes itself (`networking.k8s.io`, `registry.k8s.io`) in a manifest are public (`rules/allow-domains.txt`, tcp-bqxi).
 - `awb clean --llm`: when the small model returns a whole sentence as a name, only the unknown words in it are taken and the sentence stays (`awb/cleanlm.py`).
 - `awb lab run terraform plan DIR -- -lock=false -refresh-only`: a plan takes these two flags, an apply and a destroy take none (dev ask 2026-12-14-tcp-bqxi-15).
 - `awb check` and the name check take the address of a Terraform resource (`module.NAME.TYPE.NAME`) no longer for a host (dev ask 2026-12-14-tcp-bqxi-14, `awb/patterns.py`); a host that carries one more name is still found.

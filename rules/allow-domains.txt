@@ -110,3 +110,5 @@ www.equa.se
 haproxy.org
 envoyproxy.io
 istio.io
+# the Kubernetes project: its API groups (networking.k8s.io/v1), labels and the public registry stand in every manifest (tcp-bqxi, 2026-12-14)
+k8s.io

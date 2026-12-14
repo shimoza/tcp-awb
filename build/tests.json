@@ -44624,8 +44624,22 @@
    "name": "a long name is taken as it stands",
    "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_a_long_name_is_taken_as_it_stands",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_check_kubernetes_hosts.py::test_the_api_groups_and_the_registry_of_kubernetes_are_public",
+   "phase": "check-kubernetes-hosts-2026-12-14",
+   "name": "the api groups and the registry of kubernetes are public",
+   "run": ".venv/bin/pytest tests/test_check_kubernetes_hosts.py::test_the_api_groups_and_the_registry_of_kubernetes_are_public",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_kubernetes_hosts.py::test_a_host_that_only_ends_like_it_is_still_found",
+   "phase": "check-kubernetes-hosts-2026-12-14",
+   "name": "a host that only ends like it is still found",
+   "run": ".venv/bin/pytest tests/test_check_kubernetes_hosts.py::test_a_host_that_only_ends_like_it_is_still_found",
+   "status": "pass"
   }
  ],
- "total_tests": 6375,
+ "total_tests": 6377,
  "checked": "2026-11-22"
 }
