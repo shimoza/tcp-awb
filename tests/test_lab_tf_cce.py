@@ -124,6 +124,11 @@ def test_cce_the_plan_check_refuses(rtype, over, word):
     assert len(out) == 1 and word in out[0], out
 
 
+def test_cce_a_node_password_is_refused():
+    out = " ".join(_check(_change(POOL_T, {"key_pair": None, "password": "Invented-1"})))
+    assert "log in with key_pair" in out and "Invented-1" not in out
+
+
 def test_cce_a_public_key_known_only_after_the_apply_is_refused():
     change = _change(KEY_T)
     del change["change"]["after"]["public_key"]

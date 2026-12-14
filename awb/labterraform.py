@@ -522,6 +522,8 @@ def _cce_refusals(rtype: str, after: dict) -> list[str]:
                        "volumes and load balancers the cluster made)")
         if after.get("enable_deletion_protection") is True:
             out.append("enable_deletion_protection keeps the cluster from its delete")
+    elif rtype == NODE_POOL and after.get("password"):
+        out.append("password lands in the state in plain form: log in with key_pair")
     return out
 
 
