@@ -43763,8 +43763,99 @@
    "name": "a package of 1500 members imports without trusted in under ten minutes",
    "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_a_package_of_1500_members_imports_without_trusted_in_under_ten_minutes",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_a_talk_is_told_from_a_document",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a talk is told from a document",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_a_talk_is_told_from_a_document",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_one_unknown_word_after_an_article_or_a_preposition_is_a_name",
+   "phase": "clean-llm-2026-12-14",
+   "name": "one unknown word after an article or a preposition is a name",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_one_unknown_word_after_an_article_or_a_preposition_is_a_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_a_surname_that_is_a_word_follows_its_person",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a surname that is a word follows its person",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_a_surname_that_is_a_word_follows_its_person",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_a_title_in_lower_case_takes_a_word_of_the_language",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a title in lower case takes a word of the language",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_a_title_in_lower_case_takes_a_word_of_the_language",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_a_russian_word_with_a_capital_inside_a_sentence_is_a_name",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a russian word with a capital inside a sentence is a name",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_a_russian_word_with_a_capital_inside_a_sentence_is_a_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_an_english_first_name_that_is_a_word_needs_the_capital_inside_a_sentence",
+   "phase": "clean-llm-2026-12-14",
+   "name": "an english first name that is a word needs the capital inside a sentence",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_an_english_first_name_that_is_a_word_needs_the_capital_inside_a_sentence",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_the_sides_of_a_spoken_address",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the sides of a spoken address",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_the_sides_of_a_spoken_address",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_a_legend_of_initials_names_the_speakers",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a legend of initials names the speakers",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_a_legend_of_initials_names_the_speakers",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_a_speaker_nobody_named_keeps_its_label",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a speaker nobody named keeps its label",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_a_speaker_nobody_named_keeps_its_label",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_an_everyday_word_is_cut_off_a_name",
+   "phase": "clean-llm-2026-12-14",
+   "name": "an everyday word is cut off a name",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_an_everyday_word_is_cut_off_a_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_one_word_tells_a_company_of_several",
+   "phase": "clean-llm-2026-12-14",
+   "name": "one word tells a company of several",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_one_word_tells_a_company_of_several",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_the_long_german_list_carries_the_words_of_a_talk_apart",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the long german list carries the words of a talk apart",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_the_long_german_list_carries_the_words_of_a_talk_apart",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_the_everyday_words_hold_no_first_name_alone",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the everyday words hold no first name alone",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_the_everyday_words_hold_no_first_name_alone",
+   "status": "pass"
   }
  ],
- "total_tests": 6252,
+ "total_tests": 6265,
  "checked": "2026-11-22"
 }

@@ -13,6 +13,7 @@ from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC
                                      _NAME_WORDS, _dictionary_word, _known_word, _letters, _person_known,
                                      _product_term)
 from awb.intake.wipe.basic import _ABBREVIATIONS
+from awb.intake.wipe.talk import everyday_word
 from awb.intake.wipe.proposed import _SYSTEM_USERS, _name_shaped, numbered_label_spans
 from awb.matcher import GLUE_AFFIXES, Matcher, Span
 
@@ -154,9 +155,12 @@ class _Learned:
                 if low in _REPORT_WORDS or low in _runstate._RUN_EXEMPT or low in _GERMAN_FUNCTION:
                     continue   # the words of the reports' own text and the values under product labels are never learned
                 caps_only = False
+                everyday = low not in _FIRST_NAMES and everyday_word(low)
+                if everyday and (_CYRILLIC_RE.match(low) or cls != "person"):
+                    continue   # Если Врелков: the word before the name is no name (the talks of 2026-12-14)
                 if cls == "company" and _known_word(part, suffix=False):
                     continue
-                if cls != "company" and (_person_known(part) or low in _NAME_WORDS):
+                if cls != "company" and (everyday or _person_known(part) or low in _NAME_WORDS):
                     if cls == "person" and part[:1].isupper() and not unknown_only and len(value.split()) <= 2:
                         caps_only = True   # Herr Lang, Frau Klein (a person of one or two words): learned, matched capitalised only and where it stands as a name
                     else:
@@ -232,7 +236,8 @@ class _Learned:
             # a known word that is a name here (Max, Klein, Lang) is matched only capitalised and only where it
             # stands as a name: not at a sentence, line or cell start and not before the dot of an abbreviation,
             # unless a title or another wiped name stands next to it (B-117)
-            self.guarded[low] = bool(self.caps_only.get(low)) or _known_word(word) or low in _NAME_WORDS
+            self.guarded[low] = bool(self.caps_only.get(low)) or _known_word(word) or low in _NAME_WORDS \
+                or low not in _FIRST_NAMES and everyday_word(low)
             # a name no list knows and the run never writes as a lower-case word: German glues it into compounds
             # and admins into host names; every false hit B-117 fixed was a known or a lower-case word (G8)
             self.glue[low] = (bool(self.strong.get(low)) and not self.weak.get(low) and not common

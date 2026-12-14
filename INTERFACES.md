@@ -1390,7 +1390,7 @@ never a value), as is a gate that cannot run. The root path imports neither
   `learned_skeletons(state)`, `collect(text, known, state=None) -> list[WipeSpan]`, `wipe_values(text, known, keep)`,
   `keep_key(phrase)`, `skeleton(text)`, `RULE_LABELS`, `LEARNED`, `TOKEN_TEXT`, `TOKEN_RE`, `PROPOSED_RULES`.
   The lists: `rules/known-words.txt`, `rules/known-phrases.txt` (counts, read from two files on), `known-words-de.txt`,
-  `known-words-ru.txt`, `first-names.txt`, `source-platforms.txt`, `standards.txt`, the section german-function of
+  `known-words-ru.txt`, `first-names.txt`, `talk-words.txt`, `source-platforms.txt`, `standards.txt`, the section german-function of
   `sentence-openers.txt`, the section intake-seed of `allowed-terms.txt` (`_list(name, section, single)`).
   `_noun_compound(word)`, `_noun_value(value)` and `_NOUN_RULES` (a German compound noun of known parts is no name
   for the rules that read a name from its place; the section compound-parts of `known-words-de.txt`), `WipeState.spared`

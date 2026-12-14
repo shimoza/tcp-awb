@@ -20,6 +20,7 @@ from awb.intake.wipe.lexicon import (_CODE_KIND_WORDS, _EXTRA_KNOWN, _FIRST_NAME
 from awb.intake.wipe.lexicon import _dictionary_word, _known_word, _trim_product_words
 from awb.intake.wipe.lexicon import _TECH_FORMS, _TECH_MULTI, _code_spans, _plain_value, _tech_spans, _technical_value
 from awb.intake.wipe.lexicon import _NAME_WORDS, _noun_value
+from awb.intake.wipe import talk
 from awb.intake.wipe.proposed import (PROPOSED_RULES, numbered_label_spans, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
                                       _token_spans, _trim_run, _value_words)
 from awb.intake.wipe.learned import _Learned, _TITLES_EXTRA, _domain_label, _host_labels, _opening_position
@@ -92,6 +93,8 @@ RULE_LABELS = {
     "_login_shape_candidates": "login of a person",
     "_lower_company_word_candidates": "company in lower case",
     "_lower_name_candidates": "name in lower case",
+    "_talk_candidates": "name in a talk",
+    "_talk_sure_candidates": "title, speaker or spelled address in a talk",
 }
 """The rule of each span in words, for the reports: the private one lists every wiped value with it, the public one
 counts per class how often each rule fired."""
@@ -111,11 +114,13 @@ SPARED_PLAIN = "plain-word"
 SPARED_KEEP = "keep-list"
 SPARED_REASONS = (SPARED_NOUN, SPARED_TECHNICAL, SPARED_PLAIN, SPARED_KEEP)
 """Why a candidate of a rule stayed as written, for the reports (`WipeState.spared`)."""
-_SPEECH_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_spoken_first_name_candidates"))
+_SPEECH_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_spoken_first_name_candidates",
+                           "_talk_candidates", "_talk_sure_candidates"))
 """The rules of names a speech recognition wrote in lower case: never run on the prose of a code file, where a
 lower-case word before `solutions` or `systems` is a command and its subcommand (the sweep of 2026-12-05: the name of
 a command line tool was learned as a company from a docstring and replaced in 48 of 52 files of a code tree)."""
-_TITLE_RULES = frozenset(("_title_candidates_cut", "_spaced_after_title_candidates", "_internal_domain_candidates"))
+_TITLE_RULES = frozenset(("_title_candidates_cut", "_spaced_after_title_candidates", "_internal_domain_candidates",
+                          "_talk_sure_candidates"))
 _PLACE_RULES = frozenset(("_login_candidates", "_login_shape_candidates", "_host_name_candidates"))
 _UNKNOWN_PART_MIN = 4
 
@@ -337,6 +342,14 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                 _spare(state, value, rule_name, SPARED_TECHNICAL)
                 continue   # - Max EIPs: 20 is a quota, no speaker
             if trimmed != (a, b):
+                a, b = trimmed
+                value = re.sub(r"\s+", " ", text[a:b]).strip()
+        if cls != "company":
+            trimmed = talk.trim_everyday(text, a, b)
+            if trimmed is None and rule_name not in _TITLE_RULES:
+                _spare(state, value, rule_name, SPARED_PLAIN)
+                continue   # Danke euch, Kein Problem: no word of it is a name
+            if trimmed is not None and trimmed != (a, b):
                 a, b = trimmed
                 value = re.sub(r"\s+", " ", text[a:b]).strip()
         if keep_key(value) in keep_keys:

@@ -391,6 +391,12 @@ def _legend_number(text: str, m: re.Match) -> str:
     return re.sub(r"[\s=:>*_-]+", "", text[m.start():m.start("label")]).casefold()
 
 
+def _neutral_label(label: str) -> bool:
+    """A speaker nobody named: Conference Room 4, Unbekannter Sprecher, Голос А, Raum Ahorn."""
+    low = re.sub(r"(?:[\s\d]+|[ \t]+[^\W\d_])$", "", label.strip()).casefold()
+    return low in _NEUTRAL_LABELS or low.split(" ")[0] in ("raum", "besprechungsraum", "konferenzraum", "переговорная")
+
+
 def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     counts: Counter = Counter()
     speech: dict[str, bool] = {}
@@ -404,7 +410,7 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
             company = von.group("company")
             label = label[:von.start()].strip()
         key = " ".join(label.split()).casefold()
-        if not label or key in _NEUTRAL_LABELS or any(c.isdigit() for c in label) or len(key) < 2:
+        if not label or _neutral_label(label) or any(c.isdigit() for c in label) or len(key) < 2:
             continue
         words = label.split()
         if not 1 <= len(words) <= 4 or len(label) > 40:
@@ -425,6 +431,8 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         if any(w.casefold() in _PARTICLE_WORDS for w in rest) and not any(w.casefold() in _FIRST_NAMES for w in rest):
             counts[rkey] -= 1   # "Breite der Anbindung:" is a field; a name with a particle must repeat to count
         # a speaker is named by words nobody knows, or by a first name; "file id", "Note", "Status" are labels
+        if re.search(r"\S[ \t]{3,}\S", label) and rest[0].isupper() and len(rest[0]) <= 3:
+            continue   # **AK** Personal: ...: the initials of the speaker in bold, then what AK says
         if len(rest) == 1 and _person_known(rest[0]) and not (rest[0].isupper() and len(rest[0]) <= 3):
             continue
         if len(rest) == 1 and rest[0].isupper() and len(rest[0]) <= 3:
@@ -449,7 +457,8 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         if lead:
             counts[rkey] += 1   # a title or a role before the name is a strong signal (Architekt Zrbl:)
         a = m.start("label") + m.group("label").find(rest[0])
-        found.append((a, a + len(" ".join(rest)), rkey, company))
+        run = re.compile(r"\s+".join(re.escape(w) for w in rest)).match(text, a)   # blanked marks leave wide gaps
+        found.append((a, run.end() if run else a + len(" ".join(rest)), rkey, company))
     out = []
     # a dialogue: two labels or more that are speakers on their own; there a label of one unknown word that speaks
     # once is a speaker too (a participant with one line whose first name no list holds, tcp-xjg4)
@@ -498,6 +507,8 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
                 line_end = text.find("\n", m.start("label"))
                 if transcript or _speech_shaped(text[m.start("label"):line_end if line_end >= 0 else len(text)]):
                     continue
+            if _neutral_label(m.group("label")):
+                continue   # Conference Room 4  0:02, Unbekannter Sprecher  00:06
             span = _person_value(text, m.start("label"), m.end("label"), blocked, allow_lower=True, max_words=4,
                                  vocabulary=(rx is _STAMP_ONLY_RE or rx is _NOUN_VON_RE))
             if span:
@@ -1673,11 +1684,13 @@ def _product_list_item(text: str, a: int, b: int) -> bool:
 # --------------------------------------------------------------------------- names in lower case (ask 2026-12-04-tcp-qg4v-1)
 
 _LOWER_COMMON = frozenset(_word_lists.load_plain(_word_lists.COMMON_FILE))
+_TALK_WORDS = _word_lists.talk_words() - _FIRST_NAMES
+"""The everyday words of rules/talk-words.txt (siebenhundert, wochenende): never a surname after a first name."""
 _LOWER_TECH = frozenset(t.casefold() for t in _word_lists.load_plain(_word_lists.TECH_FILE, fold=False))
 """The plain English words and the technical terms with the first names in them (rules/common-words.txt,
 rules/tech-terms.txt): a lower-case word on them is a word, even when a person carries it as a name (hugo, nova)."""
 _LOWER_NAME_WORDS = frozenset("""wolf rob till iris kai mason carol dirk ruth charlie victor oscar mike malte matt nick
-horst jasmin marina nadir will may can art bill mark max frank grace rosa ernst august jan june april""".split())
+horst jasmin marina nadir will may can art bill mark max frank grace rosa ernst august jan june april anders lasse""".split())
 """First names of rules/first-names.txt that a lower-case text writes as an ordinary word (the wolf, till, malte, matt,
 nick a name, iris the dataset) or as a letter of the spelling alphabet (charlie, victor, oscar, mike): never a name
 alone in lower case; a surname right after one still makes the pair a name (frank mölkert)."""
@@ -1721,7 +1734,7 @@ def _lower_word(word: str) -> bool:
     if not low or low in _LOWER_NAME_WORDS:
         return True
     if low in _LOWER_COMMON or low in _LOWER_TECH or low in _VENDOR_WORDS or low in _SOURCE_PLATFORM_WORDS \
-            or low in _STANDARD_WORDS or low in _GERMAN_KNOWN or low in _CORPUS:
+            or low in _STANDARD_WORDS or low in _GERMAN_KNOWN or low in _CORPUS or low in _TALK_WORDS:
         return True
     if low in _FIRST_NAMES:
         return False
@@ -2626,7 +2639,22 @@ def _internal_domain_candidates(text: str, blocked) -> list[tuple[int, int, str]
     return out
 
 
+def _talk_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The names of a transcript of people who talk (awb/intake/wipe/talk.py, which reads the helpers of this file)."""
+    from awb.intake.wipe import talk
+
+    return talk.candidates(text, blocked)
+
+
+def _talk_sure_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The names of a talk that carry their own proof, before every other rule (awb/intake/wipe/talk.py)."""
+    from awb.intake.wipe import talk
+
+    return talk.sure_candidates(text, blocked)
+
+
 PROPOSED_RULES = (
+    _talk_sure_candidates,
     _firma_candidates,
     _wrap(_company_candidates, "company"),
     _lower_company_candidates,
@@ -2676,6 +2704,7 @@ PROPOSED_RULES = (
     _host_name_candidates,
     _lower_name_candidates,
     _spoken_first_name_candidates,
+    _talk_candidates,
 )
 
 
@@ -2683,7 +2712,8 @@ PROPOSED_RULES = (
 
 _LOWER_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_russian_case_candidates",
                           "_spoken_first_name_candidates", "_company_context_candidates",
-                          "_internal_domain_candidates", "_spelled_mail_candidates"))
+                          "_internal_domain_candidates", "_spelled_mail_candidates", "_talk_candidates",
+                          "_talk_sure_candidates"))
 """The rules of names in lower case (and of a company a host name or a spelled address writes in lower case): their
 company needs no capital."""
 
@@ -2703,6 +2733,8 @@ def _plausible(text: str, a: int, b: int, cls: str, rule: str = "") -> bool:
             return False
         if any(w.isupper() and len(w) <= 5 for w in words) and not any(w.casefold() in _FIRST_NAMES for w in words):
             return False
+        if any(w.casefold() in _TALK_WORDS for w in words):
+            return False   # "13:00 Uhr, Videokonferenz", "Kein Problem, Anna"
     if cls == "company" and len(words) >= 2 and rule not in _LOWER_RULES and sum(
             1 for w in words if not w[:1].isupper() and w.casefold() not in _COMPANY_JOINERS) >= 1:
         return False   # "Wir wollen eine Landing Zone bis": a sentence after a label is no company

@@ -288,6 +288,22 @@ CASES = [
              "TQ: Ja.\n"
              "TB: Gut so.\n"),
          expect=persons("TQ", "TB")),
+    case("talk-unknown-words", "txt, a talk with time stamps: one unknown word after an article, a preposition and bei",
+         [P2_LAST, BRAND, P3_LAST], ["Direct Connect", "Angebot"],
+         txt("call.txt", "\n".join("[00:00:%02d --> 00:00:%02d]  %s" % (i * 4, i * 4 + 4, line) for i, line in enumerate((
+             "Ja, hallo zusammen, ich glaube wir sind jetzt alle da.",
+             "Okay, dann fangen wir an, ich habe das Angebot.",
+             "Das hat der %s gesagt, der kennt Direct Connect." % P2_LAST,
+             "Genau, und bei %s war das genauso, ja." % BRAND,
+             "Gut, dann fragen wir den %s, danke." % P3_LAST,
+             "Also ich sehe das auch so, wir warten noch."))) + "\n"),
+         expect=persons()),
+    case("talk-russian-lowercase-surname", "txt, a Russian call without capitals: a surname no list holds, in a case",
+         [RU_LAST.lower() + "а"], ["лицензии"],
+         txt("call.txt",
+             "да привет слышно меня\nну да слышно давайте начнём\nлицензии надо у %sа спросить\n"
+             "ладно я спрошу а ты запиши\nугу записал спасибо\nну всё тогда пока\n" % RU_LAST.lower()),
+         expect=persons()),
     case("speaker-cyrillic", "txt, Russian speakers: Name: lines, a declined surname and the first name in the speech",
          [RU, RU_LAST + "а", RU_FIRST, "Ольга"], ["Elastic Cloud Server"],
          txt("transcript.txt",

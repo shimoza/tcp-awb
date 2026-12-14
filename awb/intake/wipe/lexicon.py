@@ -78,7 +78,7 @@ _GENERIC_ADDRESSEES = frozenset(w.casefold() for w in (
     "коллеги", "друзья", "все", "всем", "команда", "господа", "уважаемые",
 ))
 _TITLE_WORDS = frozenset(w.casefold() for w in (
-    "Herr", "Herrn", "Frau", "Hr", "Fr", "Mr", "Mrs", "Ms", "Mx", "Dr", "Prof", "Dipl", "Ing", "Mag", "Sir", "Lord",
+    "Herr", "Herrn", "Frau", "Hr", "Hrn", "Fr", "Mr", "Mrs", "Ms", "Mx", "Dr", "Prof", "Dipl", "Ing", "Mag", "Sir", "Lord",
     "Lady", "Dame", "г-н", "г-жа", "господин", "госпожа", "тов", "товарищ", "уважаемый", "уважаемая", "Madame",
     "Monsieur", "Mme", "M", "Signor", "Signora", "Don", "Doña",
 ))
@@ -115,6 +115,9 @@ _NEUTRAL_LABELS = frozenset(w.casefold() for w in (
     "label", "labels", "tag", "tags", "scope", "goal", "ziel", "ziele", "context", "kontext", "background",
     "hintergrund", "problem", "solution", "lösung", "approach", "ansatz", "assumption", "assumptions", "annahme",
     "annahmen", "constraint", "constraints", "requirement", "requirements", "anforderung", "anforderungen",
+    "спикер", "говорящий", "unbekannter sprecher", "unknown speaker", "unbekannt", "unknown", "conference room",
+    "meeting room", "голос", "собеседник", "собеседница", "person", "stimme", "voice", "caller", "anrufer", "anruferin",
+    "room", "raum", "sprecherin", "teilnehmerin", "guest", "gast", "besprechungsraum", "konferenzraum", "переговорная", "участник",
     "speaker", "sprecher", "participant", "participants", "teilnehmer", "me", "ich", "you", "du", "sie", "system",
     "assistant", "bot", "ai", "chatgpt", "claude", "gpt", "model", "human", "user", "operator", "support", "sales",
     "presenter", "transcript", "recording", "chat", "message", "nachricht", "sender", "recipient", "empfänger",

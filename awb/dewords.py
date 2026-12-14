@@ -35,6 +35,8 @@ DIC = Path("/usr/share/hunspell/de_DE.dic")
 AFF = Path("/usr/share/hunspell/de_DE.aff")
 MARKER = "# awb-local-rules: de-words (GPL or share-alike, never committed)"
 """The first line of the file; the commit gate refuses every file that carries it (class local-licence)."""
+TALK_MARK = "#t "
+"""A line of the file that only the rules of a talk read; every other reader takes it for a comment."""
 MIN_LEN = 4
 
 SURNAMES = frozenset(w.casefold() for w in """
@@ -254,6 +256,27 @@ def build_words(dic_text: str, aff: Aff) -> tuple[set[str], dict]:
     return words, counts
 
 
+def talk_words(dic_text: str, aff: Aff, words: set[str]) -> set[str]:
+    """The forms the list leaves out that are words all the same: nouns with the tail of a surname or a place (Strom,
+    Schreibtisch) and every verb and adjective form. Only the rules of a talk read them (awb/intake/wipe/talk.py),
+    which ask whether a word is a word; no first name, no common surname and no proper name is one of them."""
+    first_names, _, _ = _guards()
+    out: set[str] = set()
+    for raw in dic_text.splitlines()[1:]:
+        if not raw.strip() or raw[:1] in "\t #":
+            continue
+        stem, _, flags = raw.split()[0].partition("/")
+        low = stem.casefold()
+        if not stem or proper_shape(stem, flags, aff) or (
+                stem[:1].isupper() and (low in first_names or low in SURNAMES)):
+            continue
+        for form in {f.casefold() for f in expand(stem, flags, aff)}:
+            if len(form) >= 3 and _WORD_RE.fullmatch(form) and form not in words and form not in first_names \
+                    and form not in SURNAMES:
+                out.add(form)
+    return out
+
+
 def build(dic: Path = DIC, aff_path: Path = AFF, out: Path | None = None, today: str | None = None) -> tuple[Path, int]:
     """Expand and filter the dictionary and write the local file (mode 644). Returns its path and word count."""
     out = Path(out) if out else local_path()
@@ -266,13 +289,14 @@ def build(dic: Path = DIC, aff_path: Path = AFF, out: Path | None = None, today:
         raise DeWordsError("the dictionary is not on this host: sudo apt-get install -y hunspell-de-de") from None
     aff = parse_aff(aff_text)
     words, counts = build_words(dic_text, aff)
+    talk = talk_words(dic_text, aff, words)
     today = today or _dt.date.today().isoformat()
     head = [MARKER, "# source: hunspell de_DE (igerman98), GPLv2/GPLv3", "# version: %s" % (aff.version or "unknown"),
             "# built: %s" % today, "# words: %d" % len(words),
             "# dropped: %d proper-name entries, %d forms by the leak guard" % (counts["proper"], counts["dropped"])]
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".tmp")
-    tmp.write_text("\n".join(head + sorted(words)) + "\n", encoding="utf-8")
+    tmp.write_text("\n".join(head + sorted(words) + [TALK_MARK + w for w in sorted(talk)]) + "\n", encoding="utf-8")
     os.chmod(tmp, 0o644)
     os.replace(tmp, out)
     return out, len(words)
@@ -310,6 +334,19 @@ def load(path: Path | None = None) -> frozenset[str]:
     if not text.startswith(MARKER):
         return frozenset()
     return frozenset(line.strip().casefold() for line in text.splitlines() if line.strip() and not line.startswith("#"))
+
+
+def load_talk(path: Path | None = None) -> frozenset[str]:
+    """The words of the lines with TALK_MARK; empty for a missing file and for one built before 2026-12-14."""
+    path = path if path is not None else local_path()
+    try:
+        text = path.read_text(encoding="utf-8") if path is not None else ""
+    except OSError:
+        return frozenset()
+    if not text.startswith(MARKER):
+        return frozenset()
+    n = len(TALK_MARK)
+    return frozenset(line[n:].strip() for line in text.splitlines() if line.startswith(TALK_MARK))
 
 
 def status(path: Path | None = None) -> dict:

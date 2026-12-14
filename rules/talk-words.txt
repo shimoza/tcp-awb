@@ -1,0 +1,80 @@
+# Everyday words of spoken German, English and Russian: the rules of a talk (awb/intake/wipe/talk.py) and the pass of
+# the local model (awb/cleanlm.py) never read one as a name. They stand here and not in the known words, because a
+# document may carry some of them as a surname or a place. Any case, words split by blanks.
+haus hause häuser uhr uhrzeit ihnen ihr ihre ihrer ihrem ihren deutsch deutsche deutschen deutscher englisch englischen
+französisch dänisch polnisch russisch türkisch italienisch spanisch niederländisch abend abends morgen vormittag
+nachmittag mittag mittagspause wochenende feierabend feiertag feiertage urlaub ferien werksferien elternzeit mann männer
+frau frauen kind kinder leute mensch menschen vater mutter bruder schwester tochter sohn opa oma familie freund
+freundin chef chefin kollege kollegen kollegin azubi azubis praktikant student werkstudent vorgänger nachfolger
+stellvertreter stellvertreterin bürgermeister bürgermeisterin hausmeister hafenmeister schichtführer doktor professor
+teil teile mal rest stück ding dinge sache sachen witz spaß ernst grund kopf hand hände auge augen stimme wort worte
+satz zeile seite seiten blatt papier ordner mappe stift tafel whiteboard bildschirm mikro mikrofon kamera lautsprecher
+drucker stecker kabel steckdose schlüssel schlüsselmaterial tasche handtasche tisch stuhl stock etage keller dach tür
+tor fenster raum räume zimmer flur küche büro gebäude verwaltungsgebäude halle hallen hof garten platz straße weg wege
+stadt dorf land gemeinde meldeamt amt rathaus schule krankenhaus klinik praxis bank post laden kasse kassen hafen
+schiff boot auto wagen lkw kfz bus busse bahn zug flug reise fahrt parkplatz werk werke werksgelände lager gelände
+sommer winter frühling herbst sommerzeit winterzeit wetter regen schnee sonne wasser kaffee tee kuchen bier bierkiste
+essen brot pizza käse antwort antworten antwortzeit frage fragen nachricht notiz mitschrift anruf durchwahl
+wiedersehen wiederhören wiederkehr wichtigste wichtiges nächste nächstes letzte letzten erste ersten zweite zweiten
+dritte dritten beste besten neue neues neuen alte alten gute gutes kleine kleinen große großen ganze ganzen andere
+anderes anders sonst euch deins meins unsers notiert genau okay vielleicht eigentlich übrigens zuschauen zuhören
+terabyte gigabyte megabyte petabyte kilobyte gigabit megabit prozent euro cent million millionen milliarde tausend
+hundert zwanzig dreißig vierzig fünfzig sechzig siebzig achtzig neunzig elf zwölf dreizehn vierzehn fünfzehn sechzehn
+siebzehn achtzehn neunzehn siebenhundert vier fünf sechs sieben acht neun zehn paketverlust fehlerrate glasfaser
+grundschutz videokonferenz webshop testsystem testsysteme testsystemen kontaktdaten übergabe passwort passwörter pönale
+stücklisten konstruktionsdaten röntgenbilder schutzklasse personal technik umzug umzugstag kundenseite bundesnetzagentur
+ostsee nordsee europa deutschland österreich schweiz frankreich polen niederlande england spanien italien
+not nobody somebody anybody everyone everybody yeah yep nope okay sorry cheers mister english german french russian
+monday tuesday wednesday thursday friday saturday sunday christmas easter internet excel
+привет здравствуйте добрый доброе скажи скажите позвони позвоните позвоню извини извините прекрасно отлично второе первое
+третье некий для если когда ответим согласовывает говорил говорила говорят германии германия австрии австрия европе
+россии россия берлине москве кикофф это этот эта вот так там тут здесь давайте давай смотри смотрите слушай слушайте
+послушайте подождите понял поняла ладно хорошо спасибо пожалуйста коллеги господа друзья директор бухгалтер
+заббикс графана прометей кафка эластик истио ансибл кубернетес постгрес докер гитлаб дженкинс терраформ редис нджинкс
+джира конфлюенс слак тимс зум телеграм ватсап эксель аутлук винда линукс убунту дебиан
+hallo moin servus tschüss gruezi guten gute gutes guter zusammen gern gerne danke bitte genau okay ok naja tja ach äh ähm
+also mal halt eben doch schon noch nochmal wieder immer nie niemand jemand alle alles beide sonst raus rein drin drauf weg
+hin her hier dort da dann wann jetzt gleich heute morgen gestern später vorher nachher du dir dich ihr euch uns wir ich er
+sie es man mein dein sein unser euer bin bist ist sind seid war waren wäre habe hast hat haben hatte hatten hätte wird
+werde werden wurde würde kann kannst können konnte könnte muss musst müssen musste soll sollst sollen sollte will willst
+wollen wollte darf dürfen mag möchte möchten mache machst macht machen gemacht gehe gehst geht gehen ging gegangen komme
+kommst kommt kommen kam gekommen nehme nimmst nimmt nehmen nahm genommen gebe gibst gibt geben gab gegeben schicke schickst
+schickt schicken geschickt sage sagst sagt sagen sagte gesagt sehe siehst sieht sehen gesehen weiß wissen wusste kenne
+kennst kennt kennen läuft laufen lief gelaufen steht stehen stand starte startest startet starten gestartet bestelle
+bestellt bestellen teste testet testen getestet prüfe prüft prüfen geprüft brauche brauchst braucht brauchen finde findet
+finden gefunden bleibt bleiben liegt liegen heißt heißen baut bauen gebaut zeigt zeigen fragt fragen gefragt antwortet
+hi hey hello bye thanks thank please yeah yep nope well guys everyone everybody somebody nobody anyone gonna wanna
+привет приветствую здравствуйте здравствуй добрый доброе доброго всем всех все всё коллеги друзья спасибо пожалуйста пока
+хорошо ладно окей ага угу нет да ну вот это эта этот эти так там тут здесь потом сейчас сегодня завтра вчера уже ещё еще
+только тоже также если когда где куда кто что как почему какой какая какие мы вы ты он она они оно меня тебя нас вас их ему
+ей им нам вам мне тебе мой моя наш наша ваш ваша есть был была было были будет будем будут быть могу может можем можно нужен
+нужна нужно нужны надо надеюсь делаем делать сделать сделали смотрим смотреть смотрели посмотрим говорит говорили сказал
+сказала сказали знаю знаем знает думаю работает работать запустили запустить проверим проверить проверили отправил отправим
+доступ встреча вопрос проект клиент заказчик skript skripte
+antworte kein problem kenne einzige einziger einzigen früher damals draußen drinnen oben unten links rechts physisch virtuell braumeister
+hundert zweihundert dreihundert vierhundert fünfhundert sechshundert achthundert neunhundert eins zwei drei
+setzt setzen setze stellt stellen stelle legt legen holt holen bringt bringen hält halten fehlt fehlen passt passen
+schaut schauen schaue meint meine meinen glaubt glaube glauben denkt denke denken redet reden rede spricht sprechen
+klingt klingen dauert kostet kosten reicht reichen heiße nennt nennen leitet leite leiten betreut betreue hängt hängen
+fährt fahren sitzt sitze sitzen wohnt wohnen arbeitet arbeite arbeiten schreibt schreibe schreiben liest lesen lese
+hört höre hören versteht verstehe verstanden vergisst vergessen weggeht weitergeht klappt funktioniert schreit
+machst wissen solche solcher welches welche welcher wegen wegen dessen deren denen derselbe dieselbe dasselbe
+jumphost jumphosts scada starlink lotus maria zweiundzwanzig zweimal dreimal einmal fünfter vierter nämlich richtig passiert
+vorkonfiguriert stummschalten übliche lebensdauer sprachmodell sprachmodellen scheunentor tochterfirma muttergesellschaft
+vorgespräch procurement biggest мбит гбит переезд позвоню большое большая большой
+половина причина машина картина основа голова готова слова условие здорова новость корова подкова снова половину середина витрина
+величина глубина длина ширина вершина долина мужчина женщина господин один магазин бензин термин аналогов миллионов часов заказов серверов
+станция станции договорились помощница пишу пиши записала наконец перечислите итогам звонка беседы там колл панасоник
+bescheid witze homeoffice disponent zahnarzt fluglehrer niederschrift mainframe webcam webcams schulportal microchip modbus icecast leaflet
+shopify dropbox minecraft whois shodan grüezi latein whiteboard newsletter podcast
+там же новичкам некоторые stufe nachnamen nachname vorname vornamen schreibweise schreibweisen typisch bestimmt war kann
+abweichende meinung kreisbrandmeister grillmeister kassenwart wehrführer bischof stollen messwein kärtchen tresen modem klasse
+kleinkram entsorger rückgabe neubau ostern pfingsten weihnachten silvester museumsshop kassenhaus mietwagenflotte hochzeitsfotos
+nachbarteam wissenswertes sprachmix drehkreuz karteileichen löschfristen herrje schwimmbad bluetooth postgis pgadmin brown welsh
+portugal portugiesisch spanisch португалии португалия испании испания франции франция италии италия турции турция казахстане
+казахстан беларуси беларусь украине украина томска томске новосибирске екатеринбурге hängengeblieben gärtner kombi
+kennzeichen halb steintafel grand pigeon little sek min std
+stau zahl zahlen prinzip sicht konformität fehlerfall funkstrecke ortsvorsteher transportbox lizenzaudit notruf pflegeheim
+sprachmemo phishing telefonie telematik kostenrunde konnektor schwesterfirma vorschlag berechtigt entwicklungsleitung finops
+ansprechpartner renumbering merhaba konsole batch gobd забавно отправлю отсутствовали участвуют любой любая архив жена жене муж
+мужу ирландии ирландия польше польша чехии точка собака запятая

@@ -31,6 +31,7 @@ from awb import config, patterns
 WORDS_FILE = patterns.RULES_DIR / "known-words.txt"
 PHRASES_FILE = patterns.RULES_DIR / "known-phrases.txt"
 COMMON_FILE = patterns.RULES_DIR / "common-words.txt"
+TALK_FILE = patterns.RULES_DIR / "talk-words.txt"
 TECH_FILE = patterns.RULES_DIR / "tech-terms.txt"
 MIN_FILES = 2
 LOAD_MIN_FILES = 2
@@ -130,6 +131,11 @@ def load(path: Path, min_files: int = LOAD_MIN_FILES) -> set[str]:
         except ValueError:
             continue
     return out
+
+
+def talk_words() -> frozenset[str]:
+    """The everyday words of spoken German, English and Russian (rules/talk-words.txt), several on a line."""
+    return frozenset(w for line in load_plain(TALK_FILE) for w in line.split())
 
 
 def load_plain(path: Path, fold: bool = True) -> set[str]:

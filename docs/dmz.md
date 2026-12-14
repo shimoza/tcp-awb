@@ -79,6 +79,9 @@ customer data out of the model as far as it can:
   number, so `max-age` stays; a file name, the top-level label and the platform's own hosts are never read; a page of
   the code host (`features`, `explore`), a public organisation (`hashicorp`, `opentelekomcloud`) and a known word are
   no account.
+  A text the rules read as a talk (time stamps of speakers or many spoken words, `awb/intake/wipe/talk.py`) is read
+  more strictly: one capitalised word no list knows is a name there, a surname that is an everyday word follows its
+  person, an everyday word of `rules/talk-words.txt` at the edge of a name stays in the text.
   In running speech (a meeting transcript, the notes of a call) a name often has no shape of its own, so the words
   around it are read (the sweep of 2026-12-05, asks 2026-11-30-tcp-xjg4-1, 2026-11-30-tcp-bytg-15 and -17). A person:
   a first name of `rules/first-names.txt` next to a word of the sentence that is no name (after the word that opens

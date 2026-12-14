@@ -139,6 +139,10 @@ def entries() -> list[register.Entry]:
         if short and register.normalised(short) not in have:
             have.add(register.normalised(short))
             out.append(register.Entry(e.code, e.kind, short, e.added, e.status))
+        for word in telling_words(e.form) if e.status == "active" and e.kind == "CUST" else ():
+            if register.normalised(word) not in have:
+                have.add(register.normalised(word))
+                out.append(register.Entry(e.code, e.kind, word, e.added, e.status))
     for e in list(out):
         for spelled in russian_spellings(e.form) if e.status == "active" else ():
             if register.normalised(spelled) not in have:
@@ -328,6 +332,19 @@ def short_name(form: str) -> str | None:
     name = m.group("name").rstrip(" ,&")
     words = re.findall(r"[^\W\d_]{4,}", name)
     return name if any(not lexicon._known_word(w) and not lexicon._dictionary_word(w) for w in words) else None
+
+
+def telling_words(form: str) -> list[str]:
+    """The words of a company name of two words or more that tell it alone (Labor Vrelkam GmbH: Vrelkam): five letters
+    or more with a capital, no word of any list, no compound of two words. A talk says one of them."""
+    from awb.intake.wipe import basic, lexicon, talk
+
+    words = re.findall(r"[^\W\d_]+", re.sub(r"[ \t,]+(?:%s)$" % basic._FORM_ALT, "", form))
+    if len(words) < 2:
+        return []
+    return [w for w in words if len(w) >= 5 and w[:1].isupper() and not lexicon._known_word(w)
+            and not lexicon._dictionary_word(w) and w.casefold() not in lexicon._FIRST_NAMES
+            and w.casefold() not in talk.TALK_WORDS and not talk._compound(w.casefold())]
 
 
 def ask_forms(customer: str, read=None, tty=None, say=print) -> int:
