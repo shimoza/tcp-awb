@@ -13,3 +13,23 @@ def test_a_laptop_reads_its_own_copy_of_the_list(tmp_path, monkeypatch):
     (tmp_path / "etc").mkdir()
     (tmp_path / "etc" / "de-words.txt").write_text(dewords.MARKER + "\n# words: 1\nhobel\n", encoding="utf-8")
     assert dewords.load() == {"hobel"}, "the list of a host comes first"
+
+
+def test_the_measure_reads_the_list_of_the_laptop(tmp_path):
+    """The measure works in a throw-away laptop home: the word lists are read before it, from the real one."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    (tmp_path / "de-words.txt").write_text(dewords.MARKER + "\n# words: 1\nzzlaterne\n", encoding="utf-8")
+    code = ("from pathlib import Path\nfrom awb import dewords\ndewords.LOCAL_FILE = Path('/nonexistent')\n"
+            "from awb import cleanlm\ncleanlm._modules = lambda pack, only: []\n"
+            "cleanlm.measure(say=lambda line: None)\nfrom awb import laptop\nimport os\n"
+            "os.environ[laptop.HOME_ENV] = '/nonexistent'\nfrom awb.intake.wipe import lexicon\n"
+            "assert 'zzlaterne' in lexicon._GERMAN_KNOWN")
+    env = {k: v for k, v in os.environ.items() if k != "AWB_DE_WORDS"}
+    root = str(Path(__file__).resolve().parents[1])
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=root,
+                          env=dict(env, AWB_LAPTOP_HOME=str(tmp_path), PYTHONPATH=root))
+    assert done.returncode == 0, done.stderr

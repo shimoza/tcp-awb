@@ -530,6 +530,7 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
     except ImportError:
         raise LLMError(MISSING_PACK) from None
     modules = _modules(pack, only)
+    from awb.intake.wipe import lexicon  # noqa: F401  read the word lists before the laptop home is a throw-away one
     saved = os.environ.get(laptop.HOME_ENV)
     work = Path(tempfile.mkdtemp(prefix="awb-measure-"))
     say("measure: the wipe pack through awb clean (docs), invented cases only; leaks and losses count cases")
