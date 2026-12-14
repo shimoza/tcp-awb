@@ -323,7 +323,7 @@ def _check_url(url, hosts, allow_query: bool = False) -> tuple[str, str, str]:
         raise DocError("refused: the URL has a control character")
     only = PATH_ONLY.get(host)
     if only and not (decoded.startswith(only) and "//" not in decoded and "/./" not in decoded):
-        raise DocError("refused: of %s only the pages under %s" % (host, only))
+        raise DocError("refused: only the pages under %s of %s are read" % (only, host))
     return host, path, query
 
 
@@ -1022,6 +1022,8 @@ CAUSES = (
     # (what the refusal holds, the cause and the way on), the first that matches
     ("redirect to a URL the rules refuse", "cause: the page moved to an address the reader may not follow; " + CHROME),
     (OFF_LIST, "cause: the host is not an allowed documentation host; until it is, " + CHROME),
+    ("only the pages under", "cause: the host carries pages of everybody, the reader takes the TCP documentation "
+                             "alone; for another page " + CHROME),
     ("no query string", "cause: a fetch never sends a query; try the address without it, and when the page only "
                         "exists with the query, " + CHROME),
     ("no fragment", "cause: a fetch never sends a fragment; fetch the address without the part after #"),
