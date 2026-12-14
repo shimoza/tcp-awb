@@ -2,8 +2,8 @@
 it took for names, so that the next import of any project keeps them. `awb wipe-learn`.
 
 After each `awb import` (`intake.run(..., learn=True)`) the values a guessing rule tokenised are read from the hits
-of the run, with their rule, class, token and file ids. A value the register spelled has no rule and a learned form
-of the run is left out, so a register match never comes here. Each value takes one of three ways (`classify`):
+of the run, with their rule, class, token and file ids. A value the register spelled has no rule, a learned form
+of the run and the owner's own name ([owner], B-142) are left out, so a register match never comes here. Each value takes one of three ways (`classify`):
 
 - learn: a [name] value of a rule that reads a name from its place, every word of it in the local German word list
   (awb/dewords.py), the hand lists of the wipe, rules/tech-terms.txt or another technical list of the wipe, none of
@@ -283,8 +283,8 @@ def after_run(p: config.Paths, customer: str, hits, progress=None, registered=No
     fresh: dict[str, list[str]] = {}
     seen: set[str] = set()
     for h in hits:
-        if not h.rule or h.rule == LEARNED_RULE or not h.value.strip():
-            continue
+        if not h.rule or h.rule == LEARNED_RULE or h.cls == "owner" or not h.value.strip():
+            continue   # the owner's own name ([owner], B-142) is no guess to learn or to review
         k = _key(h.value)
         if not k or k in seen:
             continue

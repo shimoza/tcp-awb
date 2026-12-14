@@ -43763,8 +43763,141 @@
    "name": "a package of 1500 members imports without trusted in under ten minutes",
    "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_a_package_of_1500_members_imports_without_trusted_in_under_ten_minutes",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_every_form_of_the_owner_becomes_the_one_token",
+   "phase": "B-142",
+   "name": "every form of the owner becomes the one token",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_every_form_of_the_owner_becomes_the_one_token",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_a_name_the_rules_found_around_the_owner_keeps_its_own_token",
+   "phase": "B-142",
+   "name": "a name the rules found around the owner keeps its own token",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_a_name_the_rules_found_around_the_owner_keeps_its_own_token",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_his_first_name_alone_is_a_numbered_person_when_another_person_carries_it",
+   "phase": "B-142",
+   "name": "his first name alone is a numbered person when another person carries it",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_his_first_name_alone_is_a_numbered_person_when_another_person_carries_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_his_full_name_stays_his_next_to_a_namesake",
+   "phase": "B-142",
+   "name": "his full name stays his next to a namesake",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_his_full_name_stays_his_next_to_a_namesake",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_a_surname_of_the_word_lists_goes_only_where_it_stands_as_a_name",
+   "phase": "B-142",
+   "name": "a surname of the word lists goes only where it stands as a name",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_a_surname_of_the_word_lists_goes_only_where_it_stands_as_a_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_a_particle_of_his_name_goes_with_it",
+   "phase": "B-142",
+   "name": "a particle of his name goes with it",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_a_particle_of_his_name_goes_with_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_a_registered_form_wins_over_the_owner",
+   "phase": "B-142",
+   "name": "a registered form wins over the owner",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_a_registered_form_wins_over_the_owner",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_count_line_of_the_import_names_the_owner",
+   "phase": "B-142",
+   "name": "the count line of the import names the owner",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_count_line_of_the_import_names_the_owner",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_without_a_name_nothing_changes",
+   "phase": "B-142",
+   "name": "without a name nothing changes",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_without_a_name_nothing_changes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_host_file_names_the_owner",
+   "phase": "B-142",
+   "name": "the host file names the owner",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_host_file_names_the_owner",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_awb_clean_on_a_laptop_reads_the_variable",
+   "phase": "B-142",
+   "name": "awb clean on a laptop reads the variable",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_awb_clean_on_a_laptop_reads_the_variable",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_trusted_fast_path_writes_the_owner_too",
+   "phase": "B-142",
+   "name": "the trusted fast path writes the owner too",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_trusted_fast_path_writes_the_owner_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_a_pasted_transcript_gives_the_owner_his_token",
+   "phase": "B-142",
+   "name": "a pasted transcript gives the owner his token",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_a_pasted_transcript_gives_the_owner_his_token",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_token_grammar_takes_the_owner",
+   "phase": "B-142",
+   "name": "the token grammar takes the owner",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_token_grammar_takes_the_owner",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_protected_spans_of_the_model_pass_hold_the_owner",
+   "phase": "B-142",
+   "name": "the protected spans of the model pass hold the owner",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_protected_spans_of_the_model_pass_hold_the_owner",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_copy_checks_count_the_owner",
+   "phase": "B-142",
+   "name": "the copy checks count the owner",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_copy_checks_count_the_owner",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_gate_and_the_put_check_let_the_owner_pass",
+   "phase": "B-142",
+   "name": "the gate and the put check let the owner pass",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_gate_and_the_put_check_let_the_owner_pass",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_reveal_puts_his_name_back",
+   "phase": "B-142",
+   "name": "reveal puts his name back",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_reveal_puts_his_name_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_owner_b142.py::test_the_map_names_the_owner_and_the_review_queue_never_sees_him",
+   "phase": "B-142",
+   "name": "the map names the owner and the review queue never sees him",
+   "run": ".venv/bin/pytest tests/test_wipe_owner_b142.py::test_the_map_names_the_owner_and_the_review_queue_never_sees_him",
+   "status": "pass"
   }
  ],
- "total_tests": 6252,
+ "total_tests": 6271,
  "checked": "2026-11-22"
 }

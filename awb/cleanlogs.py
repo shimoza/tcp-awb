@@ -169,7 +169,7 @@ _IPV4_RE = re.compile(r"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5
 _IPV6_RE = re.compile(r"(?<![\w:.])(?:[0-9A-Fa-f]{1,4}:){2,7}(?::?[0-9A-Fa-f]{1,4}|:)(?:/\d{1,3})?(?![\w:])|"
                       r"(?<![\w:.])::(?:[0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4}(?![\w:])")
 _VERSION_BEFORE = re.compile(r"(?i)(?:\bv|version|ver\.?|release|build|firmware|fw|rev)[\s:=]*$")
-_TOKEN_VALUE = re.compile(r"^\[(?:user|host|ip|secret|person|company|place|name)(?: \d+)?\]$")
+_TOKEN_VALUE = re.compile(r"^\[(?:user|host|ip|secret|person|company|place|name|owner)(?: \d+)?\]$")
 
 
 _PLAIN: frozenset[str] | None = None

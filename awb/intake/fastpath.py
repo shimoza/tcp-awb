@@ -245,6 +245,12 @@ class FastWipe:
                 cls = "blocklist" if code == gate.WITHHELD_TOKEN else "name"
                 spans.append(Span(m.start(), m.end(), cls, code if cls == "name" else None))
         known = list(spans)
+        if self.engine.wipe.owner is not None:
+            from awb.intake import wipe
+            # the owner's own name is no guess: [owner] here too, where no registered or blocklist form stands (B-142)
+            mine = [s for s in wipe.owner_spans(self.engine.wipe, text, known, []) if s.cls == wipe.OWNER]
+            spans += mine
+            known += mine
         for s in patterns.find_kinds(text, KINDS) if found is None else found:
             # a person of a comment gives way to a registered or blocklist form it touches: that keeps its code
             if s.cls != "person" or not any(k.start < s.end and s.start < k.end for k in known):

@@ -47,7 +47,7 @@ sys.path.insert(0, str(REPO))
 from calibration.redteam import harness as rt  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-TOKEN_RE = re.compile(r"\[(person|company|place|name)(?: \d+)?\]")
+TOKEN_RE = re.compile(r"\[(person|company|place|name|owner)(?: \d+)?\]")
 DIMENSIONS = ("transcripts", "mail_chains", "decks", "code_files", "tables", "german", "russian", "disguised",
               "losses")
 

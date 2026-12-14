@@ -201,6 +201,7 @@ Steps, in this order (wipe mode, T4 of 2026-10-08):
    run goes on with the register and the keep list of after the review.
 5. Sanitising, up to four passes: registered spans by their code, structured spans by a DATA token, candidates and
    learned forms by a token of their class (`[person 1]`, `[company 1]`, `[place 1]`, `[name 1]`, numbered per run);
+   every mention of the owner of the host (`owner_name` of the host file, AWB_OWNER_NAME on a laptop) by `[owner]`;
    a `[company]` token right after the customer code merges into the code. Write `<shared>/outbox/<CUST>/<file
    id>.md` with a small header (file id, kind, state, notes) and the sanitised text (`redo`: replaced).
 6. The final check of every output, before and after writing: the matcher, `find_structured` and the second check

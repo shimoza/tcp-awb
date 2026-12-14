@@ -104,7 +104,7 @@ identifying data the filter missed.
 
 The filter replaced what it found. These replacements are correct and are never a finding: codes like CUST-Q7M4, \
 CUST-Q7M4-PERS-2, ORG-AB2C, MAIL-AB2C, tcp-q7m4, F-AB2C, KB-AB2C, and tokens in square brackets like [person 1], \
-[company 2], [place 1], [name 3], [withheld], [secret], [path].
+[company 2], [place 1], [name 3], [owner], [withheld], [secret], [path].
 
 A finding is one of these kinds, still written out in the text:
 - person: the name of a natural person (first name, surname, both, initials with a surname)

@@ -4,7 +4,7 @@
 forms and structured data in everything detection can see and writes one sanitised Markdown copy per file to
 `<shared>/outbox/<CUST>/<file id>.md` (`<shared>/outbox/<tcp-xxxx>/` for a project without a customer): the
 registered forms become their codes, structured data (a mail, bank data, a phone number) its tokens and every
-string the candidate rules of `awb.wipe` recognise as a name a token of its class ([person 1], [company 1], [place 1], [name 1]), numbered per run; the forms of every wiped person and company are learned and wiped wherever
+string the candidate rules of `awb.wipe` recognise as a name a token of its class ([person 1], [company 1], [place 1], [name 1]), numbered per run (the owner of the host is always [owner]); the forms of every wiped person and company are learned and wiped wherever
 they stand again in the run (wipe mode, T4). Nothing stops for a name: `run(..., review=True)` is the one stop, for
 the rare case where a name must stay distinguishable by a code. Every output is checked once more before it
 counts. Originals move to
@@ -137,7 +137,7 @@ class IntakeResult:
     private_report: Path
     states: dict[str, str]    # file id -> state
     unsealed: int = 0         # vault files of this run left in plaintext because sealing failed (encrypted vault)
-    wiped: Counter = field(default_factory=Counter)   # token class (person, company, place, name) -> replacements
+    wiped: Counter = field(default_factory=Counter)   # token class (person, owner, company, place, name) -> replacements
     held: list[str] = field(default_factory=list)     # file ids the final check withheld; their originals stay
     pictures: int = 0         # pictures held on the vault side, released only by awb images release (package members too)
     reviewed: int = 0         # candidates handed to the review of --review
@@ -526,8 +526,9 @@ def _code_path(path: str) -> bool:
     return suffix in _extract.SOURCE_SUFFIXES or suffix in _extract_text.CODE_PROFILES
 
 
-_SAFE_TOKEN_RE = re.compile(r"\[(?:(person|company|place|name) (\d+)|(withheld|path|secret|private key))\]")
-"""A token of the wipe, the gate or the secret wipe as prose carries it: [person 2], [withheld], [path], [secret]."""
+_SAFE_TOKEN_RE = re.compile(r"\[(?:(person|company|place|name) (\d+)|(withheld|path|secret|private key|owner))\]")
+"""A token of the wipe, the gate or the secret wipe as prose carries it: [person 2], [owner], [withheld], [path],
+[secret]."""
 _GLUE_LEFT = re.compile(r"[\w./-]")
 _GLUE_RIGHT = re.compile(r"[\w/-]|\.\w")
 _CODE_GLUED_RE = re.compile(codes.PLACEHOLDER_RE.pattern.replace(r"\b", ""))
@@ -2047,8 +2048,8 @@ def kept_text(counts: Counter) -> str:
 
 
 def wiped_text(counts: Counter) -> str:
-    """The wiped values per token class in one line: "person 3, company 1, name 2", or "nothing"."""
-    items = [(word, counts.get(word, 0)) for word in ("person", "company", "place", "name")]
+    """The wiped values per token class in one line: "person 3, owner 2, company 1, name 2", or "nothing"."""
+    items = [(word, counts.get(word, 0)) for word in ("person", "owner", "company", "place", "name")]
     return ", ".join("%s %d" % kv for kv in items if kv[1]) or "nothing"
 
 

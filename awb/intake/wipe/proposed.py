@@ -36,7 +36,7 @@ _WORD_RE = _WORD_RE
 _CODE_RES = (
     codes.PLACEHOLDER_RE, codes.PROJECT_RE,
     re.compile(r"(?<![\w-])F-[A-Z2-7]{4}(?:\.\d+)*(?![\w-])"),
-    re.compile(r"\[(?:person|company|place|name)(?: \d+)?\]"),
+    re.compile(r"\[(?:(?:person|company|place|name)(?: \d+)?|owner)\]"),
 )
 
 

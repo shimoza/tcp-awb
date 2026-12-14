@@ -66,8 +66,8 @@ PUBLIC_LISTS = ("common-words.txt", "tech-terms.txt", "allowed-terms.txt", "vend
 
 PROMPT = (
     "You check a text from which names were already replaced. Find the names of real persons, companies and places "
-    "that are still in it. Tokens in square brackets such as [person 1], [company 2], [place 1], [name 1] or "
-    "[secret] and codes such as CUST-Q7M4 are replaced already: never return them. Products, services, technical "
+    "that are still in it. Tokens in square brackets such as [person 1], [company 2], [place 1], [name 1], "
+    "[owner] or [secret] and codes such as CUST-Q7M4 are replaced already: never return them. Products, services, technical "
     "terms, teams, roles and job titles are no names. Copy each name exactly as it stands in the text. Answer with a "
     "JSON list and nothing else, one object per name: [{\"text\": \"...\", \"kind\": \"person\"}], the kind is person, "
     "company or place. When there is no name, answer [].")

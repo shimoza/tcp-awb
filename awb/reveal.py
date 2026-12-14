@@ -3,8 +3,9 @@
     awb reveal FILE --out PATH [--replace]
 
 Every register code in the text becomes the display form of that code: its first active form in the register,
-the full name he registers first. A retired code and a code the register does not know (a token of the intake
-such as MAIL-XXXX) stay as they are and are counted. The named text goes to a file of his choice with mode 600,
+the full name he registers first. Every [owner] becomes his own display name (`owner_name` of the host file). A
+retired code and a code the register does not know (a token of the intake such as MAIL-XXXX) stay as they are and
+are counted. The named text goes to a file of his choice with mode 600,
 never to standard output and never into a place a working session reads: the shared side, the knowledge base or
 a registered project.
 """
@@ -33,8 +34,10 @@ def display_forms(entries) -> tuple[dict[str, str], set[str]]:
     return forms, retired - set(forms)
 
 
-def reveal_text(text: str, entries) -> tuple[str, dict[str, int]]:
-    """`text` with every known code replaced by its display form; the counts replaced, retired, unknown."""
+def reveal_text(text: str, entries, owner: str | None = None) -> tuple[str, dict[str, int]]:
+    """`text` with every known code replaced by its display form and every [owner] by the owner's display name
+    (`owner`, else `owner_name` of the host file or AWB_OWNER_NAME; B-142); the counts replaced, retired, unknown.
+    An [owner] without a name stays and counts as unknown."""
     forms, retired = display_forms(entries)
     stats = {"replaced": 0, "retired": 0, "unknown": 0}
 
@@ -46,7 +49,20 @@ def reveal_text(text: str, entries) -> tuple[str, dict[str, int]]:
         stats["retired" if code in retired else "unknown"] += 1
         return code
 
-    return codes.PLACEHOLDER_RE.sub(one, text), stats
+    named = codes.PLACEHOLDER_RE.sub(one, text)
+    if OWNER_TOKEN in named:
+        if owner is None:
+            from awb import doctrace
+            owner = doctrace.owner_name_set()
+        n = named.count(OWNER_TOKEN)
+        stats["replaced" if owner else "unknown"] += n
+        if owner:
+            named = named.replace(OWNER_TOKEN, owner)
+    return named, stats
+
+
+OWNER_TOKEN = "[owner]"
+"""The token of the owner's own name in a clean copy (awb/intake/wipe/runstate.py)."""
 
 
 def _inside(path: Path, folder: Path) -> bool:

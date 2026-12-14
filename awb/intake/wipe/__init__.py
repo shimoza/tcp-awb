@@ -12,6 +12,9 @@ neither knows: strings shaped like the name of a person, a company or a place. I
                            next to a word of a spoken sentence, a word no list knows in a sentence about a
                            person (mein Kollege X, mit X telefoniert, X's script), a mail address said in
                            words, @first.last ...
+    owner     [owner]      every mention of the owner of the host (`owner_name` of the host file, AWB_OWNER_NAME on a
+                           laptop): his full name, his surname, his first name while no other person of the text
+                           carries it, in their case forms and letter cases; one token, never a number (B-142)
     company   [company 1]  a legal form, a company label or column, "Firma X", a Russian legal form, the domain of a
                            mail address whose local part names a person, a company in lower case (a word no list
                            knows before a company word, after firma, any word but an article or an adjective before

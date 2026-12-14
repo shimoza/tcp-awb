@@ -96,7 +96,7 @@ MAX_SCRIPT = 256 * 1024
 SIMILAR_LIMIT = kb.SIMILAR_LIMIT
 
 # the intake writes these tokens for what it took out; none of them belongs in a card
-_INTAKE_TOKEN_RE = re.compile(r"(?i)\[(?:person|name|company|org|place|site|mail|phone|withheld)[ _-]?\d*\]")
+_INTAKE_TOKEN_RE = re.compile(r"(?i)\[(?:person|name|company|org|place|site|mail|phone|withheld|owner)[ _-]?\d*\]")
 
 # the tokens of the fingerprint check, the same on both sides (contribution and release screen)
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:[.\-_:/@][a-z0-9]+)*")
