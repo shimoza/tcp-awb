@@ -443,8 +443,8 @@ _QUARTER_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß]{4,}-(?:süd|nord|ost|we
 
 
 def _lower_places_and_firsts(text: str, blocked) -> list[tuple[int, int, str]]:
-    """In a talk without capitals: a first name after an article or a preposition (den thomas) and a place with its
-    quarter (beispielstadt-süd)."""
+    """In a talk without capitals: a first name after an article or a preposition (der, mit, von) and a place with its
+    quarter."""
     if not _small_letters(text):
         return []
     from awb.intake.wipe.proposed import _LOWER_NAME_WORDS

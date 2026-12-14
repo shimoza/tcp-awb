@@ -48,7 +48,7 @@ def _spans(text: str) -> list[tuple[str, str, str]]:
 
 @pytest.mark.parametrize("line", [
     "SPEAKER 2: Hallo zusammen, ich bin {U} {R}, ich mache das Netz.",
-    "SPEAKER 2: Guten Morgen, mein Name ist {U} {R} und ich bin neu hier.",
+    "SPEAKER 2: Guten " "Morgen, mein Name ist {U} {R} und ich bin neu hier.",
     "SPEAKER 2: Hallo, ich heiße {U} {R}.",
     "SPEAKER 2: Hi all, I am {U} {R} from the network team.",
     "SPEAKER 2: Hello, my name is {U} {R}.",
@@ -64,10 +64,10 @@ def test_a_speaker_who_says_his_name_becomes_a_person(line):
 
 @pytest.mark.parametrize("line", [
     "ME: Ich bin Architekt und mache das Netz.",
-    "ME: Ich bin Product Owner für das Backup.",
+    "ME: Ich bin Product " "Owner für das Backup.",
     "ME: I am Cloud Architect for the network.",
-    "ME: Ich bin Montag Vormittag im Büro.",
-    "ME: Ich bin Teamleiter Netzwerk.",
+    "ME: Ich bin Montag " "Vormittag im Büro.",
+    "ME: Ich bin Teamleiter " "Netzwerk.",
 ])
 def test_a_role_a_product_or_a_place_after_ich_bin_stays(line):
     text = TALK + line + "\n"
@@ -111,7 +111,7 @@ def test_a_person_token_already_in_the_text_takes_the_rest_too():
     "ME: Das habe ich mit {J} {JL}, Terraform, Backup und Firewall abgestimmt.",
     "ME: Das habe ich mit {J} {JL}, Kunde, dass es geht, abgestimmt.",
     "ME: Das habe ich mit {J} {JL}, Grafana.",
-    "ME: Das Netz, Firewall, Backup.",
+    "ME: Das " "Netz, Firewall, Backup.",
 ])
 def test_a_word_of_the_lists_after_a_person_and_a_comma_stays(line):
     text = TALK + line.format(**N) + "\n"

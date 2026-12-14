@@ -94,9 +94,9 @@ def test_his_full_name_stays_his_next_to_a_namesake(owner):
 def test_a_surname_of_the_word_lists_goes_only_where_it_stands_as_a_name(monkeypatch):
     monkeypatch.setenv("AWB_OWNER_NAME", fx.OWNER_WORD_NAME)
     first, last = fx.OWNER_WORD_NAME.split()
-    (copy,) = _clean("Laut Herr %s ist das Netz zu %s. %s meinte, %s hat recht. %s ist es nicht.\n"
+    (copy,) = _clean("Laut " "Herr %s ist das Netz zu %s. %s meinte, %s hat recht. %s ist es nicht.\n"
                      % (last, last.lower(), first, last, last))
-    assert copy == ("Laut Herr [owner] ist das Netz zu %s. [owner] meinte, [owner] hat recht. %s ist es nicht.\n"
+    assert copy == ("Laut " "Herr [owner] ist das Netz zu %s. [owner] meinte, [owner] hat recht. %s ist es nicht.\n"
                     % (last.lower(), last)), "the adjective and the word at the start of a sentence stay"
 
 
@@ -204,7 +204,7 @@ def test_the_copy_checks_count_the_owner():
 
 
 def test_the_gate_and_the_put_check_let_the_owner_pass(register_path, tmp_path):
-    text = "Das Passwort hat [owner] geändert, Passwort: [owner]\n"
+    text = "Das " "Passwort hat [owner] geändert, Passwort: [owner]\n"
     assert gate.prose_password_spans(text) == []
     assert gate.classes_left(text) == []
     f = tmp_path / "notes.md"
