@@ -281,11 +281,19 @@ def build(dic: Path = DIC, aff_path: Path = AFF, out: Path | None = None, today:
 # --------------------------------------------------------------------------- reading
 
 
+def laptop_file() -> Path:
+    """The list of a laptop of the owner: a copy of LOCAL_FILE of the host in the folder of `awb clean`, where no
+    /etc/awb is (the measure on his Mac of 2026-12-14 lost words the host knows)."""
+    return Path(os.environ.get("AWB_LAPTOP_HOME") or "~/awb-laptop").expanduser() / "de-words.txt"
+
+
 def local_path() -> Path | None:
-    """The path of the local list: AWB_DE_WORDS when set (empty: off), else LOCAL_FILE."""
+    """The path of the local list: AWB_DE_WORDS when set (empty: off), else LOCAL_FILE, on a laptop without one
+    `laptop_file`."""
     env = os.environ.get(ENV)
     if env is None:
-        return LOCAL_FILE
+        own = laptop_file()
+        return own if own.is_file() and not LOCAL_FILE.is_file() else LOCAL_FILE
     return Path(env) if env.strip() else None
 
 

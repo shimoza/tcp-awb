@@ -930,6 +930,17 @@ def windows_home_line() -> str:
             "user: set AWB_LAPTOP_HOME under %%USERPROFILE%% or unset it" % (where, state))
 
 
+def words_line() -> str:
+    """Whether the long German word list is on this laptop: without it more plain nouns go as names."""
+    from awb import dewords
+
+    s = dewords.status()
+    if s["present"]:
+        return "German word list: %d words" % s["words"]
+    return ("German word list: absent, the short list alone; copy /etc/awb/rules-local/de-words.txt of the Workbench host "
+            "to %s" % dewords.laptop_file())
+
+
 def poppler_lines() -> list[str]:
     """One line per poppler tool awb clean uses (where it was found) and the hint when one is missing."""
     found = {name: portable.poppler(name) for name in portable.POPPLER_TOOLS}
@@ -1002,6 +1013,7 @@ def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
         lines.append("laptop home: %s, %s" % (home, "there" if home.is_dir() else
                                               "not there yet, awb clean init makes it"))
         lines.extend(poppler_lines())
+    lines.append(words_line())
     lines += ["%s: %s" % (k, proxy_host(os.environ.get(k)) if "NO_PROXY" not in k.upper()
                           else _proxy_bypass(os.environ.get(k))) for k in PROXY_VARS]
     if win:

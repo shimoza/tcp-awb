@@ -257,7 +257,7 @@ hi hey hello bye thanks thank please yeah yep nope well guys everyone everybody 
 ей им нам вам мне тебе мой моя наш наша ваш ваша есть был была было были будет будем будут быть могу может можем можно нужен
 нужна нужно нужны надо надеюсь делаем делать сделать сделали смотрим смотреть смотрели посмотрим говорит говорили сказал
 сказала сказали знаю знаем знает думаю работает работать запустили запустить проверим проверить проверили отправил отправим
-доступ встреча вопрос проект клиент заказчик
+доступ встреча вопрос проект клиент заказчик skript skripte
 """.split())
 """Everyday words of a spoken text in German, English and Russian that the lists of the intake do not hold. A small
 model proposes "Hallo zusammen" or "schickt das Sizing" as a name (the owner's measure of 2026-12-14, 6 of 85)."""

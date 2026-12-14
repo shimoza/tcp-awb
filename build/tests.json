@@ -43665,8 +43665,15 @@
    "name": "a release that left days ago goes",
    "run": ".venv/bin/pytest tests/test_deploy_keep_left.py::test_a_release_that_left_days_ago_goes",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_de_words.py::test_a_laptop_reads_its_own_copy_of_the_list",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a laptop reads its own copy of the list",
+   "run": ".venv/bin/pytest tests/test_clean_de_words.py::test_a_laptop_reads_its_own_copy_of_the_list",
+   "status": "pass"
   }
  ],
- "total_tests": 6238,
+ "total_tests": 6239,
  "checked": "2026-11-22"
 }
