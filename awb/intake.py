@@ -1690,10 +1690,12 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
         body, gate_counts = gate.wipe_gate_classes(body)     # a home path and a blocklist word, also when trusted
         if pex.code:
             body = apply_path_names(code_safe_tokens(engine, body, pex.code, original=source), names or {})
-            views_of[part.part_id] = (body.strip("\n"), _extract_text.mask_code(body, pex.code).strip("\n"),
-                                      _extract_text.mask_code(body, pex.code, prose=True).strip("\n"),
-                                      [body[a:b] for a, b, kind in _extract_text.literal_pieces(body, pex.code)
-                                       if kind == "prose" and body[a:b].strip()])
+            # the literal pieces of the copy once for its views and the count of left in data (B-141)
+            pieces = _extract_text.literal_pieces(body, pex.code)
+            views_of[part.part_id] = (body.strip("\n"),
+                                      _extract_text.mask_code(body, pex.code, pieces=pieces).strip("\n"),
+                                      _extract_text.mask_code(body, pex.code, prose=True, pieces=pieces).strip("\n"),
+                                      [body[a:b] for a, b, kind in pieces if kind == "prose" and body[a:b].strip()])
         counts.update(wiped)
         counts.update(gate_counts)
         bodies[part.part_id] = body
@@ -1717,7 +1719,7 @@ def _write_one(rec, extractions, engine: _Engine, outdir: Path, outputs: list[Pa
                 part.notes.append(LEFT_IN_DATA_SKIPPED % LEFT_IN_DATA_MAX)
             else:
                 with code_prose(engine, True):
-                    left = len(_body_hits(engine, _extract_text.data_literals(body, pex.code)))
+                    left = len(_body_hits(engine, _extract_text.data_literals(body, pex.code, pieces)))
                 if left:
                     part.notes.append(LEFT_IN_DATA % left)
     if not any(b.strip() for b in bodies.values()):

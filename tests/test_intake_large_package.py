@@ -11,10 +11,12 @@ from __future__ import annotations
 import random
 import re
 import time
+from collections import Counter
 
 import pytest
 
 from awb import intake, patterns
+from awb.extract import text as extract_text
 from tests import fixtures as fx
 
 SURNAME = fx.SECOND_LAST                 # no list knows it
@@ -54,6 +56,36 @@ def test_a_copy_above_the_size_gets_no_count_of_left_in_data_and_the_private_rep
 
 def test_the_limit_of_left_in_data_is_above_a_usual_code_file():
     assert intake.LEFT_IN_DATA_MAX >= 50_000
+
+
+# --------------------------------------------------------------------------- the literal pieces
+
+
+def test_the_literal_pieces_of_a_code_copy_are_computed_once_for_all_its_readers(home, tmp_path, monkeypatch):
+    seen: Counter = Counter()
+    real = extract_text.code_segments
+
+    def counted(text, profile):
+        seen[(text, profile)] += 1
+        return real(text, profile)
+    monkeypatch.setattr(extract_text, "code_segments", counted)
+    extract_text._literal_pieces.cache_clear()
+    res = intake.run([_code_file(tmp_path)], fx.CUSTOMER_CODE, home)
+    assert "left in data: 1 guessed name(s)" in res.private_report.read_text(encoding="utf-8")
+    assert seen and max(seen.values()) == 1, sorted(seen.values())
+
+
+def test_the_pieces_handed_in_give_the_views_the_pieces_computed_give():
+    text = ('# owner of the export\nq = "SELECT a FROM t WHERE c = \'x\'"\n'
+            'msg = "the run of the night starts at ten"\nk = {"user": "svc_backup"}\n')
+    pieces = extract_text.literal_pieces(text, "py")
+    assert isinstance(pieces, list) and pieces == list(extract_text.literal_pieces(text, "py"))
+    pieces.append((0, 1, "code"))       # a caller's change never reaches the remembered pieces
+    assert extract_text.literal_pieces(text, "py") != pieces
+    pieces.pop()
+    assert extract_text.mask_code(text, "py", pieces=pieces) == extract_text.mask_code(text, "py")
+    assert extract_text.mask_code(text, "py", prose=True, pieces=pieces) == extract_text.mask_code(text, "py", True)
+    assert extract_text.data_literals(text, "py", pieces) == extract_text.data_literals(text, "py")
 
 
 # --------------------------------------------------------------------------- the view of the patterns

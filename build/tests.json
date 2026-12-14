@@ -43707,8 +43707,22 @@
    "name": "a line of blanks costs the view no more than a line of words",
    "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_a_line_of_blanks_costs_the_view_no_more_than_a_line_of_words",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_the_literal_pieces_of_a_code_copy_are_computed_once_for_all_its_readers",
+   "phase": "B-141",
+   "name": "the literal pieces of a code copy are computed once for all its readers",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_the_literal_pieces_of_a_code_copy_are_computed_once_for_all_its_readers",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_the_pieces_handed_in_give_the_views_the_pieces_computed_give",
+   "phase": "B-141",
+   "name": "the pieces handed in give the views the pieces computed give",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_the_pieces_handed_in_give_the_views_the_pieces_computed_give",
+   "status": "pass"
   }
  ],
- "total_tests": 6244,
+ "total_tests": 6246,
  "checked": "2026-11-22"
 }

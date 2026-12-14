@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import functools
 import csv
 import html
 import contextvars
@@ -833,7 +834,14 @@ def literal_pieces(text: str, profile: str) -> list[tuple[int, int, str]]:
     regular expression, a property name. Inside a prose literal an identifier piece (a_b, --css-name, obj.call() )
     is data and the fields of an f-string ({r.name}) and the placeholders of a template (${name}, %(name)s) are
     code. Inside a SQL statement a quoted value is prose (G7). Names are guessed in prose only; data gets the
-    registered forms, the structured data and the learned forms that stand as a capitalised word of their own."""
+    registered forms, the structured data and the learned forms that stand as a capitalised word of their own.
+    The pieces of the last texts are remembered (B-141): the readers of one code copy (the extraction, the wipe and
+    its secret guard, the secret lines, the safe tokens, the views of the final check) get them computed once."""
+    return list(_literal_pieces(text, profile))
+
+
+@functools.lru_cache(maxsize=16)
+def _literal_pieces(text: str, profile: str) -> tuple[tuple[int, int, str], ...]:
     out: list[tuple[int, int, str]] = []
     for a, b, literal in code_segments(text, profile):
         if not literal:
@@ -873,7 +881,7 @@ def literal_pieces(text: str, profile: str) -> list[tuple[int, int, str]]:
         cuts += [(m.start(), m.end(), "data") for m in _IDENT_PIECE_RE.finditer(piece)
                  if not any(x < m.end() and m.start() < y for x, y, _ in cuts)]
         out += _cut(a, b, cuts, "prose")
-    return out
+    return tuple(out)
 
 
 _WORD_RE = re.compile(r"\S+")
@@ -884,13 +892,13 @@ def encoded_word(word: str) -> bool:
     return len(word) >= 16 and any(r is not None for _, _, r, *_ in _decoded_blocks(word, ("base64", "hex")))
 
 
-def mask_code(text: str, profile: str, prose: bool = False) -> str:
+def mask_code(text: str, profile: str, prose: bool = False, pieces=None) -> str:
     """`text` as the checks read a code file: string literals and comments as they are, the words of the code
     blanked (same length, line breaks kept), an encoded run of the code kept so that it is still decoded. With
     `prose` the data literals are blanked too (`literal_pieces`): the text detection learns from and the candidate
-    rules read."""
+    rules read. `pieces`: the literal pieces of `text` when the caller has them."""
     out = []
-    for a, b, kind in literal_pieces(text, profile):
+    for a, b, kind in literal_pieces(text, profile) if pieces is None else pieces:
         piece = text[a:b]
         keep = kind == "prose" or (kind == "data" and not prose)
         out.append(piece if keep else _WORD_RE.sub(
@@ -898,11 +906,11 @@ def mask_code(text: str, profile: str, prose: bool = False) -> str:
     return "".join(out)
 
 
-def data_literals(text: str, profile: str) -> str:
+def data_literals(text: str, profile: str, pieces=None) -> str:
     """The data literals of a code file alone, everything else blanked (same length, line breaks kept): what the
-    final check reads to count the guessed names the wipe left in data (G7)."""
+    final check reads to count the guessed names the wipe left in data (G7). `pieces` as in `mask_code`."""
     return "".join(text[a:b] if kind == "data" else _WORD_RE.sub(lambda m: " " * len(m.group(0)), text[a:b])
-                   for a, b, kind in literal_pieces(text, profile))
+                   for a, b, kind in (literal_pieces(text, profile) if pieces is None else pieces))
 
 
 def _source_suffix(path: Path) -> bool:
