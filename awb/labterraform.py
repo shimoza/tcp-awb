@@ -3,6 +3,9 @@
     awb lab run terraform plan DIR [--tenant T]      plan with the run's credential; the tag, name and type check
     awb lab run terraform apply DIR [--tenant T]     plan, check, apply that plan; the run records what the state holds
     awb lab run terraform destroy DIR [--tenant T]   plan -destroy, check, apply that plan; the run proves it gone
+    awb lab run terraform init DIR [-- -migrate-state]   init with the state in an S3 backend on OBS; the flag
+                                                     moves it into the bucket, or back without a backend block
+    awb lab run terraform output DIR                 the outputs of DIR as JSON on standard output, nothing else there
     awb lab run terraform record DIR [--tenant T]    report the state again without a credential (ask
                                                      2026-12-10-tcp-bqxi-10): what a report missed is recorded
 
@@ -474,6 +477,11 @@ ROLE_IAM_ALLOWED = frozenset(a.lower() for a in (
 """The only IAM actions a custom role of a lab plan may carry, each named exactly (no wildcard): the signing key
 rotation of an OpenID Connect provider by a FunctionGraph function with an agency (dev ask 2026-12-11-tcp-bqxi-12)."""
 
+IMPORT_TYPES = ("opentelekomcloud_enterprise_project_v1",)
+"""Types a plan may import, and only by an id the open run recorded: an enterprise project cannot be deleted, so a
+rebuild in the same run meets the disabled one (ask 2026-12-14-tcp-bqxi-4)."""
+
+
 def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied."""
     out: list[str] = _grant_refusals(plan, set(recorded))
@@ -499,7 +507,8 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
         addr, rtype = str(rc.get("address")), str(rc.get("type"))
         change = rc.get("change") if isinstance(rc.get("change"), dict) else {}
         actions = change.get("actions") or []
-        if change.get("importing") or rc.get("importing"):
+        importing = change.get("importing") or rc.get("importing")
+        if importing and not (rtype in IMPORT_TYPES and isinstance(importing, dict) and importing.get("id") in have):
             out.append("%s: an import adopts a resource the run did not make" % addr)
         if rc.get("mode") != "managed" or actions in (["no-op"], ["read"]):
             continue
@@ -527,7 +536,7 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
     return list(dict.fromkeys(out))
 
 
-STATE_ATTRS = ("vpc_id", "bucket", "instance_id", "route_table_id", "attachment_id", "group_id", "role_id",
+STATE_ATTRS = ("pool_id", "policy_id", "vpc_id", "bucket", "instance_id", "route_table_id", "attachment_id", "group_id", "role_id",
                "domain_id", "project_id", "tracker_name", "provider_id", "protocol", "function_urn", "type",
                "destination")
 """The attributes of a state row a delete of the key service needs (labtf.TF_DELETES)."""
@@ -837,26 +846,128 @@ def record_command(given: str, *, tenant: str | None = None, start: Path | None 
     project = labclient._code(root)
     tenant, run = labclient._pick(root, tenant, None)
     folder, rel = _folder(root, given)
-    problems = check_dir(folder, root)
-    if problems:
-        for p in problems:
-            say("  %s" % p)
-        raise LabClientError("refused: the Terraform folder %s fails the check (%d findings above)"
-                             % (rel, len(problems)))
+    _checked(folder, root, rel, say)
     home = Path(tempfile.mkdtemp(prefix="awb-tf-"))
+    cred = _state_credential(root, project, tenant, run, folder)
     try:
         _remember(root, run, rel)
-        _record_state(root, project, tenant, run, rel, folder, None, home, "record", say)
+        _record_state(root, project, tenant, run, rel, folder, cred, home, "record", say)
     finally:
+        if cred is not None:
+            cred.forget()
         shutil.rmtree(home, ignore_errors=True)
     return EXIT_OK
+
+
+def _checked(folder: Path, root: Path, rel: str, say) -> None:
+    problems = check_dir(folder, root)
+    for p in problems:
+        say("  %s" % p)
+    if problems:
+        raise LabClientError("refused: the Terraform folder %s fails the check (%d findings above)"
+                             % (rel, len(problems)))
+
+
+def _state_buckets(folder: Path) -> tuple[bool, list[str]]:
+    """(the state of the folder is or was in an S3 backend, the buckets its backend block and its backend record
+    name)."""
+    from awb import labtfexec
+
+    found, buckets = False, []
+    for path in sorted(folder.glob("*.tf")):
+        raw = re.sub(r"/\*.*?\*/", " ", path.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+        raw = re.sub(r"(?m)^\s*(?:#|//).*$", "", raw)
+        for m in BACKEND_S3.finditer(raw):
+            found = True
+            name = re.search(r'(?m)^\s*bucket\s*=\s*"([^"]*)"', raw[m.end():])
+            buckets.append(name.group(1) if name else "")
+    try:
+        backend = labtfexec.record(labtfexec.record_of(folder))
+    except labtfexec.ExecError as err:
+        raise LabClientError("refused: %s" % err) from None
+    if (backend or {}).get("type") == "s3":
+        found = True
+        buckets.append(str((backend.get("config") or {}).get("bucket") or ""))
+    return found, buckets
+
+
+def _state_credential(root: Path, project: str, tenant: str, run: str, folder: Path) -> _Cred | None:
+    """A credential with the object rights of a state and no other, None for a folder with a local state."""
+    if not _state_buckets(folder)[0]:
+        return None
+    return _credential(root, project, tenant, run, ([], [BACKEND_S3_TYPE]))
+
+
+def init_command(given: str, extra: list[str], *, tenant: str | None = None, start: Path | None = None,
+                 say=None) -> int:
+    """awb lab run terraform init DIR [-- -migrate-state -force-copy]: terraform init with the state rights of the run
+    (ask 2026-12-14-tcp-bqxi-6). A state moves only into or out of a bucket that carries the project code."""
+    from awb import labtfexec
+
+    say = say or (lambda line: labclient._print(line))
+    root = labclient._root(start)
+    project = labclient._code(root)
+    tenant, run = labclient._pick(root, tenant, None)
+    folder, rel = _folder(root, given)
+    bad = [a for a in extra if a not in labtfexec.INIT_FLAGS]
+    if bad:
+        raise LabClientError("refused: init takes %s after --" % ", ".join(labtfexec.INIT_FLAGS))
+    flags = list(dict.fromkeys(extra))
+    if "-migrate-state" in flags and "-force-copy" not in flags:
+        flags.append("-force-copy")                     # the question of the move is answered with yes
+    _checked(folder, root, rel, say)
+    for bucket in _state_buckets(folder)[1]:
+        if not bucket.startswith(project + "-"):
+            raise LabClientError("refused: the state bucket of a lab run starts with %s- (the backend block or the "
+                                 "backend record of the folder names another one)" % project)
+    home = Path(tempfile.mkdtemp(prefix="awb-tf-"))
+    cred = _state_credential(root, project, tenant, run, folder)
+    try:
+        code, out, err = _run(cred, folder, ["init", "-input=false", "-no-color"] + flags, home, root)
+        labclient.log(root, run, ["## %s terraform init %s %s: exit %d" % (labclient._stamp(), rel, " ".join(flags),
+                                                                           code), _show(out + err)])
+        say(_show(out + err).rstrip("\n"))
+        return EXIT_OK if code == 0 else EXIT_LEFT
+    finally:
+        if cred is not None:
+            cred.forget()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def output_command(given: str, *, tenant: str | None = None, start: Path | None = None, say=None) -> int:
+    """awb lab run terraform output DIR: `terraform output -json` and nothing else on standard output, so a script of
+    the project reads it; a sensitive output keeps its name and loses its value."""
+    say = say or (lambda line: labclient._print(line))
+    root = labclient._root(start)
+    project = labclient._code(root)
+    tenant, run = labclient._pick(root, tenant, None)
+    folder, rel = _folder(root, given)
+    _checked(folder, root, rel, lambda line: labclient._print(line, file=sys.stderr))
+    home = Path(tempfile.mkdtemp(prefix="awb-tf-"))
+    cred = _state_credential(root, project, tenant, run, folder)
+    try:
+        code, out, err = _run(cred, folder, ["output", "-json", "-no-color"], home, root)
+        if code != 0:
+            raise LabClientError("terraform output of %s failed (exit %d): %s" % (rel, code, _show(err, 4000)))
+        data = _json(code, out, "outputs")
+        for item in data.values():
+            if isinstance(item, dict) and item.get("sensitive"):
+                item["value"] = "[sensitive]"
+        text = _show(json.dumps(data, indent=2))
+        labclient.log(root, run, ["## %s terraform output %s: %d outputs" % (labclient._stamp(), rel, len(data))])
+        say(text)
+        return EXIT_OK
+    finally:
+        if cred is not None:
+            cred.forget()
+        shutil.rmtree(home, ignore_errors=True)
 
 
 def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str]:
     """The destroy of every Terraform folder of the run before its end; one line per folder. A failure stays a line:
     the end of the key service deletes what is left and proves it gone."""
     lines = []
-    for rel in folders(root, run):
+    for rel in reversed(folders(root, run)):            # what was built last goes first
         try:
             code = run_command("destroy", str(root / rel), tenant=tenant, start=root, say=lambda _l: None)
             lines.append("terraform destroy %s: %s" % (rel, "done" if code == EXIT_OK else "failed, the end deletes "
@@ -867,7 +978,7 @@ def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str
 
 
 def main(argv: list[str]) -> int:
-    """awb lab run terraform plan|apply|destroy|record DIR [--tenant T]."""
+    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- INIT FLAGS]."""
     from awb.cli import SafeParser
 
     ap = SafeParser(prog="awb lab run terraform",
@@ -875,14 +986,23 @@ def main(argv: list[str]) -> int:
                                 "tenant, at most 1 h) goes to the Terraform process only; a plan without the tags "
                                 "awb-project and awb-expiry is never applied; the run records what the state holds "
                                 "and awb lab run end destroys it and proves it gone. Exit 0 done, 2 refused, 4 failed")
-    ap.add_argument("action", choices=("plan", "apply", "destroy", "record"))
-    ap.add_argument("dir", metavar="DIR", help="the Terraform folder inside the project (terraform init ran there)")
+    ap.add_argument("action", choices=("init", "plan", "apply", "destroy", "output", "record"))
+    ap.add_argument("dir", metavar="DIR", help="the Terraform folder inside the project (terraform init, or "
+                    "terraform init -backend=false with a backend block, ran there)")
     ap.add_argument("--tenant", default=None, help="the tenant of the open run (default: the one open run)")
+    cut = argv.index("--") if "--" in argv else len(argv)
+    argv, extra = argv[:cut], argv[cut + 1:]
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else EXIT_REFUSED
     try:
+        if extra and args.action != "init":
+            raise LabClientError("refused: only init takes flags after --")
+        if args.action == "init":
+            return init_command(args.dir, extra, tenant=labclient._tenant_name(args.tenant))
+        if args.action == "output":
+            return output_command(args.dir, tenant=labclient._tenant_name(args.tenant))
         if args.action == "record":
             return record_command(args.dir, tenant=labclient._tenant_name(args.tenant))
         return run_command(args.action, args.dir, tenant=labclient._tenant_name(args.tenant))

@@ -195,6 +195,10 @@ type outside this table is refused before the apply; development adds the type h
 | `opentelekomcloud_lb_loadbalancer_v3` | terraform elb loadbalancers | `DELETE elb /v3/{project_id}/elb/loadbalancers/{id}` |
 | `opentelekomcloud_lb_listener_v3` | terraform elb listeners | `DELETE elb /v3/{project_id}/elb/listeners/{id}` |
 | `opentelekomcloud_lb_pool_v3` | terraform elb pools | `DELETE elb /v3/{project_id}/elb/pools/{id}` |
+| `opentelekomcloud_lb_member_v3` | terraform elb members | `DELETE elb /v3/{project_id}/elb/pools/{pool_id}/members/{id}` |
+| `opentelekomcloud_lb_monitor_v3` | terraform elb healthmonitors | `DELETE elb /v3/{project_id}/elb/healthmonitors/{id}` |
+| `opentelekomcloud_lb_policy_v3` | terraform elb l7policies | `DELETE elb /v3/{project_id}/elb/l7policies/{id}` |
+| `opentelekomcloud_lb_rule_v3` | terraform elb l7rules | `DELETE elb /v3/{project_id}/elb/l7policies/{policy_id}/rules/{id}` |
 | `opentelekomcloud_obs_bucket` | terraform obs bucket | `DELETE obs /{bucket}` |
 | `opentelekomcloud_obs_bucket_object` | terraform obs object | `DELETE obs /{bucket}/{key}` |
 | `opentelekomcloud_dns_zone_v2` | terraform dns zones | `DELETE dns /v2/zones/{id}` |

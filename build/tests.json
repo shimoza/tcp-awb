@@ -43560,8 +43560,57 @@
    "name": "the measure names the cases that leak or lose",
    "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_the_measure_names_the_cases_that_leak_or_lose",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_state_1214.py::test_state_moves_into_the_bucket_is_read_there_and_comes_back",
+   "phase": "lab-tf-2026-12-14",
+   "name": "state moves into the bucket is read there and comes back",
+   "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_state_moves_into_the_bucket_is_read_there_and_comes_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_state_1214.py::test_the_unit_refuses_any_other_init_output_or_record",
+   "phase": "lab-tf-2026-12-14",
+   "name": "the unit refuses any other init output or record",
+   "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_the_unit_refuses_any_other_init_output_or_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_state_1214.py::test_init_moves_only_into_a_bucket_of_the_project_with_the_state_rights_alone",
+   "phase": "lab-tf-2026-12-14",
+   "name": "init moves only into a bucket of the project with the state rights alone",
+   "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_init_moves_only_into_a_bucket_of_the_project_with_the_state_rights_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_state_1214.py::test_output_is_json_alone_and_a_sensitive_value_stays_out",
+   "phase": "lab-tf-2026-12-14",
+   "name": "output is json alone and a sensitive value stays out",
+   "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_output_is_json_alone_and_a_sensitive_value_stays_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_state_1214.py::test_a_rebuild_imports_the_enterprise_project_of_the_same_run_only",
+   "phase": "lab-tf-2026-12-14",
+   "name": "a rebuild imports the enterprise project of the same run only",
+   "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_a_rebuild_imports_the_enterprise_project_of_the_same_run_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_state_1214.py::test_the_backend_of_a_load_balancer_gets_its_delete",
+   "phase": "lab-tf-2026-12-14",
+   "name": "the backend of a load balancer gets its delete",
+   "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_the_backend_of_a_load_balancer_gets_its_delete",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_state_1214.py::test_the_end_destroys_the_folder_built_last_first",
+   "phase": "lab-tf-2026-12-14",
+   "name": "the end destroys the folder built last first",
+   "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_the_end_destroys_the_folder_built_last_first",
+   "status": "pass"
   }
  ],
- "total_tests": 6223,
+ "total_tests": 6230,
  "checked": "2026-11-22"
 }

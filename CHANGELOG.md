@@ -5,6 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
 ### Added
+- `awb lab run terraform init DIR [-- -migrate-state]` and `output DIR` (asks 2026-12-14-tcp-bqxi-6, `awb/labterraform.py`, `awb/labtfexec.py`): a state moves into an OBS bucket of the project and back inside a lab run, and a script reads the outputs of a stack. The plan check takes the import of an enterprise project the same run recorded (-4), the end deletes a member, a health monitor, a forwarding policy and a rule of a load balancer (-3, -7) and destroys the folder built last first.
 - `awb clean` is proven on real machines of macOS, Windows and Ubuntu (the system of WSL) with Python 3.12 and 3.15: `.github/workflows/clean.yml` installs awb with pip and `tools/clean_smoke.py` cleans invented transcripts (txt, vtt, srt, json, md, docx, pdf) with the rules and with a local model server.
 - `awb clean FOLDER` cleans the files in a folder (`awb/clean.py`), and the first line WEBVTT of a Teams transcript stays (`rules/allowed-terms.txt`).
 

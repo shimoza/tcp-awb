@@ -18,7 +18,8 @@ object (the .tf files, the lock file, the state, the plan file and the local mod
 the project; never .terraform), with the arguments and the credential. The unit writes them into its private /tmp,
 runs `terraform init` from the mirror (no credential, no network), runs the one command with the credential and
 answers on standard output with one JSON object: the exit, the output and the files of the folder the command made
-or changed (the state, the plan file). The client writes those back into the folder. Nothing else is read or
+or changed (the state, the plan file). An init of the session (`awb lab run terraform init`) also sends and brings
+back the backend record of .terraform, so a state can move into a bucket and out again. The client writes those back into the folder. Nothing else is read or
 written, and the private /tmp goes with the unit.
 """
 from __future__ import annotations
@@ -60,11 +61,44 @@ PLAN_FILE_RE = r"\.awb-lab-[A-Za-z0-9-]{1,80}\.tfplan"
 ARG_RE = re.compile(r"^(?:-input=false|-no-color|-destroy|-json|-auto-approve|-out=%s|%s)$" % (PLAN_FILE_RE,
                                                                                                PLAN_FILE_RE))
 COMMANDS = ("plan", "show", "apply")
+INIT_FLAGS = ("-migrate-state", "-force-copy", "-reconfigure")
+"""What an init of the session may add: the move of a state into or out of an S3 backend on OBS (ask
+2026-12-14-tcp-bqxi-6). The unit has no input, so -migrate-state always goes with -force-copy."""
+OUTPUT_ARGS = ("-json", "-no-color")
+BACKEND_RECORD = ".terraform/terraform.tfstate"
+"""Where Terraform keeps the backend a folder was initialised with. The one file of .terraform that goes to the unit
+and back, and only for an init: without it Terraform cannot move a state out of a backend that left the files."""
+RECORD_MAX = 64 * 1024
 _USER_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 
 
 class ExecError(Exception):
     """A request the unit refuses, or an answer the client refuses."""
+
+
+def record(raw: bytes | None) -> dict | None:
+    """The backend block of a backend record, None for no record; a record of odd form or one that holds a key
+    raises ExecError."""
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw) if len(raw) <= RECORD_MAX else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("backend") or {}, dict):
+        raise ExecError("the backend record .terraform/terraform.tfstate of the folder is out of form")
+    backend = data.get("backend") or {}
+    config = backend.get("config") if isinstance(backend.get("config"), dict) else {}
+    if any(config.get(k) for k in ("access_key", "secret_key", "token")):
+        raise ExecError("the backend of the folder names a key: the run gives the credential")
+    return backend
+
+
+def record_of(folder: Path) -> bytes | None:
+    path = folder / BACKEND_RECORD
+    if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+        return None
+    return path.read_bytes()
 
 
 # --------------------------------------------------------------------------- the client side
@@ -121,9 +155,13 @@ def pack(root: Path, folder: Path, modules: list[Path]) -> dict[str, str]:
 
 def request(root: Path, folder: Path, modules: list[Path], args: list[str], env: dict, seconds: int) -> bytes:
     rel = Path(os.path.realpath(folder)).relative_to(Path(os.path.realpath(root))).as_posix()
-    return json.dumps({"v": 1, "dir": rel, "args": list(args), "seconds": int(seconds),
-                       "env": {k: env[k] for k in ENV_KEYS if k in env},
-                       "files": pack(root, folder, modules)}).encode("utf-8")
+    req = {"v": 1, "dir": rel, "args": list(args), "seconds": int(seconds),
+           "env": {k: env[k] for k in ENV_KEYS if k in env}, "files": pack(root, folder, modules)}
+    raw = record_of(folder) if args[0] == "init" else None
+    if raw:
+        record(raw)
+        req["backend"] = base64.b64encode(raw).decode("ascii")
+    return json.dumps(req).encode("utf-8")
 
 
 def take_back(folder: Path, files: dict) -> list[str]:
@@ -155,6 +193,22 @@ def take_back(folder: Path, files: dict) -> list[str]:
     return done
 
 
+def take_record(folder: Path, b64) -> None:
+    """The backend record an init of the unit left goes to its one place in the folder."""
+    if not isinstance(b64, str):
+        return
+    raw = base64.b64decode(b64, validate=True)
+    record(raw)
+    home = folder / ".terraform"
+    if home.is_symlink() or (folder / BACKEND_RECORD).is_symlink():
+        raise ExecError("the .terraform of the folder lies behind a link")
+    home.mkdir(exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=home, prefix=".awb-tf-")
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(raw)
+    os.replace(tmp, folder / BACKEND_RECORD)
+
+
 def run_unit(user: str, root: Path, folder: Path, modules: list[Path], args: list[str], env: dict, seconds: float,
              run=None) -> tuple[int, bytes, bytes]:
     """(exit, stdout, stderr) of one Terraform command in the unit of `user`; the files it made are back in the
@@ -178,6 +232,8 @@ def run_unit(user: str, root: Path, folder: Path, modules: list[Path], args: lis
         err = (proc.stderr or b"")[-4000:]
         return 125, b"", b"the Terraform unit gave no answer (exit %d): %s" % (proc.returncode, err)
     take_back(folder, answer.get("files") or {})
+    if args[0] == "init":
+        take_record(folder, answer.get("backend"))
     return (answer["code"], base64.b64decode(answer.get("out") or ""), base64.b64decode(answer.get("err") or ""))
 
 
@@ -191,9 +247,13 @@ def _check(req) -> tuple[str, list[str], dict, int, dict]:
                                       req.get("files"))
     if not isinstance(rel, str) or not _ok_path(rel):
         raise ExecError("dir is a path relative to the project")
-    if not isinstance(args, list) or not args or args[0] not in COMMANDS \
-            or not all(isinstance(a, str) and ARG_RE.match(a) for a in args[1:]):
-        raise ExecError("args are plan, show or apply with the options of awb lab run terraform only")
+    if not isinstance(args, list) or not args or not all(isinstance(a, str) for a in args) \
+            or not (args[0] in COMMANDS and all(ARG_RE.match(a) for a in args[1:])
+                    or args[:3] == ["init", "-input=false", "-no-color"] and not set(args[3:]) - set(INIT_FLAGS)
+                    or args == ["output", *OUTPUT_ARGS]):
+        raise ExecError("args are init, plan, show, apply or output with the options of awb lab run terraform only")
+    if req.get("backend") is not None and (args[0] != "init" or not isinstance(req["backend"], str)):
+        raise ExecError("backend is the backend record of the folder and goes with an init only")
     if not isinstance(env, dict) or set(env) - set(ENV_KEYS) or not all(isinstance(v, str) for v in env.values()):
         raise ExecError("env carries the credential of the run only")
     if any(env.get(k, "when_required") not in ("when_required", "when_supported") for k in CHECKSUM_KEYS):
@@ -228,6 +288,10 @@ def _snapshot(folder: Path) -> dict[str, bytes]:
     return out
 
 
+def _changed(before: dict[str, bytes], folder: Path) -> dict[str, str]:
+    return {k: base64.b64encode(v).decode("ascii") for k, v in _snapshot(folder).items() if before.get(k) != v}
+
+
 def execute(req, terraform: str | None = None, mirror: str | None = None, work: str | None = None) -> dict:
     """The answer of the unit to one request: {"code", "out", "err", "files"} (base64)."""
     terraform, mirror = terraform or TERRAFORM, mirror or MIRROR
@@ -249,16 +313,31 @@ def execute(req, terraform: str | None = None, mirror: str | None = None, work: 
         base_env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "TF_CLI_CONFIG_FILE": str(cfg),
                     "TF_IN_AUTOMATION": "1", "TF_INPUT": "0", "CHECKPOINT_DISABLE": "1", "LANG": "C.UTF-8"}
         before = _snapshot(folder)
+        moved = base64.b64decode(req["backend"], validate=True) if req.get("backend") else None
+        was = record(moved)
+        own_init = args[0] == "init"
+        if was is not None:
+            (folder / ".terraform").mkdir(exist_ok=True)
+            (folder / BACKEND_RECORD).write_bytes(moved)
         # init gets no credential, except in a folder with an S3 backend: init reads its state in the OBS bucket
         # (ask 2026-12-11-tcp-bqxi-6)
-        init_env = dict(base_env, **env) if _s3_backend(folder) else base_env
+        init_env = dict(base_env, **env) if _s3_backend(folder) or (was or {}).get("type") == "s3" else base_env
         init = subprocess.run([terraform, "-chdir=%s" % folder, "init", "-input=false", "-no-color",
-                               "-lockfile=readonly"], env=init_env, capture_output=True, timeout=600,
-                              stdin=subprocess.DEVNULL)
+                               "-lockfile=readonly"] + (args[3:] if own_init else []), env=init_env,
+                              capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
         if init.returncode != 0:
             return {"code": init.returncode, "out": "", "files": {},
                     "err": base64.b64encode(b"terraform init in the unit failed:\n" + init.stdout + init.stderr
                                             ).decode("ascii")}
+        if own_init:
+            env.clear()
+            left_record = record_of(folder)
+            record(left_record)
+            answer = {"code": 0, "out": base64.b64encode(init.stdout).decode("ascii"),
+                      "err": base64.b64encode(init.stderr).decode("ascii"), "files": _changed(before, folder)}
+            if left_record:
+                answer["backend"] = base64.b64encode(left_record).decode("ascii")
+            return answer
         left = seconds - (time.monotonic() - started)
         if left <= 0:
             return {"code": 124, "out": "", "files": {},
@@ -271,10 +350,8 @@ def execute(req, terraform: str | None = None, mirror: str | None = None, work: 
             code, out = 124, exc.stdout or b""
             err = (exc.stderr or b"") + b"\nkilled: the credential of the run ran out"
         env.clear()
-        after = _snapshot(folder)
-        back = {k: base64.b64encode(v).decode("ascii") for k, v in after.items() if before.get(k) != v}
         return {"code": code, "out": base64.b64encode(out).decode("ascii"),
-                "err": base64.b64encode(err).decode("ascii"), "files": back}
+                "err": base64.b64encode(err).decode("ascii"), "files": _changed(before, folder)}
     finally:
         shutil.rmtree(ws, ignore_errors=True)
 
