@@ -697,7 +697,40 @@ _SPACED_RUN_RE = re.compile(r"(?<![^\W_])(?:%s {1,3}){5,}%s(?![^\W_])" % (_SPACE
 _CELL_SEP_RE = re.compile(r"[ \t]*[*_`~]{0,2}[ \t]*\|[ \t]*[*_`~]{0,2}[ \t]*")
 """The border between two Markdown table cells, emphasis or code marks next to it included: a value typed over
 two cells (an area code and a number, the groups of an IBAN in boxes, one half in bold) reads as one value
-across it."""
+across it. The view finds the same spans with `_cell_seps` (B-141): the pattern itself tries every blank of a long
+run of blanks (a code file as the rules read it, its words blanked) against every other and took seconds there."""
+_CELL_BLANKS = frozenset(" \t")
+_CELL_MARKS = frozenset("*_`~")
+
+
+def _cell_seps(text: str):
+    """The spans `_CELL_SEP_RE.finditer(text)` gives, found from each `|` outward in time linear in the text: blanks,
+    up to two marks and blanks before it (no earlier than the end of the span before) and the same after it."""
+    last = 0
+    n = len(text)
+    i = text.find("|")
+    while i >= 0:
+        a = i
+        while a > last and text[a - 1] in _CELL_BLANKS:
+            a -= 1
+        marks = 0
+        while marks < 2 and a > last and text[a - 1] in _CELL_MARKS:
+            a -= 1
+            marks += 1
+        while a > last and text[a - 1] in _CELL_BLANKS:
+            a -= 1
+        b = i + 1
+        while b < n and text[b] in _CELL_BLANKS:
+            b += 1
+        marks = 0
+        while marks < 2 and b < n and text[b] in _CELL_MARKS:
+            b += 1
+            marks += 1
+        while b < n and text[b] in _CELL_BLANKS:
+            b += 1
+        yield a, b
+        last = b
+        i = text.find("|", b)
 
 
 _WRAP_RE = re.compile(r"(?i)(?<![\w.:/@%-])((?:[a-z][a-z0-9+.-]{0,9}://)?(?:[^\s/@]{1,64}@)?[^\W_][\w-]*(?:\.[\w-]*)+)"
@@ -730,8 +763,7 @@ def _view(text: str, wraps: list[tuple[int, int, int, int]] = ()) -> tuple[str, 
     for m in _SPACED_RUN_RE.finditer(text):
         a = m.start()
         edits.extend((a + g.start(), a + g.end(), "") for g in re.finditer(r" {1,3}", m.group(0)))
-    for m in _CELL_SEP_RE.finditer(text):
-        a, b = m.span()
+    for a, b in _cell_seps(text):
         if 0 < a and b < len(text) and text[a - 1].isalnum() and text[b].isalnum():
             edits.append((a, b, " "))
     if not edits:

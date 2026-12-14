@@ -43693,8 +43693,22 @@
    "name": "the limit of left in data is above a usual code file",
    "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_the_limit_of_left_in_data_is_above_a_usual_code_file",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_the_cell_borders_of_the_view_are_the_spans_of_the_pattern",
+   "phase": "B-141",
+   "name": "the cell borders of the view are the spans of the pattern",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_the_cell_borders_of_the_view_are_the_spans_of_the_pattern",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_a_line_of_blanks_costs_the_view_no_more_than_a_line_of_words",
+   "phase": "B-141",
+   "name": "a line of blanks costs the view no more than a line of words",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_a_line_of_blanks_costs_the_view_no_more_than_a_line_of_words",
+   "status": "pass"
   }
  ],
- "total_tests": 6242,
+ "total_tests": 6244,
  "checked": "2026-11-22"
 }

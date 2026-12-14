@@ -8,9 +8,13 @@ Every name is an invented fixture name (tests/fixtures.py); the package is the o
 """
 from __future__ import annotations
 
+import random
 import re
+import time
 
-from awb import intake
+import pytest
+
+from awb import intake, patterns
 from tests import fixtures as fx
 
 SURNAME = fx.SECOND_LAST                 # no list knows it
@@ -50,3 +54,28 @@ def test_a_copy_above_the_size_gets_no_count_of_left_in_data_and_the_private_rep
 
 def test_the_limit_of_left_in_data_is_above_a_usual_code_file():
     assert intake.LEFT_IN_DATA_MAX >= 50_000
+
+
+# --------------------------------------------------------------------------- the view of the patterns
+
+
+def test_the_cell_borders_of_the_view_are_the_spans_of_the_pattern():
+    rnd = random.Random(141)
+    alphabet = " \t*_`~|a1\n"
+    for _ in range(20000):
+        text = "".join(rnd.choice(alphabet) for _ in range(rnd.randint(0, 24)))
+        assert list(patterns._cell_seps(text)) == [m.span() for m in patterns._CELL_SEP_RE.finditer(text)], text
+    for text in ("| a | b |", "a ** | ** b", "a ***|*** b", "x\t|\ty", "|||", "a | b\n| c |", " " * 50 + "|"):
+        assert list(patterns._cell_seps(text)) == [m.span() for m in patterns._CELL_SEP_RE.finditer(text)], text
+    view, _ = patterns._view("+49 30 | 1234 5678 and DE89 | 3704 0044")
+    assert view == "+49 30 1234 5678 and DE89 3704 0044"
+
+
+@pytest.mark.wallclock
+def test_a_line_of_blanks_costs_the_view_no_more_than_a_line_of_words():
+    blanks = " " * 20000 + "\nmember: repo/a.json | b\n"
+    started = time.monotonic()
+    view, _ = patterns._view(blanks)
+    took = time.monotonic() - started
+    assert view == blanks.replace(" | ", " ")
+    assert took < 1.0, "the view of 20000 blanks took %.2f s" % took
