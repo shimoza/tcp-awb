@@ -2614,7 +2614,9 @@ class Run:
         if not self.journal["pending"] and not self.failed:
             keep = {self.target, self.journal.get("previous")} | set(self.plan["keep"]) | set(
                 self.journal["running"].values()) | {(self.status.get(k) or {}).get("release") for k in DAEMON_ORDER}
-            retain(self.host.releases, keep)
+            keep.add((read_runner_state(runner_state_path(self.host)) or {}).get("release"))
+            retain(self.host.releases, keep | left_lately(self.host.releases, self.journal.get("previous"),
+                                                          time.time()))
             return 0
         return 1
 
@@ -2640,6 +2642,31 @@ def flip(root: Path, release: str) -> None:
             nxt.unlink()
     else:
         os.rename(nxt, src)
+
+
+KEEP_LEFT = 48 * 3600
+
+
+def left_lately(releases: Path, previous: str | None, now: float) -> set[str]:
+    """The releases that went out of service in the last KEEP_LEFT seconds. A process imports its lazy modules from the
+    release it started on, and no list names every one of them: the second deploy of 2026-12-14 removed the release
+    under the build runner (B-141 broke at its last step) and under an `awb build wait`. The deploy that replaces a
+    release (`previous`) notes the time in LEFT next to the folder of the releases; a broken note counts as none."""
+    if not releases.is_dir():
+        return set()
+    path = releases.parent / "LEFT"
+    try:
+        noted = json.loads(path.read_text(encoding="utf-8"))
+        left = {k: float(v) for k, v in noted.items() if now - float(v) < KEEP_LEFT}
+    except (OSError, ValueError, TypeError, AttributeError):
+        left = {}
+    if previous and (releases / previous).is_dir():
+        left[previous] = now
+    nxt = releases.parent / "LEFT.next"
+    nxt.write_text(json.dumps(left, sort_keys=True) + "\n", encoding="utf-8")
+    os.chmod(nxt, 0o644)
+    os.replace(nxt, path)
+    return set(left)
 
 
 def retain(releases: Path, keep: set) -> list[str]:

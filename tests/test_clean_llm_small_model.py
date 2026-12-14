@@ -78,3 +78,28 @@ def test_the_measure_names_the_cases_that_leak_or_lose(monkeypatch):
     lines = []
     cleanlm.measure(only=["transcripts"], say=lines.append)
     assert any(x.strip().startswith("transcripts ") and x.endswith(": leak") for x in lines[4:]), lines
+
+
+def test_everyday_words_and_plain_labels_are_no_names():
+    """The owner's measure of 2026-12-14 (no leak, 6 losses): a span of a spoken sentence and a label such as Speaker 1."""
+    for words in ("Hallo zusammen, PostgreSQL", "Direct Connect steht", "Skript startet", "schickt das Sizing",
+                  "всем привет", "Hallo zusammen"):
+        assert cleanlm.is_term(words), words
+    assert not cleanlm.is_term("Hallo %s" % NAME) and not cleanlm.is_term("danke peter")
+    for label in ("Speaker 1", "Note", "Action"):
+        assert not cleanlm._speaks(label, "%s: wir starten\n" % label)
+    assert cleanlm._speaks("TB", "TB: wir starten\n")
+
+
+def test_a_company_typed_in_latin_is_found_in_a_russian_transcript(tmp_path, monkeypatch):
+    text = "мы с коллегами из зиксво смотрели ECS\nсписок от Зиксво готов\n"
+    clean = _run(tmp_path, monkeypatch, text)
+    assert "зиксво" not in clean.casefold() and clean.count("CUST-Q7M4") == 2 and "смотрели ECS" in clean
+    assert "мустерверк" in laptop.russian_spellings("Musterwerk")
+    assert laptop.russian_spellings("Zyx") == [] and laptop.russian_spellings("Zyxwo 24") == []
+    assert len(register.load(laptop.register_path())) == 1, "the register holds what was typed"
+
+
+def test_the_cases_of_a_company_in_russian_letters_are_found(tmp_path, monkeypatch):
+    clean = _run(tmp_path, monkeypatch, "мы из зиксвермы и с зиксвермой\n", form="Zyxwerma GmbH")
+    assert "зиксверм" not in clean and clean.count("CUST-Q7M4") == 2

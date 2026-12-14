@@ -87,9 +87,48 @@ def init() -> list[str]:
                                                                    " and ".join(PUT_OPTIONAL_ENV))]
 
 
+_RU_SOUNDS = (("tsch", ("ч",)), ("sch", ("ш",)), ("ch", ("х", "ч")), ("ck", ("к",)), ("ph", ("ф",)), ("th", ("т",)),
+              ("sh", ("ш",)), ("qu", ("кв",)), ("ei", ("ай", "ей")), ("ai", ("ай",)), ("eu", ("ой", "ею")), ("äu", ("ой",)), ("ie", ("и",)),
+              ("ja", ("я",)), ("ju", ("ю",)), ("je", ("е",)), ("tz", ("ц",)), ("a", ("а",)), ("b", ("б",)), ("c", ("к", "ц")),
+              ("d", ("д",)), ("e", ("е", "э")), ("f", ("ф",)), ("g", ("г",)), ("h", ("х", "г")), ("i", ("и",)), ("j", ("й",)), ("k", ("к",)),
+              ("l", ("л", "ль")), ("m", ("м",)), ("n", ("н",)), ("o", ("о",)), ("p", ("п",)), ("q", ("к",)), ("r", ("р",)), ("s", ("с", "з")),
+              ("t", ("т",)), ("u", ("у",)), ("v", ("в", "ф")), ("w", ("в",)), ("x", ("кс",)), ("y", ("и", "й")), ("z", ("ц", "з")),
+              ("ä", ("е", "э")), ("ö", ("е", "ё")), ("ü", ("ю", "у")), ("ß", ("с",)))
+RU_MIN_LETTERS = 5
+RU_SPELLINGS = 24
+
+
+def russian_spellings(form: str) -> list[str]:
+    """How a Russian transcript writes a Latin company or person name by its sound (Musterwerk: мустерверк), at most
+    RU_SPELLINGS of them, the likeliest first. Empty for a name of fewer than RU_MIN_LETTERS letters, one with a digit
+    and one whose spelling is a plain Russian word: a short or plain one would hit ordinary words."""
+    from awb.intake.wipe import lexicon
+
+    low = " ".join(form.casefold().split())
+    if len(low) < RU_MIN_LETTERS or not re.fullmatch(r"[a-zäöüß]+(?:[ -][a-zäöüß]+)*", low):
+        return []
+    out = [("", 0)]
+    i = 0
+    while i < len(low):
+        if low[i] in " -":
+            step, options = 1, (low[i],)
+        elif low.startswith(("st", "sp"), i) and (i == 0 or low[i - 1] in " -"):
+            step, options = 1, ("ш", "с")
+        else:
+            key, options = next((k, v) for k, v in _RU_SOUNDS if low.startswith(k, i))
+            step = len(key)
+            if step == 1 and low[i + 1:i + 2] == low[i] and low[i] not in "aeiouäöü":
+                options, step = options[:1] + (options[0] * 2,), 2      # Müller: мюлер, мюллер
+        out = sorted(((s + o, cost + n) for s, cost in out for n, o in enumerate(options)),
+                     key=lambda x: x[1])[:RU_SPELLINGS]
+        i += step
+    return [s for s, _ in out if not all(w in lexicon._RUSSIAN_KNOWN for w in re.split(r"[ -]", s))]
+
+
 def entries() -> list[register.Entry]:
-    """The register of the laptop as a run reads it: the typed forms and, for a company typed with its legal form, the
-    name without it (`short_name`), unless it is typed as a form already."""
+    """The register of the laptop as a run reads it: the typed forms, for a company typed with its legal form the
+    name without it (`short_name`), and for both how a Russian transcript spells them (`russian_spellings`), unless
+    it is typed as a form already."""
     if not register_path().exists():
         return []
     typed = register.load(register_path())
@@ -100,6 +139,11 @@ def entries() -> list[register.Entry]:
         if short and register.normalised(short) not in have:
             have.add(register.normalised(short))
             out.append(register.Entry(e.code, e.kind, short, e.added, e.status))
+    for e in list(out):
+        for spelled in russian_spellings(e.form) if e.status == "active" else ():
+            if register.normalised(spelled) not in have:
+                have.add(register.normalised(spelled))
+                out.append(register.Entry(e.code, e.kind, spelled, e.added, e.status))
     return out
 
 

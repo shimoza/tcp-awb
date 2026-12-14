@@ -238,6 +238,31 @@ def public_terms() -> frozenset[str]:
     return frozenset(terms)
 
 
+SPOKEN = frozenset("""
+hallo moin servus tschüss gruezi guten gute gutes guter zusammen gern gerne danke bitte genau okay ok naja tja ach äh ähm
+also mal halt eben doch schon noch nochmal wieder immer nie niemand jemand alle alles beide sonst raus rein drin drauf weg
+hin her hier dort da dann wann jetzt gleich heute morgen gestern später vorher nachher du dir dich ihr euch uns wir ich er
+sie es man mein dein sein unser euer bin bist ist sind seid war waren wäre habe hast hat haben hatte hatten hätte wird
+werde werden wurde würde kann kannst können konnte könnte muss musst müssen musste soll sollst sollen sollte will willst
+wollen wollte darf dürfen mag möchte möchten mache machst macht machen gemacht gehe gehst geht gehen ging gegangen komme
+kommst kommt kommen kam gekommen nehme nimmst nimmt nehmen nahm genommen gebe gibst gibt geben gab gegeben schicke schickst
+schickt schicken geschickt sage sagst sagt sagen sagte gesagt sehe siehst sieht sehen gesehen weiß wissen wusste kenne
+kennst kennt kennen läuft laufen lief gelaufen steht stehen stand starte startest startet starten gestartet bestelle
+bestellt bestellen teste testet testen getestet prüfe prüft prüfen geprüft brauche brauchst braucht brauchen finde findet
+finden gefunden bleibt bleiben liegt liegen heißt heißen baut bauen gebaut zeigt zeigen fragt fragen gefragt antwortet
+hi hey hello bye thanks thank please yeah yep nope well guys everyone everybody somebody nobody anyone gonna wanna
+привет приветствую здравствуйте здравствуй добрый доброе доброго всем всех все всё коллеги друзья спасибо пожалуйста пока
+хорошо ладно окей ага угу нет да ну вот это эта этот эти так там тут здесь потом сейчас сегодня завтра вчера уже ещё еще
+только тоже также если когда где куда кто что как почему какой какая какие мы вы ты он она они оно меня тебя нас вас их ему
+ей им нам вам мне тебе мой моя наш наша ваш ваша есть был была было были будет будем будут быть могу может можем можно нужен
+нужна нужно нужны надо надеюсь делаем делать сделать сделали смотрим смотреть смотрели посмотрим говорит говорили сказал
+сказала сказали знаю знаем знает думаю работает работать запустили запустить проверим проверить проверили отправил отправим
+доступ встреча вопрос проект клиент заказчик
+""".split())
+"""Everyday words of a spoken text in German, English and Russian that the lists of the intake do not hold. A small
+model proposes "Hallo zusammen" or "schickt das Sizing" as a name (the owner's measure of 2026-12-14, 6 of 85)."""
+
+
 def is_term(value: str) -> bool:
     """Every word of a proposed span is a word the rules of the intake know (the public corpus, the German, English and
     Russian lists, a product, an acronym, a number), and none is a first name: a term and no name. A small model
@@ -248,12 +273,14 @@ def is_term(value: str) -> bool:
     if not words or any(w.casefold().strip(".") in lexicon._FIRST_NAMES for w in words):
         return False
     return all(lexicon._known_word(w) or lexicon._dictionary_word(w) or lexicon._common_word(w)
-               or lexicon._technical_word(w) for w in words)
+               or lexicon._technical_word(w) or w.casefold().strip(".!?\"'") in SPOKEN for w in words)
 
 
 def _speaks(value: str, text: str) -> bool:
     """The value stands as the label of a speaker at the start of a line ("TB: yes", "TB 00:12"): initials that are a
-    unit or an acronym elsewhere are a person there."""
+    unit or an acronym elsewhere are a person there. A longer label (Speaker 1, Note, Action) is a plain word."""
+    if not re.fullmatch(r"(?:[A-ZÄÖÜА-ЯЁ]\.?){2,3}", value):
+        return False
     return re.search(r"(?m)^[ \t>*_\[]*%s[\]*_]*[ \t]*(?::|[(\[]?\d{1,2}:\d{2})" % re.escape(value), text) is not None
 
 

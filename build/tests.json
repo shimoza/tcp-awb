@@ -43630,8 +43630,43 @@
    "name": "a translation may write a small number as a word",
    "run": ".venv/bin/pytest tests/test_write_questions_1214.py::test_a_translation_may_write_a_small_number_as_a_word",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_everyday_words_and_plain_labels_are_no_names",
+   "phase": "clean-llm-2026-12-14",
+   "name": "everyday words and plain labels are no names",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_everyday_words_and_plain_labels_are_no_names",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_a_company_typed_in_latin_is_found_in_a_russian_transcript",
+   "phase": "clean-llm-2026-12-14",
+   "name": "a company typed in latin is found in a russian transcript",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_a_company_typed_in_latin_is_found_in_a_russian_transcript",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_the_cases_of_a_company_in_russian_letters_are_found",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the cases of a company in russian letters are found",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_the_cases_of_a_company_in_russian_letters_are_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_keep_left.py::test_a_release_that_left_today_survives_the_second_deploy",
+   "phase": "deploy-2026-12-14",
+   "name": "a release that left today survives the second deploy",
+   "run": ".venv/bin/pytest tests/test_deploy_keep_left.py::test_a_release_that_left_today_survives_the_second_deploy",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_keep_left.py::test_a_release_that_left_days_ago_goes",
+   "phase": "deploy-2026-12-14",
+   "name": "a release that left days ago goes",
+   "run": ".venv/bin/pytest tests/test_deploy_keep_left.py::test_a_release_that_left_days_ago_goes",
+   "status": "pass"
   }
  ],
- "total_tests": 6233,
+ "total_tests": 6238,
  "checked": "2026-11-22"
 }
