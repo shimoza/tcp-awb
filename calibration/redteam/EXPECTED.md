@@ -406,7 +406,7 @@ repository.
 
 ## wipe-transcripts
 
-- none: every case clean
+- talk-russian-lowercase-surname: leak. a Russian surname in small letters in a recording without capitals, after a preposition: without a Russian dictionary no rule tells it from a word (limit; register the name, or `awb clean --llm`)
 
 ## wipe-mail-chains
 
@@ -433,7 +433,6 @@ repository.
 - md-keyvalue-steckbrief: loss. a system name under Verantwortlich: whose rest is one unknown word, the shape of a surname (limit; keep list)
 - md-sql-qualified-columns: loss. table.column of SQL read as a bare host by the structured patterns (limit of patterns.py)
 - docx-sql-keyword-outside-stoplist: loss. SQL keywords the stop list does not carry, in a document (limit; keep list or stop words)
-- docx-keyvalue-team-values: loss. a team under Name: in a key-value table whose rest is one unknown word (limit; keep list)
 
 ## wipe-german
 
@@ -477,6 +476,11 @@ The shapes behind the development asks of 2026-11-29 to 2026-12-02 about names l
 (calibration/redteam/wipe/cases_asks.py, 24 cases with invented names, not one of the nine dimensions above), run
 through the built intake on 2026-12-05 with `calibration/redteam/wipe/harness.py` and the local German list: 1 case
 leaks a value, none loses a term, no output is withheld.
+
+The shapes of dev ask 2026-12-14-tcp-bqxi-2 (B-142: a speaker who says his name, the rest of a name a speech to text
+cut off after a comma and sentences of both shapes that name nobody) are 7 more cases of the module; two cases of a talk (2026-12-14) make it 33. On
+2026-12-14 through the built intake 4 of them leaked before B-142 and none after; the other cases of the pack kept
+their outcome.
 
 - ask-unlisted-preposition-only: leak. a first name no list holds that stands only after a preposition and nowhere in a sentence about a person (limit)
 

@@ -12,7 +12,7 @@ model sees a document, a filter on our own host replaces what identifies people 
 - every written form of the customer and of each registered person, company and place becomes a neutral code
   (`CUST-Q7M4`),
 - names the register does not know are found by rules (titles, salutations, signatures, mail headers, legal forms,
-  capitalised runs) and become numbered tokens (`[person 1]`),
+  capitalised runs) and become numbered tokens (`[person 1]`); the owner's own name becomes `[owner]`,
 - mail addresses, phone numbers, bank and tax numbers, addresses and secrets are found by their pattern,
 - pictures and files that cannot be read as text are held back.
 

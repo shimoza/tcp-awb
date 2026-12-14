@@ -112,12 +112,7 @@ def owner_name() -> str:
     work user, whose environment a session can change), else the user.name of this repository's git config (the
     name the owner's commits carry) when it is no Workbench identity, else "" (an empty author: no name is better
     than a tool name)."""
-    from awb import config
-
-    conf = config.host_conf()
-    name = (conf.get("owner_name") or "").strip()
-    if not name and not config.is_work_user():
-        name = (os.environ.get("AWB_OWNER_NAME") or "").strip()
+    name = _owner_name_raw()
     if not name:
         top = Path(__file__).resolve().parent.parent
         try:
@@ -128,6 +123,23 @@ def owner_name() -> str:
             got = ""
         if got and not _TOOL_RE.search(got) and "build" not in got.lower():
             name = got
+    return name if name and not _TOOL_RE.search(name) and len(name) <= 120 else ""
+
+
+def _owner_name_raw() -> str:
+    from awb import config
+
+    name = (config.host_conf().get("owner_name") or "").strip()
+    if not name and not config.is_work_user():
+        name = (os.environ.get("AWB_OWNER_NAME") or "").strip()
+    return name
+
+
+def owner_name_set() -> str:
+    """The owner's display name as he set it: `owner_name` of the host file, else AWB_OWNER_NAME (not for the work
+    user); "" without both. Never the git name: the wipe keeps this name recognisable as [owner] (B-142), and
+    `awb clean` on a laptop without the variable changes nothing."""
+    name = _owner_name_raw()
     return name if name and not _TOOL_RE.search(name) and len(name) <= 120 else ""
 
 

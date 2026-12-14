@@ -258,13 +258,6 @@ CASES = [
              "%s: Danke Peter. %s, schickst du das Angebot?\n"
              "%s: Mache ich.\n" % (P4, P3, LAST, P4)),
          expect=persons(P4, P3)),
-    case("speaker-known-firstname-alone", "txt, Name: lines, a first name that is a word of the public corpus",
-         ["Peter", P3], ["Direct Connect"],
-         txt("transcript.txt",
-             "Peter: Hallo zusammen, Direct Connect steht.\n"
-             "%s: Danke Peter.\n"
-             "Peter: Gern.\n" % P3),
-         expect=persons("Peter", P3)),
     case("speaker-role-prefix", "txt, a role word before the surname in the speaker label",
          [P2_LAST, P3_LAST], ["Projektleiter", "Architekt", "Direct Connect"],
          txt("transcript.txt",
@@ -288,16 +281,6 @@ CASES = [
              "TQ: Ja.\n"
              "TB: Gut so.\n"),
          expect=persons("TQ", "TB")),
-    case("talk-unknown-words", "txt, a talk with time stamps: one unknown word after an article, a preposition and bei",
-         [P2_LAST, BRAND, P3_LAST], ["Direct Connect", "Angebot"],
-         txt("call.txt", "\n".join("[00:00:%02d --> 00:00:%02d]  %s" % (i * 4, i * 4 + 4, line) for i, line in enumerate((
-             "Ja, hallo zusammen, ich glaube wir sind jetzt alle da.",
-             "Okay, dann fangen wir an, ich habe das Angebot.",
-             "Das hat der %s gesagt, der kennt Direct Connect." % P2_LAST,
-             "Genau, und bei %s war das genauso, ja." % BRAND,
-             "Gut, dann fragen wir den %s, danke." % P3_LAST,
-             "Also ich sehe das auch so, wir warten noch."))) + "\n"),
-         expect=persons()),
     case("talk-russian-lowercase-surname", "txt, a Russian call without capitals: a surname no list holds, in a case",
          [RU_LAST.lower() + "а"], ["лицензии"],
          txt("call.txt",
@@ -470,4 +453,24 @@ CASES = [
              "Action: Angebot schicken, Due: Freitag, Owner: %s\n"
              "Action: Flavor prüfen, Due: Montag, Owner: %s\n" % (P2, P3_FIRST, P2)),
          expect=persons(P3_FIRST, P2)),
+]
+
+MORE = [   # cases of cases_asks.py: this module keeps 45
+    case("speaker-known-firstname-alone", "txt, Name: lines, a first name that is a word of the public corpus",
+         ["Peter", P3], ["Direct Connect"],
+         txt("transcript.txt",
+             "Peter: Hallo zusammen, Direct Connect steht.\n"
+             "%s: Danke Peter.\n"
+             "Peter: Gern.\n" % P3),
+         expect=persons("Peter", P3)),
+    case("talk-unknown-words", "txt, a talk with time stamps: one unknown word after an article, a preposition and bei",
+         [P2_LAST, BRAND, P3_LAST], ["Direct Connect", "Angebot"],
+         txt("call.txt", "\n".join("[00:00:%02d --> 00:00:%02d]  %s" % (i * 4, i * 4 + 4, line) for i, line in enumerate((
+             "Ja, hallo zusammen, ich glaube wir sind jetzt alle da.",
+             "Okay, dann fangen wir an, ich habe das Angebot.",
+             "Das hat der %s gesagt, der kennt Direct Connect." % P2_LAST,
+             "Genau, und bei %s war das genauso, ja." % BRAND,
+             "Gut, dann fragen wir den %s, danke." % P3_LAST,
+             "Also ich sehe das auch so, wir warten noch."))) + "\n"),
+         expect=persons()),
 ]

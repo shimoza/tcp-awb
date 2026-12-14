@@ -10,7 +10,7 @@ customer data out of the model as far as it can:
 
 - `awb import CODE` turns documents into working copies with a code (`CUST-XXXX`) in place of every registered
   name and a token (`[person 1]`, `[company 1]`, `[place 1]`, `[name 1]`) in place of every other name the rules
-  recognise, without a stop and without a review. While it runs it prints `checking 13 files` and then one line per
+  recognise (the owner of the host, `owner_name` of the host file, is always the one token `[owner]`), without a stop and without a review. While it runs it prints `checking 13 files` and then one line per
   file (`file 3 of 13: F-XXXX, 0.8 s`) on standard error, with the file id and never a name. It also takes out bank data, tax ids, phone numbers, mail addresses,
   secrets and hidden text. The entry keeps registered names and real secrets only (DMZ 1, the owner's word of
   2026-11-25): IP addresses, host names, web addresses (the platform's endpoints included), hashes, UUIDs and tenant,

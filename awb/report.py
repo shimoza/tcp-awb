@@ -120,9 +120,11 @@ def _cell(value) -> str:
     return text.replace("\\", "\\\\").replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
 
 
-CLASS_WORDS = {"person": "person", "company": "company", "place": "place", "unknown": "name", "name": "registered"}
-"""The word of a class in a line for the reader, the same in the import summary and in the reports: the four classes of
-wipe mode by the word of their token ([person 1], [name 2]) and a registered form (it becomes a code) as registered."""
+CLASS_WORDS = {"person": "person", "owner": "owner", "company": "company", "place": "place", "unknown": "name",
+               "name": "registered"}
+"""The word of a class in a line for the reader, the same in the import summary and in the reports: the classes of
+wipe mode by the word of their token ([person 1], [owner], [name 2]) and a registered form (it becomes a code) as
+registered."""
 
 
 def counts_text(counts: Counter, raw: bool = False) -> str:
@@ -138,8 +140,9 @@ def _notes_text(notes: list[str]) -> str:
     return "; ".join(n for n in notes if n) or "none"
 
 
-TOKEN_CLASSES = (("person", "person"), ("company", "company"), ("place", "place"), ("unknown", "name"))
-"""The classes of wipe mode and the word of their token ([person 1], [name 2])."""
+TOKEN_CLASSES = (("person", "person"), ("owner", "owner"), ("company", "company"), ("place", "place"),
+                 ("unknown", "name"))
+"""The classes of wipe mode and the word of their token ([person 1], [owner], [name 2])."""
 
 
 def wiped_by_rule(run: Run) -> list[tuple[str, list[tuple[str, int]]]]:

@@ -42,8 +42,8 @@ LAYOUT_PROFILES = frozenset(("sh", "ps", "bat", "tf", "yaml", "sql"))
 """The code kinds checked by their lines alone."""
 
 _TWICE_CODE_RE = re.compile(r"(?<![\w-])([A-Z]{2,6})-\1-(?=[A-Z2-7]{4}(?![\w]))")
-_NESTED_TOKEN_RE = re.compile(r"\[[a-z ]{0,20}\[(?:person|company|place|name|secret|withheld)\b")
-_TWICE_TOKEN_RE = re.compile(r"(\[(?:person|company|place|name) \d+\])[ \t]+\1")
+_NESTED_TOKEN_RE = re.compile(r"\[[a-z ]{0,20}\[(?:person|company|place|name|secret|withheld|owner)\b")
+_TWICE_TOKEN_RE = re.compile(r"(\[(?:person|company|place|name) \d+\]|\[owner\])[ \t]+\1")
 
 
 def _python_error(text: str) -> int | None:
@@ -138,7 +138,7 @@ _HEAD_RE = re.compile(r"(?m)^[ \t]{0,3}(?:#{1,6}[ \t]+(?P<h>[^\n]+?)[ \t#]*$"
                       r"|(?:(?<=\n\n)|\A)[ \t]*(?P<l>[^\n|]{2,60})[ \t]*(?=\n[ \t]*\n|\Z)")
 _OWN_HEAD_RE = re.compile(r"^#{1,2} F-[A-Z2-7]{4}(?:\.\d+)*$")
 _LONE_WORDS = 6
-_NAME_TOKEN_RE = re.compile(r"\[(?:person|company|place|name) \d+\]|\[withheld\]")
+_NAME_TOKEN_RE = re.compile(r"\[(?:person|company|place|name) \d+\]|\[withheld\]|\[owner\]")
 
 
 def heading_lines(text: str) -> list[str]:

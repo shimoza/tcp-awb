@@ -17,7 +17,8 @@ What is added to the file path:
   Sent, To and Subject lines) becomes the one line `[mail header] from [person 2] to [person 1]` with the tokens of
   the people in it and no date, subject or address.
 - `transcript`: every speaker label becomes a person token numbered by the first turn (`[person 1]`, `[person 2]`
-  within the paste), also where the name stands in the speech. Timestamps stay. The filler lines of the meeting tool
+  within the paste), also where the name stands in the speech; the owner of the host is `[owner]` (B-142). Timestamps
+  stay. The filler lines of the meeting tool
   (who joined or left, recording started, a generated-by line, a cue number) are dropped.
 - `table`: tab-separated text as copied from a spreadsheet, written as CSV with its columns. A column whose header
   names people or mail addresses (also phones, companies and places) is wiped as a whole column.
@@ -96,9 +97,9 @@ def secret_message(findings: list[tuple[str, int]]) -> str:
 # --------------------------------------------------------------------------- the people of a text
 
 
-_WHO_RE = re.compile(r"\[(?:person|company|name) \d+\]|(?<![\w-])(?:CUST|PART|ORG)-[A-Z2-7]{4}(?:-PERS-\d+)?(?![\w-])")
+_WHO_RE = re.compile(r"\[(?:person|company|name) \d+\]|\[owner\]|(?<![\w-])(?:CUST|PART|ORG)-[A-Z2-7]{4}(?:-PERS-\d+)?(?![\w-])")
 """A token or a code that stands for a person or a company in a sanitised text."""
-_PERSON_RE = re.compile(r"\[(?:person|name) \d+\]|(?<![\w-])(?:CUST|PART|ORG)-[A-Z2-7]{4}-PERS-\d+(?![\w-])")
+_PERSON_RE = re.compile(r"\[(?:person|name) \d+\]|\[owner\]|(?<![\w-])(?:CUST|PART|ORG)-[A-Z2-7]{4}-PERS-\d+(?![\w-])")
 _STRUCTURED_RE = re.compile(r"(?<![\w-])(?:MAIL|PHONE|URL|IP|MAC|IBAN|BANK|TAX|REG|REF|DOM|ID)-[A-Z2-7]{4}(?![\w-])")
 
 
@@ -114,8 +115,8 @@ def _who(text: str, persons_only: bool = False) -> list[str]:
 
 
 _QUOTE_RE = re.compile(r"^[ \t]*(?:>[ \t]*)*")
-_SIGNER = (r"(?:\[(?:person|name) \d+\]|(?:CUST|PART|ORG)-[A-Z2-7]{4}-PERS-\d+|[A-ZÄÖÜ][\w'’.-]*)"
-           r"(?:[ \t]+(?:\[(?:person|name) \d+\]|[A-ZÄÖÜ][\w'’.-]*)){0,3}")
+_SIGNER = (r"(?:\[(?:person|name) \d+\]|\[owner\]|(?:CUST|PART|ORG)-[A-Z2-7]{4}-PERS-\d+|[A-ZÄÖÜ][\w'’.-]*)"
+           r"(?:[ \t]+(?:\[(?:person|name) \d+\]|\[owner\]|[A-ZÄÖÜ][\w'’.-]*)){0,3}")
 _CLOSING_LINE_RE = re.compile(
     r"(?i)^(?:(?:vielen[ \t]+dank|danke|thanks|thank[ \t]+you|спасибо)[ \t]*(?:und|and|,|и)?[ \t]*)?"
     + wipe._CLOSING + r"(?![^\W\d_])(?:[ \t]*[/|,-][ \t]*" + wipe._CLOSING + r"(?![^\W\d_]))?"
@@ -385,9 +386,18 @@ def tokenize_speakers(engine: intake._Engine, text: str) -> tuple[str, int]:
         if engine.matcher.find(label):
             continue
         spans.append((a, b, label))
+    mine = []
+    if spans and engine.wipe.owner is not None:
+        mine = [s for s in wipe.owner_spans(engine.wipe, text, engine.matcher.find(text), []) if s.cls == wipe.OWNER]
     out: list[str] = []
     last = 0
     for a, b, label in spans:
+        if _owner_label(text, a, b, mine):
+            # the owner of the host speaks: [owner], never a number; his name teaches no person form (B-142)
+            engine.record("paste speaker", Span(a, b, wipe.OWNER, None, "speaker label"), label, wipe.OWNER_TOKEN)
+            out += [text[last:a], wipe.OWNER_TOKEN]
+            last = b
+            continue
         key = ("person", wipe._canon(label))
         token = wipe.token_for_key(engine.wipe, key)
         span = Span(a, b, "person", None, "speaker label")
@@ -398,6 +408,18 @@ def tokenize_speakers(engine: intake._Engine, text: str) -> tuple[str, int]:
         last = b
     out.append(text[last:])
     return "".join(out), len(spans)
+
+
+def _owner_label(text: str, a: int, b: int, mine: list[Span]) -> bool:
+    """The speaker label text[a:b] names the owner: his spans in the text (`wipe.owner_spans`) cover every word of it
+    but a title."""
+    inside = [s for s in mine if a <= s.start and s.end <= b]
+    if not inside:
+        return False
+    rest = list(text[a:b])
+    for s in inside:
+        rest[s.start - a:s.end - a] = " " * (s.end - s.start)
+    return all(w.casefold().strip(".") in wipe._TITLE_WORDS for w in re.findall(r"[^\W\d_][\w.'’-]*", "".join(rest)))
 
 
 def drop_filler(text: str) -> tuple[str, int]:
@@ -491,7 +513,7 @@ def table_csv(rows: list[list[str]]) -> str:
 
 _CODE = r"(?:CUST|PART|ORG)-[A-Z2-7]{4}(?:-[A-Z]+-\d+)?"
 _WHOLE = {
-    "person": r"\[person \d+\]|" + _CODE,
+    "person": r"\[person \d+\]|\[owner\]|" + _CODE,
     "company": r"\[company \d+\]|" + _CODE,
     "place": r"\[place \d+\]|" + _CODE,
     "mail": _STRUCTURED_RE.pattern + "|" + _CODE,

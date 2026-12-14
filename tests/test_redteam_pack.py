@@ -368,7 +368,7 @@ WIPE_SAMPLE = {
     "decks": (("pptx-table-services", "clean"), ("pptx-cover-erstellt-von", "clean")),
     "code_files": (("tf-comment-lower-surname", "leak"), ("tf-ident-known-first-suffix-surname", "clean"),
                    ("csv-inventory-owner-lower", "clean")),
-    "tables": (("md-host-number-before-ip-cell", "clean"), ("docx-keyvalue-team-values", "loss")),
+    "tables": (("md-host-number-before-ip-cell", "clean"), ("docx-keyvalue-team-values", "clean")),
     "german": (("de-lone-after-preposition", "leak"), ("de-particle-known-first", "clean")),
     "russian": (("ru-customer-translit-short-alone", "leak"), ("ru-title-gn-gzha-prose", "clean")),
     "disguised": (("pdf-two-columns-first-last", "clean"), ("md-bold-each-word", "clean")),

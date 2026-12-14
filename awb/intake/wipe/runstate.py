@@ -24,6 +24,9 @@ from awb.intake.wipe import talk
 from awb.intake.wipe.proposed import (PROPOSED_RULES, numbered_label_spans, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
                                       _token_spans, _trim_run, _value_words)
 from awb.intake.wipe.learned import _Learned, _TITLES_EXTRA, _domain_label, _host_labels, _opening_position
+from awb.intake.wipe.learned import _CYRILLIC_RE, _LATIN_ENDINGS, _WORD_AFTER, _WORD_BEFORE
+from awb.intake.wipe.lexicon import _QUANTITY_FIRSTS, _TITLE_WORDS, _quantity_abbreviation
+from awb.intake.wipe.proposed import _text_lows, _unlisted_word
 from awb.matcher import Span
 
 
@@ -41,9 +44,14 @@ _TITLES_WIPE = _TITLES | _TITLES_EXTRA
 
 # --------------------------------------------------------------------------- one run
 
-WIPE_CLASSES = ("person", "company", "place", "unknown")
-TOKEN_TEXT = {"person": "person", "company": "company", "place": "place", "unknown": "name"}
-TOKEN_RE = re.compile(r"\[(person|company|place|name)(?: \d+)?\]")
+WIPE_CLASSES = ("person", "company", "place", "unknown", "owner")
+TOKEN_TEXT = {"person": "person", "company": "company", "place": "place", "unknown": "name", "owner": "owner"}
+TOKEN_RE = re.compile(r"\[(?:(person|company|place|name)(?: \d+)?|owner)\]")
+OWNER = "owner"
+OWNER_TOKEN = "[owner]"
+"""The one fixed token of the owner of the host (B-142): every mention of his display name, never a number."""
+OWNER_RULE = "the owner's name"
+OWNER_SHARED_RULE = "the owner's first name that another person carries"
 LEARNED = "learned form"
 RULE_LABELS = {
     "_firma_candidates": "Firma word or Russian legal form",
@@ -95,6 +103,7 @@ RULE_LABELS = {
     "_lower_name_candidates": "name in lower case",
     "_talk_candidates": "name in a talk",
     "_talk_sure_candidates": "title, speaker or spelled address in a talk",
+    "_introduction_candidates": "introduction of a speaker",
 }
 """The rule of each span in words, for the reports: the private one lists every wiped value with it, the public one
 counts per class how often each rule fired."""
@@ -155,7 +164,7 @@ class WipeState:
     """What one import run knows beyond the register: the tokens it issued, the forms it learned, the words of its
     product labels and the keep list. One per engine; `bind` makes it the one the rules read."""
 
-    def __init__(self, keep: tuple[str, ...] = (), trusted: bool = False):
+    def __init__(self, keep: tuple[str, ...] = (), trusted: bool = False, owner: str | None = None):
         self.trusted = trusted   # `awb import --trusted`: no guessed name is wiped, of any class
         self.entry = False       # the engine of the entry (DMZ 1): the host of a web address teaches no form
         self.code = False        # the text read now is the prose of a code file: the rules of speech in lower case
@@ -170,6 +179,9 @@ class WipeState:
         self.spared: dict[tuple, tuple[str, str]] = {}
         """A candidate a rule found and a later check kept as written: (digest of the value, rule) -> (reason of
         SPARED_REASONS, rule in words). The value itself is not stored."""
+        name = owner_name() if owner is None else owner
+        self.owner: _Owner | None = _Owner(name) if name else None
+        """The forms of the owner's display name (B-142): every mention becomes [owner]; None without a name."""
 
 
 def bind(state: WipeState) -> None:
@@ -213,6 +225,8 @@ def token_for_key(state: WipeState, key: tuple[str, str]) -> str:
     """The token of one value: one number per value and class in the run; a person value that shares a word of four
     letters or more with an earlier person gets that person's number."""
     tok = state.tokens.get(key)
+    if tok is None and key[0] == OWNER:
+        tok = state.tokens[key] = OWNER_TOKEN
     if tok is None:
         cls, canon = key
         if cls == "person":
@@ -238,7 +252,7 @@ def token_for_key(state: WipeState, key: tuple[str, str]) -> str:
 
 def token_for(state: WipeState, span: Span, value: str) -> str:
     """The token of a candidate span or a learned form (whose code carries the key of its source)."""
-    if span.code and span.code.startswith("L:"):
+    if span.code and span.code.startswith(("L:", "R:")):
         _, cls, canon = span.code.split(":", 2)
         return token_for_key(state, (cls, canon))
     return token_for_key(state, (span.cls, _canon(value)))
@@ -352,6 +366,8 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
             if trimmed is not None and trimmed != (a, b):
                 a, b = trimmed
                 value = re.sub(r"\s+", " ", text[a:b]).strip()
+                if cls == "unknown" and value.casefold() in _FIRST_NAMES:
+                    cls = "person"   # Anna Urlaub: the first name alone is left
         if keep_key(value) in keep_keys:
             _spare(state, value, rule_name, SPARED_KEEP)
             continue
@@ -390,7 +406,7 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
             elif len(ws) >= 2 and ws[0].casefold() in _ORG_OPENERS:
                 cls = "company"
         out.append(Span(a, b, cls, None, RULE_LABELS.get(PROPOSED_RULES[prio].__name__, "candidate")))
-    return out
+    return owner_spans(state, text, known, out)
 
 
 _OBJECT_WORDS = frozenset(("the", "a", "an", "all", "any", "each", "every", "this", "that", "these", "those", "its",
@@ -420,12 +436,233 @@ def _spare(state: WipeState, value: str, rule_name: str, reason: str) -> None:
     state.spared.setdefault((digest, rule_name), (reason, RULE_LABELS.get(rule_name, "candidate")))
 
 
+# --------------------------------------------------------------------------- the owner (B-142)
+
+def owner_name() -> str:
+    """The owner's display name (`owner_name` of the host file, else AWB_OWNER_NAME; awb/doctrace.py); "" without
+    one: then nothing changes."""
+    from awb import doctrace
+
+    return doctrace.owner_name_set()
+
+
+_OWNER_WORD_RE = re.compile(r"[^\W\d_]+(?:['’-][^\W\d_]+)*")
+_OWNER_GAP_RE = re.compile(r"[ \t]+(?:[^\W\d_]+[ \t]+){0,2}|[ \t]*,[ \t]*")
+"""What stands between two words of the owner's name written together: blanks (First Last, Last First), a particle
+or two (First van Last) or a comma (Last, First)."""
+_OWNER_SHORT_ENDINGS = ("s", "'s", "’s")
+_OWNER_LEAD_RE = re.compile(r"(?<![^\W_])([^\W\d_]+)[ \t]+$")
+_OWNER_TITLE_RE = re.compile(r"([^\s]+)[ \t]+$")
+_OWNER_NEXT_RE = re.compile(r"[ \t]+([^\W\d_][\w'’-]*)")
+
+
+class _Owner:
+    """The forms of the owner's display name: every word of it alone, with the endings, the umlaut spellings and the
+    Russian cases the learned forms of a person know, in any letter case; a word of a list (Klein, Max) only
+    capitalised and, at the start of a sentence or a line, only next to another word of his name or after a title.
+    His first name alone is his only while no other person of the text carries it (`find`)."""
+
+    def __init__(self, name: str):
+        from awb import register
+
+        skip = _TITLE_WORDS | _TITLES_WIPE | _PARTICLE_WORDS
+        words = [w for w in _OWNER_WORD_RE.findall(name) if _letters(w) >= 2 and w.casefold() not in skip]
+        self.lows = frozenset(w.casefold() for w in words)
+        self.particles = frozenset(w.casefold() for w in _OWNER_WORD_RE.findall(name)
+                                   if w.casefold() in _PARTICLE_WORDS)
+        self.first = words[0].casefold() if words else ""
+        self.guarded: dict[str, bool] = {}
+        self.res: list[tuple[re.Pattern, str]] = []
+        for w in words:
+            low = w.casefold()
+            if low in self.guarded:
+                continue
+            self.guarded[low] = _known_word(w) or _dictionary_word(w) or low in _NAME_WORDS
+            forms = {w} | register._variants(w)
+            endings = _LATIN_ENDINGS if _letters(w) >= 5 else _OWNER_SHORT_ENDINGS
+            if not _CYRILLIC_RE.match(w):
+                forms |= {w + e for e in endings}
+            alt = "|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True))
+            self.res.append((re.compile(_WORD_BEFORE + "(?:%s)" % alt + _WORD_AFTER, re.IGNORECASE), low))
+
+    def _words(self, text: str, free) -> list[tuple[int, int, str]]:
+        out = []
+        for rx, low in self.res:
+            for m in rx.finditer(text):
+                a, b = m.span()
+                matched = m.group(0)
+                if matched.casefold() != low and _dictionary_word(matched):
+                    continue   # an ending that makes a word of the lists is that word
+                if self.guarded[low] and not matched[:1].isupper():
+                    continue   # klein the adjective stays, Klein the surname goes
+                if free(a, b):
+                    out.append((a, b, low))
+        out.sort()
+        kept: list[tuple[int, int, str]] = []
+        for w in out:
+            if not kept or w[0] >= kept[-1][1]:
+                kept.append(w)
+        return kept
+
+    def shared_first(self, text: str, others: list[Span]) -> bool:
+        """Another person of `text` carries the owner's first name: a name span of the register or of a rule that
+        holds it next to a word that is not his or the first name before a capitalised word in the shape of a name
+        that is not his and no word of a list."""
+        if not self.first or len(self.lows) < 2:
+            return False
+        for s in others:
+            words = {w.casefold() for w in _OWNER_WORD_RE.findall(text[s.start:s.end])}
+            if self.first in words and any(w not in self.lows and not _generic_word(w) and _letters(w) >= 2
+                                           for w in words):
+                return True
+        for rx, low in self.res:
+            if low != self.first:
+                continue
+            for m in rx.finditer(text):
+                nxt = _OWNER_NEXT_RE.match(text, m.end())
+                if not nxt:
+                    continue
+                w = nxt.group(1)
+                if (w[:1].isupper() and not w.isupper() and w.casefold() not in self.lows and _name_shaped(w)
+                        and not _generic_word(w) and not _known_word(w)):
+                    return True
+        return False
+
+    def find(self, text: str, free, others: list[Span]) -> list[Span]:
+        """The spans of the owner in `text` that `free` allows: the words of his name next to each other as one
+        span, a word of a list where it stands as a name, the first name alone unless another person carries it."""
+        groups: list[list[tuple[int, int, str]]] = []
+        for w in self._words(text, free):
+            gap = text[groups[-1][-1][1]:w[0]] if groups else ""
+            if (groups and w[2] not in {x[2] for x in groups[-1]} and _OWNER_GAP_RE.fullmatch(gap)
+                    and all(p.casefold() in _PARTICLE_WORDS for p in _OWNER_WORD_RE.findall(gap))):
+                groups[-1].append(w)
+            else:
+                groups.append([w])
+        shared = None
+        out: list[Span] = []
+        for g in groups:
+            a, b, low = g[0][0], g[-1][1], g[0][2]
+            while self.particles:
+                lead = _OWNER_LEAD_RE.search(text[max(0, a - 30):a])
+                if not lead or lead.group(1).casefold() not in self.particles:
+                    break
+                a -= len(lead.group(0))   # Herr van Dijk: the particle of his name goes with it
+            if len(g) == 1:
+                title = _OWNER_TITLE_RE.search(text[max(0, a - 40):a])
+                titled = bool(title) and title.group(1).casefold().strip(".,:;") in _TITLE_WORDS | _TITLES_WIPE
+                if self.guarded[low] and _opening_position(text, a, b) and not titled and low not in _FIRST_NAMES:
+                    continue   # Klein at the start of a sentence is the word
+                if low in _QUANTITY_FIRSTS and _quantity_abbreviation(text, a, b):
+                    continue   # Max size: a maximum
+                if low == self.first and len(self.lows) >= 2:
+                    if shared is None:
+                        shared = self.shared_first(text, others)
+                    if shared:
+                        # a second person of the text has his first name: the first name alone is a numbered person
+                        out.append(Span(a, b, "person", None, OWNER_SHARED_RULE))
+                        continue
+            out.append(Span(a, b, OWNER, None, OWNER_RULE))
+        return out
+
+
+def owner_spans(state: WipeState, text: str, known: list[Span], spans: list[Span]) -> list[Span]:
+    """`spans` (the candidates of `text`) with the owner's spans in: every mention of the owner's name that no
+    registered form, piece of structured data, token or company or place candidate covers, a phrase of the keep list
+    aside. A person or name candidate that holds a mention gives it up and keeps its other name words (Herr
+    [owner], [owner] und [person 1])."""
+    owner = state.owner
+    if owner is None or not text:
+        return spans
+    ground = known + _token_spans(text) + [s for s in spans if s.cls in ("company", "place")]
+    keep_keys = {keep_key(k) for k in state.keep} if state.keep else set()
+
+    def free(a: int, b: int) -> bool:
+        return not any(a < s.end and s.start < b for s in ground)
+
+    others = [s for s in known if s.cls == "name"] + [s for s in spans if s.cls in ("person", "unknown")]
+    found = [s for s in owner.find(text, free, others) if keep_key(text[s.start:s.end]) not in keep_keys]
+    # his first name inside the span of the other person who carries it stays a piece of that span
+    found = [s for s in found if s.cls == OWNER or not any(s.start < x.end and x.start < s.end for x in spans)]
+    if not found:
+        return spans
+    out = list(found)
+    found = [s for s in found if s.cls == OWNER]
+    for s in spans:
+        hits = sorted((o for o in found if o.start < s.end and s.start < o.end), key=lambda o: o.start)
+        if not hits:
+            out.append(s)
+            continue
+        pieces, pos = [], s.start
+        for o in hits:
+            if o.start > pos:
+                pieces.append((pos, o.start))
+            pos = max(pos, o.end)
+        if pos < s.end:
+            pieces.append((pos, s.end))
+        for x, y in pieces:
+            words = [(x + m.start(), x + m.end()) for m in _OWNER_WORD_RE.finditer(text[x:y])
+                     if _letters(m.group(0)) >= 2 and not _generic_word(m.group(0))
+                     and m.group(0).casefold().strip(".") not in _TITLES_WIPE]
+            if words:
+                out.append(Span(words[0][0], words[-1][1], s.cls, s.code, s.form))
+    return sorted(out, key=lambda s: (s.start, s.end))
+
+
+REST_RULE = "rest of a name after a comma"
+_REST_RE = re.compile(r"[ \t]*,[ \t]*(?P<v>[^\W\d_][\w'’-]*)(?=[ \t]*(?:[,.;:!?]|$))", re.M)
+_PERSON_TOKEN_RE = re.compile(r"\[person \d+\]")
+
+
+def name_rest_spans(state: WipeState, text: str, found: list[Span], taken: list[Span]) -> list[Span]:
+    """The rest of a name a speech to text cut in two (B-142, dev ask 2026-12-14-tcp-bqxi-2): a person (a candidate,
+    a learned form or a [person N] token of the run already in the text) followed by a comma and one capitalised word
+    in no word list, then a comma, a full stop or the end of the clause (mit [person 4], Xxxxxx, dass). The word is
+    the same person and gets its token. A word of a list (Kunde, Terraform), a first name of the list and a word
+    that another span covers stay as they are."""
+    anchors: list[tuple[int, str]] = []
+    for s in found:
+        if s.cls != "person":
+            continue
+        if s.code and s.code.startswith(("L:", "R:")):
+            cls, canon = s.code.split(":", 2)[1:]
+            if cls != "person":
+                continue
+        else:
+            canon = _canon(text[s.start:s.end])
+        anchors.append((s.end, canon))
+    if state.tokens and "[person " in text:
+        back: dict[str, str] = {}
+        for (cls, canon), tok in state.tokens.items():
+            if cls == "person":
+                back.setdefault(tok, canon)
+        anchors += [(m.end(), back[m.group(0)]) for m in _PERSON_TOKEN_RE.finditer(text) if m.group(0) in back]
+    out: list[Span] = []
+    lows = None
+    for end, canon in sorted(anchors):
+        m = _REST_RE.match(text, end)
+        if not m:
+            continue
+        a, b = m.span("v")
+        if any(a < s.end and s.start < b for s in taken) or any(a < s.end and s.start < b for s in out):
+            continue
+        if lows is None:
+            lows = _text_lows(text)
+        if _unlisted_word(m.group("v"), lows):
+            out.append(Span(a, b, "person", "R:person:%s" % canon, REST_RULE))
+    return out
+
+
 def wipe_spans(state: WipeState, text: str, names: list[Span], structured: list[Span]) -> list[Span]:
     """The candidates of `text` and the learned forms of the run that stand in it, none over a registered form or a
     piece of structured data."""
     # the owner vouches for the files (--trusted): no guessed name, so the rules do not even run; register forms and
     # structured data stay
-    spans = [] if state.trusted else candidate_spans(state, text, names + structured)
+    if state.trusted:
+        # his own name is no guess; his first name that another person carries is and stays
+        spans = [s for s in owner_spans(state, text, names + structured, []) if s.cls == OWNER]
+    else:
+        spans = candidate_spans(state, text, names + structured)
     taken_spans = names + structured + spans
 
     def taken(a: int, b: int) -> bool:
@@ -437,7 +674,10 @@ def wipe_spans(state: WipeState, text: str, names: list[Span], structured: list[
         # case there is a word of the code (a column, a host, a module, a user of a service), never the name the run
         # learned in a document (tcp-7c7b 2026-12-09: a column name, a portal id and a service user became tokens)
         learned = [s for s in learned if text[s.start:s.start + 1].isupper()]
-    return spans + learned
+    found = spans + learned
+    if state.trusted:
+        return found
+    return found + name_rest_spans(state, text, found, taken_spans + learned)
 
 
 def _person_like_run(value: str) -> bool:
@@ -486,7 +726,7 @@ def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]
     for m in _PRODUCT_LABEL_RE.finditer(text):
         state.run_exempt.update(w.casefold() for w in re.findall(r"[^\W\d_][\w'’-]{2,}", m.group("v"))
                                 if not codes.is_code(w))
-    spans = candidate_spans(state, text, names + structured)
+    spans = [s for s in candidate_spans(state, text, names + structured) if s.cls != OWNER]
     for s in spans:
         value = text[s.start:s.end]
         if _SPACED_RE.fullmatch(value):
@@ -535,7 +775,7 @@ def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]
 _CODE_MERGE_RE = re.compile(r"(?<![\w-])(" + codes.CUST + r")[ \t]+\[company(?: \d+)?\]")
 
 
-_TWICE_RE = re.compile(r"(\[(?:person|company|place|name) \d+\])(?:[ \t]+\1)+")
+_TWICE_RE = re.compile(r"(\[(?:person|company|place|name) \d+\]|\[owner\])(?:[ \t]+\1)+")
 """One token written twice in a row with only blanks between: the two words of one value, each replaced on its own."""
 
 

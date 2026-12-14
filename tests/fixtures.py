@@ -247,3 +247,13 @@ INVENTED_PRODUCT = "Qlimbrax"
 HEADING_REGISTERED = " ".join(("Fennvox", "Engineering", "GmbH"))
 HEADING_BLOCKED = " ".join(("Brontask", "Logistik", "AG"))
 HEADING_UNKNOWN = " ".join(("Quolvent", "Systemtechnik", "GmbH"))
+
+# B-142 (dev asks 2026-12-14-tcp-bqxi-1 and -2, a German meeting transcript of a speech to text): the owner of an
+# invented host (his first name one of the list, his surname a word no list knows), a second person with his first
+# name, an owner whose surname is a word of the lists and the rest of a name the speech to text cut off after a comma
+OWNER_FIRST = MEETING_FIRSTS[5]
+OWNER_LAST = "Trevlinsk"
+OWNER_NAME = " ".join((OWNER_FIRST, OWNER_LAST))
+OWNER_NAMESAKE = " ".join((OWNER_FIRST, MEETING_LASTS[3]))
+OWNER_WORD_NAME = " ".join((MEETING_FIRSTS[8], WORD_SURNAME))
+HEARD_REST = "Pflonzek"
