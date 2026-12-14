@@ -461,7 +461,9 @@ line `--- page N ---`, and the first line then ends with `, pdf, N pages`; an en
 without a text layer are refused with the reason. A gzip body (the docs host sends one although the reader asks
 for identity) is unpacked under the same cap; a broken one and any other encoding are refused. It sends no cookie
 and no auth header, and
-its User-Agent names the Workbench. A project gets at most 30 fetches a minute and 500 a day. Each fetch writes one
+its User-Agent names the Workbench. A project gets at most 30 fetches a minute and 500 a day (from 00:00 UTC; the line
+`doc_per_day = N` of `/etc/awb/paths.conf` sets another count, at most 5000, without a restart). Of
+`raw.githubusercontent.com` only the pages under `/opentelekomcloud-docs/` are read. Each fetch writes one
 line to `<vault>/log/doc-YYYY-MM.tsv`: time, project, host, path, size and status, never page content. The page itself
 runs no content check (B-089): a sample password or a name of a public page is shown as written; only a control character
 is refused. The work rules

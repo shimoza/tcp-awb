@@ -86,6 +86,13 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 3
 PER_MINUTE = 30
 PER_DAY = 500
+PER_DAY_KEY = "doc_per_day"
+PER_DAY_MAX = 5000
+"""The owner raises the count of a day with the line `doc_per_day = N` of the host file (paths.conf), read at each
+fetch; a value that is no number from 1 to PER_DAY_MAX counts as not written (ask 2026-12-14-tcp-bqxi-13)."""
+PATH_ONLY = {"raw.githubusercontent.com": "/opentelekomcloud-docs/"}
+"""A host that carries pages of everybody: the reader takes only the pages under this path, on whichever list the
+host stands (the sources of the help pages of TCP)."""
 TIMEOUT = 30.0
 TEXT_TYPES = {
     "text/html": "html", "application/xhtml+xml": "html",
@@ -314,6 +321,9 @@ def _check_url(url, hosts, allow_query: bool = False) -> tuple[str, str, str]:
         decoded = next_path
     if not _public(url, ""):
         raise DocError("refused: the URL has a control character")
+    only = PATH_ONLY.get(host)
+    if only and not (decoded.startswith(only) and "//" not in decoded and "/./" not in decoded):
+        raise DocError("refused: of %s only the pages under %s" % (host, only))
     return host, path, query
 
 
@@ -592,11 +602,19 @@ def https_get(host: str, path: str, timeout: float = TIMEOUT):
     return resp.status, {k.lower(): v for k, v in resp.getheaders()}, resp
 
 
-class Limiter:
-    """30 fetches a minute and 500 a day per project. The count of the day starts from the doc ledger, so a
-    restart of the service does not reset it."""
+def per_day() -> int:
+    """The fetches a project gets a day: the line `doc_per_day` of the host file, else PER_DAY."""
+    from awb import config
 
-    def __init__(self, ledger_dir_fn, per_minute: int = PER_MINUTE, per_day: int = PER_DAY):
+    value = config.host_conf().get(PER_DAY_KEY, "").strip()
+    return int(value) if re.fullmatch(r"[1-9][0-9]{0,3}", value) and int(value) <= PER_DAY_MAX else PER_DAY
+
+
+class Limiter:
+    """30 fetches a minute and 500 a day per project, or the count of `doc_per_day`. The count of the day starts
+    from the doc ledger, so a restart of the service does not reset it."""
+
+    def __init__(self, ledger_dir_fn, per_minute: int = PER_MINUTE, per_day: int | None = None):
         self.ledger_dir_fn = ledger_dir_fn
         self.per_minute = per_minute
         self.per_day = per_day
@@ -618,9 +636,10 @@ class Limiter:
             if len(q) >= self.per_minute:
                 self.day[project] = (day, count)
                 return "refused: at most %d fetches a minute per project" % self.per_minute
-            if count >= self.per_day:
+            most = per_day() if self.per_day is None else self.per_day
+            if count >= most:
                 self.day[project] = (day, count)
-                return "refused: at most %d fetches a day per project" % self.per_day
+                return "refused: at most %d fetches a day per project (the count starts again at 00:00 UTC)" % most
             q.append(now)
             self.day[project] = (day, count + 1)
             return None

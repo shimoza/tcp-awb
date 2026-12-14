@@ -44085,8 +44085,22 @@
    "name": "the answer of the model is capped",
    "run": ".venv/bin/pytest tests/test_dewords_russian.py::test_the_answer_of_the_model_is_capped",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_doc_hosts_add.py::test_the_owner_raises_the_fetches_of_a_day_without_a_restart",
+   "phase": "doc-2026-12-14",
+   "name": "the owner raises the fetches of a day without a restart",
+   "run": ".venv/bin/pytest tests/test_doc_hosts_add.py::test_the_owner_raises_the_fetches_of_a_day_without_a_restart",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_doc_hosts_add.py::test_of_a_host_of_everybody_only_the_documentation_of_tcp_is_read",
+   "phase": "doc-2026-12-14",
+   "name": "of a host of everybody only the documentation of tcp is read",
+   "run": ".venv/bin/pytest tests/test_doc_hosts_add.py::test_of_a_host_of_everybody_only_the_documentation_of_tcp_is_read",
+   "status": "pass"
   }
  ],
- "total_tests": 6298,
+ "total_tests": 6300,
  "checked": "2026-11-22"
 }

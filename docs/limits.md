@@ -282,7 +282,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 
 | Id | Limit | Value | Where | Why it exists | When it fires | Verdict |
 |---|---|---|---|---|---|---|
-| L-DOC-1 | doc `PER_MINUTE`, `PER_DAY` | 30, 500 | awb/tcp/doc.py:85-86 | Public documentation read by the key service (2e5a22a6b 2026-10-22). | `awb doc fetch` is refused for the rest of the minute or day. | owner: default: keep |
+| L-DOC-1 | doc `PER_MINUTE`, `PER_DAY` | 30, 500 (`doc_per_day` of paths.conf, at most 5000) | awb/tcp/doc.py:87-90 | Public documentation read by the key service (2e5a22a6b 2026-10-22). | `awb doc fetch` is refused for the rest of the minute or day. | owner: default: keep |
 | L-DOC-2 | doc `TIMEOUT`, `MAX_BYTES`, `MAX_PDF_BYTES`, `PDF_TIMEOUT`, `MAX_REDIRECTS` | 30 s, 5 MB, 32 MB, 60 s, 3 | awb/tcp/doc.py:83-98 | DF and DF-PDF (2e5a22a6b, 0ee21ac51). | Refused. | right |
 | L-DOC-3 | docsreport `MIRROR_MAX_DAYS`, `FETCH_SECONDS` | 14 days, 30 s | awb/tcp/docsreport.py:96, :102 | A quote comes from a fresh mirror (a3a2f44be). | The mirror is refreshed first. | right |
 | L-DOC-4 | docsgithub `SECONDS`, `POST_SECONDS`; docs_review `CONFIRM_SECONDS` | 20 s, 60 s, 600 s | awb/tcp/docsgithub.py:70-71, awb/tcp/web/docs_review.py:50 | The owner console review (ec8abc54a). | The post fails; a confirmation expires. | right |

@@ -125,3 +125,27 @@ def test_owner_status_counts_the_hosts_added_on_the_host(extra):
     doc.add_host("docs." + HOST)
     assert ownerwait.doc_host_lines() == ["2 hosts added on the host, not in the repository"]
     assert ownerwait.doc_host_lines()[0] in ownerwait.notes(path=extra.parent / "none.json")
+
+
+def test_the_owner_raises_the_fetches_of_a_day_without_a_restart(extra, tmp_path):
+    conf = tmp_path / "paths.conf"
+    lim = doc.Limiter(lambda: None, per_minute=10 ** 6)
+    for n in range(500):
+        assert lim.take(PROJECT, now=float(n)) is None
+    assert "500 fetches a day" in lim.take(PROJECT, now=600.0)
+    conf.write_text(conf.read_text(encoding="utf-8") + "doc_per_day = 502\n", encoding="utf-8")
+    assert lim.take(PROJECT, now=601.0) is None and lim.take(PROJECT, now=602.0) is None
+    assert "502 fetches a day" in lim.take(PROJECT, now=603.0)
+    for bad in ("0", "-1", "many", "99999", "5001"):
+        conf.write_text("doc_per_day = %s\n" % bad, encoding="utf-8")
+        assert doc.per_day() == doc.PER_DAY
+
+
+def test_of_a_host_of_everybody_only_the_documentation_of_tcp_is_read():
+    host = "raw.githubusercontent.com"
+    good = "/opentelekomcloud-docs/cloud-container-engine/main/umn/source/index.rst"
+    assert doc.check_url("https://%s%s" % (host, good), [host]) == (host, good)
+    for path in ("/someone/else/main/x.md", "/opentelekomcloud-docs-x/a/main/x", "/", "/opentelekomcloud-docs/../x/y",
+                 "/%6fther/repo/main/x.md", "/opentelekomcloud-docs//x"):
+        with pytest.raises(doc.DocError):
+            doc.check_url("https://%s%s" % (host, path), [host])
