@@ -1,0 +1,44 @@
+# awb clean on real machines of every system it is used on: macOS, Windows and Ubuntu (the system of WSL).
+# It installs awb with pip as a user does and runs tools/clean_smoke.py: invented files only, no secret, no token use.
+name: awb clean on macOS, Windows and Ubuntu
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/clean.yml", "awb/clean*.py", "awb/portable.py", "awb/laptop.py", "awb/rulesdir.py",
+            "awb/intake/**", "awb/extract/**", "rules/**", "setup.py", "pyproject.toml", "tools/clean_smoke.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: clean-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  clean:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, python: "3.12"}
+          - {os: macos-latest, python: "3.15"}
+          - {os: windows-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.15"}
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: ubuntu-latest, python: "3.15"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - if: runner.os == 'macOS'
+        run: brew install poppler
+      - if: runner.os == 'Windows'
+        run: choco install poppler --no-progress -y
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python -m pip install .
+      - run: python tools/clean_smoke.py

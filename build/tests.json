@@ -43441,8 +43441,22 @@
    "name": "a mac gets no setx line for the model",
    "run": ".venv/bin/pytest tests/test_clean_mac.py::test_a_mac_gets_no_setx_line_for_the_model",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_mac.py::test_a_folder_stands_for_the_files_in_it",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a folder stands for the files in it",
+   "run": ".venv/bin/pytest tests/test_clean_mac.py::test_a_folder_stands_for_the_files_in_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_mac.py::test_a_pdf_without_poppler_on_a_mac_is_named_as_such",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a pdf without poppler on a mac is named as such",
+   "run": ".venv/bin/pytest tests/test_clean_mac.py::test_a_pdf_without_poppler_on_a_mac_is_named_as_such",
+   "status": "pass"
   }
  ],
- "total_tests": 6206,
+ "total_tests": 6208,
  "checked": "2026-11-22"
 }

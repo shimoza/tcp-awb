@@ -19,6 +19,7 @@ guardrail policies
 # the common German participles. The intake reads them as words, never as part of a name. A word of the
 # banned list stays out of this file, so that the writing check keeps reporting it.
 # section: intake-seed
+WEBVTT
 abbau
 abbildung
 abgeschlossene

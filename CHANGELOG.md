@@ -4,6 +4,10 @@ What changed in the Architect Workbench, one entry per week (ISO week, Monday to
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and projects appear as codes only.
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
+### Added
+- `awb clean` is proven on real machines of macOS, Windows and Ubuntu (the system of WSL) with Python 3.12 and 3.15: `.github/workflows/clean.yml` installs awb with pip and `tools/clean_smoke.py` cleans invented transcripts (txt, vtt, srt, json, md, docx, pdf) with the rules and with a local model server.
+- `awb clean FOLDER` cleans the files in a folder (`awb/clean.py`), and the first line WEBVTT of a Teams transcript stays (`rules/allowed-terms.txt`).
+
 ### Changed
 - `awb clean doctor` on macOS names Python, the laptop home, the poppler tools and the local model with the hints of a Mac (`awb/clean.py`, `awb/portable.py`, `awb/extract/pdf.py`); before it printed the lines of Linux alone.
 

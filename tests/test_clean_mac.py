@@ -39,3 +39,23 @@ def test_a_mac_gets_no_setx_line_for_the_model(monkeypatch):
     lines = clean.model_lines(url="http://127.0.0.1:4891/v1/chat/completions",
                               opener=SimpleNamespace(open=lambda *a, **k: Answer()))
     assert "export AWB_CLEAN_LLM_MODEL" in lines[-1] and "setx" not in lines[-1]
+
+
+def test_a_folder_stands_for_the_files_in_it(tmp_path):
+    room = tmp_path / "transcripts"
+    (room / "older").mkdir(parents=True)
+    for name in ("b.vtt", "a.txt", ".DS_Store", "older/c.txt"):
+        (room / name).write_text("x", encoding="utf-8")
+    assert clean.expand_files([str(room)]) == [room / "a.txt", room / "b.vtt"]
+    assert clean.expand_files([str(room / "a.txt")]) == [room / "a.txt"]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert clean.expand_files([str(empty)]) == [empty], "an empty folder is reported, not passed over"
+
+
+def test_a_pdf_without_poppler_on_a_mac_is_named_as_such(monkeypatch):
+    from awb.extract import pdf
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert "brew install poppler" in pdf.missing_note()
+    assert clean._pdf_missing(SimpleNamespace(notes=[pdf.missing_note()]))

@@ -1951,7 +1951,7 @@ carry out the bucket rows of a move plan: move, unsorted and archive copied, com
 ### `awb clean FILE... [--project tcp-xxxx] [--kind KIND] [--out DIR] [--put] [--llm URL]`
 
 clean project material on the laptop, offline: docs or logs; register, init, shell, fetch, report, inventory, teach, measure, update
-- `FILE...`: the files to clean; the originals are never changed
+- `FILE...`: the files to clean, or a folder for the files in it; the originals are never changed
 - `--project tcp-xxxx`: the project code (default: the work folder of the current directory, else the project of awb clean use); its customer is CUST- and the four characters
 - `--kind KIND`: docs: body text of documents, logos, properties, headers, footers and comments out, names wiped; logs: users, hosts, addresses and secrets wiped, technical words kept, no name guessed (default: logs for a .log file, docs for any other)
 - `--out DIR`: the folder of the clean copies (default: clean/ of the work folder; with --project ./clean/)

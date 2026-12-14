@@ -158,7 +158,8 @@ WINDOWS_PATH_RE = re.compile(r"^([A-Za-z]):[\\/](.*)$", re.S)
 def expand_files(args: list[str]) -> list[Path]:
     """The file arguments as paths. A pattern with * or ? is expanded here, sorted, because PowerShell and cmd hand it
     over as it is (bash expands it before awb sees it); a pattern that matches nothing stays as it is and is reported
-    as a missing file. A name that exists as written is never expanded."""
+    as a missing file. A name that exists as written is never expanded. A folder stands for the files in it (not the
+    ones of its folders, no hidden file, no link), so a folder of transcripts is one argument."""
     import glob
 
     out: list[Path] = []
@@ -169,7 +170,14 @@ def expand_files(args: list[str]) -> list[Path]:
             if hits:
                 out.extend(Path(h) for h in hits)
                 continue
-        out.append(Path(text))
+        path = Path(text)
+        if path.is_dir() and not path.is_symlink():
+            hits = sorted(f for f in path.iterdir()
+                          if not f.name.startswith(".") and f.is_file() and not f.is_symlink())
+            if hits:
+                out.extend(hits)
+                continue
+        out.append(path)
     return out
 
 
@@ -352,7 +360,7 @@ def _pdf_missing(ex) -> bool:
     """The PDF could not be read because pdftotext or pdfinfo is missing (B-138)."""
     from awb.extract import pdf
 
-    return any(n in (pdf.MISSING_NOTE, portable.POPPLER_HINT_WINDOWS) for n in ex.notes)
+    return any(n in (pdf.MISSING_NOTE, portable.POPPLER_HINT_WINDOWS, portable.POPPLER_HINT_MAC) for n in ex.notes)
 
 
 def run(files: list[Path], project: str, kind: str, out: Path | None = None, *, put: bool = False,
@@ -968,7 +976,8 @@ def model_lines(url: str | None = None, opener=None, timeout: float = 5.0) -> li
 def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
     """`awb clean doctor`: the proxy settings and one HEAD request to each target through the environment's proxy.
     On Windows also Python, the install, the laptop home and its ACL, poppler, the proxy of Windows Settings and the
-    local model of --llm (B-138); on macOS the same without the proxy of the system. Returns the lines and the exit code (0 all reachable, 1 a target failed)."""
+    local model of --llm (B-138); on macOS the same without the proxy of the system. Returns the lines and the exit
+    code (0 all reachable, 1 a target failed)."""
     import platform
     import urllib.error
 
@@ -1039,7 +1048,8 @@ def _parser_files():
                     "and pdf files) or logs (logs, configs, tickets); also awb clean use tcp-xxxx, put, serve, "
                     "register CUST-XXXX, init, shell, fetch, report, inventory, layout, files, teach, measure, update, apt-hook "
                     "and doctor.")
-    ap.add_argument("files", nargs="+", metavar="FILE", help="the files to clean; the originals are never changed")
+    ap.add_argument("files", nargs="+", metavar="FILE", help="the files to clean, or a folder for the files in it; "
+                    "the originals are never changed")
     ap.add_argument("--project", default=None, metavar="tcp-xxxx", help="the project code (default: the work "
                     "folder of the current directory, else the project of awb clean use); its customer is CUST- and "
                     "the four characters")
