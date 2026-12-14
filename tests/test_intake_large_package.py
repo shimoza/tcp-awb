@@ -17,6 +17,7 @@ import pytest
 
 from awb import intake, patterns
 from awb.extract import text as extract_text
+from awb.intake.wipe import proposed
 from tests import fixtures as fx
 
 SURNAME = fx.SECOND_LAST                 # no list knows it
@@ -111,3 +112,34 @@ def test_a_line_of_blanks_costs_the_view_no_more_than_a_line_of_words():
     took = time.monotonic() - started
     assert view == blanks.replace(" | ", " ")
     assert took < 1.0, "the view of 20000 blanks took %.2f s" % took
+
+
+# --------------------------------------------------------------------------- the speaker rule
+
+
+class _Open:
+    def hit(self, a, b):
+        return False
+
+
+def test_the_lines_of_a_meeting_chat_are_the_matches_of_the_pattern():
+    rnd = random.Random(1412)
+    words = (" ", "  ", "\t", "\n", fx.MEETING_FIRSTS[1], fx.MEETING_LASTS[1], "10:30", "1:05:22", "AM", " pm", "x",
+             "9", ":", "12:5", "\n\n")
+    for _ in range(20000):
+        text = "".join(rnd.choice(words) for _ in range(rnd.randint(0, 14)))
+        want = [(m.span(), m.group("label")) for m in proposed._TEAMS_RE.finditer(text)]
+        assert [(m.span(), m.group("label")) for m in proposed._teams_matches(text)] == want, text
+    chat = "%s  10:02\nGuten Morgen zusammen.\n%s %s\t10:03 AM\nDer Plan steht.\n" % (
+        fx.MEETING_FIRSTS[0], fx.MEETING_FIRSTS[1], fx.MEETING_LASTS[1])
+    assert [m.group("label") for m in proposed._teams_matches(chat)] == [
+        fx.MEETING_FIRSTS[0], "%s %s" % (fx.MEETING_FIRSTS[1], fx.MEETING_LASTS[1])]
+
+
+@pytest.mark.wallclock
+def test_a_line_of_blanks_costs_the_speaker_rule_no_more_than_a_line_of_words():
+    text = " " * 20000 + "\nencoding: utf-8\nmember: repo/modules/rds/f0002.json\n"
+    started = time.monotonic()
+    assert proposed._speaker_candidates(text, _Open()) == []
+    took = time.monotonic() - started
+    assert took < 1.0, "the speaker rule on 20000 blanks took %.2f s" % took

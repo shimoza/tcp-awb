@@ -43721,8 +43721,22 @@
    "name": "the pieces handed in give the views the pieces computed give",
    "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_the_pieces_handed_in_give_the_views_the_pieces_computed_give",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_the_lines_of_a_meeting_chat_are_the_matches_of_the_pattern",
+   "phase": "B-141",
+   "name": "the lines of a meeting chat are the matches of the pattern",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_the_lines_of_a_meeting_chat_are_the_matches_of_the_pattern",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_large_package.py::test_a_line_of_blanks_costs_the_speaker_rule_no_more_than_a_line_of_words",
+   "phase": "B-141",
+   "name": "a line of blanks costs the speaker rule no more than a line of words",
+   "run": ".venv/bin/pytest tests/test_intake_large_package.py::test_a_line_of_blanks_costs_the_speaker_rule_no_more_than_a_line_of_words",
+   "status": "pass"
   }
  ],
- "total_tests": 6246,
+ "total_tests": 6248,
  "checked": "2026-11-22"
 }

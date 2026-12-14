@@ -357,6 +357,25 @@ _VTT_V_RE = re.compile(r"<v[ \t]+(?P<label>[^>\n]{1,40})>")
 _LABEL_AFTER_VON_RE = re.compile(r"[ \t]+(?:von|van|de|vom|aus|from)[ \t]+(?P<company>[^\W\d_][\w'’.-]*(?:[ \t]+[^\W\d_][\w'’.-]*){0,2})[ \t]*$")
 
 
+_TEAMS_TAIL_RE = re.compile(r"(?m)\d:\d{2}(?::\d{2})?(?:[ \t]*(?:AM|PM|am|pm))?[ \t]*$")
+"""The end of every line `_TEAMS_RE` matches: a time, blanks to the end of the line."""
+
+
+def _teams_matches(text: str):
+    """The matches of `_TEAMS_RE.finditer(text)` in one pass over the lines (B-141): the pattern is tried only at the
+    start of a line that ends in a time. Tried at every line, its lazy label and its run of blanks backtrack against
+    each other on a long line of blanks (a code file as the rules read it, its words blanked) and took seconds."""
+    last = -1
+    for tail in _TEAMS_TAIL_RE.finditer(text):
+        start = text.rfind("\n", 0, tail.start()) + 1
+        if start == last:
+            continue
+        last = start
+        m = _TEAMS_RE.match(text, start)
+        if m:
+            yield m
+
+
 def _legend_number(text: str, m: re.Match) -> str:
     """The numbered speaker of a legend line (sprecher 1), case folded and without its blanks."""
     return re.sub(r"[\s=:>*_-]+", "", text[m.start():m.start("label")]).casefold()
@@ -457,12 +476,14 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     # "Sprecher 1: Guten Morgen zusammen. NAME, kannst du" is a line of a transcript of numbered speakers, no legend
     # (Sprecher 1: NAME): a number that speaks twice, or a value that speaks, names nobody
     said: dict[str, set[str]] = {}
-    for m in _LEGEND_RE.finditer(text):
+    legends = list(_LEGEND_RE.finditer(text))
+    for m in legends:
         if text[m.start("label") - 1:m.start("label")] != "=" and ":" in text[m.start():m.start("label")]:
             said.setdefault(_legend_number(text, m), set()).add(m.group("label").strip().casefold())
     transcript = any(len(v) >= 2 for v in said.values())
     for rx in (_STAMP_ONLY_RE, _TEAMS_RE, _ZOOM_RE, _QA_PAREN_RE, _LEGEND_RE, _NOUN_VON_RE, _VTT_V_RE):
-        for m in rx.finditer(text):
+        hits = _teams_matches(text) if rx is _TEAMS_RE else legends if rx is _LEGEND_RE else rx.finditer(text)
+        for m in hits:
             if rx is _LEGEND_RE and ":" in text[m.start():m.start("label")]:
                 line_end = text.find("\n", m.start("label"))
                 if transcript or _speech_shaped(text[m.start("label"):line_end if line_end >= 0 else len(text)]):
