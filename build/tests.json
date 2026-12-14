@@ -43469,8 +43469,50 @@
    "name": "a block of both base64 alphabets is read without a warning",
    "run": ".venv/bin/pytest tests/test_clean_mac.py::test_a_block_of_both_base64_alphabets_is_read_without_a_warning",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_russian.py::test_the_cases_of_a_russian_word",
+   "phase": "clean-mac-2026-12-14",
+   "name": "the cases of a russian word",
+   "run": ".venv/bin/pytest tests/test_clean_russian.py::test_the_cases_of_a_russian_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_russian.py::test_a_first_name_in_a_case_is_found_with_and_without_a_capital",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a first name in a case is found with and without a capital",
+   "run": ".venv/bin/pytest tests/test_clean_russian.py::test_a_first_name_in_a_case_is_found_with_and_without_a_capital",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_russian.py::test_a_name_that_is_also_a_word_needs_a_capital_inside_a_sentence",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a name that is also a word needs a capital inside a sentence",
+   "run": ".venv/bin/pytest tests/test_clean_russian.py::test_a_name_that_is_also_a_word_needs_a_capital_inside_a_sentence",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_russian.py::test_a_first_name_that_is_a_word_is_found_before_a_verb_of_saying",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a first name that is a word is found before a verb of saying",
+   "run": ".venv/bin/pytest tests/test_clean_russian.py::test_a_first_name_that_is_a_word_is_found_before_a_verb_of_saying",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_russian.py::test_a_registered_cyrillic_form_is_found_in_every_case_and_letter_case",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a registered cyrillic form is found in every case and letter case",
+   "run": ".venv/bin/pytest tests/test_clean_russian.py::test_a_registered_cyrillic_form_is_found_in_every_case_and_letter_case",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_russian.py::test_one_person_keeps_one_number_through_the_cases",
+   "phase": "clean-mac-2026-12-14",
+   "name": "one person keeps one number through the cases",
+   "run": ".venv/bin/pytest tests/test_clean_russian.py::test_one_person_keeps_one_number_through_the_cases",
+   "status": "pass"
   }
  ],
- "total_tests": 6210,
+ "total_tests": 6216,
  "checked": "2026-11-22"
 }

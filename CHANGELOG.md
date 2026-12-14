@@ -9,9 +9,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb clean FOLDER` cleans the files in a folder (`awb/clean.py`), and the first line WEBVTT of a Teams transcript stays (`rules/allowed-terms.txt`).
 
 ### Changed
+- Transcripts in Russian: a first name is found in every case, with or without a capital (с Сергеем, сказал петру), a person keeps one number through the cases, and a first name that is also a word is found before a verb of saying (peter said) (`awb/intake/wipe/proposed.py`, `awb/register.py`, `rules/first-names.txt`).
 - `awb clean doctor` on macOS names Python, the laptop home, the poppler tools and the local model with the hints of a Mac (`awb/clean.py`, `awb/portable.py`, `awb/extract/pdf.py`); before it printed the lines of Linux alone.
 
 ### Fixed
+- A registered form in Cyrillic is found in every letter case and in the Russian cases (`awb/matcher.py`, `awb/register.py`): before, the fold of look-alike letters kept the letter case of a Cyrillic word, so the form in small letters or capitals was missed, in the gate and the intake as well.
 - `awb clean` on macOS takes files below /tmp and /var, which are links of the system itself; a link of the user is refused as before (found by the first run on a real Mac).
 - `seal/setup.sh` makes the folder `tcp-shared/flavors` for the owner: the first weekly publish of TCP Facts with the flavor capture could not create it, so the dataset was built without the zone states and the RDS flavors.
 

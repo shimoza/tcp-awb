@@ -262,9 +262,9 @@ def is_clean_name(name: str) -> bool:
 
 def _no_links(path: Path) -> None:
     """Reject links in the named path, including a dangling link and linked parents. On macOS /tmp, /var and /etc are
-    links of the system itself (to /private/...), in a root that only the system writes: they pass as parents."""
-    system = {Path("/tmp"), Path("/var"), Path("/etc")} if portable.mac() else set()
-    if any(p.is_symlink() for p in (path, *path.parents) if p not in system):
+    links of the system itself and pass (`portable.system_path`)."""
+    path = portable.system_path(path)
+    if any(p.is_symlink() for p in (path, *path.parents)):
         raise CleanError("a file or folder path contains a symbolic link")
 
 

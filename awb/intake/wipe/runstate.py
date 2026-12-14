@@ -111,7 +111,7 @@ SPARED_PLAIN = "plain-word"
 SPARED_KEEP = "keep-list"
 SPARED_REASONS = (SPARED_NOUN, SPARED_TECHNICAL, SPARED_PLAIN, SPARED_KEEP)
 """Why a candidate of a rule stayed as written, for the reports (`WipeState.spared`)."""
-_SPEECH_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates"))
+_SPEECH_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_spoken_first_name_candidates"))
 """The rules of names a speech recognition wrote in lower case: never run on the prose of a code file, where a
 lower-case word before `solutions` or `systems` is a command and its subcommand (the sweep of 2026-12-05: the name of
 a command line tool was learned as a company from a docstring and replaced in 48 of 52 files of a code tree)."""
@@ -185,6 +185,25 @@ def _distinct_words(canon: str) -> frozenset[str]:
                      if _letters(w) >= 4 and not _known_word(w) and not _dictionary_word(w))
 
 
+_RU_ENDING_RE = re.compile(r"(?<=[а-яё]{3})(?:ого|ому|ыми|ым|ом|ем|ой|ей|[аеиоуыюяйь])$")
+
+
+@functools.lru_cache(maxsize=4096)
+def _person_words(canon: str) -> frozenset[str]:
+    """The words of a person value that tell it from another person: four letters or more. A Russian word counts
+    without its case, so Сергеем and Сергею are one person."""
+    from awb.intake.wipe import proposed
+
+    out = set()
+    for w in re.split(r"[\s'’.-]+", canon):
+        name = proposed._russian_first_names().get(w)
+        if name is not None:
+            out.add(name)
+        elif _letters(w) >= 4:
+            out.add(_RU_ENDING_RE.sub("", w))
+    return frozenset(out)
+
+
 def token_for_key(state: WipeState, key: tuple[str, str]) -> str:
     """The token of one value: one number per value and class in the run; a person value that shares a word of four
     letters or more with an earlier person gets that person's number."""
@@ -192,9 +211,9 @@ def token_for_key(state: WipeState, key: tuple[str, str]) -> str:
     if tok is None:
         cls, canon = key
         if cls == "person":
-            words = {w for w in re.split(r"[\s'’.-]+", canon) if _letters(w) >= 4}
+            words = _person_words(canon)
             for (k_cls, k_canon), k_tok in state.tokens.items():
-                if k_cls == "person" and words & {w for w in re.split(r"[\s'’.-]+", k_canon) if _letters(w) >= 4}:
+                if k_cls == "person" and words & _person_words(k_canon):
                     tok = k_tok
                     break
         if cls == "company":

@@ -65,17 +65,18 @@ def test_a_pdf_without_poppler_on_a_mac_is_named_as_such(monkeypatch):
     assert clean._pdf_missing(SimpleNamespace(notes=[pdf.missing_note()]))
 
 
-def test_the_system_links_of_a_mac_pass_and_every_other_link_is_refused(tmp_path, monkeypatch):
-    own = tmp_path / "link"
-    own.symlink_to(tmp_path)
-    real = Path.is_symlink
-    monkeypatch.setattr(Path, "is_symlink", lambda p: str(p) in ("/var", "/tmp") or real(p))
+def test_the_system_links_of_a_mac_pass_and_every_other_link_is_refused(monkeypatch):
+    own = Path("/Volumes/work/link")                  # this host has neither folder of a Mac: the links are named
+    links = ("/var", "/tmp", str(own), "/private/var/folders/x/link")
+    monkeypatch.setattr(Path, "is_symlink", lambda p: str(p) in links)
     with pytest.raises(clean.CleanError):
         clean._no_links(Path("/var/folders/x/clean"))
     monkeypatch.setattr(sys, "platform", "darwin")
     clean._no_links(Path("/var/folders/x/clean"))
     with pytest.raises(clean.CleanError):
         clean._no_links(own / "clean")
+    with pytest.raises(clean.CleanError):
+        clean._no_links(Path("/var/folders/x/link/clean"))
 
 
 def test_a_block_of_both_base64_alphabets_is_read_without_a_warning():

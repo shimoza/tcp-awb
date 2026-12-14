@@ -357,8 +357,56 @@ def _transliterations(form: str) -> set[str]:
     return out
 
 
+_RU_WORD_RE = re.compile(r"[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*")
+
+
+def russian_cases(word: str) -> tuple[str, ...]:
+    """The oblique cases of a Russian noun, in a fixed order (genitive, dative, accusative, instrumental,
+    prepositional): Сергей, Сергея, Сергею, Сергея, Сергеем, Сергее. Empty for a word that does not change or is not
+    Cyrillic. A transcript in Russian names a person or a company in a case more often than not."""
+    low = word.casefold()
+    if len(low) < 3 or not _RU_WORD_RE.fullmatch(word):
+        return ()
+    irregular = {"пётр": "петр", "петр": "петр", "павел": "павл", "лев": "льв"}
+    if low in irregular:
+        stem = word[:1] + irregular[low][1:]
+        return tuple(stem + e for e in ("а", "у", "а", "ом", "е"))
+    if low in ("любовь",):
+        return tuple(word[:-1] + e for e in ("и", "и", "ь", "ью", "и"))
+    stem = word[:-1]
+    if low.endswith("ия"):
+        return tuple(stem + e for e in ("и", "и", "ю", "ей", "и"))
+    if low.endswith("я"):
+        return tuple(stem + e for e in ("и", "е", "ю", "ей", "е"))
+    if low.endswith("а"):
+        hard = "и" if low[-2] in "гкхжчшщ" else "ы"
+        return tuple(stem + e for e in (hard, "е", "у", "ей" if low[-2] in "жчшщц" else "ой", "е"))
+    if low.endswith("ий"):
+        return tuple(stem + e for e in ("я", "ю", "я", "ем", "и"))
+    if low.endswith(("й", "ь")):
+        return tuple(stem + e for e in ("я", "ю", "я", "ем", "е"))
+    if low[-1] in "бвгджзклмнпрстфхцчшщ":
+        return tuple(word + e for e in ("а", "у", "а", "ем" if low[-1] in "жчшщц" else "ом", "е"))
+    return ()
+
+
+def _russian_variants(form: str) -> set[str]:
+    """A Cyrillic form in the cases: every word of it that changes in the same case, and the last word alone."""
+    words = form.split()
+    if not words or not any(_RU_WORD_RE.fullmatch(w) for w in words):
+        return set()
+    cases = [russian_cases(w) for w in words]
+    out = set()
+    for n in range(5):
+        out.add(" ".join(c[n] if c else w for c, w in zip(cases, words)))
+        if cases[-1]:
+            out.add(" ".join(words[:-1] + [cases[-1][n]]))
+    return out
+
+
 def _variants(form: str) -> set[str]:
-    """The form, its umlaut spellings, their genitives and every one of those with whitespace collapsed."""
+    """The form, its umlaut spellings, their genitives, the cases of a Cyrillic form and every one of those with
+    whitespace collapsed."""
     out: set[str] = set()
     for base in _transliterations(form):
         with_genitive = {base}
@@ -367,7 +415,7 @@ def _variants(form: str) -> set[str]:
         for g in with_genitive:
             out.add(g)
             out.add(_WS_RE.sub(" ", g))
-    return out
+    return out | _russian_variants(form)
 
 
 def forms_for_matching(entries) -> list[tuple[str, str]]:

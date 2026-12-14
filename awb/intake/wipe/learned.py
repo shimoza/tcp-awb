@@ -247,6 +247,8 @@ class _Learned:
                 elif len(word) >= 4 and low[-1] in "аеиоуыэюяй":
                     stem = word[:-2] if low.endswith("ия") else word[:-1]
                     ending = r"[а-яё]{0,3}"
+                elif len(word) >= 6 and low.endswith(("ом", "ем", "ым")):
+                    stem, ending = word[:-2], r"[а-яё]{0,3}"   # learned in the instrumental: с Врзлбрмом, у Врзлбрма
                 else:
                     stem, ending = word, r"[а-яё]{0,3}"
                 if len(stem) >= 3:

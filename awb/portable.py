@@ -50,6 +50,14 @@ def mac() -> bool:
     return sys.platform == "darwin"
 
 
+def system_path(path: Path) -> Path:
+    """The path without the links macOS itself puts at its root: /tmp, /var and /etc are links to /private/... in a
+    folder only the system writes, so they are no link of a user. Every other path, and every other system, as it is."""
+    if mac() and path.is_absolute() and len(path.parts) > 1 and path.parts[1] in ("tmp", "var", "etc"):
+        return Path("/private", *path.parts[1:])
+    return path
+
+
 def dir_fd_ok() -> bool:
     return os.open in os.supports_dir_fd and bool(DIRECTORY)
 

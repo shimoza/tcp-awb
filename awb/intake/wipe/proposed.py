@@ -16,7 +16,7 @@ from awb.intake.wipe.basic import (_ABBREVIATIONS, _ADJECTIVE_ENDINGS, _COMPANY_
                                    _LOWER_SKIP, _MAIL_RE, _PERSON_LOCAL_RE,
                                    _SPACED_RE, _STOP_SINGLES, _TOKEN_RE, _WORD_RE, _company_candidates,
                                    _initial_candidates, _inverted_candidates, _label_candidates, _particle_candidates,
-                                   _run_candidates, _spaced_candidates, _title_candidates)
+                                   _opening, _run_candidates, _spaced_candidates, _title_candidates)
 from awb.intake.wipe.lexicon import _quantity_abbreviation
 from awb.intake.wipe.lexicon import _GERMAN_ADJ, _GERMAN_KNOWN, _NAME_WORDS, _ORG_WORDS, _VENDOR_WORDS
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_FUNCTION,
@@ -1810,6 +1810,68 @@ def _lower_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
 _LOWER_SPOKEN_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][^\W\d_]{3,})[ \t]+(?:%s)(?![\w-])" % _PERSON_VERBS)
 
 
+_SAID = ("said", "says", "told", "asked", "mentioned", "sagt", "sagte", "meint", "meinte", "fragte", "erzählte")
+_SAID_RE = re.compile(r"(?<![\w.@/-])(?P<v>[a-zäöüß]{3,})[ \t]+(?:%s|(?:hat|hatte)[ \t]+(?:gesagt|gemeint|gefragt|"
+                      r"erzählt))(?![\w-])" % "|".join(_SAID))
+
+
+def _spoken_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A first name in lower case that is also a plain word, before a verb only a person does (peter said, mark hat
+    gesagt): a speech recognition without capitals (transcripts of 2026-12-14)."""
+    return [(m.start("v"), m.end("v"), "person") for m in _SAID_RE.finditer(text)
+            if m.group("v") in _FIRST_NAMES and m.group("v") not in _FUNCTION_WORDS
+            and m.group("v") not in _GERMAN_FUNCTION and not blocked.hit(m.start("v"), m.end("v"))]
+
+
+_RU_ALSO_WORDS = frozenset("""вера надежда любовь лев роман марк света слава рома вика костя гена майя рая роза тома
+мила поля мартин ян яна влад лена аня ира""".split())
+"""Russian first names that are also a word, or a case of which is one (веры, романа, марки, света, кости): only with a
+capital inside a sentence."""
+_RU_TOKEN_RE = re.compile(r"(?<![\w.@/-])[А-Яа-яЁё]{3,}(?![\w@/-])")
+
+
+_RU_NEXT_RE = re.compile(r"[ \t]+([А-ЯЁ][а-яё]{2,}(?:-[А-ЯЁ][а-яё]+)?)(?![\w-])")
+_RU_PREVIOUS_RE = re.compile(r"(?<![\w.@/-])([А-ЯЁ][а-яё]{2,}(?:-[А-ЯЁ][а-яё]+)?)[ \t]+\Z")
+
+
+@functools.lru_cache(maxsize=1)
+def _russian_first_names() -> dict[str, str]:
+    """Every form of the Cyrillic first names of the list, the name itself and its cases, with its name."""
+    from awb import register
+
+    out: dict[str, str] = {}
+    for name in sorted(n for n in _FIRST_NAMES if _RU_TOKEN_RE.fullmatch(n)):
+        for form in (name, *register.russian_cases(name)):
+            out.setdefault(form, name)
+    return out
+
+
+def _russian_case_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A Russian first name in any case, with or without a capital (с Сергеем, сказал петру), with the capitalised
+    patronymic and surname next to it. A name that is also a word counts only with a capital inside a sentence."""
+    out = []
+    forms = _russian_first_names()
+    for m in _RU_TOKEN_RE.finditer(text):
+        w, a, b = m.group(0), m.start(), m.end()
+        name = forms.get(w.casefold())
+        if name is None or blocked.hit(a, b):
+            continue
+        capital = w[:1].isupper()
+        if name in _RU_ALSO_WORDS and (not capital or _opening(text, a)):
+            continue
+        if capital:
+            for _ in range(2):                          # Сергею Петровичу Врзлбрму
+                nxt = _RU_NEXT_RE.match(text, b)
+                if not nxt or _known_word(nxt.group(1)) or blocked.hit(nxt.start(1), nxt.end(1)):
+                    break
+                b = nxt.end(1)
+            prev = _RU_PREVIOUS_RE.search(text, max(0, a - 60), a)
+            if prev and not _known_word(prev.group(1)) and not blocked.hit(prev.start(1), prev.end(1)):
+                a = prev.start(1)                       # Врзлбрма Сергея: the surname first
+        out.append((a, b, "person"))
+    return out
+
+
 def _glued_name_pieces(token: str, pos: int) -> list[tuple[int, int, str]]:
     """A first name glued to a machine word or a number (svenjapc, pcsvenja, svenja01, laptopsvenja) and a word no
     list knows next to a personal device word in a host name (zdravimir-laptop): the name piece as a person. The
@@ -2551,6 +2613,7 @@ PROPOSED_RULES = (
     _cn_candidates,
     _byline_candidates,
     _subject_candidates,
+    _russian_case_candidates,
     _wrap(_run_candidates, "unknown"),
     _wrap(_inverted_candidates, "person"),
     _wrap(_spaced_candidates, "unknown"),
@@ -2573,12 +2636,14 @@ PROPOSED_RULES = (
     _login_shape_candidates,
     _host_name_candidates,
     _lower_name_candidates,
+    _spoken_first_name_candidates,
 )
 
 
 
 
-_LOWER_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_company_context_candidates",
+_LOWER_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_russian_case_candidates",
+                          "_spoken_first_name_candidates", "_company_context_candidates",
                           "_internal_domain_candidates", "_spelled_mail_candidates"))
 """The rules of names in lower case (and of a company a host name or a spelled address writes in lower case): their
 company needs no capital."""

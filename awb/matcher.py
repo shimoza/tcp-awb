@@ -203,6 +203,21 @@ def _view(text: str) -> tuple[str, list[int] | None, list[int] | None]:
     return "".join(out), starts, ends
 
 
+_CYRILLIC_LETTER_RE = re.compile(r"[\u0400-\u04ff]")
+
+
+def _letter_cases(variant: str) -> list[str]:
+    """The variant, and for a Cyrillic one also in small letters, in capitals and with a capital per word. The view
+    reads a capital М, Т or В as the Latin letter it looks like and the small м, т or в as itself, so the letter case of
+    a Cyrillic word is not lost in the fold the way it is for a Latin one: every way to write it is a needle."""
+    if not _CYRILLIC_LETTER_RE.search(variant):
+        return [variant]
+    words = variant.split(" ")
+    return list(dict.fromkeys((variant, variant.lower(), variant.upper(),
+                               " ".join(w[:1].upper() + w[1:].lower() for w in words),
+                               variant[:1].upper() + variant[1:].lower())))
+
+
 def _skeleton_of(s: str) -> str:
     return "".join(c for c in _fold(s) if c.isalnum())
 
@@ -372,6 +387,7 @@ class Matcher:
         """`forms` are (variant, code) pairs, as register.forms_for_matching gives them."""
         seen: set[tuple[str, str, bool]] = set()
         needles: list[_Needle] = []
+        forms = [(v, code) for variant, code in forms for v in _letter_cases(variant)]
         for variant, code in forms:
             v = _WS_RE.sub(" ", fold_text(variant).strip())
             if not v:

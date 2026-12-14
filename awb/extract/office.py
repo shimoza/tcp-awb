@@ -2178,6 +2178,7 @@ def _join_lines(lines: list[str]) -> str:
 def _source_file(path: Path):
     """Pin a regular source through non-linked directories; never block opening a FIFO. Windows cannot open a
     folder (B-138): there the path and its parents are checked for links and the file is opened by its path."""
+    path = portable.system_path(path)
     if not portable.dir_fd_ok():
         if any(p.is_symlink() for p in (path, *path.parents)):
             raise OSError("a link on the way to the file")
