@@ -2572,6 +2572,8 @@ _SITE_WORDS = (r"Rechenzentrum|Rechenzentren|Standort|Standorte|Niederlassung|We
                r"Sitz|Außenstelle|Hotel|data[ \t]+cent(?:er|re)|datacenter|site|office|plant|branch|warehouse|"
                r"headquarters|hotel")
 _SITE_IN_RE = re.compile(r"(?<![\w-])(?:%s)[ \t]+(?:in|bei|nahe|near|at)[ \t]+(?P<v>%s)(?![\w-])" % (_SITE_WORDS, _CAP))
+_SITE_NAME_RE = re.compile(r"(?<![\w-])(?:Standort|Niederlassung|Werk|Filiale|Außenstelle|Zentrale|site|branch|plant|филиал[а-я]{0,2})"
+                           r"[ \t]+(?P<v>%s)(?=[ \t]*(?:[,.;:)]|$|und\b|and\b|и\b))" % _CAP, re.M)
 _HOTEL_AFTER_RE = re.compile(r"(?<![\w-])Hotel[ \t]+(?P<v>%s(?:[ \t]%s)?)(?![\w-])" % (_CAP, _CAP))
 _HOTEL_BEFORE_RE = re.compile(r"(?<![\w-])(?P<v>%s(?:[ \t]%s)?)[ \t]+(?:Hotel|Hotels|Inn|Gasthof|Gasthaus|Pension|"
                               r"Hostel|Resort|Suites)(?![\w-])" % (_CAP, _CAP))
@@ -2580,11 +2582,11 @@ _HOTEL_BEFORE_RE = re.compile(r"(?<![\w-])(?P<v>%s(?:[ \t]%s)?)[ \t]+(?:Hotel|Ho
 def _site_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """The place of a site and the name of a hotel (ask 2026-11-30-tcp-bytg-17, a hotel with its brand in a
     transcript): a capitalised word no list knows after a site word and in, bei or near (das Rechenzentrum in X, the
-    data centre in X, im Hotel in X) and one or two such words right after Hotel or right before Hotel, Inn, Gasthof,
+    data centre in X, im Hotel in X) or right after a site word before a mark (Filiale X, site X) and one or two such words right after Hotel or right before Hotel, Inn, Gasthof,
     Pension, Hostel or Resort (Hotel X, im X Hotel, X Inn)."""
     out = []
     lows = _text_lows(text)
-    for rx in (_SITE_IN_RE, _HOTEL_AFTER_RE, _HOTEL_BEFORE_RE):
+    for rx in (_SITE_IN_RE, _SITE_NAME_RE, _HOTEL_AFTER_RE, _HOTEL_BEFORE_RE):
         for m in rx.finditer(text):
             a, b = m.start("v"), m.end("v")
             words = m.group("v").split()

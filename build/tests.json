@@ -44036,8 +44036,15 @@
    "name": "both shapes through the intake",
    "run": ".venv/bin/pytest tests/test_wipe_misheard_b142.py::test_both_shapes_through_the_intake",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_talk.py::test_the_place_right_after_a_site_word",
+   "phase": "clean-llm-2026-12-14",
+   "name": "the place right after a site word",
+   "run": ".venv/bin/pytest tests/test_clean_talk.py::test_the_place_right_after_a_site_word",
+   "status": "pass"
   }
  ],
- "total_tests": 6291,
+ "total_tests": 6292,
  "checked": "2026-11-22"
 }

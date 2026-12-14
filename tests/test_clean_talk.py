@@ -134,3 +134,9 @@ def test_the_long_german_list_carries_the_words_of_a_talk_apart(tmp_path):
 
 def test_the_everyday_words_hold_no_first_name_alone():
     assert {"haus", "если", "okay"} <= words.talk_words()
+
+
+def test_the_place_right_after_a_site_word(clean):
+    body = clean("Notizen zum Termin", "- Kunde wohnt weit weg, Filiale %s, 30 Arbeitsplätze." % PLACE,
+                 "- Standort Nord, Werk Zwei.", stamped=False)
+    assert PLACE not in body and "Standort Nord" in body and "Arbeitsplätze" in body
