@@ -9,6 +9,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb clean FOLDER` cleans the files in a folder (`awb/clean.py`), and the first line WEBVTT of a Teams transcript stays (`rules/allowed-terms.txt`).
 
 ### Changed
+- `awb clean --llm` with a small model (`awb/cleanlm.py`): a span whose words the rules know as terms stays in the text, a piece without a valid answer is asked again in halves, and the whole objects of a cut answer count. `awb clean measure` counts a case that could not run as an error alone. A company typed with its legal form is found without it (`awb/laptop.py`).
 - Transcripts in Russian: a first name is found in every case, with or without a capital (с Сергеем, сказал петру), a person keeps one number through the cases, and a first name that is also a word is found before a verb of saying (peter said) (`awb/intake/wipe/proposed.py`, `awb/register.py`, `rules/first-names.txt`).
 - `awb clean doctor` on macOS names Python, the laptop home, the poppler tools and the local model with the hints of a Mac (`awb/clean.py`, `awb/portable.py`, `awb/extract/pdf.py`); before it printed the lines of Linux alone.
 

@@ -23,6 +23,7 @@ Nothing here opens a network connection. Nothing here prints a form or a value: 
 from __future__ import annotations
 
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -87,9 +88,19 @@ def init() -> list[str]:
 
 
 def entries() -> list[register.Entry]:
+    """The register of the laptop as a run reads it: the typed forms and, for a company typed with its legal form, the
+    name without it (`short_name`), unless it is typed as a form already."""
     if not register_path().exists():
         return []
-    return register.load(register_path())
+    typed = register.load(register_path())
+    have = {register.normalised(e.form) for e in typed}
+    out = list(typed)
+    for e in typed:
+        short = short_name(e.form) if e.status == "active" else None
+        if short and register.normalised(short) not in have:
+            have.add(register.normalised(short))
+            out.append(register.Entry(e.code, e.kind, short, e.added, e.status))
+    return out
 
 
 def customer_of(project: str) -> str:
@@ -260,6 +271,19 @@ def _issued() -> set[str]:
 def known(customer: str) -> bool:
     """The customer has an active form in the laptop register or was registered without one."""
     return customer in _issued() or any(e.code == customer and e.status == "active" for e in entries())
+
+
+def short_name(form: str) -> str | None:
+    """The name of a company without its legal form (the way people say it), when it still tells the company: one word
+    at least is in no word list. A talk says the name, never the GmbH (the owner's first test on the Mac, 2026-12-14)."""
+    from awb.intake.wipe import basic, lexicon
+
+    m = re.fullmatch(r"(?P<name>.*?\S)[ \t]*,?[ \t]+(?:%s)" % basic._FORM_ALT, form)
+    if not m:
+        return None
+    name = m.group("name").rstrip(" ,&")
+    words = re.findall(r"[^\W\d_]{4,}", name)
+    return name if any(not lexicon._known_word(w) and not lexicon._dictionary_word(w) for w in words) else None
 
 
 def ask_forms(customer: str, read=None, tty=None, say=print) -> int:

@@ -54,6 +54,8 @@ TIMEOUT_ENV = "AWB_CLEAN_LLM_TIMEOUT"
 DEFAULT_MODEL = "Llama 3 8B Instruct"
 DEFAULT_TIMEOUT = 120.0
 PIECE = 2000
+MIN_SPLIT = 200
+"""A piece of this many characters or more that got no valid answer is asked once more in halves."""
 MAX_ANSWER = 1024 * 1024
 KINDS = ("person", "company", "place")
 LOOPBACK_NAMES = ("localhost",)
@@ -153,6 +155,9 @@ class Model:
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.I)
 
 
+_OBJECT_RE = re.compile(r"\{[^{}]*\}")
+
+
 def parse_spans(content) -> list[dict] | None:
     """The spans of an answer: a JSON list of {text, kind} (also inside a code fence or under "spans" or "names" of
     an object); None when the answer is no such JSON. Items of another shape or kind are left out."""
@@ -163,14 +168,22 @@ def parse_spans(content) -> list[dict] | None:
         value = json.loads(text)
     except ValueError:
         a, b = text.find("["), text.rfind("]")
-        if a < 0 or b <= a:
-            return None
         try:
-            value = json.loads(text[a:b + 1])
+            value = json.loads(text[a:b + 1]) if 0 <= a < b else None
         except ValueError:
-            return None
+            value = None
+        if value is None:
+            # a small model cuts its list off, adds a word after it or leaves the brackets out: its whole objects count
+            value = []
+            for m in _OBJECT_RE.finditer(text):
+                try:
+                    value.append(json.loads(m.group(0)))
+                except ValueError:
+                    continue
+            if not value:
+                return None
     if isinstance(value, dict):
-        value = value.get("spans", value.get("names"))
+        value = [value] if "text" in value else value.get("spans", value.get("names"))
     if not isinstance(value, list):
         return None
     out = []
@@ -225,6 +238,19 @@ def public_terms() -> frozenset[str]:
     return frozenset(terms)
 
 
+def is_term(value: str) -> bool:
+    """Every word of a proposed span is a word the rules of the intake know (the public corpus, the German, English and
+    Russian lists, a product, an acronym, a number), and none is a first name: a term and no name. A small model
+    proposes many of them (the measure of 2026-12-14: 22 of 85 transcripts lost a term)."""
+    from awb.intake.wipe import lexicon
+
+    words = [w for w in re.split(r"[\s/&+,;:()]+", value) if any(c.isalnum() for c in w)]
+    if not words or any(w.casefold().strip(".") in lexicon._FIRST_NAMES for w in words):
+        return False
+    return all(lexicon._known_word(w) or lexicon._dictionary_word(w) or lexicon._common_word(w)
+               or lexicon._technical_word(w) for w in words)
+
+
 _BRACKET_RE = re.compile(r"\[[^\[\]\n]{1,40}\]")
 
 
@@ -258,9 +284,16 @@ def model_pass(engine, body: str, where: str, model: Model, taken: dict[str, str
     public = public_terms() if public is None else public
     kept = {_key(k) for k in keep}
     stats: Counter = Counter()
-    for piece in pieces(body):
+    queue = [(piece, True) for piece in pieces(body)]
+    while queue:
+        piece, again = queue.pop(0)
         proposed = model.ask(piece)
         stats["sent"] += 1
+        if proposed is None and again and len(piece) >= MIN_SPLIT:
+            # no valid answer: once more in halves, a small model often manages the shorter text
+            model.missed -= 1
+            queue[:0] = [(half, False) for half in pieces(piece, len(piece) // 2 + 1)]
+            continue
         if proposed is None:
             stats["missed"] += 1
             continue
@@ -273,7 +306,7 @@ def model_pass(engine, body: str, where: str, model: Model, taken: dict[str, str
             seen.add((value, kind))
             stats["proposed " + kind] += 1
             key = _key(value)
-            if key in public or key in kept:
+            if key in public or key in kept or is_term(value):
                 stats["public " + kind] += 1
                 continue
             if not re.search(r"[^\W\d_]{2}", value) or not _occurrences(piece, value, guard):
@@ -478,9 +511,10 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
                     if col == "model" and model is None:
                         continue
                     rec = cc.clean_once(case, work, "docs", llm=llm)
-                    row[col]["leak"] += bool(rec["leaks"])
-                    row[col]["loss"] += bool(rec["losses"])
                     row[col]["error"] += bool(rec["error"])
+                    if not rec["error"]:                # a case that could not run says nothing about the cleaning
+                        row[col]["leak"] += bool(rec["leaks"])
+                        row[col]["loss"] += bool(rec["losses"])
             result["modules"][name] = row
             result["rules"].update(row["rules"])
             if model:

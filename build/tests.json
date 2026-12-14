@@ -43511,8 +43511,36 @@
    "name": "one person keeps one number through the cases",
    "run": ".venv/bin/pytest tests/test_clean_russian.py::test_one_person_keeps_one_number_through_the_cases",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_a_company_typed_with_its_legal_form_is_found_without_it",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a company typed with its legal form is found without it",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_a_company_typed_with_its_legal_form_is_found_without_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_a_term_the_model_proposes_stays_and_a_name_goes",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a term the model proposes stays and a name goes",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_a_term_the_model_proposes_stays_and_a_name_goes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_a_piece_without_a_valid_answer_is_asked_again_in_halves",
+   "phase": "clean-mac-2026-12-14",
+   "name": "a piece without a valid answer is asked again in halves",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_a_piece_without_a_valid_answer_is_asked_again_in_halves",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_small_model.py::test_the_whole_objects_of_a_cut_answer_count",
+   "phase": "clean-mac-2026-12-14",
+   "name": "the whole objects of a cut answer count",
+   "run": ".venv/bin/pytest tests/test_clean_llm_small_model.py::test_the_whole_objects_of_a_cut_answer_count",
+   "status": "pass"
   }
  ],
- "total_tests": 6216,
+ "total_tests": 6220,
  "checked": "2026-11-22"
 }
