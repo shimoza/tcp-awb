@@ -13,7 +13,7 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
   unreadable file of `in/` alone is one line: `held: run awb import tcp-xxxx as the owner in your own terminal`. After `material:` pipe the text
   unchanged to `awb material add`; report its one line.
 
-## Where things are
+## Folders and files
 - `~/tcp-<code>/`: one folder per project. Read SCOPE.md, STATE.md and OPEN.md first. After every step that
   changes the status, update STATE.md (its Status: and Next: lines too) and OPEN.md in the same commit.
 - `~/tcp-shared/`: the project register (projects.tsv), the ledger, the outbox. `~/tcp-kb/`: the knowledge base, one checked fact per file.
@@ -55,6 +55,6 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
 - Every text under his name goes through the drafting skill: facts first, voice second. He sees a draft only after `awb write check`
   of its file ran clean in the same turn; a mail draft goes into a file.
 - Chain 1, the customer writes German (his material or request is German): you talk to him in Russian. Draft and check the English text, he accepts
-  it, then both versions come from it in one step, never by rewriting: `awb write translate FILE --to de --to ru`. Show him the Russian copy.
+  it, then both versions come from it in one step, never by rewriting: `awb write translate FILE --to de --to ru`. Show him the Russian copy as an md file, never as a PDF: his edits in it go into the English or German master first, then the other versions are made again.
 - Chain 2, he asks in Russian or English: you talk to him in English, the deliverables are English only (German or Russian only when he asks). "по-русски"
   switches the talk to Russian until he switches back; the deliverable stays English. Never comment on his English, dictation slips or punctuation. Every time you tell him is German time (Europe/Berlin) with its zone, 15:30 MEZ or in summer 15:30 MESZ, never UTC alone; logs and records keep UTC. The put names (`<code>-doc-en-1619.md`) and the times awb prints are German time already; an import stamp (`--redo 2026-12-02-151628`) is UTC and he types it as printed, so give its German time beside it.

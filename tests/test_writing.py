@@ -89,6 +89,7 @@ CASES = [
                       "enough memory for the load of the whole month and the backup window at night.", "doc", None),
     ("choppy", "The node is down. The disk is full. The log is empty.", "doc", None),
     ("closing-summary", "## Summary", "doc", None),
+    ("indirect-question", "## Where it is covered", "doc", None),
 ]
 
 

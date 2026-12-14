@@ -58,6 +58,9 @@ I or we in a draft; no check or prompt changes it.
 - No em-dash, no comma before "and" or "or", no list where every line starts with bold, no heading that states a
   verdict. Headings name topics.
 - Where he already gave the words, keep his words.
+- No heading, table head or lead line in the form of an indirect question: not "What you need:", "Where it is
+  covered", "When to deviate" or "Good to know:". A plain noun or an instruction instead: "Prerequisites:", "Enter
+  these values in the input files:", "Alternative", "Symptom". In German "Voraussetzungen:".
 - No section the request did not ask for, no admission of weakness, no sales tone, no history of the
   draft and no invented jargon. These are what he struck out most often.
 
@@ -107,7 +110,8 @@ He corrects a draft in rounds, often one phrase at a time. Each round is one pas
 2. Apply the fixes to the master first. The master is the text in the target language that the reader gets, usually
    English or German, saved in its file. Then make the Russian reading copy again from the corrected master with
    `awb write translate FILE`, never by editing the copy alone. When he edits the Russian file himself, carry the
-   change back into the master and make the copy again.
+   change back into the master and make the copy again. The master is never Russian. A Russian copy goes to him as an
+   md file, never as a PDF, because he edits in the file.
 3. Show the whole Russian text again in the reply, from the first line to the last, unasked. No list of changes, no
    diff and no summary of the edit. Name the files of the master and the copy in one line under it.
 4. A small edit (a word, a phrase or a sentence) gets `awb write keep` and `awb write check` only. The facts check and

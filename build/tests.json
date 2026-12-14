@@ -43609,8 +43609,29 @@
    "name": "the end destroys the folder built last first",
    "run": ".venv/bin/pytest tests/test_lab_tf_state_1214.py::test_the_end_destroys_the_folder_built_last_first",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_questions_1214.py::test_a_title_as_an_indirect_question_blocks_in_a_document",
+   "phase": "write-2026-12-14",
+   "name": "a title as an indirect question blocks in a document",
+   "run": ".venv/bin/pytest tests/test_write_questions_1214.py::test_a_title_as_an_indirect_question_blocks_in_a_document",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_questions_1214.py::test_a_noun_an_instruction_a_real_question_and_a_plain_clause_pass",
+   "phase": "write-2026-12-14",
+   "name": "a noun an instruction a real question and a plain clause pass",
+   "run": ".venv/bin/pytest tests/test_write_questions_1214.py::test_a_noun_an_instruction_a_real_question_and_a_plain_clause_pass",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_questions_1214.py::test_a_translation_may_write_a_small_number_as_a_word",
+   "phase": "write-2026-12-14",
+   "name": "a translation may write a small number as a word",
+   "run": ".venv/bin/pytest tests/test_write_questions_1214.py::test_a_translation_may_write_a_small_number_as_a_word",
+   "status": "pass"
   }
  ],
- "total_tests": 6230,
+ "total_tests": 6233,
  "checked": "2026-11-22"
 }

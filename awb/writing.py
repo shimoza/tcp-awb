@@ -60,6 +60,9 @@ running prose count: list items, table cells, headings, code, greetings and sign
     long-sentence    blocking: a sentence of more than 25 words
     choppy           blocking: three or more sentences of 7 words or fewer in a row inside one paragraph; an order
                      to the reader ("Open the console.") is a step and does not count
+    indirect-question  blocking (reported in chat): a heading, a table head or a lead line in the form of an indirect
+                     question ("What you need:", "Where it is covered", "Good to know:"), in English, German and
+                     Russian: a plain noun or an instruction instead
     closing-summary  blocking (reported in chat): the last heading is Conclusion, Summary, In summary or To sum up
     sentence-length  reported on 8 or more sentences: the median outside 14 to 16 or the mean outside 16 to 18
                      words, or more than 10% of the sentences over 22 words
@@ -189,11 +192,11 @@ VOICE_FILE = "voice.txt"
 BLOCKING = ("em-dash", "comma-and-or", "banned-word", "banned-phrase", "commitment",
             "earlier-mail", "vendor-name", "certification", "bold-lead-list", "bold-lead",
             "invented-label", "weakness", "sales-tone", "draft-history", "source-trace", "long-sentence",
-            "choppy", "closing-summary")
+            "choppy", "closing-summary", "indirect-question")
 REPORTED = ("list-of-three", "sentence-length", "fragment", "comma-splice", "verdict-heading", "connector",
             "extra-section", "flat-rhythm", "flat-paragraph", "rule-of-three", "hedge-stack", "no-concrete")
 CHAT_SOFT = ("bold-lead-list", "bold-lead", "invented-label", "weakness", "sales-tone", "draft-history",
-             "source-trace", "closing-summary")
+             "source-trace", "closing-summary", "indirect-question")
 """Blocking in mode mail and doc, reported only in mode chat: a chat answer is for him, not a draft for others."""
 CLASSES = BLOCKING + REPORTED
 
@@ -948,6 +951,9 @@ def _hint(cls: str, label: str = "") -> str:
         return 'a certification claim with "%s": state it only with a source' % label
     if cls == "closing-summary":
         return "a closing section that sums up: end with the last point or the ask"
+    if cls == "indirect-question":
+        return ("a %s in the form of an indirect question: a plain noun or an instruction (Prerequisites, Symptom, "
+                "Enter these values)" % label)
     if cls == "source-trace":
         return ('a source trace (%s): give what holds, without its id, release or check date; sources stay in '
                 'reviews/ and STATE.md' % label)
@@ -1411,6 +1417,37 @@ def _is_verdict(heading: str) -> bool:
                                    for w in words[1:])
 
 
+_ASKS_ANY = r"(?:what|who|whose|whom|was|wer|wem|wen|что|кто|кому|чей)"
+_ASKS_PLACE = r"(?:where|when|which|wo|wann|welche[rsnm]?|где|когда|какой|какая|какие|какое)"
+_STOCK_LEAD = (r"(?:good to know|the following applies|gut zu wissen|es gilt folgendes|полезно знать"
+               r"|действует следующее)")
+_INDIRECT_HEAD_RE = re.compile(r"(?i)^(?:%s|%s)\s+\S|^%s\s*:?$" % (_ASKS_ANY, _ASKS_PLACE, _STOCK_LEAD))
+_INDIRECT_LEAD_RE = re.compile(r"(?i)^(?:%s\s+[^:.!?,]{1,70}|%s)\s*:(?:\s|$)" % (_ASKS_ANY, _STOCK_LEAD))
+"""The owner's word of 2026-12-14: "What you need:", "Where it is covered", "When to deviate", "Good to know:" read as
+the mark of a machine text. A heading and a table head take every question word, a lead line only those that open no
+ordinary clause ("When the run ends, ..." and "Where you use two zones:" stay). A heading with a question mark is a
+real question (an FAQ) and stays, so does "How to ..."."""
+
+
+def _indirect_questions(lines: list["_Line"]) -> list[tuple[int, str]]:
+    """(line index, heading | table head | lead line) of every title written as an indirect question."""
+    out = []
+    for i, ln in enumerate(lines):
+        if ln.kind == "heading":
+            t = heading_text(ln.text)
+            t = t.split(": ", 1)[1] if ": " in t and not _INDIRECT_HEAD_RE.match(t) else t
+            if not t.endswith("?") and _INDIRECT_HEAD_RE.match(t):
+                out.append((i, "heading"))
+        elif ln.kind == "table" and i + 1 < len(lines) and _TABLE_SEP_RE.match(lines[i + 1].text):
+            cells = [c.strip().strip("*_ ") for c in ln.text.strip().strip("|").split("|")]
+            if any(_INDIRECT_HEAD_RE.match(c) and not c.endswith("?") for c in cells):
+                out.append((i, "table head"))
+        elif ln.kind == "text" and (i == 0 or lines[i - 1].kind != "text"):
+            if _INDIRECT_LEAD_RE.match(ln.text.strip().lstrip("*_")):
+                out.append((i, "lead line"))
+    return out
+
+
 _BOLD_LEAD_RE = re.compile(r"^ {0,3}(?:\*\*|__)[^*_\n]{1,60}?(?:[:.](?:\*\*|__)|(?:\*\*|__)[ \t]*[:.])")
 """A paragraph that opens with a bold label: **Network:** text, **Network**: text, **Note.** text."""
 EXTRA_HEADINGS = frozenset("""
@@ -1557,6 +1594,8 @@ def check_text(text: str, mode: str = "doc", scope: str = "tcp",
             verdicts += 1
             tells.append(Tell(i + 1, "verdict-heading", False,
                               "a heading that states a verdict: name the topic, the verdict goes in the text"))
+    tells.extend(Tell(i + 1, "indirect-question", mode != "chat", _hint("indirect-question", where))
+                 for i, where in _indirect_questions(lines))
     others = _find(masked, comp.others, "connector")
     tells.extend(Tell(line_of(h.start), "connector", False,
                       'a connector outside his set with "%s": use and, so, then, but, also or because' % h.label)
@@ -2263,6 +2302,26 @@ def _paired_sets(a: dict, b: dict, kind: str, pa: dict[int, int], pb: dict[int, 
     return n_a, n_b, sorted(lines_a), sorted(lines_b)
 
 
+def _numbers_as_words(source, lines: list[str], spelled, pa: dict[int, int], pb: dict[int, int] | None
+                      ) -> list[tuple[str, int]]:
+    """The numbers the translation writes as words (zwei, четыре) where the source spells them as words too, in the
+    same paragraph when the two are compared by paragraph: two tenants and zwei Tenants are the same fact (ask
+    2026-12-14-tcp-bqxi-8). A digit of the source stays a digit: 3 steps are never drei Schritte."""
+    have = {(pa.get(n, 0) if pb is not None else 0, v) for v, n in source
+            if not re.search(r"(?<!\d)%s(?!\d)" % re.escape(v), lines[n - 1])}
+    return [(v, n) for v, n in spelled if (pb.get(n, 0) if pb is not None else 0, v) in have]
+
+
+def _plurals(text: str, other, par: dict[int, int], par_other: dict[int, int] | None) -> list[tuple[str, int]]:
+    """The acronyms of `text` with a plural s (VPCs) whose singular the other text names in the same paragraph: five
+    VPCs and 5 VPC are the same fact, and VMs may still become virtuelle Maschinen."""
+    split = par_other is not None
+    have = {(par_other.get(n, 0) if split else 0, v) for v, n in other}
+    return [(m.group(1), n) for n, line in enumerate(_split_lines(prose(text)), 1)
+            for m in re.finditer(r"\b([A-Z]{2,})s\b", line)
+            if (par.get(n, 0) if split else 0, m.group(1)) in have]
+
+
 def keep(before: str, after: str, across: bool = False) -> list[Kept]:
     """V-15: the facts of the text before a voice pass against the text after it, one `Kept` per kind in the order
     of KEEP_KINDS. Numbers and identifiers are compared as sets of values (a repeat that the pass merged is not a
@@ -2280,6 +2339,11 @@ def keep(before: str, after: str, across: bool = False) -> list[Kept]:
         pa, pb = paragraphs(before), paragraphs(after)
         if max(pa.values(), default=0) != max(pb.values(), default=0):
             pb = None
+        b["number"] = b["number"] + _numbers_as_words(a["number"], _split_lines(before),
+                                                     facts_of(after, across, words=True)["number"], pa, pb)
+        more_a = _plurals(before, b["identifier"], pa, pb)
+        more_b = _plurals(after, a["identifier"], pb or {}, pa if pb is not None else None)
+        a["identifier"], b["identifier"] = a["identifier"] + more_a, b["identifier"] + more_b
     out: list[Kept] = []
     for kind in (KEEP_ACROSS if across else KEEP_KINDS):
         if kind == "negation":

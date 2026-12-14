@@ -95,8 +95,9 @@ never rewrite, improve or shorten it.
 
 Rules:
 - Keep the Markdown structure: the same headings, lists, tables and paragraphs in the same order.
-- Keep every number as digits exactly as in the source, also where the source spells a number as a word. A decimal
-  comma or point may follow the target language.
+- Keep every number as digits where the source has digits. A number the source spells as a word (two, four) is written as
+  a word of the target language up to twelve (zwei Tenants, четыре сети) and as digits above. A decimal comma or
+  point may follow the target language.
 - Keep every identifier as it is: product and service names, region names such as eu-de, flavors, host names,
   paths, codes such as CUST-Q7M4 or tcp-q7m4, words in capitals, URLs and mail addresses.
 - Keep every fenced code block and every inline code span byte for byte.
