@@ -158,7 +158,7 @@ def test_a_table_separator_is_the_line_of_the_pattern():
 
 def test_a_reply_pattern_matches_only_where_its_word_stands():
     lines = ("Am 3. März 2026 um 10:12 schrieb %s <x@example.test>:" % fx.SECOND_PERSON,
-             "On Mon, 3 Mar 2026 at 10:12, %s <x@example.test>\nwrote:" % fx.SECOND_PERSON,
+             "On 3 Mar 2026 at 10:12, %s <x@example.test>\nwrote:" % fx.SECOND_PERSON,
              "%s написал:" % fx.CYRILLIC_PERSON,
              "%s wrote the following:" % fx.SECOND_PERSON,
              "Montag, 3. März 2026, %s <x@example.test>:" % fx.SECOND_PERSON)
