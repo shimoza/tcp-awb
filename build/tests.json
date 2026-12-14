@@ -44407,8 +44407,22 @@
    "name": "the portal says how many waiting items it shows",
    "run": ".venv/bin/pytest tests/test_owner_ux_1214.py::test_the_portal_says_how_many_waiting_items_it_shows",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_check_tf_address.py::test_the_address_of_a_terraform_resource_is_no_host",
+   "phase": "check-tf-address-2026-12-14",
+   "name": "the address of a terraform resource is no host",
+   "run": ".venv/bin/pytest tests/test_check_tf_address.py::test_the_address_of_a_terraform_resource_is_no_host",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_tf_address.py::test_a_host_that_only_looks_like_an_address_is_still_found",
+   "phase": "check-tf-address-2026-12-14",
+   "name": "a host that only looks like an address is still found",
+   "run": ".venv/bin/pytest tests/test_check_tf_address.py::test_a_host_that_only_looks_like_an_address_is_still_found",
+   "status": "pass"
   }
  ],
- "total_tests": 6344,
+ "total_tests": 6346,
  "checked": "2026-11-22"
 }

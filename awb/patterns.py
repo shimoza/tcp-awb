@@ -180,6 +180,12 @@ _TCP_IN_TEXT = re.compile(r"(?<![\w.-])(?:%s|%s)(?![\w-]|\.[^\W_])" % (_TCP_ENDP
 Lower case, the whole host and nothing glued to it."""
 
 
+_TF_ADDRESS_RE = re.compile(r"(?:module\.[a-z0-9_-]{1,64}\.){0,6}(?:data\.)?"
+                            r"(?:opentelekomcloud|aws|azurerm|azuread|google)_[a-z0-9_]{2,60}\.[a-z0-9_-]{1,64}")
+"""The address of a Terraform resource in a text (`module.NAME.TYPE.NAME`, tcp-bqxi, 2026-12-14): its type begins with
+the name of a public provider and an underscore, which no host name has at that place, and one name follows it."""
+
+
 def _tcp_host(host: str) -> bool:
     return _TCP_HOST_RE.fullmatch(host.strip().rstrip(":").rstrip(".")) is not None
 
@@ -204,6 +210,8 @@ def _host_ok(host: str) -> bool:
         return False
     plain = _plain_host(host)
     if _ABBREVIATION_RE.fullmatch(host.strip("*.")):
+        return False
+    if _TF_ADDRESS_RE.fullmatch(plain):
         return False
     labels = plain.split(".")
     if labels[-1] in _FILE_SUFFIX_TLDS and (len(labels) < 3 or labels[0] != "www"):
