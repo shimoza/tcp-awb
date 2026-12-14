@@ -1,6 +1,7 @@
 """Terraform in a lab run (dev ask 2026-12-09-tcp-bqxi-4; the key service side is awb/tcp/labtf.py).
 
     awb lab run terraform plan DIR [--tenant T]      plan with the run's credential; the tag, name and type check
+                                                     (after -- it takes -lock=false and -refresh-only)
     awb lab run terraform apply DIR [--tenant T]     plan, check, apply that plan; the run records what the state holds
     awb lab run terraform destroy DIR [--tenant T]   plan -destroy, check, apply that plan; the run proves it gone
     awb lab run terraform init DIR [-- -migrate-state]   init with the state in an S3 backend on OBS; the flag
@@ -790,9 +791,16 @@ def _report(root: Path, project: str, tenant: str, run: str, rel: str, step: str
 
 
 def run_command(action: str, given: str, *, tenant: str | None = None, start: Path | None = None,
-                say=None) -> int:
+                say=None, extra: list[str] | None = None) -> int:
     """plan, apply or destroy of the Terraform folder `given` inside the open run: exit 0 done, 2 refused, 4 the
-    apply or destroy failed (what the state holds is recorded all the same)."""
+    apply or destroy failed (what the state holds is recorded all the same). `extra` are flags of a plan that only
+    looks (labtfexec.PLAN_FLAGS)."""
+    from awb import labtfexec
+
+    extra = list(dict.fromkeys(extra or []))
+    if extra and (action != "plan" or set(extra) - set(labtfexec.PLAN_FLAGS)):
+        raise LabClientError("refused: plan takes %s after --, apply and destroy take nothing"
+                             % " and ".join(labtfexec.PLAN_FLAGS))
     say = say or (lambda line: labclient._print(line))
     root = labclient._root(start)
     project = labclient._code(root)
@@ -817,7 +825,7 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
                                   "%s s from now, inline policy: %s (it narrows OBS only, KB-TLN2)"
                                   % (stamp(), action, rel, tenant, int(cred.until - time.monotonic()), cred.shape)])
         args = ["plan", "-input=false", "-no-color", "-out=%s" % plan_file] + (["-destroy"] if action == "destroy"
-                                                                                else [])
+                                                                                else []) + extra
         code, out, err = _run(cred, folder, args, home, root)
         labclient.log(root, run, ["terraform plan: exit %d" % code, _show(out + err)])
         say(_show(out + err).rstrip("\n"))
@@ -1028,7 +1036,7 @@ def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str
 
 
 def main(argv: list[str]) -> int:
-    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- INIT FLAGS]."""
+    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- FLAGS of init or plan]."""
     from awb.cli import SafeParser
 
     ap = SafeParser(prog="awb lab run terraform",
@@ -1047,15 +1055,15 @@ def main(argv: list[str]) -> int:
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else EXIT_REFUSED
     try:
-        if extra and args.action != "init":
-            raise LabClientError("refused: only init takes flags after --")
+        if extra and args.action not in ("init", "plan"):
+            raise LabClientError("refused: only init and plan take flags after --")
         if args.action == "init":
             return init_command(args.dir, extra, tenant=labclient._tenant_name(args.tenant))
         if args.action == "output":
             return output_command(args.dir, tenant=labclient._tenant_name(args.tenant))
         if args.action == "record":
             return record_command(args.dir, tenant=labclient._tenant_name(args.tenant))
-        return run_command(args.action, args.dir, tenant=labclient._tenant_name(args.tenant))
+        return run_command(args.action, args.dir, tenant=labclient._tenant_name(args.tenant), extra=extra)
     except LabClientError as err:
         labclient._print("awb lab run terraform: %s" % err, file=sys.stderr)
         return EXIT_REFUSED

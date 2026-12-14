@@ -209,7 +209,8 @@ the row of RESOURCES.md is set to deleted.
 
 Terraform runs inside an open run on a lab tenant (dev ask 2026-12-09-tcp-bqxi-4, not on a customer tenant):
 
-    awb lab run terraform plan DIR       plan with the run's credential and the check below
+    awb lab run terraform plan DIR       plan with the run's credential and the check below; `-- -lock=false` and
+                                         `-- -refresh-only` are passed on, an apply takes neither
     awb lab run terraform apply DIR      plan, check, apply that plan; the run records what the state holds
     awb lab run terraform destroy DIR    plan -destroy, check, apply that plan; the run proves it gone
     awb lab run terraform init DIR [-- -migrate-state]   init with the state in an S3 backend on OBS

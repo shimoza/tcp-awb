@@ -44589,8 +44589,29 @@
    "name": "the month without a record counts nothing",
    "run": ".venv/bin/pytest tests/test_build_risk.py::test_the_month_without_a_record_counts_nothing",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_plan_flags.py::test_a_plan_hands_the_two_looking_flags_to_terraform",
+   "phase": "lab-tf-plan-flags-2026-12-14",
+   "name": "a plan hands the two looking flags to terraform",
+   "run": ".venv/bin/pytest tests/test_lab_tf_plan_flags.py::test_a_plan_hands_the_two_looking_flags_to_terraform",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_plan_flags.py::test_any_other_flag_is_refused_before_terraform_runs",
+   "phase": "lab-tf-plan-flags-2026-12-14",
+   "name": "any other flag is refused before terraform runs",
+   "run": ".venv/bin/pytest tests/test_lab_tf_plan_flags.py::test_any_other_flag_is_refused_before_terraform_runs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_plan_flags.py::test_the_unit_takes_the_flags_with_a_plan_only",
+   "phase": "lab-tf-plan-flags-2026-12-14",
+   "name": "the unit takes the flags with a plan only",
+   "run": ".venv/bin/pytest tests/test_lab_tf_plan_flags.py::test_the_unit_takes_the_flags_with_a_plan_only",
+   "status": "pass"
   }
  ],
- "total_tests": 6370,
+ "total_tests": 6373,
  "checked": "2026-11-22"
 }

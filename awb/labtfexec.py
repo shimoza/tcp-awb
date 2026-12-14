@@ -64,6 +64,8 @@ COMMANDS = ("plan", "show", "apply")
 INIT_FLAGS = ("-migrate-state", "-force-copy", "-reconfigure")
 """What an init of the session may add: the move of a state into or out of an S3 backend on OBS (ask
 2026-12-14-tcp-bqxi-6). The unit has no input, so -migrate-state always goes with -force-copy."""
+PLAN_FLAGS = ("-lock=false", "-refresh-only")
+"""What a plan of the session may add: both only look (ask 2026-12-14-tcp-bqxi-15). An apply plans anew without them."""
 OUTPUT_ARGS = ("-json", "-no-color")
 BACKEND_RECORD = ".terraform/terraform.tfstate"
 """Where Terraform keeps the backend a folder was initialised with. The one file of .terraform that goes to the unit
@@ -248,7 +250,8 @@ def _check(req) -> tuple[str, list[str], dict, int, dict]:
     if not isinstance(rel, str) or not _ok_path(rel):
         raise ExecError("dir is a path relative to the project")
     if not isinstance(args, list) or not args or not all(isinstance(a, str) for a in args) \
-            or not (args[0] in COMMANDS and all(ARG_RE.match(a) for a in args[1:])
+            or not (args[0] in COMMANDS and all(ARG_RE.match(a) or args[0] == "plan" and a in PLAN_FLAGS
+                                                 for a in args[1:])
                     or args[:3] == ["init", "-input=false", "-no-color"] and not set(args[3:]) - set(INIT_FLAGS)
                     or args == ["output", *OUTPUT_ARGS]):
         raise ExecError("args are init, plan, show, apply or output with the options of awb lab run terraform only")
