@@ -186,7 +186,8 @@ counts nothing as live. A session checks this itself instead of asking him wheth
 From a project session, run `awb desk ask "TEXT" [--blocks]` for desk work: data movement between projects,
 permissions on data of another project (a bucket, a grant, a URL), every web lookup (vendor documentation, vendor
 information, any internet research), DNS records, Cloudflare, EIPs between projects, tenant steps. It writes `<shared>/notices/desk/<YYYY-MM-DD>-<code>-<n>.md` with the header of a dev ask,
-under the same rule (written as it is). A desk session (an owner session outside a project and outside a checkout of
+under the same rule (written as it is). In a side session's worktree (`awb side start`) the ask is the parent
+project's and names the side (`Side: NAME`), as `awb dev ask` there is written for the parent project. A desk session (an owner session outside a project and outside a checkout of
 this repository) sees `desk request from tcp-xxxx: TITLE (notices/desk/FILE, awb desk close HANDLE --note TEXT)`
 once per ask per session at its next prompt, while the ask is new. `awb desk list` lists the open asks with their
 handles. The desk answers as the work user on a sealed host:

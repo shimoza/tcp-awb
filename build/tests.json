@@ -44778,8 +44778,29 @@
    "name": "the template and the sync carry the deliverable rule",
    "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_the_template_and_the_sync_carry_the_deliverable_rule",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_bqxi_desk_ask_side.py::test_desk_ask_in_a_side_worktree_lands_for_the_parent_project_with_the_side_name",
+   "phase": "bqxi-desk-ask-side-2026-12-15",
+   "name": "desk ask in a side worktree lands for the parent project with the side name",
+   "run": ".venv/bin/pytest tests/test_bqxi_desk_ask_side.py::test_desk_ask_in_a_side_worktree_lands_for_the_parent_project_with_the_side_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_bqxi_desk_ask_side.py::test_desk_ask_in_the_project_itself_names_no_side",
+   "phase": "bqxi-desk-ask-side-2026-12-15",
+   "name": "desk ask in the project itself names no side",
+   "run": ".venv/bin/pytest tests/test_bqxi_desk_ask_side.py::test_desk_ask_in_the_project_itself_names_no_side",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_bqxi_desk_ask_side.py::test_desk_ask_refuses_a_plain_folder_and_a_side_folder_that_is_no_worktree",
+   "phase": "bqxi-desk-ask-side-2026-12-15",
+   "name": "desk ask refuses a plain folder and a side folder that is no worktree",
+   "run": ".venv/bin/pytest tests/test_bqxi_desk_ask_side.py::test_desk_ask_refuses_a_plain_folder_and_a_side_folder_that_is_no_worktree",
+   "status": "pass"
   }
  ],
- "total_tests": 6397,
+ "total_tests": 6400,
  "checked": "2026-11-22"
 }
