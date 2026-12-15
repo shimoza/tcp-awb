@@ -100,11 +100,13 @@ After any refusal from step 9 on, the line `step 12 volume back after a stop: ok
 volume again. If that line is a refusal, the target is left without its disk: `awb lab run status`, then the owner
 attaches `migr-vm-app-01-volume-0000` as `/dev/vda` in the console.
 
-## 3. The 115-minute limit (S5)
+## 3. The keyed run limit (S5)
 
-A run that holds a keyed helper is ended by the key service 115 minutes after its start, whatever it does. The run
-checks before it starts that boot, phase 1 and phase 2 waits fit into 105 minutes and stops every wait at 105
-minutes, so it gives the target its volumes back and ends itself first.
+A run that holds a keyed helper is ended by the key service after the keyed run budget of its tenant, whatever it
+does: 115 minutes on every tenant, 720 minutes on bytg-key since the owner's word of 2026-12-15 (1 TB disks; the
+fixed table `KEYED_RUN_SECONDS_BY_TENANT` of `awb/tcp/labadmin.py`). The run checks before it starts that boot,
+phase 1 and phase 2 waits fit into the budget less 10 minutes (105, on bytg-key 710) and stops every wait there, so
+it gives the target its volumes back and ends itself first. The table below is for the 115-minute budget.
 
 What fits, by the disk sizes of the VM (all disks together), with OBS at about 190 MB/s to one ECS (KB-UUKN), the
 EVS limits of the documentation (SAS 300 GB: 145 MiB/s, GPSSD 300 GB: 250 MiB/s, a SAS target volume 110 to 145
@@ -137,8 +139,7 @@ A VM that does not fit needs the owner's decision S5 (see the end).
 
 ## Decisions that stay with the owner
 
-- S5: a VM whose disks do not fit into 105 minutes (above about 250 GB with GPSSD). Either the keyed run limit of
-  115 minutes is raised for this tenant (the helper key lives that much longer in a server), or the VM waits for a
-  prepared helper image and a faster path. Default: no change, such a VM is not run.
+- S5: decided on 2026-12-15, the keyed run limit of bytg-key is 720 minutes (the helper key lives that much longer
+  in a server). A VM whose disks do not fit into 710 minutes waits for a prepared helper image and a faster path.
 - D2 for a run where the boot trim is not enough (section 1). Default: no internet.
 - The disk type the target keeps (`--target-disk-type`, a cost per month for the customer). Default: SAS.

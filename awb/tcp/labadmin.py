@@ -2008,7 +2008,7 @@ def egress_needs_word(rule: dict) -> bool:
 
 def close_expired_egress(svc, now: float | None = None) -> list[str]:
     """D2: delete every egress rule a run opened with the owner's word once its window is over, whatever the session
-    does; the run end and the end of a keyed run (KEYED_RUN_SECONDS) delete it as well. Returns the ids deleted; a
+    does; the run end and the end of a keyed run (keyed_run_seconds) delete it as well. Returns the ids deleted; a
     failure is left for the next request."""
     now = time.time() if now is None else now
     p = svc.paths_fn()
@@ -2044,19 +2044,43 @@ KIT_CALL_LINE = ("refused: %s is the kit bucket of %s: a lab call reads it (GET,
 KEYED_KEEP_LINE = "refused: a server with the tenant key in its user data is never kept past the run"
 KEYED_RUN_SECONDS = (95 + 20) * 60
 """S5 of REVIEW-SQLBACKUP-F5: a lab run that holds a live server with the tenant key in its user data is ended by
-the key service once it is this old (the budget and the teardown of sql-backup-obs)."""
+the key service once it is this old (the budget and the teardown of sql-backup-obs). The default of every tenant;
+KEYED_RUN_SECONDS_BY_TENANT raises it for a named tenant."""
+KEYED_RUN_SECONDS_BY_TENANT = {
+    # The owner's word of 2026-12-15 for tcp-bytg: "да, 720 минут для RDSMA01 И для подобных машин там будут машины с
+    # дисками по терабайту, поэтому открывай на более длительное время." A Veeam restore of 647 GiB to 1 TB takes
+    # about 61 min of download and 116 min of restore, more for bigger disks.
+    "bytg-key": 720 * 60,
+}
+"""The keyed run budget of a tenant that differs from KEYED_RUN_SECONDS, by tenant alias. A fixed table of the code:
+no command and no file a project can change raises it."""
+
+
+def keyed_run_seconds(tenant) -> int:
+    """The keyed run budget of `tenant` (S5): its row of KEYED_RUN_SECONDS_BY_TENANT, under its own name or its
+    other name (tenantname.names), else KEYED_RUN_SECONDS."""
+    for name in sorted(tenantname.names(tenant)):
+        if name in KEYED_RUN_SECONDS_BY_TENANT:
+            return KEYED_RUN_SECONDS_BY_TENANT[name]
+    return KEYED_RUN_SECONDS
+
+
+def holds_keyed(run: dict) -> bool:
+    """True while the run holds a live server with a key in its user data (S5)."""
+    return any(c.get("keyed") and c.get("state") == "live" for c in run.get("created", []))
 
 
 def end_stale_keyed(svc, now: float | None = None) -> list[str]:
-    """End every open lab run that holds a live keyed server and is older than KEYED_RUN_SECONDS: its deletes run as
-    in `awb lab run end`. Called at each lab_run and lab_call request, so a run nobody ends does not keep the key
-    alive for good. Returns the ids of the runs it ended; a failure is left for the next request."""
+    """End every open lab run that holds a live keyed server and is older than the keyed run budget of its tenant
+    (keyed_run_seconds): its deletes run as in `awb lab run end`. Called at each lab_run and lab_call request, so a
+    run nobody ends does not keep the key alive for good. Returns the ids of the runs it ended; a failure is left for
+    the next request."""
     now = time.time() if now is None else now
     p = svc.paths_fn()
     with svc.lab.lock:
         stale = [r for r in load_runs(p) if r.get("state") == "open"
-                 and now - float(r.get("started_ts") or now) > KEYED_RUN_SECONDS
-                 and any(c.get("keyed") and c.get("state") == "live" for c in r.get("created", []))]
+                 and now - float(r.get("started_ts") or now) > keyed_run_seconds(r.get("tenant"))
+                 and holds_keyed(r)]
     ended = []
     for run in stale:
         try:
@@ -2306,7 +2330,7 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
             if parent:
                 entry["parent"] = parent    # the platform deletes a rule with its security group
             if with_key:
-                entry["keyed"] = True               # S5: the run ends by itself after KEYED_RUN_SECONDS
+                entry["keyed"] = True               # S5: the run ends by itself after keyed_run_seconds
             if anchored:
                 entry["anchor"] = anchored
             if egress_word:
@@ -3544,6 +3568,8 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                              "state": run["state"], "started": run.get("started"), "calls": run.get("calls", 0),
                              "kept": sum(1 for c in run.get("created", []) if c.get("state") == "kept"),
                              "minutes": int((time.time() - float(run.get("started_ts") or time.time())) // 60),
+                             "keyed_minutes": keyed_run_seconds(run.get("tenant")) // 60
+                             if run.get("state") == "open" and holds_keyed(run) else None,
                              "left": [{"n": c.get("n"), "label": c["label"], "name": c.get("name"), "state": c["state"],
                                        "error": c.get("error") or c.get("doubt")} for c in left]})
         return {"ok": True, "runs": rows, "kept_list": _kept_rows(load_kept(p, project))}

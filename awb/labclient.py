@@ -1493,9 +1493,12 @@ def _status(project: str | None, root: Path | None = None) -> int:
     if not rows:
         return EXIT_OK
     for r in rows:
-        _print("%s  %s on %s  %s, %d min, %d calls, %d left, %d kept" % (
+        keyed = r.get("keyed_minutes")
+        _print("%s  %s on %s  %s, %d min, %d calls, %d left, %d kept%s" % (
             r["run"], r["project"], r["tenant"], r["state"], r.get("minutes", 0), r.get("calls", 0),
-            len(r.get("left") or []), r.get("kept", 0)))
+            len(r.get("left") or []), r.get("kept", 0),
+            # S5: a run that holds a keyed server ends by itself after the keyed budget of its tenant
+            ", keyed: ends after %d min" % keyed if isinstance(keyed, int) and not isinstance(keyed, bool) else ""))
         for c in r.get("left") or []:
             _print("    #%s %s %s %s%s" % (c.get("n") or "-", c["state"], c["label"], c.get("name") or "",
                                      " (%s)" % _display_error(c["error"]) if c.get("error") else ""))

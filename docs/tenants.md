@@ -853,8 +853,9 @@ when booted, waits for `go/phase1.txt`, writes `phase1.json` (the analysis: `win
 the volume ids of the system and data disks of the target, attached to it) and writes `phase2.json` or
 `phase2.failed`. The run prints the analysis (the domain only as joined or not) and the last console lines of the
 helper on a refusal; the body of a report never goes into the run log. A run with a keyed helper ends by itself
-after 115 minutes (S5): the run checks before it starts that its waits fit (`--phase1-minutes`, `--phase2-minutes`)
-and no wait runs past 105 minutes after the run start, so the run gives the target its volumes back and ends itself
+after the keyed run budget of its tenant (S5): 115 minutes, 720 on bytg-key (the owner's word of 2026-12-15). The run
+checks before it starts that its waits fit (`--phase1-minutes`, `--phase2-minutes`) and no wait runs past the budget
+less 10 minutes (105 or 710) after the run start, so the run gives the target its volumes back and ends itself
 first. The helper data volume is `--helper-disk-gb` (default 300) of `--helper-disk-type` (default SAS; GPSSD or SSD
 move a large backup faster), the target's volumes are `--target-disk-type` (default SAS). The first live run, step by
 step: `docs/migrate-veeam-first-run.md`.

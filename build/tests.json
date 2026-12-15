@@ -44869,8 +44869,50 @@
    "name": "desk ask refuses a plain folder and a side folder that is no worktree",
    "run": ".venv/bin/pytest tests/test_bqxi_desk_ask_side.py::test_desk_ask_refuses_a_plain_folder_and_a_side_folder_that_is_no_worktree",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_keyed_budget_by_tenant.py::test_the_budget_of_bytg_key_is_720_minutes_and_every_other_tenant_keeps_115",
+   "phase": "keyed-budget-by-tenant-2026-12-15",
+   "name": "the budget of bytg key is 720 minutes and every other tenant keeps 115",
+   "run": ".venv/bin/pytest tests/test_keyed_budget_by_tenant.py::test_the_budget_of_bytg_key_is_720_minutes_and_every_other_tenant_keeps_115",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keyed_budget_by_tenant.py::test_a_keyed_run_on_bytg_key_older_than_115_but_younger_than_720_minutes_is_not_ended",
+   "phase": "keyed-budget-by-tenant-2026-12-15",
+   "name": "a keyed run on bytg key older than 115 but younger than 720 minutes is not ended",
+   "run": ".venv/bin/pytest tests/test_keyed_budget_by_tenant.py::test_a_keyed_run_on_bytg_key_older_than_115_but_younger_than_720_minutes_is_not_ended",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keyed_budget_by_tenant.py::test_a_keyed_run_on_bytg_key_older_than_720_minutes_is_ended",
+   "phase": "keyed-budget-by-tenant-2026-12-15",
+   "name": "a keyed run on bytg key older than 720 minutes is ended",
+   "run": ".venv/bin/pytest tests/test_keyed_budget_by_tenant.py::test_a_keyed_run_on_bytg_key_older_than_720_minutes_is_ended",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keyed_budget_by_tenant.py::test_a_keyed_run_on_another_tenant_still_ends_at_115_minutes",
+   "phase": "keyed-budget-by-tenant-2026-12-15",
+   "name": "a keyed run on another tenant still ends at 115 minutes",
+   "run": ".venv/bin/pytest tests/test_keyed_budget_by_tenant.py::test_a_keyed_run_on_another_tenant_still_ends_at_115_minutes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keyed_budget_by_tenant.py::test_the_status_row_of_a_keyed_run_names_its_budget",
+   "phase": "keyed-budget-by-tenant-2026-12-15",
+   "name": "the status row of a keyed run names its budget",
+   "run": ".venv/bin/pytest tests/test_keyed_budget_by_tenant.py::test_the_status_row_of_a_keyed_run_names_its_budget",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keyed_budget_by_tenant.py::test_a_migrate_veeam_run_on_bytg_key_may_wait_up_to_710_minutes",
+   "phase": "keyed-budget-by-tenant-2026-12-15",
+   "name": "a migrate veeam run on bytg key may wait up to 710 minutes",
+   "run": ".venv/bin/pytest tests/test_keyed_budget_by_tenant.py::test_a_migrate_veeam_run_on_bytg_key_may_wait_up_to_710_minutes",
+   "status": "pass"
   }
  ],
- "total_tests": 6410,
+ "total_tests": 6416,
  "checked": "2026-11-22"
 }

@@ -30,7 +30,8 @@ reports/<vm>/go/phase1.txt, writes reports/<vm>/phase1.json (the analysis: REPOR
 waits for reports/<vm>/go/phase2.txt (the volume ids of the target's system and data disks), writes phase2.json or
 phase2.failed. All under the kit bucket.
 
-A run with a keyed helper ends by itself after 115 minutes (S5 of awb/tcp/labadmin.py): the waits are checked against
+A run with a keyed helper ends by itself after the keyed run budget of its tenant (S5 of awb/tcp/labadmin.py,
+keyed_run_seconds: 115 minutes, 720 on bytg-key by the owner's word of 2026-12-15): the waits are checked against
 it before the run starts. Every line the module writes carries rule forms, counts and handles of the step, never an
 id in full or a name of the customer: the backup bucket is written as its token `<bucket:CUST-XXXX:NAME>`.
 """
@@ -333,8 +334,16 @@ def service_read(tenant: str, project: str | None) -> Read:
 # --------------------------------------------------------------------------- steps 2 to 14: the run of one VM
 
 KEYED_RUN_MINUTES = 115
-"""A lab run that holds a keyed server ends by itself after this long (KEYED_RUN_SECONDS of awb/tcp/labadmin.py, S5):
-the waits of a run must fit into it with BUDGET_SPARE to spare."""
+"""A lab run that holds a keyed server ends by itself after this long (KEYED_RUN_SECONDS of awb/tcp/labadmin.py, S5),
+the default of every tenant: keyed_run_minutes gives the budget of one tenant. The waits of a run must fit into it
+with BUDGET_SPARE to spare."""
+
+
+def keyed_run_minutes(tenant: str) -> int:
+    """The keyed run budget of `tenant` in minutes: labadmin.keyed_run_seconds, the one table of the key service."""
+    from awb.tcp import labadmin
+
+    return labadmin.keyed_run_seconds(tenant) // 60
 BUDGET_SPARE = 10
 EGRESS_RULES = (("tcp", 80), ("tcp", 443), ("udp", 123))
 """D2: the rules a run opens on migr-helper-sg with the owner's word, to 0.0.0.0/0, and closes before phase 1."""
@@ -381,7 +390,7 @@ class RunOptions:
     every: float = 15.0
     boot_trim: bool = True
     egress_word: str | None = None
-    egress_minutes: int = 10           # 15 + 50 + 30 + 10 fit the 105 minutes of budget_refusal (L-LAB-7)
+    egress_minutes: int = 10           # 15 + 50 + 30 + 10 fit the 105 minutes of budget_refusal on the default budget (L-LAB-7)
     helper_disk_type: str = "SAS"
     target_disk_type: str = "SAS"
     run_label: str | None = None     # the folder of this run under reports/<vm>/ when the script has ${run}
@@ -402,10 +411,10 @@ def run_label(now: float | None = None) -> str:
 def budget_refusal(o: RunOptions) -> str | None:
     waits = o.boot_minutes + o.phase1_minutes + (o.phase2_minutes if o.target_image else 0) + \
         (o.egress_minutes if o.egress_word else 0)
-    if waits > KEYED_RUN_MINUTES - BUDGET_SPARE:
-        return ("the waits add up to %d min; a run with a keyed helper ends after %d min (S5), so at most %d: "
-                "shorten --phase1-minutes or --phase2-minutes" % (waits, KEYED_RUN_MINUTES,
-                                                                  KEYED_RUN_MINUTES - BUDGET_SPARE))
+    budget = keyed_run_minutes(o.tenant)
+    if waits > budget - BUDGET_SPARE:
+        return ("the waits add up to %d min; a run with a keyed helper ends after %d min on %s (S5), so at most %d: "
+                "shorten --phase1-minutes or --phase2-minutes" % (waits, budget, o.tenant, budget - BUDGET_SPARE))
     return None
 
 
@@ -549,9 +558,10 @@ class Driver:
             now = self.clock()
             if self.deadline is not None and now >= self.deadline:
                 tail = on_fail() if on_fail else ""
+                budget = keyed_run_minutes(self.o.tenant)
                 raise Refused("%s not reached before the keyed run budget ran out (%d min after the run start, the "
-                              "key service ends the run at %d)%s" % (what, KEYED_RUN_MINUTES - BUDGET_SPARE,
-                                                                     KEYED_RUN_MINUTES, "; " + tail if tail else ""))
+                              "key service ends the run at %d)%s" % (what, budget - BUDGET_SPARE, budget,
+                                                                     "; " + tail if tail else ""))
             if now >= end:
                 tail = on_fail() if on_fail else ""
                 raise Refused("%s not reached within %d min%s" % (what, minutes, "; " + tail if tail else ""))
@@ -892,7 +902,7 @@ class Driver:
             return 2
         if not run(4, "run start", lambda: self.lab.start("migrate-veeam %s" % self.p.vm) or "open"):
             return 2
-        self.deadline = self.clock() + (KEYED_RUN_MINUTES - BUDGET_SPARE) * 60
+        self.deadline = self.clock() + (keyed_run_minutes(o.tenant) - BUDGET_SPARE) * 60
         ok = False
         try:
             ok = (run(5, "helper egress", self.s5_egress)
