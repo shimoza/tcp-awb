@@ -6,7 +6,9 @@
 
 A project session asks the desk for desk work (DNS records, Cloudflare, EIPs between projects, tenant steps) instead
 of him copying text by hand. The ask is a file <shared>/notices/desk/<date>-<code>-<n>.md with the same header as a
-dev ask (awb/devask.py): project, title, created, blocks, state. The prompt hook shows a new open ask once to each
+dev ask (awb/devask.py): project, title, created, blocks, state. In a side session's worktree (`awb side start`)
+the ask is the parent project's, found by the check of `awb dev ask` (devask._where), and carries `side` and a
+"Side: NAME" line. The prompt hook shows a new open ask once to each
 desk session (an owner session outside a project and outside a checkout of this repository). `close` writes the note
 into the asking project (notes/from-dev/, the writer of `awb projects note`, its title "desk answer: TITLE") and marks
 the ask closed with it. `--owner-word` stamps the note with his words (awb/ownerword.py).
@@ -36,23 +38,18 @@ def folder(p: config.Paths) -> Path:
 
 
 def write(p: config.Paths, text: str, blocks: bool = False) -> Path:
-    from awb import hooks, projects
-
-    root = hooks.project_root(Path.cwd())
-    if root is None or not codes.is_project_code(root.name):
-        raise devask.AskError("run awb desk ask in a registered project")
-    pr = next((pr for pr in projects.load(p) if pr.code == root.name and
-               Path(pr.path).resolve() == root.resolve() and pr.state in projects.LIVE_STATES), None)
-    if pr is None:
-        raise devask.AskError("run awb desk ask in an active or parked registered project")
+    pr, side = devask._where(p, "ask", "desk")
     if not text.strip():
         raise devask.AskError("give the ask some text")
-    devask.screen(p, "\n".join((pr.code, text)))
+    devask.screen(p, "\n".join((pr.code, side or "", text)))
     title = " ".join(text.splitlines()[0].split())[:120] or "desk request"
     now = datetime.now(timezone.utc)
     data = dict(project=pr.code, title=title, created=now.isoformat(), blocks=blocks, state="open")
-    body = "<!-- %s -->\n# %s\n\nProject: %s\nBlocks: %s\n\n## Text\n\n%s\n" % (
-        json.dumps(data), title, pr.code, "yes" if blocks else "no", text)
+    if side is not None:
+        data["side"] = side
+    body = "<!-- %s -->\n# %s\n\nProject: %s\n%sBlocks: %s\n\n## Text\n\n%s\n" % (
+        json.dumps(data), title, pr.code, "Side: %s\n" % side if side is not None else "",
+        "yes" if blocks else "no", text)
     if len(body.encode("utf-8")) > devask.MAX_BYTES:
         raise devask.AskError("the ask is too large")
     target = folder(p)

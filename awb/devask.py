@@ -183,20 +183,26 @@ def _main_folder(root: Path) -> Path | None:
     return root.parent.parent
 
 
-def _here(p: config.Paths, verb: str):
-    """The registered project of the working folder (a side worktree counts as its project); AskError otherwise."""
+def _where(p: config.Paths, verb: str, command: str = "dev"):
+    """(the registered project of the working folder, the side name or None): a side session's worktree
+    (`<project>/.side/NAME`, _main_folder) counts as its project and names its side; AskError otherwise. `awb dev`
+    and `awb desk ask` (awb/deskask.py) share this one check."""
     from awb import hooks, projects
 
     root = hooks.project_root(Path.cwd())
-    if root is not None:
-        root = _main_folder(root)
-    if root is None or not codes.is_project_code(root.name):
-        raise AskError("run awb dev %s in a registered project" % verb)
-    pr = next((pr for pr in projects.load(p) if pr.code == root.name and
-               Path(pr.path).resolve() == root.resolve() and pr.state in projects.LIVE_STATES), None)
+    main = _main_folder(root) if root is not None else None
+    if main is None or not codes.is_project_code(main.name):
+        raise AskError("run awb %s %s in a registered project" % (command, verb))
+    pr = next((pr for pr in projects.load(p) if pr.code == main.name and
+               Path(pr.path).resolve() == main.resolve() and pr.state in projects.LIVE_STATES), None)
     if pr is None:
-        raise AskError("run awb dev %s in an active or parked registered project" % verb)
-    return pr
+        raise AskError("run awb %s %s in an active or parked registered project" % (command, verb))
+    return pr, (root.name if main != root else None)
+
+
+def _here(p: config.Paths, verb: str):
+    """The registered project of the working folder (a side worktree counts as its project); AskError otherwise."""
+    return _where(p, verb)[0]
 
 
 MAX_VALUE = 300
