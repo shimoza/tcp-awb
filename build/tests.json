@@ -45086,8 +45086,71 @@
    "name": "lab asks of tcp-bqxi 2026-12-15: the end of a worm bucket without retention deletes it",
    "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_the_end_of_a_worm_bucket_without_retention_deletes_it",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_the_window_holds_exactly_his_word",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: the window holds exactly his word",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_the_window_holds_exactly_his_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_te_admin_and_secu_admin_pass_for_a_group_of_the_run_before_the_removal",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: te admin and secu admin pass for a group of the run before the removal",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_te_admin_and_secu_admin_pass_for_a_group_of_the_run_before_the_removal",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw0]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: each condition broken alone keeps the refusal[kw0]",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw0]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw1]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: each condition broken alone keeps the refusal[kw1]",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw2]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: each condition broken alone keeps the refusal[kw2]",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw2]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw3]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: each condition broken alone keeps the refusal[kw3]",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw3]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw4]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: each condition broken alone keeps the refusal[kw4]",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_each_condition_broken_alone_keeps_the_refusal[kw4]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_another_admin_role_stays_refused",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: another admin role stays refused",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_another_admin_role_stays_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_admin_window_1215.py::test_without_the_window_the_refusal_stays",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab admin window of tcp-bqxi 2026-12-15: without the window the refusal stays",
+   "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_without_the_window_the_refusal_stays",
+   "status": "pass"
   }
  ],
- "total_tests": 6441,
+ "total_tests": 6450,
  "checked": "2026-11-22"
 }

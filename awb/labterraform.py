@@ -431,7 +431,26 @@ def _data_roles(plan: dict) -> dict[str, list[str]]:
     return out
 
 
-def _grant_refusals(plan: dict, have: set, groups_of_run: set | None = None) -> list[str]:
+ADMIN_GRANT_WINDOWS = (
+    # ask 2026-12-15-tcp-bqxi-10, owner's word 2026-12-15: "да, открывай до удаления стенда". te_admin and secu_admin
+    # to a group of this one run (made by Terraform, by a call or imported), until the stand removal 2026-12-16
+    # 19:00 MEZ. Any other run, tenant, project, group, role or a later time stays refused.
+    {"project": "tcp-bqxi", "tenants": frozenset(("tcp-10503", "test-10503")), "run": "run-20261214-113019-nx35",
+     "roles": frozenset(("te_admin", "secu_admin")), "until": 1797444000.0},  # 2026-12-16T18:00:00Z
+)
+
+
+def _admin_window(project, tenant, run, now: float | None = None) -> frozenset:
+    """The administrator roles a plan of this project, tenant and run may grant to a group of the run now."""
+    now = time.time() if now is None else now
+    for w in ADMIN_GRANT_WINDOWS:
+        if project == w["project"] and tenant in w["tenants"] and run == w["run"] and now < w["until"]:
+            return w["roles"]
+    return frozenset()
+
+
+def _grant_refusals(plan: dict, have: set, groups_of_run: set | None = None,
+                    admin_ok: frozenset = frozenset()) -> list[str]:
     """The IAM rules of a plan: a role assignment goes to a group this plan makes, the run recorded from Terraform
     or the run made by a call (`groups_of_run`: the live creates of the run the key service lists as importable,
     so also a group this plan imports; ask 2026-12-15-tcp-bqxi-6) and never grants an administrator role; an agency
@@ -464,7 +483,9 @@ def _grant_refusals(plan: dict, have: set, groups_of_run: set | None = None) -> 
             elif not isinstance(role, str) or role not in roles:
                 out.append("%s: its role is not read by name with the data source "
                            "opentelekomcloud_identity_role_v3" % addr)
-            elif any(_admin(n) for n in roles[role]):
+            elif any(_admin(n) for n in roles[role]) and not (
+                    isinstance(group, str) and group in mine and unknown.get("group_id") is not True
+                    and roles[role][0].strip().lower() in admin_ok):     # the system name: te_admin, secu_admin
                 out.append("%s: it grants the administrator role %s" % (addr, [n for n in roles[role] if n][0]))
         elif rtype == "opentelekomcloud_identity_agency_v3":
             names = list(after.get("domain_roles") or [])
@@ -555,11 +576,13 @@ def _import_ok(rtype: str, importing, have: set, importable: dict) -> bool:
 
 
 def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False,
-               importable: dict | None = None) -> list[str]:
+               importable: dict | None = None, tenant: str | None = None, run: str | None = None,
+               now: float | None = None) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied. `importable` is {type: ids}
     of the key service (labtf.importable): the live creates of the run a plan may import."""
     groups = (importable or {}).get("opentelekomcloud_identity_group_v3") if isinstance(importable, dict) else None
-    out: list[str] = _grant_refusals(plan, set(recorded), set(g for g in groups or [] if isinstance(g, str)))
+    out: list[str] = _grant_refusals(plan, set(recorded), set(g for g in groups or [] if isinstance(g, str)),
+                                     _admin_window(project, tenant, run, now))
     config = plan.get("configuration") if isinstance(plan.get("configuration"), dict) else {}
     if isinstance(config.get("root_module"), dict):
         _walk_config(config["root_module"], out)
@@ -867,7 +890,7 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
             raise LabClientError("terraform plan failed (exit %d): nothing was applied" % code)
         plan = _json(*_run(cred, folder, ["show", "-json", "-no-color", plan_file], home, root)[:2], what="plan")
         problems = plan_check(plan, project, cred.recorded, cred.types, destroy=action == "destroy",
-                              importable=cred.importable)
+                              importable=cred.importable, tenant=tenant, run=run)
         labclient.log(root, run, ["plan check: %s" % ("clean" if not problems else "%d findings" % len(problems))]
                       + ["- %s" % _show(p, 2000) for p in problems])
         for p in problems:
