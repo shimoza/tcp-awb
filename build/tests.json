@@ -44652,8 +44652,134 @@
    "name": "the prefix of a cce pod annotation is public",
    "run": ".venv/bin/pytest tests/test_check_kubernetes_hosts.py::test_the_prefix_of_a_cce_pod_annotation_is_public",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_set_bump_and_list_keep_the_register_in_deliverables_md",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "set bump and list keep the register in deliverables md",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_set_bump_and_list_keep_the_register_in_deliverables_md",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[capitals]",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a name or version outside the scheme is refused (capitals)",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[capitals]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[version-in-name]",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a name or version outside the scheme is refused (version-in-name)",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[version-in-name]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[no-minor]",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a name or version outside the scheme is refused (no-minor)",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[no-minor]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[v-prefix]",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a name or version outside the scheme is refused (v-prefix)",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[v-prefix]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[leading-zero]",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a name or version outside the scheme is refused (leading-zero)",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[leading-zero]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[three-parts]",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a name or version outside the scheme is refused (three-parts)",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_name_or_version_outside_the_scheme_is_refused[three-parts]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_bump_of_an_unknown_deliverable_says_to_set_it_first",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "bump of an unknown deliverable says to set it first",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_bump_of_an_unknown_deliverable_says_to_set_it_first",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_an_office_file_made_again_from_the_same_text_has_the_same_content_hash",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "an office file made again from the same text has the same content hash",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_an_office_file_made_again_from_the_same_text_has_the_same_content_hash",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_the_command_runs_in_a_project_and_refuses_outside",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "the command runs in a project and refuses outside",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_the_command_runs_in_a_project_and_refuses_outside",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_version_keeps_its_dot_in_the_key_and_the_layout_takes_it",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a version keeps its dot in the key and the layout takes it",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_version_keeps_its_dot_in_the_key_and_the_layout_takes_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_put_keeps_the_version_of_the_file_name_in_the_key",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "put keeps the version of the file name in the key",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_put_keeps_the_version_of_the_file_name_in_the_key",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_put_with_as_and_a_version_without_extension_keeps_both",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "put with as and a version without extension keeps both",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_put_with_as_and_a_version_without_extension_keeps_both",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_second_put_of_the_same_deliverable_replaces_it_and_never_stamps",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a second put of the same deliverable replaces it and never stamps",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_second_put_of_the_same_deliverable_replaces_it_and_never_stamps",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_changed_deliverable_is_refused_until_its_version_is_raised",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a changed deliverable is refused until its version is raised",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_changed_deliverable_is_refused_until_its_version_is_raised",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_the_owner_set_version_wins_and_a_name_without_version_is_refused",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "the owner set version wins and a name without version is refused",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_the_owner_set_version_wins_and_a_name_without_version_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_a_put_outside_the_register_keeps_the_stamp",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "a put outside the register keeps the stamp",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_a_put_outside_the_register_keeps_the_stamp",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_versions.py::test_the_template_and_the_sync_carry_the_deliverable_rule",
+   "phase": "deliverable-versions-2026-12-15",
+   "name": "the template and the sync carry the deliverable rule",
+   "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_the_template_and_the_sync_carry_the_deliverable_rule",
+   "status": "pass"
   }
  ],
- "total_tests": 6379,
+ "total_tests": 6397,
  "checked": "2026-11-22"
 }

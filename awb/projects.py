@@ -466,6 +466,12 @@ TIME_RULE = ("Every time you tell him is German time with MEZ or MESZ: the put n
              "time beside it.")
 """His word of 2026-12-02: Europe/Berlin everywhere he reads a time. It ends the put line after PUT_KEY_RULE (the
 template holds 30 lines at most); `awb projects sync` appends it there (rulesync.CLAUDE_APPEND)."""
+DELIVERABLE_RULE = ("A deliverable has a fixed name and a version MAJOR.MINOR in DELIVERABLES.md: the file is "
+                    "NAME-VERSION.EXT (`lz-guide-de-1.3.pdf`) and the version line of the document says the same "
+                    "version; `awb deliverable bump NAME` before a changed file goes out, `awb deliverable set NAME "
+                    "VERSION` when he names it himself (his name and version win).")
+"""The owner's word of 2026-12-15 (tcp-bqxi): one naming and version scheme of the deliverables, recorded per
+project (awb/deliverables.py). It ends the put line after TIME_RULE; `awb projects sync` appends it there."""
 REVIEW_ON_WORD = ("- A review (review.js, request check, final check) runs only on his word ('ревью', 'финальная "
                   "вычитка'); a put never waits for it; never ask him about tiers.")
 """The line of task GT (2026-10-27): after the entry nothing stops his work. It opens the review section, on one
@@ -536,7 +542,7 @@ def _claude(code: str, kind: str, customer: str, winlab_offer: bool = False) -> 
         "- Proof goes to evidence/, results to deliverables/, review records to reviews/.\n"
         "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM>/%s/, the month the project started). Name every "
         "deliverable by meaning in lowercase words joined by hyphens, -de or -ru for German or Russian, from the "
-        "start (`mapping-de.md`, not `%s-mapping-de.md`), never with words of the material. " + PUT_KEY_RULE + " " + TIME_RULE + "\n"
+        "start (`mapping-de.md`, not `%s-mapping-de.md`), never with words of the material. " + PUT_KEY_RULE + " " + TIME_RULE + " " + DELIVERABLE_RULE + "\n"
         "- RESOURCES.md lists what the project uses, with platform ids and codes.\n"
         "- %s\n"
         "%s\n"

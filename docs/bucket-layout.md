@@ -97,6 +97,10 @@ the lab key pair of the password store only.
 - `-de` or `-ru` at the end when the document is German or Russian. English carries no suffix: `offer-de.md`.
 - A document issued more than once keeps its first issue plain. Every later issue gets the German time at the end:
   `migration-plan-de-2026-12-05-1815.md`. A second one in the same minute gets `-2`.
+- A deliverable with a version (the owner's word of 2026-12-15) is NAME-VERSION.EXT, the version MAJOR.MINOR with its
+  dot: `lz-guide-de-1.3.pdf`. The project records each name and its version in DELIVERABLES.md (`awb deliverable`).
+  A put of a registered deliverable replaces the object of its name and gets no stamp and no language suffix; a
+  changed file is refused until its version is raised (`awb deliverable bump NAME`).
 - Codes only, never a customer or a person name.
 
 `awb xchg put FILE --kind WORD --lang XX [--as NAME]` builds the name: the stem of `--as` or the kind word, then the

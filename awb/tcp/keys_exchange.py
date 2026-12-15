@@ -276,7 +276,11 @@ def serve_obs(ctx: Context, req: dict, body_path: Path | None, caller: str | Non
         try:
             with _PUT_LOCK:
                 if built:
-                    key = free_key(c, base, ext)
+                    # a registered deliverable (awb/deliverables.py) replaces the object of its name: its version
+                    # is in the name and a changed content raised it before the put (the owner's word of
+                    # 2026-12-15); every other put never overwrites
+                    replace = req.get("replace") is True and versioned(base.rsplit("/", 1)[-1])
+                    key = base + ext if replace else free_key(c, base, ext)
                     if not (own_folder(key, project, lab_folder(ctx, project)) and put_form(key, project) == "flat"):
                         raise XchgError("the key service built no valid key")
                 c.put_file(key, body, "application/octet-stream")
@@ -417,9 +421,24 @@ def name_stem(name) -> str | None:
     run of them and none at either end, at most STEM_MAX characters. None when nothing is left."""
     if not isinstance(name, str):
         return None
-    stem = re.sub(r"[^a-z0-9-]", "-", os.path.splitext(name)[0].lower())
-    stem = re.sub(r"-{2,}", "-", stem).strip("-")[:STEM_MAX].strip("-")
+    # a version MAJOR.MINOR after a hyphen keeps its dot (lz-guide-de-1.3, the owner's word of 2026-12-15); every
+    # other dot parts words as before
+    stem = re.sub(r"[^a-z0-9.-]", "-", os.path.splitext(name)[0].lower())
+    words = stem.split("-")
+    words = [w if i and _VERSION_WORD_RE.fullmatch(w) else w.replace(".", "-") for i, w in enumerate(words)]
+    stem = re.sub(r"-{2,}", "-", "-".join(words)).strip("-")[:STEM_MAX].strip("-.")
+    stem = re.sub(r"-[0-9]{1,3}\.$", "", stem).strip("-")
     return stem or None
+
+
+_VERSION_WORD_RE = re.compile(bucket_layout.VERSION_PART)
+_VERSIONED_RE = re.compile(r".*-%s$" % bucket_layout.VERSION_PART)
+
+
+def versioned(words: str) -> bool:
+    """The words of a key end with a version MAJOR.MINOR (`lz-guide-de-1.3`): a deliverable of the scheme of
+    awb/deliverables.py, whose name is his and gets no language suffix from the key service."""
+    return isinstance(words, str) and bool(_VERSIONED_RE.fullmatch(words))
 
 
 def readable_ok(ident: str, project: str, kind: str | None = None) -> bool:
@@ -493,6 +512,8 @@ def authorise_put(ctx: Context, req: dict) -> None:
             raise XchgError("--as takes a file name")
         if req.get("place") not in (None, bucket_layout.FRONT, bucket_layout.SOURCE):
             raise XchgError("--front or --src, not both")
+        if req.get("replace") not in (None, True):
+            raise XchgError("replace is true or left out")
         return
     if not (allowed_key(key, "PUT", project) and put_form(key, project) == "hex"):
         raise XchgError("a put goes to the key the key service builds (<YYYY-MM>/<code>/<name>)")
@@ -522,7 +543,9 @@ def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, s
             words = stem
         else:
             notes.append(AS_NOT_USED)
-    words = bucket_layout.with_lang(words, lang)
+    if not versioned(words):
+        # a name with a version is a deliverable named by him (awb/deliverables.py): its language stays as he wrote it
+        words = bucket_layout.with_lang(words, lang)
     # what he sends or opens at the top, Markdown, Russian copies and evidence in src/ (2026-12-09); --front or
     # --src of the session overrides the rule for the rare case
     place = req.get("place") or bucket_layout.place_of(words + ext, lang)

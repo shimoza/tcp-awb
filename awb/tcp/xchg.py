@@ -8,8 +8,9 @@
     awb inbox list                                                    both inboxes: id, kind, size, time
     awb xchg put FILE [--kind WORD] [--lang XX] [--as NAME]       a result into <YYYY-MM>/<code>/[src/]
                   [--front|--src]                                 <words>[-de|-ru].<ext> (the stem of --as, else the
-                  [--image --reason TEXT]                         kind word; a re-issue gets the German minute;
-                                                                  Markdown, -ru and evidence go to src/)
+                  [--image --reason TEXT]                         kind word; a re-issue gets the German minute,
+                                                                  a deliverable NAME-VERSION.EXT replaces its
+                                                                  object; Markdown, -ru and evidence go to src/)
                   [--internal-image]                              owner only: an HTML or Markdown file with an image
     awb xchg list                                                 what this project put: the top first, then src/
     awb xchg clean CODE [--older-than DATE] --dry-run|--go        delete what this project put, rows in RESOURCES.md
@@ -55,7 +56,11 @@ alone builds it: `<YYYY-MM>/<code>/<words>[-de|-ru].<ext>`, the month the projec
 top; every Markdown file, every Russian file and text evidence (json, txt, log, csv, yaml, scripts, a file without a
 suffix) go to `src/` of the folder (bucket_layout.place_of, 2026-12-09; --front or --src overrides it), and the HTML
 page of a Markdown put lies at the top under the same stem. A key already taken (the document
-issued again) gets the German stamp before the extension, `-2026-12-05-1815`, then -2, -3. An --as NAME that is no
+issued again) gets the German stamp before the extension, `-2026-12-05-1815`, then -2, -3. A deliverable
+NAME-VERSION.EXT of awb/deliverables.py (`lz-guide-de-1.3.pdf`, the owner's word of 2026-12-15) keeps the dot of its
+version, is put under its own name without a language suffix and replaces the object of that name; the session side
+refuses it first when its version is not the one DELIVERABLES.md records or its content changed since the put at that
+version and records its hash after the put. An --as NAME that is no
 plain name gives the kind and one line that never names it. No name check runs on the --as name or on the key
 (B-089: an object name is inside). Keys of the old forms `<code>/from-session/<date>/<kind>/<code>-<kind>-<rest>`
 and `<code>/from-session/<date>/put-<hex>` stay valid for list, fetch and clean until `awb bucket relayout` moves
@@ -100,7 +105,7 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-from awb import bucket_layout, codes, config
+from awb import bucket_layout, codes, config, deliverables
 
 INBOX = bucket_layout.SHARED_INBOX
 INBOXES = bucket_layout.INBOXES
@@ -1097,7 +1102,8 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
     path = Path(os.path.abspath(path))
     if not path.is_relative_to(Path(os.path.abspath(root))):
         raise XchgError("the file to put must be inside this project")
-    if as_name is not None and not os.path.splitext(as_name)[1]:
+    if as_name is not None and (not os.path.splitext(as_name)[1] or deliverables.split_file(as_name) is not None
+                                and not deliverables.split_file(as_name)[2]):
         # an --as name without an extension takes the file's own (2026-12-09: "--as partner-mail" of a page gave a
         # key without .html and no page beside an md)
         as_name += path.suffix
@@ -1129,6 +1135,12 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
         if problems:
             raise XchgError("; ".join(problems))
         _refuse_traces(snapshot, path)
+        # a deliverable NAME-VERSION.EXT (awb/deliverables.py, the owner's word of 2026-12-15): the registered
+        # version, a raised one when the content changed and the earlier object of the name replaced
+        try:
+            deliverable = deliverables.check_put(root, name, snapshot)
+        except deliverables.DeliverableError as err:
+            raise XchgError(str(err)) from None
         line = putcopy.review_line(root, snapshot)
         copy = Path(tmp) / "upload"
         secrets = putcopy.scrub(snapshot, copy)
@@ -1138,12 +1150,20 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
                     if v is not None})
         if image:
             req.update(image=True, reason=reason)
+        if deliverable is not None:
+            # the key is the file name of the scheme, never the kind word
+            req.update({"as": name, "replace": True})
         a = _ok(_call(req, upload=copy))
     key = a.get("key")
     if not (isinstance(key, str) and put_key_ok(key, code)):
         raise XchgError("the key service named no key of this project for the put")
     if image:
         _log_image(root, key.rsplit("/", 1)[-1], reason)
+    if deliverable is not None:
+        try:
+            deliverables.record_put(root, deliverable)
+        except (OSError, deliverables.DeliverableError):
+            print("awb xchg: the put stands, but %s could not record it" % deliverables.FILE, file=sys.stderr)
     secrets += int(a.get("secrets", 0) or 0)
     # the lines of the key service are its fixed ones; they never carry the name; an --as name it did not use
     # is not repeated either
@@ -1151,6 +1171,10 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
     shown = _public_text(path.name if AS_NOT_USED in notes else name, "file")
     lines = ["put: %s as %s (%d bytes); the owner gets a mail" % (shown, key, a.get("size", 0))]
     lines += ["put: %s" % n for n in notes]
+    if deliverable is not None:
+        lines.append("put: deliverable %s at version %s%s (%s); a changed file needs awb deliverable bump %s first"
+                     % (deliverable["name"], deliverable["version"], ", newly recorded" if deliverable["new"] else "",
+                        deliverables.FILE, deliverable["name"]))
     page = a.get("page")
     page = page if isinstance(page, str) and put_key_ok(page, code) else None
     if page:

@@ -9,7 +9,7 @@ prints the side and the lock state. `awb projects note CODE FILE --after COMMIT`
 In their own module (DELEGATED below, each with main(argv)): awb check, awb gate, awb vault, awb kb, awb ledger,
 awb report, awb career, awb write, awb voice, awb review, awb calc, awb hook, awb images, awb seal, awb egress,
 awb bucket, awb files, awb clean, awb import, awb words, awb rules, awb wipe-learn, awb anon, awb compare, awb reveal, awb price, awb pricebook, awb cloud, awb mirror, awb refresh,
-awb dataset, awb english, awb ask, awb inbox, awb xchg, awb howto, awb start, awb fetch, awb paste, awb material, awb keys,
+awb dataset, awb english, awb ask, awb inbox, awb xchg, awb deliverable, awb howto, awb start, awb fetch, awb paste, awb material, awb keys,
 awb migrate, awb lab, awb tenant, awb api, awb service, awb board, awb web, awb owner, awb ui, awb build, awb pr,
 awb deploy, awb doc, awb docs, awb pdf, awb docx, awb winlab, awb platform-status, awb codex, awb budget, awb exit, awb queue,
 awb open, awb side, awb lessons, awb dev, awb desk, awb version, awb handover, awb cost, awb mcp, awb solutions, awb ux, awb state, awb host,
@@ -1079,6 +1079,8 @@ DELEGATED = {
     "pdf": ("pdf", "a PDF of a Markdown or HTML deliverable, next to it: standard fonts, selectable text; --unicode embeds a font for Cyrillic"),
     "docx": ("docx", "a Word file (.docx) of a Markdown or HTML deliverable for partners who edit with tracked changes: the structure of the PDF"),
     "xchg": ("tcp.xchg", "put a result of this project into its folder of the lab bucket"),
+    "deliverable": ("deliverables", "names and versions of this project's deliverables, the file NAME-VERSION.EXT: "
+                                    "list, set, bump"),
     "docs": ("tcp.docsreport", "proven errors of the TCP documentation as drafts of issues, reviewed in the owner console: "
                                "report find, draft, list, show, set, approve, drop, rework, rewrite, restore, history, "
                                "record, migrate"),

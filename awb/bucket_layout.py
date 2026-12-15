@@ -132,8 +132,12 @@ def folder_of(month: str, code: str) -> str:
 
 # --------------------------------------------------------------------------- names (docs/bucket-layout.md)
 
-NAME_RE = r"[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]{1,5})?"
-"""A file name of the layout: lowercase words by meaning joined by hyphens, a plain extension."""
+VERSION_PART = r"[0-9]{1,3}\.[0-9]{1,3}"
+"""The version MAJOR.MINOR of a deliverable as one word of a name (`lz-guide-de-1.3`, awb/deliverables.py): the one
+place a dot stands inside a stem (the owner's word of 2026-12-15)."""
+NAME_RE = r"[a-z0-9]+(?:-(?:%s|[a-z0-9]+))*(?:\.[a-z0-9]{1,5})?" % VERSION_PART
+"""A file name of the layout: lowercase words by meaning joined by hyphens, a version MAJOR.MINOR as one of them
+(`lz-guide-de-1.3.pdf`), a plain extension."""
 NAME_MAX = 80
 LANG_SUFFIXES = ("de", "ru")
 """The language suffixes a name carries; English carries none."""
@@ -218,7 +222,7 @@ def place_of(name: str, lang: str | None = None) -> str:
     import os
 
     stem, ext = os.path.splitext(name or "")
-    words = issue_of(stem)[0]
+    words = re.sub(r"-%s$" % VERSION_PART, "", issue_of(stem)[0])
     if ext.lower() in SRC_SUFFIXES or lang == "ru" or words == "ru" or words.endswith("-ru"):
         return SOURCE
     return FRONT

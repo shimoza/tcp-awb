@@ -186,6 +186,7 @@ One line each; the docs page next to it has the details and [COMMANDS.md](COMMAN
 | `awb lab run start --listed NAME --owner-word TEXT` | a lab run that may list, empty and delete one old resource RESOURCES.md lists without the project code, on the owner's words | [tenants](docs/tenants.md) |
 | `awb lab winpass SERVER --key FILE` | the Administrator password of a Windows server of a lab run into the owner's password store, never printed; the answer is the entry | [tenants](docs/tenants.md) |
 | `awb tenant kit ALIAS BUCKET` | owner side: the kit bucket of a customer tenant, reached with `awb lab obs put\|get --kit` without a run | [tenants](docs/tenants.md) |
+| `awb deliverable list\|set NAME VERSION\|bump NAME` | the fixed name and the version MAJOR.MINOR of each deliverable of a project, in its DELIVERABLES.md: the file is NAME-VERSION.EXT and the document's version line carries the same version; `awb xchg put` replaces the object of a registered name and refuses a changed file until the version is raised | [bucket layout](docs/bucket-layout.md) |
 | `awb review init`, `claims`, `l0`, `pass` | the review of a deliverable before it leaves | [architect guide](docs/architect-guide.md) |
 | `awb side start NAME --brief FILE` | side work (a report, research) in a headless session of its own; `awb side open NAME` prints how the owner talks to an ended one himself | [architect guide](docs/architect-guide.md) |
 | `awb budget show`, `awb budget model CLASS`, `awb budget sync` | the model budget: which pot pays (the subscription windows, the API credit grants with their expiry), the build runner on the key while the credit would lapse unused, the model per task class (Sonnet for mechanical work, Opus as the floor, Fable only for judgment work) and the shared budget file with the owner's home harness; a daily reading of the Console (grants, purchased, the organisation monthly limit) and of the claude.ai account (usage credits, free Fable resets, the cloud session credit) with warnings before a grant lapses unused or the limit nears; the owner console shows it under Budget | [commands](COMMANDS.md) |
@@ -216,8 +217,10 @@ after a newer one was put (2026-12-09). Every intake for a project also puts its
 the project's folder of the lab bucket, `input/2026-12-09-call-notes.md` named by the content, so the owner sees
 what a file was without his mail (2026-12-09). A name is
 lowercase words by meaning joined by hyphens, `-de` or `-ru` for a German or Russian document and, when the
-document is issued again, the German time at the end: `migration-plan-de-2026-12-05-1815.md`. Every time is German
-time. `tools/bucket_relayout.py` and `tools/bucket_src_archive.py` move the old keys and
+document is issued again, the German time at the end: `migration-plan-de-2026-12-05-1815.md`. A deliverable with a
+version is NAME-VERSION.EXT, `lz-guide-de-1.3.pdf`, recorded in DELIVERABLES.md of the project: a put of it replaces
+the object of its name and a changed file needs a raised version first (`awb deliverable bump NAME`). Every time is
+German time. `tools/bucket_relayout.py` and `tools/bucket_src_archive.py` move the old keys and
 `tools/bucket_input_backfill.py` puts the copies of earlier intakes;
 [docs/bucket-layout.md](docs/bucket-layout.md) has the details.
 
