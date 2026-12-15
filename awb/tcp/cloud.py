@@ -13,7 +13,9 @@
 
 PATH may carry `{project_id}`: the id of the project named like the region, or on a read-only tenant the id of the
 project `--scope` names (a region project or a sub-project like eu-de_<suffix>, by name or id; `awb tenant projects
-ALIAS` lists them), whose region then decides the endpoints. `--list KEY` reads a paged list under
+ALIAS` lists them), whose region then decides the endpoints. PATH and the values of the query may carry
+`{domain_id}`: the account of the tenant (the registered domain of a read-only tenant, the account IAM names for a
+test tenant's key). `--list KEY` reads a paged list under
 KEY and answers one of three states (awb/jobs.py): list, empty or unknown. The command line sends GET only: a
 session checks facts here and changes nothing. The library can send other methods for later jobs.
 
@@ -64,6 +66,8 @@ DOMAIN_HEADER_SERVICES = ("tms",)
 """Global services whose gateway takes a key-signed call only with the account named in X-Domain-Id: without it TMS
 answers 401 TMS.0003 to a key that holds Tenant Guest (tcp-ui5o, 2026-11-20). The client reads the account from IAM
 once when it does not know it."""
+PLACEHOLDERS = ("{project_id}", "{domain_id}")
+"""What a path or a query value may carry for the client to fill: the project of the region and the account."""
 DOMAIN_KNOWN_SERVICES = ("iam", "eps")
 """Global services whose key-signed management calls need the account in X-Domain-Id too: without it IAM answers 403
 to GET /v3/groups and /v3/users even for a key of an admin group member, while the caller's own user and groups read
@@ -168,7 +172,8 @@ class Client:
         budget. Returns the answer of any status; raises CloudError only when there is no answer at all. A call to
         obs is signed the OBS way (awb/obs.py, `Authorization: OBS AK:SIGNATURE`), every other service the way of
         the API gateway (awb/sign.py)."""
-        path = self.expand(path) if "{project_id}" in path else path
+        path = self.expand(path) if any(p in path for p in PLACEHOLDERS) else path
+        query = self.expand_query(query)
         to_obs = service == "obs"
         if to_obs and self.token:
             raise CloudError("OBS takes a key, not a login token")
@@ -331,7 +336,31 @@ class Client:
         return self._domain_id
 
     def expand(self, path: str) -> str:
-        return path.replace("{project_id}", self.project_id())
+        """`path` with {project_id} and {domain_id} filled in (ask 2026-12-15-tcp-bqxi-12)."""
+        if "{project_id}" in path:
+            path = path.replace("{project_id}", self.project_id())
+        if "{domain_id}" in path:
+            path = path.replace("{domain_id}", self.domain_id())
+        return path
+
+    def expand_query(self, query):
+        """`query` (a dict or a list of pairs) with {project_id} and {domain_id} filled in its values; a query
+        without them comes back as it was."""
+        if not query:
+            return query
+        pairs = query.items() if isinstance(query, dict) else query
+        values = [x for _, v in pairs for x in (v if isinstance(v, list) else [v])]
+        if not any(isinstance(x, str) and p in x for x in values for p in PLACEHOLDERS):
+            return query
+
+        def one(v):
+            if isinstance(v, list):
+                return [one(x) for x in v]
+            return self.expand(v) if isinstance(v, str) else v
+
+        if isinstance(query, dict):
+            return {k: one(v) for k, v in query.items()}
+        return [(k, one(v)) for k, v in query]
 
     def list(self, service: str, path: str, key: str, *, query: dict | None = None, paging: str = "marker",
              limit: int = 100, marker_field: str = "id", max_pages: int = 200,

@@ -134,7 +134,7 @@ the Kubernetes objects sent with `X-Cluster-ID`, RDS, OBS, LTS, SMN, CES, DNS an
 alone is read from its job at the end, a route added to a table that is there is taken out again and a create
 whose id cannot be found is listed as "not recorded", never silent. Such a leftover that was deleted in another run
 is taken off with `awb lab run clear N ID --run RUN` (N from `awb lab run status`, ID from the answer in the run
-log): a read of the id must answer 404, nothing is deleted. The end itself settles such a row first: it reads the
+log): a read of the id must answer 404, nothing is deleted. The same takes off a stale Terraform record (below). The end itself settles such a row first: it reads the
 class list of the service once, closes the row as "gone (no item of the run found)" when no item carries the
 project's mark and was made in the run's window, deletes the one item that does and never touches an item it cannot
 prove the run's; an action such as an RDS startup is listed as an action and never as a leftover. Every refusal of the key service and of the lab
@@ -209,16 +209,37 @@ the row of RESOURCES.md is set to deleted.
 
 Terraform runs inside an open run on a lab tenant (dev ask 2026-12-09-tcp-bqxi-4, not on a customer tenant):
 
-    awb lab run terraform plan DIR       plan with the run's credential and the check below; `-- -lock=false` and
-                                         `-- -refresh-only` are passed on, an apply takes neither
-    awb lab run terraform apply DIR      plan, check, apply that plan; the run records what the state holds
+    awb lab run terraform plan DIR       plan with the run's credential and the check below; `-- -lock=false`,
+                                         `-- -refresh-only` and `-- -refresh=false` (a plan only, never with
+                                         -refresh-only) are passed on; the masked JSON of the plan stays in
+                                         DIR/.awb-plan.json
+    awb lab run terraform apply DIR      plan, check, apply that plan; the run records what the state holds;
+                                         `-- -refresh-only` applies a plan that changes the state alone
     awb lab run terraform destroy DIR    plan -destroy, check, apply that plan; the run proves it gone
     awb lab run terraform init DIR [-- -migrate-state]   init with the state in an S3 backend on OBS
     awb lab run terraform output DIR     the outputs of DIR as JSON on standard output, nothing else there
     awb lab run terraform record DIR     report the state of DIR again, no plan (a credential only for a state on
                                          OBS): what a report missed is recorded now
+    awb lab run terraform import DIR ADDRESS ID   terraform import of one resource the run made (the rule of an
+                                         import in a plan below), then the state is reported
     awb lab run terraform state-rm DIR ADDRESS   terraform state rm of one resource the run recorded from
                                          Terraform, no cloud call; the run keeps it as a live create
+
+Every plan of the run leaves `terraform show -json` of itself in DIR/.awb-plan.json (ask 2026-12-15-tcp-bqxi-18) for a
+script of the project: each value Terraform marks sensitive (a change, a state value, an output, a variable) is
+`[sensitive]`, the credential is masked and the lab screen runs over it as over the printed output. The project's
+`.gitignore` gets the line `.awb-plan.json` and the Terraform unit never gets the file. `apply DIR -- -refresh-only`
+(ask -13 point 4) plans with `-refresh-only` and applies that plan only when it has no resource change: the state
+takes what the cloud holds, the cloud is not changed. Any other flag of an apply and every flag of a destroy stay
+refused; `-refresh=false` goes with a plan alone (ask -20), also in the argument check of the Terraform unit.
+
+When an apply or a record finds a resource the run recorded from Terraform no longer in the state of DIR (a test
+apply against a deleted state object, ask 2026-12-15-tcp-bqxi-22), the key service reads it once: a 404 sets it
+removed, any other answer keeps it live and recorded for DIR (`still there` in the output), so a restored state and
+its destroy pass. A state that holds a removed and unproven record again makes that record live, never a second one.
+`awb lab run clear N ID` takes a Terraform record that is live or removed unproven off the run once a read of ID (the
+id its state held) answers 404, for a resource deleted by its id outside Terraform; one that still answers is
+refused, nothing is deleted and the end neither deletes nor reads it again.
 
 A state on OBS (dev ask 2026-12-14-tcp-bqxi-6): a folder with a `backend "s3"` block is prepared once with
 `terraform init -backend=false` (the provider, no credential). `init DIR` then runs inside the run with the object
@@ -226,12 +247,19 @@ rights of a state alone. With `-- -migrate-state` it moves the local state into 
 backend block is gone; the question of the move is answered with yes. The bucket carries the project code in front. A
 script of the project that calls `terraform output -json` reads `output DIR` in its place; a sensitive output keeps its
 name and loses its value. An enterprise project that the same run recorded may be imported, so a rebuild after a removal
-runs (ask -4). A group (`opentelekomcloud_identity_group_v3`) and an identity provider
-(`opentelekomcloud_identity_provider`) may be imported too, each only by the id of a live create of the open run, made
-by a call or by Terraform; the key service lists those ids with the credential (`labtf.importable`). The plan may
-update the imported resource in place (a description, mapping rules), never delete it. The report after the apply
+runs (ask -4). A group (`opentelekomcloud_identity_group_v3`), an identity provider
+(`opentelekomcloud_identity_provider`), a VPC, a subnet, a security group (`opentelekomcloud_vpc_secgroup_v3` or
+`opentelekomcloud_networking_secgroup_v2`), a security group rule (`opentelekomcloud_vpc_secgroup_rule_v3`) and an OBS
+bucket (by its name) may be imported too (asks 2026-12-15-tcp-bqxi-13 and -16), each only by the id of a live create
+of the open run, made by a call or by Terraform (also one a state-rm took out of a state); the key service lists those
+ids with the credential (`labtf.importable`). A security group a call made by the v1, v3 or neutron path counts for
+both group types. The plan may update the imported resource in place (a description, mapping rules), never delete or
+replace it. The report after the apply
 moves the record of the call over to Terraform (same number, the folder, the delete of its type), so the end deletes
-it once. An import of any other id is refused. `state-rm DIR ADDRESS` runs `terraform state rm` on the state of DIR
+it once. An import of any other id is refused. `import DIR ADDRESS ID` (ask -13 point 2) does the same without a plan:
+ADDRESS is one managed resource of a type above, ID a live create of the run of that type; the client asks the
+credential, checks the id against the list of the key service before Terraform runs, runs
+`terraform import -input=false -no-color ADDRESS ID` (the unit takes that form alone) and reports the state. `state-rm DIR ADDRESS` runs `terraform state rm` on the state of DIR
 for a resource the run recorded from Terraform as a live create and refuses any other address before Terraform
 runs. The record stays live outside the folder, so the destroy of the folder leaves it alone and the end deletes it
 by its REST delete and proves it gone. An import into another folder later gives it that folder. The end of a run
@@ -612,6 +640,9 @@ A read-only tenant reads eu-de and eu-nl unless `--region` names others; `awb te
 line of one region still works). `--scope` names a region project or a sub-project (eu-de_<suffix>) by name or id:
 the key service checks it against GET /v3/auth/projects (the tenant's domain, one of its regions), takes a token
 for that project and calls the endpoints of its region. `awb tenant projects ALIAS` lists them, GET only.
+`{domain_id}` in the path or in a query value (`awb cloud call GET iam "/v3/domains/{domain_id}/..."`, `--query
+domain_id={domain_id}`) is filled with the domain id the tenant was registered with; on a test tenant it is the
+account IAM names for its key, and a call whose account is not known is refused before it is sent.
 
 In a terminal `awb tenant add-readonly ALIAS --domain-id ID --login` asks for what pass lacks (account name, user, password; the password is hidden and never echoed or logged), writes the entries under `awb/tenant/ALIAS/login/` itself, registers the tenant, makes one test GET through the key service before any grant and says what failed (403: no programmatic access; 401: password wrong or change pending; MFA needed). It ends with a short text for the customer's admin in German and English: a read-only role, "Programmatic access" ticked, no access key, login protection by virtual MFA off. With the entries in pass already, or without a terminal, it works as before.
 

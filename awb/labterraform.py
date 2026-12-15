@@ -1,14 +1,19 @@
 """Terraform in a lab run (dev ask 2026-12-09-tcp-bqxi-4; the key service side is awb/tcp/labtf.py).
 
     awb lab run terraform plan DIR [--tenant T]      plan with the run's credential; the tag, name and type check
-                                                     (after -- it takes -lock=false and -refresh-only)
+                                                     (after -- it takes -lock=false, -refresh-only or
+                                                     -refresh=false, ask -20); the masked
+                                                     JSON of the plan stays in DIR/.awb-plan.json (ask -18)
     awb lab run terraform apply DIR [--tenant T]     plan, check, apply that plan; the run records what the state holds
+                                                     (after -- it takes -refresh-only: the state alone, ask -13)
     awb lab run terraform destroy DIR [--tenant T]   plan -destroy, check, apply that plan; the run proves it gone
     awb lab run terraform init DIR [-- -migrate-state]   init with the state in an S3 backend on OBS; the flag
                                                      moves it into the bucket, or back without a backend block
     awb lab run terraform output DIR                 the outputs of DIR as JSON on standard output, nothing else there
     awb lab run terraform record DIR [--tenant T]    report the state again without a credential (ask
                                                      2026-12-10-tcp-bqxi-10): what a report missed is recorded
+    awb lab run terraform import DIR ADDRESS ID      terraform import of a live create of the run of a type of
+                                                     IMPORT_TYPES (ask 2026-12-15-tcp-bqxi-13 point 2)
     awb lab run terraform state-rm DIR ADDRESS       terraform state rm of one resource the run recorded from
                                                      Terraform, no cloud call: the run keeps it as a live create and
                                                      the end deletes it (asks of tcp-bqxi, 2026-12-15)
@@ -513,12 +518,20 @@ ROLE_IAM_ALLOWED = frozenset(a.lower() for a in (
 rotation of an OpenID Connect provider by a FunctionGraph function with an agency (dev ask 2026-12-11-tcp-bqxi-12)."""
 
 IMPORT_TYPES = ("opentelekomcloud_enterprise_project_v1", "opentelekomcloud_identity_group_v3",
-                "opentelekomcloud_identity_provider")
-"""Types a plan may import, and only by an id the open run recorded: an enterprise project cannot be deleted, so a
-rebuild in the same run meets the disabled one (ask 2026-12-14-tcp-bqxi-4); a group or an identity provider a call or
-Terraform of the run made (asks of tcp-bqxi, 2026-12-15) by an id the key service lists as importable (labtf.importable,
-a live create of the run). The imported resource may be updated in place in the same plan, never deleted; the report
-after the apply moves its record over to Terraform, so the end deletes it once."""
+                "opentelekomcloud_identity_provider", "opentelekomcloud_vpc_v1", "opentelekomcloud_vpc_subnet_v1",
+                "opentelekomcloud_vpc_secgroup_v3", "opentelekomcloud_vpc_secgroup_rule_v3",
+                "opentelekomcloud_networking_secgroup_v2", "opentelekomcloud_obs_bucket")
+"""Types a plan (or `awb lab run terraform import`) may import, and only by an id the open run recorded: an
+enterprise project cannot be deleted, so a rebuild in the same run meets the disabled one (ask 2026-12-14-tcp-bqxi-4);
+a group, an identity provider, a VPC, a subnet, a security group or rule or an OBS bucket (by its name) a call or
+Terraform of the run made (asks of tcp-bqxi, 2026-12-15, -13 and -16) by an id the key service lists as importable
+(labtf.importable, a live create of the run). The imported resource may be updated in place in the same plan, never
+deleted or replaced; the report after the apply moves its record over to Terraform, so the end deletes it once."""
+
+
+APPLY_FLAGS = ("-refresh-only",)
+"""What an apply of the session may add after -- (ask 2026-12-15-tcp-bqxi-13 point 4): the plan it applies refreshes
+the state only, and its check refuses any resource change."""
 
 
 NODE_POOL = "opentelekomcloud_cce_node_pool_v3"
@@ -577,9 +590,10 @@ def _import_ok(rtype: str, importing, have: set, importable: dict) -> bool:
 
 def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False,
                importable: dict | None = None, tenant: str | None = None, run: str | None = None,
-               now: float | None = None) -> list[str]:
+               now: float | None = None, refresh_only: bool = False) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied. `importable` is {type: ids}
-    of the key service (labtf.importable): the live creates of the run a plan may import."""
+    of the key service (labtf.importable): the live creates of the run a plan may import. A `refresh_only` plan
+    (ask 2026-12-15-tcp-bqxi-13 point 4) changes the state alone: any resource change in it is refused."""
     groups = (importable or {}).get("opentelekomcloud_identity_group_v3") if isinstance(importable, dict) else None
     out: list[str] = _grant_refusals(plan, set(recorded), set(g for g in groups or [] if isinstance(g, str)),
                                      _admin_window(project, tenant, run, now))
@@ -599,6 +613,12 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
         if extra:
             out.append("provider %s sets %s" % (key, ", ".join(extra)))
     known, have = set(types), set(recorded)
+    if refresh_only:
+        for rc in plan.get("resource_changes") or []:
+            actions = ((rc.get("change") or {}).get("actions") or []) if isinstance(rc, dict) else ["?"]
+            if actions not in (["no-op"], ["read"]):
+                out.append("%s: a refresh-only apply changes the state alone, this plan would %s it"
+                           % (rc.get("address") if isinstance(rc, dict) else "?", "/".join(map(str, actions))))
     for rc in plan.get("resource_changes") or []:
         if not isinstance(rc, dict):
             continue
@@ -609,6 +629,8 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
         imported = bool(importing) and _import_ok(rtype, importing, have, importable or {})
         if importing and not imported:
             out.append("%s: an import adopts a resource the run did not make" % addr)
+        elif imported and "delete" in actions and rtype != "opentelekomcloud_enterprise_project_v1":
+            out.append("%s: an imported resource is updated in place at most, never deleted or replaced" % addr)
         if rc.get("mode") != "managed" or actions in (["no-op"], ["read"]):
             continue
         if not rtype.startswith(TYPE_PREFIX):
@@ -820,6 +842,88 @@ def _json(code: int, out: str, what: str) -> dict:
     return data
 
 
+PLAN_JSON = ".awb-plan.json"
+"""DIR/.awb-plan.json: the masked `terraform show -json` of the last plan the run made in DIR (ask
+2026-12-15-tcp-bqxi-18), for a script of the project. The project's .gitignore keeps it out of git; the unit never
+gets it (labtfexec.pack)."""
+PLAN_JSON_NOTE = "# written by awb: the masked plan of a lab Terraform folder stays out of git"
+SENSITIVE = "[sensitive]"
+
+
+def _hide(value, marker):
+    """`value` with every part `marker` (a *_sensitive or sensitive_values of Terraform) names as true hidden."""
+    if marker is True:
+        return SENSITIVE
+    if isinstance(value, dict) and isinstance(marker, dict):
+        return {k: _hide(v, marker.get(k)) for k, v in value.items()}
+    if isinstance(value, list) and isinstance(marker, list):
+        return [_hide(v, marker[i] if i < len(marker) else None) for i, v in enumerate(value)]
+    return value
+
+
+def _hide_module(module) -> None:
+    if not isinstance(module, dict):
+        return
+    for r in module.get("resources") or []:
+        if isinstance(r, dict) and "values" in r:
+            r["values"] = _hide(r["values"], r.get("sensitive_values"))
+    for child in module.get("child_modules") or []:
+        _hide_module(child)
+
+
+def masked_plan(plan: dict) -> dict:
+    """The plan of `terraform show -json` with every value Terraform marks sensitive hidden, as the printed plan
+    shows it: the before and after of a change, the values of the state and of the planned values, an output and a
+    variable the configuration names sensitive. The credential and the lab screen come after it (`_write_plan`)."""
+    plan = json.loads(json.dumps(plan))
+    for key in ("resource_changes", "resource_drift"):
+        for rc in plan.get(key) or []:
+            change = rc.get("change") if isinstance(rc, dict) else None
+            if isinstance(change, dict):
+                for side in ("before", "after"):
+                    if side in change:
+                        change[side] = _hide(change[side], change.get(side + "_sensitive"))
+    for oc in (plan.get("output_changes") or {}).values():
+        if isinstance(oc, dict):
+            for side in ("before", "after"):
+                if side in oc:
+                    oc[side] = _hide(oc[side], oc.get(side + "_sensitive"))
+    for part in (plan.get("planned_values"), (plan.get("prior_state") or {}).get("values")
+                 if isinstance(plan.get("prior_state"), dict) else None):
+        if isinstance(part, dict):
+            _hide_module(part.get("root_module"))
+            for out in (part.get("outputs") or {}).values():
+                if isinstance(out, dict) and out.get("sensitive") and "value" in out:
+                    out["value"] = SENSITIVE
+    config = plan.get("configuration") if isinstance(plan.get("configuration"), dict) else {}
+    declared = ((config.get("root_module") or {}).get("variables") or {}) if isinstance(config.get("root_module"),
+                                                                                     dict) else {}
+    for name, var in (plan.get("variables") or {}).items():
+        if isinstance(var, dict) and (declared.get(name) or {}).get("sensitive") and "value" in var:
+            var["value"] = SENSITIVE
+    return plan
+
+
+def _write_plan(root: Path, folder: Path, plan: dict) -> None:
+    """DIR/.awb-plan.json: the masked plan (sensitive values hidden, the credential masked before, the lab screen as
+    the printed output), written whole or not at all; its line goes into the project's .gitignore first."""
+    from awb import lablog
+
+    lablog.ignore_line(root, PLAN_JSON, PLAN_JSON_NOTE)
+    text = labclient._safe_text(json.dumps(masked_plan(plan), indent=1, sort_keys=True) + "\n")
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".awb-plan-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, folder / PLAN_JSON)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def _remember(root: Path, run: str, rel: str) -> None:
     path = root / labclient.LOG_FOLDER / (run + TF_SUFFIX)
     have = folders(root, run)
@@ -855,9 +959,13 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
     from awb import labtfexec
 
     extra = list(dict.fromkeys(extra or []))
-    if extra and (action != "plan" or set(extra) - set(labtfexec.PLAN_FLAGS)):
-        raise LabClientError("refused: plan takes %s after --, apply and destroy take nothing"
-                             % " and ".join(labtfexec.PLAN_FLAGS))
+    if extra and (action not in ("plan", "apply") or set(extra) - set(
+            labtfexec.PLAN_FLAGS if action == "plan" else APPLY_FLAGS)
+            or {"-refresh=false", "-refresh-only"} <= set(extra)):
+        raise LabClientError("refused: plan takes %s after -- (-refresh=false not with -refresh-only), apply takes "
+                             "%s, destroy takes nothing"
+                             % (", ".join(labtfexec.PLAN_FLAGS), " and ".join(APPLY_FLAGS)))
+    refresh_only = "-refresh-only" in extra
     say = say or (lambda line: labclient._print(line))
     root = labclient._root(start)
     project = labclient._code(root)
@@ -889,8 +997,9 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
         if code != 0:
             raise LabClientError("terraform plan failed (exit %d): nothing was applied" % code)
         plan = _json(*_run(cred, folder, ["show", "-json", "-no-color", plan_file], home, root)[:2], what="plan")
+        _write_plan(root, folder, plan)
         problems = plan_check(plan, project, cred.recorded, cred.types, destroy=action == "destroy",
-                              importable=cred.importable, tenant=tenant, run=run)
+                              importable=cred.importable, tenant=tenant, run=run, refresh_only=refresh_only)
         labclient.log(root, run, ["plan check: %s" % ("clean" if not problems else "%d findings" % len(problems))]
                       + ["- %s" % _show(p, 2000) for p in problems])
         for p in problems:
@@ -945,9 +1054,12 @@ def _record_state(root: Path, project: str, tenant: str, run: str, rel: str, fol
     lines += ["recorded #%s %s %s%s" % (e.get("n"), e.get("label"), e.get("name"),
                                         _note(e)) for e in answer.get("recorded") or []]
     lines += ["removed #%s %s %s" % (e.get("n"), e.get("label"), e.get("name")) for e in answer.get("removed") or []]
-    lines += ["unproven #%s %s %s: still answers a read, the end deletes it" % (e.get("n"), e.get("label"),
-                                                                                e.get("name"))
+    lines += ["unproven #%s %s %s: a read still answers or met a rate limit; awb lab run terraform record %s or the "
+              "end reads it again" % (e.get("n"), e.get("label"), e.get("name"), rel)
               for e in answer.get("unproven") or []]
+    lines += ["still there #%s %s %s: it left the state of %s but a read of it does not answer 404, so the run keeps "
+              "it live for the folder" % (e.get("n"), e.get("label"), e.get("name"), rel)
+              for e in answer.get("still_there") or []]
     labclient.log(root, run, ["## %s terraform %s %s: %s" % (stamp(), action, rel, lines[0])] + lines[1:])
     for line in lines:
         say(line)
@@ -1019,6 +1131,60 @@ def state_rm_command(given: str, address: str, *, tenant: str | None = None, sta
             return EXIT_LEFT
         say("kept #%s %s %s: out of the state of %s, a live create of the run, the end deletes it"
             % (kept.get("n"), kept.get("label"), kept.get("name"), rel))
+        return EXIT_OK
+    finally:
+        if cred is not None:
+            cred.forget()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+ADDRESS_TYPE_RE = re.compile(r"(?:^|\.)([a-z][a-z0-9_]{0,79})\.[A-Za-z_][A-Za-z0-9_-]{0,63}(?:\[[^\]]*\])?$")
+"""The resource type of a managed resource address (labtfexec.STATE_ADDRESS_RE)."""
+
+
+def import_command(given: str, address: str, rid: str, *, tenant: str | None = None, start: Path | None = None,
+                   say=None) -> int:
+    """awb lab run terraform import DIR ADDRESS ID (ask 2026-12-15-tcp-bqxi-13 point 2): `terraform import` of one
+    resource into the state of DIR under the rule of an import in a plan: a type of IMPORT_TYPES and an id the key
+    service lists as a live create of the open run (`_import_ok`). Then the state is reported, so the record of the
+    call becomes the record of Terraform and the end deletes it once."""
+    from awb import labtfexec
+
+    say = say or (lambda line: labclient._print(line))
+    root = labclient._root(start)
+    project = labclient._code(root)
+    tenant, run = labclient._pick(root, tenant, None)
+    folder, rel = _folder(root, given)
+    m = ADDRESS_TYPE_RE.search(address) if isinstance(address, str) and labtfexec.STATE_ADDRESS_RE.match(address) \
+        else None
+    if m is None:
+        raise LabClientError("refused: ADDRESS is the address of one managed resource (TYPE.NAME, in modules or with an "
+                             "index), never a data source, a module or a flag")
+    rtype = m.group(1)
+    if rtype not in IMPORT_TYPES:
+        raise LabClientError("refused: an import takes a resource of %s only" % ", ".join(IMPORT_TYPES))
+    if not isinstance(rid, str) or not labtfexec.IMPORT_ID_RE.match(rid):
+        raise LabClientError("refused: ID is the id (or the bucket name) of a live create of the run")
+    _checked(folder, root, rel, say)
+    home = Path(tempfile.mkdtemp(prefix="awb-tf-"))
+    stamp = labclient._stamp
+    cred = None
+    try:
+        cred = _credential(root, project, tenant, run, folder_types(folder, root))
+        if not _import_ok(rtype, {"id": rid}, set(cred.recorded), cred.importable):
+            labclient.log(root, run, ["## %s terraform import %s %s refused: not a live create of the run"
+                                      % (stamp(), rel, address)])
+            raise LabClientError("refused: an import adopts a resource the run did not make (%s is no live create of "
+                                 "%s of this run: awb lab run status lists them)" % (rid, rtype))
+        _remember(root, run, rel)
+        code, out, err = _run(cred, folder, list(labtfexec.IMPORT_ARGS) + [address, rid], home, root)
+        labclient.log(root, run, ["## %s terraform import %s %s: exit %d" % (stamp(), rel, address, code),
+                                  _show(out + err)])
+        say(_show(out + err).rstrip("\n"))
+        _record_state(root, project, tenant, run, rel, folder, cred, home, "import", say)
+        if code != 0:
+            say("terraform import failed (exit %d): the state is reported as it is" % code)
+            return EXIT_LEFT
         return EXIT_OK
     finally:
         if cred is not None:
@@ -1145,8 +1311,8 @@ def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str
 
 
 def main(argv: list[str]) -> int:
-    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- FLAGS of init or plan], or
-    state-rm DIR ADDRESS."""
+    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- FLAGS of init, plan or
+    apply], state-rm DIR ADDRESS or import DIR ADDRESS ID."""
     from awb.cli import SafeParser
 
     ap = SafeParser(prog="awb lab run terraform",
@@ -1154,11 +1320,13 @@ def main(argv: list[str]) -> int:
                                 "tenant, at most 1 h) goes to the Terraform process only; a plan without the tags "
                                 "awb-project and awb-expiry is never applied; the run records what the state holds "
                                 "and awb lab run end destroys it and proves it gone. Exit 0 done, 2 refused, 4 failed")
-    ap.add_argument("action", choices=("init", "plan", "apply", "destroy", "output", "record", "state-rm"))
+    ap.add_argument("action", choices=("init", "plan", "apply", "destroy", "output", "record", "state-rm", "import"))
     ap.add_argument("dir", metavar="DIR", help="the Terraform folder inside the project (terraform init, or "
                     "terraform init -backend=false with a backend block, ran there)")
     ap.add_argument("address", metavar="ADDRESS", nargs="?", default=None,
-                    help="state-rm only: the address of a resource of the state the run recorded")
+                    help="state-rm and import only: the address of a managed resource")
+    ap.add_argument("rid", metavar="ID", nargs="?", default=None,
+                    help="import only: the id (a bucket: its name) of a live create of the run")
     ap.add_argument("--tenant", default=None, help="the tenant of the open run (default: the one open run)")
     cut = argv.index("--") if "--" in argv else len(argv)
     argv, extra = argv[:cut], argv[cut + 1:]
@@ -1167,10 +1335,14 @@ def main(argv: list[str]) -> int:
     except SystemExit as exc:
         return exc.code if isinstance(exc.code, int) else EXIT_REFUSED
     try:
-        if extra and args.action not in ("init", "plan"):
-            raise LabClientError("refused: only init and plan take flags after --")
-        if (args.address is not None) != (args.action == "state-rm"):
-            raise LabClientError("refused: state-rm takes DIR and ADDRESS, every other action DIR alone")
+        if extra and args.action not in ("init", "plan", "apply"):
+            raise LabClientError("refused: only init, plan and apply take flags after --")
+        if (args.address is not None) != (args.action in ("state-rm", "import")) \
+                or (args.rid is not None) != (args.action == "import"):
+            raise LabClientError("refused: state-rm takes DIR and ADDRESS, import DIR, ADDRESS and ID, every other "
+                                 "action DIR alone")
+        if args.action == "import":
+            return import_command(args.dir, args.address, args.rid, tenant=labclient._tenant_name(args.tenant))
         if args.action == "state-rm":
             return state_rm_command(args.dir, args.address, tenant=labclient._tenant_name(args.tenant))
         if args.action == "init":

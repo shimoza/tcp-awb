@@ -216,7 +216,12 @@ def _merge(parent: int, full: int, name: str) -> None:
 
 def ignore(root: Path, folder: str) -> None:
     """`<folder>/full/` in the project's .gitignore, before the full log lands there."""
-    line = str(PurePosixPath(folder) / FULL) + "/"
+    ignore_line(root, str(PurePosixPath(folder) / FULL) + "/", IGNORE_NOTE)
+
+
+def ignore_line(root: Path, line: str, note: str) -> None:
+    """`line` in the project's .gitignore, with `note` above it the first time (also the masked plan of a lab
+    Terraform folder, labterraform.PLAN_JSON)."""
     with _directory(root) as top:
         fd = _open(top, ".gitignore", os.O_RDWR | os.O_CREAT)
         try:
@@ -231,7 +236,7 @@ def ignore(root: Path, folder: str) -> None:
             if line in text.splitlines():
                 return
             add = ("" if not text or text.endswith("\n") else "\n")
-            add += (IGNORE_NOTE + "\n" if IGNORE_NOTE not in text.splitlines() else "") + line + "\n"
+            add += (note + "\n" if note not in text.splitlines() else "") + line + "\n"
             os.lseek(fd, 0, os.SEEK_END)
             data = add.encode("utf-8")
             while data:

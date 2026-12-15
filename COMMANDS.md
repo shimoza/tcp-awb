@@ -2718,9 +2718,9 @@ the open runs of this project and their leftovers
 
 ### `awb lab run clear ITEM ID [--run RUN_ID] [--tenant TENANT] [--project PROJECT]`
 
-name a "not recorded" create of a run by the id its answer gave; a read must prove it gone (404), then the run stops listing it. Nothing is deleted
-- `ITEM`: the number of the "not recorded" create (#N in awb lab run status)
-- `ID`: the platform id the create made, as the answer in the run log shows it
+name a "not recorded" create of a run by the id its answer gave or a Terraform record (live or removed unproven) by the id its state held; a read must prove it gone (404), then the run stops listing it. Nothing is deleted
+- `ITEM`: the number of the "not recorded" create or the Terraform record (#N in awb lab run status)
+- `ID`: the platform id the create made, as the answer in the run log shows it (for a Terraform record the id of its state)
 - `--run RUN_ID`: the run that lists it (default: the open run of the tenant)
 - `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project

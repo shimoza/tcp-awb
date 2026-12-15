@@ -64,8 +64,10 @@ COMMANDS = ("plan", "show", "apply")
 INIT_FLAGS = ("-migrate-state", "-force-copy", "-reconfigure")
 """What an init of the session may add: the move of a state into or out of an S3 backend on OBS (ask
 2026-12-14-tcp-bqxi-6). The unit has no input, so -migrate-state always goes with -force-copy."""
-PLAN_FLAGS = ("-lock=false", "-refresh-only")
-"""What a plan of the session may add: both only look (ask 2026-12-14-tcp-bqxi-15). An apply plans anew without them."""
+PLAN_FLAGS = ("-lock=false", "-refresh-only", "-refresh=false")
+"""What a plan of the session may add: all only look (ask 2026-12-14-tcp-bqxi-15; -refresh=false ask
+2026-12-15-tcp-bqxi-20). An apply plans anew without them. -refresh=false never goes with -destroy or -refresh-only:
+a plan that does not read the platform is for looking only."""
 OUTPUT_ARGS = ("-json", "-no-color")
 _INDEX = r'(?:\[(?:[0-9]{1,6}|"[A-Za-z0-9_.:/@ -]{1,128}")\])?'
 STATE_ADDRESS_RE = re.compile(r"^(?:module\.[A-Za-z_][A-Za-z0-9_-]{0,63}%s\.){0,8}"
@@ -73,10 +75,17 @@ STATE_ADDRESS_RE = re.compile(r"^(?:module\.[A-Za-z_][A-Za-z0-9_-]{0,63}%s\.){0,
                               % (_INDEX, _INDEX))
 """The one address `terraform state rm` takes in a lab run (asks of tcp-bqxi, 2026-12-15): a managed resource, in
 modules or not, with a count or for_each key; never a data source, a flag or a whole module."""
+IMPORT_ID_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$")
+"""The id `terraform import` takes in a lab run (ask 2026-12-15-tcp-bqxi-13 point 2): an id or a bucket name, never a
+flag (no leading dash) and no path."""
+IMPORT_ARGS = ("import", "-input=false", "-no-color")
+"""The fixed head of `terraform import` in a lab run; one managed resource address and one id follow, nothing else."""
 BACKEND_RECORD = ".terraform/terraform.tfstate"
 """Where Terraform keeps the backend a folder was initialised with. The one file of .terraform that goes to the unit
 and back, and only for an init: without it Terraform cannot move a state out of a backend that left the files."""
 RECORD_MAX = 64 * 1024
+PLAN_JSON = ".awb-plan.json"
+"""The masked plan of the session in DIR (labterraform.PLAN_JSON): never sent to the unit."""
 _USER_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 
 
@@ -147,6 +156,8 @@ def pack(root: Path, folder: Path, modules: list[Path]) -> dict[str, str]:
                 rel = path.relative_to(root_real).as_posix()
                 if path.is_symlink() or not path.is_file() or rel in out:
                     continue
+                if name == PLAN_JSON and path.parent == own:
+                    continue        # the masked plan a plan left for the session (labterraform.PLAN_JSON)
                 if not _ok_path(rel) and not path.is_relative_to(own):
                     continue
                 if not _ok_path(rel):
@@ -260,8 +271,11 @@ def _check(req) -> tuple[str, list[str], dict, int, dict]:
                                                  for a in args[1:])
                     or args[:3] == ["init", "-input=false", "-no-color"] and not set(args[3:]) - set(INIT_FLAGS)
                     or args == ["output", *OUTPUT_ARGS]
-                    or len(args) == 3 and args[:2] == ["state", "rm"] and STATE_ADDRESS_RE.match(args[2])):
-        raise ExecError("args are init, plan, show, apply, output or state rm with the options of awb lab run "
+                    or len(args) == 3 and args[:2] == ["state", "rm"] and STATE_ADDRESS_RE.match(args[2])
+                    or len(args) == 5 and tuple(args[:3]) == IMPORT_ARGS and STATE_ADDRESS_RE.match(args[3])
+                    and IMPORT_ID_RE.match(args[4])) \
+            or "-refresh=false" in args[1:] and (args[0] != "plan" or {"-destroy", "-refresh-only"} & set(args)):
+        raise ExecError("args are init, plan, show, apply, output, state rm or import with the options of awb lab run "
                         "terraform only")
     if req.get("backend") is not None and (args[0] != "init" or not isinstance(req["backend"], str)):
         raise ExecError("backend is the backend record of the folder and goes with an init only")

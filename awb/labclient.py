@@ -1144,8 +1144,9 @@ def _parser(action: str) -> argparse.ArgumentParser:
              "end": "delete what the run made, newest first, report created, removed and failed, close the run",
              "status": "the open runs of this project and their leftovers",
              "answer": "the open run backs this answer: its end waits until the owner has checked the answer",
-             "clear": "name a \"not recorded\" create of a run by the id its answer gave; a read must prove it gone "
-                      "(404), then the run stops listing it. Nothing is deleted"}
+             "clear": "name a \"not recorded\" create of a run by the id its answer gave or a Terraform record "
+                      "(live or removed unproven) by the id its state held; a read must prove it gone (404), then "
+                      "the run stops listing it. Nothing is deleted"}
     ap = SafeParser(prog="awb lab run %s" % action, description=helps[action])
     if action == "end":
         ap.add_argument("--keep", default=None, metavar="NAME[,NAME...]",
@@ -1161,8 +1162,10 @@ def _parser(action: str) -> argparse.ArgumentParser:
         ap.add_argument("--run", default=None, metavar="RUN_ID",
                         help="the open run to link (default: the open run of the tenant)")
     if action == "clear":
-        ap.add_argument("item", help="the number of the \"not recorded\" create (#N in awb lab run status)")
-        ap.add_argument("id", help="the platform id the create made, as the answer in the run log shows it")
+        ap.add_argument("item", help="the number of the \"not recorded\" create or the Terraform record (#N in awb "
+                                     "lab run status)")
+        ap.add_argument("id", help="the platform id the create made, as the answer in the run log shows it (for a "
+                                   "Terraform record the id of its state)")
         ap.add_argument("--run", default=None, metavar="RUN_ID",
                         help="the run that lists it (default: the open run of the tenant)")
     if action == "keep":

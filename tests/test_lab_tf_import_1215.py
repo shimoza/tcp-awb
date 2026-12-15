@@ -42,54 +42,6 @@ def _record(svc, run):  # noqa: F811
 # ---------------------------------------------------------------- ask 1: the plan check of an import
 
 
-def test_an_import_of_a_live_create_of_the_run_is_allowed_with_its_update_in_place():
-    group, other = "%032x" % 0x811, "%032x" % 0x812
-    importable = {GROUP_T: [group], IDP_T: [IDP]}
-    ok = labterraform.plan_check(_plan(_import(GROUP_T, group, after={"description": "ops"}),
-                                       _import(IDP_T, IDP, after={"mapping_rules": "[]"})),
-                                 PROJECT, [], TYPES, importable=importable)
-    assert ok == []
-    assert labterraform.plan_check(_plan(_import(GROUP_T, group, actions=("no-op",))), PROJECT, [], TYPES,
-                                   importable=importable) == []
-
-    def text(change, recorded=(), imp=importable):
-        return " ".join(labterraform.plan_check(_plan(change), PROJECT, list(recorded), TYPES, importable=imp))
-    # an id the run did not make (also of an identity provider) and no list at all
-    assert "an import adopts a resource the run did not make" in text(_import(GROUP_T, other))
-    assert "an import adopts" in text(_import(IDP_T, "%s-foreign" % PROJECT))
-    assert "an import adopts" in text(_import(GROUP_T, group), imp=None)
-    # the id of a group of the run is no id of an identity provider; a type outside the list stays refused
-    assert "an import adopts" in text(_import(IDP_T, group))
-    vpc = "opentelekomcloud_vpc_v1"
-    assert "an import adopts" in text(_import(vpc, group), imp={vpc: [group]})
-    # an unimported update of another group and a delete of the imported one stay refused
-    assert "did not record" in text(_resource(GROUP_T, "%s-x" % PROJECT, other, tags=None, actions=("update",)))
-    assert "did not record" in text(_import(GROUP_T, group, actions=("delete", "create")))
-    # the enterprise project keeps its rule: an id the run recorded from Terraform
-    ep = "%08x-7777-4777-8777-%012x" % (0x813, 0x813)
-    assert text(_import(EP_T, ep), recorded=[ep], imp={}) == ""
-
-
-def test_the_service_lists_the_live_creates_of_the_run_a_plan_may_import():
-    group, gone, tf_group = "%032x" % 0x821, "%032x" % 0x822, "%032x" % 0x823
-    ep = "%08x-7777-4777-8777-%012x" % (0x824, 0x824)
-    run = {"created": [
-        {"label": "iam groups", "state": "live", "delete": {"method": "DELETE", "service": "iam",
-                                                            "path": "/v3/groups/%s" % group}},
-        {"label": "iam groups", "state": "removed", "delete": {"method": "DELETE", "service": "iam",
-                                                               "path": "/v3/groups/%s" % gone}},
-        {"label": "iam identity_providers", "state": "live",
-         "delete": {"method": "DELETE", "service": "iam", "path": "/v3/OS-FEDERATION/identity_providers/%s" % IDP}},
-        {"label": "eps enterprise-projects", "state": "live",
-         "delete": {"method": "POST", "service": "eps", "path": "/v1.0/enterprise-projects/%s/action" % ep}},
-        {"label": "vpc vpcs", "state": "live", "delete": {"method": "DELETE", "service": "vpc",
-                                                          "path": "/v1/%s/vpcs/%s" % (P_DE, VPC)}},
-        {"label": "terraform iam groups", "state": "live", "tf_type": GROUP_T, "tf_id": tf_group,
-         "delete": {"method": "DELETE", "service": "iam", "path": "/v3/groups/%s" % tf_group}},
-    ]}
-    assert labtf.importable(run) == {EP_T: [ep], GROUP_T: sorted([group, tf_group]), IDP_T: [IDP]}
-
-
 def test_an_imported_create_of_a_call_becomes_the_record_of_terraform_and_goes_once(session, fake):  # noqa: F811
     svc, uid = session
     run = run_op(svc, uid, "start")["run"]

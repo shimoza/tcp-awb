@@ -44780,20 +44780,6 @@
    "status": "pass"
   },
   {
-   "id": "tests/test_lab_tf_import_1215.py::test_an_import_of_a_live_create_of_the_run_is_allowed_with_its_update_in_place",
-   "phase": "lab-tf-import-2026-12-15",
-   "name": "an import of a live create of the run is allowed with its update in place",
-   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_an_import_of_a_live_create_of_the_run_is_allowed_with_its_update_in_place",
-   "status": "pass"
-  },
-  {
-   "id": "tests/test_lab_tf_import_1215.py::test_the_service_lists_the_live_creates_of_the_run_a_plan_may_import",
-   "phase": "lab-tf-import-2026-12-15",
-   "name": "the service lists the live creates of the run a plan may import",
-   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_the_service_lists_the_live_creates_of_the_run_a_plan_may_import",
-   "status": "pass"
-  },
-  {
    "id": "tests/test_lab_tf_import_1215.py::test_an_imported_create_of_a_call_becomes_the_record_of_terraform_and_goes_once",
    "phase": "lab-tf-import-2026-12-15",
    "name": "an imported create of a call becomes the record of terraform and goes once",
@@ -45149,8 +45135,302 @@
    "name": "lab admin window of tcp-bqxi 2026-12-15: without the window the refusal stays",
    "run": ".venv/bin/pytest tests/test_lab_admin_window_1215.py::test_without_the_window_the_refusal_stays",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_service_lists_network_and_bucket_creates_of_a_call_by_their_import_id",
+   "phase": "lab-tf-import-2026-12-16",
+   "name": "the service lists network and bucket creates of a call by their import id",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_service_lists_network_and_bucket_creates_of_a_call_by_their_import_id",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_plan_imports_a_network_or_bucket_create_of_the_run_and_updates_it_in_place",
+   "phase": "lab-tf-import-2026-12-16",
+   "name": "a plan imports a network or bucket create of the run and updates it in place",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_plan_imports_a_network_or_bucket_create_of_the_run_and_updates_it_in_place",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_plan_import_of_a_group_keeps_its_rule_and_another_type_stays_refused",
+   "phase": "lab-tf-import-2026-12-16",
+   "name": "a plan import of a group keeps its rule and another type stays refused",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_plan_import_of_a_group_keeps_its_rule_and_another_type_stays_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_an_imported_vpc_of_a_call_becomes_the_record_of_terraform_and_goes_once",
+   "phase": "lab-tf-import-2026-12-16",
+   "name": "an imported vpc of a call becomes the record of terraform and goes once",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_an_imported_vpc_of_a_call_becomes_the_record_of_terraform_and_goes_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_v1_security_group_of_a_call_imported_as_v3_keeps_one_record",
+   "phase": "lab-tf-import-2026-12-16",
+   "name": "a v1 security group of a call imported as v3 keeps one record",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_v1_security_group_of_a_call_imported_as_v3_keeps_one_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_create_of_another_run_stays_out_of_the_import_list",
+   "phase": "lab-tf-import-2026-12-16",
+   "name": "a create of another run stays out of the import list",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_create_of_another_run_stays_out_of_the_import_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_service_lists_the_live_creates_of_the_run_a_plan_may_import_with_the_network",
+   "phase": "lab-tf-import-2026-12-16",
+   "name": "the service lists the live creates of the run a plan may import with the network",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_service_lists_the_live_creates_of_the_run_a_plan_may_import_with_the_network",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_plan_leaves_its_masked_json_in_the_folder_and_out_of_git",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "a plan leaves its masked json in the folder and out of git",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_plan_leaves_its_masked_json_in_the_folder_and_out_of_git",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_masked_plan_hides_lists_drift_and_output_changes",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the masked plan hides lists drift and output changes",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_masked_plan_hides_lists_drift_and_output_changes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_an_apply_refresh_only_applies_a_plan_without_resource_changes",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "an apply refresh only applies a plan without resource changes",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_an_apply_refresh_only_applies_a_plan_without_resource_changes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_refresh_only_plan_with_a_change_and_other_flags_stay_refused",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "a refresh only plan with a change and other flags stay refused",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_refresh_only_plan_with_a_change_and_other_flags_stay_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_rate_limited_proof_read_leaves_the_record_unproven_and_record_proves_it",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "a rate limited proof read leaves the record unproven and record proves it",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_rate_limited_proof_read_leaves_the_record_unproven_and_record_proves_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_a_proof_read_that_answers_stays_unproven_and_a_server_error_is_read_again",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "a proof read that answers stays unproven and a server error is read again",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_a_proof_read_that_answers_stays_unproven_and_a_server_error_is_read_again",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_end_keeps_a_rate_limited_record_unproven_instead_of_live",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the end keeps a rate limited record unproven instead of live",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_end_keeps_a_rate_limited_record_unproven_instead_of_live",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_import_command_takes_a_live_create_of_the_run_and_the_end_deletes_it_once",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the import command takes a live create of the run and the end deletes it once",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_import_command_takes_a_live_create_of_the_run_and_the_end_deletes_it_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_import_command_refuses_an_id_not_of_the_run_a_type_outside_and_odd_arguments",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the import command refuses an id not of the run a type outside and odd arguments",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_import_command_refuses_an_id_not_of_the_run_a_type_outside_and_odd_arguments",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args0-True]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args0-True]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args0-True]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args1-True]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args1-True]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args1-True]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args2-False]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args2-False]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args2-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args3-False]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args3-False]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args3-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args4-False]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args4-False]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args4-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args5-False]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args5-False]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args5-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args6-False]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args6-False]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args6-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args7-False]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args7-False]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args7-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args8-False]",
+   "phase": "lab-tf-asks-2026-12-16",
+   "name": "the unit takes import of one resource address and one id only[args8-False]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1216.py::test_the_unit_takes_import_of_one_resource_address_and_one_id_only[args8-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_domain_id_fill_1215.py::test_a_read_only_login_tenant_fills_domain_id_in_the_path_and_the_query",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "domain id fill 2026-12-15: a read only login tenant fills domain id in the path and the query",
+   "run": ".venv/bin/pytest tests/test_domain_id_fill_1215.py::test_a_read_only_login_tenant_fills_domain_id_in_the_path_and_the_query",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_domain_id_fill_1215.py::test_a_read_only_key_tenant_fills_its_registered_domain_id",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "domain id fill 2026-12-15: a read only key tenant fills its registered domain id",
+   "run": ".venv/bin/pytest tests/test_domain_id_fill_1215.py::test_a_read_only_key_tenant_fills_its_registered_domain_id",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_domain_id_fill_1215.py::test_a_test_tenant_fills_the_account_iam_names_for_its_key",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "domain id fill 2026-12-15: a test tenant fills the account iam names for its key",
+   "run": ".venv/bin/pytest tests/test_domain_id_fill_1215.py::test_a_test_tenant_fills_the_account_iam_names_for_its_key",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_domain_id_fill_1215.py::test_a_tenant_whose_account_is_not_known_is_refused_before_anything_is_sent",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "domain id fill 2026-12-15: a tenant whose account is not known is refused before anything is sent",
+   "run": ".venv/bin/pytest tests/test_domain_id_fill_1215.py::test_a_tenant_whose_account_is_not_known_is_refused_before_anything_is_sent",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_domain_id_fill_1215.py::test_the_client_fills_a_dict_and_a_list_query_and_leaves_others_as_they_are",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "domain id fill 2026-12-15: the client fills a dict and a list query and leaves others as they are",
+   "run": ".venv/bin/pytest tests/test_domain_id_fill_1215.py::test_the_client_fills_a_dict_and_a_list_query_and_leaves_others_as_they_are",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_a_plan_with_refresh_false_passes_to_terraform_and_the_unit_takes_it",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: a plan with refresh false passes to terraform and the unit takes it",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_a_plan_with_refresh_false_passes_to_terraform_and_the_unit_takes_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_refresh_false_with_apply_destroy_or_refresh_only_is_refused",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: refresh false with apply destroy or refresh only is refused",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_refresh_false_with_apply_destroy_or_refresh_only_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-refresh=true]",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: other plan flags stay refused (-refresh=true)",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-refresh=true]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-target=x]",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: other plan flags stay refused (-target=x)",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-target=x]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-replace=x]",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: other plan flags stay refused (-replace=x)",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-replace=x]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-var=a=b]",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: other plan flags stay refused (-var=a=b)",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-var=a=b]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-parallelism=1]",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: other plan flags stay refused (-parallelism=1)",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_other_plan_flags_stay_refused[-parallelism=1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_an_apply_against_an_empty_state_keeps_records_whose_read_answers",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: an apply against an empty state keeps records whose read answers",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_an_apply_against_an_empty_state_keeps_records_whose_read_answers",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_a_restored_state_revives_an_unproven_record_once_and_the_end_deletes_it_once",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: a restored state revives an unproven record once and the end deletes it once",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_a_restored_state_revives_an_unproven_record_once_and_the_end_deletes_it_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_clear_takes_off_a_terraform_record_deleted_outside_terraform",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: clear takes off a terraform record deleted outside terraform",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_clear_takes_off_a_terraform_record_deleted_outside_terraform",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_clear_takes_a_removed_unproven_terraform_record_once_its_read_answers_404",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: clear takes a removed unproven terraform record once its read answers 404",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_clear_takes_a_removed_unproven_terraform_record_once_its_read_answers_404",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_stale_records.py::test_clear_refuses_a_terraform_record_whose_read_still_answers_or_another_id",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab Terraform asks -20 and -22 of 2026-12-15: clear refuses a terraform record whose read still answers or another id",
+   "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_clear_refuses_a_terraform_record_whose_read_still_answers_or_another_id",
+   "status": "pass"
   }
  ],
- "total_tests": 6450,
+ "total_tests": 6490,
  "checked": "2026-11-22"
 }

@@ -19,7 +19,10 @@ tenant, never tcp-10498):
                  like every other create. A type outside TF_DELETES is refused before an apply by the client; one
                  that reaches the service anyway is recorded "not recorded" and the end names it. After a destroy a
                  recorded resource that left the state is set to removed and read once (`_prove_now`); a read that
-                 still answers leaves it unproven, the status lists it and the end deletes it.
+                 still answers leaves it unproven, the status lists it and the end deletes it. After an apply (or a
+                 record) a recorded resource that left the state is read once and set to removed only when the
+                 read answers 404; otherwise it stays live and recorded for the folder (ask
+                 2026-12-15-tcp-bqxi-22); a state that holds a removed and unproven record again makes it live.
 """
 from __future__ import annotations
 
@@ -383,15 +386,52 @@ def _open(svc, req: dict, uid: int, caller):
 
 
 TF_IMPORTS = ("opentelekomcloud_enterprise_project_v1", "opentelekomcloud_identity_group_v3",
-              "opentelekomcloud_identity_provider")
+              "opentelekomcloud_identity_provider", "opentelekomcloud_vpc_v1", "opentelekomcloud_vpc_subnet_v1",
+              "opentelekomcloud_vpc_secgroup_v3", "opentelekomcloud_vpc_secgroup_rule_v3",
+              "opentelekomcloud_networking_secgroup_v2", "opentelekomcloud_obs_bucket")
 """Types a plan may import, only by the id of a live create of the open run, made by a call or by Terraform (asks
-of tcp-bqxi, 2026-12-15): the run owns it already, the import changes who manages it, not whether the end deletes it."""
+of tcp-bqxi, 2026-12-15, and 2026-12-15-tcp-bqxi-13/-16 for the network and the bucket): the run owns it already, the
+import changes who manages it, not whether the end deletes it. A bucket is imported by its name."""
+_SECGROUP_FORMS = (("vpc", "DELETE", "/v1/{project_id}/security-groups/{id}"),
+                   ("vpc", "DELETE", "/v3/{project_id}/vpc/security-groups/{id}"),
+                   ("vpc", "DELETE", "/v2.0/security-groups/{id}"))
+_RULE_FORMS = (("vpc", "DELETE", "/v1/{project_id}/security-group-rules/{id}"),
+               ("vpc", "DELETE", "/v3/{project_id}/vpc/security-group-rules/{id}"),
+               ("vpc", "DELETE", "/v2.0/security-group-rules/{id}"))
+IMPORT_FORMS: dict[str, tuple] = {
+    # a security group or a rule a call made by the v1, v3 or neutron form is the same group for both Terraform
+    # types of it (labadmin.group_deleted reads all three forms the same way)
+    "opentelekomcloud_vpc_secgroup_v3": _SECGROUP_FORMS,
+    "opentelekomcloud_networking_secgroup_v2": _SECGROUP_FORMS,
+    "opentelekomcloud_vpc_secgroup_rule_v3": _RULE_FORMS,
+}
+"""The recorded deletes of a call that stand for a resource of an import type, beside its own delete of TF_DELETES:
+(service, method, path template), {id} the import id, any other {...} one path segment."""
 
 
 def _template_re(template: str) -> re.Pattern:
-    """The paths a delete template of TF_DELETES stands for: {id} captured, {project_id} any one segment."""
-    out = re.escape(template).replace(re.escape("{project_id}"), "[^/]+")
-    return re.compile("^%s$" % out.replace(re.escape("{id}"), "(%s)" % TF_ID_RE.pattern.strip("^$")))
+    """The paths a delete template of TF_DELETES stands for: {id} captured, {project_id} and any other parent
+    ({vpc_id} of a subnet) one segment each."""
+    out = re.escape(template).replace(re.escape("{id}"), "(%s)" % TF_ID_RE.pattern.strip("^$"))
+    return re.compile("^%s$" % re.sub(r"\\\{[a-z_]+\\\}", "[^/]+", out))
+
+
+def _forms(rtype: str) -> tuple:
+    _label, service, method, template = TF_DELETES[rtype]
+    return ((service, method, template),) + tuple(f for f in IMPORT_FORMS.get(rtype, ())
+                                                  if f != (service, method, template))
+
+
+def import_id(rtype: str, delete: dict) -> str | None:
+    """The import id of `rtype` a recorded delete stands for (the id in its path), None when it is no delete of
+    that type."""
+    if rtype not in TF_IMPORTS or not isinstance(delete, dict):
+        return None
+    for service, method, template in _forms(rtype):
+        m = _template_re(template).match(str(delete.get("path") or ""))
+        if m and (delete.get("method"), delete.get("service")) == (method, service):
+            return m.group(1)
+    return None
 
 
 def _same_delete(a: dict, b: dict) -> bool:
@@ -408,7 +448,8 @@ def _same_delete(a: dict, b: dict) -> bool:
 
 def importable(run: dict) -> dict[str, list[str]]:
     """{type: ids} a plan of the run may import: the live creates of the run of a type of TF_IMPORTS, those Terraform
-    recorded by their type and id, those a call made by the delete the type has in TF_DELETES."""
+    recorded by their type and id, those a call made by the delete the type has in TF_DELETES (or one of its
+    IMPORT_FORMS; a bucket by its name)."""
     out: dict[str, set] = {}
     for c in run.get("created", []):
         if c.get("state") != "live":
@@ -419,10 +460,9 @@ def importable(run: dict) -> dict[str, list[str]]:
             continue
         d = c.get("delete") if isinstance(c.get("delete"), dict) else {}
         for rtype in TF_IMPORTS:
-            _label, service, method, template = TF_DELETES[rtype]
-            m = _template_re(template).match(str(d.get("path") or ""))
-            if m and (d.get("method"), d.get("service")) == (method, service):
-                out.setdefault(rtype, set()).add(m.group(1))
+            rid = import_id(rtype, d)
+            if rid:
+                out.setdefault(rtype, set()).add(rid)
     return {t: sorted(ids) for t, ids in sorted(out.items())}
 
 
@@ -783,7 +823,10 @@ def _adopt(run: dict, e: dict) -> dict | None:
     for c in run.get("created", []):
         if c.get("tf_id") or c.get("state") not in ("live", "failed"):
             continue
-        if not _same_delete(c.get("delete") if isinstance(c.get("delete"), dict) else {}, e["delete"]):
+        d = c.get("delete") if isinstance(c.get("delete"), dict) else {}
+        if not _same_delete(d, e["delete"]) and not (
+                e.get("tf_type") in TF_IMPORTS and import_id(e["tf_type"], d) == str(e.get("tf_id"))):
+            # a security group a call made by the v1 form is the one a v3 type imports (IMPORT_FORMS)
             continue
         c.update({k: v for k, v in e.items() if k not in ("n", "at")})
         c["state"] = "live"
@@ -838,6 +881,7 @@ def report(svc, req: dict, uid: int, caller) -> dict:
     region = labadmin._regions(svc, alias)[0]
     added, gone = [], []
     doubt: list[tuple] = []
+    left: list[tuple] = []
     with svc.lab.lock:
         run = labadmin.open_run(p, project, alias) or run
         # by type and id: the id of a key pair, a bucket or an identity provider is its name, so two of them may
@@ -847,6 +891,12 @@ def report(svc, req: dict, uid: int, caller) -> dict:
                 and c.get("state") in ("live", "failed", "unrecorded", "kept")}
         n = len(run.get("created", []))
         for r in rows:
+            if (r["type"], r["id"]) not in have and _revive(run, r, folder):
+                # a record an earlier report set to removed without a 404 proof and the state holds again (a state
+                # restored after a test apply, ask 2026-12-15-tcp-bqxi-22): the one record is live again, never a
+                # second one
+                have.add((r["type"], r["id"]))
+                continue
             if (r["type"], r["id"]) in have:
                 if step == "applied":
                     _follow(run, r, folder)
@@ -879,6 +929,11 @@ def report(svc, req: dict, uid: int, caller) -> dict:
                     and c.get("state") in ("live", "failed", "unrecorded") and not c.get("kept_word"):
                 # a key or an enterprise project the owner's word keeps stays live: the end takes its action, reads
                 # it and names it kept
+                if step == "applied" and c["state"] != "unrecorded":
+                    # an apply or a record does not delete by itself what left the state (a state object deleted
+                    # or replaced, ask 2026-12-15-tcp-bqxi-22): only a read that answers 404 sets it removed below
+                    left.append((c.get("n"), dict(c.get("delete") or {})))
+                    continue
                 was = c["state"]
                 c["state"] = "removed"
                 c["removed_in"] = "terraform destroy"
@@ -886,10 +941,17 @@ def report(svc, req: dict, uid: int, caller) -> dict:
                     c["unproven"] = True
                     doubt.append((run["id"], c.get("n"), dict(c.get("delete") or {})))
                 gone.append(c)
+        # what an earlier report of the folder left unproven (a read met a rate limit, ask 2026-12-15-tcp-bqxi-17)
+        # is read again: `awb lab run terraform record DIR` proves it now
+        again = {n for _r, n, _d in doubt}
+        doubt += [(run["id"], c.get("n"), dict(c.get("delete") or {})) for c in run.get("created", [])
+                  if c.get("tf_dir") == folder and c.get("state") == "removed" and c.get("unproven")
+                  and c.get("n") not in again]
         run.setdefault("terraform", []).append({"step": step, "dir": folder, "at": labadmin._now(),
                                                 "resources": len(rows)})
         labadmin.save(p, run)
     labadmin._prove_now(svc, p, alias, login, run["id"], doubt)
+    gone, there = _prove_left(svc, p, project, alias, login, run, folder, left, gone)
     with svc.lab.lock:
         run = labadmin.open_run(p, project, alias) or run
         unproven = [c for c in run.get("created", []) if c.get("tf_dir") == folder and c.get("unproven")]
@@ -899,4 +961,45 @@ def report(svc, req: dict, uid: int, caller) -> dict:
             "recorded": [{"n": e["n"], "label": e["label"], "name": e["name"], "state": e["state"],
                           "reason": e.get("reason")} for e in added],
             "removed": [{"n": c.get("n"), "label": c["label"], "name": c.get("name")} for c in gone],
-            "unproven": [{"n": c.get("n"), "label": c["label"], "name": c.get("name")} for c in unproven]}
+            "unproven": [{"n": c.get("n"), "label": c["label"], "name": c.get("name")} for c in unproven],
+            "still_there": [{"n": c.get("n"), "label": c["label"], "name": c.get("name")} for c in there]}
+
+
+def _revive(run: dict, row: dict, folder: str) -> bool:
+    """The record of the run of the type and id of `row` that is removed and unproven (no read answered 404 for it):
+    live again in `folder`, the same number, so the end deletes it once. False when there is none."""
+    for c in run.get("created", []):
+        if (c.get("tf_type"), str(c.get("tf_id"))) == (row["type"], row["id"]) and c.get("state") == "removed" \
+                and c.get("unproven") and not c.get("cleared"):
+            c.update(state="live", tf_dir=folder, revived="the state of %s holds it again" % folder)
+            for k in ("unproven", "removed_in", "tf_released"):
+                c.pop(k, None)
+            return True
+    return False
+
+
+def _prove_left(svc, p, project: str, alias: str, login: dict, run: dict, folder: str, left: list[tuple],
+                gone: list[dict]) -> tuple[list[dict], list[dict]]:
+    """The records of `folder` an apply or a record found no longer in the state (ask 2026-12-15-tcp-bqxi-22): one
+    read each, outside the lock; a 404 sets it removed, any other answer (200, a rate limit) leaves it live and
+    recorded for the folder, so a restored state and its destroy pass and the end deletes it once. (gone, still
+    there)."""
+    if not left:
+        return gone, []
+    items = [(n, d) for n, d in left if d.get("service") and d.get("path")]
+    got = labadmin._proof_reads(svc, alias, login, run["id"], items)
+    there = []
+    with svc.lab.lock:
+        run = labadmin.open_run(p, project, alias) or run
+        for c in run.get("created", []):
+            if c.get("n") not in {n for n, _d in left} or c.get("tf_dir") != folder \
+                    or c.get("state") not in ("live", "failed"):
+                continue
+            if got.get(c.get("n")):
+                c["state"] = "removed"
+                c["removed_in"] = "left the state of %s, a read answered 404" % folder
+                gone.append(c)
+            else:
+                there.append(c)
+        labadmin.save(p, run)
+    return gone, there

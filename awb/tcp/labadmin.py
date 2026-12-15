@@ -2975,17 +2975,70 @@ def _settle_cluster_objects(svc, run: dict, alias: str, login: dict) -> bool:
     return changed
 
 
+PROVE_WAITS = (1.0, 2.0, 4.0)
+"""The waits before a proof read is sent again after an answer of a rate limit (429) or a server error (5xx), which
+proves neither that the resource is there nor that it is gone (ask 2026-12-15-tcp-bqxi-17: 56 IAM roles stayed
+"unproven" after a destroy because IAM answered 429)."""
+PROVE_PACE = {"iam": 0.3}
+"""Seconds between two proof reads of one service: IAM takes about 4 calls per second from one address."""
+PROVE_BUDGET = 90.0
+"""Seconds the proof reads of one report may take; a read not done by then stays unproven for now. The end gives
+them END_PROVE_BUDGET of its own END_BUDGET."""
+END_PROVE_BUDGET = 45.0
+
+
+def _limited(status: int) -> bool:
+    return status == 429 or 500 <= status < 600
+
+
+def _prove_read(svc, signer, run_id: str, d: dict, deadline: float) -> bool | None:
+    """True gone, False still there, None not proven for now: a rate limit or a server error answered every try
+    (PROVE_WAITS) or the time of the reads ran out."""
+    for wait in (0.0,) + PROVE_WAITS:
+        if wait:
+            if time.monotonic() + wait > deadline:
+                return None
+            time.sleep(wait)
+        gone, status = _read_gone(svc, signer, run_id, d)
+        if gone:
+            return True
+        if not _limited(status):
+            return False
+    return None
+
+
+def _proof_reads(svc, alias: str, login: dict, run_id: str, items: list[tuple], budget: float | None = None) -> dict:
+    """{key: True, False or None} of a proof read of each (key, delete), paced per service (PROVE_PACE) and held to
+    `budget` seconds (PROVE_BUDGET); a read not sent in time is None."""
+    out: dict = {}
+    deadline = time.monotonic() + (PROVE_BUDGET if budget is None else budget)
+    last: dict[str, float] = {}
+    for key, d in items:
+        if time.monotonic() >= deadline:
+            out[key] = None
+            continue
+        pace = PROVE_PACE.get(str(d.get("service")), 0.0)
+        if pace and d.get("service") in last:
+            left = last[d["service"]] + pace - time.monotonic()
+            if left > 0:
+                time.sleep(left)
+        signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
+        out[key] = _prove_read(svc, signer, run_id, d, deadline)
+        last[str(d.get("service"))] = time.monotonic()
+    return out
+
+
 def _prove_now(svc, p, alias: str, login: dict, run_id: str, doubt: list[tuple]) -> None:
     """Right after a delete of the session that answered a job or a 404: one read of each create it set to removed,
     (run, n, delete) each, in the region of the record. Gone, the removal is proven; still there (an ECS server deletes in the background), it stays
-    "unproven", `awb lab run status` lists it and the end of its run reads it again. The reads run outside the lock
+    "unproven", `awb lab run status` lists it and the end of its run reads it again. A rate limit or a server error is
+    read again after a wait and, still there, leaves the record unproven for now (`_prove_read`): the next report of
+    the folder (`awb lab run terraform record DIR`) or the end reads it again. The reads run outside the lock
     of the runs."""
+    items = [((rid, n), d) for rid, n, d in doubt if d.get("service") and d.get("path")]
     proven: dict[str, set] = {}
-    for rid, n, d in doubt:
-        if not d.get("service") or not d.get("path"):
-            continue
-        signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
-        if _gone(svc, signer, run_id, d):
+    for (rid, n), gone in _proof_reads(svc, alias, login, run_id, items).items():
+        if gone:
             proven.setdefault(rid, set()).add(n)
     if not proven:
         return
@@ -3002,15 +3055,24 @@ def _prove_now(svc, p, alias: str, login: dict, run_id: str, doubt: list[tuple])
 def _prove_removed(svc, run: dict, alias: str, login: dict) -> None:
     """A create the session deleted itself during the run (its delete answered 2xx) is read again: gone, it stays
     removed; still there or not readable, it is live again and the end deletes it and proves it gone (ask
-    2026-12-02-tcp-j5sy-4: a server set to removed by a delete that did not name it ran on after the end)."""
+    2026-12-02-tcp-j5sy-4: a server set to removed by a delete that did not name it ran on after the end). A read that
+    meets a rate limit or a server error on every try leaves it removed and unproven, listed, for a later read (ask
+    2026-12-15-tcp-bqxi-17): a 429 is no sign that it is there."""
+    items = []
     for c in run.get("created", []):
         if c.get("state") != "removed" or not c.pop("unproven", None):
             continue
         d = c.get("delete") or {}
         if not d.get("service") or not d.get("path"):
             continue
-        signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
-        if not _gone(svc, signer, run["id"], d):
+        items.append((id(c), d))
+    got = _proof_reads(svc, alias, login, run["id"], items, END_PROVE_BUDGET)
+    for c in run.get("created", []):
+        if id(c) not in got:
+            continue
+        if got[id(c)] is None:
+            c["unproven"] = True
+        elif not got[id(c)]:
             c["state"] = "live"
             c.pop("removed_in", None)
 
@@ -3470,8 +3532,9 @@ def _drop(svc, req: dict, uid: int, caller) -> dict:
                           _login_names(_tenant_))
 
 
-CLEAR_ITEM_LINE = ("refused: run %s has no \"not recorded\" create #%s: awb lab run status lists them with their "
-                   "numbers")
+CLEAR_ITEM_LINE = ("refused: run %s has no \"not recorded\" create #%s and no Terraform record of that number that "
+                   "is live or removed unproven: awb lab run status lists them with their numbers")
+CLEAR_TF_ID_LINE = ("refused: #%s is the Terraform record of %s: give that id, the one its state held")
 CLEAR_ID_LINE = "refused: give the platform id the create answered (letters, digits, - _ . :), as the run log shows it"
 CLEAR_RUN_LINE = "refused: %s is no lab run of %s on %s: awb lab run status lists the runs with leftovers"
 CLEAR_THERE_LINE = ("refused: %s %s is still there (a read of %s did not answer 404): delete it in a lab run first, "
@@ -3491,11 +3554,27 @@ def _clear_delete(c: dict, rid: str) -> dict:
                                                                                 rid), "region": d.get("region")}
 
 
+def _clearable(run: dict, item: str) -> dict | None:
+    """The create #`item` of `run` a clear may take: a "not recorded" create or a record of Terraform that is live or
+    removed and unproven (ask 2026-12-15-tcp-bqxi-22)."""
+    for c in run.get("created", []):
+        if str(c.get("n")) != item:
+            continue
+        if c.get("state") == "unrecorded":
+            return c
+        if c.get("tf_id") and isinstance(c.get("delete"), dict) and c["delete"].get("path") \
+                and (c.get("state") == "live" or c.get("state") == "removed" and c.get("unproven")):
+            return c
+    return None
+
+
 def _clear(svc, req: dict, uid: int, caller) -> dict:
     """awb lab run clear N ID: a "not recorded" create of a run (its id was in no answer field the code read) is
     named by the id it made. A read of that resource must answer 404 (gone, deleted by the session or in a later
     run): then the record is removed with the id, so `awb lab run status` and `awb owner status` stop listing it.
-    Nothing is deleted here; a resource that is still there is refused (ask 2026-12-04-tcp-s2z5-2)."""
+    Nothing is deleted here; a resource that is still there is refused (ask 2026-12-04-tcp-s2z5-2). A record of
+    Terraform that is live or removed unproven (deleted by its id outside Terraform) is cleared the same way by the id
+    its state held, read by its own delete (ask 2026-12-15-tcp-bqxi-22)."""
     project = _project(svc, req, uid, caller)
     alias = req.get("tenant")
     _tenant_, login = _tenant(svc, alias, project)
@@ -3511,22 +3590,29 @@ def _clear(svc, req: dict, uid: int, caller) -> dict:
         if run is None:
             shown = named if isinstance(named, str) and RUN_RE.match(named) else "that run"
             raise _refused(CLEAR_RUN_LINE % (shown, project, alias))
-        entry = next((c for c in run.get("created", []) if c.get("state") == "unrecorded" and str(c.get("n")) == item),
-                     None)
+        entry = _clearable(run, item)
         if entry is None:
             raise _refused(CLEAR_ITEM_LINE % (run["id"], item if re.match(r"^[0-9]{1,6}$", item) else "of that number"))
-        d = _clear_delete(entry, rid)
+        tf = entry.get("state") != "unrecorded"
+        if tf and str(entry["tf_id"]) != rid:
+            raise _refused(CLEAR_TF_ID_LINE % (item, entry.get("name") or entry["label"]))
+        d = dict(entry["delete"]) if tf else _clear_delete(entry, rid)
     signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
     if not _gone(svc, signer, run["id"], d):
         svc._log(uid, alias, "admin", "CLEAR", "lab-run", "-", "refused", project)
         raise _refused(CLEAR_THERE_LINE % (entry["label"], rid, _read_path(d), item))
     with svc.lab.lock:
         run = next((r for r in load_runs(p) if r.get("id") == run["id"]), run)
-        entry = next((c for c in run.get("created", []) if c.get("state") == "unrecorded" and str(c.get("n")) == item),
-                     None)
-        if entry is None:
+        entry = _clearable(run, item)
+        if entry is None or (entry.get("state") != "unrecorded") != tf or tf and str(entry["tf_id"]) != rid:
             raise _refused(CLEAR_ITEM_LINE % (run["id"], item))
-        entry.update(state="removed", name=rid, delete=d, cleared={"id": rid, "at": _now()})
+        if tf:
+            # a record of Terraform whose resource was deleted outside Terraform (ask 2026-12-15-tcp-bqxi-22): removed
+            # with the proof, so the end neither deletes nor reads it again
+            entry.update(state="removed", removed_in="cleared, a read answered 404", cleared={"id": rid, "at": _now()})
+            entry.pop("unproven", None)
+        else:
+            entry.update(state="removed", name=rid, delete=d, cleared={"id": rid, "at": _now()})
         save(p, run)
     svc._log(uid, alias, "admin", "CLEAR", "lab-run", "-", "ok", project)
     answer = {"ok": True, "run": run["id"], "tenant": alias, "project": project,

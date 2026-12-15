@@ -62,8 +62,8 @@ unlock`): GET and HEAD only, for the projects of oneclick.PROJECTS only; oneclic
 `doc_get` (task DF) fetches one page of public documentation for a session (awb/tcp/doc.py says what it checks):
 the service runs as the owner and has internet, the work user does not. It needs no unlock and reads no key.
 
-A call names the tenant, the role (read or lab), the method, the service, the path (with {project_id} when
-needed), the region, the query and a JSON body. Checks before anything is sent: the tenant is registered (awb
+A call names the tenant, the role (read or lab), the method, the service, the path (with {project_id} or {domain_id}
+when needed, {domain_id} also in a query value), the region, the query and a JSON body. Checks before anything is sent: the tenant is registered (awb
 tenant add) and loaded, the role has a key and allows the method, the region is one of the tenant's, a write names
 an active project (tcp-xxxx) of the project register, the path and service are plain, a write never reaches an
 identity service such as iam. A body may carry a secret
@@ -169,6 +169,16 @@ _ALIAS_RE = re.compile("^" + codes.NOT_A_PROJECT + r"[a-z][a-z0-9-]{1,30}\Z")
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,40}\Z")
 _SERVICE_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}\Z")
 _PATH_RE = re.compile(r"^/[A-Za-z0-9_{}.:/-]{0,500}\Z")
+
+
+DOMAIN_UNKNOWN_LINE = ("refused: the account of %s is not known (IAM names no domain for its key), so {domain_id} "
+                       "of the path or the query cannot be filled; nothing was sent")
+
+
+def wants_domain(path, query) -> bool:
+    """True when a path or a query value of a call carries {domain_id} for the service to fill."""
+    values = [path] + [x for v in (query or {}).values() for x in (v if isinstance(v, list) else [v])]
+    return any(isinstance(x, str) and "{domain_id}" in x for x in values)
 
 
 def path_refusal(path) -> str:
@@ -2088,7 +2098,11 @@ class Service:
             body = fill(body, tenant.get("secrets", {}), drawn=drawn)
         extra = call_headers(req)
         keys = obs.Keys(pair["ak"], pair["sk"])
-        domain = self._domain_of(alias, keys, region) if service in cloud.DOMAIN_KNOWN_SERVICES else None
+        named = wants_domain(path, query)
+        domain = (self._domain_of(alias, keys, region) if service in cloud.DOMAIN_KNOWN_SERVICES or named
+                  else None)
+        if named and not domain:
+            raise Refused(DOMAIN_UNKNOWN_LINE % alias)
         client = cloud.Client(keys, region, endpoint=self.endpoint, label=alias, timeout=60.0, domain_id=domain)
 
         def read(where, rpath, rquery):
@@ -2334,8 +2348,9 @@ class Service:
                 self._log(uid, alias, "write" if write else "read", "LOGIN", "iam", region, "refused", project)
                 raise Refused(str(err)) from None
             used.append(token)
+            # the registered account fills {domain_id} of a path or a query (ask 2026-12-15-tcp-bqxi-12)
             return cloud.Client(obs.Keys("", ""), region, endpoint=self.endpoint, label=alias, timeout=60.0,
-                                token=token, project_id=got)
+                                token=token, project_id=got, domain_id=entry["domain_id"])
 
         def again():
             self.tokens.drop(held, project_id or region)

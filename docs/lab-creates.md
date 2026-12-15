@@ -57,7 +57,9 @@ on 2026-12-02.
   leftover with its create path. It is never silent. The session deletes it itself; a 2xx delete below its path
   clears the record. When it was deleted in another run, `awb lab run clear N ID --run RUN` names it by the id it made
   (the run log shows the answer): a read of that resource must answer 404, then the record is removed. Nothing is
-  deleted by a clear and a resource that is still there is refused.
+  deleted by a clear and a resource that is still there is refused. A Terraform record that is live or removed
+  unproven (its resource deleted by its id outside Terraform) is cleared the same way by the id its state held (ask
+  2026-12-15-tcp-bqxi-22).
 - The end settles a "not recorded" create before its deletes (dev ask 2026-12-09: such rows stayed in `awb owner
   status` for good). It reads the class list once with a GET of the same service: the create path (the dedicated WAF,
   a CCE cluster, an SMN topic, RDS), `/detail` for ECS servers and EVS volumes, `/v2/cloudimages` for an image job. An
@@ -298,10 +300,16 @@ stays in the name. `awb lab run terraform record DIR` reports the state of a fol
 credential, so what an earlier report missed is recorded.
 
 A resource that left the state after `awb lab run terraform destroy` is set to removed and read once: a read that
-still answers leaves it unproven, `awb lab run status` lists it and the end deletes it.
+still answers leaves it unproven, `awb lab run status` lists it and the end deletes it. A read answered by a rate
+limit (429) or a server error (5xx) proves nothing either way (ask 2026-12-15-tcp-bqxi-17): it is sent again after
+1, 2 and 4 seconds, IAM reads go at most about three per second, and a read still limited (or not sent within 90
+seconds) leaves the record unproven for now. The next report of the folder (`awb lab run terraform record DIR`, an
+apply or a destroy) reads every unproven record of the folder again, and the end reads it before its deletes: still
+limited there, it stays removed and unproven in the list instead of turning live.
 
-An import of a group, an identity provider or an enterprise project the run made by a call does not add a second
-record: the report after the apply turns the record of the call into the record of Terraform (same number, the
+An import of a group, an identity provider, an enterprise project, a VPC, a subnet, a security group or rule or an
+OBS bucket the run made by a call does not add a second record (a security group of the v1 path imported as
+`opentelekomcloud_vpc_secgroup_v3` included): the report after the apply turns the record of the call into the record of Terraform (same number, the
 folder, the delete of its type), so the end deletes it once. `awb lab run terraform state-rm DIR ADDRESS` keeps the
 record live and takes it out of the folder, so the destroy of the folder does not set it removed and the end deletes
 it by its REST delete.
