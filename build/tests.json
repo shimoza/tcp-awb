@@ -45429,8 +45429,36 @@
    "name": "lab Terraform asks -20 and -22 of 2026-12-15: clear refuses a terraform record whose read still answers or another id",
    "run": ".venv/bin/pytest tests/test_lab_tf_stale_records.py::test_clear_refuses_a_terraform_record_whose_read_still_answers_or_another_id",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm_import.py::test_object_lock_and_the_probe_pass_on_an_imported_bucket_of_a_call",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab OBS ask -23 of 2026-12-15: object lock and the probe pass on an imported bucket of a call, the end empties it by version after a failed destroy",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm_import.py::test_object_lock_and_the_probe_pass_on_an_imported_bucket_of_a_call",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm_import.py::test_an_import_of_a_worm_bucket_of_a_call_keeps_the_end_by_version",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab OBS ask -23 of 2026-12-15: an import of a WORM bucket of a call keeps the end by version",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm_import.py::test_an_import_of_a_worm_bucket_of_a_call_keeps_the_end_by_version",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm_import.py::test_state_rm_object_lock_and_a_second_import_end_the_same_way",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab OBS ask -23 of 2026-12-15: state-rm, object lock and a second import end the same way",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm_import.py::test_state_rm_object_lock_and_a_second_import_end_the_same_way",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm_import.py::test_a_bucket_terraform_made_from_the_start_is_still_refused",
+   "phase": "bqxi-asks-2026-12-15",
+   "name": "lab OBS ask -23 of 2026-12-15: a bucket Terraform made from the start is still refused",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm_import.py::test_a_bucket_terraform_made_from_the_start_is_still_refused",
+   "status": "pass"
   }
  ],
- "total_tests": 6490,
+ "total_tests": 6494,
  "checked": "2026-11-22"
 }

@@ -1931,7 +1931,7 @@ def obs_bucket_refusal(svc, p, alias, project: str, bucket: str, run: dict | Non
     if bucket.startswith(labobs.LINK_PREFIX) or _OTHER_PROJECT_RE.match(bucket):
         return OBS_FENCE_LINE % (project, bucket)
     path = "/" + bucket
-    made = any(c.get("label") == "obs bucket" and c.get("state") in ("live", "kept", "failed", "left")
+    made = any(call_bucket(c) and c.get("state") in ("live", "kept", "failed", "left")
                and (c.get("delete") or {}).get("service") == "obs" and (c.get("delete") or {}).get("path") == path
                for c in (run or {}).get("created", []))
     if made or any(r.get("name") == bucket and tenantname.same(r.get("tenant"), alias)
@@ -1986,9 +1986,18 @@ LOCK_HEADER = "x-obs-bucket-object-lock-enabled"
 """The header of a bucket create that turns WORM on (OBS API reference, Creating a Bucket)."""
 
 
+def call_bucket(c: dict) -> bool:
+    """True for the record of an OBS bucket a call of the run made: its own create, or that create after a Terraform
+    import adopted it (origin "call", labtf._adopt; a record adopted before the marker names it by "adopted"). A
+    bucket Terraform made from the start is none (ask 2026-12-15-tcp-bqxi-23)."""
+    return c.get("label") == "obs bucket" or (c.get("label") == "terraform obs bucket" and (
+        c.get("origin") == "call" or bool(c.get("adopted"))))
+
+
 def _run_bucket(run: dict, bucket: str) -> dict | None:
-    """The live record of the OBS bucket `bucket` the run made, None when it made none of that name."""
-    return next((c for c in (run or {}).get("created", []) if c.get("label") == "obs bucket"
+    """The live record of the OBS bucket `bucket` the run made by a call (also after its import into Terraform),
+    None when it made none of that name."""
+    return next((c for c in (run or {}).get("created", []) if call_bucket(c)
                  and c.get("state") in ("live", "failed") and (c.get("delete") or {}).get("service") == "obs"
                  and (c.get("delete") or {}).get("path") == "/" + bucket), None)
 
@@ -2025,6 +2034,10 @@ def mark_worm(run: dict, made: list[dict], method: str, path: str, query: dict, 
         c = _run_bucket(run, urllib.parse.unquote(segs[0]))
         if c is not None:
             c["worm"] = True
+            # an imported bucket of a call: the end empties it by version (labobs.worm_left), not the Terraform rule
+            # of a WORM bucket that stays (labtf.TF_KEPT)
+            c.pop("kept_if", None)
+            c.pop("kept_word", None)
 
 
 HELPER_GROUP = "migr-helper-sg"

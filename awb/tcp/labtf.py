@@ -831,7 +831,13 @@ def _adopt(run: dict, e: dict) -> dict | None:
         c.update({k: v for k, v in e.items() if k not in ("n", "at")})
         c["state"] = "live"
         c["adopted"] = "a create of a call of this run, imported into %s" % e["tf_dir"]
+        c["origin"] = "call"
         c.pop("error", None)
+        if c.get("tf_type") == "opentelekomcloud_obs_bucket" and c.pop("kept_word", None):
+            # a WORM bucket a call made (ask 2026-12-15-tcp-bqxi-23): the end empties it by version and deletes it
+            # (labobs.worm_left), the rule of a Terraform WORM bucket that stays (TF_KEPT) is not its rule
+            c.pop("kept_if", None)
+            c["worm"] = True
         return c
     return None
 

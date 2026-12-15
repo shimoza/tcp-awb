@@ -1896,7 +1896,7 @@ def abort_uploads(svc, run: dict, alias: str, calls: list[dict]) -> None:
 
     for c in labadmin.leftovers(run):
         d = c.get("delete") or {}
-        if c.get("label") != "obs bucket" or d.get("service") != "obs":
+        if not labadmin.call_bucket(c) or d.get("service") != "obs":
             continue
         bucket = str(d.get("path") or "").strip("/")
         if not _BUCKET_RE.match(bucket):
@@ -1971,7 +1971,8 @@ def _retained_until(o: _Obs, bucket: str, key: str, vid: str, now: str) -> str |
 
 def worm_left(svc, run: dict, alias: str, calls: list[dict], now: str | None = None) -> None:
     """The end of a run for a bucket the run made with WORM (ask 2026-12-15-tcp-bqxi-9; the entry carries worm, set
-    by labadmin when the create enabled the object lock or a PUT ?object-lock of the run took): every version and
+    by labadmin when the create enabled the object lock or a PUT ?object-lock of the run took; also after an import
+    into Terraform adopted the create, ask 2026-12-15-tcp-bqxi-23): every version and
     delete marker is deleted by its version id (a plain delete only adds a marker and the bucket stays not empty).
     OBS refuses the delete of a version under retention until its date: such an object and its bucket become "left"
     with that date in `retain_until` and a line that says the owner deletes them after it, so the end neither
@@ -1981,7 +1982,7 @@ def worm_left(svc, run: dict, alias: str, calls: list[dict], now: str | None = N
     now = now or time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
     for c in labadmin.leftovers(run):
         d = c.get("delete") or {}
-        if c.get("label") != "obs bucket" or d.get("service") != "obs" or not c.get("worm") \
+        if not labadmin.call_bucket(c) or d.get("service") != "obs" or not c.get("worm") \
                 or c.get("state") not in ("live", "failed"):
             continue
         bucket = str(d.get("path") or "").strip("/")

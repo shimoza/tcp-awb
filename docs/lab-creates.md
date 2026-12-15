@@ -113,7 +113,11 @@ method is refused. A bucket whose create carried `x-obs-bucket-object-lock-enabl
 noted as WORM. Its end deletes every object version and delete marker by its version id (WORM keeps versioning on, so
 a plain delete only adds a marker). OBS refuses the delete of a version under retention until its date: that object
 and its bucket are listed as left with the date ("under WORM retention until DATE: ... the owner deletes it after
-it"), the end neither loops on them nor fails for them.
+it"), the end neither loops on them nor fails for them. A bucket a call of the run made stays such a bucket after a
+Terraform import adopts its record (ask 2026-12-15-tcp-bqxi-23, the record keeps `origin: call`): PUT `?object-lock`
+and the objects of a probe pass on it, and the end empties it by version whether `terraform destroy` left it, a
+state-rm took it out of the state or it was imported again after the lock. A bucket Terraform made from the start
+keeps the refusal of PUT `?object-lock`.
 
 ## The table
 
@@ -275,7 +279,8 @@ Kept by the owner's word of 2026-12-09 (`labtf.TF_KEPT`): an enterprise project,
 deletion may stay after the run. The end sends their action, reads them and sets them to kept with the reason, so
 the end and the run evidence list them as kept by the owner's word and never as leftovers: a key whose read shows it
 pending deletion, a project whose read shows it disabled, a WORM bucket (`worm_policy` in the state) whose delete did
-not take. A read that answers 404 counts as removed. A `terraform destroy` leaves these records to the end.
+not take; an imported bucket of a call is none of them, its end is the one above. A read that answers 404 counts as
+removed. A `terraform destroy` leaves these records to the end.
 
 The folder check compares every file `terraform init` unpacked from the mirror (the binary, README.md, LICENSE,
 CHANGELOG.md) with the file of the same name in the mirror's zip; a file that is not in the zip is refused.
