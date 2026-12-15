@@ -44911,8 +44911,120 @@
    "name": "a migrate veeam run on bytg key may wait up to 710 minutes",
    "run": ".venv/bin/pytest tests/test_keyed_budget_by_tenant.py::test_a_migrate_veeam_run_on_bytg_key_may_wait_up_to_710_minutes",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_the_oneclick_read_line_of_keys_conf",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: the oneclick read line of keys conf",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_the_oneclick_read_line_of_keys_conf",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_unlock_loads_the_token_and_the_status_names_no_value",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: unlock loads the token and the status names no value",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_unlock_loads_the_token_and_the_status_names_no_value",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_without_the_line_nothing_is_read_and_no_call_is_made",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: without the line nothing is read and no call is made",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_without_the_line_nothing_is_read_and_no_call_is_made",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_a_missing_credential_names_the_owners_step_never_a_value",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: a missing credential names the owners step never a value",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_a_missing_credential_names_the_owners_step_never_a_value",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_a_get_passes_signed_masked_and_logged_with_the_project",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: a get passes signed masked and logged with the project",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_a_get_passes_signed_masked_and_logged_with_the_project",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_the_read_areas_pass",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: the read areas pass",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_the_read_areas_pass",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_head_passes",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: head passes",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_head_passes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_every_other_method_is_refused_whatever_the_role",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: every other method is refused whatever the role",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_every_other_method_is_refused_whatever_the_role",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_an_unknown_path_is_refused",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: an unknown path is refused",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_an_unknown_path_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_sign_in_gateway_events_and_settings_segments_are_refused",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: sign in gateway events and settings segments are refused",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_sign_in_gateway_events_and_settings_segments_are_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_another_project_is_refused",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: another project is refused",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_another_project_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_a_session_of_another_project_and_the_console_are_refused",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: a session of another project and the console are refused",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_a_session_of_another_project_and_the_console_are_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_only_the_service_oneclick_on_a_oneclick_alias",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: only the service oneclick on a oneclick alias",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_only_the_service_oneclick_on_a_oneclick_alias",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_an_api_client_takes_a_token_by_the_client_credentials_grant_and_never_shows_it",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: an api client takes a token by the client credentials grant and never shows it",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_an_api_client_takes_a_token_by_the_client_credentials_grant_and_never_shows_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_a_refused_api_client_names_the_status_never_the_secret",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: a refused api client names the status never the secret",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_a_refused_api_client_names_the_status_never_the_secret",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oneclick_read.py::test_awb_cloud_call_reads_oneclick_through_the_service",
+   "phase": "oneclick-read-tcp-6edq-2026-12-15",
+   "name": "oneclick read for tcp-6edq: awb cloud call reads oneclick through the service",
+   "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_awb_cloud_call_reads_oneclick_through_the_service",
+   "status": "pass"
   }
  ],
- "total_tests": 6416,
+ "total_tests": 6432,
  "checked": "2026-11-22"
 }

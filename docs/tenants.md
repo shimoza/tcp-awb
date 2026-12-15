@@ -389,6 +389,53 @@ Your steps, once per test directory (the first alias is entra-test):
    with `Entra test directory: graph calls`. A new secret later: `pass edit awb/entra/entra-test/client_secret`, then
    `awb keys unlock` again.
 
+### The oneclick admin API, reads for tcp-6edq
+
+The customer of tcp-6edq gave you an admin access to its instance of the vendor VDI platform oneclick and a written
+notice that you read it. Your word of 2026-12-15: "Делай для них исключение. у меня есть письменное уведомление, они
+знают, что я делаю, и это они сделали мне туда доступ." So tcp-6edq, and no other project, reads the admin data there
+(users, groups, destination pools, app configurations, policies, event profiles) through the key service:
+
+    awb cloud call GET oneclick /users --tenant oneclick-6edq --project tcp-6edq
+    awb cloud call GET oneclick /destination-pools/12 --tenant oneclick-6edq --project tcp-6edq
+
+What the public pages say (read 2026-12-15). The admin documentation (https://help.oneclick-cloud.com/docs/admin-documentation,
+https://help.oneclick-cloud.com/functions-overview) names a documented API and API clients as an object of the admin;
+its changelog (https://help.oneclick-cloud.com/docs/admin-documentation/changelog/, 2611.03.011 and 2611.03.030) points
+to the reference https://developers.oneclick.services. That page carries the OpenAPI document "one2 API" in its
+`specs.js`: REST on `https://api.oneclick.services/api`, the OTC Core (DE) region on `https://de-api.oneclick.services/api`
+(one multi-tenant host per region, a token acts in its own customer), JSON in the envelope `{status, data}`, every route
+behind a Laravel Passport bearer token (`Authorization: Bearer <token>`). The Passport token route `/oauth/token` exists
+on both hosts (a GET answers 405); the reference does not say which grant an API client uses. The read routes: `/users`,
+`/groups`, `/divisions`, `/roles`, `/policies`, `/activities` (the event profiles), `/app-profiles` (the app
+configurations), `/app-instances`, `/destination-pools` (with `/{id}/autoscaling-logs`), `/destinations`,
+`/system-images`, `/tags`, `/licenses`, `/versions`, each with `/{id}`, `/list` and `/filter`.
+
+The service sends GET and HEAD only, whatever the role, and only for tcp-6edq while it is active (a session from its
+folder). Refused: every other method, a path outside those areas, sign-in, session, password and token routes, app
+start links and gateways, the events and actions of an object and the settings of an app instance or a division (they
+may carry a stored credential). The token, the client secret and a held access token never reach the session; every
+answer passes the secret mask and every field named like a password, secret or token is masked as well. Every call is a
+line of `<vault>/log/cloud-YYYY-MM.tsv` (service oneclick, region `-`, project tcp-6edq). The module doc is in
+`awb/tcp/oneclick.py`.
+
+Your steps, once:
+
+1. In the oneclick admin of the customer, create an API client or a token of a user with a read-only admin role (the
+   least rights the admin offers) and copy the token.
+2. In your own terminal on the host, as your user (not awb), load the values into pass:
+
+       pass insert awb/oneclick/oneclick-6edq/base_url   # https://de-api.oneclick.services/api (or the address they name)
+       pass insert awb/oneclick/oneclick-6edq/token      # the bearer token of step 1
+
+   If the admin gives an API client id and secret instead of a token, insert
+   `awb/oneclick/oneclick-6edq/client_id` and `awb/oneclick/oneclick-6edq/client_secret` and leave `token` out: the
+   service then takes a token by the client credentials grant at `https://<host>/oauth/token` itself.
+3. Add the line `oneclick_read = oneclick-6edq` to keys.conf. Without the line nothing is read and no call is made.
+4. `awb keys unlock`. It prints `oneclick_read: credentials of oneclick-6edq` and `awb keys status` shows the alias with
+   `oneclick instance: oneclick reads`. At the end of the project remove the line and its entries
+   (`pass rm -r awb/oneclick/oneclick-6edq`) and run `awb keys unlock` again.
+
 ## The internal MCP server (awb mcp serve)
 
 `awb mcp serve` is a second MCP server next to the public TCP Facts server, and the two stay apart. TCP Facts is

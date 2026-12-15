@@ -30,6 +30,9 @@ whole was (`cut`, `size`).
 `call` with the service `graph` and `--tenant entra-<name>` goes to Microsoft Graph on an Entra ID test directory of
 the owner (PATH /v1.0/... or /beta/..., `--query '$filter=...'`; GET with the read role, writes with `--role lab`
 and a project code): the key service signs it with an app token of the directory (awb/tcp/graph.py).
+`call` with the service `oneclick` and `--tenant oneclick-<name>` reads the admin API of the vendor VDI platform
+oneclick (GET or HEAD, PATH /users, /destination-pools, /app-profiles, /policies, /activities and the like, `--project
+tcp-6edq`, the only project the owner named): the key service signs it with the instance's token (awb/tcp/oneclick.py).
 """
 from __future__ import annotations
 
@@ -448,7 +451,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("tenants", help="the tenants of the key service, their keys and the names of their secrets")
     k = sub.add_parser("call", help="one call through the key service: the key never reaches this process (the "
                                     "service graph with --tenant entra-<name>: Microsoft Graph on an Entra test "
-                                    "directory)")
+                                    "directory; the service oneclick with --tenant oneclick-<name>: reads of the "
+                                    "oneclick admin API for tcp-6edq)")
     k.add_argument("method")
     k.add_argument("service")
     k.add_argument("path")

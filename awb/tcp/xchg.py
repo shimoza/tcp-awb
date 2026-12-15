@@ -116,7 +116,8 @@ IN = bucket_layout.IN
 DEFAULTS = {"lab_bucket": "awb-lab-eu-de", "owner_bucket": bucket_layout.OWNER_BUCKET,
             "region": bucket_layout.REGION, "max_mb": str(bucket_layout.MAX_MB)}
 SETTING_KEYS = ("bucket_tenant", "lab_bucket", "owner_bucket", "region", "max_mb", "notify_topic", "tf_services",
-                "lab_writes", "readonly", "lab_admin", "lab_obs_max_gb", "tenant_write", "entra_test")
+                "lab_writes", "readonly", "lab_admin", "lab_obs_max_gb", "tenant_write", "entra_test",
+                "oneclick_read")
 _SERVICE_RE = re.compile(r"^[a-z][a-z0-9]{1,20}$")
 """One service of tf_services: the short name of the lease policy's actions (ecs, evs, vpc)."""
 _NAME_RE = re.compile(r"^[^/\\\x00-\x1f\x7f]{1,200}$")
@@ -195,6 +196,12 @@ def read_settings(path: Path | None = None) -> dict:
             if graph.parse(value) is None:
                 raise XchgError("line %d of keys.conf: entra_test names Entra test directories entra-<name>, each "
                                 "once (awb/tcp/graph.py)" % n)
+        if key == "oneclick_read":
+            from awb.tcp import oneclick
+
+            if oneclick.parse(value) is None:
+                raise XchgError("line %d of keys.conf: oneclick_read names oneclick instances oneclick-<name>, each "
+                                "once (awb/tcp/oneclick.py)" % n)
         out[key] = value
     return out
 

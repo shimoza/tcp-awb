@@ -54,6 +54,11 @@ the owner's Entra ID test directories (the entra_test line of keys.conf, its cli
 awb/entra/<alias>/tenant_id, client_id and client_secret in pass, loaded at `awb keys unlock`), signed with an app
 token the service takes by the client credentials flow and holds in memory; graph.py says what it refuses.
 
+A call of the service `oneclick` (awb/tcp/oneclick.py, the owner's word of 2026-12-15 for tcp-6edq) reads the admin
+API of the vendor VDI platform oneclick on an instance of the oneclick_read line of keys.conf (its base_url and a
+bearer token, or an API client's client_id and client_secret, in awb/oneclick/<alias>/ in pass, loaded at `awb keys
+unlock`): GET and HEAD only, for the projects of oneclick.PROJECTS only; oneclick.py says what it refuses.
+
 `doc_get` (task DF) fetches one page of public documentation for a session (awb/tcp/doc.py says what it checks):
 the service runs as the owner and has internet, the work user does not. It needs no unlock and reads no key.
 
@@ -817,6 +822,10 @@ class Service:
 
         self.graph_tokens = graph.Tokens()   # the app tokens of the Entra test directories, memory only
         self.graph_http = graph.https        # the tests put a stand-in here
+        from awb.tcp import oneclick
+
+        self.oneclick_tokens = oneclick.Tokens()   # the access tokens of the oneclick API clients, memory only
+        self.oneclick_http = graph.https           # the tests put a stand-in here
         self.domains: dict[tuple[str, str], str] = {}   # (alias, ak) -> the account of a test tenant's key, read once
         from awb.tcp import labadmin
 
@@ -887,6 +896,7 @@ class Service:
             self.tenants = {}
         self.tokens.clear()
         self.graph_tokens.clear()
+        self.oneclick_tokens.clear()
         self.lab.clear()
 
     def leave(self) -> None:
@@ -912,6 +922,7 @@ class Service:
             self.settings = {}
         self.tokens.clear()
         self.graph_tokens.clear()
+        self.oneclick_tokens.clear()
         self.lab.clear()
 
     def serve_forever(self) -> None:
@@ -1301,6 +1312,7 @@ class Service:
                                    "again to resume")
             self.tokens.clear()
             self.graph_tokens.clear()
+            self.oneclick_tokens.clear()
             self.lab.clear()
             return {"ok": True}
         if op in ("load_alias", "test_login"):
@@ -1347,6 +1359,7 @@ class Service:
                 ended = was - set(self._write_aliases())
             self.tokens.clear()
             self.graph_tokens.clear()
+            self.oneclick_tokens.clear()
             self.lab.clear()
             for alias in sorted(ended):
                 self._write_ended(alias)
@@ -1490,6 +1503,9 @@ class Service:
                     out[a].update(admin=True)     # LR: an admin login of a lab tenant is held, never its value
                 if "entra" in t:
                     out[a].update(entra=True)     # an Entra test directory's client credential is held, never a value
+                if "oneclick" in t:
+                    # a oneclick instance's credential is held (its form, token or API client), never a value
+                    out[a].update(oneclick="client" if "client_secret" in (t["oneclick"] or {}) else "token")
                 if t.get("store_times"):
                     files = set(_store_files(a, t).values())
                     out[a]["store_times"] = {entry: stamp for entry, stamp in t["store_times"].items()
@@ -1959,6 +1975,11 @@ class Service:
 
             raise Refused(graph.UNLOADED_LINE % (alias, alias) if alias in graph.of_settings(self.settings)
                           else graph.CLOSED_LINE % alias)
+        if tenant is None and service == "oneclick" and isinstance(alias, str):
+            from awb.tcp import oneclick
+
+            raise Refused(oneclick.UNLOADED_LINE % (alias, alias, alias) if alias in oneclick.of_settings(self.settings)
+                          else oneclick.CLOSED_LINE % alias)
         if tenant is None:
             raise Refused("the key service holds no tenant of that alias")
         # F4 of the review of 2026-11-26: the folder token of an ask project names it as the caller, so the ask
@@ -1978,6 +1999,8 @@ class Service:
                 raise Refused(askkind.TENANT_LINE % ask_code)
         if service == "graph" or "entra" in tenant:
             return self._call_graph(req, uid, caller, alias, tenant, ask_code)
+        if service == "oneclick" or "oneclick" in tenant:
+            return self._call_oneclick(req, uid, caller, alias, tenant, ask_code)
         entry = self._readonly(alias)
         if entry is not None:
             return self._call_readonly(req, uid, caller, alias, tenant, entry)
@@ -2175,6 +2198,54 @@ class Service:
             body = None
         self._log(uid, alias, role, method, graph.SERVICE, "-", status, project)
         return self._mask(graph.answer_of(status, raw), tenant, drawn)
+
+    def _call_oneclick(self, req: dict, uid: int, caller, alias: str, tenant: dict, ask_code) -> dict:
+        """One read of the oneclick admin API (awb/tcp/oneclick.py): GET or HEAD only, for the projects the owner
+        named only (his word of 2026-12-15), the token, the call, the log line and the masked answer."""
+        from awb.tcp import graph, oneclick
+
+        role = req.get("role") or "read"
+        method = str(req.get("method") or "GET").upper()
+        service, path = req.get("service"), req.get("path")
+        cred = tenant.get("oneclick")
+        if not cred:
+            raise Refused(oneclick.NOT_ONECLICK_LINE % alias)
+        if service != oneclick.SERVICE:
+            raise Refused(oneclick.ONLY_LINE % alias)
+        with self.lock:
+            listed = alias in oneclick.of_settings(self.settings)
+        if not listed:
+            raise Refused(oneclick.CLOSED_LINE % alias)
+        if not isinstance(role, str) or role not in ROLES:
+            raise Refused("the role is read or lab")
+        if method not in oneclick.METHODS:
+            raise Refused(oneclick.METHOD_LINE)
+        project = req.get("project") or ask_code or ""
+        if uid == self._console_uid() and uid != os.getuid():
+            raise Refused(oneclick.CONSOLE_LINE)
+        if project not in oneclick.PROJECTS or not self._active_project(project):
+            raise Refused(oneclick.PROJECT_LINE)
+        if ask_code is None and uid != os.getuid():
+            self._session_reach(project, caller)
+        if not oneclick.path_ok(path):
+            raise Refused(oneclick.PATH_LINE)
+        if oneclick.segment_refused(path):
+            raise Refused(oneclick.SEGMENT_LINE)
+        try:
+            query = oneclick.query_string(req.get("query"))
+        except ValueError as err:
+            raise Refused(str(err)) from None
+        if req.get("body") is not None:
+            raise Refused("a %s carries no body" % method)
+        extra = call_headers(dict(req, service=oneclick.SERVICE))
+        try:
+            status, raw = oneclick.send(self.oneclick_tokens, alias, cred, self.oneclick_http, method, path + query,
+                                        extra)
+        except (oneclick.OneclickError, graph.GraphError) as err:
+            self._log(uid, alias, role, method, oneclick.SERVICE, "-", 0, project)
+            raise KeysError(str(err)) from None
+        self._log(uid, alias, role, method, oneclick.SERVICE, "-", status, project)
+        return self._mask(oneclick.answer_of(status, raw), tenant)
 
     def _tag_after(self, client, alias: str, project: str, service: str, path: str, data, how: str) -> str:
         """The tag of a create that answered 2xx: "inline" as sent, the tag call of an "after" service, or one
@@ -2890,7 +2961,9 @@ class Service:
         values += [v for k, v in (tenant.get("write_login") or {}).items() if k == "password"]
         values += [v for k, v in (tenant.get("admin") or {}).items() if k == "password"]
         values += [v for k, v in (tenant.get("entra") or {}).items() if k == "client_secret"]
+        values += [v for k, v in (tenant.get("oneclick") or {}).items() if k in ("token", "client_secret")]
         values += self.tokens.values() + self.lab.values() + self.graph_tokens.values()
+        values += self.oneclick_tokens.values()
         for value in values:
             for form in _variants(value):
                 text = text.replace(form, MASK)
@@ -2963,6 +3036,10 @@ def _without_writes(tenants: dict, settings: dict) -> dict:
 
     entra = set(graph.of_settings(settings))
     out = {a: t for a, t in out.items() if not (isinstance(t, dict) and "entra" in t and a not in entra)}
+    from awb.tcp import oneclick
+
+    reads = set(oneclick.of_settings(settings))
+    out = {a: t for a, t in out.items() if not (isinstance(t, dict) and "oneclick" in t and a not in reads)}
     return labadmin.only_allowed(out, settings, held)
 
 
@@ -3156,16 +3233,23 @@ def _store_files(alias: str, tenant: dict) -> dict[str, str]:
         from awb.tcp import graph
 
         files.update(graph.store_files(alias))
+    if tenant.get("oneclick"):
+        from awb.tcp import oneclick
+
+        files.update(oneclick.store_files(alias, tenant["oneclick"]))
     return files
 
 
 def unlock(sock: Path | None = None, entries: list[str] | None = None, reader=pass_reader,
-           settings: dict | None = None, admin_reader=None, alias: str | None = None, entra_reader=None) -> dict:
+           settings: dict | None = None, admin_reader=None, alias: str | None = None, entra_reader=None,
+           oneclick_reader=None) -> dict:
     """Load every tenant of the password store into the service. Returns the summary (aliases, roles, secret
     names). The admin login of each tenant of the lab_admin line (LR) comes from awb/admin/<alias>/domain, user and
     password; `admin_reader` takes the entry below awb/admin. The client credential of each Entra test directory of
     the entra_test line comes from awb/entra/<alias>/tenant_id, client_id and client_secret; `entra_reader` takes the
-    entry below awb/entra. With `alias`, replace only that tenant."""
+    entry below awb/entra. The credential of each oneclick instance of the oneclick_read line comes from
+    awb/oneclick/<alias>/base_url and token (or client_id and client_secret); `oneclick_reader` takes the entry below
+    awb/oneclick. With `alias`, replace only that tenant."""
     from awb.tcp import labadmin, xchg
 
     settings = xchg.read_settings() if settings is None else settings
@@ -3209,6 +3293,19 @@ def unlock(sock: Path | None = None, entries: list[str] | None = None, reader=pa
             if name in tenants:
                 raise KeysError("%s is an Entra test directory and a tenant at once" % name)
             tenants[name] = {"roles": {}, "secrets": {}, "entra": cred}
+    from awb.tcp import oneclick
+
+    reads = oneclick.of_settings(settings) if alias is None else []
+    if reads:
+        read_oneclick = oneclick_reader or (lambda e: pass_reader(e, oneclick.STORE_PREFIX))
+        try:
+            creds = oneclick.load_creds(reads, lambda e: tracked(e, oneclick.STORE_PREFIX, read_oneclick))
+        except oneclick.OneclickError as err:
+            raise KeysError(str(err)) from None
+        for name, cred in creds.items():
+            if name in tenants:
+                raise KeysError("%s is a oneclick instance and a tenant at once" % name)
+            tenants[name] = {"roles": {}, "secrets": {}, "oneclick": cred}
     if not tenants:
         raise KeysError("the password store holds nothing under awb/tenant")
     for name, tenant in tenants.items():
@@ -3292,6 +3389,9 @@ def main(argv: list[str] | None = None) -> int:
             entra = sorted(a for a, t in summary.items() if t.get("entra"))
             print("entra_test: %s" % ("client credentials of %s, Graph calls on them (awb cloud call GET graph ...)"
                                       % ", ".join(entra) if entra else "no line, no Graph call"))
+            reads = sorted(a for a, t in summary.items() if t.get("oneclick"))
+            print("oneclick_read: %s" % ("credentials of %s, reads for tcp-6edq (awb cloud call GET oneclick ...)"
+                                         % ", ".join(reads) if reads else "no line, no oneclick call"))
             return 0
         if args.command == "lab-writes":
             # a child process and no import: lab.py and recheckwatch.py belong to no unit, so a change of them must
@@ -3343,6 +3443,8 @@ def _print_freshness(tenants: dict) -> None:
                  "secrets": dict.fromkeys(tenant["secrets"])}
         if tenant.get("entra"):
             shape["entra"] = True
+        if tenant.get("oneclick"):
+            shape["oneclick"] = {"client_secret": None} if tenant["oneclick"] == "client" else {"token": None}
         for kind, present in (("admin", tenant.get("admin")), ("login", tenant.get("auth") == "login"),
                               ("write_login", tenant.get("write") == "login")):
             if present:
@@ -3372,6 +3474,7 @@ def _print_summary(tenants: dict) -> None:
         kind += "  mode: write (%s)" % (t.get("write") or "no write credential") if t.get("mode") == "write" else ""
         kind += "  admin login: lab runs" if t.get("admin") else ""
         kind += "  Entra test directory: graph calls" if t.get("entra") else ""
+        kind += "  oneclick instance: oneclick reads" if t.get("oneclick") else ""
         kind += "  out of the project grants" if _no_grant_alias(alias) else ""
         print("%-12s keys: %-10s secrets: %s%s%s" % (alias, ", ".join(t["roles"]) or "-",
                                                      ", ".join(t["secrets"]) or "-",
