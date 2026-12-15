@@ -45023,8 +45023,71 @@
    "name": "oneclick read for tcp-6edq: awb cloud call reads oneclick through the service",
    "run": ".venv/bin/pytest tests/test_oneclick_read.py::test_awb_cloud_call_reads_oneclick_through_the_service",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_a_grant_to_a_group_the_plan_imports_from_the_run_passes",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: a grant to a group the plan imports from the run passes",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_a_grant_to_a_group_the_plan_imports_from_the_run_passes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_a_grant_to_a_group_not_of_the_run_and_an_admin_role_stay_refused",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: a grant to a group not of the run and an admin role stay refused",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_a_grant_to_a_group_not_of_the_run_and_an_admin_role_stay_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_a_cts_notification_name_takes_the_project_code_with_underscores",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: a cts notification name takes the project code with underscores",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_a_cts_notification_name_takes_the_project_code_with_underscores",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_the_underscore_form_holds_only_for_the_own_code_and_only_where_the_platform_wants_it",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: the underscore form holds only for the own code and only where the platform wants it",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_the_underscore_form_holds_only_for_the_own_code_and_only_where_the_platform_wants_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_object_lock_and_retention_are_signed_sub_resources",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: object lock and retention are signed sub resources",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_object_lock_and_retention_are_signed_sub_resources",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_the_object_lock_body_goes_as_xml_only_with_its_call",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: the object lock body goes as xml only with its call",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_the_object_lock_body_goes_as_xml_only_with_its_call",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_a_run_sets_object_lock_only_on_a_bucket_it_made",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: a run sets object lock only on a bucket it made",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_a_run_sets_object_lock_only_on_a_bucket_it_made",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_the_end_leaves_an_object_under_retention_and_its_bucket_with_the_date",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: the end leaves an object under retention and its bucket with the date",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_the_end_leaves_an_object_under_retention_and_its_bucket_with_the_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_bqxi_1215_worm.py::test_the_end_of_a_worm_bucket_without_retention_deletes_it",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab asks of tcp-bqxi 2026-12-15: the end of a worm bucket without retention deletes it",
+   "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm.py::test_the_end_of_a_worm_bucket_without_retention_deletes_it",
+   "status": "pass"
   }
  ],
- "total_tests": 6432,
+ "total_tests": 6441,
  "checked": "2026-11-22"
 }

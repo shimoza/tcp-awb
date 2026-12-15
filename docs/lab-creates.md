@@ -104,6 +104,15 @@ A change of a resource the run made is not listed, since the end removes that re
 Before the delete of a route table of the run the end disassociates its subnets (not on a customer tenant). On a
 customer tenant a server delete keeps its elastic IP and its data disks.
 
+WORM on OBS (ask 2026-12-15-tcp-bqxi-9): a lab call reads `GET /{bucket}?object-lock` and `GET /{bucket}/{key}?retention`
+on any bucket the fence lets it reach, and sends `PUT /{bucket}?object-lock` with an `ObjectLockConfiguration` body
+(`ObjectLockEnabled`, `Rule/DefaultRetention/Mode`, `Days`) only to a bucket this run made; `?retention` with another
+method is refused. A bucket whose create carried `x-obs-bucket-object-lock-enabled: true` or that took such a PUT is
+noted as WORM. Its end deletes every object version and delete marker by its version id (WORM keeps versioning on, so
+a plain delete only adds a marker). OBS refuses the delete of a version under retention until its date: that object
+and its bucket are listed as left with the date ("under WORM retention until DATE: ... the owner deletes it after
+it"), the end neither loops on them nor fails for them.
+
 ## The table
 
 | Service | Create | Id field | Recorded | Delete at the end and its place in the order |
@@ -253,6 +262,9 @@ the destroy leaves nothing behind:
 - A cluster sets `delete_all_storage = "true"` and `delete_all_network = "true"`. The destroy of Terraform runs before
   the end and takes the volumes and load balancers of the cluster only with them.
 - A node pool carries `awb-project` and `awb-expiry` in `user_tags`, which go to the servers of its nodes.
+
+A name carries the project code. A CTS key event notification takes no hyphen in its `notification_name`, so there
+the code may stand with an underscore (`tcp_q7m4_alerts`); no other type takes that form.
 
 With a CCE record of Terraform in the run the end deletes the Kubernetes objects first, then nodes and node pools,
 then clusters, then the rest newest first and the elastic IP of a node last.

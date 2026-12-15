@@ -1979,6 +1979,54 @@ def _obs_fence(svc, p, alias, project: str, run: dict, customer: bool, region: s
             raise _refused(OBS_EXISTS_LINE % (bucket, project))
 
 
+OBJECT_LOCK_LINE = ("refused: PUT ?object-lock sets the WORM policy of a bucket this run made, and %s is not one "
+                    "(the end could not delete what it locks)")
+RETENTION_LINE = "refused: ?retention is read only (GET) in a lab run: the end cannot delete an object it locks longer"
+LOCK_HEADER = "x-obs-bucket-object-lock-enabled"
+"""The header of a bucket create that turns WORM on (OBS API reference, Creating a Bucket)."""
+
+
+def _run_bucket(run: dict, bucket: str) -> dict | None:
+    """The live record of the OBS bucket `bucket` the run made, None when it made none of that name."""
+    return next((c for c in (run or {}).get("created", []) if c.get("label") == "obs bucket"
+                 and c.get("state") in ("live", "failed") and (c.get("delete") or {}).get("service") == "obs"
+                 and (c.get("delete") or {}).get("path") == "/" + bucket), None)
+
+
+def object_lock_refusal(run: dict, method: str, path: str, query: dict) -> str | None:
+    """The WORM rule of an OBS lab call (ask 2026-12-15-tcp-bqxi-9): GET ?object-lock and GET ?retention pass the
+    bucket fence as any read; PUT ?object-lock only on a bucket this run made; ?retention never with another method."""
+    keys_ = set(query or {})
+    segs = _segs(path)
+    if "retention" in keys_ and method not in ("GET", "HEAD"):
+        return RETENTION_LINE
+    if "object-lock" in keys_ and method not in ("GET", "HEAD"):
+        bucket = urllib.parse.unquote(segs[0]) if segs else ""
+        if method != "PUT" or len(segs) != 1 or _run_bucket(run, bucket) is None:
+            return OBJECT_LOCK_LINE % (bucket if _OBS_BUCKET_RE.match(bucket) else "that bucket")
+    return None
+
+
+def mark_worm(run: dict, made: list[dict], method: str, path: str, query: dict, headers: dict, status: int) -> None:
+    """Note on the record of a bucket the run made that WORM is on: its create carried x-obs-bucket-object-lock-enabled
+    or a PUT ?object-lock of the run took. The end then deletes its versions and leaves what is under retention
+    (labobs.worm_left)."""
+    if not 200 <= status < 300 or method != "PUT":
+        return
+    segs = _segs(path)
+    if len(segs) != 1:
+        return
+    lock = any(k.lower() == LOCK_HEADER and str(v).strip().lower() == "true" for k, v in (headers or {}).items())
+    if lock and not query:
+        for m in made:
+            if m.get("label") == "obs bucket":
+                m["worm"] = True
+    if "object-lock" in (query or {}):
+        c = _run_bucket(run, urllib.parse.unquote(segs[0]))
+        if c is not None:
+            c["worm"] = True
+
+
 HELPER_GROUP = "migr-helper-sg"
 STANDING_EGRESS = ("100.125.0.0/16", "169.254.169.254/32")
 EGRESS_MAX_MINUTES = 60
@@ -2126,6 +2174,9 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         raise _refused("the region is not one of the tenant's: leave it out or name one of %s" % ", ".join(regions))
     if service == "obs":
         _obs_fence(svc, p, alias, project, run, customer, region, method, path, query, headers)
+        line = object_lock_refusal(run, method, path, query)
+        if line:
+            raise _refused(line)
     scope = req.get("scope")
     if scope == "domain":
         if customer or not (method == "GET" and service in DOMAIN_READ_SERVICES or domain_write is not None):
@@ -2324,6 +2375,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
                 same["calls"] = int(same.get("calls") or 0) + 1
         n = len(run.get("created", []))
         kept = []
+        if service == "obs":
+            mark_worm(run, made, method, expanded, query, extra, status)
         parent = rule_parent(method, service, path, body)
         for i, m in enumerate(made, start=1):
             entry = dict({"state": "live"}, **m, n=n + i, at=_now())
@@ -3246,6 +3299,7 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
     _node_eips(svc, run, alias, login, p)
     _resolve_jobs(svc, run, alias, login)
     _settle_unrecorded(svc, run, alias, login, p)
+    labobs.worm_left(svc, run, alias, calls)
     for n in range(END_PASSES):
         failed = 0
         labobs.abort_uploads(svc, run, alias, calls)

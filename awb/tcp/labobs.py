@@ -94,6 +94,7 @@ import stat
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
@@ -1913,3 +1914,113 @@ def abort_uploads(svc, run: dict, alias: str, calls: list[dict]) -> None:
                 status = 0
             calls.append({"method": "DELETE", "service": "obs", "path": "/%s/%s?uploadId" % (bucket, key),
                           "status": status, "label": "obs multipart"})
+
+
+# --------------------------------------------------------------------------- WORM at the end of a run
+
+RETAIN_HEADER = "x-obs-object-lock-retain-until-date"
+"""The header of a HEAD of an object version that names the end of its WORM retention (OBS API reference, Obtaining
+Object Metadata: x-obs-object-lock-retain-until-date, 2015-07-01T04:11:15.297Z)."""
+_RETAIN_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+WORM_OBJECT_LINE = ("under WORM retention until %s: OBS refuses its delete before that day, the owner deletes it "
+                    "after it")
+WORM_BUCKET_LINE = ("holds objects under WORM retention until %s: OBS keeps the bucket until then, the owner deletes "
+                    "it after that day")
+
+
+def list_versions(o: _Obs, bucket: str) -> list[tuple[str, str]]:
+    """(key, version id) of every object version and delete marker of the bucket (GET /?versions, at most 20
+    pages): with WORM, OBS keeps versioning on, so a bucket is empty only when every version is gone."""
+    from awb import obs
+
+    out, query = [], {"versions": ""}
+    for _ in range(20):
+        status, _h, raw = o.small("GET", "/" + bucket, query)
+        if status == 404:
+            return out
+        root = _xml(raw)
+        if status != 200 or root is None:
+            raise _Failed("the versions of the bucket cannot be listed: HTTP %d %s" % (status, _code(raw)))
+        for el in root:
+            if obs.xml_local(el.tag) in ("Version", "DeleteMarker"):
+                key, vid = _field(el, "Key"), _field(el, "VersionId")
+                if key and vid:
+                    out.append((key, vid))
+        if _field(root, "IsTruncated").lower() != "true":
+            return out
+        km, vm = _field(root, "NextKeyMarker"), _field(root, "NextVersionIdMarker")
+        if not km and not vm:
+            return out
+        query = {"versions": "", "key-marker": km, "version-id-marker": vm}
+    return out
+
+
+def _retained_until(o: _Obs, bucket: str, key: str, vid: str, now: str) -> str | None:
+    """The retain-until date of a version (YYYY-MM-DDTHH:MM:SSZ) when it lies after `now`, else None."""
+    from awb.tcp import keys, labadmin
+
+    try:
+        status, headers, _r = o.small("HEAD", "/%s/%s" % (bucket, key), {"versionId": vid})
+    except (keys.KeysError, labadmin.LabAdminError):
+        return None
+    until = str(_lower(headers).get(RETAIN_HEADER) or "").strip()
+    if status != 200 or not _RETAIN_RE.match(until) or until[:19] <= now:
+        return None
+    return until[:19] + "Z"
+
+
+def worm_left(svc, run: dict, alias: str, calls: list[dict], now: str | None = None) -> None:
+    """The end of a run for a bucket the run made with WORM (ask 2026-12-15-tcp-bqxi-9; the entry carries worm, set
+    by labadmin when the create enabled the object lock or a PUT ?object-lock of the run took): every version and
+    delete marker is deleted by its version id (a plain delete only adds a marker and the bucket stays not empty).
+    OBS refuses the delete of a version under retention until its date: such an object and its bucket become "left"
+    with that date in `retain_until` and a line that says the owner deletes them after it, so the end neither
+    loops on them nor fails for them. A listing that fails leaves the bucket to the plain delete, which says so."""
+    from awb.tcp import keys, labadmin
+
+    now = now or time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+    for c in labadmin.leftovers(run):
+        d = c.get("delete") or {}
+        if c.get("label") != "obs bucket" or d.get("service") != "obs" or not c.get("worm") \
+                or c.get("state") not in ("live", "failed"):
+            continue
+        bucket = str(d.get("path") or "").strip("/")
+        if not _BUCKET_RE.match(bucket):
+            continue
+        o = _Obs(svc, {"tenant": alias, "region": d.get("region") or labadmin._regions(svc, alias)[0],
+                       "project": run.get("project")})
+        try:
+            found = list_versions(o, bucket)
+        except (_Failed, keys.KeysError, labadmin.LabAdminError):
+            continue
+        held: dict[str, str] = {}
+        stuck: set[str] = set()
+        for key, vid in found:
+            try:
+                status, _h, _r = o.small("DELETE", "/%s/%s" % (bucket, key), {"versionId": vid})
+            except (keys.KeysError, labadmin.LabAdminError):
+                status = 0
+            calls.append({"method": "DELETE", "service": "obs", "path": "/%s/<object>?versionId" % bucket,
+                          "status": status, "label": "obs object"})
+            if 200 <= status < 300 or status == 404:
+                continue
+            stuck.add(key)
+            until = _retained_until(o, bucket, key, vid, now)
+            if until:
+                held[key] = max(held.get(key, ""), until)
+        for obj in labadmin.leftovers(run):
+            od = obj.get("delete") or {}
+            path = urllib.parse.unquote(str(od.get("path") or ""))
+            if obj.get("label") != "obs object" or od.get("service") != "obs" or not path.startswith("/%s/" % bucket) \
+                    or obj.get("state") not in ("live", "failed"):
+                continue
+            key = path[len(bucket) + 2:]
+            if key in held:
+                obj.update(state="left", retain_until=held[key], error=WORM_OBJECT_LINE % held[key])
+            elif key not in stuck and any(k == key for k, _v in found):
+                # every version of it is deleted: the plain delete would only add a delete marker
+                obj["state"] = "removed"
+                obj.pop("error", None)
+        if held:
+            until = max(held.values())
+            c.update(state="left", retain_until=until, error=WORM_BUCKET_LINE % until)

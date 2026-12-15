@@ -374,6 +374,9 @@ NAME_KEYS = {"opentelekomcloud_identity_role_v3": "display_name",
              "opentelekomcloud_identity_mapping_v3": "mapping_id",
              "opentelekomcloud_cts_event_notification_v3": "notification_name"}
 """Types whose name is an attribute other than name (ask 2026-12-10-tcp-bqxi-7)."""
+NO_HYPHEN = frozenset(("opentelekomcloud_cts_event_notification_v3",))
+"""Types whose name the platform takes without a hyphen (CTS refuses one in the name of a key event notification,
+ask 2026-12-15-tcp-bqxi-7): the name carries the project code with an underscore (tcp_q7m4) or as it is."""
 
 
 def _named(after: dict, rtype: str, project: str) -> str | None:
@@ -388,7 +391,10 @@ def _named(after: dict, rtype: str, project: str) -> str | None:
     name = after.get(key)
     if rtype in NAME_KEYS and not isinstance(name, str):
         return "its %s does not carry %s" % (key, project)
-    if isinstance(name, str) and project not in name:
+    if isinstance(name, str) and project not in name and not (
+            rtype in NO_HYPHEN and project.replace("-", "_") in name):
+        if rtype in NO_HYPHEN:
+            return "its %s does not carry %s (or %s)" % (key, project, project.replace("-", "_"))
         return "its %s does not carry %s" % (key, project) if key != "name" else \
             "its name does not carry %s" % project
     return None
@@ -425,10 +431,13 @@ def _data_roles(plan: dict) -> dict[str, list[str]]:
     return out
 
 
-def _grant_refusals(plan: dict, have: set) -> list[str]:
-    """The IAM rules of a plan: a role assignment goes to a group this plan makes or the run recorded and never
-    grants an administrator role; an agency names no such role; a custom role allows no IAM action."""
+def _grant_refusals(plan: dict, have: set, groups_of_run: set | None = None) -> list[str]:
+    """The IAM rules of a plan: a role assignment goes to a group this plan makes, the run recorded from Terraform
+    or the run made by a call (`groups_of_run`: the live creates of the run the key service lists as importable,
+    so also a group this plan imports; ask 2026-12-15-tcp-bqxi-6) and never grants an administrator role; an agency
+    names no such role; a custom role allows no IAM action."""
     out: list[str] = []
+    mine = set(have) | set(groups_of_run or ())
     roles = _data_roles(plan)
     changes = [rc for rc in plan.get("resource_changes") or [] if isinstance(rc, dict)
                and rc.get("mode") == "managed" and "create" in ((rc.get("change") or {}).get("actions") or [])]
@@ -446,7 +455,7 @@ def _grant_refusals(plan: dict, have: set) -> list[str]:
             if unknown.get("group_id") is True:
                 if not makes_group:
                     out.append("%s: its group is not one this plan makes" % addr)
-            elif not isinstance(group, str) or group not in have:
+            elif not isinstance(group, str) or group not in mine:
                 out.append("%s: it grants to a group this run did not make" % addr)
             role = after.get("role_id")
             if unknown.get("role_id") is True:
@@ -549,7 +558,8 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
                importable: dict | None = None) -> list[str]:
     """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied. `importable` is {type: ids}
     of the key service (labtf.importable): the live creates of the run a plan may import."""
-    out: list[str] = _grant_refusals(plan, set(recorded))
+    groups = (importable or {}).get("opentelekomcloud_identity_group_v3") if isinstance(importable, dict) else None
+    out: list[str] = _grant_refusals(plan, set(recorded), set(g for g in groups or [] if isinstance(g, str)))
     config = plan.get("configuration") if isinstance(plan.get("configuration"), dict) else {}
     if isinstance(config.get("root_module"), dict):
         _walk_config(config["root_module"], out)

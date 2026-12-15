@@ -30,12 +30,14 @@ PAGE = 1000
 MAX_PAGES = 100000  # a listing of more pages than this is an error, not a loop
 SUBRESOURCES = frozenset((
     "acl", "append", "attname", "cors", "customdomain", "delete", "deletebucket", "encryption", "inventory",
-    "lifecycle", "location", "logging", "metadata", "modify", "notification", "partNumber", "policy", "position",
-    "quota", "rename", "replication", "response-cache-control", "response-content-disposition",
+    "lifecycle", "location", "logging", "metadata", "modify", "notification", "object-lock", "partNumber", "policy",
+    "position", "quota", "rename", "replication", "response-cache-control", "response-content-disposition",
     "response-content-encoding", "response-content-language", "response-content-type", "response-expires",
-    "restore", "storageClass", "storagePolicy", "storageinfo", "tagging", "torrent", "truncate", "uploadId",
-    "uploads", "versionId", "versioning", "versions", "website"))
-"""The query keys that belong to the signed resource of the V2 scheme; every other key stays out of it."""
+    "restore", "retention", "storageClass", "storagePolicy", "storageinfo", "tagging", "torrent", "truncate",
+    "uploadId", "uploads", "versionId", "versioning", "versions", "website"))
+"""The query keys that belong to the signed resource of the V2 scheme; every other key stays out of it. object-lock
+(the default WORM policy of a bucket) and retention (the WORM retention of an object) since ask 2026-12-15-tcp-bqxi-9:
+without them OBS answers 403 SignatureDoesNotMatch."""
 
 
 class OBSError(Exception):
@@ -409,7 +411,7 @@ def tagging_xml(tags: dict[str, str]) -> bytes:
 XML_ROOTS = frozenset(("Tagging", "LifecycleConfiguration", "CreateBucketConfiguration", "CORSConfiguration",
                        "VersioningConfiguration", "WebsiteConfiguration", "BucketLoggingStatus",
                        "NotificationConfiguration", "ServerSideEncryptionConfiguration", "AccessControlPolicy",
-                       "Quota", "StorageClass", "Delete"))
+                       "Quota", "StorageClass", "Delete", "ObjectLockConfiguration"))
 """The roots of the OBS bodies that go as XML. A JSON body of the key service with one of them as its only key is
 sent as that XML (a bucket policy stays JSON); a list value repeats its element."""
 CALL_ROOTS = {
@@ -419,7 +421,7 @@ CALL_ROOTS = {
     ("PUT", "logging"): "BucketLoggingStatus", ("PUT", "notification"): "NotificationConfiguration",
     ("PUT", "encryption"): "ServerSideEncryptionConfiguration", ("PUT", "acl"): "AccessControlPolicy",
     ("PUT", "quota"): "Quota", ("PUT", "storageClass"): "StorageClass", ("PUT", "storagePolicy"): "StorageClass",
-    ("POST", "delete"): "Delete"}
+    ("POST", "delete"): "Delete", ("PUT", "object-lock"): "ObjectLockConfiguration"}
 """The second lock on XML_ROOTS (review of 2026-12-06, G6): the one root each call (method, subresource of its
 query; "" for none) takes. A caller that names its call gets an XML body only for the root of that call, so an ACL
 is built for PUT ?acl alone and a multi delete for POST ?delete alone."""

@@ -255,7 +255,8 @@ enterprise projects get single actions (groups, grants to a group, agencies, rol
 source gets get and list of its service. A Deny comes first: users, access keys, MFA, tokens, group membership and
 projects are never allowed, whatever the admin login could do. A type the end cannot delete or a data source with no
 known read is refused before IAM is asked. The plan check adds what a policy cannot say: a role assignment goes only
-to a group this plan makes or the run recorded, never to a user, and never grants an administrator role (read by
+to a group this plan makes, the run recorded or the run made by a call (also one this plan imports), never to a user,
+and never grants an administrator role (read by
 name with the data source `opentelekomcloud_identity_role_v3`); an agency names no such role; a custom role allows
 no IAM action and no wildcard service.
 
