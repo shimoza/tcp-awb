@@ -7,7 +7,7 @@
     awb lab run terraform apply DIR [--tenant T]     plan, check, apply that plan; the run records what the state holds
                                                      (after -- it takes -refresh-only: the state alone, ask -13)
     awb lab run terraform destroy DIR [--tenant T]   plan -destroy, check, apply that plan; the run proves it gone
-    awb lab run terraform init DIR [-- -migrate-state]   init with the state in an S3 backend on OBS; the flag
+    awb lab run terraform init DIR [-- -migrate-state|-upgrade]   init with the state in an S3 backend on OBS; the flag
                                                      moves it into the bucket, or back without a backend block
     awb lab run terraform output DIR                 the outputs of DIR as JSON on standard output, nothing else there
     awb lab run terraform record DIR [--tenant T]    report the state again without a credential (ask

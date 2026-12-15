@@ -61,9 +61,11 @@ PLAN_FILE_RE = r"\.awb-lab-[A-Za-z0-9-]{1,80}\.tfplan"
 ARG_RE = re.compile(r"^(?:-input=false|-no-color|-destroy|-json|-auto-approve|-out=%s|%s)$" % (PLAN_FILE_RE,
                                                                                                PLAN_FILE_RE))
 COMMANDS = ("plan", "show", "apply")
-INIT_FLAGS = ("-migrate-state", "-force-copy", "-reconfigure")
+INIT_FLAGS = ("-migrate-state", "-force-copy", "-reconfigure", "-upgrade")
 """What an init of the session may add: the move of a state into or out of an S3 backend on OBS (ask
-2026-12-14-tcp-bqxi-6). The unit has no input, so -migrate-state always goes with -force-copy."""
+2026-12-14-tcp-bqxi-6) and -upgrade, the newest provider the folder's constraints allow from the mirror (ask
+2026-12-15-tcp-bqxi-24; the unit installs from the mirror only). The unit has no input, so -migrate-state always goes
+with -force-copy."""
 PLAN_FLAGS = ("-lock=false", "-refresh-only", "-refresh=false")
 """What a plan of the session may add: all only look (ask 2026-12-14-tcp-bqxi-15; -refresh=false ask
 2026-12-15-tcp-bqxi-20). An apply plans anew without them. -refresh=false never goes with -destroy or -refresh-only:

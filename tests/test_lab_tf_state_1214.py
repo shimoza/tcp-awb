@@ -117,7 +117,7 @@ def test_state_moves_into_the_bucket_is_read_there_and_comes_back(tmp_path, buck
 
 @pytest.mark.parametrize("over", [
     {"args": ["init", "-input=false", "-no-color", "-backend-config=x"]},
-    {"args": ["init", "-input=false", "-no-color", "-upgrade"]},
+    {"args": ["init", "-input=false", "-no-color", "-get=false"]},
     {"args": ["output", "-json"]},
     {"args": ["output", "-json", "-no-color", "-state=/etc/x"]},
     {"args": ["plan", "-no-color"], "backend": "e30="},
@@ -156,7 +156,7 @@ def test_init_moves_only_into_a_bucket_of_the_project_with_the_state_rights_alon
     assert labclient.run_main(["terraform", "init", "terraform/landing-zone"]) == 2
     assert "the state bucket of a lab run starts with" in capsys.readouterr().err
     (tf / "backend.tf").unlink()
-    assert labclient.run_main(["terraform", "init", "terraform/landing-zone", "--", "-upgrade"]) == 2
+    assert labclient.run_main(["terraform", "init", "terraform/landing-zone", "--", "-get=false"]) == 2
     assert labclient.run_main(["terraform", "plan", "terraform/landing-zone", "--", "-migrate-state"]) == 2
     assert len(calls) == 1
 

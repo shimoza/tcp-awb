@@ -45457,8 +45457,64 @@
    "name": "lab OBS ask -23 of 2026-12-15: a bucket Terraform made from the start is still refused",
    "run": ".venv/bin/pytest tests/test_lab_bqxi_1215_worm_import.py::test_a_bucket_terraform_made_from_the_start_is_still_refused",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_init_takes_upgrade_and_the_unit_accepts_it",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: init takes upgrade and the unit accepts it",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_init_takes_upgrade_and_the_unit_accepts_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-get=false]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: other init flags stay refused[-get=false]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-get=false]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-backend-config=x]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: other init flags stay refused[-backend-config=x]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-backend-config=x]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-plugin-dir=/tmp]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: other init flags stay refused[-plugin-dir=/tmp]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-plugin-dir=/tmp]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-upgrade=false]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: other init flags stay refused[-upgrade=false]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_other_init_flags_stay_refused[-upgrade=false]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_the_unit_refuses_other_init_flags[-get=false]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: the unit refuses other init flags[-get=false]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_the_unit_refuses_other_init_flags[-get=false]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_the_unit_refuses_other_init_flags[-plugin-dir=/tmp]",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: the unit refuses other init flags[-plugin-dir=/tmp]",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_the_unit_refuses_other_init_flags[-plugin-dir=/tmp]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_1216.py::test_plan_does_not_take_upgrade",
+   "phase": "lab-bqxi-asks-2026-12-15",
+   "name": "lab terraform init -upgrade 2026-12-15: plan does not take upgrade",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_plan_does_not_take_upgrade",
+   "status": "pass"
   }
  ],
- "total_tests": 6494,
+ "total_tests": 6502,
  "checked": "2026-11-22"
 }

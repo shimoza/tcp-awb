@@ -216,7 +216,7 @@ Terraform runs inside an open run on a lab tenant (dev ask 2026-12-09-tcp-bqxi-4
     awb lab run terraform apply DIR      plan, check, apply that plan; the run records what the state holds;
                                          `-- -refresh-only` applies a plan that changes the state alone
     awb lab run terraform destroy DIR    plan -destroy, check, apply that plan; the run proves it gone
-    awb lab run terraform init DIR [-- -migrate-state]   init with the state in an S3 backend on OBS
+    awb lab run terraform init DIR [-- -migrate-state|-upgrade] init with the state in an S3 backend on OBS
     awb lab run terraform output DIR     the outputs of DIR as JSON on standard output, nothing else there
     awb lab run terraform record DIR     report the state of DIR again, no plan (a credential only for a state on
                                          OBS): what a report missed is recorded now
@@ -243,7 +243,7 @@ refused, nothing is deleted and the end neither deletes nor reads it again.
 
 A state on OBS (dev ask 2026-12-14-tcp-bqxi-6): a folder with a `backend "s3"` block is prepared once with
 `terraform init -backend=false` (the provider, no credential). `init DIR` then runs inside the run with the object
-rights of a state alone. With `-- -migrate-state` it moves the local state into the bucket, or back out of it when the
+rights of a state alone. With `-- -upgrade` it takes the newest provider the folder allows from the mirror. With `-- -migrate-state` it moves the local state into the bucket, or back out of it when the
 backend block is gone; the question of the move is answered with yes. The bucket carries the project code in front. A
 script of the project that calls `terraform output -json` reads `output DIR` in its place; a sensitive output keeps its
 name and loses its value. An enterprise project that the same run recorded may be imported, so a rebuild after a removal
