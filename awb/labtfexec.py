@@ -67,6 +67,12 @@ INIT_FLAGS = ("-migrate-state", "-force-copy", "-reconfigure")
 PLAN_FLAGS = ("-lock=false", "-refresh-only")
 """What a plan of the session may add: both only look (ask 2026-12-14-tcp-bqxi-15). An apply plans anew without them."""
 OUTPUT_ARGS = ("-json", "-no-color")
+_INDEX = r'(?:\[(?:[0-9]{1,6}|"[A-Za-z0-9_.:/@ -]{1,128}")\])?'
+STATE_ADDRESS_RE = re.compile(r"^(?:module\.[A-Za-z_][A-Za-z0-9_-]{0,63}%s\.){0,8}"
+                              r"(?!data\.|module\.)[a-z][a-z0-9_]{0,79}\.[A-Za-z_][A-Za-z0-9_-]{0,63}%s$"
+                              % (_INDEX, _INDEX))
+"""The one address `terraform state rm` takes in a lab run (asks of tcp-bqxi, 2026-12-15): a managed resource, in
+modules or not, with a count or for_each key; never a data source, a flag or a whole module."""
 BACKEND_RECORD = ".terraform/terraform.tfstate"
 """Where Terraform keeps the backend a folder was initialised with. The one file of .terraform that goes to the unit
 and back, and only for an init: without it Terraform cannot move a state out of a backend that left the files."""
@@ -253,8 +259,10 @@ def _check(req) -> tuple[str, list[str], dict, int, dict]:
             or not (args[0] in COMMANDS and all(ARG_RE.match(a) or args[0] == "plan" and a in PLAN_FLAGS
                                                  for a in args[1:])
                     or args[:3] == ["init", "-input=false", "-no-color"] and not set(args[3:]) - set(INIT_FLAGS)
-                    or args == ["output", *OUTPUT_ARGS]):
-        raise ExecError("args are init, plan, show, apply or output with the options of awb lab run terraform only")
+                    or args == ["output", *OUTPUT_ARGS]
+                    or len(args) == 3 and args[:2] == ["state", "rm"] and STATE_ADDRESS_RE.match(args[2])):
+        raise ExecError("args are init, plan, show, apply, output or state rm with the options of awb lab run "
+                        "terraform only")
     if req.get("backend") is not None and (args[0] != "init" or not isinstance(req["backend"], str)):
         raise ExecError("backend is the backend record of the folder and goes with an init only")
     if not isinstance(env, dict) or set(env) - set(ENV_KEYS) or not all(isinstance(v, str) for v in env.values()):

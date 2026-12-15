@@ -9,6 +9,9 @@
     awb lab run terraform output DIR                 the outputs of DIR as JSON on standard output, nothing else there
     awb lab run terraform record DIR [--tenant T]    report the state again without a credential (ask
                                                      2026-12-10-tcp-bqxi-10): what a report missed is recorded
+    awb lab run terraform state-rm DIR ADDRESS       terraform state rm of one resource the run recorded from
+                                                     Terraform, no cloud call: the run keeps it as a live create and
+                                                     the end deletes it (asks of tcp-bqxi, 2026-12-15)
 
 DIR is a folder of the project in which `terraform init` ran already (init needs no credential; the provider comes
 from the mirror /srv/terraform-mirror). Inside the open run of the project the client asks the key service for a
@@ -479,9 +482,13 @@ ROLE_IAM_ALLOWED = frozenset(a.lower() for a in (
 """The only IAM actions a custom role of a lab plan may carry, each named exactly (no wildcard): the signing key
 rotation of an OpenID Connect provider by a FunctionGraph function with an agency (dev ask 2026-12-11-tcp-bqxi-12)."""
 
-IMPORT_TYPES = ("opentelekomcloud_enterprise_project_v1",)
+IMPORT_TYPES = ("opentelekomcloud_enterprise_project_v1", "opentelekomcloud_identity_group_v3",
+                "opentelekomcloud_identity_provider")
 """Types a plan may import, and only by an id the open run recorded: an enterprise project cannot be deleted, so a
-rebuild in the same run meets the disabled one (ask 2026-12-14-tcp-bqxi-4)."""
+rebuild in the same run meets the disabled one (ask 2026-12-14-tcp-bqxi-4); a group or an identity provider a call or
+Terraform of the run made (asks of tcp-bqxi, 2026-12-15) by an id the key service lists as importable (labtf.importable,
+a live create of the run). The imported resource may be updated in place in the same plan, never deleted; the report
+after the apply moves its record over to Terraform, so the end deletes it once."""
 
 
 NODE_POOL = "opentelekomcloud_cce_node_pool_v3"
@@ -528,8 +535,20 @@ def _cce_refusals(rtype: str, after: dict) -> list[str]:
     return out
 
 
-def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False) -> list[str]:
-    """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied."""
+def _import_ok(rtype: str, importing, have: set, importable: dict) -> bool:
+    if rtype not in IMPORT_TYPES or not isinstance(importing, dict) or not isinstance(importing.get("id"), str):
+        return False
+    rid = importing["id"]
+    if rtype == "opentelekomcloud_enterprise_project_v1" and rid in have:
+        return True
+    ids = importable.get(rtype) if isinstance(importable, dict) else None
+    return isinstance(ids, list) and rid in ids
+
+
+def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], destroy: bool = False,
+               importable: dict | None = None) -> list[str]:
+    """The refusals of a plan (`terraform show -json PLAN`): [] when it may be applied. `importable` is {type: ids}
+    of the key service (labtf.importable): the live creates of the run a plan may import."""
     out: list[str] = _grant_refusals(plan, set(recorded))
     config = plan.get("configuration") if isinstance(plan.get("configuration"), dict) else {}
     if isinstance(config.get("root_module"), dict):
@@ -554,7 +573,8 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
         change = rc.get("change") if isinstance(rc.get("change"), dict) else {}
         actions = change.get("actions") or []
         importing = change.get("importing") or rc.get("importing")
-        if importing and not (rtype in IMPORT_TYPES and isinstance(importing, dict) and importing.get("id") in have):
+        imported = bool(importing) and _import_ok(rtype, importing, have, importable or {})
+        if importing and not imported:
             out.append("%s: an import adopts a resource the run did not make" % addr)
         if rc.get("mode") != "managed" or actions in (["no-op"], ["read"]):
             continue
@@ -582,6 +602,8 @@ def plan_check(plan: dict, project: str, recorded: list[str], types: list[str], 
             out += ["%s: %s" % (addr, why) for why in _cce_refusals(rtype, after)]
         if "delete" in actions or "update" in actions:
             before = change.get("before") if isinstance(change.get("before"), dict) else {}
+            if imported and actions == ["update"] and str(before.get("id")) == importing["id"]:
+                continue        # the update in place of what this plan imports from the run's own creates
             if str(before.get("id")) not in have:
                 out.append("%s: it changes or deletes a resource this run did not record from Terraform" % addr)
     return list(dict.fromkeys(out))
@@ -649,6 +671,8 @@ class _Cred:
                 self.env[name] = value
         self.until = time.monotonic() + max(0, int(answer.get("seconds") or 0) - SLACK)
         self.recorded = [str(i) for i in answer.get("recorded") or []]
+        got = answer.get("importable") if isinstance(answer.get("importable"), dict) else {}
+        self.importable = {str(t): [str(i) for i in ids] for t, ids in got.items() if isinstance(ids, list)}
         self.types = [str(t) for t in answer.get("types") or []]
         self.shape = str(answer.get("policy_shape") or "none named")
 
@@ -832,7 +856,8 @@ def run_command(action: str, given: str, *, tenant: str | None = None, start: Pa
         if code != 0:
             raise LabClientError("terraform plan failed (exit %d): nothing was applied" % code)
         plan = _json(*_run(cred, folder, ["show", "-json", "-no-color", plan_file], home, root)[:2], what="plan")
-        problems = plan_check(plan, project, cred.recorded, cred.types, destroy=action == "destroy")
+        problems = plan_check(plan, project, cred.recorded, cred.types, destroy=action == "destroy",
+                              importable=cred.importable)
         labclient.log(root, run, ["plan check: %s" % ("clean" if not problems else "%d findings" % len(problems))]
                       + ["- %s" % _show(p, 2000) for p in problems])
         for p in problems:
@@ -915,6 +940,57 @@ def record_command(given: str, *, tenant: str | None = None, start: Path | None 
             cred.forget()
         shutil.rmtree(home, ignore_errors=True)
     return EXIT_OK
+
+
+def state_rm_command(given: str, address: str, *, tenant: str | None = None, start: Path | None = None,
+                     say=None) -> int:
+    """awb lab run terraform state-rm DIR ADDRESS (asks of tcp-bqxi, 2026-12-15): `terraform state rm ADDRESS` on the
+    state of DIR and no cloud call. Only for a resource the open run recorded from Terraform as a live create: the key
+    service checks it first and keeps the record live outside the folder, so the end still deletes it by its REST
+    delete and nothing is left behind. A failed state rm reports the state again, which gives the record its folder
+    back."""
+    from awb import labtfexec
+
+    say = say or (lambda line: labclient._print(line))
+    root = labclient._root(start)
+    project = labclient._code(root)
+    tenant, run = labclient._pick(root, tenant, None)
+    folder, rel = _folder(root, given)
+    if not isinstance(address, str) or not labtfexec.STATE_ADDRESS_RE.match(address):
+        raise LabClientError("refused: ADDRESS is the address of one managed resource of the state (TYPE.NAME, in "
+                             "modules or with an index), never a data source, a module or a flag")
+    _checked(folder, root, rel, say)
+    home = Path(tempfile.mkdtemp(prefix="awb-tf-"))
+    cred = _state_credential(root, project, tenant, run, folder)
+    stamp = labclient._stamp
+    try:
+        scode, sout, _serr = _run(cred, folder, ["show", "-json", "-no-color"], home, root)
+        row = next((r for r in state_rows(_json(scode, sout, "state")) if r["address"] == address), None)
+        if row is None:
+            raise LabClientError("refused: the state of %s holds no resource %s" % (rel, address))
+        answer = labclient._request({"op": "lab_run", "action": "terraform", "project": project, "tenant": tenant,
+                                     "run": run, "step": "state-rm", "dir": rel, "address": address,
+                                     "type": row["type"], "id": row["id"]}, root)
+        if not answer.get("ok"):
+            labclient.log(root, run, ["## %s terraform state-rm %s %s refused by the key service" % (stamp(), rel,
+                                                                                                    address)])
+            raise LabClientError(labclient._service_error(answer))
+        code, out, err = _run(cred, folder, ["state", "rm", address], home, root)
+        kept = answer.get("kept") if isinstance(answer.get("kept"), dict) else {}
+        labclient.log(root, run, ["## %s terraform state-rm %s %s: exit %d" % (stamp(), rel, address, code),
+                                  _show(out + err)])
+        say(_show(out + err).rstrip("\n"))
+        if code != 0:
+            _record_state(root, project, tenant, run, rel, folder, cred, home, "record", say)
+            say("terraform state rm failed (exit %d): the state is reported again" % code)
+            return EXIT_LEFT
+        say("kept #%s %s %s: out of the state of %s, a live create of the run, the end deletes it"
+            % (kept.get("n"), kept.get("label"), kept.get("name"), rel))
+        return EXIT_OK
+    finally:
+        if cred is not None:
+            cred.forget()
+        shutil.rmtree(home, ignore_errors=True)
 
 
 def _checked(folder: Path, root: Path, rel: str, say) -> None:
@@ -1036,7 +1112,8 @@ def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str
 
 
 def main(argv: list[str]) -> int:
-    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- FLAGS of init or plan]."""
+    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- FLAGS of init or plan], or
+    state-rm DIR ADDRESS."""
     from awb.cli import SafeParser
 
     ap = SafeParser(prog="awb lab run terraform",
@@ -1044,9 +1121,11 @@ def main(argv: list[str]) -> int:
                                 "tenant, at most 1 h) goes to the Terraform process only; a plan without the tags "
                                 "awb-project and awb-expiry is never applied; the run records what the state holds "
                                 "and awb lab run end destroys it and proves it gone. Exit 0 done, 2 refused, 4 failed")
-    ap.add_argument("action", choices=("init", "plan", "apply", "destroy", "output", "record"))
+    ap.add_argument("action", choices=("init", "plan", "apply", "destroy", "output", "record", "state-rm"))
     ap.add_argument("dir", metavar="DIR", help="the Terraform folder inside the project (terraform init, or "
                     "terraform init -backend=false with a backend block, ran there)")
+    ap.add_argument("address", metavar="ADDRESS", nargs="?", default=None,
+                    help="state-rm only: the address of a resource of the state the run recorded")
     ap.add_argument("--tenant", default=None, help="the tenant of the open run (default: the one open run)")
     cut = argv.index("--") if "--" in argv else len(argv)
     argv, extra = argv[:cut], argv[cut + 1:]
@@ -1057,6 +1136,10 @@ def main(argv: list[str]) -> int:
     try:
         if extra and args.action not in ("init", "plan"):
             raise LabClientError("refused: only init and plan take flags after --")
+        if (args.address is not None) != (args.action == "state-rm"):
+            raise LabClientError("refused: state-rm takes DIR and ADDRESS, every other action DIR alone")
+        if args.action == "state-rm":
+            return state_rm_command(args.dir, args.address, tenant=labclient._tenant_name(args.tenant))
         if args.action == "init":
             return init_command(args.dir, extra, tenant=labclient._tenant_name(args.tenant))
         if args.action == "output":

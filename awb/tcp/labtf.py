@@ -76,6 +76,10 @@ TF_DELETES: dict[str, tuple[str, str, str, str]] = {
     "opentelekomcloud_lb_policy_v3": ("elb l7policies", "elb", "DELETE", "/v3/{project_id}/elb/l7policies/{id}"),
     "opentelekomcloud_lb_rule_v3": ("elb l7rules", "elb", "DELETE",
                                     "/v3/{project_id}/elb/l7policies/{policy_id}/rules/{id}"),
+    # an IP address group of ELB v3 (asks of tcp-bqxi, 2026-12-15): DELETE and GET
+    # /v3/{project_id}/elb/ipgroups/{ipgroup_id} of the ELB API reference in the docs mirror (apis_v3/ip_address_group);
+    # the read after the delete is that GET
+    "opentelekomcloud_lb_ipgroup_v3": ("elb ipgroups", "elb", "DELETE", "/v3/{project_id}/elb/ipgroups/{id}"),
     "opentelekomcloud_obs_bucket": ("obs bucket", "obs", "DELETE", "/{id}"),
     "opentelekomcloud_obs_bucket_object": ("obs object", "obs", "DELETE", "/{bucket}/{id}"),
     "opentelekomcloud_dns_zone_v2": ("dns zones", "dns", "DELETE", "/v2/zones/{id}"),
@@ -378,6 +382,50 @@ def _open(svc, req: dict, uid: int, caller):
     return project, alias, login, run, p
 
 
+TF_IMPORTS = ("opentelekomcloud_enterprise_project_v1", "opentelekomcloud_identity_group_v3",
+              "opentelekomcloud_identity_provider")
+"""Types a plan may import, only by the id of a live create of the open run, made by a call or by Terraform (asks
+of tcp-bqxi, 2026-12-15): the run owns it already, the import changes who manages it, not whether the end deletes it."""
+
+
+def _template_re(template: str) -> re.Pattern:
+    """The paths a delete template of TF_DELETES stands for: {id} captured, {project_id} any one segment."""
+    out = re.escape(template).replace(re.escape("{project_id}"), "[^/]+")
+    return re.compile("^%s$" % out.replace(re.escape("{id}"), "(%s)" % TF_ID_RE.pattern.strip("^$")))
+
+
+def _same_delete(a: dict, b: dict) -> bool:
+    """True when two recorded deletes remove the same thing: method, service and path, {project_id} standing for the
+    id of the project a call filled in."""
+    if (a.get("method"), a.get("service")) != (b.get("method"), b.get("service")):
+        return False
+    pa, pb = str(a.get("path") or ""), str(b.get("path") or "")
+    if pa == pb:
+        return True
+    pat = lambda p: "^%s$" % re.escape(p).replace(re.escape("{project_id}"), "[^/]+")  # noqa: E731
+    return bool(re.match(pat(pa), pb) or re.match(pat(pb), pa))
+
+
+def importable(run: dict) -> dict[str, list[str]]:
+    """{type: ids} a plan of the run may import: the live creates of the run of a type of TF_IMPORTS, those Terraform
+    recorded by their type and id, those a call made by the delete the type has in TF_DELETES."""
+    out: dict[str, set] = {}
+    for c in run.get("created", []):
+        if c.get("state") != "live":
+            continue
+        if c.get("tf_id"):
+            if c.get("tf_type") in TF_IMPORTS:
+                out.setdefault(c["tf_type"], set()).add(str(c["tf_id"]))
+            continue
+        d = c.get("delete") if isinstance(c.get("delete"), dict) else {}
+        for rtype in TF_IMPORTS:
+            _label, service, method, template = TF_DELETES[rtype]
+            m = _template_re(template).match(str(d.get("path") or ""))
+            if m and (d.get("method"), d.get("service")) == (method, service):
+                out.setdefault(rtype, set()).add(m.group(1))
+    return {t: sorted(ids) for t, ids in sorted(out.items())}
+
+
 def recorded_ids(run: dict) -> list[str]:
     """The ids the run recorded from Terraform and that are not removed yet: what a plan may change or delete."""
     return sorted({str(c.get("tf_id")) for c in run.get("created", []) if c.get("tf_id")
@@ -503,7 +551,8 @@ def credential(svc, req: dict, uid: int, caller) -> dict:
             "project_name": region, "project_id": info.get("project_id"),
             "domain_id": domain_id if isinstance(domain_id, str) and re.fullmatch(r"[0-9a-f]{32}", domain_id)
             else None,
-            "recorded": recorded_ids(run), "types": sorted(TF_DELETES), "asked": resources + data,
+            "recorded": recorded_ids(run), "importable": importable(run), "types": sorted(TF_DELETES),
+            "asked": resources + data,
             "rights": allow, "policy_shape": shape}
 
 
@@ -718,14 +767,73 @@ def _rows(req: dict) -> list[dict]:
     return out
 
 
+def _follow(run: dict, row: dict, folder: str) -> None:
+    """A resource the run recorded from Terraform that is now in the state of `folder` (imported there or back after
+    a state-rm): the record names that folder, so its destroy proves it gone."""
+    for c in run.get("created", []):
+        if (c.get("tf_type"), str(c.get("tf_id"))) == (row["type"], row["id"]) \
+                and c.get("state") in ("live", "failed", "unrecorded") and c.get("tf_dir") != folder:
+            c["tf_dir"] = folder
+            c.pop("tf_released", None)
+
+
+def _adopt(run: dict, e: dict) -> dict | None:
+    """The live create of a call of the run that the new state row `e` is (same delete): it becomes the record of
+    Terraform (type, id, folder, its delete) and keeps its number; None when there is none."""
+    for c in run.get("created", []):
+        if c.get("tf_id") or c.get("state") not in ("live", "failed"):
+            continue
+        if not _same_delete(c.get("delete") if isinstance(c.get("delete"), dict) else {}, e["delete"]):
+            continue
+        c.update({k: v for k, v in e.items() if k not in ("n", "at")})
+        c["state"] = "live"
+        c["adopted"] = "a create of a call of this run, imported into %s" % e["tf_dir"]
+        c.pop("error", None)
+        return c
+    return None
+
+
+STATE_RM_LINE = ("refused: state-rm takes only a resource this run recorded from Terraform and holds as a live "
+                 "create (%s is not one): awb lab run status lists them")
+
+
+def _state_rm(svc, req: dict, uid: int, project: str, alias: str, run: dict, p, folder: str) -> dict:
+    """The step state-rm (asks of tcp-bqxi, 2026-12-15): before `terraform state rm ADDRESS` in `folder` the resource
+    of ADDRESS must be a live create the run recorded from Terraform. Its record stays live and leaves the folder
+    (tf_released), so the destroy of the folder does not set it removed and the end deletes it by its REST delete."""
+    address, rtype, rid = req.get("address"), req.get("type"), req.get("id")
+    if not isinstance(address, str) or not 0 < len(address) <= 300 or ROW_TEXT_RE.search(address) \
+            or not isinstance(rtype, str) \
+            or not isinstance(rid, str) or not TF_ROW_ID_RE.match(rid):
+        raise _refused("refused: state-rm takes the address, type and id of one resource of the state")
+    with svc.lab.lock:
+        run = labadmin.open_run(p, project, alias) or run
+        c = next((c for c in run.get("created", []) if (c.get("tf_type"), str(c.get("tf_id"))) == (rtype, rid)
+                  and c.get("state") in ("live", "failed")), None)
+        if c is None:
+            raise _refused(STATE_RM_LINE % address)
+        if c.get("tf_dir") == folder:
+            c.pop("tf_dir", None)
+            c["tf_released"] = folder
+        run.setdefault("terraform", []).append({"step": "state-rm", "dir": folder, "at": labadmin._now(),
+                                                "address": address})
+        labadmin.save(p, run)
+    region = labadmin._regions(svc, alias)[0]
+    svc._log(uid, alias, "admin", "TF STATE-RM", "lab-run terraform", region, "#%s" % c.get("n"), project)
+    return {"ok": True, "run": run["id"], "step": "state-rm",
+            "kept": {"n": c.get("n"), "label": c.get("label"), "name": c.get("name"), "state": c.get("state")}}
+
+
 def report(svc, req: dict, uid: int, caller) -> dict:
     """The action terraform: the state after an apply (record what is new) or a destroy (prove what left)."""
     project, alias, login, run, p = _open(svc, req, uid, caller)
     step, folder = req.get("step"), req.get("dir")
-    if step not in ("applied", "destroyed"):
-        raise _refused("refused: a terraform report is the step applied or destroyed")
+    if step not in ("applied", "destroyed", "state-rm"):
+        raise _refused("refused: a terraform report is the step applied, destroyed or state-rm")
     if not isinstance(folder, str) or not TF_DIR_RE.match(folder) or ".." in folder.split("/"):
         raise _refused("refused: the folder of a terraform report is a path inside the project folder")
+    if step == "state-rm":
+        return _state_rm(svc, req, uid, project, alias, run, p, folder)
     rows = _rows(req)
     region = labadmin._regions(svc, alias)[0]
     added, gone = [], []
@@ -740,9 +848,18 @@ def report(svc, req: dict, uid: int, caller) -> dict:
         n = len(run.get("created", []))
         for r in rows:
             if (r["type"], r["id"]) in have:
+                if step == "applied":
+                    _follow(run, r, folder)
+                continue
+            e = entry(r, region, folder)
+            took = _adopt(run, e) if e.get("state") == "live" else None
+            if took is not None:
+                # an import of what a call of the run made: the one record goes over to Terraform, so the end
+                # deletes it once
+                have.add((r["type"], r["id"]))
+                added.append(took)
                 continue
             n += 1
-            e = entry(r, region, folder)
             if r["type"] in TF_SETTINGS and not r.get("odd"):
                 e = setting_entry(e, r, run.get("settings") or {}, region)
             e = dict(e, n=n, at=labadmin._now())

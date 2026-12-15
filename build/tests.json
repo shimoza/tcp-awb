@@ -44778,8 +44778,78 @@
    "name": "the template and the sync carry the deliverable rule",
    "run": ".venv/bin/pytest tests/test_deliverable_versions.py::test_the_template_and_the_sync_carry_the_deliverable_rule",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_an_import_of_a_live_create_of_the_run_is_allowed_with_its_update_in_place",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "an import of a live create of the run is allowed with its update in place",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_an_import_of_a_live_create_of_the_run_is_allowed_with_its_update_in_place",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_the_service_lists_the_live_creates_of_the_run_a_plan_may_import",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "the service lists the live creates of the run a plan may import",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_the_service_lists_the_live_creates_of_the_run_a_plan_may_import",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_an_imported_create_of_a_call_becomes_the_record_of_terraform_and_goes_once",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "an imported create of a call becomes the record of terraform and goes once",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_an_imported_create_of_a_call_becomes_the_record_of_terraform_and_goes_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_an_import_by_the_client_runs_and_the_end_deletes_it_once",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "an import by the client runs and the end deletes it once",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_an_import_by_the_client_runs_and_the_end_deletes_it_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_state_rm_keeps_the_record_live_and_the_end_deletes_it",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "state rm keeps the record live and the end deletes it",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_state_rm_keeps_the_record_live_and_the_end_deletes_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_an_import_into_another_folder_gives_the_record_that_folder",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "an import into another folder gives the record that folder",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_an_import_into_another_folder_gives_the_record_that_folder",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_the_client_state_rm_runs_only_for_a_recorded_address",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "the client state rm runs only for a recorded address",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_the_client_state_rm_runs_only_for_a_recorded_address",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_the_unit_takes_state_rm_of_one_resource_address_only",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "the unit takes state rm of one resource address only",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_the_unit_takes_state_rm_of_one_resource_address_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_the_end_deletes_an_ip_address_group_and_reads_it_gone",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "the end deletes an ip address group and reads it gone",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_the_end_deletes_an_ip_address_group_and_reads_it_gone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_import_1215.py::test_a_recorded_listener_takes_an_ip_group_block_of_a_new_group",
+   "phase": "lab-tf-import-2026-12-15",
+   "name": "a recorded listener takes an ip group block of a new group",
+   "run": ".venv/bin/pytest tests/test_lab_tf_import_1215.py::test_a_recorded_listener_takes_an_ip_group_block_of_a_new_group",
+   "status": "pass"
   }
  ],
- "total_tests": 6397,
+ "total_tests": 6407,
  "checked": "2026-11-22"
 }

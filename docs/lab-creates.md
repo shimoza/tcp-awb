@@ -199,6 +199,7 @@ type outside this table is refused before the apply; development adds the type h
 | `opentelekomcloud_lb_monitor_v3` | terraform elb healthmonitors | `DELETE elb /v3/{project_id}/elb/healthmonitors/{id}` |
 | `opentelekomcloud_lb_policy_v3` | terraform elb l7policies | `DELETE elb /v3/{project_id}/elb/l7policies/{id}` |
 | `opentelekomcloud_lb_rule_v3` | terraform elb l7rules | `DELETE elb /v3/{project_id}/elb/l7policies/{policy_id}/rules/{id}` |
+| `opentelekomcloud_lb_ipgroup_v3` | terraform elb ipgroups | `DELETE elb /v3/{project_id}/elb/ipgroups/{id}`; gone when `GET` of the same path answers 404 (ELB API reference, IP address group) |
 | `opentelekomcloud_obs_bucket` | terraform obs bucket | `DELETE obs /{bucket}` |
 | `opentelekomcloud_obs_bucket_object` | terraform obs object | `DELETE obs /{bucket}/{key}` |
 | `opentelekomcloud_dns_zone_v2` | terraform dns zones | `DELETE dns /v2/zones/{id}` |
@@ -286,6 +287,12 @@ credential, so what an earlier report missed is recorded.
 
 A resource that left the state after `awb lab run terraform destroy` is set to removed and read once: a read that
 still answers leaves it unproven, `awb lab run status` lists it and the end deletes it.
+
+An import of a group, an identity provider or an enterprise project the run made by a call does not add a second
+record: the report after the apply turns the record of the call into the record of Terraform (same number, the
+folder, the delete of its type), so the end deletes it once. `awb lab run terraform state-rm DIR ADDRESS` keeps the
+record live and takes it out of the folder, so the destroy of the folder does not set it removed and the end deletes
+it by its REST delete.
 
 ## Not a record of its own
 

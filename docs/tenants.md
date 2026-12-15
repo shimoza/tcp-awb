@@ -217,6 +217,8 @@ Terraform runs inside an open run on a lab tenant (dev ask 2026-12-09-tcp-bqxi-4
     awb lab run terraform output DIR     the outputs of DIR as JSON on standard output, nothing else there
     awb lab run terraform record DIR     report the state of DIR again, no plan (a credential only for a state on
                                          OBS): what a report missed is recorded now
+    awb lab run terraform state-rm DIR ADDRESS   terraform state rm of one resource the run recorded from
+                                         Terraform, no cloud call; the run keeps it as a live create
 
 A state on OBS (dev ask 2026-12-14-tcp-bqxi-6): a folder with a `backend "s3"` block is prepared once with
 `terraform init -backend=false` (the provider, no credential). `init DIR` then runs inside the run with the object
@@ -224,7 +226,16 @@ rights of a state alone. With `-- -migrate-state` it moves the local state into 
 backend block is gone; the question of the move is answered with yes. The bucket carries the project code in front. A
 script of the project that calls `terraform output -json` reads `output DIR` in its place; a sensitive output keeps its
 name and loses its value. An enterprise project that the same run recorded may be imported, so a rebuild after a removal
-runs (ask -4). The end of a run destroys the folder that was built last first.
+runs (ask -4). A group (`opentelekomcloud_identity_group_v3`) and an identity provider
+(`opentelekomcloud_identity_provider`) may be imported too, each only by the id of a live create of the open run, made
+by a call or by Terraform; the key service lists those ids with the credential (`labtf.importable`). The plan may
+update the imported resource in place (a description, mapping rules), never delete it. The report after the apply
+moves the record of the call over to Terraform (same number, the folder, the delete of its type), so the end deletes
+it once. An import of any other id is refused. `state-rm DIR ADDRESS` runs `terraform state rm` on the state of DIR
+for a resource the run recorded from Terraform as a live create and refuses any other address before Terraform
+runs. The record stays live outside the folder, so the destroy of the folder leaves it alone and the end deletes it
+by its REST delete and proves it gone. An import into another folder later gives it that folder. The end of a run
+destroys the folder that was built last first.
 
 DIR is a folder of the project where `terraform init` ran (without a backend block it needs no credential; the provider comes from the
 mirror `/srv/terraform-mirror`). The key service makes a temporary AK/SK and security token of the tenant from IAM
