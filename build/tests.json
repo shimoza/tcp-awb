@@ -45625,8 +45625,57 @@
    "name": "deliverable put again on his word 2026-12-16: again only at the version the register has",
    "run": ".venv/bin/pytest tests/test_deliverable_again_1216.py::test_again_only_at_the_version_the_register_has",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_version_not_address_1216.py::test_a_version_number_with_its_version_word_passes[A backup made with Veeam source-version 13.0.2.29 restores with the Linux extract utility of version 13.0.1.4.]",
+   "phase": "bytg-asks-2026-12-16",
+   "name": "kb version number not an address 2026-12-16: a version number with its version word passes",
+   "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_a_version_number_with_its_version_word_passes[A backup made with Veeam source-version 13.0.2.29 restores with the Linux extract utility of version 13.0.1.4.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_version_not_address_1216.py::test_a_version_number_with_its_version_word_passes[The agent at version 10.0.1.4 needs a reboot after its update.]",
+   "phase": "bytg-asks-2026-12-16",
+   "name": "kb version number not an address 2026-12-16: a version number with its version word passes",
+   "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_a_version_number_with_its_version_word_passes[The agent at version 10.0.1.4 needs a reboot after its update.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_version_not_address_1216.py::test_a_version_number_with_its_version_word_passes[The build 13.0.2.29 of the backup server writes a .vbk the extract utility reads.]",
+   "phase": "bytg-asks-2026-12-16",
+   "name": "kb version number not an address 2026-12-16: a version number with its version word passes",
+   "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_a_version_number_with_its_version_word_passes[The build 13.0.2.29 of the backup server writes a .vbk the extract utility reads.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_version_not_address_1216.py::test_an_address_or_a_bare_dotted_quad_stays_refused[The helper answers on 10.12.4.29 and drops idle flows after 60 seconds.]",
+   "phase": "bytg-asks-2026-12-16",
+   "name": "kb version number not an address 2026-12-16: an address or a bare dotted quad stays refused",
+   "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_an_address_or_a_bare_dotted_quad_stays_refused[The helper answers on 10.12.4.29 and drops idle flows after 60 seconds.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_version_not_address_1216.py::test_an_address_or_a_bare_dotted_quad_stays_refused[Veeam version 13.0.2.29 runs on the server at 10.12.4.7.]",
+   "phase": "bytg-asks-2026-12-16",
+   "name": "kb version number not an address 2026-12-16: an address or a bare dotted quad stays refused",
+   "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_an_address_or_a_bare_dotted_quad_stays_refused[Veeam version 13.0.2.29 runs on the server at 10.12.4.7.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_version_not_address_1216.py::test_an_address_or_a_bare_dotted_quad_stays_refused[Veeam Backup 13.0.2.29 restores slower.]",
+   "phase": "bytg-asks-2026-12-16",
+   "name": "kb version number not an address 2026-12-16: an address or a bare dotted quad stays refused",
+   "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_an_address_or_a_bare_dotted_quad_stays_refused[Veeam Backup 13.0.2.29 restores slower.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_version_not_address_1216.py::test_an_address_before_a_full_stop_is_refused_and_a_longer_dotted_number_is_none",
+   "phase": "bytg-asks-2026-12-16",
+   "name": "kb version number not an address 2026-12-16: an address before a full stop is refused and a longer dotted number is none",
+   "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_an_address_before_a_full_stop_is_refused_and_a_longer_dotted_number_is_none",
+   "status": "pass"
   }
  ],
- "total_tests": 6518,
+ "total_tests": 6525,
  "checked": "2026-11-22"
 }

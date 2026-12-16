@@ -512,10 +512,20 @@ _CUSTOMER_SOURCE_RE = re.compile(r"\b%s\b|(?i:\bcustomer(?:'s)? tenant\b)|\b(?:%
                                     codes.TENANT_OLD.replace("[0-9]{5,6}", "([0-9]{5,6})")))
 _CUSTOMER_IDS = (
     ("an IPv4 address", re.compile(r"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)"
-                                   r"(?![\w.]|/\d)")),
+                                   r"(?!\w|\.\d|/\d)")),   # an address before a full stop counts too
     ("a UUID", re.compile(r"(?i)(?<![0-9a-f-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f-])")),
     ("a 32-character id", re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")),
 )
+
+
+_VERSION_WORD_RE = re.compile(r"(?i)(?:\bversion|\bbuild|\brelease|\bv)[ \t:=-]*$")
+
+
+def _version_number(text: str, start: int, end: int) -> bool:
+    """A dotted quad right after a version word (Veeam source-version 13.0.2.29, version 10.0.1.4, build 13.0.2.29)
+    is a software version, not an address (ask 2026-12-16-tcp-bytg-2). Stricter than the name check: the word stands
+    right before the number, so `version 13.0.2.29 runs on 10.12.4.7` still carries an address."""
+    return _VERSION_WORD_RE.search(text, max(0, start - 40), start) is not None
 
 
 def customer_source(source: str) -> bool:
@@ -537,7 +547,8 @@ def customer_id_problems(statement: str, source: str, tried: Sequence[str] = ())
     out = []
     for label, text in [("the statement", statement), *[("tried %d" % i, x) for i, x in enumerate(tried, start=1)]]:
         for kind, rx in _CUSTOMER_IDS:
-            if rx.search(text or ""):
+            if any(not (kind == "an IPv4 address" and _version_number(text, m.start(), m.end()))
+                   for m in rx.finditer(text or "")):
                 out.append("%s carries %s and the source names a customer: a fact from a customer's tenant never "
                            "carries a resource name, an address or an id (write the behaviour, not the resource)"
                            % (label, kind))
