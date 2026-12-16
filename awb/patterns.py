@@ -655,7 +655,10 @@ PATTERNS: list[tuple[str, re.Pattern, Callable[[str], bool] | None, re.Pattern |
      None, _P(r"(?i)handelsregister[\s-]*(?=[AB])")),
     ("TAX", _P(r"(?<![\d/])\d{2,3}/\d{3,4}/\d{4,5}(?![\d/])|(?<![\d/])\d{5}/\d{5}(?![\d/])"), None, None),
     ("TAX", _P(r"%s\d[\d /.-]{7,15}\d" % _TAX_LABEL), None, _P(_TAX_LABEL)),
-    ("URL", _P(r"(?i)(?<![\w.-])(?:\*?\.)?%s(?![^\W_])(?:/(?:\[\.\]|[^\s<>\"'`)\]])*)?" % _HOST), _domain_ok, None),
+    # a host followed by a code or config suffix is the stem of a file name (gitlab-ci.example.yml, values.example.yaml:
+    # ask 2026-12-16-tcp-bqxi-2)
+    ("URL", _P(r"(?i)(?<![\w.-])(?:\*?\.)?%s(?![^\W_])(?!\.(?:%s)(?![^\W_]))(?:/(?:\[\.\]|[^\s<>\"'`)\]])*)?"
+               % (_HOST, "|".join(sorted(_CONFIG_SUFFIXES, key=lambda t: (-len(t), t))))), _domain_ok, None),
 ]
 
 _PRIORITY = {kind: i for i, kind in enumerate(dict.fromkeys(k for k, _, _, _ in PATTERNS))}

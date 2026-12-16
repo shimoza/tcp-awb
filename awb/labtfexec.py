@@ -349,8 +349,12 @@ def execute(req, terraform: str | None = None, mirror: str | None = None, work: 
         # init gets no credential, except in a folder with an S3 backend: init reads its state in the OBS bucket
         # (ask 2026-12-11-tcp-bqxi-6)
         init_env = dict(base_env, **env) if _s3_backend(folder) or (was or {}).get("type") == "s3" else base_env
-        init = subprocess.run([terraform, "-chdir=%s" % folder, "init", "-input=false", "-no-color",
-                               "-lockfile=readonly"] + (args[3:] if own_init else []), env=init_env,
+        extra = args[3:] if own_init else []
+        # -upgrade rewrites the lock file to the newest provider of the mirror, so it takes no -lockfile=readonly (ask
+        # 2026-12-16-tcp-bqxi-1); the lock file comes back to the folder with the other changed files
+        lock = [] if "-upgrade" in extra else ["-lockfile=readonly"]
+        init = subprocess.run([terraform, "-chdir=%s" % folder, "init", "-input=false", "-no-color"] + lock + extra,
+                              env=init_env,
                               capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
         if init.returncode != 0:
             return {"code": init.returncode, "out": "", "files": {},

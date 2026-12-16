@@ -45513,8 +45513,99 @@
    "name": "lab terraform init -upgrade 2026-12-15: plan does not take upgrade",
    "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_1216.py::test_plan_does_not_take_upgrade",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_lock_1216.py::test_init_with_upgrade_runs_without_the_read_only_lock_file_and_gives_the_new_one_back",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab terraform init -upgrade lock file 2026-12-16: init with upgrade runs without the read only lock file and gives the new one back",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_lock_1216.py::test_init_with_upgrade_runs_without_the_read_only_lock_file_and_gives_the_new_one_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_lock_1216.py::test_every_other_init_keeps_the_lock_file_read_only[extra0]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab terraform init -upgrade lock file 2026-12-16: every other init keeps the lock file read only",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_lock_1216.py::test_every_other_init_keeps_the_lock_file_read_only[extra0]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_lock_1216.py::test_every_other_init_keeps_the_lock_file_read_only[extra1]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab terraform init -upgrade lock file 2026-12-16: every other init keeps the lock file read only",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_lock_1216.py::test_every_other_init_keeps_the_lock_file_read_only[extra1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_init_upgrade_lock_1216.py::test_every_other_init_keeps_the_lock_file_read_only[extra2]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab terraform init -upgrade lock file 2026-12-16: every other init keeps the lock file read only",
+   "run": ".venv/bin/pytest tests/test_lab_tf_init_upgrade_lock_1216.py::test_every_other_init_keeps_the_lock_file_read_only[extra2]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[see terraform/landing-zone/pipeline/gitlab-ci.example.yml:12 for the job]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a file name with a domain like stem is no host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[see terraform/landing-zone/pipeline/gitlab-ci.example.yml:12 for the job]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[`terraform/landing-zone/pipeline/gitlab-ci.example.yml:40`]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a file name with a domain like stem is no host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[`terraform/landing-zone/pipeline/gitlab-ci.example.yml:40`]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[values.example.yaml]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a file name with a domain like stem is no host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[values.example.yaml]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[team-grants.example.json:3]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a file name with a domain like stem is no host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[team-grants.example.json:3]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[the stage file deploy.example.tf]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a file name with a domain like stem is no host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_file_name_with_a_domain_like_stem_is_no_host[the stage file deploy.example.tf]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[see portal.lab-host.de and more-portal.lab-host.de]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a host stays a host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[see portal.lab-host.de and more-portal.lab-host.de]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[https://evil-host.de/x-https://evil-host.de/x]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a host stays a host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[https://evil-host.de/x-https://evil-host.de/x]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[mail.lab-host.de.-mail.lab-host.de]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a host stays a host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[mail.lab-host.de.-mail.lab-host.de]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[portal.lab-host.de.Then-portal.lab-host.de]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "check file names with a domain like stem 2026-12-16: a host stays a host",
+   "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[portal.lab-host.de.Then-portal.lab-host.de]",
+   "status": "pass"
   }
  ],
- "total_tests": 6502,
+ "total_tests": 6515,
  "checked": "2026-11-22"
 }
