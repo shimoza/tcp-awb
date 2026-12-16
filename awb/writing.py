@@ -64,6 +64,9 @@ running prose count: list items, table cells, headings, code, greetings and sign
                      question ("What you need:", "Where it is covered", "Good to know:"), in English, German and
                      Russian: a plain noun or an instruction instead
     closing-summary  blocking (reported in chat): the last heading is Conclusion, Summary, In summary or To sum up
+    quota-sender     blocking (reported in chat): a text that asks for a quota increase (English or German) and does
+                     not say that the request must come from an e-mail address registered in the TCP IAM (the
+                     owner's word of 2026-12-16, KB-ILQR: support takes cases only from such addresses)
     sentence-length  reported on 8 or more sentences: the median outside 14 to 16 or the mean outside 16 to 18
                      words, or more than 10% of the sentences over 22 words
     flat-rhythm      reported on 8 or more sentences: stdev / mean of the sentence lengths under 0.45 (calibrate on
@@ -192,11 +195,11 @@ VOICE_FILE = "voice.txt"
 BLOCKING = ("em-dash", "comma-and-or", "banned-word", "banned-phrase", "commitment",
             "earlier-mail", "vendor-name", "certification", "bold-lead-list", "bold-lead",
             "invented-label", "weakness", "sales-tone", "draft-history", "source-trace", "long-sentence",
-            "choppy", "closing-summary", "indirect-question")
+            "choppy", "closing-summary", "indirect-question", "quota-sender")
 REPORTED = ("list-of-three", "sentence-length", "fragment", "comma-splice", "verdict-heading", "connector",
             "extra-section", "flat-rhythm", "flat-paragraph", "rule-of-three", "hedge-stack", "no-concrete")
 CHAT_SOFT = ("bold-lead-list", "bold-lead", "invented-label", "weakness", "sales-tone", "draft-history",
-             "source-trace", "closing-summary", "indirect-question")
+             "source-trace", "closing-summary", "indirect-question", "quota-sender")
 """Blocking in mode mail and doc, reported only in mode chat: a chat answer is for him, not a draft for others."""
 CLASSES = BLOCKING + REPORTED
 
@@ -960,6 +963,25 @@ def _hint(cls: str, label: str = "") -> str:
     return label
 
 
+_QUOTA_RE = re.compile(
+    r"(?i)\b(?:quota[s]?[\s-]+(?:increase|raise|extension|request|change)s?"
+    r"|(?:increase|raise|extend|higher|more|additional)\b[^.\n]{0,40}?\bquota"
+    r"|(?:kontingent|quoten?)[\s-]*(?:erh\u00f6hung|anhebung|erweiterung|anfrage|antrag)"
+    r"|(?:erh\u00f6h|anheb|erweiter)\w*\b[^.\n]{0,40}?\b(?:kontingent|quote)\w*"
+    r"|(?:kontingent|quote)\w*\b[^.\n]{0,40}?\b(?:erh\u00f6h|anheb|erweiter)\w*)")
+_IAM_RE = re.compile(r"(?i)\bIAM\b|identity\s+(?:and|&)\s+access\s+management")
+
+
+def _quota_without_iam(text: str) -> int | None:
+    """The position of the first quota increase request in `text` when the text never names the IAM, else None (the
+    owner's word of 2026-12-16: a quota mail template tells the customer to send it from an e-mail address that is
+    registered in the TCP IAM, KB-ILQR)."""
+    m = _QUOTA_RE.search(text)
+    if m is None or _IAM_RE.search(text):
+        return None
+    return m.start()
+
+
 # --------------------------------------------------------------------------- structure: lines, bullets, sentences
 
 _HEADING_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
@@ -1596,6 +1618,11 @@ def check_text(text: str, mode: str = "doc", scope: str = "tcp",
                               "a heading that states a verdict: name the topic, the verdict goes in the text"))
     tells.extend(Tell(i + 1, "indirect-question", mode != "chat", _hint("indirect-question", where))
                  for i, where in _indirect_questions(lines))
+    quota = _quota_without_iam(masked)
+    if quota is not None:
+        tells.append(Tell(line_of(quota), "quota-sender", mode != "chat",
+                          "a quota increase request: say that the mail must be sent from an e-mail address that is "
+                          "registered in the Identity and Access Management (IAM) of T Cloud Public (KB-ILQR)"))
     others = _find(masked, comp.others, "connector")
     tells.extend(Tell(line_of(h.start), "connector", False,
                       'a connector outside his set with "%s": use and, so, then, but, also or because' % h.label)

@@ -5,6 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
 ### Added
+- `awb write check` blocks a mail or document that asks for a quota increase (English or German) and does not say that it must be sent from an e-mail address registered in the T Cloud Public IAM (class quota-sender, reported in chat); the drafting skill carries the same rule (the owner's word of 2026-12-16, KB-ILQR, `awb/writing.py`).
 - `awb deliverable set NAME VERSION --again --owner-word "..."` puts a changed deliverable once more at the version it has, on his word: the next `awb xchg put` replaces the earlier object; without his word or at another version it stays refused (ask 2026-12-16-tcp-bqxi-3, `awb/deliverables.py`).
 - `awb lab run terraform init DIR -- -upgrade` (ask 2026-12-15-tcp-bqxi-24, `awb/labtfexec.py` INIT_FLAGS): the newest provider the folder allows comes from the mirror, also for a folder whose state is on OBS; other init flags stay refused.
 - `awb lab run terraform import DIR ADDRESS ID` imports one resource of a type a plan may import, only by the id of a live create of the open run, and reports the state so the record of the call becomes the record of Terraform; the Terraform unit takes `import -input=false -no-color ADDRESS ID` with one managed resource address and one id and nothing else (ask 2026-12-15-tcp-bqxi-13 point 2, `awb/labterraform.py` import_command, `awb/labtfexec.py` IMPORT_ARGS).

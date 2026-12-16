@@ -63,6 +63,9 @@ I or we in a draft; no check or prompt changes it.
   these values in the input files:", "Alternative", "Symptom". In German "Voraussetzungen:".
 - No section the request did not ask for, no admission of weakness, no sales tone, no history of the
   draft and no invented jargon. These are what he struck out most often.
+- A mail or template that asks for a quota increase always says that the customer sends it from an e-mail address
+  registered in the Identity and Access Management (IAM) of T Cloud Public: support takes cases only from such
+  addresses (KB-ILQR, his word of 2026-12-16). `awb write check` blocks it without that sentence.
 
 ## The order of the checks: facts first, voice second
 

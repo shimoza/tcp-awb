@@ -90,6 +90,7 @@ CASES = [
     ("choppy", "The node is down. The disk is full. The log is empty.", "doc", None),
     ("closing-summary", "## Summary", "doc", None),
     ("indirect-question", "## Where it is covered", "doc", None),
+    ("quota-sender", "Please raise the ECS quota of the tenant to 40 vCPU.", "doc", None),
 ]
 
 

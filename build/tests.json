@@ -45674,8 +45674,218 @@
    "name": "kb version number not an address 2026-12-16: an address before a full stop is refused and a longer dotted number is none",
    "run": ".venv/bin/pytest tests/test_kb_version_not_address_1216.py::test_an_address_before_a_full_stop_is_refused_and_a_longer_dotted_number_is_none",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Please send this mail to support to request a quota increase for ECS in eu-de.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a quota request without the iam sender blocks in mail and doc",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Please send this mail to support to request a quota increase for ECS in eu-de.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[We need more ECS quota in eu-de for the migration of 12 servers.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a quota request without the iam sender blocks in mail and doc",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[We need more ECS quota in eu-de for the migration of 12 servers.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Please raise the vCPU quota of the tenant to 80.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a quota request without the iam sender blocks in mail and doc",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Please raise the vCPU quota of the tenant to 80.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Bitte erh\\xf6hen Sie das Kontingent f\\xfcr ECS in eu-de auf 40 vCPU.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a quota request without the iam sender blocks in mail and doc",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Bitte erh\\xf6hen Sie das Kontingent f\\xfcr ECS in eu-de auf 40 vCPU.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Antrag auf Quotenerh\\xf6hung f\\xfcr EVS in eu-de.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a quota request without the iam sender blocks in mail and doc",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc[Antrag auf Quotenerh\\xf6hung f\\xfcr EVS in eu-de.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_text_with_the_iam_sender_or_without_a_request_passes[Please request a quota increase for ECS. Send the mail from an e-mail address registered in the T Cloud Public IAM.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a text with the iam sender or without a request passes",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_text_with_the_iam_sender_or_without_a_request_passes[Please request a quota increase for ECS. Send the mail from an e-mail address registered in the T Cloud Public IAM.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_text_with_the_iam_sender_or_without_a_request_passes[Bitte erh\\xf6hen Sie das Kontingent. Senden Sie die Mail von einer Adresse, die im Identity and Access Management von T Cloud Public hinterlegt ist.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a text with the iam sender or without a request passes",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_text_with_the_iam_sender_or_without_a_request_passes[Bitte erh\\xf6hen Sie das Kontingent. Senden Sie die Mail von einer Adresse, die im Identity and Access Management von T Cloud Public hinterlegt ist.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_a_text_with_the_iam_sender_or_without_a_request_passes[The quota of the tenant allows 10 servers in eu-de.]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: a text with the iam sender or without a request passes",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_a_text_with_the_iam_sender_or_without_a_request_passes[The quota of the tenant allows 10 servers in eu-de.]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_in_chat_it_is_reported_not_blocking",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: in chat it is reported not blocking",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_in_chat_it_is_reported_not_blocking\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_quota_sender_1216.py::test_the_class_is_blocking_and_the_drafting_skill_names_the_rule",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: the class is blocking and the drafting skill names the rule",
+   "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_the_class_is_blocking_and_the_drafting_skill_names_the_rule\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[em-dash-0]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[em-dash-0]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[em-dash-1]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[em-dash-1]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[comma-and-or-2]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[comma-and-or-2]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[comma-and-or-3]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[comma-and-or-3]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[banned-word-4]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[banned-word-4]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[banned-phrase-5]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[banned-phrase-5]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[commitment-6]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[commitment-6]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[earlier-mail-7]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[earlier-mail-7]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[vendor-name-8]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[vendor-name-8]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[certification-9]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[certification-9]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[certification-10]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[certification-10]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[bold-lead-list-11]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[bold-lead-list-11]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[bold-lead-12]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[bold-lead-12]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[invented-label-13]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[invented-label-13]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[weakness-14]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[weakness-14]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[sales-tone-15]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[sales-tone-15]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[draft-history-16]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[draft-history-16]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[source-trace-17]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[source-trace-17]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[indirect-question-21]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[indirect-question-21]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_writing.py::test_remaining_blocking_tells_are_found_once[quota-sender-22]",
+   "phase": "quota-sender-2026-12-16",
+   "name": "write check quota mail names the IAM sender 2026-12-16: remaining blocking tells are found once",
+   "run": ".venv/bin/pytest \"tests/test_writing.py::test_remaining_blocking_tells_are_found_once[quota-sender-22]\"",
+   "status": "pass"
   }
  ],
- "total_tests": 6525,
+ "total_tests": 6555,
  "checked": "2026-11-22"
 }
