@@ -5,6 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
 ### Added
+- `awb deliverable set NAME VERSION --again --owner-word "..."` puts a changed deliverable once more at the version it has, on his word: the next `awb xchg put` replaces the earlier object; without his word or at another version it stays refused (ask 2026-12-16-tcp-bqxi-3, `awb/deliverables.py`).
 - `awb lab run terraform init DIR -- -upgrade` (ask 2026-12-15-tcp-bqxi-24, `awb/labtfexec.py` INIT_FLAGS): the newest provider the folder allows comes from the mirror, also for a folder whose state is on OBS; other init flags stay refused.
 - `awb lab run terraform import DIR ADDRESS ID` imports one resource of a type a plan may import, only by the id of a live create of the open run, and reports the state so the record of the call becomes the record of Terraform; the Terraform unit takes `import -input=false -no-color ADDRESS ID` with one managed resource address and one id and nothing else (ask 2026-12-15-tcp-bqxi-13 point 2, `awb/labterraform.py` import_command, `awb/labtfexec.py` IMPORT_ARGS).
 - `awb lab run terraform plan DIR` leaves the masked `terraform show -json` of its plan in DIR/.awb-plan.json (sensitive values `[sensitive]`, the credential masked, the lab screen over it), the project's .gitignore gets the line and the unit never gets the file (ask 2026-12-15-tcp-bqxi-18, `awb/labterraform.py` masked_plan, `awb/lablog.py` ignore_line, `awb/labtfexec.py` pack).

@@ -2451,11 +2451,13 @@ delete what this project put
 
 every deliverable: name, version, file name, last change
 
-### `awb deliverable set NAME VERSION`
+### `awb deliverable set NAME VERSION [--again] [--owner-word OWNER_WORD]`
 
 record NAME at VERSION (his own name and version win)
 - `NAME`: lowercase words joined by hyphens, without the version (lz-guide-de)
 - `VERSION`: MAJOR.MINOR (1.3)
+- `--again`: put a changed file once more at the same version, on his word: the next awb xchg put replaces the earlier object
+- `--owner-word OWNER_WORD`: his word for --again, quoted with its date
 
 ### `awb deliverable bump NAME [--minor] [--major]`
 

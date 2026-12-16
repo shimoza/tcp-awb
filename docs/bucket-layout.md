@@ -100,7 +100,8 @@ the lab key pair of the password store only.
 - A deliverable with a version (the owner's word of 2026-12-15) is NAME-VERSION.EXT, the version MAJOR.MINOR with its
   dot: `lz-guide-de-1.3.pdf`. The project records each name and its version in DELIVERABLES.md (`awb deliverable`).
   A put of a registered deliverable replaces the object of its name and gets no stamp and no language suffix; a
-  changed file is refused until its version is raised (`awb deliverable bump NAME`).
+  changed file is refused until its version is raised (`awb deliverable bump NAME`), or on his word to keep the
+  version `awb deliverable set NAME VERSION --again --owner-word "..."` lets the next put replace the earlier one.
 - Codes only, never a customer or a person name.
 
 `awb xchg put FILE --kind WORD --lang XX [--as NAME]` builds the name: the stem of `--as` or the kind word, then the

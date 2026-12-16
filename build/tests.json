@@ -45604,8 +45604,29 @@
    "name": "check file names with a domain like stem 2026-12-16: a host stays a host",
    "run": ".venv/bin/pytest tests/test_check_example_file_names_1216.py::test_a_host_stays_a_host[portal.lab-host.de.Then-portal.lab-host.de]",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_again_1216.py::test_his_word_lets_the_changed_file_replace_the_put_at_the_same_version",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "deliverable put again on his word 2026-12-16: his word lets the changed file replace the put at the same version",
+   "run": ".venv/bin/pytest tests/test_deliverable_again_1216.py::test_his_word_lets_the_changed_file_replace_the_put_at_the_same_version",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_again_1216.py::test_again_without_his_word_is_refused",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "deliverable put again on his word 2026-12-16: again without his word is refused",
+   "run": ".venv/bin/pytest tests/test_deliverable_again_1216.py::test_again_without_his_word_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverable_again_1216.py::test_again_only_at_the_version_the_register_has",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "deliverable put again on his word 2026-12-16: again only at the version the register has",
+   "run": ".venv/bin/pytest tests/test_deliverable_again_1216.py::test_again_only_at_the_version_the_register_has",
+   "status": "pass"
   }
  ],
- "total_tests": 6515,
+ "total_tests": 6518,
  "checked": "2026-11-22"
 }

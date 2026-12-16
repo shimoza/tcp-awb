@@ -139,7 +139,11 @@ def _today() -> str:
     return datetime.date.today().isoformat()
 
 
-def set_version(root: Path, name: str, version: str) -> str:
+def set_version(root: Path, name: str, version: str, again: str | None = None) -> str:
+    """Record `name` at `version`. With `again` (his word, quoted) the puts already made at the same version are
+    forgotten, so the next `awb xchg put` at that version replaces the earlier object (ask 2026-12-16-tcp-bqxi-3)."""
+    if again is not None and not again.strip():
+        raise DeliverableError("--again needs his word: --owner-word \"...\"")
     if not valid_name(name):
         raise DeliverableError("a deliverable name is lowercase words joined by hyphens (lz-guide-de), at most %d "
                                "characters, without its version" % NAME_MAX)
@@ -148,7 +152,15 @@ def set_version(root: Path, name: str, version: str) -> str:
     rows = load(root)
     old = rows.get(name)
     if old and old["version"] == version:
-        return "%s stays at %s (%s)" % (name, version, file_name(name, version, ".EXT"))
+        if again is None:
+            return "%s stays at %s (%s)" % (name, version, file_name(name, version, ".EXT"))
+        rows[name] = {"version": version, "changed": _today(), "puts": {}}
+        save(root, rows)
+        return ("%s stays at %s on his word (%s): the next put of %s replaces the earlier one"
+                % (name, version, again.strip(), file_name(name, version, ".EXT")))
+    if again is not None:
+        raise DeliverableError("--again puts %s again at the version it has (%s), not at %s"
+                               % (name, old["version"] if old else "none", version))
     rows[name] = {"version": version, "changed": _today(), "puts": {}}
     save(root, rows)
     was = " (was %s)" % old["version"] if old else ""
@@ -204,9 +216,11 @@ def check_put(root: Path, name: str, path: Path) -> dict | None:
     if known is not None and known != digest:
         raise DeliverableError(
             "%s changed since its put at version %s: raise the version first (awb deliverable bump %s gives %s), "
-            "put it as %s and write the new version into the version line of the document"
+            "put it as %s and write the new version into the version line of the document; on his word to keep "
+            "%s: awb deliverable set %s %s --again --owner-word \"...\""
             % (file_name(dname, version, ext), version, dname, bumped(version), file_name(dname, bumped(version),
-                                                                                         ext)))
+                                                                                         ext),
+               version, dname, version))
     return {"name": dname, "version": version, "ext": ext, "hash": digest, "new": False}
 
 
@@ -243,6 +257,10 @@ def main(argv: list[str] | None = None) -> int:
     st = sub.add_parser("set", help="record NAME at VERSION (his own name and version win)")
     st.add_argument("name", help="lowercase words joined by hyphens, without the version (lz-guide-de)")
     st.add_argument("version", help="MAJOR.MINOR (1.3)")
+    st.add_argument("--again", action="store_true",
+                    help="put a changed file once more at the same version, on his word: the next awb xchg put "
+                         "replaces the earlier object")
+    st.add_argument("--owner-word", default=None, help="his word for --again, quoted with its date")
     bp = sub.add_parser("bump", help="raise the version of NAME before a changed file goes out")
     bp.add_argument("name")
     step = bp.add_mutually_exclusive_group()
@@ -261,7 +279,9 @@ def main(argv: list[str] | None = None) -> int:
             for line in list_lines(root) or ["no deliverable recorded yet (%s)" % FILE]:
                 print(line)
         elif args.command == "set":
-            print(set_version(root, args.name, args.version))
+            if args.again and not (args.owner_word or "").strip():
+                raise DeliverableError("--again needs his word: --owner-word \"...\"")
+            print(set_version(root, args.name, args.version, args.owner_word if args.again else None))
         else:
             print(bump(root, args.name, major=args.major))
         return 0
