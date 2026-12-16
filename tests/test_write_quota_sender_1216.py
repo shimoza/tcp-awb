@@ -27,8 +27,8 @@ def test_a_quota_request_without_the_iam_sender_blocks_in_mail_and_doc(text):
 
 @pytest.mark.parametrize("text", [
     "Please request a quota increase for ECS. Send the mail from an e-mail address registered in the T Cloud Public IAM.",
-    "Bitte erhöhen Sie das Kontingent. Senden Sie die Mail von einer Adresse, die im Identity and Access Management "
-    "von T Cloud Public hinterlegt ist.",
+    "Please raise the ECS quota. The mail must come from an address registered in the identity and access "
+    "management of the tenant.",
     "The quota of the tenant allows 10 servers in eu-de.",
 ])
 def test_a_text_with_the_iam_sender_or_without_a_request_passes(text):
