@@ -1497,7 +1497,8 @@ def _status(project: str | None, root: Path | None = None) -> int:
         return EXIT_OK
     for r in rows:
         keyed = r.get("keyed_minutes")
-        _print("%s  %s on %s  %s, %d min, %d calls, %d left, %d kept%s" % (
+        # ask 2026-12-16-tcp-bqxi-8: "N left" read as a call budget; the count is of the live rows of the run
+        _print("%s  %s on %s  %s, %d min, %d calls, %d live rows, %d kept%s" % (
             r["run"], r["project"], r["tenant"], r["state"], r.get("minutes", 0), r.get("calls", 0),
             len(r.get("left") or []), r.get("kept", 0),
             # S5: a run that holds a keyed server ends by itself after the keyed budget of its tenant

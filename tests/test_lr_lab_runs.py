@@ -522,7 +522,7 @@ def test_lr_labclient_and_the_commands_work_through_the_socket(svc, fake, tmp_pa
     with pytest.raises(labclient.LabClientError, match="no lab tenant"):
         labclient.call("GET", "iam", "/v3/users", tenant=NOT_LAB, run=run)
     assert labclient.run_main(["status"]) == 0
-    assert "1 left" in capsys.readouterr().out
+    assert "1 live rows" in capsys.readouterr().out
     assert labclient.run_main(["end"]) == 0
     out = capsys.readouterr().out
     assert "created 1, removed 1, failed 0" in out

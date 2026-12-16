@@ -46108,8 +46108,15 @@
    "name": "lab enterprise project resources-migrate 2026-12-16: a malformed body is refused",
    "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[too-many]\"",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_status_live_rows_1216.py::test_the_status_line_counts_live_rows",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab run status counts live rows 2026-12-16: the status line counts live rows",
+   "run": ".venv/bin/pytest tests/test_lab_status_live_rows_1216.py::test_the_status_line_counts_live_rows",
+   "status": "pass"
   }
  ],
- "total_tests": 6587,
+ "total_tests": 6588,
  "checked": "2026-11-22"
 }
