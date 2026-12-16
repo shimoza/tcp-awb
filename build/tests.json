@@ -46031,8 +46031,85 @@
    "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a png of zero size without pixels is no screenshot and stays unreadable",
    "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_png_of_zero_size_without_pixels_is_no_screenshot_and_stays_unreadable\"",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_the_call_is_a_domain_write_of_the_run",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: the call is a domain write of the run",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_the_call_is_a_domain_write_of_the_run\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_own_resources_move_into_a_project_of_the_run_or_back_to_the_default[run-project]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: own resources move into a project of the run or back to the default",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_own_resources_move_into_a_project_of_the_run_or_back_to_the_default[run-project]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_own_resources_move_into_a_project_of_the_run_or_back_to_the_default[default]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: own resources move into a project of the run or back to the default",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_own_resources_move_into_a_project_of_the_run_or_back_to_the_default[default]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_project_the_run_did_not_make_is_refused",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a project the run did not make is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_project_the_run_did_not_make_is_refused\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_resource_the_run_did_not_make_or_removed_is_refused[removed]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a resource the run did not make or removed is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_resource_the_run_did_not_make_or_removed_is_refused[removed]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_resource_the_run_did_not_make_or_removed_is_refused[unknown]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a resource the run did not make or removed is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_resource_the_run_did_not_make_or_removed_is_refused[unknown]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[no-resources]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a malformed body is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[no-resources]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[empty]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a malformed body is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[empty]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[no-id]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a malformed body is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[no-id]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[bad-id]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a malformed body is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[bad-id]\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[too-many]",
+   "phase": "bqxi-asks-2026-12-16",
+   "name": "lab enterprise project resources-migrate 2026-12-16: a malformed body is refused",
+   "run": ".venv/bin/pytest \"tests/test_lab_ep_migrate_1216.py::test_a_malformed_body_is_refused[too-many]\"",
+   "status": "pass"
   }
  ],
- "total_tests": 6576,
+ "total_tests": 6587,
  "checked": "2026-11-22"
 }

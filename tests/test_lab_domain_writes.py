@@ -139,7 +139,9 @@ def test_domain_a_revoke_of_the_session_closes_only_its_own_grant(lab):
     (("PUT", "iam", labdomain.AGENCY_EP, "ADMIN"), "administrator role te_admin"),
     (("PUT", "iam", labdomain.AGENCY_EP, {"role_assignments": []}), "a list of 1 to"),
     (("PUT", "iam", "GROUP_PROBE_OTHER", None), "not a group this run made"),
-    (("POST", "eps", "/v1.0/enterprise-projects/%s/resources-migrate" % EP, {}), "scope domain takes a GET"),
+    # the owner's word of 2026-12-16 ("5 да", ask 2026-12-14-tcp-bqxi-16) lets resources-migrate of the run's own
+    # resources pass; an empty body still goes nowhere (tests/test_lab_ep_migrate_1216.py has the rest)
+    (("POST", "eps", "/v1.0/enterprise-projects/%s/resources-migrate" % EP, {}), "resources is a list"),
 ])
 def test_domain_nothing_broader_goes_out(lab, call, word):
     svc, uid, run, iam, gid, aid = lab

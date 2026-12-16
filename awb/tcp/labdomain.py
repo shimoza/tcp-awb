@@ -7,6 +7,12 @@ Exactly these, on a lab tenant only (never a customer tenant), each recorded wit
                                                              code; the end disables it and keeps it by the owner's
                                                              word (an enterprise project cannot be deleted)
     POST eps /v1.0/enterprise-projects/{id}/action           {"action": "disable"} only, of a project of the run
+    POST eps /v1.0/enterprise-projects/{id}/resources-migrate
+                                                             moves resources this run made (live creates, by their
+                                                             ids) into a project of the run or back into the default
+                                                             project 0; nothing is deleted, the end deletes the
+                                                             resources as before (ask 2026-12-14-tcp-bqxi-16, the
+                                                             owner's word of 2026-12-16: "5 да")
     PUT, DELETE iam /v3.0/OS-PERMISSION/subjects/agency/scopes/enterprise-project/role-assignments
                                                              a role of an agency of the run on a project of the run;
                                                              the end sends the DELETE with the same assignment
@@ -30,6 +36,9 @@ ASSIGNMENTS = "/v3.0/OS-PERMISSION/role-assignments"
 AGENCY_EP = "/v3.0/OS-PERMISSION/subjects/agency/scopes/enterprise-project/role-assignments"
 EP_CREATE_RE = re.compile(r"^/v1\.0/enterprise-projects/?$")
 EP_ACTION_RE = re.compile(r"^/v1\.0/enterprise-projects/([A-Za-z0-9-]{1,64})/action$")
+EP_MIGRATE_RE = re.compile(r"^/v1\.0/enterprise-projects/([A-Za-z0-9-]{1,64})/resources-migrate$")
+DEFAULT_EP = "0"
+MAX_MIGRATE = 20
 GROUP_EP_RE = re.compile(r"^/v3\.0/OS-PERMISSION/enterprise-projects/([A-Za-z0-9-]{1,64})/groups/([A-Za-z0-9-]{1,64})"
                          r"/roles/([A-Za-z0-9-]{1,64})$")
 ID_RE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
@@ -48,6 +57,8 @@ def kind(method: str, service: str, path: str) -> str | None:
             return "ep_create"
         if EP_ACTION_RE.match(path):
             return "ep_action"
+        if EP_MIGRATE_RE.match(path):
+            return "ep_migrate"
     if service == "iam" and method in ("PUT", "DELETE"):
         if path == AGENCY_EP:
             return "agency_grant" if method == "PUT" else "agency_revoke"
@@ -82,6 +93,31 @@ def _run_ids(run: dict, tf_type: str, label: str) -> set:
         elif c.get("label") == label:
             out.add(str((c.get("delete") or {}).get("path") or "").rstrip("/").rsplit("/", 1)[-1])
     return out - {""}
+
+
+def run_resource_ids(run: dict) -> set:
+    """The ids of every live create of the run: a Terraform id, a recorded id or the last part of its delete path."""
+    out = set()
+    for c in _live(run):
+        d = c.get("delete") or {}
+        for v in (c.get("tf_id"), d.get("rid"), str(d.get("path") or "").split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1]):
+            if isinstance(v, str) and ID_RE.match(v):
+                out.add(v)
+    return out
+
+
+def migrate_ids(body) -> list[str] | None:
+    """The resource ids of a resources-migrate body: 1 to MAX_MIGRATE rows that each carry a resource_id, else None."""
+    rows = body.get("resources") if isinstance(body, dict) else None
+    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_MIGRATE:
+        return None
+    out = []
+    for r in rows:
+        rid = r.get("resource_id") if isinstance(r, dict) else None
+        if not isinstance(rid, str) or not ID_RE.match(rid):
+            return None
+        out.append(rid)
+    return out
 
 
 def run_groups(run: dict) -> set:
@@ -121,6 +157,18 @@ def refusal(k: str, run: dict, project: str, path: str, body, role_names) -> str
             return "refused: the action of an enterprise project in a lab run is {\"action\": \"disable\"} only"
         if ep not in projects:
             return "refused: %s is not an enterprise project this run made" % ep
+        return None
+    if k == "ep_migrate":
+        ep = EP_MIGRATE_RE.match(path.split("?", 1)[0]).group(1)
+        if ep != DEFAULT_EP and ep not in projects:
+            return "refused: %s is not an enterprise project this run made, nor the default project 0" % ep
+        ids = migrate_ids(body)
+        if ids is None:
+            return "refused: resources is a list of 1 to %d rows, each with a resource_id" % MAX_MIGRATE
+        mine = run_resource_ids(run)
+        for rid in ids:
+            if rid not in mine:
+                return "refused: %s is not a resource this run made" % rid
         return None
     if k in ("agency_grant", "agency_revoke"):
         rows = assignments(body)

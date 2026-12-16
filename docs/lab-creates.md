@@ -179,6 +179,7 @@ nothing else of eps or of these IAM paths goes out.
 | --- | --- | --- |
 | `POST eps /v1.0/enterprise-projects` (the name carries the project code) | eps enterprise-projects | `POST eps /v1.0/enterprise-projects/{id}/action` disable; the disabled project is kept by the owner's word of 2026-12-10 |
 | `POST eps /v1.0/enterprise-projects/{id}/action` `{"action": "disable"}`, a project of the run only | an action | |
+| `POST eps /v1.0/enterprise-projects/{id}/resources-migrate`, into a project of the run or back into 0, only resources the run made (at most 20) | a move | the end deletes the resources as before (the owner's word of 2026-12-16, ask 2026-12-14-tcp-bqxi-16) |
 | `PUT iam /v3.0/OS-PERMISSION/subjects/agency/scopes/enterprise-project/role-assignments`, agencies and projects of the run, 1 to 10 rows | iam agency-enterprise-project-roles, one per row | `DELETE` of the same path with that row; gone when `GET /v3.0/OS-PERMISSION/role-assignments` lists it no more |
 | `PUT iam /v3.0/OS-PERMISSION/enterprise-projects/{ep}/groups/{group}/roles/{role}` (the probe), a group and a project of the run | iam group-enterprise-project-roles | `DELETE` of the same path; gone as above |
 
