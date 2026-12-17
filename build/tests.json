@@ -46115,8 +46115,22 @@
    "name": "lab run status counts live rows 2026-12-16: the status line counts live rows",
    "run": ".venv/bin/pytest tests/test_lab_status_live_rows_1216.py::test_the_status_line_counts_live_rows",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverables_inplace_1217.py::test_the_register_is_written_in_place_when_the_folder_takes_no_new_file",
+   "phase": "bqxi-asks-2026-12-17",
+   "name": "deliverables register written in place 2026-12-17: the register is written in place when the folder takes no new file",
+   "run": ".venv/bin/pytest tests/test_deliverables_inplace_1217.py::test_the_register_is_written_in_place_when_the_folder_takes_no_new_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deliverables_inplace_1217.py::test_without_a_register_a_closed_folder_still_refuses",
+   "phase": "bqxi-asks-2026-12-17",
+   "name": "deliverables register written in place 2026-12-17: without a register a closed folder still refuses",
+   "run": ".venv/bin/pytest tests/test_deliverables_inplace_1217.py::test_without_a_register_a_closed_folder_still_refuses",
+   "status": "pass"
   }
  ],
- "total_tests": 6588,
+ "total_tests": 6590,
  "checked": "2026-11-22"
 }

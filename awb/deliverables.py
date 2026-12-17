@@ -130,8 +130,19 @@ def save(root: Path, rows: dict[str, dict]) -> None:
         puts = ", ".join("%s %s" % (e or "none", h) for e, h in sorted(r.get("puts", {}).items())) or "-"
         lines.append("| %s | %s | %s | %s |\n" % (name, r["version"], r["changed"], puts))
     target = register_path(root)
+    text = HEAD + "".join(lines)
     tmp = target.with_name("." + FILE + ".tmp")
-    tmp.write_text(HEAD + "".join(lines), encoding="utf-8")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+    except PermissionError:
+        # ask 2026-12-17-tcp-bqxi-5: the owner's put runs as ubuntu, a member of the project's group; the file is
+        # group-writable, its folder is not, so the register is rewritten in place
+        if not target.is_file() or target.is_symlink():
+            raise
+        with open(target, "r+", encoding="utf-8") as f:
+            f.write(text)
+            f.truncate()
+        return
     os.replace(tmp, target)
 
 
