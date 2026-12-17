@@ -2249,7 +2249,7 @@ calls to the TCP API per day and every 429, from the call log
 
 the tenants of the key service, their keys and the names of their secrets
 
-### `awb cloud call METHOD SERVICE PATH --tenant TENANT [--role ROLE] [--region REGION] [--query K=V] [--body FILE] [--header K=V] [--project PROJECT] [--scope NAME|ID] [--json]`
+### `awb cloud call METHOD SERVICE PATH --tenant TENANT [--role ROLE] [--region REGION] [--query K=V] [--body FILE] [--header K=V] [--project PROJECT] [--scope NAME|ID] [--whole] [--json]`
 
 one call through the key service: the key never reaches this process (the service graph with --tenant entra-<name>: Microsoft Graph on an Entra test directory; the service oneclick with --tenant oneclick-<name>: reads of the oneclick admin API for tcp-6edq)
 - `METHOD`
@@ -2263,6 +2263,7 @@ one call through the key service: the key never reaches this process (the servic
 - `--header K=V`: an extra request header such as Client-Request-Id=ID (not a header of the signature)
 - `--project PROJECT`: the project code (default: the project of the working folder)
 - `--scope NAME|ID`: a read-only tenant only: the TCP project to read (eu-de, eu-nl, eu-de_<suffix> or its id); its region decides the endpoints
+- `--whole`: a GET of an OBS object: the whole text up to 1 MiB, not its first 300 bytes
 - `--json`: stdout carries the JSON answer alone, nothing after it, and no note goes to stderr on a 2xx answer (F6): a parser reads stdout as one JSON document; an answer that is not JSON is printed as a JSON string
 
 ### `awb cloud lease-check ALIAS [--region REGION] [--yes] [--no-terraform]`

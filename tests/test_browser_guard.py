@@ -225,3 +225,11 @@ def test_the_owner_console_says_whether_a_browser_is_named(world, monkeypatch):
         status_shape.validate_extras({"browser": {"set": "yes"}})
     html = (Path(owner.__file__).parent / "web" / "owner.html").read_text(encoding="utf-8")
     assert "Browser for projects" in html and "s.browser" in html
+
+
+def test_the_app_task_list_passes_and_nothing_named_like_it(world):
+    # dev ask 2026-12-17-tcp-bqxi-6: the desktop app asks every session to keep its task list
+    assert call(world, "mcp__ccd_turn__update_plan", {"plan": [{"step": "check", "status": "pending"}]}) is None
+    for tool in ("mcp__ccd_turn__update_plan_x", "mcp__ccd_turn__other", "mcp__ccd_session__start_session",
+                 "mcp__x__update_plan"):
+        assert call(world, tool) == browserguard.OTHER_CONNECTOR

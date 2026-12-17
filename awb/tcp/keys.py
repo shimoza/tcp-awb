@@ -289,6 +289,12 @@ class KeysError(Exception):
     password store."""
 
 
+def whole_read(req: dict, method: str, service: str) -> bool:
+    """`awb cloud call --whole`: a GET of an OBS object comes whole up to cloud.WHOLE bytes (dev ask
+    2026-12-15-tcp-bytg-3); any other call keeps the cut of a text answer."""
+    return req.get("whole") is True and method == "GET" and service == "obs"
+
+
 def call_headers(req: dict) -> dict | None:
     """The extra request headers of a call (`awb cloud call --header K=V`): plain names, printable values, at most
     MAX_HEADERS, never a header of the signature or the scope and never on an OBS call. None when none were sent."""
@@ -2104,6 +2110,7 @@ class Service:
         if named and not domain:
             raise Refused(DOMAIN_UNKNOWN_LINE % alias)
         client = cloud.Client(keys, region, endpoint=self.endpoint, label=alias, timeout=60.0, domain_id=domain)
+        client.whole = whole_read(req, method, service)
 
         def read(where, rpath, rquery):
             r = cloud.Client(keys, where, endpoint=self.endpoint, label=alias, timeout=30.0).request(
@@ -2359,12 +2366,13 @@ class Service:
         return [by_login, again]
 
     def _readonly_send(self, makers: list, method: str, service: str, path: str, query: dict,
-                       headers: dict | None = None, body=None) -> dict:
+                       headers: dict | None = None, body=None, whole: bool = False) -> dict:
         from awb.tcp import cloud
 
         answer: dict = {}
         for n, make in enumerate(makers):
             client = make()
+            client.whole = whole
             try:
                 r = client.request(method, service, path, query=query or None, headers=headers, body=body)
                 answer = {"ok": True, "status": r.status, "data": r.data, "text": r.text, "size": r.size,
@@ -2508,7 +2516,8 @@ class Service:
             if auth == "key":
                 headers = dict(headers or {}, **{"X-Project-Id": project_id})
         makers = self._readonly_makers(uid, alias, tenant, entry, region, project, used, project_id, write)
-        answer = self._readonly_send(makers, method, service, path, query, headers, body)
+        answer = self._readonly_send(makers, method, service, path, query, headers, body,
+                                     whole_read(req, method, service))
         if tagged == "after" and 200 <= int(answer.get("status") or 0) < 300:
             call = projecttags.after_call(service, path, answer.get("data"), project, neutral)
             tag_answer = self._readonly_send(makers, *call[:3], {}, headers, call[3]) if call else {"status": 0}

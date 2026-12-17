@@ -59,6 +59,9 @@ _DEVICE_RE = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
 _SID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 OTHER_CONNECTOR = "a connector other than Claude in Chrome"
+APP_LOCAL = frozenset({"mcp__ccd_turn__update_plan"})
+"""Tools of the desktop app that only change its own view of the session (the task list) and reach nothing outside:
+they pass by their exact name (dev ask 2026-12-17-tcp-bqxi-6). Every other connector stays refused."""
 BROWSER_TOOL = "a browser tool that runs code on a page or moves a file"
 NO_BROWSER = "a browser the owner has not named"
 NOT_SELECTED = "a browser this session has not selected"
@@ -399,6 +402,8 @@ def _keep_tail(p: config.Paths, sid: str, dev: str, tail: str) -> None:
 def check(data: dict, p: config.Paths, conf: dict | None = None) -> str | None:
     """The class of a refused connector call, None when it may run. Called for every `mcp__` tool on a sealed host."""
     tool = data.get("tool_name")
+    if tool in APP_LOCAL:
+        return None
     if not is_browser(tool):
         return OTHER_CONNECTOR
     name = tool[len(SERVER):]

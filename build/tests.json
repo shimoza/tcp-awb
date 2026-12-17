@@ -46129,8 +46129,50 @@
    "name": "deliverables register written in place 2026-12-17: without a register a closed folder still refuses",
    "run": ".venv/bin/pytest tests/test_deliverables_inplace_1217.py::test_without_a_register_a_closed_folder_still_refuses",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_whole_1217.py::test_whole_gives_a_text_object_whole_and_takes_the_key_out",
+   "phase": "asks-2026-12-17",
+   "name": "cloud call whole OBS object 2026-12-17: whole gives a text object whole and takes the key out",
+   "run": ".venv/bin/pytest tests/test_cloud_whole_1217.py::test_whole_gives_a_text_object_whole_and_takes_the_key_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_whole_1217.py::test_without_whole_the_same_object_is_still_cut",
+   "phase": "asks-2026-12-17",
+   "name": "cloud call whole OBS object 2026-12-17: without whole the same object is still cut",
+   "run": ".venv/bin/pytest tests/test_cloud_whole_1217.py::test_without_whole_the_same_object_is_still_cut",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_whole_1217.py::test_whole_keeps_the_cut_for_an_error_and_for_an_object_over_the_bound",
+   "phase": "asks-2026-12-17",
+   "name": "cloud call whole OBS object 2026-12-17: whole keeps the cut for an error and for an object over the bound",
+   "run": ".venv/bin/pytest tests/test_cloud_whole_1217.py::test_whole_keeps_the_cut_for_an_error_and_for_an_object_over_the_bound",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_whole_1217.py::test_the_key_service_reads_whole_only_for_a_get_of_obs",
+   "phase": "asks-2026-12-17",
+   "name": "cloud call whole OBS object 2026-12-17: the key service reads whole only for a get of obs",
+   "run": ".venv/bin/pytest tests/test_cloud_whole_1217.py::test_the_key_service_reads_whole_only_for_a_get_of_obs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_whole_1217.py::test_the_command_asks_for_whole_and_refuses_it_outside_a_get_of_obs",
+   "phase": "asks-2026-12-17",
+   "name": "cloud call whole OBS object 2026-12-17: the command asks for whole and refuses it outside a get of obs",
+   "run": ".venv/bin/pytest tests/test_cloud_whole_1217.py::test_the_command_asks_for_whole_and_refuses_it_outside_a_get_of_obs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_browser_guard.py::test_the_app_task_list_passes_and_nothing_named_like_it",
+   "phase": "asks-2026-12-17",
+   "name": "app task list in project sessions 2026-12-17: the app task list passes and nothing named like it",
+   "run": ".venv/bin/pytest tests/test_browser_guard.py::test_the_app_task_list_passes_and_nothing_named_like_it",
+   "status": "pass"
   }
  ],
- "total_tests": 6590,
+ "total_tests": 6596,
  "checked": "2026-11-22"
 }

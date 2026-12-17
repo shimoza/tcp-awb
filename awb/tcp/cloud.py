@@ -27,7 +27,8 @@ sends every service to one base address, a bucket by path. Errors carry a status
 taken out, never the key; the code and message of an OBS error in XML come as `code` and `message` of the data.
 An OBS list in XML comes whole as data (awb/obs.py `xml_result`): the buckets, the keys of a bucket, the tags of a
 bucket. Any other answer that is not JSON keeps the first CUT bytes as text and says that it was cut and how long the
-whole was (`cut`, `size`).
+whole was (`cut`, `size`). `call --whole` (a GET of an OBS object) gives a text object whole, up to WHOLE bytes, with
+the key and the secrets taken out like any answer; a larger one is cut as before.
 
 `call` with the service `graph` and `--tenant entra-<name>` goes to Microsoft Graph on an Entra ID test directory of
 the owner (PATH /v1.0/... or /beta/..., `--query '$filter=...'`; GET with the read role, writes with `--role lab`
@@ -76,6 +77,7 @@ fine (KB-N66Y, live 2026-12-10), and EPS answers 401 EPS.0003. The header goes w
 one a TMS call read); a call of these services never makes the client ask IAM for it, so the lookup itself
 (/v3/auth/domains) goes without the header."""
 CUT = 300
+WHOLE = 1024 * 1024             # `--whole`: an OBS object of text up to this size comes whole (dev ask 2026-12-15-tcp-bytg-3)
 MAX_READ = 16 * 1024 * 1024     # an answer is read up to this bound, the rest is left unread and the answer is cut
 
 
@@ -118,6 +120,7 @@ class Client:
                  timeout: float = 30.0, job: jobs.Job | None = None, label: str = "owner",
                  token: str | None = None, project_id: str | None = None, domain_id: str | None = None):
         self.label = label          # the tenant alias in the call log, never an id
+        self.whole = False          # True: a 2xx answer that is not JSON comes whole up to WHOLE bytes, not cut
         self.keys = keys
         self.region = check_region(region)
         self.endpoint = endpoint.rstrip("/") if endpoint else None
@@ -252,6 +255,8 @@ class Client:
             raise last from None
 
     def _response(self, status: int, raw: bytes) -> Response:
+        if self.whole and 200 <= status < 300 and len(raw) <= WHOLE:
+            return Response(status, None, self.clean(raw.decode("utf-8", "replace")), len(raw), False)
         text = self.clean(raw[:CUT].decode("utf-8", "replace"))
         if len(raw) > MAX_READ:
             return Response(status, None, text, len(raw), True)
@@ -496,6 +501,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--scope", default=None, metavar="NAME|ID",
                    help="a read-only tenant only: the TCP project to read (eu-de, eu-nl, eu-de_<suffix> or its id); "
                         "its region decides the endpoints")
+    k.add_argument("--whole", action="store_true",
+                   help="a GET of an OBS object: the whole text up to 1 MiB, not its first %d bytes" % CUT)
     k.add_argument("--json", dest="plain_json", action="store_true",
                    help="stdout carries the JSON answer alone, nothing after it, and no note goes to stderr on a "
                         "2xx answer (F6): a parser reads stdout as one JSON document; an answer that is not JSON "
@@ -641,6 +648,11 @@ def _through_service(args) -> int:
             req["scope"] = args.scope
         if args.header:
             req["headers"] = _header_pairs(args.header)
+        if getattr(args, "whole", False):
+            if req["method"] != "GET" or args.service != "obs":
+                print("awb cloud: --whole reads an OBS object: GET obs /BUCKET/KEY", file=sys.stderr)
+                return 2
+            req["whole"] = True
         answer = _keys.request(_keys.call_socket(), req)
     except (_keys.KeysError, CloudError) as err:
         print("awb cloud: %s" % err, file=sys.stderr)
