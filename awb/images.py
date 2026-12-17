@@ -17,6 +17,16 @@ the tree, wiped like the paths of the member copies (awb/intake.py): the manifes
 the release puts the picture at `input/<file id>-img/<path>`, the folder tree of the package mirrored beside the member
 copies in `input/<file id>/` (which the take and a redo replace whole). A member whose wiped path is withheld is
 released as `img-NNN.png` like any other picture (dev ask 2026-12-11-tcp-bqxi-1).
+
+A PNG, JPEG or WEBP file that stands alone in in/ or emails/ (his own console screenshots, ask 2026-12-17-tcp-bqxi-4)
+is a picture of the intake like a picture member of a package: held, listed with its file id and released into
+`input/<file id>-img/` after his look; `standalone` names it by its first bytes. His look is the name check of a
+picture: nothing reads text out of its pixels (its metadata blocks are still scrubbed and read as before). A release
+into a project records the sha256 of each released picture twice: in its row of the manifest on the vault side
+(`released_sha256`, `project`; the key service trusts this one) and in `input/.<file id>-img.json` of the project,
+the release record of the session side. That record lies beside the folder of the pictures (which holds the pictures and
+nothing else) and is written like them, never through a link. A put of a page whose every image is such a picture
+passes without --internal-image (awb/tcp/putpictures.py).
 """
 from __future__ import annotations
 
@@ -57,6 +67,11 @@ OFFICE_KINDS = ("docx", "xlsx", "pptx", "odt", "ods", "odp")
 PACKAGE_KINDS = ("zip", "tar")
 """Kinds of a package whose PNG and JPEG members are held, each with its path in the tree."""
 PACKAGE_PICTURE_EXTS = ("png", "jpg", "jpeg")
+STANDALONE_EXTS = ("png", "jpg", "webp")
+"""The formats of a picture file of its own that is held as a picture of the intake (ask 2026-12-17-tcp-bqxi-4)."""
+RELEASE_RECORD = ".%s-img.json"
+"""The release record of the session side in input/ of the project, beside input/<file id>-img/."""
+RELEASE_RECORD_MAX = 1_000_000
 _PLAIN_NAME_RE = re.compile(r"^img-\d+\.[a-z0-9]+$")
 PDFIMAGES_TIMEOUT = 120
 _FILE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$")
@@ -80,6 +95,61 @@ def folder(p: config.Paths, customer: str, file_id: str | None = None) -> Path:
 
 def _ext(name: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in name else ""
+
+
+def picture_format(data: bytes) -> str | None:
+    """"png", "jpg" or "webp" by the first bytes of a picture, None for any other content."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def _png_shows_pixels(data: bytes) -> bool:
+    """An IHDR of a width and a height above zero first, then an IDAT chunk before IEND or the end."""
+    pos = 8
+    if data[pos + 4:pos + 8] != b"IHDR" or int.from_bytes(data[pos:pos + 4], "big") != 13:
+        return False
+    if not (int.from_bytes(data[16:20], "big") and int.from_bytes(data[20:24], "big")):
+        return False
+    while pos + 8 <= len(data):
+        length, kind = int.from_bytes(data[pos:pos + 4], "big"), data[pos + 4:pos + 8]
+        if kind == b"IDAT":
+            return True
+        if kind == b"IEND":
+            return False
+        pos += 12 + length
+    return False
+
+
+def shows_pixels(data: bytes) -> bool:
+    """True when `data` is a PNG, JPEG or WEBP that carries a picture: a PNG with a size above zero and pixel data, a
+    JPEG with a scan, a WEBP with an image chunk. A file of the right first bytes and no picture (a PNG of zero size)
+    is no screenshot: the intake keeps it as a file it cannot read."""
+    fmt = picture_format(data)
+    if fmt == "png":
+        return _png_shows_pixels(data)
+    if fmt == "jpg":
+        return b"\xff\xda" in data[2:]
+    if fmt == "webp":
+        return data[12:16] in (b"VP8 ", b"VP8L", b"VP8X")
+    return False
+
+
+def standalone(src: Path, kind: str) -> bool:
+    """True for a file of the intake that is one PNG, JPEG or WEBP picture of its own (a screenshot, `shows_pixels`):
+    held as a picture of the intake, never read for text. Never raises."""
+    if kind != "image":
+        return False
+    try:
+        with open(src, "rb") as fh:
+            data = fh.read(MAX_IMAGE_BYTES + 1)
+    except OSError:
+        return False
+    return len(data) <= MAX_IMAGE_BYTES and shows_pixels(data)
 
 
 def pictures(src: Path, kind: str) -> tuple[list[tuple[str, bytes]], int]:
@@ -133,7 +203,8 @@ def pictures(src: Path, kind: str) -> tuple[list[tuple[str, bytes]], int]:
         except OSError:
             return [], 0
         if len(data) <= MAX_IMAGE_BYTES:
-            ext = _ext(Path(src).name)
+            # a PNG, JPEG or WEBP is named by its bytes: a screenshot saved as .PNG or .jpeg is held as png or jpg
+            ext = (picture_format(data) if kind == "image" else None) or _ext(Path(src).name)
             found.append((ext if ext in IMAGE_EXTS else ("svg" if kind == "svg" else "img"), data))
         else:
             more += 1
@@ -362,12 +433,41 @@ def _scrub_png(data: bytes) -> bytes:
     return bytes(out)
 
 
+_WEBP_DROP = (b"EXIF", b"XMP ")
+
+
+def _scrub_webp(data: bytes) -> bytes:
+    """A WEBP without its EXIF and XMP chunks, the flags of its VP8X chunk and its RIFF size set to match. A file
+    whose chunks do not add up stays as it is."""
+    if not (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return data
+    out = bytearray()
+    pos = 12
+    while pos + 8 <= len(data):
+        kind = data[pos:pos + 4]
+        length = int.from_bytes(data[pos + 4:pos + 8], "little")
+        end = pos + 8 + length + (length & 1)
+        if end > len(data):
+            return data
+        chunk = bytearray(data[pos:end])
+        if kind == b"VP8X" and length >= 1:
+            chunk[8] &= 0xFF & ~0x0C        # no EXIF (0x08) and no XMP (0x04) any more
+        if kind not in _WEBP_DROP:
+            out += chunk
+        pos = end
+    if pos != len(data):
+        return data
+    return b"RIFF" + (len(out) + 4).to_bytes(4, "little") + b"WEBP" + bytes(out)
+
+
 def scrubbed(ext: str, data: bytes) -> bytes:
     """The picture without its metadata segments, where the format keeps them apart from the pixels."""
     if ext in ("jpg", "jpeg"):
         return _scrub_jpeg(data)
     if ext == "png":
         return _scrub_png(data)
+    if ext == "webp":
+        return _scrub_webp(data)
     return data
 
 
@@ -456,6 +556,12 @@ def project_folder(p: config.Paths, customer: str, project: str | None = None) -
     code is or the only active project of the customer (the only parked one when none is active). None when the
     customer has no active or parked project (the outbox then; a closed project's folder is no place for them, G14
     of the review of 2026-11-28). Several and none named is an error."""
+    row = project_row(p, customer, project)
+    return Path(row.path) if row is not None else None
+
+
+def project_row(p: config.Paths, customer: str, project: str | None = None):
+    """The row of projects.tsv behind `project_folder`, None for the outbox."""
     from awb import projects
 
     try:
@@ -469,11 +575,11 @@ def project_folder(p: config.Paths, customer: str, project: str | None = None) -
             raise ImageError("%s is no project of %s" % (project, customer))
         if chosen[0].state not in projects.LIVE_STATES:
             raise ImageError("%s is %s: its folder takes no pictures" % (project, chosen[0].state))
-        return Path(chosen[0].path)
+        return chosen[0]
     active = [r for r in mine if r.state == "active"] or [r for r in mine if r.state in projects.LIVE_STATES]
     if len(active) > 1:
         raise ImageError("%s has %d projects: name one with --project CODE" % (customer, len(active)))
-    return Path(active[0].path) if active else None
+    return active[0] if active else None
 
 
 def _open_folder(parent_fd: int, name: str, gid: int = -1) -> int:
@@ -536,6 +642,124 @@ def _land_in_project(folder_: Path, file_id: str, ready: list[tuple[int, str, by
     finally:
         for fd in fds:
             os.close(fd)
+
+
+_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+_RECORD_NAME_RE = re.compile(r"^\.([A-Za-z0-9][A-Za-z0-9-]{0,40})-img\.json$")
+
+
+def _record_rows(data: bytes, file_id: str) -> list[dict]:
+    """The rows {path, sha256, released} of a release record of `file_id`; [] for a record out of its form."""
+    try:
+        record = json.loads(data.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        return []
+    if not isinstance(record, dict) or record.get("file") != file_id or not isinstance(record.get("pictures"), list):
+        return []
+    out = []
+    for row in record["pictures"]:
+        if not isinstance(row, dict):
+            continue
+        rel, sha = row.get("path"), row.get("sha256")
+        if isinstance(rel, str) and isinstance(sha, str) and _SHA_RE.match(sha) and (
+                _PLAIN_NAME_RE.match(rel) or safe_tree_path(rel)):
+            out.append({"path": rel, "sha256": sha, "released": str(row.get("released") or "")[:10]})
+    return out
+
+
+def _read_record_at(dir_fd: int, file_id: str) -> list[dict]:
+    """The rows of input/.<file id>-img.json in the folder `dir_fd`, read as a regular file and never through a link;
+    [] when there is none or it cannot be read."""
+    try:
+        data = safefile.read_regular(RELEASE_RECORD % file_id, dir_fd=dir_fd, cap=RELEASE_RECORD_MAX)
+    except (OSError, ValueError):
+        return []
+    return _record_rows(data, file_id)
+
+
+def release_records(input_dir: Path) -> dict[str, dict[str, str]]:
+    """The release records of the session side in `input_dir` (input/ of a project): file id -> {sha256 -> the path
+    of the picture below input/<file id>-img/}. Opened without following a link; {} when input/ cannot be read."""
+    try:
+        fd = os.open(input_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return {}
+    try:
+        out: dict[str, dict[str, str]] = {}
+        try:
+            names = os.listdir(fd)
+        except OSError:
+            return {}
+        for name in sorted(names):
+            m = _RECORD_NAME_RE.match(name)
+            if m and _FILE_ID_RE.match(m.group(1)):
+                rows = _read_record_at(fd, m.group(1))
+                if rows:
+                    out[m.group(1)] = {r["sha256"]: r["path"] for r in rows}
+        return out
+    finally:
+        os.close(fd)
+
+
+def _record_in_project(folder_: Path, file_id: str, customer: str, entries: list[tuple[str, str, str]]) -> None:
+    """Write the release record of the session side, input/.<file id>-img.json beside input/<file id>-img/: one row
+    {path, sha256, released} per released picture, merged with the rows of an earlier release of the same file id.
+    Every folder is opened without following a link, the file is replaced through a temporary file and gets the
+    group of the project folder with g+r like the pictures."""
+    root = os.open(folder_, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        gid = os.fstat(root).st_gid
+        inp = _open_folder(root, "input", gid)
+        try:
+            rows = {r["path"]: r for r in _read_record_at(inp, file_id)}
+            for rel, sha, day in entries:
+                rows[rel] = {"path": rel, "sha256": sha, "released": day}
+            data = json.dumps({"file": file_id, "customer": customer,
+                               "pictures": [rows[k] for k in sorted(rows)]}, indent=1) + "\n"
+            name = RELEASE_RECORD % file_id
+            safefile.write_atomic(name, data, dir_fd=inp, mode=0o640, chmod=True)
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=inp)
+            try:
+                _share(fd, gid)
+            finally:
+                os.close(fd)
+        finally:
+            os.close(inp)
+    finally:
+        os.close(root)
+
+
+def released_on_vault_side(p: config.Paths, project: str) -> dict[str, dict[str, str]]:
+    """What the owner released into `project`, by the manifests on the vault side (the key service's view): file id
+    -> {sha256 of the released bytes -> the path below input/<file id>-img/}. A manifest that cannot be read gives
+    nothing; a picture released before 2026-12-17 has no released_sha256 and is not in it."""
+    base = p.vault / QUARANTINE
+    out: dict[str, dict[str, str]] = {}
+    if not pathcheck.is_dir(base):
+        return out
+    try:
+        customers = sorted(d for d in base.iterdir() if d.is_dir() and not d.is_symlink())
+    except OSError:
+        return out
+    for cdir in customers:
+        try:
+            files = sorted(d for d in cdir.iterdir() if d.is_dir() and not d.is_symlink())
+        except OSError:
+            continue
+        for fdir in files:
+            if not _FILE_ID_RE.match(fdir.name):
+                continue
+            try:
+                m = load_manifest(fdir)
+            except ImageError:
+                continue
+            for row in m["images"]:
+                if not isinstance(row, dict) or row.get("project") != project or row.get("state") != "released":
+                    continue
+                sha, rel = row.get("released_sha256"), row.get("released_path")
+                if isinstance(sha, str) and _SHA_RE.match(sha) and isinstance(rel, str):
+                    out.setdefault(fdir.name, {})[sha] = rel
+    return out
 
 
 def _project_of(path: Path, file_id: str) -> str | None:
@@ -630,9 +854,22 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
         WARNINGS.extend("picture %d: %s in %s (%s), a warning" % (n, f["cls"], f["place"], checktier.SHORT_REASON)
                         for f in found if f["weak"])
         ready.append((n, name, data))
-    target = project_folder(p, customer, project)
+    row = project_row(p, customer, project)
+    target = Path(row.path) if row is not None else None
+    day = today or datetime.date.today().isoformat()
     if target is not None:
         written = _land_in_project(target, file_id, ready)
+        # the hashes of what landed, for a put of a page that shows them (ask 2026-12-17-tcp-bqxi-4): the release
+        # record of the session side beside the folder and the rows of the manifest for the key service
+        try:
+            _record_in_project(target, file_id, customer,
+                               [(name, hashlib.sha256(data).hexdigest(), day) for _, name, data in ready])
+        except OSError as err:
+            # the pictures landed: the release stands, only a put of a page with them still needs --internal-image
+            WARNINGS.append("the release record input/%s could not be written (%s): a page with these pictures "
+                            "still needs --internal-image" % (RELEASE_RECORD % file_id, type(err).__name__))
+        for n, name, data in ready:
+            rows[n].update(released_sha256=hashlib.sha256(data).hexdigest(), released_path=name, project=row.code)
     else:
         outdir = config.make_dir(p.outbox / customer / IMAGES, 0o750, shared=True)
         written = []
@@ -646,7 +883,7 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
             written.append(dest)
     for n, _, _ in ready:
         rows[n]["state"] = "released"
-        rows[n]["released"] = today or datetime.date.today().isoformat()
+        rows[n]["released"] = day
     _save_manifest(where, m)
     return written
 
@@ -662,8 +899,9 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("release", help="copy pictures into input/FILEID-img/ of the project after a look")
     s.add_argument("customer", metavar="CUST")
     s.add_argument("file", metavar="FILEID")
-    s.add_argument("numbers", nargs="*", type=int, metavar="N")
-    s.add_argument("--all", action="store_true", help="every held picture of the file")
+    s.add_argument("numbers", nargs="*", metavar="N|FILEID",
+                   help="picture numbers of FILEID; with --all more file ids (the pictures of an import)")
+    s.add_argument("--all", action="store_true", help="every held picture of the file (of each file id)")
     s.add_argument("--project", default=None, metavar="CODE", help="the project, when the customer has several")
     try:
         args = ap.parse_args(sys.argv[1:] if argv is None else argv)
@@ -678,19 +916,31 @@ def main(argv: list[str] | None = None) -> int:
     p = config.paths()
     try:
         if args.command == "release":
-            if bool(args.numbers) == bool(args.all):
+            numbers = [int(x) for x in args.numbers if x.isdigit()]
+            more = [x for x in args.numbers if not x.isdigit()]
+            if any(not _FILE_ID_RE.match(x) for x in more):
+                print("awb images: give picture numbers or --all with one or more file ids", file=sys.stderr)
+                return 2
+            if more and not args.all:
+                print("awb images: more than one file id takes --all", file=sys.stderr)
+                return 2
+            if bool(numbers) == bool(args.all):
                 print("awb images: give picture numbers or --all", file=sys.stderr)
                 return 2
-            out = release(p, args.customer, args.file, None if args.all else args.numbers, project=args.project)
-            proj = _project_of(out[0], args.file) if out else None
-            where = ("input/%s-img/ of the project %s" % (args.file, proj) if proj
-                     else "the outbox of %s" % args.customer)
             from awb import ownerrun
 
-            ownerrun.note(proj, released=len(out))
-            for line in WARNINGS:
-                print("awb images: %s" % line, file=sys.stderr)
-            print("awb images: %d picture(s) of %s released to %s" % (len(out), args.file, where))
+            for fid in dict.fromkeys([args.file] + more):
+                out = release(p, args.customer, fid, None if args.all else numbers, project=args.project)
+                proj = _project_of(out[0], fid) if out else None
+                where = ("input/%s-img/ of the project %s" % (fid, proj) if proj
+                         else "the outbox of %s" % args.customer)
+                ownerrun.note(proj, released=len(out))
+                for line in WARNINGS:
+                    print("awb images: %s" % line, file=sys.stderr)
+                # his look is the name check of a picture (ask 2026-12-17-tcp-bqxi-4): no reader takes text out of
+                # its pixels, only its metadata blocks are scrubbed and read
+                print("awb images: %d picture(s) of %s released to %s; your look was their name check, nothing "
+                      "reads text out of a picture" % (len(out), fid, where))
             return 0
         rows = held(p, args.customer)
         for r in rows:

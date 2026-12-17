@@ -375,7 +375,9 @@ def put_page(c, key: str, name, body_path: Path, project: str, title_ok: bool = 
 _PUT_ID_RE = re.compile(r"^put-[0-9a-f]{12}(?:\.[a-z0-9]{1,5})?$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 HOLD_REASONS = {"intake": "the intake stopped", "withheld": "the final check withheld the copy",
-                "unreadable": "the file cannot be read as text"}
+                "unreadable": "the file cannot be read as text",
+                "pictures": "a picture, held on the vault side until the owner looks at it; awb images list shows its "
+                            "file id and awb images release CUST FILEID --all puts it into input/FILEID-img/"}
 
 # The readable key of a put (task BK1): <code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>], the rest
 # being <lang>-<HHMM> or the stem of --as, with -2, -3 when the key was taken in the same minute. The date and the
@@ -1085,7 +1087,32 @@ def put_problems(ctx: Context, req: dict, body_path: Path, ident: str | None = N
         # the readers go by the extension: the received bytes are judged under their own name
         judged = Path(tmp) / ("upload" + os.path.splitext(name)[1].lower()[:6])
         os.link(body_path, judged)
-        return check_problems(judged, image=image, register=p.register, names=False)
+        problems = check_problems(judged, image=image, register=p.register, names=False)
+        if problems and released_pictures(ctx, req, judged, p):
+            problems = check_problems(judged, image=image, register=p.register, mirror_image=True, names=False)
+        return problems
+
+
+def released_pictures(ctx: Context, req: dict, judged: Path, p) -> bool:
+    """True when the session said that every image of the page is a picture the owner released into the project and
+    the key service's own check agrees (awb/tcp/putpictures.py, ask 2026-12-17-tcp-bqxi-4): the received bytes, the
+    pictures read from the project folder and the release record of the vault side. Whenever that check cannot run
+    (no such request, no active project, an error of any kind) the answer is False and the rule of today holds."""
+    want = req.get("pictures")
+    if not isinstance(want, dict):
+        return False
+    try:
+        from awb.tcp import putpictures
+
+        if not putpictures.page_kind(judged.name):
+            return False
+        code = req.get("project")
+        project = ctx.active_project(code) if isinstance(code, str) and _CODE_RE.match(code) else None
+        if project is None:
+            return False
+        return putpictures.service_check(p, project, code, judged, want.get("dir")).ok
+    except Exception:  # noqa: BLE001  a check that cannot run never opens the rule
+        return False
 
 
 def scrub_put(ctx: Context, req: dict, body_path: Path) -> tuple[Path, int, Path | None]:
@@ -1112,9 +1139,14 @@ def exchange_mail(state: str, project: str, ident: str | None = None, size: int 
     else:
         cust = customer if isinstance(customer, str) and _CUST_RE.fullmatch(customer) else "-"
         reason = HOLD_REASONS.get(why or "", "held")
-        subject, message = ("Workbench: a take for %s is held" % code,
-                            "A take for %s (%s) is held: %s. The original is in the project's in/ folder of the owner "
-                            "bucket and in the vault inbox. %s." % (code, cust, reason, hold_line(code)))
+        if why == "pictures":
+            subject, message = ("Workbench: a picture for %s is held" % code,
+                                "A take for %s (%s) gave %s. The original is in the vault." % (
+                                    code, cust, reason.replace("CUST", cust)))
+        else:
+            subject, message = ("Workbench: a take for %s is held" % code,
+                                "A take for %s (%s) is held: %s. The original is in the project's in/ folder of the "
+                                "owner bucket and in the vault inbox. %s." % (code, cust, reason, hold_line(code)))
     return _MAIL_UNSAFE_RE.sub(" ", subject), _MAIL_UNSAFE_RE.sub(" ", message)
 
 
@@ -1492,7 +1524,10 @@ def _taken(ctx: Context, code: str, customer: str, res) -> dict:
     outputs = [o.name for o in res.outputs if o.name != "intake-report.md"]
     if not outputs:
         # wipe mode never holds for a name; a file that cannot be read as text, or one the final check withheld,
-        # gives no copy, and the owner looks at it
+        # gives no copy, and the owner looks at it. A PNG, JPEG or WEBP of its own is a picture of the intake, held
+        # until his look and his release, never "unreadable" (ask 2026-12-17-tcp-bqxi-4)
+        if getattr(res, "picture_files", None) and not res.held:
+            return _hold(ctx, code, customer, "pictures")
         return _hold(ctx, code, customer, "withheld" if res.held else "unreadable")
     return {"ok": True, "state": "taken", "customer": customer, "outputs": outputs}
 

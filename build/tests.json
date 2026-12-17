@@ -45947,8 +45947,92 @@
    "name": "side sessions take the Terraform states along 2026-12-16: a project without terraform starts as before",
    "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_a_project_without_terraform_starts_as_before\"",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_picture_file_of_its_own_is_held_counted_listed_and_released_by_one_command",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a picture file of its own is held counted listed and released by one command",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_picture_file_of_its_own_is_held_counted_listed_and_released_by_one_command\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_more_file_ids_need_all_and_a_number_stays_for_one_file",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: more file ids need all and a number stays for one file",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_more_file_ids_need_all_and_a_number_stays_for_one_file\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_picture_member_of_a_package_behaves_as_before",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a picture member of a package behaves as before",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_picture_member_of_a_package_behaves_as_before\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_the_intake_keeps_the_state_of_a_picture_and_a_gif_keeps_the_rule_of_today",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: the intake keeps the state of a picture and a gif keeps the rule of today",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_the_intake_keeps_the_state_of_a_picture_and_a_gif_keeps_the_rule_of_today\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_take_of_the_key_service_holds_a_picture_as_a_picture_never_as_unreadable",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a take of the key service holds a picture as a picture never as unreadable",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_take_of_the_key_service_holds_a_picture_as_a_picture_never_as_unreadable\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_page_of_released_pictures_is_put_without_internal_image",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a page of released pictures is put without internal image",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_page_of_released_pictures_is_put_without_internal_image\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_picture_never_released_or_beside_a_released_one_still_needs_internal_image",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a picture never released or beside a released one still needs internal image",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_picture_never_released_or_beside_a_released_one_still_needs_internal_image\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_released_picture_changed_after_the_release_needs_internal_image",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a released picture changed after the release needs internal image",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_released_picture_changed_after_the_release_needs_internal_image\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_the_key_service_checks_the_pictures_against_its_own_record_and_else_keeps_the_rule",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: the key service checks the pictures against its own record and else keeps the rule",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_the_key_service_checks_the_pictures_against_its_own_record_and_else_keeps_the_rule\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_the_key_service_keeps_the_rule_when_its_check_cannot_run",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: the key service keeps the rule when its check cannot run",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_the_key_service_keeps_the_rule_when_its_check_cannot_run\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_link_through_a_symbolic_link_is_no_released_picture",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a link through a symbolic link is no released picture",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_link_through_a_symbolic_link_is_no_released_picture\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_screenshots_1217.py::test_a_png_of_zero_size_without_pixels_is_no_screenshot_and_stays_unreadable",
+   "phase": "owner-screenshots-2026-12-17",
+   "name": "owner screenshots in as held pictures and out in a put 2026-12-17: a png of zero size without pixels is no screenshot and stays unreadable",
+   "run": ".venv/bin/pytest \"tests/test_owner_screenshots_1217.py::test_a_png_of_zero_size_without_pixels_is_no_screenshot_and_stays_unreadable\"",
+   "status": "pass"
   }
  ],
- "total_tests": 6564,
+ "total_tests": 6576,
  "checked": "2026-11-22"
 }

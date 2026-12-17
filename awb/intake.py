@@ -147,6 +147,7 @@ class IntakeResult:
     learn: Counter = field(default_factory=Counter)   # the learning loop (awb/wipelearn.py): learned, waiting, refused
     stamp: str = ""           # the stamp of the private report: what `awb import CODE --redo STAMP` takes
     failed: list[str] = field(default_factory=list)   # file ids with no copy whose original is in the vault (importfail)
+    picture_files: list[str] = field(default_factory=list)  # file ids of a PNG, JPEG or WEBP of its own, held
     lab_input: dict = field(default_factory=dict)     # the copies put into input/ of the lab bucket (awb/inputcopy.py)
     trees: dict = field(default_factory=dict)         # file id -> its folder of member copies in the outbox (packages)
     members: Counter = field(default_factory=Counter)  # member copies: copied, withheld
@@ -1228,6 +1229,8 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
             if redo is not None:
                 # the original has lain in the vault since its first import, its pictures are held
                 fr.original = redo[src][1]
+                if _images.standalone(src, fr.kind) and _held_count(p, cust, fr.file_id):
+                    fr.picture = _held_count(p, cust, fr.file_id)
                 if fr.file_id in check_failed:
                     fr.reasons.append("the redo of this file failed the final check, no copy in the outbox")
                 continue
@@ -1251,6 +1254,14 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                         "%d picture member(s) of the package held on the vault side, released only by awb images "
                         "release after a look, then into input/%s-img/ of the project at their path in the tree"
                         % (pictures, fr.file_id))
+                elif _images.standalone(src, fr.kind):
+                    # a PNG, JPEG or WEBP of its own, his console screenshot (ask 2026-12-17-tcp-bqxi-4): a picture
+                    # of the intake like a picture member of a package, never a failed text
+                    fr.picture = pictures
+                    fr.parts[0].public_notes.append(
+                        "a picture of its own, held on the vault side; nothing reads text out of it, the owner's look "
+                        "is its name check: awb images release %s %s --all puts it into input/%s-img/ of the project"
+                        % (cust, fr.file_id, fr.file_id))
                 else:
                     fr.parts[0].public_notes.append("%d picture(s) held on the vault side, released only by awb "
                                                     "images release after a look, then into input/%s-img/ of the "
@@ -1321,6 +1332,9 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
             for cls, n in part.counts.items():
                 if cls in wipe.WIPE_CLASSES:
                     wiped[wipe.TOKEN_TEXT[cls]] += n
+    # the files that are one picture of their own, held (ask 2026-12-17-tcp-bqxi-4): no copy is due, so they are no
+    # failure; the public report, the intake log and the review of the original still show their state
+    picture_files = [f.file_id for f in rec.files if f.picture and f.output is None and f.file_id not in check_failed]
     members: Counter = Counter()
     for f in rec.files:
         members.update(v for k, v in f.tree_state.items() if f.output is not None or v == "withheld")
@@ -1340,7 +1354,9 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                         unsealed=unsealed + report_unsealed, wiped=wiped, held=sorted(check_failed),
                         pictures=pictures_total, reviewed=reviewed, candidates=len(rec.candidates),
                         kept=kept_counts(rec), learn=Counter(rec.learn), stamp=run_stamp,
-                        failed=[r[0] for r in log_rows if importfail.is_failure(r[2], r[3], r[4])],
+                        failed=[r[0] for r in log_rows if importfail.is_failure(r[2], r[3], r[4])
+                                and r[0] not in picture_files],
+                        picture_files=picture_files,
                         trees={final.name: final for final in placed}, members=members,
                         returned={f.file_id: dict(f.returned) for f in rec.files if f.returned})
 
@@ -1909,6 +1925,14 @@ def _tree_public(engine: _Engine, fr, by_id: dict, progress=None) -> dict[str, s
                         if not _path_line_clean(engine, out[pid]):
                             out[pid] = PATH_WITHHELD
     return out
+
+
+def _held_count(p: config.Paths, cust: str, fid: str) -> int:
+    """How many pictures of file `fid` the vault side holds or released (its manifest); 0 when it has none."""
+    try:
+        return len(_images.load_manifest(_images.folder(p, cust, fid))["images"])
+    except _images.ImageError:
+        return 0
 
 
 def _picture_tree(engine: _Engine, fid: str):

@@ -65,6 +65,7 @@ class FileRecord:
     tree_state: dict = field(default_factory=dict)   # part id -> copied | withheld (the member copies of a package)
     base: object = None       # the put this file comes back from (awb/putbase.py Base, B-133): private only, never shown
     returned: dict = field(default_factory=dict)     # the return path: put key, date, lines kept, checked, every wipe
+    picture: int = 0          # a PNG, JPEG or WEBP of its own: the pictures held of it (ask 2026-12-17-tcp-bqxi-4)
 
     def counts(self) -> Counter:
         total: Counter = Counter()
@@ -276,6 +277,12 @@ def render_public(run: Run) -> str:
     unread = [f.file_id for f in run.files if f.state in ("unreadable", "unsupported")]
     if unread:
         lines += ["Not read as text, review the original in the vault: %s." % ", ".join(unread), ""]
+    # a PNG, JPEG or WEBP of its own (his screenshots, ask 2026-12-17-tcp-bqxi-4): held as a picture, one release
+    shots = [f.file_id for f in run.files if f.picture and f.output is None]
+    if shots:
+        lines += ["Pictures of their own, held on the vault side (nothing reads text out of a picture, the owner's look "
+                  "is its name check): %s. After the look: awb images release %s %s --all puts them into "
+                  "input/FILEID-img/ of the project." % (", ".join(shots), run.customer, " ".join(shots)), ""]
     # a font or an empty file holds no text by its nature: final, nothing to review and nothing to redo
     blank = [f.file_id for f in run.files if f.state == "no text"]
     if blank:

@@ -466,28 +466,38 @@ _PICTURE_RE = re.compile(rb"data:image/|<img[\s/>]", re.I)
 
 def _embeds_picture(path: Path) -> bool:
     """Scan without an unbounded carry buffer, including Markdown split across read boundaries."""
-    tail, markdown = b"", 0
     try:
         with open(path, "rb") as fh:
-            while chunk := fh.read(1 << 20):
-                if _PICTURE_RE.search(tail + chunk):
-                    return True
-                tail = chunk[-10:]
-                for ch in chunk:
-                    if markdown == 2:       # inside the alternative text
-                        if ch == ord("]"):
-                            markdown = 3
-                    elif markdown == 3:     # optional whitespace before ( or [
-                        if ch in (ord("("), ord("[")):
-                            return True
-                        if ch not in b" \t\n\r\v\f":
-                            markdown = 1 if ch == ord("!") else 0
-                    elif markdown == 1 and ch == ord("["):
-                        markdown = 2
-                    else:
-                        markdown = 1 if ch == ord("!") else 0
+            return _embeds_in(iter(lambda: fh.read(1 << 20), b""))
     except OSError:
         raise XchgError("the picture check cannot read the file") from None
+
+
+def embeds_picture_bytes(data: bytes) -> bool:
+    """`_embeds_picture` of bytes in memory (awb/tcp/putpictures.py: what is left of a page once its released
+    pictures are taken out)."""
+    return _embeds_in([data])
+
+
+def _embeds_in(chunks) -> bool:
+    tail, markdown = b"", 0
+    for chunk in chunks:
+        if _PICTURE_RE.search(tail + chunk):
+            return True
+        tail = chunk[-10:]
+        for ch in chunk:
+            if markdown == 2:       # inside the alternative text
+                if ch == ord("]"):
+                    markdown = 3
+            elif markdown == 3:     # optional whitespace before ( or [
+                if ch in (ord("("), ord("[")):
+                    return True
+                if ch not in b" \t\n\r\v\f":
+                    markdown = 1 if ch == ord("!") else 0
+            elif markdown == 1 and ch == ord("["):
+                markdown = 2
+            else:
+                markdown = 1 if ch == ord("!") else 0
     return False
 
 
@@ -1101,6 +1111,7 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
         kind_word: str | None = None, lang: str | None = None, mirror_image: bool = False,
         place: str | None = None) -> str:
     from awb import putcopy
+    from awb.tcp import putpictures
 
     if mirror_image and (config.is_work_user() or os.environ.get("CLAUDECODE")
                          or os.environ.get("CLAUDE_CODE_ENTRYPOINT")):
@@ -1137,9 +1148,18 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
                     shutil.copyfileobj(source, target)
         except (OSError, ValueError):
             raise XchgError("the file to put cannot be read safely") from None
+        # A page whose every image is a picture the owner released into this project passes without --internal-image
+        # (ask 2026-12-17-tcp-bqxi-4); any other image keeps the rule of today
+        released = None
+        rel_dir = path.parent.relative_to(Path(os.path.abspath(root))).as_posix()
+        if not mirror_image and putpictures.page_kind(snapshot.name) and _embeds_picture(snapshot):
+            released = putpictures.session_check(Path(os.path.abspath(root)), snapshot, rel_dir)
         # The picture check and scrubber see the same private snapshot, including its real suffix.
-        problems = check_problems(snapshot, image=image, mirror_image=mirror_image, names=False)
+        problems = check_problems(snapshot, image=image, mirror_image=mirror_image or bool(released and released.ok),
+                                  names=False)
         if problems:
+            if released is not None and released.others:
+                problems.append("no release passes it: %s" % "; ".join(released.others[:5]))
             raise XchgError("; ".join(problems))
         _refuse_traces(snapshot, path)
         # a deliverable NAME-VERSION.EXT (awb/deliverables.py, the owner's word of 2026-12-15): the registered
@@ -1157,6 +1177,9 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
                     if v is not None})
         if image:
             req.update(image=True, reason=reason)
+        if released is not None and released.ok:
+            # the key service checks the pictures once more against its own release record (the vault side)
+            req["pictures"] = {"dir": putpictures.clean_dir(rel_dir) or ""}
         if deliverable is not None:
             # the key is the file name of the scheme, never the kind word
             req.update({"as": name, "replace": True})
@@ -1178,6 +1201,8 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
     shown = _public_text(path.name if AS_NOT_USED in notes else name, "file")
     lines = ["put: %s as %s (%d bytes); the owner gets a mail" % (shown, key, a.get("size", 0))]
     lines += ["put: %s" % n for n in notes]
+    if released is not None and released.ok:
+        lines.append(_public_text(putpictures.put_line(released), "put: the pictures of the page came from a release"))
     if deliverable is not None:
         lines.append("put: deliverable %s at version %s%s (%s); a changed file needs awb deliverable bump %s first"
                      % (deliverable["name"], deliverable["version"], ", newly recorded" if deliverable["new"] else "",

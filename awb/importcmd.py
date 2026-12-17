@@ -672,6 +672,12 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
     # 2026-12-11-tcp-bqxi-1)
     _say("pictures held: %d%s" % (res.pictures, " (%d of them members of packages, awb images release puts them at "
                                                "their path in the tree in input/<file id>-img/)" % pkg if pkg else ""))
+    if res.picture_files:
+        # a PNG, JPEG or WEBP of its own, his screenshots (ask 2026-12-17-tcp-bqxi-4): held as pictures, never a failed
+        # text; his look is their name check and one command releases them
+        _say("pictures of their own: %d (%s), held on the vault side; nothing reads text out of a picture, your look "
+             "is its name check; after it: awb images release %s %s --all"
+             % (len(res.picture_files), ", ".join(res.picture_files), res.customer, " ".join(res.picture_files)))
     if res.gate_left:
         left = sorted({c for classes in res.gate_left.values() for c in classes})
         _say("gate check: %d of %d copies hold %s" % (len(res.gate_left), len(copies), ", ".join(left)))

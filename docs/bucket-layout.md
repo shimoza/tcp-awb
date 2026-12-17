@@ -91,6 +91,26 @@ the intake log of the outbox, never one whose newest row says withheld, and leav
 so a second run puts nothing. It reads the outbox, else the project's `input/`, moves and deletes nothing, and uses
 the lab key pair of the password store only.
 
+## Screenshots of the owner
+
+Decided by the owner on 2026-12-17 (ask 2026-12-17-tcp-bqxi-4). His own console screenshots take one path in and
+one path out, the same for PNG, JPEG and WEBP files:
+
+- Where: he drops them into `in/` (or `emails/`) of the project's folder of the owner bucket like any other file.
+  `awb import CODE`, the import timer and `awb inbox take` run them through the intake, which holds each one as a
+  picture on the vault side, as it holds a picture member of a package. The import counts them under
+  `pictures held` (never as a failed or unreadable text). Its line `pictures of their own` and the intake report
+  name their file ids and the one release command.
+- The release: `awb images list CUST` shows them by file id; after his look `awb images release CUST FILEID...
+  --all` copies them into `input/FILEID-img/` of the project. His look is the name check of a picture: nothing reads
+  text out of it. The release line says so. The release records the hash of each picture in
+  `input/.FILEID-img.json` beside the folder and on the vault side.
+- The put: a page (HTML or Markdown) shows a released picture by its path under `input/FILEID-img/` (a link or the
+  same bytes as a data URI). `awb xchg put` of a page whose every image is a released picture of the same project
+  passes without `--internal-image` and says which pictures came from a release; the key service checks the hashes
+  once more against its own record. Any other image, a picture never released and one changed after its release
+  still need the owner's `--internal-image`.
+
 ## File names
 
 - Lowercase words by meaning, joined by hyphens: `migration-plan.md`, `sizing.csv`.

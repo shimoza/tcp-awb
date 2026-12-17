@@ -65,6 +65,9 @@ flowchart LR
   owner sees each finding in its line, ticks the live customer data and one button confirms those (a confirmed name
   becomes a register form) and refuses the rest, whose words the cross-check never flags again. [docs/residual-risk.md](docs/residual-risk.md)
   is the note for customers on what remains.
+  The owner's own console screenshots (PNG, JPEG or WEBP) go into `in/` or `emails/` like any file: the intake holds
+  each one as a picture on the vault side; after his look `awb images release CUST FILEID... --all` puts it into
+  `input/FILEID-img/` of the project. A page that shows only such pictures is put without `--internal-image`.
 - **Inside.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
   watch every prompt, every write, every file or shell call, the start and the end of a session and the compaction.
   A tool guard keeps a session inside its project and an egress filter refuses every host outside a short list.
