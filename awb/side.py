@@ -11,8 +11,8 @@ its own next to the main session, so it does not fill the main session's context
 It runs in the root of a project folder (a project code). `start` makes a git worktree .side/NAME on the
 branch side/NAME (`.side/` goes into .git/info/exclude, never into a commit), copies the project's uncommitted
 input/ files into it read-only (git brings only the committed ones, and the guard keeps a side session inside its
-worktree), and starts a headless client session
-there in the background with the brief as its task: the brief is a file of the project the main session writes,
+worktree) and the local Terraform states of its terraform/ folders as writable files and starts a headless client
+session there in the background with the brief as its task: the brief is a file of the project the main session writes,
 so the side session gets that text and the files it names, never the main session's context. The side session is
 a session of the same user in a folder of the same project: the managed settings, the deny rules and the hooks of
 the work user apply to it as to the main session. It runs without approval prompts (no one is there to answer
@@ -27,7 +27,9 @@ a TERM or KILL signal without that record is named as a signal from outside (tcp
 holds its own notes/side-NAME.md, never over it; not
 one equal to the SIDE-RESULT.md of the start commit: an earlier result a merge brought in) and lists the
 commits and files of the branch; with `--merge` it merges side/NAME into the main branch (no fast-forward; a
-conflict is aborted and named) and removes the worktree and the branch. A side session that ended with no result and no commit leaves its last client log and its .err, .json and .state files in
+conflict is aborted and named) and removes the worktree and the branch. Both bring a changed Terraform state back
+(over the main one only when that is still the state of the start, else beside it as terraform.tfstate.side-NAME), and
+`status` names the folders whose state differs from the main one. A side session that ended with no result and no commit leaves its last client log and its .err, .json and .state files in
 notes/side-logs/NAME-STAMP/ (secrets wiped as awb clean wipes them) before anything is removed. `stop` ends a running side session,
 `drop` removes its worktree and branch without taking anything.
 
@@ -57,6 +59,7 @@ import subprocess
 import sys
 import stat
 import secrets
+import hashlib
 import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -69,6 +72,16 @@ NOTES = "notes"
 INPUT = "input"
 INPUT_COPY_MAX = 512 * 1024 * 1024
 """Bytes of uncommitted input/ files `start` copies into a side worktree at most."""
+TERRAFORM = "terraform"
+TF_STATE = "terraform.tfstate"
+TF_BACKUP = "terraform.tfstate.backup"
+TF_SIDE = TF_STATE + ".side-"
+STATE_COPY_MAX = 20 * 1024 * 1024
+"""Bytes of local Terraform states (terraform.tfstate and its .backup, all folders together) `start` copies into a
+side worktree at most (ask 2026-12-16-tcp-bqxi-7); a folder whose states do not fit is left out and named."""
+STATE_READ_MAX = 256 * 1024 * 1024
+"""Bytes of one Terraform state `take` and `status` read at most."""
+_SHA_RE = re.compile(r"[0-9a-f]{64}")
 MAX_BRIEF = 64 * 1024
 MAX_RECORD = 1024 * 1024
 MAX_RESULT = 8 * 1024 * 1024
@@ -182,7 +195,8 @@ def _parent(root: Path, path: Path):
         os.close(fd)
 
 
-def _read(root: Path, path: Path, limit: int = MAX_RECORD) -> str:
+def _read_bytes(root: Path, path: Path, limit: int) -> bytes | None:
+    """The bytes of a regular unlinked file, None when it holds more than `limit` bytes."""
     with _parent(root, path) as (parent, name):
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
         with os.fdopen(fd, "rb") as f:
@@ -190,12 +204,21 @@ def _read(root: Path, path: Path, limit: int = MAX_RECORD) -> str:
             if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
                 raise SideError("a regular unlinked project file is required")
             raw = f.read(limit + 1)
-    if len(raw) > limit:
+    return None if len(raw) > limit else raw
+
+
+def _read(root: Path, path: Path, limit: int = MAX_RECORD) -> str:
+    raw = _read_bytes(root, path, limit)
+    if raw is None:
         raise SideError("the file is too large")
     return raw.decode("utf-8")
 
 
 def _write(root: Path, path: Path, text: str) -> None:
+    _write_bytes(root, path, text.encode("utf-8"))
+
+
+def _write_bytes(root: Path, path: Path, data: bytes) -> None:
     """Replace atomically without truncating a linked inode or following a parent link."""
     with _parent(root, path) as (parent, name):
         try:
@@ -208,8 +231,8 @@ def _write(root: Path, path: Path, text: str) -> None:
         temp = ".side-write-" + secrets.token_hex(12)
         fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(text)
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
             os.replace(temp, name, src_dir_fd=parent, dst_dir_fd=parent)
         finally:
             try:
@@ -326,13 +349,13 @@ def _paths(root: Path, name: str) -> dict[str, Path]:
             "out": base / (name + ".json"), "err": base / (name + ".err")}
 
 
-def _exclude(root: Path) -> None:
+def _exclude(root: Path, line: str = "/" + SIDE_DIR + "/", same: tuple[str, ...] = (SIDE_DIR + "/",)) -> None:
     info = root / ".git" / "info"
     info.mkdir(parents=True, exist_ok=True)
     f = info / "exclude"
     text = _read(root, f) if os.path.lexists(f) else ""
-    if not any(line.strip() in (SIDE_DIR + "/", "/" + SIDE_DIR + "/") for line in text.splitlines()):
-        _write(root, f, text + ("" if not text or text.endswith("\n") else "\n") + "/" + SIDE_DIR + "/\n")
+    if not any(have.strip() in (line, *same) for have in text.splitlines()):
+        _write(root, f, text + ("" if not text or text.endswith("\n") else "\n") + line + "\n")
 
 
 def _client() -> str:
@@ -426,6 +449,7 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
         except Exception:
             pass
         copied, left = _copy_input(root, p["wt"])
+        tfstates, tf_copied, tf_left = _copy_states(root, p["wt"])
         _write(root, prompt, PREAMBLE.format(code=root.name, name=name, result=RESULT) + text)
         basefd = os.open(p["base"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         fds.append(basefd)
@@ -441,7 +465,8 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
         os.unlink(prompt.name, dir_fd=basefd)
         _write(root, p["state"], json.dumps({"name": name, "model": model, "effort": effort, "started": now(),
                                            "pid": proc.pid, "birth": _birth(proc.pid),
-                                           "brief": bpath.relative_to(root).as_posix(), "base": base}) + "\n")
+                                           "brief": bpath.relative_to(root).as_posix(), "base": base,
+                                           "tfstates": tfstates}) + "\n")
     except Exception:
         if proc is not None:
             try:
@@ -458,6 +483,11 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
     if copied or left:
         more = "; %d uncommitted file(s) of %s/ copied read-only into the worktree" % (copied, INPUT)
         more += " (%d left out: larger than the bound)" % left if left else ""
+    if tf_copied:
+        more += "; the local Terraform states of %d folder(s) copied into the worktree" % len(tf_copied)
+    if tf_left:
+        more += ("; Terraform states left out, above the bound of %d MB: %s"
+                 % (STATE_COPY_MAX // (1024 * 1024), ", ".join(_shown(f) for f in tf_left)))
     return ("side session %s started (%s, effort %s) in %s/%s%s; awb side status, then awb side take %s"
             % (name, model, effort, SIDE_DIR, name, more, name))
 
@@ -479,13 +509,7 @@ def _copy_input(root: Path, wt: Path) -> tuple[int, int]:
             left += 1
             continue
         try:
-            here = wt
-            for part in dst.parent.relative_to(wt).parts:
-                here = here / part
-                if not os.path.lexists(here):
-                    here.mkdir()
-                elif not stat.S_ISDIR(here.lstat().st_mode):
-                    raise OSError("no plain folder")
+            _mkdirs(wt, dst.parent)
             with _parent(root, src) as (sparent, sname):
                 sfd = os.open(sname, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=sparent)
                 with os.fdopen(sfd, "rb") as fin, _parent(wt, dst) as (dparent, dname):
@@ -498,6 +522,169 @@ def _copy_input(root: Path, wt: Path) -> tuple[int, int]:
         copied += 1
         total += size
     return copied, left
+
+
+def _mkdirs(base: Path, folder: Path) -> None:
+    """Make the folders from `base` down to `folder`, each a plain folder (never a link)."""
+    here = base
+    for part in folder.relative_to(base).parts:
+        here = here / part
+        if not os.path.lexists(here):
+            here.mkdir()
+        elif not stat.S_ISDIR(here.lstat().st_mode):
+            raise OSError("no plain folder")
+
+
+def _shown(text: str) -> str:
+    return text if _display_safe(text) else "[withheld]"
+
+
+def _tf_states(root: Path, base: Path, tracked: set[str]) -> dict[str, list[str]]:
+    """The local Terraform states under base/terraform/ that git does not track: {folder relative to base: the names
+    of terraform.tfstate and terraform.tfstate.backup there}. A hidden folder (.terraform/) and a link are not
+    entered and only these two names count (no plan file, no *.tfvars). It walks the files: git never runs in a
+    side worktree, whose .git file the side session could change."""
+    top = base / TERRAFORM
+    if not _plain(root, top, directory=True):
+        return {}
+    found = {}
+    for here, dirs, files in os.walk(top, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        folder = Path(here).relative_to(base).as_posix()
+        names = [n for n in (TF_STATE, TF_BACKUP)
+                 if n in files and folder + "/" + n not in tracked and _plain(root, Path(here) / n)]
+        if names:
+            found[folder] = names
+    return found
+
+
+def _copy_states(root: Path, wt: Path) -> tuple[dict[str, str], list[str], list[str]]:
+    """Ask 2026-12-16-tcp-bqxi-7: Terraform keeps its local state in git-ignored files of each folder, so a side
+    worktree had none and a plan or a destroy there saw nothing. terraform.tfstate and terraform.tfstate.backup of
+    every folder under terraform/ go into the worktree at the same path as plain writable files, a folder whole or
+    not at all, until STATE_COPY_MAX bytes are copied. Returns the sha256 of each copied main state by folder, the
+    folders copied and the folders left out above the bound."""
+    listed = _git(root, "ls-files", "-z", "--", TERRAFORM + "/", check=False).stdout
+    shas: dict[str, str] = {}
+    copied: list[str] = []
+    left: list[str] = []
+    total = 0
+    for folder, names in sorted(_tf_states(root, root, {f for f in listed.split("\0") if f}).items()):
+        try:
+            data = {n: _read_bytes(root, root / folder / n, STATE_COPY_MAX) for n in names}
+        except (OSError, SideError):
+            continue
+        if any(v is None for v in data.values()) or total + sum(map(len, data.values())) > STATE_COPY_MAX:
+            left.append(folder)
+            continue
+        if any(os.path.lexists(wt / folder / n) for n in names):
+            continue
+        try:
+            _mkdirs(wt, wt / folder)
+            for n in names:
+                with _parent(wt, wt / folder / n) as (parent, fname):
+                    fd = os.open(fname, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+                    with os.fdopen(fd, "wb") as fout:
+                        fout.write(data[n])
+        except (OSError, SideError):
+            continue
+        total += sum(map(len, data.values()))
+        copied.append(folder)
+        if TF_STATE in data:
+            shas[folder] = hashlib.sha256(data[TF_STATE]).hexdigest()
+    return shas, copied, left
+
+
+def _recorded_states(meta: dict) -> dict[str, str]:
+    rec = meta.get("tfstates") if isinstance(meta, dict) else None
+    if not isinstance(rec, dict):
+        return {}
+    return {k: v for k, v in rec.items() if isinstance(k, str) and isinstance(v, str) and _SHA_RE.fullmatch(v)
+            and (k == TERRAFORM or k.startswith(TERRAFORM + "/"))}
+
+
+def _side_states(root: Path, name: str, p: dict[str, Path]) -> dict[str, list[str]]:
+    """The local Terraform states of the worktree, leaving out what the branch side/NAME commits."""
+    if not _plain(root, p["wt"], directory=True):
+        return {}
+    listed = _git(root, "ls-tree", "-r", "-z", "--name-only", "side/" + name, "--", TERRAFORM + "/",
+                  check=False).stdout
+    return _tf_states(root, p["wt"], {f for f in listed.split("\0") if f})
+
+
+def _state_bytes(root: Path, path: Path) -> bytes | None:
+    """A Terraform state, None when there is none; refused when it is no plain file or above STATE_READ_MAX."""
+    if not os.path.lexists(path):
+        return None
+    if not _plain(root, path):
+        raise SideError("no plain file")
+    raw = _read_bytes(root, path, STATE_READ_MAX)
+    if raw is None:
+        raise SideError("too large")
+    return raw
+
+
+def _sha(data: bytes | None) -> str | None:
+    return None if data is None else hashlib.sha256(data).hexdigest()
+
+
+def _differing_states(root: Path, name: str, p: dict[str, Path]) -> list[str]:
+    """The folders whose state in the worktree differs from the one of the main folder (or the main has none)."""
+    out = []
+    for folder, names in sorted(_side_states(root, name, p).items()):
+        if TF_STATE not in names:
+            continue
+        try:
+            side_sha = _sha(_state_bytes(root, p["wt"] / folder / TF_STATE))
+            if side_sha != _sha(_state_bytes(root, root / folder / TF_STATE)):
+                out.append(folder)
+        except (OSError, SideError):
+            out.append(folder)
+    return out
+
+
+def _bring_states(root: Path, name: str, p: dict[str, Path], meta: dict) -> tuple[list[str], dict[str, str]]:
+    """`take` brings each Terraform state the side session changed back (ask 2026-12-16-tcp-bqxi-7). It goes over
+    the main state only when the main state still has the sha256 recorded at start (its old content becomes the
+    .backup, as Terraform does on a write); a state the side made in a folder with none comes back when the main
+    still has none; else the side state goes beside the main one as terraform.tfstate.side-NAME and one line says
+    so. A main state is never overwritten otherwise. Returns the lines and the record of the states as the main
+    folder has them now."""
+    rec = _recorded_states(meta)
+    new = dict(rec)
+    out = []
+    for folder, names in sorted(_side_states(root, name, p).items()):
+        if TF_STATE not in names:
+            continue
+        shown = _shown(folder)
+        try:
+            data = _state_bytes(root, p["wt"] / folder / TF_STATE)
+            sha = _sha(data)
+            if data is None or rec.get(folder) == sha:
+                continue
+            main = root / folder / TF_STATE
+            old = _state_bytes(root, main)
+            if old is not None and _sha(old) == sha:
+                new[folder] = sha
+                continue
+            if (old is None and folder not in rec) or (old is not None and _sha(old) == rec.get(folder)):
+                _mkdirs(root, root / folder)
+                if old is not None:
+                    _write_bytes(root, root / folder / TF_BACKUP, old)
+                _write_bytes(root, main, data)
+                new[folder] = sha
+                out.append("terraform state of %s brought back (%s)" % (
+                    shown, "the main state was the one of the start, now its .backup" if old is not None
+                    else "the main folder had none"))
+                continue
+            _mkdirs(root, root / folder)
+            _exclude(root, TF_SIDE + "*", ())
+            _write_bytes(root, root / folder / (TF_SIDE + name), data)
+            out.append("terraform state of %s: the main state changed since the start, so the side state is %s/%s%s "
+                       "beside it; nothing overwritten" % (shown, shown, TF_SIDE, name))
+        except (OSError, SideError):
+            out.append("terraform state of %s left in the worktree: it could not be brought back" % shown)
+    return out, new
 
 
 def _birth(pid: int) -> str:
@@ -625,6 +812,12 @@ def status_lines(cwd: Path | None = None) -> list[str]:
         lines.append("%s  %s  %s/%s  %s commit(s)  result: %s"
                      % (name, st, model, effort, n,
                         "yes" if _has_result(root, p, name, meta) else "no"))
+        try:
+            differ = _differing_states(root, name, p)
+        except (OSError, SideError):
+            differ = []
+        if differ:
+            lines.append("  terraform state differs from the main folder: %s" % ", ".join(map(_shown, differ)))
         if st == "failed":
             lines.append("  reason: %s" % _failure_reason(root, p))
         elif st == "stopped":
@@ -739,6 +932,10 @@ def take(name: str, merge: bool = False, cwd: Path | None = None) -> list[str]:
         out.append("merged side/%s" % name)
     elif merge and fresh is not None:
         _write_note(root, note, fresh)
+    states, record = _bring_states(root, name, p, meta)
+    out += states
+    if not merge and meta and record != _recorded_states(meta):
+        _write(root, p["state"], json.dumps(dict(meta, tfstates=record)) + "\n")
     if merge:
         out.append(_drop(root, name))
     return out

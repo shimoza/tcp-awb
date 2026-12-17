@@ -45884,8 +45884,71 @@
    "name": "write check quota mail names the IAM sender 2026-12-16: the class is blocking and the drafting skill names the rule",
    "run": ".venv/bin/pytest \"tests/test_write_quota_sender_1216.py::test_the_class_is_blocking_and_the_drafting_skill_names_the_rule\"",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_start_copies_the_states_of_every_terraform_folder_writable_and_records_their_hashes",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: start copies the states of every terraform folder writable and records their hashes",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_start_copies_the_states_of_every_terraform_folder_writable_and_records_their_hashes\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_above_the_bound_no_state_is_copied_and_the_start_line_names_the_folders",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: above the bound no state is copied and the start line names the folders",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_above_the_bound_no_state_is_copied_and_the_start_line_names_the_folders\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_the_bound_is_twenty_megabytes_in_all",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: the bound is twenty megabytes in all",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_the_bound_is_twenty_megabytes_in_all\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_take_writes_a_changed_state_back_when_the_main_one_is_still_the_one_of_the_start",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: take writes a changed state back when the main one is still the one of the start",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_take_writes_a_changed_state_back_when_the_main_one_is_still_the_one_of_the_start\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_take_never_overwrites_a_main_state_that_changed_meanwhile",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: take never overwrites a main state that changed meanwhile",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_take_never_overwrites_a_main_state_that_changed_meanwhile\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_a_state_the_side_made_comes_back_only_when_the_main_folder_still_has_none",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: a state the side made comes back only when the main folder still has none",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_a_state_the_side_made_comes_back_only_when_the_main_folder_still_has_none\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_take_merge_brings_the_state_back_before_it_removes_the_worktree",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: take merge brings the state back before it removes the worktree",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_take_merge_brings_the_state_back_before_it_removes_the_worktree\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_a_linked_state_in_the_worktree_is_never_followed_or_brought_back",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: a linked state in the worktree is never followed or brought back",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_a_linked_state_in_the_worktree_is_never_followed_or_brought_back\"",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_side_tfstate_1216.py::test_a_project_without_terraform_starts_as_before",
+   "phase": "side-tfstate-2026-12-16",
+   "name": "side sessions take the Terraform states along 2026-12-16: a project without terraform starts as before",
+   "run": ".venv/bin/pytest \"tests/test_side_tfstate_1216.py::test_a_project_without_terraform_starts_as_before\"",
+   "status": "pass"
   }
  ],
- "total_tests": 6555,
+ "total_tests": 6564,
  "checked": "2026-11-22"
 }
