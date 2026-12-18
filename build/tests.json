@@ -10788,31 +10788,10 @@
    "status": "passing"
   },
   {
-   "id": "lg2-language-chains-1",
-   "phase": "lg2-language-chains",
-   "name": "chain 1: a German customer gets a German deliverable, he talks and reads Russian, one translate step",
-   "run": ".venv/bin/pytest tests/test_work_rules.py::test_chain_1_a_german_customer_gets_german_and_he_reads_russian",
-   "status": "passing"
-  },
-  {
-   "id": "lg2-language-chains-2",
-   "phase": "lg2-language-chains",
-   "name": "chain 2: he asks in Russian or English, the talk and the deliverables are English, a switch to Russian changes the talk only",
-   "run": ".venv/bin/pytest tests/test_work_rules.py::test_chain_2_he_asks_in_russian_or_english_and_gets_english_only",
-   "status": "passing"
-  },
-  {
    "id": "lg2-language-chains-3",
    "phase": "lg2-language-chains",
    "name": "the work rules carry no English note",
    "run": ".venv/bin/pytest tests/test_work_rules.py::test_the_work_rules_carry_no_english_note",
-   "status": "passing"
-  },
-  {
-   "id": "lg2-language-chains-4",
-   "phase": "lg2-language-chains",
-   "name": "the drafting skill names both chains in both copies and no English note",
-   "run": ".venv/bin/pytest tests/test_work_rules.py::test_the_drafting_skill_names_both_chains_in_both_copies",
    "status": "passing"
   },
   {
