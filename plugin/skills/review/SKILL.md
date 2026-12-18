@@ -5,8 +5,8 @@ description: Review a deliverable (architecture, migration concept, offer text, 
 
 # Review before a deliverable leaves
 
-A deliverable lives under `deliverables/` of a Workbench project. For a customer answer the review checks it against `notes/customer-questions.md`: every
-question of the customer answered with a verdict (tested with its result, or not testable for a named reason), never
+A deliverable lives under `deliverables/` of a Workbench project. For an answer to questions the review checks it against `notes/customer-questions.md`: the same
+numbering and order, every question answered with a verdict (tested with its result, or not testable for a named reason), never
 "not tested". A review runs only on his word ('ревью'); a put never
 waits for it and never asks for a record.
 
