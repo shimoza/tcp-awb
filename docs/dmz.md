@@ -40,7 +40,14 @@ customer data out of the model as far as it can:
   German list (`Lieferantenportal`,
   `Mengenübersicht`, `Lagerleitstand`) is no name under a label, in a table cell, as a lone heading or around a comma;
   a word whose last part is a part of a surname or a place name (berg, mann, stein, hausen, stadt) and a word after a
-  title, a salutation or before a legal form stay names (wipe-learn 2026-11-28). A BIC needs a
+  title, a salutation or before a legal form stay names (wipe-learn 2026-11-28). A noun of the German list stays in
+  every case form (dative -n, genitive -s, plural -e, -en, -er, -n), also with an umlaut (`Endgeräten`, `Gebäudes`:
+  the case form is looked up as written, not only with the umlaut folded) and as the last part of a compound of two
+  list words in a talk (`Netzwerkabläufen`). The products of meeting tools and authenticator apps (`Teams`, `Zoom`,
+  `Webex`, `Microsoft Authenticator`, `Google Authenticator`, `FreeOTP`, `Authy`) are terms of
+  `rules/tech-terms.txt`, and a part of a compound product name of the platform (`Open Telekom Cloud`, `T Cloud
+  Public` and the services of `rules/services.tsv`) is never a name, also where a speech to text heard one part
+  of it a letter or two off (`Open Telecom Cloud`, `T Cloud Publik`; B-143). A BIC needs a
   country code of ISO 3166 at its positions 5 and 6 and is no dictionary word, so a chapter title in capitals is none.
   A paragraph or a list item of a docx is a heading only by a heading style, a picture leaves no empty `#` line and a
   docx with text carries no "no text layer" note. The line `wiped:` of the import and the table of `intake-report.md`

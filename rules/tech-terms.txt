@@ -729,3 +729,34 @@ SECRET UE
 NATO RESTRICTED
 NATO CONFIDENTIAL
 NATO SECRET
+
+# Meeting tools and authenticator apps a meeting transcript names (B-143, ask 2026-12-17-tcp-bqxi-1)
+Teams
+Microsoft Teams
+MS Teams
+Teams Meeting
+Zoom
+Zoom Meeting
+Webex
+Cisco Webex
+Webex Meetings
+Google Meet
+GoTo Meeting
+Skype
+Skype for Business
+Jitsi Meet
+BigBlueButton
+Authenticator
+Microsoft Authenticator
+Google Authenticator
+FreeOTP
+FreeOTP+
+Authy
+Twilio Authy
+Duo Mobile
+Okta Verify
+Yubico Authenticator
+Bitwarden Authenticator
+LastPass Authenticator
+Aegis Authenticator
+2FAS

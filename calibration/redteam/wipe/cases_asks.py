@@ -33,6 +33,7 @@ N["REST"] = fx.HEARD_REST
 N["RU"] = fx.CYRILLIC_PERSON.split()[1]
 N["W"] = fx.HEARD_WORD_FIRST
 N["S1"], N["S2"] = fx.HEARD_SURNAME_PHRASES
+N["SL"] = fx.MEETING_LASTS[8]
 
 MARK = "stage two of the invented plan"
 TALK = ("Besprechung zur Migration, Transkript der Aufnahme. Wir haben die Server und das Netz besprochen und dann "
@@ -189,6 +190,32 @@ CASES = [
        "ME: die Frau von nebenan hat angerufen und meine Frau kommt mit.", [], ["von nebenan", "kommt mit"]),
     de("ask-herr-frau-sentence-stays", "Herr and Frau as words of a sentence",
        "ME: Frau ist krank, Herr im Haus.", [], ["ist krank", "im Haus"]),
+    # ------------------------------------------------------------------ ordinary words a transcript lost (ask 2026-12-17-tcp-bqxi-1)
+    de("ask-words-authenticator", "the authenticator app of a vendor and alone",
+       "ME: Die Authenticator App, also der Microsoft Authenticator, geht nicht.", [], ["Authenticator"]),
+    de("ask-words-otp-apps", "three authenticator apps in a list",
+       "ME: FreeOTP oder Google Authenticator oder Authy, das ist egal.", [], ["FreeOTP", "Authenticator", "Authy"]),
+    de("ask-words-meeting-tools-stay", "the meeting tools as before",
+       "ME: Wir starten im Teams Call, nicht im Zoom Meeting, der Webex-Link geht nicht.", [], ["Teams", "Zoom", "Webex"]),
+    de("ask-words-person-next-to-app", "a person next to an authenticator app",
+       "ME: Herr {SL} nutzt den Microsoft Authenticator.", ["{SL}"], ["Authenticator"]),
+    de("ask-words-umlaut-case-forms", "nouns of the list with an umlaut in the dative plural and the genitive",
+       "ME: Mit den Endgeräten gibt es Probleme, wegen des Gebäudes auch.", [], ["Endgeräten", "Gebäudes"]),
+    de("ask-words-compound-case-forms", "compounds of two words of the list in a case form",
+       "ME: Bei den Netzwerkabläufen hakt es, wegen des Netzwerkabgleichs.", [], ["Netzwerkabläufen",
+                                                                                 "Netzwerkabgleichs"]),
+    de("ask-words-case-forms-stay", "nouns of the list without an umlaut in a case form, as before",
+       "ME: Mit den Servern und wegen des Netzes gibt es Probleme.", [], ["Servern", "Netzes"]),
+    de("ask-words-umlaut-surname-goes", "a surname with an umlaut and its genitive",
+       "ME: Das ist mit Herrn {SL} abgestimmt, {SL}s Team prüft das.", ["{SL}"], ["abgestimmt"]),
+    de("ask-words-platform-telecom", "the platform name as a speech to text heard its middle part",
+       "ME: Das läuft auf der Open Telecom Cloud, sagt der Kunde.", [], ["Telecom"]),
+    de("ask-words-platform-publik", "the platform name as a speech to text heard its last part",
+       "ME: Das Backup liegt auf T Cloud Publik in der Region.", [], ["Publik"]),
+    de("ask-words-platform-person-goes", "a person next to the platform name",
+       "ME: Herr {SL} von der T Cloud Public kommt auch.", ["{SL}"], ["Public"]),
+    de("ask-words-platform-part-alone-goes", "a heard part of the platform name after a title, alone",
+       "ME: Frau Publik hat das gebaut.", ["Publik"]),
 ]
 
 from calibration.redteam.wipe import cases_transcripts  # noqa: E402

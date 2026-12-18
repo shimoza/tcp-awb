@@ -19,7 +19,7 @@ from awb.intake.wipe.lexicon import (_CODE_KIND_WORDS, _EXTRA_KNOWN, _FIRST_NAME
                                      _ORG_OPENERS)
 from awb.intake.wipe.lexicon import _dictionary_word, _known_word, _trim_product_words
 from awb.intake.wipe.lexicon import _TECH_FORMS, _TECH_MULTI, _code_spans, _plain_value, _tech_spans, _technical_value
-from awb.intake.wipe.lexicon import _NAME_WORDS, _noun_value
+from awb.intake.wipe.lexicon import _NAME_WORDS, _noun_value, _platform_part
 from awb.intake.wipe import talk
 from awb.intake.wipe.proposed import (PROPOSED_RULES, numbered_label_spans, _DC_RE, _blank_marks, _name_shaped, _plausible, _run_rule_exempt,
                                       _token_spans, _trim_run, _value_words)
@@ -378,6 +378,9 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
         if keep_key(value) in keep_keys:
             _spare(state, value, rule_name, SPARED_KEEP)
             continue
+        if _platform_part(text, a, b):
+            _spare(state, value, rule_name, SPARED_TECHNICAL)
+            continue   # Open Telecom Cloud, T Cloud Publik: a part of a compound product name of the platform (B-143)
         if _technical_value(value) and not _strong_name(rule_name, value):
             _spare(state, value, rule_name, SPARED_TECHNICAL)
             continue   # VMs, IPs, ECSs, pre-shared-key and the words of the allowed terms: no name of any class

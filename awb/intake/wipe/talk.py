@@ -97,13 +97,28 @@ def _compound(low: str) -> bool:
     place (erlenbrück, lindemann), which the German lists leave out for that reason."""
     for i in range(3, len(low) - 3):
         tail = low[i:]
-        if tail in _NAME_TAILS or not (tail in _GERMAN_LOCAL or tail in _GERMAN_KNOWN or tail in TALK_WORDS
-                                       or tail in _COMPOUND_HEADS or tail in _german_forms()):
+        if tail in _NAME_TAILS or not _tail_word(tail):
             continue
         head = low[:i]
         if any(head.endswith(k) and len(head) - len(k) >= 3 and _german_part(head[:len(head) - len(k)]) for k in _LINKS):
             return True
     return False
+
+
+def _tail_word(tail: str) -> bool:
+    """The last part of a compound: a word of the lists, also in a case form (Netzwerkabläufen, Betriebsabgleichs:
+    the dative plural or the genitive of a word of the list, B-143), never in a form of the tail of a surname."""
+    def listed(w: str) -> bool:
+        return (w in _GERMAN_LOCAL or w in _GERMAN_KNOWN or w in TALK_WORDS or w in _COMPOUND_HEADS
+                or w in _german_forms())
+
+    if listed(tail):
+        return True
+    return any(tail.endswith(e) and len(tail) - len(e) >= 4 and listed(tail[:-len(e)]) and tail[:-len(e)] not in _NAME_TAILS
+               for e in _CASE_ENDINGS)
+
+
+_CASE_ENDINGS = ("ern", "en", "es", "er", "e", "n", "s")
 
 
 def _plain_russian(low: str, dictionary: bool = False) -> bool:

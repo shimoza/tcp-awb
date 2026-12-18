@@ -157,3 +157,67 @@ def test_1d_lower_case_words_after_herr_or_frau_are_the_person(line, value):
 def test_1d_herr_and_frau_as_words_of_a_sentence_stay(line):
     text = TALK_DE + line + "\n"
     assert _clean(text) == text
+
+
+# --------------------------------------------------------------------------- 2) ordinary words the wipe took
+# 2a) the products of meeting tools and authenticator apps
+
+
+@pytest.mark.parametrize("line, words", [
+    ("ME: Die Authenticator App, also der Microsoft Authenticator, geht nicht.", ("Authenticator",)),
+    ("ME: FreeOTP oder Google Authenticator oder Authy, das ist egal.", ("FreeOTP", "Authenticator", "Authy")),
+])
+def test_2a_an_authenticator_app_stays(line, words):
+    text = TALK_DE + "SPEAKER 1  0:01\n" + line + "\n"
+    copy = _clean(text)
+    assert copy == text
+    for w in words:
+        assert w in copy
+
+
+def test_2a_the_meeting_tools_still_stay_and_a_person_next_to_an_app_still_goes():
+    text = TALK_DE + "ME: Wir starten im Teams Call, nicht im Zoom Meeting, der Webex-Link geht nicht.\n"
+    assert _clean(text) == text
+    copy = _clean(TALK_DE + "ME: Herr {ML} nutzt den Microsoft Authenticator.\n".format(ML=fx.MEETING_LASTS[8]))
+    _gone(copy, fx.MEETING_LASTS[8])
+    assert "Herr [person 1] nutzt den Microsoft Authenticator." in copy
+
+
+# 2b) a German noun of the word list in a case form
+
+
+@pytest.mark.parametrize("line", [
+    "ME: Mit den Endgeräten gibt es Probleme, wegen des Gebäudes auch.",
+    "ME: Bei den Netzwerkabläufen hakt es, wegen des Netzwerkabgleichs.",
+])
+def test_2b_a_noun_of_the_list_with_an_umlaut_in_a_case_form_stays(line):
+    text = TALK_DE + "SPEAKER 1  0:01\n" + line + "\n"
+    assert _clean(text) == text
+    assert not rs.collect(text, [])
+
+
+def test_2b_a_noun_without_an_umlaut_still_stays_and_a_surname_with_one_still_goes():
+    text = TALK_DE + "ME: Mit den Servern und wegen des Netzes gibt es Probleme.\n"
+    assert _clean(text) == text
+    copy = _clean(TALK_DE + "ME: Das ist mit Herrn {ML} abgestimmt, {ML}s Team prüft das.\n".format(ML=fx.MEETING_LASTS[8]))
+    _gone(copy, fx.MEETING_LASTS[8], fx.MEETING_LASTS[8] + "s")
+
+
+# 2c) a part of a compound product name of the platform
+
+
+@pytest.mark.parametrize("line, word", [
+    ("ME: Das läuft auf der Open Telecom Cloud, sagt der Kunde.", "Telecom"),
+    ("ME: Das Backup liegt auf T Cloud Publik in der Region.", "Publik"),
+])
+def test_2c_a_part_of_a_platform_name_as_a_speech_to_text_heard_it_stays(line, word):
+    text = TALK_DE + "SPEAKER 1  0:01\n" + line + "\n"
+    copy = _clean(text)
+    assert copy == text and word in copy
+
+
+def test_2c_a_name_next_to_the_platform_name_and_alone_still_goes():
+    copy = _clean(TALK_DE + "ME: Frau Publik hat das gebaut. Herr {ML} von der T Cloud Public kommt auch.\n"
+                  .format(ML=fx.MEETING_LASTS[8]))
+    _gone(copy, fx.MEETING_LASTS[8])
+    assert "Frau [person" in copy and "von der T Cloud Public kommt auch." in copy

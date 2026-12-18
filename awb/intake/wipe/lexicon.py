@@ -355,6 +355,72 @@ def _tech_ranges(text: str) -> tuple[tuple[int, int], ...]:
     return tuple((m.start(), m.end()) for m in _TECH_RE.finditer(text))
 
 
+_PLATFORM_NAMES = ("Open Telekom Cloud", "T Cloud Public", "Telekom Cloud", "Telekom Cloud Public",
+                   "Open Sovereign Cloud")
+"""The names of the platform itself; with the services of rules/services.tsv the compound product names of the
+platform (`_platform_ranges`)."""
+_PLATFORM_WORD_RE = re.compile(r"[^\W\d_]+")
+_PLATFORM_GAP_RE = re.compile(r"[ \t]*-[ \t]*|[ \t]+")
+
+
+@functools.lru_cache(maxsize=1)
+def _platform_parts() -> dict[str, tuple[tuple[str, ...], ...]]:
+    """Every compound product name of the platform as its parts in lower case, indexed by each of its parts: the
+    platform names and the services of rules/services.tsv of two words or more (Elastic Cloud Server)."""
+    names = set(_PLATFORM_NAMES) | {n for n in _table_column("services.tsv", (1, 4)) if len(n.split()) >= 2}
+    index: dict[str, set[tuple[str, ...]]] = {}
+    for name in names:
+        parts = tuple(p.casefold() for p in _PLATFORM_WORD_RE.findall(name))
+        if len(parts) >= 2:
+            for p in set(parts):
+                index.setdefault(p, set()).add(parts)
+    return {k: tuple(sorted(v)) for k, v in index.items()}
+
+
+def _near_part(word: str, part: str) -> bool:
+    """A word a speech to text or a typo made of a part of a product name (Telecom for Telekom, Publik for Public):
+    the same first letter, five letters or more, one letter apart (two from eight letters on)."""
+    if len(part) < 5 or not word or word[0] != part[0] or abs(len(word) - len(part)) > 2:
+        return False
+    limit = 2 if len(part) >= 8 else 1
+    prev = list(range(len(part) + 1))
+    for i, c in enumerate(word, 1):
+        cur = [i]
+        for j, d in enumerate(part, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (c != d)))
+        prev = cur
+    return prev[-1] <= limit
+
+
+@functools.lru_cache(maxsize=64)
+def _platform_ranges(text: str) -> tuple[tuple[int, int], ...]:
+    """The stretches of a text that are a compound product name of the platform (`_platform_parts`), every part as
+    written or one of them as a speech to text heard it (Open Telecom Cloud, T Cloud Publik, Elastic Cloud Serwer;
+    B-143): a part of one is never a name."""
+    index = _platform_parts()
+    words = [(m.start(), m.end(), m.group(0).casefold()) for m in _PLATFORM_WORD_RE.finditer(text)]
+    out: set[tuple[int, int]] = set()
+    for i, (_, _, low) in enumerate(words):
+        for parts in index.get(low, ()):
+            for k, part in enumerate(parts):
+                if part != low or i - k < 0 or i - k + len(parts) > len(words):
+                    continue
+                run = words[i - k:i - k + len(parts)]
+                if not all(_PLATFORM_GAP_RE.fullmatch(text[x[1]:y[0]]) for x, y in zip(run, run[1:])):
+                    continue
+                fuzzy = [w for w, p in zip(run, parts) if w[2] != p]
+                if len(fuzzy) <= 1 and all(_near_part(w[2], p) for w, p in zip(run, parts) if w[2] != p):
+                    out.add((run[0][0], run[-1][1]))
+    return tuple(sorted(out))
+
+
+def _platform_part(text: str, a: int, b: int) -> bool:
+    """The words of text[a:b] all stand inside a compound product name of the platform."""
+    ranges = _platform_ranges(text)
+    return bool(ranges) and all(any(x <= a + m.start() and a + m.end() <= y for x, y in ranges)
+                                for m in _PLATFORM_WORD_RE.finditer(text[a:b]))
+
+
 def _common_word(word: str) -> bool:
     """A plain English word (or a technical term) that is not a first name: no candidate on its own."""
     low = word.casefold().strip(".,;:!?()[]\"'")
@@ -717,9 +783,12 @@ def _known_word(word: str, suffix: bool = True) -> bool:
         return True
     if "-" in low and len(low) >= 5 and all(_letters(p) < 3 or _known_word(p, suffix=suffix) for p in low.split("-")):
         return True   # Non-Disclosure: known parts
-    for ending in ("ern", "en", "er", "es", "e", "n", "s"):
-        if low.endswith(ending) and len(low) - len(ending) >= 4 and low[:-len(ending)] in _VOCAB:
-            return True   # Netze, Europas, Mandanten: a plural or a genitive of a known word
+    # Netze, Europas, Mandanten: a plural or a genitive of a known word. The case form is looked up as written too:
+    # folded, Endgeräten is endgeraten, whose stem no list holds (B-143)
+    for w in {raw, low}:
+        for ending in ("ern", "en", "er", "es", "e", "n", "s"):
+            if w.endswith(ending) and len(w) - len(ending) >= 4 and w[:-len(ending)] in _VOCAB:
+                return True
     if suffix and low not in _FIRST_NAMES and len(low) >= 7 and _PARTICIPLE_RE.fullmatch(low):
         return True   # Eingesetzte Werkzeuge: a participle opens the heading
     if suffix and len(low) >= _GERMAN_SUFFIX_MIN and low.endswith(_GERMAN_NOUN_SUFFIXES):

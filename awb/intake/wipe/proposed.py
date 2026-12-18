@@ -2626,7 +2626,9 @@ def _addressed_word_candidates(text: str, blocked) -> list[tuple[int, int, str]]
 
 _HERR_FRAU_RE = re.compile(r"(?<![\w-])(?P<t>Herrn?|Frau)[ \t]+(?P<v>[^\W\d_]{2,}(?:[ \t]+[^\W\d_]{2,}){0,4})"
                            r"(?=[ \t]*(?:[,.;:!?]|$))", re.M)
-_PARTICIPLE_END_RE = re.compile(r"ge[a-zäöüß]{3,}(?:t|en)")
+_PARTICIPLE_END_RE = re.compile(r"(?:ab|an|auf|aus|ein|mit|nach|vor|zu|zurück|weg|her|hin|durch|um)?ge[a-zäöüß]{2,}(?:t|en)"
+                                r"|(?:be|ver|er|ent|zer|über|unter)[a-zäöüß]{2,}t")
+"""A participle that closes the clause after a name (gesagt, abgestimmt, bestätigt): no word of the name."""
 _NAME_PARTICLES = frozenset(("von", "van", "de", "zu", "vom", "zur", "der", "den", "dem", "ter", "ten"))
 """The particles of a German or Dutch surname (Frau von der heide): they stand before a word of the name only."""
 _VERB_AFTER_NAME = frozenset("""passt geht steht sieht gibt nimmt bringt findet braucht fragt meint hat ist war wird kann
@@ -2648,27 +2650,24 @@ def _herr_frau_phrase_candidates(text: str, blocked) -> list[tuple[int, int, str
 
     out = []
     for m in _HERR_FRAU_RE.finditer(text):
+        a, b = m.span("v")
         words = m.group("v").split()
+        if len(words) > 1 and _PARTICIPLE_END_RE.fullmatch(words[-1]):
+            words = words[:-1]   # Herr schön berger gesagt: the participle that ends the clause is no word of the name
+            b = a + len(m.group("v")[:m.group("v").rindex(" ")].rstrip())
         lows = [w.casefold() for w in words]
-        if all(w[:1].isupper() for w in words) or blocked.hit(*m.span("v")):
-            continue
-        if sum(w not in _NAME_PARTICLES for w in lows) - (len(words) > 1 and bool(_PARTICIPLE_END_RE.fullmatch(lows[-1]))) > 3:
-            continue   # up to three words of a name (a particle aside) before the end of the clause
-        if lows[-1] in _NAME_PARTICLES or any(w in _VERB_AFTER_NAME or re.fullmatch(r"[a-zäöüß]+ier(?:t|te|en)", w)
-                                               for w in lows):
-            continue   # Herrn van X passt das, Frau X informiert: a verb of the sentence
+        if all(w[:1].isupper() for w in words) or blocked.hit(a, b):
+            continue   # Herrn X, Herrn X abgestimmt: the title rule has the name
+        if sum(w not in _NAME_PARTICLES for w in lows) > 3 or lows[-1] in _NAME_PARTICLES or lows[0] in ("der", "den", "dem"):
+            continue   # up to three words of a name (a particle aside) before the end of the clause; Herr der Lage
         before = re.search(r"([^\W\d_]+)[ \t]+$", text[max(0, m.start() - 30):m.start()])
         if before and before.group(1).casefold() in _NOT_AFTER_TITLE:
-            continue
-        if lows[0] in ("der", "den", "dem"):
-            continue   # Herr der Lage
+            continue   # die Frau von nebenan, meine Frau
         if any(w not in _NAME_PARTICLES and (w in _NO_NAME_AFTER_TITLE or w in _GERMAN_FUNCTION or w in _TITLE_WORDS
-                                             or w in _ROLE_WORDS or _role_shape(w) or w in _FUNCTION_WORDS) for w in lows):
-            continue
-        a, b = m.span("v")
-        if len(words) > 1 and _PARTICIPLE_END_RE.fullmatch(words[-1]):
-            b = a + m.group("v").rindex(words[-1]) - 1   # Herr schön berger gesagt: the participle ends the clause
-            b = a + len(m.group("v")[:b - a].rstrip())
+                                             or w in _ROLE_WORDS or _role_shape(w) or w in _FUNCTION_WORDS
+                                             or w in _VERB_AFTER_NAME or re.fullmatch(r"[a-zäöüß]+ier(?:t|te|en)", w))
+               for w in lows):
+            continue   # Frau ist krank, Herr im Haus, Herrn van X passt das: a word of the sentence
         out.append((a, b, "person"))
     return out
 

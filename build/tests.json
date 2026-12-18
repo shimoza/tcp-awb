@@ -46241,8 +46241,50 @@
    "name": "transcripts B-143: 1d herr and frau as words of a sentence stay",
    "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1d_herr_and_frau_as_words_of_a_sentence_stay",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_2a_an_authenticator_app_stays",
+   "phase": "B-143",
+   "name": "transcripts B-143: 2a an authenticator app stays",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_2a_an_authenticator_app_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_2a_the_meeting_tools_still_stay_and_a_person_next_to_an_app_still_goes",
+   "phase": "B-143",
+   "name": "transcripts B-143: 2a the meeting tools still stay and a person next to an app still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_2a_the_meeting_tools_still_stay_and_a_person_next_to_an_app_still_goes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_2b_a_noun_of_the_list_with_an_umlaut_in_a_case_form_stays",
+   "phase": "B-143",
+   "name": "transcripts B-143: 2b a noun of the list with an umlaut in a case form stays",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_2b_a_noun_of_the_list_with_an_umlaut_in_a_case_form_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_2b_a_noun_without_an_umlaut_still_stays_and_a_surname_with_one_still_goes",
+   "phase": "B-143",
+   "name": "transcripts B-143: 2b a noun without an umlaut still stays and a surname with one still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_2b_a_noun_without_an_umlaut_still_stays_and_a_surname_with_one_still_goes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_2c_a_part_of_a_platform_name_as_a_speech_to_text_heard_it_stays",
+   "phase": "B-143",
+   "name": "transcripts B-143: 2c a part of a platform name as a speech to text heard it stays",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_2c_a_part_of_a_platform_name_as_a_speech_to_text_heard_it_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_2c_a_name_next_to_the_platform_name_and_alone_still_goes",
+   "phase": "B-143",
+   "name": "transcripts B-143: 2c a name next to the platform name and alone still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_2c_a_name_next_to_the_platform_name_and_alone_still_goes",
+   "status": "pass"
   }
  ],
- "total_tests": 6606,
+ "total_tests": 6612,
  "checked": "2026-11-22"
 }
