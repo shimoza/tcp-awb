@@ -44,6 +44,14 @@ only on his word ('прогони', 'run'):
 - Exit 4 means a resource is left live: tell the owner in one line, its row in RESOURCES.md says what to delete.
 - A step marked "to confirm live" was not proven by a live call before: say in the evidence which ones held.
 
+## The verdict before any delete
+
+His rule of 2026-12-18: a lab run is set up, checked and judged before anything is deleted. Write
+`notes/lab-runs/<run>.verdict.md` (what was tested, the result of each case, one line `Verdict: ...`; a setup that
+failed is a verdict too), tell him the verdict in chat and keep the resources until he says to delete. Then
+`awb lab run end --owner-word "his words"`. A recipe run (`awb lab run RECIPE`) prints its checks before its own
+teardown and is not held.
+
 ## A lab run that backs an answer
 
 The owner's rule of 2026-12-02: the resources of a lab run that backs a customer answer stay until he has checked
