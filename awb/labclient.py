@@ -1371,9 +1371,7 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
     if owner_word is not None:
         req["owner_word"] = owner_word
     tf_lines = _terraform_first(root, req, project, tenant, run)
-    answer = _request(req, root)
-    if not answer.get("ok"):
-        raise LabClientError(_service_error(answer))
+    answer = _end_until_settled(req, root)
     run = _identifier(answer["run"], "run")
     for key in ("failed", "removed", "kept", "recycled", "changed", "actions"):
         rows = answer.get(key, [])
@@ -1440,6 +1438,56 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
         _print("awb lab run end --tenant %s tries the failed ones again; the owner sees them in awb owner status"
               % tenant)
     return EXIT_LEFT if failed else EXIT_OK
+
+
+END_WAIT_EVERY = 60.0
+END_WAIT_MAX = 40 * 60.0
+"""How long `awb lab run end` waits for the asynchronous deletes of CCE (ask 2026-12-18-tcp-7zmx-3: with four
+clusters the end needed three runs about ten minutes apart). A node, then its cluster, then the network of the
+cluster go one after the other; each takes minutes on the platform."""
+CCE_WAITS = ("waits for its CCE node to go", "waits for its CCE cluster to go", "waits for the nodes of its CCE cluster")
+
+
+def _waits_on_cce(failed: list) -> bool:
+    """True when every failed row of an end waits on an asynchronous CCE delete: a row the key service held back
+    for its node or cluster, a CCE row still there after its delete, a Kubernetes object that goes with its cluster,
+    or a network delete that answered 409 while a cluster of the run still holds it. At least one row is of CCE."""
+    if not failed:
+        return False
+    cce = False
+    for c in failed:
+        label = str(c.get("label") or "").removeprefix("terraform ")
+        error = str(c.get("error") or "")
+        service = str(c.get("delete") or "").split(" ")[1:2]
+        if error.startswith(CCE_WAITS) or label.startswith("cce") and (
+                error.startswith("still there after delete") or error.startswith("not recorded")
+                or error.startswith("HTTP 400")):
+            cce = True
+        elif not (error.startswith("HTTP 409") and service and service[0].split("-")[0] in ("vpc", "nat")):
+            return False
+    return cce
+
+
+def _end_until_settled(req: dict, root: Path | None) -> dict:
+    """The end of the key service, sent again every END_WAIT_EVERY seconds while what is left only waits on CCE,
+    at most END_WAIT_MAX. Each try prints one progress line. The removed and recycled rows of the last answer
+    cover the whole run; the delete calls of every try are kept."""
+    answer = _request(req, root)
+    if not answer.get("ok"):
+        raise LabClientError(_service_error(answer))
+    calls = []
+    waited = 0.0
+    while _waits_on_cce(answer.get("failed") or []) and waited < END_WAIT_MAX:
+        _print("waiting for the CCE deletes of the platform: %d left, the end tries again in %d s (%d of at most %d "
+               "minutes)" % (len(answer.get("failed") or []), END_WAIT_EVERY, waited // 60, END_WAIT_MAX // 60))
+        calls += answer.get("calls") or []
+        time.sleep(END_WAIT_EVERY)
+        waited += END_WAIT_EVERY
+        answer = _request(dict(req, run=answer.get("run") or req.get("run")), root)
+        if not answer.get("ok"):
+            raise LabClientError(_service_error(answer))
+    answer["calls"] = calls + (answer.get("calls") or [])
+    return answer
 
 
 def _terraform_first(root: Path | None, req: dict, project: str, tenant: str, run: str | None) -> list[str]:

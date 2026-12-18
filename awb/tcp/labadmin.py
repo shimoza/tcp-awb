@@ -873,6 +873,18 @@ def made_by_run(run: dict, service: str, path: str) -> bool:
 
 
 _RID_RE = re.compile(r"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F-]{36})$")
+
+
+def in_own_cluster(run: dict, service: str, headers) -> bool:
+    """True when a Kubernetes call names (X-Cluster-ID) a CCE cluster the run made: what it changes inside that
+    cluster existed only in the run and goes with the cluster, so it is no change of something that existed before
+    (ask 2026-12-18-tcp-7zmx-3: a DaemonSet of a test cluster was reported changed, existed before)."""
+    if family(service) != "cce":
+        return False
+    cluster = _header(headers, CLUSTER_HEADER)
+    if cluster is None or not _RID_RE.match(cluster):
+        return False
+    return any(_row_cluster(c) == (cluster, "cluster") for c in run.get("created", []))
 """A platform id in a path (a UUID or 32 hex digits): the same id under the same kind is the same resource."""
 UPLOADS = {("ims", "file"), ("ims", "upload")}
 """(service, last segment) of a PUT that fills a resource that is already there and makes none: the data of an image
@@ -2379,6 +2391,8 @@ def serve_call(svc, req: dict, uid: int, caller) -> dict:
         changed = change(method, service, expanded, status, absent) if not made else None
         if changed is not None and made_by_run(run, service, changed["path"]):
             changed = None          # a change of what the run made: the end removes the resource itself
+        if changed is not None and in_own_cluster(run, service, extra):
+            changed = None          # an object inside a cluster the run made goes with that cluster (2026-12-18-tcp-7zmx-3)
         acted = action_row(method, service, expanded, status) if not made and changed is None else None
         if acted is not None:
             add_action(run, acted)      # an action makes no resource: never a leftover, listed as an action
