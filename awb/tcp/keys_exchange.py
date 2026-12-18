@@ -83,7 +83,8 @@ def allowed_key(key: str, method: str, project: str | None, folder: str | None =
         mine = own_folder(key, project, folder) if folder is not None else None
         if mine is not None and len(key) > len(mine):
             if key.startswith(mine + bucket_layout.EMAILS):
-                # the correspondence (the owner's word of 2026-12-11) enters through the intake alone, never raw
+                # the correspondence (the owner's word of 2026-12-11) enters through the intake alone, never raw; the
+                # mail drafts of --mail (2026-12-18) lie there too and are written by the key service alone
                 return False
             if key.startswith((mine + bucket_layout.ARCHIVE + "/", mine + bucket_layout.INPUT)):
                 # the older versions are kept and input/ is the key service's (the sanitised copies of the intake):
@@ -140,10 +141,10 @@ def lab_puts(ctx: "Context", c, project: str) -> list[tuple[str, int]]:
 
 
 def _flat_listing(c, folder: str, project: str) -> list[tuple[str, int, str]]:
-    """(key, size, LastModified) of the puts of the layout of 2026-12-05 in `folder`: its top, then its src/, each
-    key once."""
+    """(key, size, LastModified) of the puts of the layout of 2026-12-05 in `folder`: its top, then its src/, then
+    its emails/ (the mail drafts of --mail, 2026-12-18), each key once."""
     out, seen = [], set()
-    for prefix in (folder, folder + bucket_layout.SRC):
+    for prefix in (folder, folder + bucket_layout.SRC, folder + bucket_layout.EMAILS):
         lst = c.list(prefix, "/")
         for k, size, _ in lst.objects:
             if k not in seen and put_form(k, project) == "flat":
@@ -470,8 +471,9 @@ def put_form(key: str, project: str) -> str | None:
     if not (isinstance(key, str) and isinstance(project, str) and _CODE_RE.fullmatch(project)):
         return None
     parts = key.split("/")
-    if len(parts) == 4 and parts[2] + "/" == bucket_layout.SRC:
-        parts = parts[:2] + parts[3:]           # src/ of the folder (2026-12-09): the same names
+    if len(parts) == 4 and parts[2] + "/" in (bucket_layout.SRC, bucket_layout.EMAILS):
+        # src/ of the folder (2026-12-09) and emails/ of a mail draft (2026-12-18): the same names
+        parts = parts[:2] + parts[3:]
     if len(parts) == 3 and own_folder(key, project) and len(parts[2]) <= bucket_layout.NAME_MAX \
             and _FLAT_NAME_RE.fullmatch(parts[2]):
         return "flat"
@@ -480,6 +482,12 @@ def put_form(key: str, project: str) -> str | None:
     if len(parts) == 4:
         return "hex" if _PUT_ID_RE.fullmatch(parts[3]) else None
     return "readable" if readable_ok(parts[4], project, parts[3]) else None
+
+
+def in_emails(key: str) -> bool:
+    """A put that lies in emails/ of its project folder: a mail draft of --mail (2026-12-18)."""
+    parts = key.split("/") if isinstance(key, str) else []
+    return len(parts) == 4 and parts[2] + "/" == bucket_layout.EMAILS
 
 
 def put_key_ok(key: str, project: str) -> bool:
@@ -512,8 +520,8 @@ def authorise_put(ctx: Context, req: dict) -> None:
             raise XchgError("--lang takes two letters a-z")
         if as_name is not None and not isinstance(as_name, str):
             raise XchgError("--as takes a file name")
-        if req.get("place") not in (None, bucket_layout.FRONT, bucket_layout.SOURCE):
-            raise XchgError("--front or --src, not both")
+        if req.get("place") not in (None, bucket_layout.FRONT, bucket_layout.SOURCE, bucket_layout.MAIL):
+            raise XchgError("one of --front, --src or --mail")
         if req.get("replace") not in (None, True):
             raise XchgError("replace is true or left out")
         return
@@ -551,7 +559,8 @@ def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, s
     # what he sends or opens at the top, Markdown, Russian copies and evidence in src/ (2026-12-09); --front or
     # --src of the session overrides the rule for the rare case
     place = req.get("place") or bucket_layout.place_of(words + ext, lang)
-    base = lab_folder(ctx, project) + (bucket_layout.SRC if place == bucket_layout.SOURCE else "") + words
+    sub = {bucket_layout.SOURCE: bucket_layout.SRC, bucket_layout.MAIL: bucket_layout.EMAILS}.get(place, "")
+    base = lab_folder(ctx, project) + sub + words
     return base, ext, kind, lang, list(dict.fromkeys(notes))
 
 
@@ -590,7 +599,8 @@ def page_key(key: str, project: str) -> str | None:
     if form is None:
         return None
     stem = os.path.splitext(key.rsplit("/", 1)[-1])[0]
-    if form != "flat":
+    if form != "flat" or key.split("/")[2] + "/" == bucket_layout.EMAILS:
+        # the old layout, and a mail draft (2026-12-18): the page lies beside its Markdown
         return key.rsplit("/", 1)[0] + "/" + stem + ".html"
     name = stem + ".html"
     return own_folder(key, project) + (bucket_layout.SRC if bucket_layout.place_of(name) == bucket_layout.SOURCE
@@ -877,6 +887,10 @@ def issue_moves(keys: list[str], rows: list[dict], now: datetime.datetime, proje
             continue
         stem, ext = os.path.splitext(k.rsplit("/", 1)[-1])
         cls = "page" if ext in (".md", ".html", "") else ext
+        if in_emails(k):
+            # a mail draft is an issue of its own name in emails/ only: it never sends a document of the same words
+            # at the top to _archive/, nor the other way round (2026-12-18)
+            cls = "mail-" + cls
         units.setdefault((stem, cls), []).append(k)
     names: dict[tuple[str, str], list[tuple]] = {}
     for (stem, cls), files in units.items():

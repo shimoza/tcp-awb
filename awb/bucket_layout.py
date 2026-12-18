@@ -48,6 +48,10 @@ after every intake (awb/tcp/keys_exchange.py `put_input_copy`). Never an origina
 INPUT_WORDS_MAX = 40
 """The most characters of the words of an input copy's name."""
 FRONT, SOURCE = "front", "src"
+MAIL = "mail"
+"""The place of `awb xchg put --mail` (the owner's word of 2026-12-18): a mail draft and its page go into `emails/`
+of the project's folder of the lab bucket. The intake reads in/ and emails/ of the owner bucket only, never the lab
+bucket, so a draft is never taken back as material."""
 ISSUE_DAYS = 3
 """An older issue of a name moves to _archive/ once a newer issue of the name is this many days old (the owner's
 yes of 2026-12-09: two letters of the same kind he has not sent yet stay side by side)."""

@@ -7,7 +7,7 @@
                                                                       from <shared>/outbox/ into input/
     awb inbox list                                                    both inboxes: id, kind, size, time
     awb xchg put FILE [--kind WORD] [--lang XX] [--as NAME]       a result into <YYYY-MM>/<code>/[src/]
-                  [--front|--src]                                 <words>[-de|-ru].<ext> (the stem of --as, else the
+                  [--front|--src|--mail]                          <words>[-de|-ru].<ext> (the stem of --as, else the
                   [--image --reason TEXT]                         kind word; a re-issue gets the German minute,
                                                                   a deliverable NAME-VERSION.EXT replaces its
                                                                   object; Markdown, -ru and evidence go to src/)
@@ -54,7 +54,8 @@ alone builds it: `<YYYY-MM>/<code>/<words>[-de|-ru].<ext>`, the month the projec
 --as NAME when NAME is a plain name, else the kind word of --kind (doc without it); -de or -ru when the language of
 --lang or the guess of awb/review.py is German or Russian; the plain extension. What he sends or opens lies at the
 top; every Markdown file, every Russian file and text evidence (json, txt, log, csv, yaml, scripts, a file without a
-suffix) go to `src/` of the folder (bucket_layout.place_of, 2026-12-09; --front or --src overrides it), and the HTML
+suffix) go to `src/` of the folder (bucket_layout.place_of, 2026-12-09; --front or --src overrides it; --mail puts a mail
+draft and its page into `emails/`, the owner's word of 2026-12-18), and the HTML
 page of a Markdown put lies at the top under the same stem. A key already taken (the document
 issued again) gets the German stamp before the extension, `-2026-12-05-1815`, then -2, -3. A deliverable
 NAME-VERSION.EXT of awb/deliverables.py (`lz-guide-de-1.3.pdf`, the owner's word of 2026-12-15) keeps the dot of its
@@ -1510,6 +1511,8 @@ def main_xchg(argv: list[str] | None = None) -> int:
                        help="at the top of the folder whatever the suffix (a script that is the deliverable)")
     where.add_argument("--src", dest="place", action="store_const", const=bucket_layout.SOURCE,
                        help="into src/ whatever the suffix")
+    where.add_argument("--mail", dest="place", action="store_const", const=bucket_layout.MAIL,
+                       help="a mail draft for the owner to send: into emails/ of the folder, its page beside it")
     sub.add_parser("list", help="what this project put: kind and key")
     cl = sub.add_parser("clean", help="delete what this project put")
     cl.add_argument("code")

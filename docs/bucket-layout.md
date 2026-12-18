@@ -49,6 +49,11 @@ alone (`bucket_layout.place_of`), never by the session's choice:
 - The HTML page of a Markdown put lies at the top under the same stem as its source in `src/`; the page of a Russian
   Markdown lies beside it in `src/`. A name is free only when it is free at the top and in `src/`.
 - `--front` or `--src` on a put overrides the rule for the rare case (a script that is the deliverable).
+- `--mail` puts a mail draft the owner is to send, and its HTML page, into `emails/` of the project's folder of the lab
+  bucket (the owner's word of 2026-12-18: every mail of a project in one folder). The intake reads `in/` and `emails/` of
+  the owner bucket only, so a draft is never taken back as material; a session never reads or deletes a file of
+  `emails/`, the key service writes it. A draft is an issue of its own name there and never moves a document of the
+  same words to `_archive/`.
 - `INDEX.md` stays at the top of the folder.
 
 When a name has more than one issue, every issue older than the newest issue put three days ago or more moves to

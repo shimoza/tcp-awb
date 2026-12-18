@@ -46325,8 +46325,50 @@
    "name": "transcripts B-143: 4 a first name that is no product or stands after a plain number still goes",
    "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_4_a_first_name_that_is_no_product_or_stands_after_a_plain_number_still_goes",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_drafts_emails_1218.py::test_a_mail_draft_and_its_page_go_into_emails",
+   "phase": "asks-2026-12-18",
+   "name": "mail drafts in emails/ 2026-12-18: a mail draft and its page go into emails",
+   "run": ".venv/bin/pytest tests/test_mail_drafts_emails_1218.py::test_a_mail_draft_and_its_page_go_into_emails",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_drafts_emails_1218.py::test_a_put_without_mail_is_unchanged",
+   "phase": "asks-2026-12-18",
+   "name": "mail drafts in emails/ 2026-12-18: a put without mail is unchanged",
+   "run": ".venv/bin/pytest tests/test_mail_drafts_emails_1218.py::test_a_put_without_mail_is_unchanged",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_drafts_emails_1218.py::test_mail_goes_with_neither_front_nor_src",
+   "phase": "asks-2026-12-18",
+   "name": "mail drafts in emails/ 2026-12-18: mail goes with neither front nor src",
+   "run": ".venv/bin/pytest tests/test_mail_drafts_emails_1218.py::test_mail_goes_with_neither_front_nor_src",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_drafts_emails_1218.py::test_a_second_draft_of_the_same_name_gets_the_minute_and_list_shows_both",
+   "phase": "asks-2026-12-18",
+   "name": "mail drafts in emails/ 2026-12-18: a second draft of the same name gets the minute and list shows both",
+   "run": ".venv/bin/pytest tests/test_mail_drafts_emails_1218.py::test_a_second_draft_of_the_same_name_gets_the_minute_and_list_shows_both",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_drafts_emails_1218.py::test_a_draft_never_archives_a_document_of_the_same_words",
+   "phase": "asks-2026-12-18",
+   "name": "mail drafts in emails/ 2026-12-18: a draft never archives a document of the same words",
+   "run": ".venv/bin/pytest tests/test_mail_drafts_emails_1218.py::test_a_draft_never_archives_a_document_of_the_same_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_drafts_emails_1218.py::test_the_keys_of_emails_a_session_may_and_may_not_touch",
+   "phase": "asks-2026-12-18",
+   "name": "mail drafts in emails/ 2026-12-18: the keys of emails a session may and may not touch",
+   "run": ".venv/bin/pytest tests/test_mail_drafts_emails_1218.py::test_the_keys_of_emails_a_session_may_and_may_not_touch",
+   "status": "pass"
   }
  ],
- "total_tests": 6618,
+ "total_tests": 6624,
  "checked": "2026-11-22"
 }
