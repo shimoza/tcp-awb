@@ -90,12 +90,11 @@ I or we in a draft; no check or prompt changes it.
 
 He accepts the English text first. Two chains decide what happens next.
 
-Chain 1, the customer writes German (his material or request is German). You talk to him in Russian and the
-deliverable is German. The German version and his Russian reading copy come from the accepted English text in one
-step, never by rewriting: `awb write translate FILE --to de --to ru`. Show him the Russian copy. Chain 2, he asks in
-Russian or English. You talk to him in English and the deliverable is English only. There is no German or Russian
-version unless he asks. When he asks for Russian, you talk Russian until he switches back. The deliverable stays
-English. You never correct his English, his dictation slips or his punctuation.
+You talk to him in Russian always. Another language only when he asks for it in this session (his rule of
+2026-12-18). The master is the text the reader gets, English or German. He reviews only its Russian copy, as an md
+file. No PDF and no final German or English file until he says the document is fine. Then make them in one step,
+never by rewriting: `awb write translate FILE --to de --to ru`. You never correct his English, his dictation slips or
+his punctuation.
 
 The translate command writes `FILE.de.md` and `FILE.ru.md` next to the file. It proves with `awb write keep` that
 every number, identifier and code block is still there and runs `awb write check` on the German text. In a session

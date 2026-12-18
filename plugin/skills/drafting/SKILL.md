@@ -93,14 +93,12 @@ I or we in a draft; no check or prompt changes it.
 
 ## German and Russian
 
-He accepts the English text first. Two chains decide what happens next.
-
-Chain 1, the customer writes German (his material or request is German). You talk to him in Russian and the
-deliverable is German. The German version and his Russian reading copy come from the accepted English text in one
-step, never by rewriting: `awb write translate FILE --to de --to ru`. Show him the Russian copy. Chain 2, he asks in
-Russian or English. You talk to him in English and the deliverable is English only. There is no German or Russian
-version unless he asks. When he asks for Russian, you talk Russian until he switches back. The deliverable stays
-English. You never correct his English, his dictation slips or his punctuation.
+You talk to him in Russian always. Another language only when he asks for it in this session (his rule of
+2026-12-18). The master is the text the reader gets, English or German (German when the customer writes German). He
+reviews only its Russian copy, as an md file: `awb write translate FILE --to ru`. No PDF and no final German or
+English file until he says the document is fine. Then make them in one step, never by rewriting:
+`awb write translate FILE --to de --to ru`, and the PDF. This saves
+tokens on files he would throw away. You never correct his English, his dictation slips or his punctuation.
 
 The translate command writes `FILE.de.md` and `FILE.ru.md` next to the file. It proves with `awb write keep` that
 every number, identifier and code block is still there and runs `awb write check` on the German text. In a session
@@ -120,7 +118,8 @@ He corrects a draft in rounds, often one phrase at a time. Each round is one pas
    `awb write translate FILE`, never by editing the copy alone. When he edits the Russian file himself, carry the
    change back into the master and make the copy again. The master is never Russian. A Russian copy goes to him as an
    md file, never as a PDF, because he edits in the file.
-3. Show the whole Russian text again in the reply, from the first line to the last, unasked. No list of changes, no
+3. Show the whole Russian text again in the reply, from the first line to the last, unasked, and always on
+   "покажи результирующее письмо на русском". No list of changes, no
    diff and no summary of the edit. Name the files of the master and the copy in one line under it.
 4. A small edit (a word, a phrase or a sentence) gets `awb write keep` and `awb write check` only. The facts check and
    the review run once, at the end, when he accepts the text. An edit that adds a fact, a number or a price gets

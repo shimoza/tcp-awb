@@ -89,23 +89,17 @@ def test_drafts_are_checked_and_translated_without_pronoun_rules():
     assert "I and never `we`" not in t and "first person singular" not in t.lower()
 
 
-def test_chain_1_a_german_customer_gets_german_and_he_reads_russian():
-    """LG2 chain 1: the customer writes German: the session talks Russian, the English text is accepted first, then
-    one translate step makes the German deliverable and the Russian reading copy and the session shows the copy."""
+def test_he_is_talked_to_in_russian_and_reviews_a_russian_md_before_any_pdf():
+    """Replaces test_chain_1_a_german_customer_gets_german_and_he_reads_russian and
+    test_chain_2_he_asks_in_russian_or_english_and_gets_english_only (the owner's rule of 2026-12-18): the talk is
+    Russian always, another language only on his word in the session; he reviews a Russian md copy; no PDF and no
+    final German or English file before he says the document is fine; after his edits the whole Russian text."""
     t = " ".join(text().split())
-    assert "Chain 1, the customer writes German" in t
-    assert "you talk to him in Russian" in t
-    assert "Draft and check the English text, he accepts it, then both versions come from it in one step" in t
-    assert "`awb write translate FILE --to de --to ru`" in t and "Show him the Russian copy" in t
-
-
-def test_chain_2_he_asks_in_russian_or_english_and_gets_english_only():
-    """LG2 chain 2: the talk and the deliverables are English, German or Russian only when he asks; a switch to
-    Russian ("по-русски") changes the talk only, never the deliverable."""
-    t = " ".join(text().split())
-    assert "Chain 2, he asks in Russian or English: you talk to him in English" in t
-    assert "the deliverables are English only (German or Russian only when he asks)" in t
-    assert '"по-русски" switches the talk to Russian until he switches back; the deliverable stays English' in t
+    assert "You talk to him in Russian always; another language only when he asks for it in this session" in t
+    assert "he reviews only its Russian copy as an md file" in t and "never a PDF" in t
+    assert "No PDF and no final German or English file before he says the document is fine" in t
+    assert "покажи результирующее письмо на русском" in t and "show the whole resulting text in Russian" in t
+    assert "you talk to him in English" not in t and "Chain 2" not in t
 
 
 def test_the_work_rules_carry_no_english_note():
@@ -115,9 +109,11 @@ def test_the_work_rules_carry_no_english_note():
     assert "English note" not in t and "Reply in English" not in t
 
 
-def test_the_drafting_skill_names_both_chains_in_both_copies():
+def test_the_drafting_skill_says_russian_talk_and_no_pdf_before_his_ok_in_both_copies():
+    """Replaces test_the_drafting_skill_names_both_chains_in_both_copies (the owner's rule of 2026-12-18)."""
     for rel in ("seal/work-claude/skills/drafting/SKILL.md", "plugin/skills/drafting/SKILL.md"):
         s = " ".join((ROOT / rel).read_text(encoding="utf-8").split())
-        assert "Chain 1, the customer writes German" in s and "Chain 2, he asks in Russian or English" in s, rel
+        assert "You talk to him in Russian always." in s and "Chain 2" not in s, rel
+        assert "No PDF and no final German or English file until he says the document is fine" in s, rel
         assert "`awb write translate FILE --to de --to ru`" in s and "You never correct his English" in s, rel
         assert "English note" not in s, rel

@@ -46381,8 +46381,22 @@
    "name": "write check no test admission 2026-12-18: an instruction a product fact or a named reason stays free",
    "run": ".venv/bin/pytest tests/test_write_not_tested_1218.py::test_an_instruction_a_product_fact_or_a_named_reason_stays_free",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_work_rules.py::test_he_is_talked_to_in_russian_and_reviews_a_russian_md_before_any_pdf",
+   "phase": "asks-2026-12-18",
+   "name": "language rule 2026-12-18: he is talked to in russian and reviews a russian md before any pdf",
+   "run": ".venv/bin/pytest tests/test_work_rules.py::test_he_is_talked_to_in_russian_and_reviews_a_russian_md_before_any_pdf",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_work_rules.py::test_the_drafting_skill_says_russian_talk_and_no_pdf_before_his_ok_in_both_copies",
+   "phase": "asks-2026-12-18",
+   "name": "language rule 2026-12-18: the drafting skill says russian talk and no pdf before his ok in both copies",
+   "run": ".venv/bin/pytest tests/test_work_rules.py::test_the_drafting_skill_says_russian_talk_and_no_pdf_before_his_ok_in_both_copies",
+   "status": "pass"
   }
  ],
- "total_tests": 6626,
+ "total_tests": 6625,
  "checked": "2026-11-22"
 }
