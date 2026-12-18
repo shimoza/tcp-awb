@@ -125,7 +125,10 @@ _ID_SEG_RE = re.compile(r"^(?:[0-9a-f]{32}|[0-9a-f-]{36}|\{[a-z_]+\})$")
 BLOCKED_HEADERS = frozenset({"authorization", "host", "x-security-token", "x-obs-security-token", "x-sdk-date",
                              "date", "content-length", "cookie", "x-subject-token"})
 NOT_CREATE = frozenset({"tokens", "securitytokens", "action", "actions", "delete", "publish", "query", "search",
-                        "detail", "batch", "count", "validate", "check", "logout", "batch-delete"})
+                        "detail", "batch", "count", "validate", "check", "logout", "batch-delete",
+                        # the Kubernetes review calls answer a question and make nothing (ask 2026-12-18-tcp-7zmx-2)
+                        "subjectaccessreviews", "selfsubjectaccessreviews", "localsubjectaccessreviews",
+                        "selfsubjectrulesreviews", "tokenreviews"})
 """Last path segments of a POST that never makes a resource of its own."""
 
 FOREIGN_TAG_LINE = ("refused: the create carries the tag awb-project of another project: a create of %s carries "
@@ -3254,6 +3257,40 @@ NODE_EIPS_UNREAD = "the elastic IPs CCE made for the nodes of the run could not 
 NODE_WAIT = "waits for its CCE node to go: the next end deletes it"
 
 
+CLUSTER_WAIT = "waits for its CCE cluster to go: the next end deletes it"
+NODES_WAIT = "waits for the nodes of its CCE cluster to go: the next end deletes it"
+NET_FAMILIES = ("vpc", "nat")
+"""The network a CCE cluster sits in (ask 2026-12-18-tcp-7zmx-2: the subnet and the VPC answer 409 VPC.0104 and
+VPC.0210 while the cluster is still there)."""
+
+
+def _row_cluster(c: dict) -> tuple[str | None, str | None]:
+    """(cluster id, kind) of a CCE record of the API v3 (kind cluster, nodes or nodepools); (None, None) else."""
+    if _cce_label(c) is None:
+        return None, None
+    segs = _segs((c.get("delete") or {}).get("path"))
+    if len(segs) >= 6 and segs[:2] == ["api", "v3"] and segs[2] == "projects" and segs[4] == "clusters":
+        kind = "cluster" if len(segs) == 6 else segs[6] if len(segs) == 8 else None
+        return segs[5], kind
+    return None, None
+
+
+def _cluster_wait(run: dict, c: dict) -> str | None:
+    """The reason an end sends no delete for this row now, else None (ask 2026-12-18-tcp-7zmx-2). The delete of a
+    CCE node is asynchronous: a cluster waits while a node or node pool of it the run made is not removed (its
+    delete answered 400 right after the node deletes). The network of a cluster (VPC, subnet, NAT) waits while a
+    cluster of the run is not removed. The EIP of a node has its own wait (NODE_WAIT)."""
+    open_rows = [(cid, kind) for cid, kind in (_row_cluster(r) for r in run.get("created", [])
+                                                if r.get("state") in ("live", "failed")) if kind]
+    cid, kind = _row_cluster(c)
+    if kind == "cluster" and any(k in ("nodes", "nodepools") and i == cid for i, k in open_rows):
+        return NODES_WAIT
+    if kind is None and not c.get("cce_node_eip") and any(k == "cluster" for _i, k in open_rows) \
+            and family(str((c.get("delete") or {}).get("service") or "")) in NET_FAMILIES:
+        return CLUSTER_WAIT
+    return None
+
+
 def _cce_pending(run: dict) -> bool:
     """True while a CCE cluster, node or node pool of the run is not removed yet."""
     return any(_cce_label(c) and c.get("state") in ("live", "failed") for c in run.get("created", []))
@@ -3383,6 +3420,12 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
             if c.get("state") in ("unrecorded", "left"):
                 continue
             d = c["delete"]
+            wait = _cluster_wait(run, c)
+            if wait:
+                # nothing is sent: the row stays failed and the next pass or the next end takes it again
+                c["state"], c["error"] = "failed", wait
+                failed += 1
+                continue
             if c.get("cce_node_eip") and _cce_pending(run):
                 # the node is still there: nothing is sent, the row stays failed and the next pass or the next end
                 # of the run takes it again

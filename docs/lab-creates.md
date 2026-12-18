@@ -35,6 +35,10 @@ on 2026-12-02.
   live and the end still deletes it.
 - A Kubernetes object sent through the CCE endpoint with the header `X-Cluster-ID` is recorded by its name and deleted
   with the same header. The delete of its cluster by the session takes it off the record.
+- The delete of a CCE node is asynchronous. The end sends the delete of a cluster only after the nodes and node pools
+  of it the run made are gone, and the delete of a VPC, a subnet or a NAT gateway only after every cluster of the run is
+  gone; a row that waits says so and the next end takes it (ask 2026-12-18-tcp-7zmx-2). A Kubernetes review call
+  (`subjectaccessreviews`, `selfsubjectaccessreviews`, `tokenreviews`) makes nothing and is not recorded.
 - CCE makes the elastic IP of a node itself, so the run never sees its create. Before its deletes the end reads the
   nodes of each CCE cluster, node or node pool of the run (`GET /api/v3/projects/{project_id}/clusters/{id}/nodes`,
   `status.publicIP`; a node pool by the annotation `kubernetes.io/node-pool.id`) and the EIPs of the project

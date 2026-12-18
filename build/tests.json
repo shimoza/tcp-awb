@@ -46395,8 +46395,22 @@
    "name": "language rule 2026-12-18: the drafting skill says russian talk and no pdf before his ok in both copies",
    "run": ".venv/bin/pytest tests/test_work_rules.py::test_the_drafting_skill_says_russian_talk_and_no_pdf_before_his_ok_in_both_copies",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_end_cce_order_1218.py::test_the_cluster_waits_for_its_node_and_the_vpc_for_the_cluster",
+   "phase": "asks-2026-12-18",
+   "name": "lab end CCE order 2026-12-18: the cluster waits for its node and the vpc for the cluster",
+   "run": ".venv/bin/pytest tests/test_lab_end_cce_order_1218.py::test_the_cluster_waits_for_its_node_and_the_vpc_for_the_cluster",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_end_cce_order_1218.py::test_a_subject_access_review_is_not_recorded",
+   "phase": "asks-2026-12-18",
+   "name": "lab end CCE order 2026-12-18: a subject access review is not recorded",
+   "run": ".venv/bin/pytest tests/test_lab_end_cce_order_1218.py::test_a_subject_access_review_is_not_recorded",
+   "status": "pass"
   }
  ],
- "total_tests": 6625,
+ "total_tests": 6627,
  "checked": "2026-11-22"
 }
