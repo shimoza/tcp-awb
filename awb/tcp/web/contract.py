@@ -836,6 +836,8 @@ def _schemas() -> dict:
                                                        "out."),
             }),
             "board_redacted": boolean("true when the data check withheld a part of a waiting-on or open item."),
+            "wait_hours": number("Hours the oldest open item of the project has waited on the owner, from the wait "
+                                 "history of his timer; null when it is not recorded.", nullable=True),
         }), required=list(summary) + ["waiting", "waiting_on", "open", "deliverables", "board_redacted"],
             description="One active project on the board. waiting adds locations to the legacy waiting_on strings."),
         "KbFact": obj({

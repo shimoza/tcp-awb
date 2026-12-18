@@ -8470,6 +8470,11 @@ components:
         board_redacted:
           type: boolean
           description: true when the data check withheld a part of a waiting-on or open item.
+        wait_hours:
+          type:
+            - number
+            - "null"
+          description: "Hours the oldest open item of the project has waited on the owner, from the wait history of his timer; null when it is not recorded."
       required:
         - code
         - kind

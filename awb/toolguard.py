@@ -972,6 +972,10 @@ def _shell_checks(command: str, cwd: Path, home: Path) -> list:
     CDPATH, a quote that never closes."""
     if len(command) > _SHELL_LIMIT or not _valid_text(command):
         raise _Refused(UNREADABLE)
+    if _SETS_HOME.search(command):
+        # $HOME and $PWD are read as the session's home and folder: a command that sets them itself is not
+        # (UX review 2026-12-18)
+        raise _Refused(UNREADABLE)
     reader = _ShellReader(command, home)
     reader.read()
     lists, data = [reader.items] + reader.nested, list(reader.data)
@@ -1067,6 +1071,59 @@ def _connector_config(tool: str, tool_input: dict) -> bool:
     return False
 
 
+_ASSIGN_RE = re.compile(r"(?:(?<=^)|(?<=[;\n])|(?<=&&))[ \t]*([A-Za-z_][A-Za-z0-9_]{0,31})=([A-Za-z0-9_./~+@%:,-]{1,400})"
+                        r"[ \t]*(?=;|&&|\n)")
+_BEFORE_UNSAFE = re.compile(r"\|\||[|(){}`<>]|\$\(|&(?!&)|\b(?:if|then|else|elif|fi|while|until|do|done|case|esac|for|"
+                            r"function|select|coproc|read|eval|source|exec|trap|declare|typeset|local|export|unset|"
+                            r"readonly|let|mapfile|readarray|getopts|printf)\b|(?<![A-Za-z0-9_])\.(?=[ \t])")
+_SETS_VARS = re.compile(r"(?<![A-Za-z0-9_-])(?:source|eval|read|mapfile|readarray|declare|typeset|local|export|"
+                        r"readonly|let|getopts|printf|unset|set|shopt|alias|enable|builtin|command|exec|trap)"
+                        r"(?![A-Za-z0-9_-])|(?:^|[;&|(\s])\.[ \t]")
+"""A builtin that may set or read a variable in the shell itself, anywhere in the command: no substitution then."""
+_SETS_HOME = re.compile(r"(?<![A-Za-z0-9_$])(?:HOME|PWD)\+?=")
+_SHELL_SPECIAL = frozenset({"HOME", "PWD", "OLDPWD", "PATH", "CDPATH", "IFS", "BASH_ENV", "ENV", "SHELLOPTS",
+                            "BASHOPTS", "PS4", "GLOBIGNORE", "HISTFILE", "PROMPT_COMMAND", "LD_PRELOAD",
+                            "LD_LIBRARY_PATH", "PYTHONPATH", "TMPDIR", "SHELL", "OPTIND", "REPLY", "RANDOM"})
+
+
+def _literal_vars(command: str) -> str:
+    """A command whose variables are set once to a literal path at its top level, with the uses after the
+    assignment written out, so the guard reads the paths they reach (UX review 2026-12-18, finding 2: 120 of 138
+    refusals outside one project held such a variable). Taken only when it is sure: the assignment stands alone at
+    the top level (at the start or after ; && or a new line, followed by ; && or a new line), nothing before it
+    can skip it or run it elsewhere (no ||, pipe, subshell, group, substitution, background job, redirection,
+    compound word or builtin that sets a variable), the name is not special, it is written nowhere else and every
+    other mention is $NAME or ${NAME} after the assignment. Anything else leaves the command as it is, and the
+    guard refuses it as before."""
+    out = command
+    if _SETS_VARS.search(command):
+        return command
+    for m in reversed(list(_ASSIGN_RE.finditer(command))):
+        name, value = m.group(1), m.group(2)
+        if name in _SHELL_SPECIAL or name.startswith("BASH") or "$" in value or "`" in value:
+            continue
+        if _BEFORE_UNSAFE.search(command[:m.start()]):
+            continue
+        mentions = [x for x in re.finditer(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(name), command)]
+        ok = True
+        for x in mentions:
+            if x.start() == m.start(1):
+                continue
+            pre = command[max(0, x.start() - 2):x.start()]
+            braced = pre.endswith("${") and command[x.end():x.end() + 1] == "}"
+            plain = pre.endswith("$") and not pre.endswith("${")
+            if not (braced or plain) or x.start() < m.end():
+                ok = False
+                break
+        if not ok:
+            continue
+        head, tail = out[:m.end()], out[m.end():]
+        tail = re.sub(r"\$\{%s\}|\$%s(?![A-Za-z0-9_])" % (re.escape(name), re.escape(name)),
+                      lambda _m: value, tail)
+        out = head + tail
+    return out
+
+
 def _tool_paths(tool: str, tool_input: dict, cwd: Path, home: Path) -> list:
     """The checks of one tool call (see _shell_checks); a Glob or Grep without a path searches the session folder,
     and its pattern is taken under that path."""
@@ -1074,7 +1131,7 @@ def _tool_paths(tool: str, tool_input: dict, cwd: Path, home: Path) -> list:
         command = tool_input.get("command")
         if not isinstance(command, str):
             raise _Refused(UNKNOWN_PROJECT)
-        return _shell_checks(command, cwd, home)
+        return _shell_checks(_literal_vars(command), cwd, home)
     names = {"Glob": ("path", "pattern"), "Grep": ("path", "glob")}.get(tool, ("file_path", "notebook_path", "path"))
     out = []
     base = cwd
@@ -1381,7 +1438,8 @@ def refusal(cls: str) -> str:
                 "session in its project folder.")
     if cls == UNREADABLE:
         return ("refused: the guard cannot tell where this call goes (a variable, a substitution, a quote or an escape "
-                "inside a path, or a change of folder it cannot follow). Write the path plainly, inside the project.")
+                "inside a path, or a change of folder it cannot follow). Write the path plainly, inside the project, or set "
+                "it once at the start as NAME=path; followed by ; or && and use $NAME after it.")
     if cls == FOREIGN_WORKFLOW:
         return ("refused: a project session runs only the Workbench's own workflows by their installed "
                 "scriptPath, never an inline script or a workflow by name.")

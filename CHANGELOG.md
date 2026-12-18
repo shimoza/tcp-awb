@@ -5,6 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
 ### Added
+- The UX review of 2026-12-18 (`presentations/ux-review-2026-12-18/REPORT.md`, where project sessions waited) and its fixes:
+  - `awb cloud wait SERVICE PATH --tenant T --until FIELD=VALUE | --gone`: wait for one state of a resource instead of a hand-made sleep loop (509 such sleeps in two weeks); the work rules and the test-tenant skill name it.
+  - The path guard reads a variable set once to a literal path at the top level (`S=notes; cat $S/a.md`) and checks the path it reaches; any form it cannot be sure of stays refused, and a command that sets `HOME` or `PWD` itself is refused now. The refusal says how to write it.
+  - `awb build check` is red in seconds when the branch does not rebase onto main, without waiting for the queue.
+  - `awb lab run terraform check DIR`: every finding of the folder check in one pass, no run and no credential needed.
+  - `awb kb add` names the nearest known tag of a refused one; the tcp-facts skill names the rules for a negative and a too similar fact.
+  - The console board shows how long a project has waited on the owner ("waits on you for 3 days", `wait_hours` of the board API).
 - `awb lab run end` deletes a CCE cluster only after its nodes are gone and the VPC, subnet and NAT behind it only after the cluster is gone; the rows that wait say so and the next end takes them; a Kubernetes review call (`subjectaccessreviews` and the like) is never recorded as a create (ask 2026-12-18-tcp-7zmx-2, `awb/tcp/labadmin.py`).
 - Sessions talk to the owner in Russian always, another language only on his word in that session; he reviews a Russian md copy, and no PDF or final German or English file is made before he says the document is fine (the owner's rule of 2026-12-18, `seal/work-claude/CLAUDE.md`, drafting skill); after his edits the whole Russian text is shown.
 - Every new input of a project gets its kind first (the owner's rule of 2026-12-18): `kind: build brief`, `questions` or `both` at the top of `notes/customer-questions.md`; a build brief is worked along its requirements, a list of questions (his or a customer's) is answered in its own numbering and order, and the review checks that order.

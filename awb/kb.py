@@ -132,6 +132,7 @@ Exit codes: 0 ok, 1 refused (add, amend, retire, merge, renew, purge, conflict) 
 """
 from __future__ import annotations
 
+import difflib
 import fcntl
 import functools
 import json
@@ -1390,7 +1391,14 @@ def _clean_tags(tags) -> tuple[list[str], list[str]]:
     if not given:
         raise KBError("give at least one --tag from rules/tags.txt")
     known = set(known_tags())
-    refusals = ["tag %d is not in rules/tags.txt" % i for i, t in enumerate(given, start=1) if t not in known]
+    refusals = []
+    for i, t in enumerate(given, start=1):
+        if t in known:
+            continue
+        # UX review 2026-12-18: name the nearest known tags (words of rules/tags.txt only, never the given text)
+        near = difflib.get_close_matches(t, sorted(known), n=3, cutoff=0.6)
+        refusals.append("tag %d is not in rules/tags.txt%s" % (i, "; the nearest: %s" % ", ".join(near) if near else
+                                                                "; rules/tags.txt lists them"))
     return given, refusals
 
 

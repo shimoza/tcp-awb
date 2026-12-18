@@ -1020,6 +1020,26 @@ def _driver_config(ctx: Ctx) -> list[str]:
     return mergedriver.git_config(str(driver), str(attributes), sys.executable)
 
 
+def early_conflict(host: Host, ctx: Ctx, tip: str) -> list[str] | None:
+    """The files a branch conflicts in when it goes onto the main of now, read at once when the check is asked for
+    (UX review 2026-12-18, finding 6: 45 of 184 checks waited in the queue to end red on a rebase conflict). The same
+    merge as check_onto_main, data only; None when it goes on clean, when main is its base or when it cannot be read
+    (the check then decides as before)."""
+    main = rev(host, "refs/heads/main")
+    if main is None:
+        return None
+    b = git(host, "merge-base", main, tip, check=False)
+    base = b.stdout.decode("ascii", "replace").strip()
+    if b.returncode or not SHA_RE.fullmatch(base) or base == main:
+        return None
+    r = git(host, *_driver_config(ctx), "merge-tree", "--write-tree", "--name-only", "--no-messages",
+            "--merge-base=%s" % base, main, tip, check=False)
+    if r.returncode != 1:
+        return None
+    out = r.stdout.decode("utf-8", "replace").split("\n")
+    return [ln.strip() for ln in out[1:] if ln.strip()][:10]
+
+
 def check_onto_main(host: Host, ctx: Ctx) -> None:
     """A2 for a branch from outside: when main moved past its merge base, the branch's changes go onto the main of
     now before the suite runs, so check 9 and 10 judge it against today's baseline. main.git has no working tree:

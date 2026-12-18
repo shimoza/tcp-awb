@@ -69,7 +69,7 @@ from typing import Callable
 
 from awb import build, build_probe, buildbudget, config, events, parts  # noqa: F401 (build_probe: through parts.join)
 from awb.build_checks import (BUNDLE_MAX, CHECK_WAIT, TAIL_LINES, GitFailed, Stop, _fail, _json, _matcher,
-                              _plain_path, check_answer, check_books, check_branch_commits, check_client,
+                              _plain_path, early_conflict, check_answer, check_books, check_branch_commits, check_client,
                               check_commits, check_gate, check_hollow, check_identity, check_onto_main, check_outdir,
                               check_own, check_paths, check_protected, check_suite, check_task, check_unit, clean,
                               commit_fields, ensure_main, fetch_bundle, fetch_ref, git, handover, is_ancestor,
@@ -1485,6 +1485,16 @@ def check_main(ref: str, host: Host | None = None, allow_protected: bool = False
         _fail(ctx, 4, "red: no commit")
         runner._checks_log(ctx)
         runner.finish(ctx, "red: no commit")
+    if fetched:
+        ctx = runner._check_ctx(run)
+        clash = early_conflict(h, ctx, commit)
+        if clash is not None:
+            # UX review 2026-12-18: a branch that cannot go onto main is red in seconds, not after the queue
+            ctx.lines.append("- the branch does not rebase onto main %s without a conflict%s: rebase it first"
+                             % ((rev(h, "refs/heads/main") or "")[:7], " in " + ", ".join(clash) if clash else ""))
+            runner._checks_log(ctx)
+            runner.finish(ctx, "red: rebase conflict")
+            fetched = False
     build.check_fetched(run)        # from here the runner may take it: the commit is in quarantine or the check ended
     if fetched and branch:
         for old in build.replace_older_checks(run, branch, commit, h.runs):

@@ -46388,8 +46388,134 @@
    "name": "lab end CCE order 2026-12-18: a subject access review is not recorded",
    "run": ".venv/bin/pytest tests/test_lab_end_cce_order_1218.py::test_a_subject_access_review_is_not_recorded",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_wait_1218.py::test_it_waits_until_the_field_holds_and_prints_each_change_once",
+   "phase": "ux-review-2026-12-18",
+   "name": "it waits until the field holds and prints each change once",
+   "run": ".venv/bin/pytest tests/test_cloud_wait_1218.py::test_it_waits_until_the_field_holds_and_prints_each_change_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_wait_1218.py::test_gone_waits_for_a_404",
+   "phase": "ux-review-2026-12-18",
+   "name": "gone waits for a 404",
+   "run": ".venv/bin/pytest tests/test_cloud_wait_1218.py::test_gone_waits_for_a_404",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_wait_1218.py::test_a_failure_value_stops_with_exit_1",
+   "phase": "ux-review-2026-12-18",
+   "name": "a failure value stops with exit 1",
+   "run": ".venv/bin/pytest tests/test_cloud_wait_1218.py::test_a_failure_value_stops_with_exit_1",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_wait_1218.py::test_the_timeout_ends_with_exit_3_and_names_the_last_state",
+   "phase": "ux-review-2026-12-18",
+   "name": "the timeout ends with exit 3 and names the last state",
+   "run": ".venv/bin/pytest tests/test_cloud_wait_1218.py::test_the_timeout_ends_with_exit_3_and_names_the_last_state",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_wait_1218.py::test_a_bad_condition_is_refused",
+   "phase": "ux-review-2026-12-18",
+   "name": "a bad condition is refused",
+   "run": ".venv/bin/pytest tests/test_cloud_wait_1218.py::test_a_bad_condition_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_literal_vars_1218.py::test_a_literal_variable_is_read_as_its_path",
+   "phase": "ux-review-2026-12-18",
+   "name": "a literal variable is read as its path",
+   "run": ".venv/bin/pytest tests/test_guard_literal_vars_1218.py::test_a_literal_variable_is_read_as_its_path",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_literal_vars_1218.py::test_the_path_a_variable_reaches_is_checked_like_a_written_path",
+   "phase": "ux-review-2026-12-18",
+   "name": "the path a variable reaches is checked like a written path",
+   "run": ".venv/bin/pytest tests/test_guard_literal_vars_1218.py::test_the_path_a_variable_reaches_is_checked_like_a_written_path",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_literal_vars_1218.py::test_a_variable_the_guard_cannot_be_sure_of_stays_unreadable",
+   "phase": "ux-review-2026-12-18",
+   "name": "a variable the guard cannot be sure of stays unreadable",
+   "run": ".venv/bin/pytest tests/test_guard_literal_vars_1218.py::test_a_variable_the_guard_cannot_be_sure_of_stays_unreadable",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_early_conflict_1218.py::test_a_conflict_with_main_is_red_at_once_without_the_runner",
+   "phase": "ux-review-2026-12-18",
+   "name": "a conflict with main is red at once without the runner",
+   "run": ".venv/bin/pytest tests/test_build_early_conflict_1218.py::test_a_conflict_with_main_is_red_at_once_without_the_runner",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_early_conflict_1218.py::test_a_branch_that_goes_onto_main_clean_is_not_held_by_the_early_look",
+   "phase": "ux-review-2026-12-18",
+   "name": "a branch that goes onto main clean is not held by the early look",
+   "run": ".venv/bin/pytest tests/test_build_early_conflict_1218.py::test_a_branch_that_goes_onto_main_clean_is_not_held_by_the_early_look",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_board_wait_age_1218.py::test_the_board_row_carries_the_hours_of_the_oldest_wait",
+   "phase": "ux-review-2026-12-18",
+   "name": "the board row carries the hours of the oldest wait",
+   "run": ".venv/bin/pytest tests/test_board_wait_age_1218.py::test_the_board_row_carries_the_hours_of_the_oldest_wait",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_board_wait_age_1218.py::test_no_summary_gives_no_hours",
+   "phase": "ux-review-2026-12-18",
+   "name": "no summary gives no hours",
+   "run": ".venv/bin/pytest tests/test_board_wait_age_1218.py::test_no_summary_gives_no_hours",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_board_wait_age_1218.py::test_the_portal_shows_the_age_beside_waits_on_you",
+   "phase": "ux-review-2026-12-18",
+   "name": "the portal shows the age beside waits on you",
+   "run": ".venv/bin/pytest tests/test_board_wait_age_1218.py::test_the_portal_shows_the_age_beside_waits_on_you",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_tag_hint_1218.py::test_a_near_miss_names_the_known_tag",
+   "phase": "ux-review-2026-12-18",
+   "name": "a near miss names the known tag",
+   "run": ".venv/bin/pytest tests/test_kb_tag_hint_1218.py::test_a_near_miss_names_the_known_tag",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_tag_hint_1218.py::test_a_far_miss_points_to_the_list_and_echoes_nothing",
+   "phase": "ux-review-2026-12-18",
+   "name": "a far miss points to the list and echoes nothing",
+   "run": ".venv/bin/pytest tests/test_kb_tag_hint_1218.py::test_a_far_miss_points_to_the_list_and_echoes_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_check_1218.py::test_a_clean_folder_is_named_clean_with_its_types",
+   "phase": "ux-review-2026-12-18",
+   "name": "a clean folder is named clean with its types",
+   "run": ".venv/bin/pytest tests/test_lab_tf_check_1218.py::test_a_clean_folder_is_named_clean_with_its_types",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_check_1218.py::test_every_finding_comes_in_one_pass",
+   "phase": "ux-review-2026-12-18",
+   "name": "every finding comes in one pass",
+   "run": ".venv/bin/pytest tests/test_lab_tf_check_1218.py::test_every_finding_comes_in_one_pass",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_check_1218.py::test_no_lock_file_is_a_finding_not_a_crash",
+   "phase": "ux-review-2026-12-18",
+   "name": "no lock file is a finding not a crash",
+   "run": ".venv/bin/pytest tests/test_lab_tf_check_1218.py::test_no_lock_file_is_a_finding_not_a_crash",
+   "status": "pass"
   }
  ],
- "total_tests": 6627,
+ "total_tests": 6645,
  "checked": "2026-11-22"
 }

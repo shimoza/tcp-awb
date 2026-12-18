@@ -19,5 +19,7 @@ Answer from the knowledge base of the Architect Workbench, never from memory.
    service description, the documentation). Never fill the gap with a guess.
 6. What you checked yourself goes back in: `awb kb add --scope tcp --tag T --grade live|docs --class api|availability
    --source "where" "the fact"`, one fact per entry, codes only. The checks of `kb add` refuse names, prices and
-   unproven negatives. Do it without asking him.
+   unproven negatives. A negative ("has no", "is not offered", "cannot") needs two different `--tried "what you
+   did"` texts. A fact close to an entry that is there is refused as too similar: read that entry first and amend
+   it, or add `--force-new` when it is a different fact. Do it without asking him.
 7. A team that wants the facts as data gets `awb kb export --out facts.jsonl` (live, contract and docs only).

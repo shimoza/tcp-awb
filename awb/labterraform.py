@@ -1310,8 +1310,31 @@ def destroy_for_end(root: Path, project: str, tenant: str, run: str) -> list[str
     return lines
 
 
+def check_command(given: str, *, start: Path | None = None, say=None) -> int:
+    """awb lab run terraform check DIR (UX review 2026-12-18): every finding of the folder check in one pass, before a
+    run is open and with no credential and no cloud call; then the resource and data types the credential would cover.
+    Exit 0 clean, 2 findings."""
+    say = say or (lambda line: labclient._print(line))
+    root = labclient._root(start)
+    folder, rel = _folder(root, given)
+    try:
+        problems = check_dir(folder, root)
+    except LabClientError as err:
+        problems = [str(err).removeprefix("refused: ")]
+    if problems:
+        for p in problems:
+            say("  %s" % p)
+        say("awb lab run terraform check: %s has %d finding%s: fix them all, then plan"
+            % (rel, len(problems), "" if len(problems) == 1 else "s"))
+        return EXIT_REFUSED
+    resources, data = folder_types(folder, root)
+    say("awb lab run terraform check: %s is clean; resource types: %s; data types: %s"
+        % (rel, ", ".join(resources) or "none", ", ".join(data) or "none"))
+    return 0
+
+
 def main(argv: list[str]) -> int:
-    """awb lab run terraform init|plan|apply|destroy|output|record DIR [--tenant T] [-- FLAGS of init, plan or
+    """awb lab run terraform check|init|plan|apply|destroy|output|record DIR [--tenant T] [-- FLAGS of init, plan or
     apply], state-rm DIR ADDRESS or import DIR ADDRESS ID."""
     from awb.cli import SafeParser
 
@@ -1320,7 +1343,8 @@ def main(argv: list[str]) -> int:
                                 "tenant, at most 1 h) goes to the Terraform process only; a plan without the tags "
                                 "awb-project and awb-expiry is never applied; the run records what the state holds "
                                 "and awb lab run end destroys it and proves it gone. Exit 0 done, 2 refused, 4 failed")
-    ap.add_argument("action", choices=("init", "plan", "apply", "destroy", "output", "record", "state-rm", "import"))
+    ap.add_argument("action", choices=("check", "init", "plan", "apply", "destroy", "output", "record", "state-rm",
+                                       "import"))
     ap.add_argument("dir", metavar="DIR", help="the Terraform folder inside the project (terraform init, or "
                     "terraform init -backend=false with a backend block, ran there)")
     ap.add_argument("address", metavar="ADDRESS", nargs="?", default=None,
@@ -1341,6 +1365,8 @@ def main(argv: list[str]) -> int:
                 or (args.rid is not None) != (args.action == "import"):
             raise LabClientError("refused: state-rm takes DIR and ADDRESS, import DIR, ADDRESS and ID, every other "
                                  "action DIR alone")
+        if args.action == "check":
+            return check_command(args.dir)
         if args.action == "import":
             return import_command(args.dir, args.address, args.rid, tenant=labclient._tenant_name(args.tenant))
         if args.action == "state-rm":

@@ -238,6 +238,13 @@ def board(paths):
     closed, done, erledigt or abgeschlossen in it (projects.open_bullets). A parked project (awb projects park) is
     not in `projects` and in no count: it has its own short list `parked` (code, customer, kind, reason, since)."""
     rows=[];parked=[]
+    from awb import ownerwaits
+    try:
+        # UX review 2026-12-18: how long the oldest open item of a project has waited on the owner, from the wait
+        # history of the owner's timer (None when the summary is missing or stale)
+        wait_hours=ownerwaits.read_summary(paths).get('hours') or {}
+    except Exception:
+        wait_hours={}
     for record in entries(paths):
         if record.state=='parked':
             since,reason=projects.park_info(paths,record.code) or ('','')
@@ -262,6 +269,7 @@ def board(paths):
                          waiting=waiting_items(texts[:n],len(waiting)),
                          open={'items':texts[n:],'total':len(items)},
                          deliverables={'status':'unavailable' if found is None else 'available','counts':counts},
+                         wait_hours=round(wait_hours[record.code],1) if record.code in wait_hours else None,
                          board_redacted=redacted))
     rows.sort(key=lambda r:r['updated'] or r['created'],reverse=True)
     summary={'projects':len(rows),

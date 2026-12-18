@@ -507,6 +507,23 @@ def main(argv: list[str] | None = None) -> int:
                    help="stdout carries the JSON answer alone, nothing after it, and no note goes to stderr on a "
                         "2xx answer (F6): a parser reads stdout as one JSON document; an answer that is not JSON "
                         "is printed as a JSON string")
+    wt = sub.add_parser("wait", help="wait for one state of a resource instead of a sleep loop: one GET through the "
+                                     "key service every --every seconds until --until FIELD=VALUE holds or --gone "
+                                     "(404); exit 0 reached, 1 a --fail value, 3 timeout (awb/tcp/cloudwait.py)")
+    wt.add_argument("service")
+    wt.add_argument("path")
+    wt.add_argument("--tenant", required=True)
+    wt.add_argument("--until", default=None, metavar="FIELD=VALUE[,VALUE]",
+                    help="a dotted field of the answer, for example server.status=ACTIVE or status.phase=Available")
+    wt.add_argument("--gone", action="store_true", help="wait until the GET answers 404")
+    wt.add_argument("--fail", default=None, metavar="FIELD=VALUE[,VALUE]", help="stop with exit 1 when this shows")
+    wt.add_argument("--timeout", type=float, default=900.0, help="seconds, at most 3600 (default 900)")
+    wt.add_argument("--every", type=float, default=20.0, help="seconds between reads, at least 5 (default 20)")
+    wt.add_argument("--region", default=None)
+    wt.add_argument("--query", action="append", default=[], metavar="K=V")
+    wt.add_argument("--header", action="append", default=[], metavar="K=V")
+    wt.add_argument("--project", default=None)
+    wt.add_argument("--scope", default=None, metavar="NAME|ID")
     lc = sub.add_parser("lease-check", help="the live check of a leased key: P2 and P3 of T12 part 3 (owner side)")
     lc.add_argument("alias")
     lc.add_argument("--region", default=None)
@@ -528,6 +545,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print("\n".join(throttle.usage_lines(config.paths().shared, month)))
         return 0
+    if args.command == "wait":
+        from awb.tcp import cloudwait
+
+        return cloudwait.main(args)
     if args.command in ("tenants", "call"):
         return _through_service(args)
     if args.command == "lease-check":
