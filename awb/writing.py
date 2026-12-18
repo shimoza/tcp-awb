@@ -456,6 +456,14 @@ WEAKNESS_STATE = (
     ("tested", r"(?:still|yet)\s+to\s+be\s+(?:tested|verified|proven|checked|run)"),
     ("pending", r"(?:awaits?|awaiting|pending|waits?\s+for)\s+(?:a\s+|the\s+)?(?:test|proof|verification|lab\s+run)%s"
      % _PROOF_END),
+    # a verb of testing under a negation, in English, German and Russian (the owner's word of 2026-12-18: a point of
+    # the customer is tested with its result, or it cannot be tested for a named reason; never "we did not test it")
+    ("tested", r"\b(?:we|I)\s+(?:did|do|could|can|have|had)\s*(?:n['\u2019]t|\s+not)\s+(?:yet\s+|been\s+able\s+to\s+|"
+               r"manage\s+to\s+)?(?:test(?:ed)?|verif(?:y|ied)|check(?:ed)?|tr(?:y|ied))\b"),
+    ("tested", r"\b(?:wir|ich)\b[^.!?\n]{0,40}?\bnicht\s+(?:\w+\s+){0,2}(?:testen|getestet|pr\u00fcfen|gepr\u00fcft|"
+               r"verifizieren|ausprobiert)\b"),
+    ("tested", r"\b\u043d\u0435\s+(?:\u0442\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u043b|\u043f\u0440\u043e\u0442\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u043b|"
+               r"\u043f\u0440\u043e\u0432\u0435\u0440\u044f\u043b|\u043f\u0440\u043e\u0432\u0435\u0440\u0438\u043b)\w*"),
 )
 _CONDITION_RE = re.compile(r"(?i:\b(?:while|when|whenever|if|once|until|unless|whether|as\s+long\s+as|before|after)"
                            r"\s+(?:(?:a|an|the|this|that|its|their|every|each|any|no)\s+)?$)")

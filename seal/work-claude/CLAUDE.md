@@ -9,7 +9,7 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
 - When a document points to a customer in another way (a logo, a product, a description), say which kind and
   where, never what it says. Never invent a code: take it from SCOPE.md, from the outbox or from him.
 - Material lies in the project's `in/`: you take it or his `awb import CODE` does. Copies carry every name the rules recognise as a token, a customer
-  as its code. No customer is normal. A text he wrote and pastes is his brief. A pasted mail: `awb import CODE --paste` in his own terminal. An
+  as its code. No customer is normal. A text he wrote and pastes is his brief. Questions of a customer: list them numbered in notes/customer-questions.md at once; the answer follows that list point by point and every point gets a verdict: the result or the named reason why it cannot be shown (quota, a feature TCP lacks, specifics of the customer that are unknown to us); awb write check holds the rest (his rule of 2026-12-18). A pasted mail: `awb import CODE --paste` in his own terminal. An
   unreadable file of `in/` alone is one line: `held: run awb import tcp-xxxx as the owner in your own terminal`. After `material:` pipe the text
   unchanged to `awb material add`; report its one line.
 

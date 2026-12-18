@@ -10,8 +10,11 @@ edit short. It does not replace his review and it cannot promise that no reader 
 
 ## Before you write
 
-1. Read the incoming message or the request in full. Write its questions down, one line each. The answer covers
-   those and nothing else.
+1. Read the incoming message or the request in full. Write its questions down, one line each, numbered in
+   `notes/customer-questions.md` for a customer. The answer follows that list point by point, covers those and
+   nothing else, and checks it before it goes out. Every point gets a verdict: tested, with its result, or not
+   testable, with the named reason (not enough quota, a feature TCP lacks, specifics of the customer we do not
+   know). Never "not tested" or "we did not test": `awb write check` blocks it (his rule of 2026-12-18).
 2. Set the length budget now, from the request. A two-line question gets a few lines. The budget does not grow
    later.
 3. Note the nouns and verbs of the incoming message and reuse them. When they write "instance", do not write

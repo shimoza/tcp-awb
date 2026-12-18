@@ -5,7 +5,9 @@ description: Review a deliverable (architecture, migration concept, offer text, 
 
 # Review before a deliverable leaves
 
-A deliverable lives under `deliverables/` of a Workbench project. A review runs only on his word ('ревью'); a put never
+A deliverable lives under `deliverables/` of a Workbench project. For a customer answer the review checks it against `notes/customer-questions.md`: every
+question of the customer answered with a verdict (tested with its result, or not testable for a named reason), never
+"not tested". A review runs only on his word ('ревью'); a put never
 waits for it and never asks for a record.
 
 1. Set the contract first: `awb review init deliverables/FILE --request REQUEST.md [--tier N] --budget WORDS`. A deliverable

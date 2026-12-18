@@ -46367,8 +46367,22 @@
    "name": "mail drafts in emails/ 2026-12-18: the keys of emails a session may and may not touch",
    "run": ".venv/bin/pytest tests/test_mail_drafts_emails_1218.py::test_the_keys_of_emails_a_session_may_and_may_not_touch",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_not_tested_1218.py::test_a_first_person_admission_of_no_test_blocks",
+   "phase": "asks-2026-12-18",
+   "name": "write check no test admission 2026-12-18: a first person admission of no test blocks",
+   "run": ".venv/bin/pytest tests/test_write_not_tested_1218.py::test_a_first_person_admission_of_no_test_blocks",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_not_tested_1218.py::test_an_instruction_a_product_fact_or_a_named_reason_stays_free",
+   "phase": "asks-2026-12-18",
+   "name": "write check no test admission 2026-12-18: an instruction a product fact or a named reason stays free",
+   "run": ".venv/bin/pytest tests/test_write_not_tested_1218.py::test_an_instruction_a_product_fact_or_a_named_reason_stays_free",
+   "status": "pass"
   }
  ],
- "total_tests": 6624,
+ "total_tests": 6626,
  "checked": "2026-11-22"
 }
