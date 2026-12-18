@@ -33,6 +33,7 @@ N["REST"] = fx.HEARD_REST
 N["RU"] = fx.CYRILLIC_PERSON.split()[1]
 N["W"] = fx.HEARD_WORD_FIRST
 N["S1"], N["S2"] = fx.HEARD_SURNAME_PHRASES
+N["PF1"], N["PF2"] = fx.PRODUCT_FIRST_NAMES
 
 MARK = "stage two of the invented plan"
 TALK = ("Besprechung zur Migration, Transkript der Aufnahme. Wir haben die Server und das Netz besprochen und dann "
@@ -64,6 +65,16 @@ def de(cid, carrier, line, values, keep=()):
 def en(cid, carrier, line, values, keep=()):
     return {"id": cid, "carrier": carrier, "values": [v.format(**N) for v in values],
             "keep": ["backup", "firewall", "customer"] + [k.format(**N) for k in keep], "build": txt("transcript.txt", TALK_EN + line + END_EN)}
+
+
+REQ = ("# Anforderungsliste\n\n| Nr. | Anforderung | Beschreibung | Priorität |\n| --- | --- | --- | --- |\n"
+       "| 5.1 | Verfügbarkeit | Das System muss hoch verfügbar sein. | Muss |\n")
+
+
+def req(cid, carrier, rows, values, keep=()):
+    return {"id": cid, "carrier": carrier, "values": [v.format(**N) for v in values],
+            "keep": ["Anforderungsliste", "Verfügbarkeit"] + [k.format(**N) for k in keep],
+            "build": txt("anforderungen.md", REQ + rows)}
 
 
 def notes(cid, carrier, text, values, keep=()):
@@ -226,6 +237,15 @@ CASES = [
        "{J} {JL}  0:01\nHallo zusammen.\n\n{J} {JL}  0:05\nJa, {JL} hat recht.", ["{J}", "{JL}"]),
     de("ask-token-first-name-stays", "a first name alone after its full name",
        "ME: Das hat {A} {AL} gebaut.\nSPEAKER 2: Danke, {A}.", ["{A}", "{AL}"]),
+    # ------------------------------------------------------------------ a term of a requirements list (ask 2026-12-16-tcp-bqxi-10)
+    req("ask-req-product-first-name-cell", "a product of the lists named like a person in a cell after 5.3",
+        "| 5.3 | {PF1} | Rechenkerne für die Simulation. | Muss |\n", [], ["{PF1}"]),
+    req("ask-req-product-first-name-line", "a product of the lists named like a person in a line after 5.12",
+        "\n5.12 {PF2}: GPU-Generation der Rechenknoten.\n", [], ["{PF2}"]),
+    req("ask-req-first-name-cell-goes", "a first name that is no product in a cell after 5.3",
+        "| 5.3 | {V} | Ansprechpartnerin für die Simulation. | Muss |\n", ["{V}"], ["Ansprechpartnerin"]),
+    req("ask-req-product-first-name-plain-number-goes", "a product first name in a cell after a plain number",
+        "| 3 | {PF1} | Projektleiterin | intern |\n", ["{PF1}"], ["Projektleiterin"]),
 ]
 
 from calibration.redteam.wipe import cases_transcripts  # noqa: E402

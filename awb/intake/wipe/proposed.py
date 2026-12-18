@@ -18,6 +18,7 @@ from awb.intake.wipe.basic import (_ABBREVIATIONS, _ADJECTIVE_ENDINGS, _COMPANY_
                                    _initial_candidates, _inverted_candidates, _label_candidates, _particle_candidates,
                                    _opening, _run_candidates, _spaced_candidates, _title_candidates)
 from awb.intake.wipe.lexicon import _quantity_abbreviation
+from awb.intake.wipe.lexicon import _PRODUCT_FIRST_NAMES, _section_number_before
 from awb.intake.wipe.lexicon import _GERMAN_ADJ, _GERMAN_KNOWN, _NAME_WORDS, _ORG_WORDS, _VENDOR_WORDS
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_FUNCTION,
                                      _LEGAL_WORDS, _MONTHS_DAYS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _ROLE_WORDS,
@@ -1630,6 +1631,9 @@ def _lone_first_name_candidates(text: str, blocked) -> list[tuple[int, int, str]
             continue
         if _product_list_item(text, m.start("v"), m.end("v")):
             continue   # Kafka, ClickHouse, NAME, Impala: a product that shares a first name (ask 2026-12-08-tcp-7zmx-1)
+        if w.casefold() in _PRODUCT_FIRST_NAMES and _section_number_before(text, m.start("v")):
+            continue   # | 5.3 | Julia |: a product of the lists that shares a first name, where a requirement names its
+            # term (B-143, ask 2026-12-16-tcp-bqxi-10)
         out.append((m.start("v"), m.end("v"), "person"))
     return out
 

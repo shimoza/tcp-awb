@@ -46311,8 +46311,22 @@
    "name": "transcripts B-143: 3 a first name alone after its full name keeps the token",
    "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_3_a_first_name_alone_after_its_full_name_keeps_the_token",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_4_a_product_named_like_a_person_after_a_section_number_stays",
+   "phase": "B-143",
+   "name": "transcripts B-143: 4 a product named like a person after a section number stays",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_4_a_product_named_like_a_person_after_a_section_number_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_4_a_first_name_that_is_no_product_or_stands_after_a_plain_number_still_goes",
+   "phase": "B-143",
+   "name": "transcripts B-143: 4 a first name that is no product or stands after a plain number still goes",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_4_a_first_name_that_is_no_product_or_stands_after_a_plain_number_still_goes",
+   "status": "pass"
   }
  ],
- "total_tests": 6616,
+ "total_tests": 6618,
  "checked": "2026-11-22"
 }

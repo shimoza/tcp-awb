@@ -262,3 +262,6 @@ HEARD_REST = "Pflonzek"
 # the speech to text heard as an ordinary English word and two surnames it wrote as German words in lower case
 HEARD_WORD_FIRST = "pebble"
 HEARD_SURNAME_PHRASES = ("sommer flocke", "wolken pflug")
+# ask 2026-12-16-tcp-bqxi-10 (B-143 part 4): two product names of the word lists that are also first names of
+# rules/first-names.txt (a programming language of rules/standards.txt, a GPU generation of rules/tech-terms.txt)
+PRODUCT_FIRST_NAMES = ("Julia", "Pascal")

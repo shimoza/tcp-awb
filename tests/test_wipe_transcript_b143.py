@@ -258,3 +258,31 @@ def test_3_a_first_name_alone_after_its_full_name_keeps_the_token():
     text = TALK_DE + "ME: Das hat {A} {AL} gebaut.\nSPEAKER 2: Danke, {A}.\n".format(**N)
     copy = _clean(text)
     assert copy.count("[person 1]") == 2 and "[person 2]" not in copy
+
+
+# --------------------------------------------------------------------------- 4) a person token where a term is expected
+# (ask 2026-12-16-tcp-bqxi-10): a product of the word lists that is also a first name, after a section number
+
+REQ = ("# Anforderungsliste\n\n| Nr. | Anforderung | Beschreibung | Priorität |\n| --- | --- | --- | --- |\n"
+       "| 5.1 | Verfügbarkeit | Das System muss hoch verfügbar sein. | Muss |\n")
+
+
+@pytest.mark.parametrize("rows", [
+    "| 5.3 | {P1} | Rechenkerne für die Simulation. | Muss |\n",
+    "\n5.12 {P2}: GPU-Generation der Rechenknoten.\n",
+])
+def test_4_a_product_named_like_a_person_after_a_section_number_stays(rows):
+    text = REQ + rows.format(P1=fx.PRODUCT_FIRST_NAMES[0], P2=fx.PRODUCT_FIRST_NAMES[1])
+    assert _clean(text) == text
+    assert not rs.collect(text, [])
+
+
+@pytest.mark.parametrize("rows", [
+    "| 5.3 | {F} | Ansprechpartnerin für die Simulation. | Muss |\n",
+    "| 3 | {P1} | Projektleiterin | intern |\n",
+])
+def test_4_a_first_name_that_is_no_product_or_stands_after_a_plain_number_still_goes(rows):
+    text = REQ + rows.format(F=fx.MEETING_FIRSTS[8], P1=fx.PRODUCT_FIRST_NAMES[0])
+    copy = _clean(text)
+    assert "[person 1]" in copy
+    _gone(copy, fx.MEETING_FIRSTS[8], fx.PRODUCT_FIRST_NAMES[0])

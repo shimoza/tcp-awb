@@ -27,6 +27,8 @@ customer data out of the model as far as it can:
   word in lower case, a learned form of one matches only capitalised where it stands as a name, and capitalised alone
   at the start of a line, a table cell or a sentence it is no candidate. A first name that is a whole item of a comma
   list of at least five products (Hive, Presto, ClickHouse, NAME, Impala) is a product (ask 2026-12-08-tcp-7zmx-1).
+  A product or standard of these lists that is also a first name (a GPU generation, a language) right after a section
+  number like `5.3` in a table cell or at the start of a line is a product too (ask 2026-12-16-tcp-bqxi-10).
   A word of the German or English lists (`rules/known-words-de.txt`, `rules/known-words.txt`, `rules/common-words.txt`
   and, where it is built, the local German list `/etc/awb/rules-local/de-words.txt`) and a product or vendor name (`rules/vendor-names.txt`, `rules/source-platforms.txt`, `rules/tech-terms.txt`) is
   never a learned form and a guessed name matches whole words only: a letter of any script, a digit or a hyphen next to

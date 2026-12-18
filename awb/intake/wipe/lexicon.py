@@ -302,6 +302,19 @@ cell or a sentence no candidate of the run rule. A first name is never on it for
 _TECH_CANON = frozenset(t for t in _word_lists.load_plain(_word_lists.TECH_FILE, fold=False)
                         if t.casefold() not in _FIRST_NAMES)
 _TECH_TERMS = frozenset(t.casefold() for t in _TECH_CANON)
+_PRODUCT_FIRST_NAMES = (frozenset(w for t in _word_lists.load_plain(_word_lists.TECH_FILE) for w in t.split())
+                        | _SOURCE_PLATFORM_WORDS | _STANDARD_WORDS) & _FIRST_NAMES
+"""The first names of rules/first-names.txt that a product or standards list names too (Julia, Pascal, Alma, Crystal):
+the loaders drop them, so that a first name always stays a candidate; `_section_number_before` lets one stand where
+a requirements list puts a term (B-143, ask 2026-12-16-tcp-bqxi-10)."""
+_SECTION_BEFORE_RE = re.compile(r"(?:^|\|)[ \t]*\d{1,3}(?:\.\d{1,3})+\.?[ \t]*(?:\|[ \t]*)?$")
+
+
+def _section_number_before(text: str, a: int) -> bool:
+    """The word at `a` stands right after a section number of two levels or more (5.3, 5.3.1) on its line or in the
+    table cell before its own (| 5.3 | X |): the place of a term in a requirements list."""
+    line = text[text.rfind("\n", 0, a) + 1:a]
+    return bool(_SECTION_BEFORE_RE.search(line))
 """Vendor and technical terms the documentation lacks (rules/tech-terms.txt): Sapphire Rapids, KVM, Credential Guard."""
 _TECH_SINGLE = frozenset(t for t in _TECH_TERMS if " " not in t)
 _TECH_MULTI = frozenset(t for t in _TECH_TERMS if " " in t)
