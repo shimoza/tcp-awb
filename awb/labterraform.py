@@ -721,7 +721,9 @@ class _Cred:
         self.env.update({"AWS_ACCESS_KEY_ID": answer["access"], "AWS_SECRET_ACCESS_KEY": answer["secret"],
                          "AWS_SESSION_TOKEN": answer["securitytoken"]})
         for name in CHECKSUM_ENV:
-            value = os.environ.get(name, "")
+            # OBS refuses the newer default checksums of the AWS SDK: when the session sets nothing the run sends
+            # when_required (ask 2026-12-18-tcp-bqxi-2: a state rm failed for the missing two variables)
+            value = os.environ.get(name, CHECKSUM_VALUES[0])
             if value in CHECKSUM_VALUES:
                 self.env[name] = value
         self.until = time.monotonic() + max(0, int(answer.get("seconds") or 0) - SLACK)

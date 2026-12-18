@@ -46528,8 +46528,15 @@
    "name": "another control character still withholds",
    "run": ".venv/bin/pytest tests/test_lab_tf_show_color_1218.py::test_another_control_character_still_withholds",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_show_color_1218.py::test_the_checksum_settings_default_to_when_required_when_the_session_sets_none",
+   "phase": "asks-2026-12-18",
+   "name": "the checksum settings default to when required when the session sets none",
+   "run": ".venv/bin/pytest tests/test_lab_tf_show_color_1218.py::test_the_checksum_settings_default_to_when_required_when_the_session_sets_none",
+   "status": "pass"
   }
  ],
- "total_tests": 6647,
+ "total_tests": 6648,
  "checked": "2026-11-22"
 }

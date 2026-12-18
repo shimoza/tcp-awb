@@ -5,7 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
 ### Added
-- `awb lab run terraform` shows the coloured output of Terraform without its colour codes; before, `state rm` (which takes no -no-color) printed `[withheld]` and the reason of a failure was lost (ask 2026-12-18-tcp-bqxi-1).
+- `awb lab run terraform` shows the coloured output of Terraform without its colour codes; before, `state rm` (which takes no -no-color) printed `[withheld]` and the reason of a failure was lost (ask 2026-12-18-tcp-bqxi-1). The two checksum settings of the AWS SDK default to `when_required` for an S3 backend on OBS when the session sets none (ask 2026-12-18-tcp-bqxi-2).
 - The UX review of 2026-12-18 (`presentations/ux-review-2026-12-18/REPORT.md`, where project sessions waited) and its fixes:
   - `awb cloud wait SERVICE PATH --tenant T --until FIELD=VALUE | --gone`: wait for one state of a resource instead of a hand-made sleep loop (509 such sleeps in two weeks); the work rules and the test-tenant skill name it.
   - The path guard reads a variable set once to a literal path at the top level (`S=notes; cat $S/a.md`) and checks the path it reaches; any form it cannot be sure of stays refused, and a command that sets `HOME` or `PWD` itself is refused now. The refusal says how to write it.
