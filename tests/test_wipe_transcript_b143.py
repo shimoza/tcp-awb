@@ -221,3 +221,40 @@ def test_2c_a_name_next_to_the_platform_name_and_alone_still_goes():
                   .format(ML=fx.MEETING_LASTS[8]))
     _gone(copy, fx.MEETING_LASTS[8])
     assert "Frau [person" in copy and "von der T Cloud Public kommt auch." in copy
+
+
+# --------------------------------------------------------------------------- 3) one person under one token
+
+
+def test_3_a_genitive_takes_the_token_of_the_person():
+    q = fx.MEETING_LASTS[6]
+    text = TALK_DE + ("{Q}\nSPEAKER 1: Hallo zusammen, ja, wir starten mit der Migration.\nSPEAKER 2: Ja, genau, das machen "
+                      "wir so.\nSPEAKER 3: Ja, {Q}s Plan ist gut, Herr {Q}.\n").format(Q=q)
+    copy = _clean(text)
+    _gone(copy, q, q + "s")
+    assert "[name" not in copy
+    assert copy.count("[person 1]") == 3 and "[person 2]" not in copy, "the label, the genitive and the title: one person"
+
+
+def test_3_a_speaker_label_line_keeps_its_own_token_before_the_turns_of_another():
+    text = TALK_DE + ("{A} {AL}\n{A} {B}: Hallo zusammen, wir starten mit der Migration.\n{A} {B}: Ja, genau, das "
+                      "machen wir so.\n").format(B=fx.MEETING_LASTS[3], **N)
+    copy = _clean(text)
+    lines = copy[len(TALK_DE):].splitlines()
+    label = lines[0]
+    turns = {re.match(r"(\[person \d+\]):", x).group(1) for x in lines[1:]}
+    assert re.fullmatch(r"\[person \d+\]", label) and len(turns) == 1 and label not in turns
+
+
+def test_3_a_surname_alone_and_a_label_in_capitals_keep_the_one_token():
+    text = TALK_DE + ("{U} {JL}  0:01\nHallo zusammen.\n\n{UU} {JLU}  0:05\nJa, {JL} hat recht.\n").format(
+        U=fx.MEETING_FIRSTS[0], UU=fx.MEETING_FIRSTS[0].upper(), JL=fx.MEETING_LASTS[0],
+        JLU=fx.MEETING_LASTS[0].upper())
+    copy = _clean(text)
+    assert copy.count("[person 1]") == 3 and "[person 2]" not in copy
+
+
+def test_3_a_first_name_alone_after_its_full_name_keeps_the_token():
+    text = TALK_DE + "ME: Das hat {A} {AL} gebaut.\nSPEAKER 2: Danke, {A}.\n".format(**N)
+    copy = _clean(text)
+    assert copy.count("[person 1]") == 2 and "[person 2]" not in copy

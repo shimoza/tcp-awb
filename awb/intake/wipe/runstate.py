@@ -228,18 +228,47 @@ def _person_words(canon: str) -> frozenset[str]:
     return frozenset(out)
 
 
+def _same_word(w: str, words: frozenset[str]) -> bool:
+    """A word of a person is in `words` as written or with or without a German genitive s (Qwendt, Qwendts)."""
+    return w in words or w + "s" in words or (w.endswith("s") and w[:-1] in words)
+
+
+def _first_word(canon: str) -> str:
+    words = _person_words(canon.split()[0]) if canon.split() else frozenset()
+    return next(iter(words)) if len(words) == 1 else ""
+
+
+def same_person(canon: str, other: str) -> bool:
+    """Two person values name one person (B-143): they share a word of four letters or more, in any letter case and
+    with or without a German genitive s, and one holds every word of the other (Anna, Anna Zrbl; Zrbl, Zrbls) or
+    the shared word is more than the first name both open with. Two persons who only share a first name (Anna Zrbl,
+    Anna Brinkhove: a speaker label line before the turns of another speaker) are two."""
+    mine, theirs = _person_words(canon), _person_words(other)
+    shared = {w for w in mine if _same_word(w, theirs)}
+    if not shared:
+        return False
+    if all(_same_word(w, theirs) for w in mine) or all(_same_word(w, mine) for w in theirs):
+        return True
+    first = _first_word(canon)
+    return not (first and first == _first_word(other) and shared == {first})
+
+
 def token_for_key(state: WipeState, key: tuple[str, str]) -> str:
-    """The token of one value: one number per value and class in the run; a person value that shares a word of four
-    letters or more with an earlier person gets that person's number."""
+    """The token of one value: one number per value and class in the run; a person value that is the same person as
+    an earlier one (`same_person`) gets that person's number, and so does a word of no class that is a word of an
+    earlier person (Qwendts beside Qwendt)."""
     tok = state.tokens.get(key)
     if tok is None and key[0] == OWNER:
         tok = state.tokens[key] = OWNER_TOKEN
     if tok is None:
         cls, canon = key
-        if cls == "person":
-            words = _person_words(canon)
+        if cls == "person" or (cls == "unknown" and len(canon.split()) == 1 and _letters(canon) >= 4):
             for (k_cls, k_canon), k_tok in state.tokens.items():
-                if k_cls == "person" and words & _person_words(k_canon):
+                if k_cls == "person" and (same_person(canon, k_canon) if cls == "person"
+                                          else _same_word(canon, _person_words(k_canon))):
+                    if cls == "person" and any(c == "person" and t == k_tok and " " in k and not same_person(canon, k)
+                                               for (c, k), t in state.tokens.items()):
+                        continue   # Anna alone holds the token of Anna Zrbl: Anna Brinkhove is another person
                     tok = k_tok
                     break
         if cls == "company":
@@ -421,7 +450,26 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
             elif len(ws) >= 2 and ws[0].casefold() in _ORG_OPENERS:
                 cls = "company"
         out.append(Span(a, b, cls, code, RULE_LABELS.get(PROPOSED_RULES[prio].__name__, "candidate")))
-    return owner_spans(state, text, known, surname_cue_links(text, out))
+    return owner_spans(state, text, known, surname_cue_links(text, _person_forms(text, out)))
+
+
+def _person_forms(text: str, spans: list[Span]) -> list[Span]:
+    """A word of no class that is a word of a person span of the same text, in another letter case or with or without
+    a German genitive s (Qwendts Plan beside Herr Qwendt), is that person (B-143)."""
+    words: set[str] = set()
+    for s in spans:
+        if s.cls == "person" and not s.code:
+            words |= _person_words(_canon(text[s.start:s.end]))
+    if not words:
+        return spans
+    frozen = frozenset(words)
+    out = []
+    for s in spans:
+        value = _canon(text[s.start:s.end])
+        if s.cls == "unknown" and " " not in value and _letters(value) >= 4 and _same_word(value, frozen):
+            s = Span(s.start, s.end, "person", s.code, s.form)
+        out.append(s)
+    return out
 
 
 _OBJECT_WORDS = frozenset(("the", "a", "an", "all", "any", "each", "every", "this", "that", "these", "those", "its",

@@ -45,7 +45,9 @@ flowchart LR
 ```
 
 - **Entry check.** Customer material enters a project only through one door (`awb import`). Registered names
-  become codes, other names become tokens (`[person 1]`), the owner's own name becomes the one token `[owner]`,
+  become codes, other names become tokens (`[person 1]`: one person keeps one number in every letter case, with a
+  German genitive s and as a speaker label, two persons who only share a first name get two), the owner's own name
+  becomes the one token `[owner]`,
   secrets are taken out. The register of names lives in an
   encrypted vault that a session cannot read; a session only gets a yes or no from it. Word lists keep ordinary
   words from being taken for names: the lists in `rules/` and, on a host that builds it, a local German list from

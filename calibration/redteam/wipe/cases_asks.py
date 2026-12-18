@@ -33,7 +33,6 @@ N["REST"] = fx.HEARD_REST
 N["RU"] = fx.CYRILLIC_PERSON.split()[1]
 N["W"] = fx.HEARD_WORD_FIRST
 N["S1"], N["S2"] = fx.HEARD_SURNAME_PHRASES
-N["SL"] = fx.MEETING_LASTS[8]
 
 MARK = "stage two of the invented plan"
 TALK = ("Besprechung zur Migration, Transkript der Aufnahme. Wir haben die Server und das Netz besprochen und dann "
@@ -198,7 +197,7 @@ CASES = [
     de("ask-words-meeting-tools-stay", "the meeting tools as before",
        "ME: Wir starten im Teams Call, nicht im Zoom Meeting, der Webex-Link geht nicht.", [], ["Teams", "Zoom", "Webex"]),
     de("ask-words-person-next-to-app", "a person next to an authenticator app",
-       "ME: Herr {SL} nutzt den Microsoft Authenticator.", ["{SL}"], ["Authenticator"]),
+       "ME: Herr {VL} nutzt den Microsoft Authenticator.", ["{VL}"], ["Authenticator"]),
     de("ask-words-umlaut-case-forms", "nouns of the list with an umlaut in the dative plural and the genitive",
        "ME: Mit den Endgeräten gibt es Probleme, wegen des Gebäudes auch.", [], ["Endgeräten", "Gebäudes"]),
     de("ask-words-compound-case-forms", "compounds of two words of the list in a case form",
@@ -207,15 +206,26 @@ CASES = [
     de("ask-words-case-forms-stay", "nouns of the list without an umlaut in a case form, as before",
        "ME: Mit den Servern und wegen des Netzes gibt es Probleme.", [], ["Servern", "Netzes"]),
     de("ask-words-umlaut-surname-goes", "a surname with an umlaut and its genitive",
-       "ME: Das ist mit Herrn {SL} abgestimmt, {SL}s Team prüft das.", ["{SL}"], ["abgestimmt"]),
+       "ME: Das ist mit Herrn {VL} abgestimmt, {VL}s Team prüft das.", ["{VL}"], ["abgestimmt"]),
     de("ask-words-platform-telecom", "the platform name as a speech to text heard its middle part",
        "ME: Das läuft auf der Open Telecom Cloud, sagt der Kunde.", [], ["Telecom"]),
     de("ask-words-platform-publik", "the platform name as a speech to text heard its last part",
        "ME: Das Backup liegt auf T Cloud Publik in der Region.", [], ["Publik"]),
     de("ask-words-platform-person-goes", "a person next to the platform name",
-       "ME: Herr {SL} von der T Cloud Public kommt auch.", ["{SL}"], ["Public"]),
+       "ME: Herr {VL} von der T Cloud Public kommt auch.", ["{VL}"], ["Public"]),
     de("ask-words-platform-part-alone-goes", "a heard part of the platform name after a title, alone",
        "ME: Frau Publik hat das gebaut.", ["Publik"]),
+    # ------------------------------------------------------------------ one person under one token (ask 2026-12-17-tcp-bqxi-1)
+    dict(de("ask-token-genitive", "a surname as a label line, with a genitive s and after Herr",
+            "{KL}\nSPEAKER 2: Ja, genau, das machen wir so.\nSPEAKER 3: Ja, {KL}s Plan ist gut, Herr {KL}.", ["{KL}"]),
+         expect={N["KL"]: "person"}),
+    dict(de("ask-token-label-line", "a speaker label line before the turns of another speaker with the same first name",
+            "{A} {AL}\n{A} {VL}: Hallo zusammen, wir starten.\n{A} {VL}: Ja, genau, das machen wir so.",
+            ["{AL}", "{VL}"]), expect={N["AL"]: "person", N["VL"]: "person"}),
+    de("ask-token-surname-alone-stays", "a surname alone after its full name as a label",
+       "{J} {JL}  0:01\nHallo zusammen.\n\n{J} {JL}  0:05\nJa, {JL} hat recht.", ["{J}", "{JL}"]),
+    de("ask-token-first-name-stays", "a first name alone after its full name",
+       "ME: Das hat {A} {AL} gebaut.\nSPEAKER 2: Danke, {A}.", ["{A}", "{AL}"]),
 ]
 
 from calibration.redteam.wipe import cases_transcripts  # noqa: E402

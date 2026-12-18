@@ -38,7 +38,8 @@ Gateways: `_product_inflection`). Such a product form is never learned and is cu
 (`_quantity_abbreviation`, dev ask 2026-12-09-tcp-x7k2-1).
 
 The numbers count per class within one import run and restart with the next one: they tell two persons of one mail
-chain apart and link nothing across imports. `collect` gives the spans of a text with their class and the rule that
+chain apart and link nothing across imports. One person keeps one number in every letter case, with or without a
+German genitive s and as a speaker label; two persons who only share a first name get two (`same_person`, B-143). `collect` gives the spans of a text with their class and the rule that
 found them (`WipeSpan`); `WipeState` holds what one run learned: the forms of every wiped person and company, matched
 over every output of the run (whole words only: a letter, a digit or a hyphen next to a form makes it part of a word;
 with German and Russian endings; never a word of the dictionary lists or a product or vendor name; a known word

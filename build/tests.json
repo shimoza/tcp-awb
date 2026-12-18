@@ -46283,8 +46283,36 @@
    "name": "transcripts B-143: 2c a name next to the platform name and alone still goes",
    "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_2c_a_name_next_to_the_platform_name_and_alone_still_goes",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_3_a_genitive_takes_the_token_of_the_person",
+   "phase": "B-143",
+   "name": "transcripts B-143: 3 a genitive takes the token of the person",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_3_a_genitive_takes_the_token_of_the_person",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_3_a_speaker_label_line_keeps_its_own_token_before_the_turns_of_another",
+   "phase": "B-143",
+   "name": "transcripts B-143: 3 a speaker label line keeps its own token before the turns of another",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_3_a_speaker_label_line_keeps_its_own_token_before_the_turns_of_another",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_3_a_surname_alone_and_a_label_in_capitals_keep_the_one_token",
+   "phase": "B-143",
+   "name": "transcripts B-143: 3 a surname alone and a label in capitals keep the one token",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_3_a_surname_alone_and_a_label_in_capitals_keep_the_one_token",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_3_a_first_name_alone_after_its_full_name_keeps_the_token",
+   "phase": "B-143",
+   "name": "transcripts B-143: 3 a first name alone after its full name keeps the token",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_3_a_first_name_alone_after_its_full_name_keeps_the_token",
+   "status": "pass"
   }
  ],
- "total_tests": 6612,
+ "total_tests": 6616,
  "checked": "2026-11-22"
 }
