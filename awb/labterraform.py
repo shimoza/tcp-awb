@@ -825,8 +825,13 @@ def _run_unit(user: str, cred: _Cred | None, folder: Path, args: list[str], root
     return code, text(out), text(err)
 
 
+_SGR_RE = re.compile(r"\x1b\[[0-9;]{0,32}m")
+"""The colour codes of Terraform: `terraform state rm` takes no -no-color and its error came in colour, so the whole
+output was withheld and the reason of the failure was lost (ask 2026-12-18-tcp-bqxi-1)."""
+
+
 def _show(text: str, limit: int = OUTPUT_MAX) -> str:
-    text = labclient._safe_text(text)
+    text = labclient._safe_text(_SGR_RE.sub("", text).replace("\r\n", "\n"))
     return text if len(text) <= limit else "[first %d characters of %d]\n%s" % (limit, len(text), text[:limit])
 
 

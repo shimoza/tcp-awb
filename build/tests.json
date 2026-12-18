@@ -46514,8 +46514,22 @@
    "name": "no lock file is a finding not a crash",
    "run": ".venv/bin/pytest tests/test_lab_tf_check_1218.py::test_no_lock_file_is_a_finding_not_a_crash",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_show_color_1218.py::test_a_coloured_error_is_shown_without_its_colour",
+   "phase": "asks-2026-12-18",
+   "name": "a coloured error is shown without its colour",
+   "run": ".venv/bin/pytest tests/test_lab_tf_show_color_1218.py::test_a_coloured_error_is_shown_without_its_colour",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_tf_show_color_1218.py::test_another_control_character_still_withholds",
+   "phase": "asks-2026-12-18",
+   "name": "another control character still withholds",
+   "run": ".venv/bin/pytest tests/test_lab_tf_show_color_1218.py::test_another_control_character_still_withholds",
+   "status": "pass"
   }
  ],
- "total_tests": 6645,
+ "total_tests": 6647,
  "checked": "2026-11-22"
 }
