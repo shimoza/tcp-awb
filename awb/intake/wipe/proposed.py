@@ -2222,6 +2222,8 @@ def _vocative_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         a, b = m.start("v"), m.end("v")
         if blocked.hit(a, b) or _person_known(v) or _generic_word(v) or codes.is_code(v) or v.isupper():
             continue
+        if v[:1].islower() and v.casefold() not in _FIRST_NAMES and (_dictionary_word(v) or v.casefold() in _NAME_WORDS):
+            continue   # hi pebble: an ordinary word in lower case is a name in three such places only (B-143)
         out.append((a, b, "person"))
     return out
 
@@ -2491,6 +2493,186 @@ def _introduction_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
+# --------------------------------------------------------------------------- names a transcript left (B-143, ask
+# 2026-12-17-tcp-bqxi-1: a mixed English and German meeting transcript of a speech to text)
+
+_CUE_WORD = r"[A-ZÄÖÜА-ЯЁ][^\W\d_]+(?:-[A-ZÄÖÜА-ЯЁ][^\W\d_]+)?"
+_SURNAME_CUE_RE = re.compile(
+    r"(?<![\w-])(?:(?i:(?:my[ \t]+)?(?:last|family)[ \t]+name|(?:my[ \t]+)?surname)[ \t]+(?i:is)"
+    r"|(?i:(?:mein[ \t]+)?(?:nachname|familienname))(?:[ \t]+(?i:ist|lautet))?"
+    r"|(?i:(?:моя[ \t]+)?фамилия))[ \t]*[:–-]?[ \t]+(?P<v>%s)(?![\w'’-])" % _CUE_WORD)
+_SELF_NAME_RE = re.compile(r"(?<![\w-])(?i:ich[ \t]+bin|i[ \t]+am|i['’]m|my[ \t]+name[ \t]+is|mein[ \t]+name[ \t]+ist|"
+                           r"ich[ \t]+hei(?:ß|ss)e|this[ \t]+is|hier[ \t]+ist|меня[ \t]+зовут|я)[ \t]+(?P<v>%s)"
+                           r"(?=[ \t]*[,;]|[ \t]+(?i:and|und|и)[ \t])" % _CUE_WORD)
+
+
+def _sentence_bounds(text: str, a: int, b: int) -> tuple[int, int]:
+    """The sentence around a span: from the mark or line break before it to the one after it."""
+    start = max(text.rfind(c, 0, a) for c in ".!?\n") + 1
+    ends = [i for i in (text.find(c, b) for c in ".!?\n") if i >= 0]
+    return start, (min(ends) if ends else len(text))
+
+
+def _surname_cue_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A surname said after its cue (my last name is X, last name is X, mein Nachname ist X, Nachname X, моя фамилия
+    X): one capitalised word in no word list (`_unlisted_word`). A first name the speaker gives in the same sentence
+    (I am X, ich bin X, my name is X) goes with it; `surname_cue_links` gives the surname the token of the person of
+    its sentence."""
+    out = []
+    lows = None
+    for m in _SURNAME_CUE_RE.finditer(text):
+        a, b = m.span("v")
+        if blocked.hit(a, b):
+            continue
+        if lows is None:
+            lows = _text_lows(text)
+        if not all(_unlisted_word(w, lows) for w in m.group("v").split("-")):
+            continue
+        out.append((a, b, "person"))
+        start, _ = _sentence_bounds(text, a, b)
+        for s in _SELF_NAME_RE.finditer(text, start, m.start()):
+            w = s.group("v")
+            if not blocked.hit(*s.span("v")) and (_unlisted_word(w, lows) or w.casefold() in _FIRST_NAMES):
+                out.append((*s.span("v"), "person"))
+    return out
+
+
+def surname_cue_links(text: str, spans: list) -> list:
+    """The spans of `text` with every surname of `_surname_cue_candidates` tied to the person named in its sentence
+    (the nearest person span before it, else after it): its code carries that person's key, so both get one token
+    and the learned form of the surname too. A surname alone in its sentence keeps a token of its own."""
+    label = _RULE_LABEL_OF_CUE
+    out = list(spans)
+    cued = {m.span("v") for m in _SURNAME_CUE_RE.finditer(text)} if any(s.form == label for s in out) else set()
+    for i, s in enumerate(out):
+        if s.form != label or s.code or (s.start, s.end) not in cued:
+            continue
+        start, end = _sentence_bounds(text, s.start, s.end)
+        near = [x for x in out if x is not s and x.cls == "person" and not x.code and start <= x.start and x.end <= end
+                and (x.start, x.end) not in cued]
+        if not near:
+            continue
+        before = [x for x in near if x.end <= s.start]
+        anchor = before[-1] if before else near[0]
+        canon = re.sub(r"\s+", " ", text[anchor.start:anchor.end]).strip().casefold()
+        out[i] = Span(s.start, s.end, s.cls, "R:person:%s" % canon, s.form)
+    return out
+
+
+_RULE_LABEL_OF_CUE = "surname after its cue"
+_COMPANY_CUE_WORDS = r"%s(?:[ \t]+%s){0,2}" % (_CUE_WORD, _CUE_WORD)
+_COMPANY_CUE_RE = re.compile(r"(?<![\w-])(?i:i[ \t]+am|i['’]m|we[ \t]+are|we['’]re)[ \t]+with[ \t]+"
+                             r"(?P<v>%s)(?![\w'’-])" % _COMPANY_CUE_WORDS)
+
+
+def _company_cue_words(text: str, a: int, value: str, blocked, lows) -> tuple[int, int] | None:
+    """The words of a company after its cue: from the first word on, as long as each one is a capitalised word in no
+    word list and no first name, up to three; a registered form ends them (it keeps its code)."""
+    end = a
+    pos = a
+    for w in value.split():
+        start = text.index(w, pos)
+        if blocked.hit(start, start + len(w)) or not _unknown_name(w, lows, least=3) or w.casefold() in _FIRST_NAMES:
+            break
+        end = start + len(w)
+        pos = end
+    return (a, end) if end > a else None
+
+
+_ADDRESS_WORD = r"[^\W\d_]{3,}"
+_ADDRESS_RES = (
+    # thanks, X. / hi X, / danke X / good morning, X!
+    re.compile(r"(?<![\w-])(?i:good[ \t]+morning|guten[ \t]+morgen|thank[ \t]+you|danke[ \t]+schön|hi|hey|hello|hallo|"
+               r"moin|servus|thanks|thx|danke|cheers|bye|tschüss|ciao|morning|welcome)[ \t]*,?[ \t]*"
+               r"(?P<v>%s)(?=[ \t]*(?:[,.!?;:]|$))" % _ADDRESS_WORD, re.M),
+    # X, can you ... / X, kannst du ... at the start of a turn or a sentence
+    re.compile(r"(?:^|[.!?][ \t]+|^[^\n:]{1,40}:[ \t]+)(?P<v>%s)[ \t]*,[ \t]*(?i:(?:can|could|would|will|do|did|are|have)"
+               r"[ \t]+you|(?:kannst|könntest|würdest|hast|bist|machst|schickst|willst|magst|siehst|hörst)[ \t]+du)"
+               r"(?![\w-])" % _ADDRESS_WORD, re.M),
+    # ..., X?
+    re.compile(r",[ \t]*(?P<v>%s)[ \t]*\?" % _ADDRESS_WORD),
+)
+_ADDRESS_MIN = 3
+_NOT_ADDRESSED = frozenset("""right okay ok yes yeah yep no nope sure please bitte thanks thank danke again too also then
+now today tomorrow though anyway actually maybe correct true fine good great cool nice perfect super exactly genau oder
+gell nicht doch wirklich really indeed agreed done deal noted everyone everybody all team guys folks there here sir
+madam alle zusammen leute both beide well so right yet still once first later soon mate man dude buddy friend friends
+colleagues kollegen""".split())
+
+
+def _addressed_word_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A first name the speech to text heard as an ordinary English word (thanks, X. / hi X, / danke X / X, can you /
+    X, kannst du / ..., X?): where the same word stands at least three times in such a place of one text and nowhere
+    else, every one of those places is the person spoken to. One or two places change nothing; a first name of the
+    list, a greeting, an addressee of a group (team, everyone) and a word of assent (right, okay) are no such word."""
+    places: dict[str, set[tuple[int, int]]] = {}
+    for rx in _ADDRESS_RES:
+        for m in rx.finditer(text):
+            low = m.group("v").casefold()
+            if (low in _FIRST_NAMES or low in _NOT_ADDRESSED or low in _GREETING_WORDS or _generic_word(low)
+                    or low in _TALK_WORDS or not (_dictionary_word(low) or low in _NAME_WORDS)):
+                continue
+            places.setdefault(low, set()).add(m.span("v"))
+    out = []
+    for low, spans in places.items():
+        if len(spans) < _ADDRESS_MIN:
+            continue
+        every = re.findall(r"(?<![^\W_])%s(?![^\W_])" % re.escape(low), text, re.IGNORECASE)
+        if len(every) != len(spans) or any(blocked.hit(a, b) for a, b in spans):
+            continue
+        out += [(a, b, "person") for a, b in sorted(spans)]
+    return out
+
+
+_HERR_FRAU_RE = re.compile(r"(?<![\w-])(?P<t>Herrn?|Frau)[ \t]+(?P<v>[^\W\d_]{2,}(?:[ \t]+[^\W\d_]{2,}){0,4})"
+                           r"(?=[ \t]*(?:[,.;:!?]|$))", re.M)
+_PARTICIPLE_END_RE = re.compile(r"ge[a-zäöüß]{3,}(?:t|en)")
+_NAME_PARTICLES = frozenset(("von", "van", "de", "zu", "vom", "zur", "der", "den", "dem", "ter", "ten"))
+"""The particles of a German or Dutch surname (Frau von der heide): they stand before a word of the name only."""
+_VERB_AFTER_NAME = frozenset("""passt geht steht sieht gibt nimmt bringt findet braucht fragt meint hat ist war wird kann
+soll muss will darf mag weiß kennt schreibt ruft schickt antwortet prüft testet baut plant zahlt liefert übernimmt
+bestätigt entscheidet erklärt zeigt bleibt fehlt hilft läuft arbeitet spricht erzählt versteht glaubt denkt sitzt
+wartet lacht lädt holt bucht""".split())
+"""The finite verbs that follow a person in a short German clause (Herrn van X passt das): no word of a name."""
+_NOT_AFTER_TITLE = frozenset("""der die das den dem des ein eine einer einem einen mein meine meiner meinem meinen dein
+deine seine seiner seinem ihre ihrer ihrem ihren unsere unserer unserem eure jede jeder jedem keine keiner diese dieser
+jene welche""".split())
+
+
+def _herr_frau_phrase_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """Herr X Y, Frau X Y with X or Y in lower case: a surname the speech to text made into words of the language
+    (Frau kalt wasser, Herr schön berger). The words after Herr or Frau up to the end of the clause, three at most, are
+    the person. Not after an article or a possessive (die Frau, meine Frau), never a word of a sentence (Frau ist
+    krank, Herr im Haus, Frau Doktor) and a phrase of capitalised words only stays the title rule's business."""
+    from awb.intake.wipe.talk import _NO_NAME_AFTER_TITLE
+
+    out = []
+    for m in _HERR_FRAU_RE.finditer(text):
+        words = m.group("v").split()
+        lows = [w.casefold() for w in words]
+        if all(w[:1].isupper() for w in words) or blocked.hit(*m.span("v")):
+            continue
+        if sum(w not in _NAME_PARTICLES for w in lows) - (len(words) > 1 and bool(_PARTICIPLE_END_RE.fullmatch(lows[-1]))) > 3:
+            continue   # up to three words of a name (a particle aside) before the end of the clause
+        if lows[-1] in _NAME_PARTICLES or any(w in _VERB_AFTER_NAME or re.fullmatch(r"[a-zäöüß]+ier(?:t|te|en)", w)
+                                               for w in lows):
+            continue   # Herrn van X passt das, Frau X informiert: a verb of the sentence
+        before = re.search(r"([^\W\d_]+)[ \t]+$", text[max(0, m.start() - 30):m.start()])
+        if before and before.group(1).casefold() in _NOT_AFTER_TITLE:
+            continue
+        if lows[0] in ("der", "den", "dem"):
+            continue   # Herr der Lage
+        if any(w not in _NAME_PARTICLES and (w in _NO_NAME_AFTER_TITLE or w in _GERMAN_FUNCTION or w in _TITLE_WORDS
+                                             or w in _ROLE_WORDS or _role_shape(w) or w in _FUNCTION_WORDS) for w in lows):
+            continue
+        a, b = m.span("v")
+        if len(words) > 1 and _PARTICIPLE_END_RE.fullmatch(words[-1]):
+            b = a + m.group("v").rindex(words[-1]) - 1   # Herr schön berger gesagt: the participle ends the clause
+            b = a + len(m.group("v")[:b - a].rstrip())
+        out.append((a, b, "person"))
+    return out
+
+
 _SPELLED_MAIL_RE = re.compile(r"(?i)(?<![\w.@-])(?P<a>[^\W\d_]{2,})[ \t]+(?:dot|punkt)[ \t]+(?P<b>[^\W\d_]{2,})[ \t]+"
                               r"(?:at|ät|et|klammeraffe)[ \t]+(?P<c>[^\W\d_][\w-]{1,})[ \t]+(?:dot|punkt)[ \t]+"
                               r"(?P<t>[a-z]{2,10})(?![\w-])")
@@ -2515,7 +2697,8 @@ _IT_COMPANY_RE = re.compile(r"(?<![\w-])(?P<v>%s(?:[ \t]%s)?)(?:[ \t]|-)(?:IT|I[
 _LOWER_IT_RE = re.compile(r"(?<![\w-])(?P<v>[a-zäöüß][^\W\d_]{3,})[ \t]+it(?![\w-])")
 _WORKS_AT_RE = re.compile(r"(?<![\w-])(?:(?i:arbeite|arbeitet|arbeiten|gearbeitet|leite|leitet)[^.!?,\n]{0,40}?[ \t]"
                           r"bei[ \t]+(?:der[ \t]+|dem[ \t]+)?|(?i:work|works|worked|working)[ \t]+(?:at|for)[ \t]+|"
-                          r"(?i:lead|leads|run|runs|head)[ \t]+[^.!?,\n]{1,30}?[ \t]at[ \t]+)(?P<v>%s)(?![\w-])" % _CAP)
+                          r"(?i:lead|leads|run|runs|head)[ \t]+[^.!?,\n]{1,30}?[ \t]at[ \t]+)(?P<v>%s(?:[ \t]+%s){0,2})(?![\w-])"
+                          % (_CAP, _CAP))
 
 
 _IT_GENERIC = frozenset((
@@ -2529,9 +2712,9 @@ def _company_context_candidates(text: str, blocked) -> list[tuple[int, int, str]
     """A company no list and no legal form gives away, read from the words around it (asks 2026-11-30-tcp-bytg-15
     and -17: the IT service company of a customer in a transcript, in every spelling the speech recognition gave
     it): one or two capitalised words no list knows right before IT (X IT, X-IT, X Y IT; Konzern-IT and Gruppen-IT
-    are words and stay), in a German text also in lower case (die x it: no German word is "it"), and the word after
-    "arbeitet bei", "works at" or "lead ... at" (ich leite die IT bei X, I lead infrastructure at X; "wie ist das
-    bei X" asks about a product and stays)."""
+    are words and stay) and in a German text also in lower case (die x it: no German word is "it"). The words after
+    "arbeitet bei", "works at" or "lead ... at" are `_company_cue_candidates`' (ich leite die IT bei X, I lead
+    infrastructure at X)."""
     out = []
     lows = _text_lows(text)
     for m in _IT_COMPANY_RE.finditer(text):
@@ -2560,11 +2743,23 @@ def _company_context_candidates(text: str, blocked) -> list[tuple[int, int, str]
             if not blocked.hit(m.start("v"), m.end("v")) and _lower_unknown(v) and v.casefold() not in _FIRST_NAMES \
                     and v.casefold() not in _IT_GENERIC:
                 out.append((m.start("v"), m.end("v"), "company"))
-    for m in _WORKS_AT_RE.finditer(text):
-        v = m.group("v")
-        a, b = m.start("v"), m.end("v")
-        if not blocked.hit(a, b) and _unknown_name(v, lows) and v.casefold() not in _FIRST_NAMES:
-            out.append((a, b, "company"))
+    return out
+
+
+def _company_cue_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """A company named after its cue (B-143): one to three capitalised words in no word list and no first name after
+    "arbeitet bei", "works at", "I work for", "lead ... at" or "I am with" (ich arbeite bei X, I work at X Y, I am
+    with X; "wie ist das bei X" asks about a product and stays). A registered form ends the words and keeps its code;
+    "bei der Firma X" and "von der Firma X" are the Firma rule's."""
+    out = []
+    lows = None
+    for rx in (_WORKS_AT_RE, _COMPANY_CUE_RE):
+        for m in rx.finditer(text):
+            if lows is None:
+                lows = _text_lows(text)
+            words = _company_cue_words(text, m.start("v"), m.group("v"), blocked, lows)
+            if words:
+                out.append((*words, "company"))
     return out
 
 
@@ -2706,11 +2901,15 @@ PROPOSED_RULES = (
     _signoff_candidates,
     _speaker_candidates,
     _introduction_candidates,
+    _surname_cue_candidates,
+    _company_cue_candidates,
     _address_candidates,
+    _herr_frau_phrase_candidates,
     _spaced_after_title_candidates,
     _title_candidates_cut,
     _particle_candidates_known,
     _von_unknown_candidates,
+    _addressed_word_candidates,
     _vocative_candidates,
     _greeted_name_candidates,
     _initial_candidates_known,

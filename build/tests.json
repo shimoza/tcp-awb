@@ -46171,8 +46171,78 @@
    "name": "app task list in project sessions 2026-12-17: the app task list passes and nothing named like it",
    "run": ".venv/bin/pytest tests/test_browser_guard.py::test_the_app_task_list_passes_and_nothing_named_like_it",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1a_a_surname_after_its_cue_is_the_person_of_its_sentence",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1a a surname after its cue is the person of its sentence",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1a_a_surname_after_its_cue_is_the_person_of_its_sentence",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1a_every_cue_takes_the_surname",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1a every cue takes the surname",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1a_every_cue_takes_the_surname",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1a_a_word_of_the_lists_after_the_cue_stays",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1a a word of the lists after the cue stays",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1a_a_word_of_the_lists_after_the_cue_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1b_a_company_after_its_cue_is_a_company",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1b a company after its cue is a company",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1b_a_company_after_its_cue_is_a_company",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1b_a_registered_form_after_the_cue_wins",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1b a registered form after the cue wins",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1b_a_registered_form_after_the_cue_wins",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1b_words_of_the_lists_after_the_cue_stay",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1b words of the lists after the cue stay",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1b_words_of_the_lists_after_the_cue_stay",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1c_three_places_of_address_make_the_word_one_person",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1c three places of address make the word one person",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1c_three_places_of_address_make_the_word_one_person",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1c_two_places_or_the_word_used_elsewhere_change_nothing",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1c two places or the word used elsewhere change nothing",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1c_two_places_or_the_word_used_elsewhere_change_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1d_lower_case_words_after_herr_or_frau_are_the_person",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1d lower case words after herr or frau are the person",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1d_lower_case_words_after_herr_or_frau_are_the_person",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_transcript_b143.py::test_1d_herr_and_frau_as_words_of_a_sentence_stay",
+   "phase": "B-143",
+   "name": "transcripts B-143: 1d herr and frau as words of a sentence stay",
+   "run": ".venv/bin/pytest tests/test_wipe_transcript_b143.py::test_1d_herr_and_frau_as_words_of_a_sentence_stay",
+   "status": "pass"
   }
  ],
- "total_tests": 6596,
+ "total_tests": 6606,
  "checked": "2026-11-22"
 }

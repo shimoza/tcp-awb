@@ -26,7 +26,7 @@ from awb.intake.wipe.proposed import (PROPOSED_RULES, numbered_label_spans, _DC_
 from awb.intake.wipe.learned import _Learned, _TITLES_EXTRA, _domain_label, _host_labels, _opening_position
 from awb.intake.wipe.learned import _CYRILLIC_RE, _LATIN_ENDINGS, _WORD_AFTER, _WORD_BEFORE
 from awb.intake.wipe.lexicon import _QUANTITY_FIRSTS, _TITLE_WORDS, _quantity_abbreviation
-from awb.intake.wipe.proposed import _text_lows, _unlisted_word
+from awb.intake.wipe.proposed import _text_lows, _unlisted_word, surname_cue_links
 from awb.matcher import Span
 
 
@@ -93,7 +93,8 @@ RULE_LABELS = {
     "_first_name_in_sentence_candidates": "first name next to a word of the sentence",
     "_person_context_candidates": "name by the words of a sentence about a person",
     "_spelled_mail_candidates": "mail address said in words",
-    "_company_context_candidates": "company before IT or after works at",
+    "_company_context_candidates": "company before IT",
+    "_company_cue_candidates": "company after its cue",
     "_site_name_candidates": "place of a site or name of a hotel",
     "_internal_domain_candidates": "domain of an internal host name",
     "_login_candidates": "login or handle",
@@ -104,6 +105,9 @@ RULE_LABELS = {
     "_talk_candidates": "name in a talk",
     "_talk_sure_candidates": "title, speaker or spelled address in a talk",
     "_introduction_candidates": "introduction of a speaker",
+    "_surname_cue_candidates": "surname after its cue",
+    "_herr_frau_phrase_candidates": "words after Herr or Frau",
+    "_addressed_word_candidates": "word in the place of an addressed person",
 }
 """The rule of each span in words, for the reports: the private one lists every wiped value with it, the public one
 counts per class how often each rule fired."""
@@ -131,6 +135,9 @@ a command line tool was learned as a company from a docstring and replaced in 48
 _TITLE_RULES = frozenset(("_title_candidates_cut", "_spaced_after_title_candidates", "_internal_domain_candidates",
                           "_talk_sure_candidates"))
 _PLACE_RULES = frozenset(("_login_candidates", "_login_shape_candidates", "_host_name_candidates"))
+_PLACE_OF_NAME_RULES = frozenset(("_herr_frau_phrase_candidates", "_addressed_word_candidates"))
+"""The rules that read a name from its place alone, whose words are words of the language (Frau kalt wasser, thanks,
+pebble): no everyday word is trimmed off their value (B-143)."""
 _UNKNOWN_PART_MIN = 4
 
 
@@ -358,7 +365,7 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
             if trimmed != (a, b):
                 a, b = trimmed
                 value = re.sub(r"\s+", " ", text[a:b]).strip()
-        if cls != "company":
+        if cls != "company" and rule_name not in _PLACE_OF_NAME_RULES:
             trimmed = talk.trim_everyday(text, a, b)
             if trimmed is None and rule_name not in _TITLE_RULES:
                 _spare(state, value, rule_name, SPARED_PLAIN)
@@ -389,6 +396,11 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                 learned and any(w.casefold() in learned for w in re.findall(r"[^\W\d_]+", value))):
             _spare(state, value, rule_name, SPARED_NOUN)
             continue   # Kundenportal, Leitstand, Schichtführung: German nouns where a rule expects a name
+        code = None
+        if cls in ("person", "unknown") and learned and value.casefold() in learned:
+            k_cls, k_canon = learned[value.casefold()][1]
+            if k_cls == "person" and value.casefold() not in k_canon.split():
+                cls, code = "person", "R:person:%s" % k_canon   # a surname learned with the person of its sentence
         if cls == "unknown" and learned:
             classes = {learned[w.casefold()][1][0] for w in value.split() if w.casefold() in learned}
             if "person" in classes:
@@ -405,8 +417,8 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                 cls = "company"
             elif len(ws) >= 2 and ws[0].casefold() in _ORG_OPENERS:
                 cls = "company"
-        out.append(Span(a, b, cls, None, RULE_LABELS.get(PROPOSED_RULES[prio].__name__, "candidate")))
-    return owner_spans(state, text, known, out)
+        out.append(Span(a, b, cls, code, RULE_LABELS.get(PROPOSED_RULES[prio].__name__, "candidate")))
+    return owner_spans(state, text, known, surname_cue_links(text, out))
 
 
 _OBJECT_WORDS = frozenset(("the", "a", "an", "all", "any", "each", "every", "this", "that", "these", "those", "its",
@@ -738,7 +750,10 @@ def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]
                 _learn(state, "unknown", value, ("unknown", _canon(value)))
                 continue
         if s.cls in ("person", "company"):
-            _learn(state, s.cls, value, (s.cls, _canon(value)), weak=_weak_seed(s, value))
+            key = (s.cls, _canon(value))
+            if s.code and s.code.startswith("R:person:"):
+                key = ("person", s.code.split(":", 2)[2])   # a surname after its cue: the person of its sentence
+            _learn(state, s.cls, value, key, weak=_weak_seed(s, value))
             if s.cls == "company":
                 state.learned.learn_short(value, ("company", _canon(value)), text[s.end:s.end + 40])
         elif s.cls == "unknown" and _person_like_run(value):

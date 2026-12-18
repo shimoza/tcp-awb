@@ -89,10 +89,18 @@ customer data out of the model as far as it can:
   person (`mein Kollege X`), as the contact (`Ansprechpartner ist X`, `X ist im Urlaub`), in a sentence about talking
   to somebody (`mit X telefoniert`, `talked to X`), before a relative clause about a person (`X, der kennt das`) and
   with an English possessive before a thing a person has (`X's script`), a mail address said in words (`first dot
-  last at company dot de`, its domain word is a company) and a handle `@first.last` as one person. A company: one or
+  last at company dot de`, its domain word is a company) and a handle `@first.last` as one person. A surname after its
+  cue (`my last name is X`, `last name is X`, `mein Nachname ist X`, `Nachname X`, `моя фамилия X`; a word in no
+  list) is a person and takes the token of the person its sentence names (`I am X, my last name is Y`). A first name
+  the speech to text heard as an ordinary English word is a person where the same word stands at least three times
+  in a place of address (`thanks, X.`, `hi X,`, `danke X`, `X, can you`, `X, kannst du`, `..., X?`) and nowhere
+  else in the text; one or two such places change nothing. After `Herr` or `Frau` the words up to the end of the
+  clause, three at most and one in lower case, are the person (`Frau x y`, a surname the recognition made of words;
+  not after an article or a possessive, never `Frau ist krank`). A company: one or
   two words no list knows before `IT` (`X IT`, `X-IT`, a name the recognition split in two, in a German text also in
-  lower case; `Konzern-IT` and `Schatten-IT` are words and stay), the word after `arbeitet bei`, `works at` or `lead
-  ... at`, the domain label of an internal host name (`srv01.X.local`, also `.intern`, `.internal`, `.lan`, `.corp`;
+  lower case; `Konzern-IT` and `Schatten-IT` are words and stay), one to three words in no list after `arbeitet
+  bei`, `ich arbeite bei`, `works at`, `I work for`, `I am with` or `lead ... at` (a registered form keeps its code),
+  the domain label of an internal host name (`srv01.X.local`, also `.intern`, `.internal`, `.lan`, `.corp`;
   the host itself stays) and the domain of a Windows account (`X\account`). A place: the word after a site word
   and in, bei or near (`das Rechenzentrum in X`, `the data centre in X`) and the name next to `Hotel`. A short line
   right above a list in notes is read like a heading, so a name over a block of action items goes also where the

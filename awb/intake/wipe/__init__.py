@@ -12,7 +12,10 @@ neither knows: strings shaped like the name of a person, a company or a place. I
                            next to a word of a spoken sentence, a word no list knows in a sentence about a
                            person (mein Kollege X, mit X telefoniert, X's script), a mail address said in
                            words, @first.last, a speaker who says his name (ich bin X Y, my name is X Y), the rest
-                           of a name a speech to text cut off after a comma (mit [person 4], Xxxxxx, dass) ...
+                           of a name a speech to text cut off after a comma (mit [person 4], Xxxxxx, dass), a
+                           surname after its cue (my last name is X, Nachname X) with the token of the person of
+                           its sentence, an ordinary word in three places of address and nowhere else (thanks, X;
+                           X, can you), the words after Herr or Frau up to the clause end (Frau x y; B-143) ...
     owner     [owner]      every mention of the owner of the host (`owner_name` of the host file, AWB_OWNER_NAME on a
                            laptop): his full name, his surname, his first name while no other person of the text
                            carries it, in their case forms and letter cases; one token, never a number (B-142)
@@ -20,8 +23,8 @@ neither knows: strings shaped like the name of a person, a company or a place. I
                            mail address whose local part names a person, a company in lower case (a word no list
                            knows before a company word, after firma, any word but an article or an adjective before
                            a legal form: drovnik telecom, lantern gmbh), one or two words no list knows
-                           before IT, the word after arbeitet bei or works at, the domain label of an
-                           internal host name (srv01.X.local) and the domain of a Windows account
+                           before IT, one to three words after arbeitet bei, works at or I am with, the domain
+                           label of an internal host name (srv01.X.local) and the domain of a Windows account
     place     [place 1]    a street and number, a postcode and town, a place label or column, the place of a
                            site (das Rechenzentrum in X), the name of a hotel
     unknown   [name 1]     a run of capitalised words that no list knows, an identifier, a lone word in a heading,

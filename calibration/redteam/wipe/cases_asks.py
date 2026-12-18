@@ -30,6 +30,9 @@ N["HOST"] = fx.INTERNAL_HOST
 N["ACCOUNT"] = fx.WINDOWS_ACCOUNT
 N["PRODUCT"] = fx.INVENTED_PRODUCT
 N["REST"] = fx.HEARD_REST
+N["RU"] = fx.CYRILLIC_PERSON.split()[1]
+N["W"] = fx.HEARD_WORD_FIRST
+N["S1"], N["S2"] = fx.HEARD_SURNAME_PHRASES
 
 MARK = "stage two of the invented plan"
 TALK = ("Besprechung zur Migration, Transkript der Aufnahme. Wir haben die Server und das Netz besprochen und dann "
@@ -55,12 +58,12 @@ def txt(name, text):
 
 def de(cid, carrier, line, values, keep=()):
     return {"id": cid, "carrier": carrier, "values": [v.format(**N) for v in values],
-            "keep": ["Backup", "Firewall", "Kunden"] + list(keep), "build": txt("transkript.txt", TALK + line + END)}
+            "keep": ["Backup", "Firewall", "Kunden"] + [k.format(**N) for k in keep], "build": txt("transkript.txt", TALK + line + END)}
 
 
 def en(cid, carrier, line, values, keep=()):
     return {"id": cid, "carrier": carrier, "values": [v.format(**N) for v in values],
-            "keep": ["backup", "firewall", "customer"] + list(keep), "build": txt("transcript.txt", TALK_EN + line + END_EN)}
+            "keep": ["backup", "firewall", "customer"] + [k.format(**N) for k in keep], "build": txt("transcript.txt", TALK_EN + line + END_EN)}
 
 
 def notes(cid, carrier, text, values, keep=()):
@@ -149,6 +152,43 @@ CASES = [
     de("ask-rest-words-stay", "words of the lists after a person and a comma: no rest of a name",
        "ME: Das habe ich mit {J} {JL}, Grafana, Terraform und dem Kunden abgestimmt.", ["{JL}"],
        ["Grafana", "Terraform"]),
+    # ------------------------------------------------------------------ names a transcript left (ask 2026-12-17-tcp-bqxi-1)
+    en("ask-cue-last-name", "a surname after my last name is, with the first name of its sentence",
+       "SPEAKER 2: Hello, I am {U1}, my last name is {REST}, I run the network.", ["{U1}", "{REST}"], ["network"]),
+    de("ask-cue-nachname", "a surname after mein Nachname ist and after Nachname",
+       "SPEAKER 2: Mein Nachname ist {REST}.\nSPEAKER 1: Nachname {RU}, das schreibt man anders.", ["{REST}", "{RU}"]),
+    de("ask-cue-surname-words-stay", "a word of the lists after the cue of a surname",
+       "ME: im Formular ist der Nachname ein Pflichtfeld, sagt der Kunde.", [], ["Nachname", "Pflichtfeld"]),
+    en("ask-cue-surname-en-words-stay", "my last name is before a word of the lists",
+       "ME: My last name is not important here, the backup is.", [], ["last name", "important"]),
+    en("ask-cue-company", "a company of two words after I work at",
+       "SPEAKER 2: I work at {OX} {TD} and we run the network.", ["{OX}", "{TD}"], ["network"]),
+    de("ask-cue-company-de", "a company after ich arbeite bei and after I am with",
+       "SPEAKER 2: Ich arbeite bei {PZ} und mache das Netz.\nSPEAKER 3: I am with {GB} since May.", ["{PZ}", "{GB}"],
+       ["Netz"]),
+    en("ask-cue-company-words-stay", "I am with before a pronoun", "ME: I am with you on that, the backup stays.", [],
+       ["with you"]),
+    de("ask-cue-company-de-words-stay", "ich arbeite bei before an article and a word of the lists",
+       "ME: Ich arbeite bei der Migration mit, das Netz macht der Kunde.", [], ["Migration", "Netz"]),
+    en("ask-addressed-word", "a first name heard as an ordinary word in four places of address",
+       "SPEAKER 2: Thanks, {W}. I will check the backup.\nSPEAKER 1: Hi {W}, the firewall is done.\nSPEAKER 2: {W}, "
+       "can you send the list?\nSPEAKER 1: Is that fine for you, {W}?", ["{W}"], ["list"]),
+    de("ask-addressed-word-de", "a first name heard as an ordinary word in three German places of address",
+       "SPEAKER 2: Danke {W}, dann teste ich das.\nSPEAKER 1: {W}, kannst du die Liste schicken?\nSPEAKER 2: Passt "
+       "das für dich, {W}?", ["{W}"], ["Liste"]),
+    en("ask-addressed-word-twice-stays", "the same word in two places of address only",
+       "SPEAKER 2: Thanks, {W}. I will check the backup.\nSPEAKER 1: Hi {W}, the firewall is done.", [], ["{W}"]),
+    en("ask-addressed-word-elsewhere-stays", "the word in three places of address and once as a word of a sentence",
+       "SPEAKER 2: Thanks, {W}.\nSPEAKER 1: Hi {W}, it is done.\nSPEAKER 2: {W}, can you send it?\nSPEAKER 1: "
+       "We found a {W} in the cable duct.", [], ["{W}"]),
+    de("ask-herr-words", "a surname a speech to text wrote as two words in lower case after Herr",
+       "ME: Das hat Herr {S1} gesagt.\nSPEAKER 2: Ja, Herr {S1}, danke.", ["{S1}"], ["gesagt"]),
+    de("ask-frau-words", "a surname a speech to text wrote as two words in lower case after Frau",
+       "ME: Das macht Frau {S2}, die kennt das Netz.", ["{S2}"], ["Netz"]),
+    de("ask-herr-frau-words-stay", "Frau after an article and a possessive",
+       "ME: die Frau von nebenan hat angerufen und meine Frau kommt mit.", [], ["von nebenan", "kommt mit"]),
+    de("ask-herr-frau-sentence-stays", "Herr and Frau as words of a sentence",
+       "ME: Frau ist krank, Herr im Haus.", [], ["ist krank", "im Haus"]),
 ]
 
 from calibration.redteam.wipe import cases_transcripts  # noqa: E402

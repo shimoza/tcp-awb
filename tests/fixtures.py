@@ -257,3 +257,8 @@ OWNER_NAME = " ".join((OWNER_FIRST, OWNER_LAST))
 OWNER_NAMESAKE = " ".join((OWNER_FIRST, MEETING_LASTS[3]))
 OWNER_WORD_NAME = " ".join((MEETING_FIRSTS[8], WORD_SURNAME))
 HEARD_REST = "Pflonzek"
+
+# B-143 (ask 2026-12-17-tcp-bqxi-1, a mixed English and German meeting transcript of a speech to text): a first name
+# the speech to text heard as an ordinary English word and two surnames it wrote as German words in lower case
+HEARD_WORD_FIRST = "pebble"
+HEARD_SURNAME_PHRASES = ("sommer flocke", "wolken pflug")
