@@ -13,10 +13,10 @@ edit short. It does not replace his review and it cannot promise that no reader 
 1. Read the incoming message or the request in full. Decide its kind first and write it at the top of
    `notes/customer-questions.md`: `kind: build brief` (statements of what to build, worked along its requirements),
    `kind: questions` or `kind: both`. Write every question down (his or a customer's) numbered in the order and
-   structure it came, sub-questions as sub-points. The answer keeps that numbering and order. The answer follows that list point by point, covers those and
-   nothing else, and checks it before it goes out. Every point gets a verdict: tested, with its result, or not
-   testable, with the named reason (not enough quota, a feature TCP lacks, specifics of the customer we do not
-   know). Never "not tested" or "we did not test": `awb write check` blocks it (his rule of 2026-12-18).
+   structure it came, sub-questions as sub-points. The answer keeps that numbering and order, covers those points
+   and nothing else. Check it against the list before it goes out. Every point gets a verdict: the result or the
+   named reason why it cannot be shown (not enough quota, a feature TCP lacks, specifics of the customer that are
+   unknown to us). `awb write check` holds the rest (his rule of 2026-12-18).
 2. Set the length budget now, from the request. A two-line question gets a few lines. The budget does not grow
    later.
 3. Note the nouns and verbs of the incoming message and reuse them. When they write "instance", do not write
@@ -97,7 +97,7 @@ You talk to him in Russian always. Another language only when he asks for it in 
 2026-12-18). The master is the text the reader gets, English or German (German when the customer writes German). He
 reviews only its Russian copy, as an md file: `awb write translate FILE --to ru`. No PDF and no final German or
 English file until he says the document is fine. Then make them in one step, never by rewriting:
-`awb write translate FILE --to de --to ru`, and the PDF. This saves
+`awb write translate FILE --to de --to ru`. Then make the PDF. This saves
 tokens on files he would throw away. You never correct his English, his dictation slips or his punctuation.
 
 The translate command writes `FILE.de.md` and `FILE.ru.md` next to the file. It proves with `awb write keep` that
@@ -118,8 +118,8 @@ He corrects a draft in rounds, often one phrase at a time. Each round is one pas
    `awb write translate FILE`, never by editing the copy alone. When he edits the Russian file himself, carry the
    change back into the master and make the copy again. The master is never Russian. A Russian copy goes to him as an
    md file, never as a PDF, because he edits in the file.
-3. Show the whole Russian text again in the reply, from the first line to the last, unasked, and always on
-   "покажи результирующее письмо на русском". No list of changes, no
+3. Show the whole Russian text again in the reply, from the first line to the last, unasked. Also
+   on "покажи результирующее письмо на русском". No list of changes, no
    diff and no summary of the edit. Name the files of the master and the copy in one line under it.
 4. A small edit (a word, a phrase or a sentence) gets `awb write keep` and `awb write check` only. The facts check and
    the review run once, at the end, when he accepts the text. An edit that adds a fact, a number or a price gets
