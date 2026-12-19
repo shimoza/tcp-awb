@@ -4,6 +4,8 @@ What changed in the Architect Workbench, one entry per week (ISO week, Monday to
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and projects appear as codes only.
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
+### Changed
+- The end of a lab run in the key service is split into one function per row (`_end_row`) with the delete-order waits in one place (`_wait_reason`); no behaviour changes.
 ### Added
 - `awb ledger add` inside a project folder without `--project` records that project, and `awb ledger rename --set-project C` sets the project of one entry (a project session only its own code, also on an entry recorded with project none) (ask 2026-12-19-tcp-q4zj-1).
 - `awb lab run end` waits for the asynchronous CCE deletes: while what is left only waits on a node, a cluster or the network behind it, it sends the end again every minute (at most 40 minutes) with one progress line per try, so one end takes down a run with several clusters. A Kubernetes object changed inside a cluster the run made is no longer reported as changed, existed before (ask 2026-12-18-tcp-7zmx-3).

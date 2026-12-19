@@ -3412,6 +3412,109 @@ def _node_eips(svc, run: dict, alias: str, login: dict, p=None) -> None:
         _eips_unread(run, pid, region, by_project.get(pid, set()))
 
 
+def _wait_reason(run: dict, c: dict) -> str | None:
+    """Why an end sends no delete for this row now, or None: the rules of the delete order (a CCE cluster after its
+    nodes, the network after the cluster, the EIP of a CCE node after its node). A held row stays failed and the
+    next pass or the next end takes it again."""
+    wait = _cluster_wait(run, c)
+    if wait:
+        return wait
+    if c.get("cce_node_eip") and _cce_pending(run):
+        return NODE_WAIT
+    return None
+
+
+def _call_row(c: dict, status: int) -> dict:
+    d = c["delete"]
+    return {"method": d["method"], "service": d["service"], "path": d["path"], "status": status, "label": c["label"]}
+
+
+def _error_text(service: str, status: int, raw: bytes) -> str:
+    """HTTP STATUS and the error code of the answer when it reads like one."""
+    data, _t, _c = _parse(service, status, raw)
+    err = data.get("error") if isinstance(data, dict) else None
+    code = (err.get("code") if isinstance(err, dict) else None) or (
+        data.get("error_code") or data.get("code") if isinstance(data, dict) else None)
+    return "HTTP %d%s" % (status, " %s" % code if isinstance(code, str) and re.match(r"^[A-Za-z0-9._]{1,40}$", code)
+                          else "")
+
+
+def _settle_kept_word(svc, signer, run_id: str, c: dict, status: int) -> bool:
+    """The owner's word of 2026-12-09 (labtf.TF_KEPT): a key pending deletion, a disabled enterprise project or a WORM
+    bucket stays, named kept with its reason; a read that answers 404 is removed. True when the row failed."""
+    d = c["delete"]
+    gone, rstatus = _read_gone(svc, signer, run_id, d)
+    if rstatus == 404:
+        c["state"] = "removed"
+        c.pop("error", None)
+        return False
+    if gone == (c.get("kept_if") == "done"):
+        mark_kept(c, c["kept_word"])
+        c.pop("error", None)
+        return False
+    c["state"], c["error"] = "failed", ("HTTP %d" % status if not 200 <= status < 300 else _still_there(c))
+    return True
+
+
+def _end_row(svc, run: dict, alias: str, login: dict, p, persist: bool, c: dict, calls: list) -> bool:
+    """One delete of an end pass: held by the delete order, sent, then proven by a read. The row's state and error
+    are set; a sent delete is added to `calls`. True when the row is failed after it."""
+    d = c["delete"]
+    wait = _wait_reason(run, c)
+    if wait:
+        # nothing is sent: the row stays failed and the next pass or the next end takes it again
+        c["state"], c["error"] = "failed", wait
+        return True
+    signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
+    if d["method"] == "DELETE" and d["service"] == "vpc" and not _is_customer(svc, alias):
+        _free_route_table(svc, signer, run["id"], d)
+    if d.get("check") == "routes" and _gone(svc, signer, run["id"], d):
+        # the session took the routes out itself or their table is gone: nothing to send
+        c["state"] = "removed"
+        c.pop("error", None)
+        return False
+    try:
+        status, _h, raw, _e = _send(svc, signer, run["id"], d["method"], d["service"], d["path"],
+                                    d.get("query") or {}, d.get("body"), dict(d.get("headers") or {}),
+                                    d.get("scope"), None, None)
+    except LabAdminError as err:
+        if str(err).startswith("HTTP 401") and str(err).endswith(STALE_LOGIN_LINE.partition("; ")[2]):
+            c["state"], c["error"] = "failed", str(err)
+            if persist:
+                save(p, run)
+            raise
+        status, raw = 0, str(err).encode()
+    if c.get("kept_word"):
+        failed = _settle_kept_word(svc, signer, run["id"], c, status)
+        calls.append(_call_row(c, status))
+        return failed
+    ok = 200 <= status < 300 or status == 404
+    if ok and c.get("keyed"):
+        # ask 2026-11-30-tcp-xjg4-2: the keyed server this end deleted no longer counts as not identified
+        svc.keyed_deleted(alias, d["method"], d["service"], d["path"], d.get("body"))
+    if 200 <= status < 300 and not _gone(svc, signer, run["id"], d):
+        # a delete that answers 2xx proves nothing: only a 404 of the read after it counts as removed
+        c["state"] = "left" if _kept_by_platform(d) else "failed"
+        c["error"] = _still_there(c)
+        calls.append(_call_row(c, status))
+        return c["state"] == "failed"
+    c["state"] = "removed" if ok else "failed"
+    if ok and _rds_instance(d):
+        # B-119: a deleted RDS instance stays in the recycle bin; the end says so and never purges it
+        read, until = _recycled(svc, signer, run["id"], d)
+        c.pop("note", None)
+        if until:
+            c["state"], c["recycle_until"] = "recycled", until
+        elif not read:
+            c["note"] = RECYCLE_UNREAD
+    if ok:
+        c.pop("error", None)
+    else:
+        c["error"] = _error_text(d["service"], status, raw)
+    calls.append(_call_row(c, status))
+    return not ok
+
+
 def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> dict:
     """The deletes of what is left, newest first, in passes while some fail and the time allows. The lab obs jobs of
     the run stop first; each pass aborts the open multipart uploads of the run's buckets before the deletes
@@ -3433,88 +3536,7 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
         for c in _end_order(leftovers(run)):
             if c.get("state") in ("unrecorded", "left"):
                 continue
-            d = c["delete"]
-            wait = _cluster_wait(run, c)
-            if wait:
-                # nothing is sent: the row stays failed and the next pass or the next end takes it again
-                c["state"], c["error"] = "failed", wait
-                failed += 1
-                continue
-            if c.get("cce_node_eip") and _cce_pending(run):
-                # the node is still there: nothing is sent, the row stays failed and the next pass or the next end
-                # of the run takes it again
-                c["state"], c["error"] = "failed", NODE_WAIT
-                failed += 1
-                continue
-            signer = auth(svc, alias, login, d.get("region") or _regions(svc, alias)[0])
-            if d["method"] == "DELETE" and d["service"] == "vpc" and not _is_customer(svc, alias):
-                _free_route_table(svc, signer, run["id"], d)
-            if d.get("check") == "routes" and _gone(svc, signer, run["id"], d):
-                # the session took the routes out itself or their table is gone: nothing to send
-                c["state"] = "removed"
-                c.pop("error", None)
-                continue
-            try:
-                status, _h, raw, _e = _send(svc, signer, run["id"], d["method"], d["service"], d["path"],
-                                            d.get("query") or {}, d.get("body"), dict(d.get("headers") or {}),
-                                            d.get("scope"), None, None)
-            except LabAdminError as err:
-                if str(err).startswith("HTTP 401") and str(err).endswith(STALE_LOGIN_LINE.partition("; ")[2]):
-                    c["state"], c["error"] = "failed", str(err)
-                    if persist:
-                        save(p, run)
-                    raise
-                status, raw = 0, str(err).encode()
-            if c.get("kept_word"):
-                # the owner's word of 2026-12-09 (labtf.TF_KEPT): a key pending deletion, a disabled enterprise
-                # project or a WORM bucket stays, named kept with its reason; a read that answers 404 is removed
-                gone, rstatus = _read_gone(svc, signer, run["id"], d)
-                if rstatus == 404:
-                    c["state"] = "removed"
-                    c.pop("error", None)
-                elif gone == (c.get("kept_if") == "done"):
-                    mark_kept(c, c["kept_word"])
-                    c.pop("error", None)
-                else:
-                    c["state"], c["error"] = "failed", ("HTTP %d" % status if not 200 <= status < 300
-                                                        else _still_there(c))
-                    failed += 1
-                calls.append({"method": d["method"], "service": d["service"], "path": d["path"], "status": status,
-                              "label": c["label"]})
-                continue
-            ok = 200 <= status < 300 or status == 404
-            if ok and c.get("keyed"):
-                # ask 2026-11-30-tcp-xjg4-2: the keyed server this end deleted no longer counts as not identified
-                svc.keyed_deleted(alias, d["method"], d["service"], d["path"], d.get("body"))
-            if 200 <= status < 300 and not _gone(svc, signer, run["id"], d):
-                # a delete that answers 2xx proves nothing: only a 404 of the read after it counts as removed
-                c["state"] = "left" if _kept_by_platform(d) else "failed"
-                c["error"] = _still_there(c)
-                failed += c["state"] == "failed"
-                calls.append({"method": d["method"], "service": d["service"], "path": d["path"], "status": status,
-                              "label": c["label"]})
-                continue
-            c["state"] = "removed" if ok else "failed"
-            if ok and _rds_instance(d):
-                # B-119: a deleted RDS instance stays in the recycle bin; the end says so and never purges it
-                read, until = _recycled(svc, signer, run["id"], d)
-                c.pop("note", None)
-                if until:
-                    c["state"], c["recycle_until"] = "recycled", until
-                elif not read:
-                    c["note"] = RECYCLE_UNREAD
-            if not ok:
-                failed += 1
-                data, _t, _c = _parse(d["service"], status, raw)
-                err = data.get("error") if isinstance(data, dict) else None
-                code = (err.get("code") if isinstance(err, dict) else None) or (
-                    data.get("error_code") or data.get("code") if isinstance(data, dict) else None)
-                c["error"] = "HTTP %d%s" % (status, " %s" % code if isinstance(code, str) and
-                                            re.match(r"^[A-Za-z0-9._]{1,40}$", code) else "")
-            else:
-                c.pop("error", None)
-            calls.append({"method": d["method"], "service": d["service"], "path": d["path"], "status": status,
-                          "label": c["label"]})
+            failed += _end_row(svc, run, alias, login, p, persist, c, calls)
         if persist:
             save(p, run)
         if not failed or n == END_PASSES - 1 or time.monotonic() + END_PAUSE > deadline:
