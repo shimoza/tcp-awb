@@ -1924,6 +1924,8 @@ _UNIT_RULES = (
     ("gb", r"gb|гб"), ("tb", r"tb|тб"), ("mb", r"mb|мб"), ("gib", r"gib"), ("tib", r"tib"), ("mib", r"mib"),
     ("vcpu", r"vcpus?"), ("mbit/s", r"mbit/s|mbps|мбит/с"), ("gbit/s", r"gbit/s|gbps|гбит/с"),
 )
+_CALENDAR_YEAR_RE = re.compile(r"(?:19|20|21)\d{2}")
+"""A four-digit number from 1900 to 2199 before a year word is a calendar year, not a number of years."""
 _UNIT_RES = tuple((name, re.compile(r"(?:%s)$" % pat)) for name, pat in _UNIT_RULES)
 _PER_UNITS = frozenset(("month", "week", "day", "hour", "year"))
 
@@ -2004,6 +2006,10 @@ def _across_scan(line: str) -> tuple[list[tuple[str, str]], str]:
     for m in list(_ACROSS_NUM_RE.finditer(line)):
         value = _number_of(m.group("num"))
         unit = _unit_of(m.group("unit")) if m.group("unit") else None
+        if unit == "year" and _CALENDAR_YEAR_RE.fullmatch(m.group("num")):
+            # "в 2028 году", "im Jahr 2028": a calendar year, which English writes without the word (in 2028);
+            # the year word is no unit then (ask 2026-12-19-tcp-q4zj-3)
+            unit = None
         end = m.end()
         if unit:
             facts.append(("number", "%s %s" % (value, unit)))

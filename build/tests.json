@@ -46591,8 +46591,22 @@
    "name": "rename needs a new text or a project",
    "run": ".venv/bin/pytest tests/test_ledger_project_1219.py::test_rename_needs_a_new_text_or_a_project",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_calendar_year_1219.py::test_a_calendar_year_with_its_year_word_is_the_same_number",
+   "phase": "asks-2026-12-19",
+   "name": "a calendar year with its year word is the same number",
+   "run": ".venv/bin/pytest tests/test_write_calendar_year_1219.py::test_a_calendar_year_with_its_year_word_is_the_same_number",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_calendar_year_1219.py::test_a_number_of_years_keeps_its_unit",
+   "phase": "asks-2026-12-19",
+   "name": "a number of years keeps its unit",
+   "run": ".venv/bin/pytest tests/test_write_calendar_year_1219.py::test_a_number_of_years_keeps_its_unit",
+   "status": "pass"
   }
  ],
- "total_tests": 6656,
+ "total_tests": 6658,
  "checked": "2026-11-22"
 }
