@@ -685,6 +685,21 @@ def _schemas() -> dict:
                           "be read.", nullable=True, format="date-time"),
         "status": ref("ProjectStatus"),
     }
+    # one function per part keeps each part readable; the order of the parts is the order of the document
+    return {
+        **_schemas_error(summary),
+        **_schemas_price_answer(summary),
+        **_schemas_tenant_cost(),
+        **_schemas_owner_facts(),
+        **_schemas_owner_docs_reports(),
+        **_schemas_owner_running(summary),
+        **_schemas_wipe_review(),
+        **_schemas_docs_review_action(),
+    }
+
+
+def _schemas_error(summary: dict) -> dict:
+    """The schemas Error to PriceRecord of the contract, in the order of the document."""
     return {
         "Error": obj({
             "error": string("One sentence for the person at the screen. It carries no name and no submitted "
@@ -869,6 +884,12 @@ def _schemas() -> dict:
                 "R36": string("Reserved for 36 months.", nullable=True),
             }, description="Each amount as a decimal text, null when the price API gives none."),
         }, description="One price record."),
+    }
+
+
+def _schemas_price_answer(summary: dict) -> dict:
+    """The schemas PriceAnswer to TenantInventory of the contract, in the order of the document."""
+    return {
         "PriceAnswer": obj({
             "source": string("Where the prices come from and when they were fetched."),
             "service": string("The service asked for."),
@@ -1062,6 +1083,12 @@ def _schemas() -> dict:
             "cost": ref("TenantCost"),
         }, required=["tenants", "collected_at", "refreshing", "stale", "error", "registered_count",
                      "refresh_interval_seconds", "scope_note", "coverage_note", "cost"]),
+    }
+
+
+def _schemas_tenant_cost() -> dict:
+    """The schemas TenantCost to OwnerState of the contract, in the order of the document."""
+    return {
         "TenantCost": {**obj({
             "computed": string("When the owner's awb tenant cost made the estimate, UTC."),
             "currency": string(enum=["EUR"]),
@@ -1269,6 +1296,12 @@ def _schemas() -> dict:
                 "The live projects with check fingerprints (B-122), by code, at most 1000; never a reason or a value. "
                 "Empty for a status file without them."),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
+    }
+
+
+def _schemas_owner_facts() -> dict:
+    """The schemas OwnerFacts to OwnerBudget of the contract, in the order of the document."""
+    return {
         "OwnerFacts": obj({
             "readable": boolean("false when the owner's timer could not read the knowledge base or the check history; "
                                 "then nothing else."),
@@ -1461,6 +1494,12 @@ def _schemas() -> dict:
             "warnings": array(string(), "Low balance, a lapsing grant, an expiring key, a stale reading."),
         }, required=["readable"], description="The model budget (awb budget): the subscription and the API credit, "
                                               "the runner's pot, the model per task class. Read only."),
+    }
+
+
+def _schemas_owner_docs_reports() -> dict:
+    """The schemas OwnerDocsReports to OwnerWinlabSent of the contract, in the order of the document."""
+    return {
         "OwnerDocsReports": obj({
             "readable": boolean("false when the owner's timer could not read the drafts."),
             "folder": string("The folder on the owner's side the draft files lie in; null for a status file without "
@@ -1660,6 +1699,12 @@ def _schemas() -> dict:
         }, description="What went out to the lab machines (the exit check of WinLab, F5), as the lab broker "
                        "recorded it: numbers, machine names, project codes, class words and times only, never a "
                        "text, a path or a hash. Empty for a status file without it."),
+    }
+
+
+def _schemas_owner_running(summary: dict) -> dict:
+    """The schemas OwnerRunning to WipeReviewResult of the contract, in the order of the document."""
+    return {
         "OwnerRunning": obj({
             "kind": string(EVENT_KINDS_TEXT, enum=list(EVENT_KINDS)),
             "id": string(EVENT_ID_TEXT, pattern=r"^[A-Za-z0-9][A-Za-z0-9._@/-]{0,79}$"),
@@ -1844,6 +1889,12 @@ def _schemas() -> dict:
                            enum=["learned", "refused-pack", "refused-owner", "waiting", "none"]),
             "text": string("The outcome as awb wipe-learn accept|refuse prints it: codes and fixed words."),
         }),
+    }
+
+
+def _schemas_wipe_review() -> dict:
+    """The schemas WipeReview to DocsReviewItem of the contract, in the order of the document."""
+    return {
         "WipeReview": obj({
             "rows": array(ref("WipeReviewRow"), "The waiting rows in queue order: everything the imports left "
                           "since the last decision."),
@@ -2044,6 +2095,12 @@ def _schemas() -> dict:
                      "page_url", "mirror_commit", "page_read", "drafted", "drafter", "version", "sha256",
                      "approved", "issue", "posted", "dropped", "why", "dup_terms", "title", "fields", "comment",
                      "versions", "events", "checks", "addresses"]),
+    }
+
+
+def _schemas_docs_review_action() -> dict:
+    """The schemas DocsReviewAction to AskAnswer of the contract, in the order of the document."""
+    return {
         "DocsReviewAction": obj({
             "id": string(pattern=DOCS_ID),
             "action": string("edit, category, comment, take-back, approve, drop, restore, check, find, record, "

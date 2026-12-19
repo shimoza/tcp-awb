@@ -1373,54 +1373,15 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
     tf_lines = _terraform_first(root, req, project, tenant, run)
     answer = _end_until_settled(req, root)
     run = _identifier(answer["run"], "run")
-    for key in ("failed", "removed", "kept", "recycled", "changed", "actions"):
-        rows = answer.get(key, [])
-        if not isinstance(rows, list) or any(not isinstance(row, dict) or
-                                            not isinstance(row.get("label"), str) for row in rows):
-            raise LabClientError("the key service gave invalid resource rows for the kept creates: RESOURCES.md was not "
-                                 "changed, tell development (awb dev ask)")
+    _check_end_rows(answer)
     failed = answer.get("failed") or []
+    if root is not None:
+        _log_end(root, run, tenant, answer, owner_word, tf_lines)
+    _event("red" if failed else "ok", run, project)
     recycled = answer.get("recycled") or []
     changed = answer.get("changed") or []
     actions = answer.get("actions") or []
-    if root is not None:
-        lines = ["## %s end of run %s" % (_stamp(), run)]
-        lines += ["owner's word: \"%s\"" % _safe_text(owner_word)] if owner_word is not None else []
-        lines += tf_lines
-        lines += ["delete %s %s %s: %s (%s)" % (c["method"], c["service"], c["path"], c["status"], c["label"])
-                  for c in answer.get("calls") or []]
-        lines += ["kept %s %s: %s" % (c["label"], c["id"], c.get("reason") or "-") for c in answer.get("kept") or []]
-        lines += ["removed %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), _safe_text(c["note"]))
-                  for c in answer.get("removed") or [] if isinstance(c.get("note"), str)]
-        lines += ["%s %s %s" % (c["label"], _safe_text(str(c.get("name") or "-")), _recycle_words(c))
-                  for c in recycled]
-        lines += ["changed %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), CHANGED_WORDS)
-                  for c in changed]
-        lines += ["action %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), ACTION_WORDS)
-                  for c in actions]
-        if recycled:
-            marked = _mark_deleted(root, run, [{"id": c.get("id"), "until": c.get("until")} for c in recycled])
-            lines += ["row %s in RESOURCES.md set to deleted, in recycle bin" % ", ".join(marked)
-                      if marked else "no row in RESOURCES.md matched the recycled ones"]
-        lines += ["created %d, removed %d, failed %d, kept %d%s%s" % (answer.get("created", 0),
-                                                                       len(answer.get("removed") or []), len(failed),
-                                                                       len(answer.get("kept") or []),
-                                                                       _recycle_count(recycled), _changed_count(changed))]
-        log(root, run, lines)
-        from awb import lablog
-
-        lablog.refresh(root, root / LOG_FOLDER / (run + ".log"))
-        with _directory(root / LOG_FOLDER) as fd:
-            for name in dict.fromkeys(n for n in (tenant, tenantname.twin(tenant)) if n):
-                try:
-                    if _read(fd, _marker(root, name).name, 128).removesuffix("\n") == run:
-                        os.unlink(_marker(root, name).name, dir_fd=fd)
-                except FileNotFoundError:
-                    pass
-    _event("red" if failed else "ok", run, project)
-    _print("run %s ended on %s: created %d, removed %d, failed %d, kept %d%s%s" % (
-        run, tenant, answer.get("created", 0), len(answer.get("removed") or []), len(failed),
-        len(answer.get("kept") or []), _recycle_count(recycled), _changed_count(changed)))
+    _print("run %s ended on %s: %s" % (run, tenant, _end_counts(answer)))
     for c in answer.get("kept") or []:
         _print("  kept     %s %s: %s" % (c["label"], c["id"], c.get("reason") or "-"))
     for c in answer.get("removed") or []:
@@ -1438,6 +1399,60 @@ def _end(root: Path | None, project: str, tenant: str | None, keep: list[str] | 
         _print("awb lab run end --tenant %s tries the failed ones again; the owner sees them in awb owner status"
               % tenant)
     return EXIT_LEFT if failed else EXIT_OK
+
+
+def _check_end_rows(answer: dict) -> None:
+    """Every resource row of an end answer has a text label, else nothing is written."""
+    for key in ("failed", "removed", "kept", "recycled", "changed", "actions"):
+        rows = answer.get(key, [])
+        if not isinstance(rows, list) or any(not isinstance(row, dict) or
+                                            not isinstance(row.get("label"), str) for row in rows):
+            raise LabClientError("the key service gave invalid resource rows for the kept creates: RESOURCES.md was not "
+                                 "changed, tell development (awb dev ask)")
+
+
+def _end_counts(answer: dict) -> str:
+    """created N, removed N, failed N, kept N and the recycled and changed counts of an end, as the log and the
+    chat show them."""
+    return "created %d, removed %d, failed %d, kept %d%s%s" % (
+        answer.get("created", 0), len(answer.get("removed") or []), len(answer.get("failed") or []),
+        len(answer.get("kept") or []), _recycle_count(answer.get("recycled") or []),
+        _changed_count(answer.get("changed") or []))
+
+
+def _log_end(root: Path, run: str, tenant: str, answer: dict, owner_word: str | None, tf_lines: list[str]) -> None:
+    """The end in the run log, the recycled rows marked in RESOURCES.md, the log page refreshed and the open-run
+    marker of the tenant removed."""
+    recycled = answer.get("recycled") or []
+    lines = ["## %s end of run %s" % (_stamp(), run)]
+    lines += ["owner's word: \"%s\"" % _safe_text(owner_word)] if owner_word is not None else []
+    lines += tf_lines
+    lines += ["delete %s %s %s: %s (%s)" % (c["method"], c["service"], c["path"], c["status"], c["label"])
+              for c in answer.get("calls") or []]
+    lines += ["kept %s %s: %s" % (c["label"], c["id"], c.get("reason") or "-") for c in answer.get("kept") or []]
+    lines += ["removed %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), _safe_text(c["note"]))
+              for c in answer.get("removed") or [] if isinstance(c.get("note"), str)]
+    lines += ["%s %s %s" % (c["label"], _safe_text(str(c.get("name") or "-")), _recycle_words(c)) for c in recycled]
+    lines += ["changed %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), CHANGED_WORDS)
+              for c in answer.get("changed") or []]
+    lines += ["action %s %s: %s" % (c["label"], _safe_text(str(c.get("name") or "-")), ACTION_WORDS)
+              for c in answer.get("actions") or []]
+    if recycled:
+        marked = _mark_deleted(root, run, [{"id": c.get("id"), "until": c.get("until")} for c in recycled])
+        lines += ["row %s in RESOURCES.md set to deleted, in recycle bin" % ", ".join(marked)
+                  if marked else "no row in RESOURCES.md matched the recycled ones"]
+    lines += [_end_counts(answer)]
+    log(root, run, lines)
+    from awb import lablog
+
+    lablog.refresh(root, root / LOG_FOLDER / (run + ".log"))
+    with _directory(root / LOG_FOLDER) as fd:
+        for name in dict.fromkeys(n for n in (tenant, tenantname.twin(tenant)) if n):
+            try:
+                if _read(fd, _marker(root, name).name, 128).removesuffix("\n") == run:
+                    os.unlink(_marker(root, name).name, dir_fd=fd)
+            except FileNotFoundError:
+                pass
 
 
 END_WAIT_EVERY = 60.0
