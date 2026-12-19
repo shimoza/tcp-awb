@@ -5,6 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
 ### Added
+- `awb ledger add` inside a project folder without `--project` records that project, and `awb ledger rename --set-project C` sets the project of one entry (a project session only its own code, also on an entry recorded with project none) (ask 2026-12-19-tcp-q4zj-1).
 - `awb lab run end` waits for the asynchronous CCE deletes: while what is left only waits on a node, a cluster or the network behind it, it sends the end again every minute (at most 40 minutes) with one progress line per try, so one end takes down a run with several clusters. A Kubernetes object changed inside a cluster the run made is no longer reported as changed, existed before (ask 2026-12-18-tcp-7zmx-3).
 - `awb lab run terraform` shows the coloured output of Terraform without its colour codes; before, `state rm` (which takes no -no-color) printed `[withheld]` and the reason of a failure was lost (ask 2026-12-18-tcp-bqxi-1). The two checksum settings of the AWS SDK default to `when_required` for an S3 backend on OBS when the session sets none (ask 2026-12-18-tcp-bqxi-2).
 - The UX review of 2026-12-18 (`presentations/ux-review-2026-12-18/REPORT.md`, where project sessions waited) and its fixes:

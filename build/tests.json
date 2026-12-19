@@ -46563,8 +46563,36 @@
    "name": "a change inside a cluster the run made is not reported",
    "run": ".venv/bin/pytest tests/test_lab_end_cce_wait_1218.py::test_a_change_inside_a_cluster_the_run_made_is_not_reported",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_project_1219.py::test_add_inside_a_project_folder_takes_its_code",
+   "phase": "asks-2026-12-19",
+   "name": "add inside a project folder takes its code",
+   "run": ".venv/bin/pytest tests/test_ledger_project_1219.py::test_add_inside_a_project_folder_takes_its_code",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_project_1219.py::test_add_outside_a_project_stays_none",
+   "phase": "asks-2026-12-19",
+   "name": "add outside a project stays none",
+   "run": ".venv/bin/pytest tests/test_ledger_project_1219.py::test_add_outside_a_project_stays_none",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_project_1219.py::test_a_project_session_sets_its_own_project_on_a_none_entry",
+   "phase": "asks-2026-12-19",
+   "name": "a project session sets its own project on a none entry",
+   "run": ".venv/bin/pytest tests/test_ledger_project_1219.py::test_a_project_session_sets_its_own_project_on_a_none_entry",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_project_1219.py::test_rename_needs_a_new_text_or_a_project",
+   "phase": "asks-2026-12-19",
+   "name": "rename needs a new text or a project",
+   "run": ".venv/bin/pytest tests/test_ledger_project_1219.py::test_rename_needs_a_new_text_or_a_project",
+   "status": "pass"
   }
  ],
- "total_tests": 6652,
+ "total_tests": 6656,
  "checked": "2026-11-22"
 }

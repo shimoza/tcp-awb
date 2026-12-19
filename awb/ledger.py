@@ -8,7 +8,8 @@
                        [--tag T]... [--kind K] [--outcome TEXT] [--deliverable P]... [--date D]
     awb ledger fix-request [--started HH:MM] [--ended HH:MM] [--minutes N] [--inside C]
     awb ledger drop --date D --match TEXT [--inside C|--project C] [--reason TEXT] [--dry-run]
-    awb ledger rename --date D --match TEXT --done NEW [--inside C|--project C] [--reason TEXT] [--dry-run]
+    awb ledger rename --date D --match TEXT (--done NEW|--set-project C) [--inside C|--project C] [--reason TEXT]
+                      [--dry-run]
     awb report --by customer|tech|kind|project [--from D] [--to D] [--format md|html] [--steps]
     awb report --by questions                     the monthly count of replies that end with a question
     awb report --period [--from D] [--to D] ...   the period report in three blocks (awb/period.py)
@@ -1100,6 +1101,7 @@ class Changed:
     matches: list[Entry]
     done: str = ""
     dry: bool = False
+    project: str = ""
 
 
 def _shown(e: Entry) -> str:
@@ -1127,7 +1129,7 @@ def _scope(inside, project, host: str) -> tuple[str | None, str | None]:
 
 
 def change(day, match: str, *, new_done=None, inside=None, project=None, reason="", dry_run: bool = False,
-           host: str | None = None, p: config.Paths | None = None) -> Changed:
+           host: str | None = None, p: config.Paths | None = None, new_project=None) -> Changed:
     """Drop (new_done None) or rename the entries of `day` whose done text holds `match` (case-insensitive) and
     whose inside or project matches the filter. A drop takes 1 to MAX_DROP entries, a rename exactly one; otherwise
     LedgerError names the count and shows each match. The removed or old lines go whole into the dropped file of
@@ -1141,10 +1143,16 @@ def change(day, match: str, *, new_done=None, inside=None, project=None, reason=
     if new_done is not None:
         new_done = clean_text(new_done, "--done", required=True)
     host = host_project() if host is None else host
+    if new_project is not None:
+        # ask 2026-12-19-tcp-q4zj-1: an entry recorded with project none gets its project; a project session sets
+        # only its own code
+        new_project = clean_code(new_project, "project")
+        if host != NONE and new_project != host:
+            raise LedgerError("a project session sets only its own project %s" % host)
     inside, project = _scope(inside, project, host)
     needle = match.casefold()
     path = week_file(p, d)
-    action = "drop" if new_done is None else "rename"
+    action = "drop" if new_done is None and new_project is None else "rename"
     try:
         with _directory(path.parent) as folder:
             with _regular(folder, path.name, os.O_RDWR) as fd:
@@ -1165,15 +1173,16 @@ def change(day, match: str, *, new_done=None, inside=None, project=None, reason=
                         continue
                     if (inside and e.inside != inside) or (project and e.project != project):
                         continue
-                    if host != NONE and not _owned_by(e, host):
+                    if host != NONE and not _owned_by(e, host) and not (new_project == host and e.project == NONE):
                         continue
                     found.append((n, obj, e))
-                most = MAX_DROP if new_done is None else 1
+                most = MAX_DROP if action == "drop" else 1
                 if not found or len(found) > most:
                     shown = "".join("\n  %s" % _shown(e) for _, _, e in found)
                     raise LedgerError("%d entries of %s match; %s takes %s%s" % (
                         len(found), d.isoformat(), action, "1 to %d" % most if most > 1 else "exactly 1", shown))
-                result = Changed(path.name[:-len(".jsonl")], [e for _, _, e in found], new_done or "", dry_run)
+                result = Changed(path.name[:-len(".jsonl")], [e for _, _, e in found], new_done or "", dry_run,
+                                 new_project or "")
                 if dry_run:
                     return result
                 at_now = stamp(when.now())
@@ -1181,11 +1190,13 @@ def change(day, match: str, *, new_done=None, inside=None, project=None, reason=
                     append_line(path.parent / DROPPED_DIR / path.name,
                                 {"dropped_at": at_now, "action": action, "reason": reason, "entry": obj})
                 drop = {n for n, _, _ in found}
-                if new_done is None:
+                if action == "drop":
                     lines = [line for n, line in enumerate(lines) if n not in drop]
                 else:
                     n, obj, _ = found[0]
-                    lines[n] = json.dumps(_entry_from(dict(obj, done=new_done)).as_dict(), ensure_ascii=False)
+                    lines[n] = json.dumps(_entry_from(dict(obj, done=new_done or obj["done"],
+                                                           project=new_project or obj["project"])).as_dict(),
+                                          ensure_ascii=False)
                 new = "\n".join(lines).encode("utf-8")
                 os.pwrite(fd, new, 0)
                 os.ftruncate(fd, len(new))
@@ -1225,7 +1236,9 @@ def _split(values) -> list[str]:
 
 
 def _cmd_add(args, p: config.Paths) -> int:
-    e = add(args.kind, args.done, project=args.project, customer=args.customer, partner=args.partner,
+    # an entry added inside a project folder without --project belongs to that project (ask 2026-12-19-tcp-q4zj-1)
+    project = args.project if args.project is not None or host_project() == NONE else host_project()
+    e = add(args.kind, args.done, project=project, customer=args.customer, partner=args.partner,
             tags=args.tag, outcome=args.outcome, deliverables=args.deliverable, open_items=args.open,
             day=args.date, p=p, qtype=args.qtype,
             services=_split(args.services), facts=_split(args.facts),
@@ -1280,14 +1293,20 @@ def _cmd_fix_request(args, p: config.Paths) -> int:
 
 def _cmd_change(args, p: config.Paths) -> int:
     new = getattr(args, "done", None)
+    new_project = getattr(args, "set_project", None)
+    if args.func is _cmd_change and getattr(args, "renaming", False) and new is None and new_project is None:
+        raise LedgerError("rename needs --done NEW or --set-project C")
     r = change(args.date, args.match, new_done=new, inside=args.inside, project=args.project, reason=args.reason,
-               dry_run=args.dry_run, p=p)
-    verb = ("would drop" if r.dry else "dropped") if new is None else ("would rename" if r.dry else "renamed")
+               dry_run=args.dry_run, p=p, new_project=new_project)
+    verb = ("would drop" if r.dry else "dropped") if new is None and new_project is None else (
+        "would rename" if r.dry else "renamed")
     print("ledger: %s %d entr%s of %s:" % (verb, len(r.matches), "y" if len(r.matches) == 1 else "ies", r.week))
     for e in r.matches:
         print("  %s" % _shown(e))
     if new is not None:
         print("ledger: new done text: %s" % new)
+    if new_project is not None:
+        print("ledger: new project: %s" % r.project)
     if not r.dry:
         print("ledger: the old line%s kept whole in %s/%s/%s.jsonl" % (
             " is" if len(r.matches) == 1 else "s are", "ledger", DROPPED_DIR, r.week))
@@ -1420,14 +1439,18 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=_cmd_fix_request)
     for name, text in (("drop", "remove up to %d entries of one day whose done text holds TEXT; the lines are kept "
                                 "whole in ledger/dropped/" % MAX_DROP),
-                       ("rename", "set the done text of exactly one entry of one day; the old line is kept whole in "
-                                  "ledger/dropped/")):
+                       ("rename", "set the done text or the project of exactly one entry of one day; the old line "
+                                  "is kept whole in ledger/dropped/")):
         s = sub.add_parser(name, help=text)
         s.add_argument("--date", required=True, type=iso_date, metavar="D", help="the date of the entries (ISO)")
         s.add_argument("--match", required=True, metavar="TEXT",
                        help="a text the done text holds (case-insensitive)")
         if name == "rename":
-            s.add_argument("--done", required=True, metavar="NEW", help="the new done text (one line)")
+            s.add_argument("--done", default=None, metavar="NEW", help="the new done text (one line)")
+            s.add_argument("--set-project", dest="set_project", default=None, metavar="C",
+                           help="the project of the entry (an entry recorded with project none; a project session "
+                                "sets only its own code)")
+            s.set_defaults(renaming=True)
         s.add_argument("--inside", default=None, metavar="C", help="only entries done inside this project")
         s.add_argument("--project", default=None, metavar="C", help="only entries of this project")
         s.add_argument("--reason", default="", metavar="TEXT", help="why, kept in the dropped file")
