@@ -5,6 +5,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 
 ## Week 51, 2026-12-14 to 2026-12-20 (in progress)
 ### Changed
+- The owner paths of the console API (`_owner_paths`, 393 lines) are three functions and one shared `_owner_op`; `docs/api/openapi.yaml` is byte for byte the same.
 - The end of `awb lab run end` on the client side writes the run log in one function (`_log_end`) and counts in one place (`_end_counts`); the schemas of the console API (`awb/tcp/web/contract.py`, one function of 1543 lines) are eight functions in the order of the document. No behaviour changes; `docs/api/openapi.yaml` is byte for byte the same.
 - The end of a lab run in the key service is split into one function per row (`_end_row`) with the delete-order waits in one place (`_wait_reason`); no behaviour changes.
 ### Added

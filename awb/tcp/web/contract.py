@@ -2900,19 +2900,35 @@ OWNER_STALE = "2026-10-08T12:00:00Z"
 OWNER_UNAVAILABLE = "The owner status is not available yet."
 
 
+def _owner_meta() -> dict:
+    """The freshness fields every sample of an owner path carries."""
+    return {"written": OWNER_STALE, "stale": False}
+
+
+def _owner_op(op_id, summary, schema, example, description):
+    """One GET of the owner page answered from the status file of the owner's timer."""
+    return operation(op_id, "owner", summary, {
+        "200": answer("From the status file of the owner's timer.", ref(schema),
+                      {"sample": {**example, **_owner_meta()}}),
+        "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+        "503": refusal("The owner's timer has not written its status yet, or it cannot be read.",
+                       OWNER_UNAVAILABLE),
+    }, description=description)
+
+
 def _owner_paths() -> dict:
-    meta = {"written": OWNER_STALE, "stale": False}
-
-    def owner_op(op_id, summary, schema, example, description):
-        return operation(op_id, "owner", summary, {
-            "200": answer("From the status file of the owner's timer.", ref(schema), {"sample": {**example, **meta}}),
-            "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
-            "503": refusal("The owner's timer has not written its status yet, or it cannot be read.",
-                           OWNER_UNAVAILABLE),
-        }, description=description)
-
+    # one function per part; the order of the parts is the order of the document
     return {
-        "/api/owner/state": {"get": owner_op(
+        **_owner_paths_state(),
+        **_owner_paths_items(),
+        **_owner_paths_docs_reports(),
+    }
+
+
+def _owner_paths_state() -> dict:
+    """The owner paths /api/owner/state to /api/owner/intake, in the order of the document."""
+    return {
+        "/api/owner/state": {"get": _owner_op(
             "getOwnerState", "The vault, the key service, the release and the page, with the csrf of the owner "
             "session.", "OwnerState", {
                 "vault": {"state": "locked", "since": "2026-10-08T07:40:00Z"},
@@ -3006,7 +3022,7 @@ def _owner_paths() -> dict:
             "the drafts of issues for the documentation (awb docs report); the owner reviews them on the page /docs "
             "(the docs-reports routes), nothing is posted from here. budget: the model budget (awb budget), read only; facts: the fact statistics (awb kb stats), read only; demand: the service demand heatmap (awb kb demand), read only; questions: the customer and partner questions with the fact gaps (awb kb questions), read only; "
             "a change of a rule or a share stays a command of the owner.")},
-        "/api/owner/ui-runs": {"get": owner_op(
+        "/api/owner/ui-runs": {"get": _owner_op(
             "listOwnerUiRuns", "The newest runs of the UI queue.", "UiRuns", {"runs": [
                 {"id": "ui-20261008-001", "state": "completed", "finished": "2026-10-08T11:20:04+00:00",
                  "validation": "PASS", "diff_bytes": 18234, "candidate_only": False, "publishable": True},
@@ -3023,7 +3039,7 @@ def _owner_paths() -> dict:
                      "summary": "Updated [file] for owner-route compatibility.", "withheld": None},
                     {"id": "ui-20261006-003", "state": "failed", "created": "2026-10-06T14:50:02+00:00",
                      "finished": "2026-10-06T14:58:40+00:00", "validation": "FAIL", "summary": None,
-                     "withheld": "name"}], **meta}}),
+                     "withheld": "name"}], **_owner_meta()}}),
                 "403": refusal("A session of the main host (a reader's), or a request that did not come through "
                                "the gateway's owner host.", "Owner only.", "Not allowed."),
                 "503": refusal("The owner's timer has not written its status yet, or it cannot be read.",
@@ -3032,7 +3048,7 @@ def _owner_paths() -> dict:
                            "owner's timer reads queue.sqlite3 read only and the summary of each run's result.json "
                            "through the name check; a summary with a finding is withheld with its class only. No "
                            "file name and no other text of the queue crosses.")},
-        "/api/owner/intake": {"get": owner_op(
+        "/api/owner/intake": {"get": _owner_op(
             "listOwnerIntake", "Per customer code the candidates that wait for a review.", "OwnerIntake",
             {"customers": [{"customer": "CUST-Q7M4", "waiting": 3, "time": "2026-10-08T09:12:40Z", "imports": [
                 {"n": 1, "stamp": "2026-11-27-101500", "files": 3, "folder": True},
@@ -3040,7 +3056,13 @@ def _owner_paths() -> dict:
             "From <vault>/intake-counts.json through the status file; no report is opened to count. imports: the "
             "owner's timer lists the private reports of the customer that wrote copies, as awb import CODE "
             "--redo-list does.")},
-        "/api/owner/items": {"get": owner_op(
+    }
+
+
+def _owner_paths_items() -> dict:
+    """The owner paths /api/owner/items to /api/owner/docs-reports/item, in the order of the document."""
+    return {
+        "/api/owner/items": {"get": _owner_op(
             "listOwnerItems", "The project decisions shown on the owner page.", "OwnerItems",
             {"items": [{"code": "tcp-q7m4", "item": 0, "text": "owner: review ecs-1.",
                         "has_default": False, "app": "app: SSH host awb-test, folder /work/tcp-q7m4"}]},
@@ -3166,6 +3188,12 @@ def _owner_paths() -> dict:
                          "schema": {"type": "integer", "minimum": 1}},
                         {"name": "to", "in": "query", "required": False, "description": "A version number.",
                          "schema": {"type": "integer", "minimum": 1}}], state="repository")},
+    }
+
+
+def _owner_paths_docs_reports() -> dict:
+    """The owner paths /api/owner/docs-reports/act to /api/owner/tenants, in the order of the document."""
+    return {
         "/api/owner/docs-reports/act": {"post": operation(
             "actOnDocsReview", "owner", "One action of the owner on one draft.", {
                 "200": answer("The draft after the action; prepare adds the text as it would be posted and the "
