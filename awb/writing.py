@@ -1916,11 +1916,11 @@ _ACROSS_ISO_RE = re.compile(r"(?<![\w.,/:+-])(\d{4})-(\d{2})-(\d{2})(?!\d|[.,-]\
 _ACROSS_DMY_RE = re.compile(r"(?<![\w.,/:+-])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d|[.,]\d)(?![^\W\d_])")
 _ACROSS_PER_RE = re.compile(r"(?<![\w/])([^\W\d_]{1,6})/([^\W\d_]{1,8}\.?)(?![^\W\d_])")
 _UNIT_RULES = (
-    ("month", r"months?|mo|monat(?:e|en|s)?|мес(?:яц(?:а|ев|ы|е|у)?)?"),
-    ("week", r"weeks?|wo|woche|wochen|нед(?:ел(?:я|и|ь|ю|е))?"),
-    ("day", r"days?|tag(?:e|en|es)?|д(?:ень|ня|ней|ни|н)"),
-    ("hour", r"hours?|hrs?|h|std|stunden?|час(?:а|ов|у|е)?|ч"),
-    ("year", r"years?|yrs?|jahr(?:e|en|es)?|год(?:а|у|е)?|лет"),
+    ("month", r"months?|mo|monat(?:e|en|s)?|мес(?:яц(?:ами|ам|ах|ем|ев|а|ы|е|у)?)?"),
+    ("week", r"weeks?|wo|woche|wochen|нед(?:ел(?:ями|ям|ях|ей|я|и|ь|ю|е))?"),
+    ("day", r"days?|tag(?:e|en|es)?|д(?:ень|нями|ням|нях|нём|нем|ня|ней|ню|ни|н)"),
+    ("hour", r"hours?|hrs?|h|std|stunden?|час(?:ами|ам|ах|ом|а|ов|у|е)?|ч"),
+    ("year", r"years?|yrs?|jahr(?:e|en|es)?|год(?:ами|ам|ах|ом|а|у|е)?|лет"),
     ("gb", r"gb|гб"), ("tb", r"tb|тб"), ("mb", r"mb|мб"), ("gib", r"gib"), ("tib", r"tib"), ("mib", r"mib"),
     ("vcpu", r"vcpus?"), ("mbit/s", r"mbit/s|mbps|мбит/с"), ("gbit/s", r"gbit/s|gbps|гбит/с"),
 )

@@ -46605,8 +46605,22 @@
    "name": "a number of years keeps its unit",
    "run": ".venv/bin/pytest tests/test_write_calendar_year_1219.py::test_a_number_of_years_keeps_its_unit",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_ru_unit_cases_1220.py::test_every_russian_case_of_a_unit_is_the_unit",
+   "phase": "asks-2026-12-20",
+   "name": "every russian case of a unit is the unit",
+   "run": ".venv/bin/pytest tests/test_write_ru_unit_cases_1220.py::test_every_russian_case_of_a_unit_is_the_unit",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_ru_unit_cases_1220.py::test_another_unit_still_differs",
+   "phase": "asks-2026-12-20",
+   "name": "another unit still differs",
+   "run": ".venv/bin/pytest tests/test_write_ru_unit_cases_1220.py::test_another_unit_still_differs",
+   "status": "pass"
   }
  ],
- "total_tests": 6658,
+ "total_tests": 6660,
  "checked": "2026-11-22"
 }
