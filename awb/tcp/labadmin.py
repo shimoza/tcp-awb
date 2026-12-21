@@ -895,9 +895,12 @@ def _segs(path) -> list[str]:
     return [s for s in str(path or "").strip("/").split("/") if s]
 
 
-KIND_SAME = {"cloudimages": "images"}
+KIND_SAME = {"cloudimages": "images", "identity-providers": "identity_providers"}
 """Kinds that name one resource under two APIs: /v1/cloudimages/ID is the image /v2/images/ID (tcp-bytg 2026-11-22-7:
-two entries of run 6bq3 recorded as ims cloudimages stayed live after a DELETE /v2/images/ID answered 204)."""
+two entries of run 6bq3 recorded as ims cloudimages stayed live after a DELETE /v2/images/ID answered 204); the
+identity provider of IAM is identity-providers under /v3.0 and identity_providers under /v3 (ask 2026-12-21-tcp-bqxi-2)."""
+NAME_ID_KINDS = frozenset(("identity_providers",))
+"""Kinds whose id is a name, not a platform id: a path below one is below it by any API version too."""
 
 
 def _kinds(path) -> list[str]:
@@ -916,7 +919,7 @@ def under(child: str, parent: str) -> bool:
     c, p = _kinds(child), _kinds(parent)
     if len(c) > len(p) and c[:len(p)] == p and p:
         return True
-    if len(p) < 2 or not _RID_RE.match(p[-1]):
+    if len(p) < 2 or not (_RID_RE.match(p[-1]) or p[-2] in NAME_ID_KINDS):
         return False
     return any(c[i:i + 2] == p[-2:] for i in range(len(c) - 2))
 
@@ -3544,7 +3547,33 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
         time.sleep(END_PAUSE)
     if _settle_cluster_objects(svc, run, alias, login) and persist:
         save(p, run)
+    if _settle_children(run) and persist:
+        save(p, run)
     return {"calls": calls}
+
+
+WENT_WITH = "went with the %s the end removed: it has no delete of its own"
+
+
+def _settle_children(run: dict) -> int:
+    """A "not recorded" row that lies below a resource the end removed went with it (ask 2026-12-21-tcp-bqxi-2: the
+    OpenID Connect config of an identity provider has no delete of its own and goes with the provider, and the end
+    reported it failed, not recorded). Only rows of the same service; the row is closed as removed with a note.
+    Returns how many rows it closed."""
+    rows = run.get("created", [])
+    gone = [(c.get("delete") or {}, c.get("label") or "resource") for c in rows if c.get("state") == "removed"]
+    n = 0
+    for c in rows:
+        d = c.get("delete") or {}
+        if c.get("state") != "unrecorded" or not d.get("path"):
+            continue
+        parent = next((label for g, label in gone if g.get("service") == d.get("service") and g.get("path")
+                       and under(d["path"], g["path"])), None)
+        if parent is not None:
+            c["state"], c["note"] = "removed", WENT_WITH % parent
+            c.pop("error", None)
+            n += 1
+    return n
 
 
 KEEP_KIND_LINE = ("refused: --keep takes the name of an OBS bucket this run made, and %s is not one: nothing is "
