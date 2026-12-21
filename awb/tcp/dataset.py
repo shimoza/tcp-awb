@@ -2106,9 +2106,11 @@ def _person_re(values: list[str]) -> "re.Pattern[str] | None":
 
 def scan_people(files: list[Path], values: list[str], register_path: Path | None) -> list[str]:
     """Why `files` may not go public: a person value of `person_values` or a registered name in any of them, as
-    messages that name the file and the class, never the value."""
+    messages that name the file and the class, then the line and the fact id of the hit (`_where`, UX review
+    2026-12-21 fix 2), never the value."""
     rx = _person_re(values)
     problems = []
+    texts: dict[Path, str] = {}
     for f in files:
         try:
             data = f.read_bytes()
@@ -2117,23 +2119,77 @@ def scan_people(files: list[Path], values: list[str], register_path: Path | None
         text = data.decode("utf-8", "replace")
         if data.startswith(b"%PDF-"):
             text += "\n" + (gate.pdf_text(data) or "")
-        if rx is not None and rx.search(text):
-            problems.append("%s: a person (commit identity or an old author setting)" % _public_label(f))
+        texts[f] = text
+        if rx is not None:
+            hits = sorted({text.count("\n", 0, m.start()) + 1 for m in rx.finditer(text)})
+            problems += ["%s: a person (commit identity or an old author setting)%s" % (_public_label(f),
+                                                                                       _where(n, text))
+                         for n in hits[:LINES_SHOWN]]
+            if len(hits) > LINES_SHOWN:
+                problems.append("%s: a person on %d more lines" % (_public_label(f), len(hits) - LINES_SHOWN))
     try:
         if register_path is not None:
             kb._require_register(register_path)
         findings = gate.scan_files(files, register_path)
     except (register.RegisterError, kb.KBError) as err:   # check.CheckUnavailable included
         raise DatasetError("the name check cannot run (%s); nothing was published" % type(err).__name__) from None
-    problems += sorted({"%s: %s" % (_public_label(Path(f.file)), f.cls) for f in findings if f.cls in
-                        ("name", "blocklist", "homepath", "secret", "private-key", "token", "local-licence",
-                         "opaque", "too-large")})
+    shown = sorted({(_public_label(Path(f.file)), f.line, f.cls, f.file) for f in findings if f.cls in
+                    ("name", "blocklist", "homepath", "secret", "private-key", "token", "local-licence",
+                     "opaque", "too-large")})
+    per: dict[tuple[str, str], int] = {}
+    for label, line, cls, file in shown:
+        per[(label, cls)] = per.get((label, cls), 0) + 1
+        if per[(label, cls)] <= LINES_SHOWN:
+            problems.append("%s: %s%s" % (label, cls, _where(line, texts.get(Path(file)))))
+    problems += ["%s: %s on %d more lines" % (label, cls, n - LINES_SHOWN) for (label, cls), n in sorted(per.items())
+                 if n > LINES_SHOWN]
     return problems
 
 
+LINES_SHOWN = 20
+"""Lines named per file and class in a refusal; the rest are counted."""
+PUBLIC_NAMES = ("README.md", "PROMPT.md", "facts.md", "facts.jsonl", "services.md", "MANIFEST.json", "HOW-TO.pdf",
+                MCP_FILE, CHANGES_FILE, "STATS.json", "aliases.json", "LICENSE", "LICENSE-CODE", "RELEASED.jsonl",
+                "RELEASED-CHANGES.jsonl")
+_FACT_RE = re.compile(r"\b(%s)\b" % codes.KB)
+
+
 def _public_label(path: Path) -> str:
-    return path.name if path.name in ("README.md", "PROMPT.md", "facts.md", "facts.jsonl", "services.md",
-                                      "MANIFEST.json", "HOW-TO.pdf", MCP_FILE) else "dataset file"
+    """The name a refusal shows for a dataset file: its own name for a fixed file of the build, "topics/ file" for a
+    topic file (its name is a tag, which may be the very hit), else "dataset file"."""
+    if path.name in PUBLIC_NAMES:
+        return path.name
+    if path.parent.name == "topics":
+        return "topics/ file"
+    return "dataset file"
+
+
+def fact_of_line(text: str | None, line: int) -> str | None:
+    """The fact id (KB-XXXX) of line LINE (from 1) of TEXT: the id on that line (the "id" of a JSON line of
+    facts.jsonl or CHANGES.jsonl, the parenthesis of a line of facts.md or topics/), else the nearest one above it
+    within 40 lines; None when there is none. Ids are codes, never a value."""
+    if not text or line < 1:
+        return None
+    lines = text.split("\n")
+    if line > len(lines):
+        return None
+    m = re.search(r'"id"\s*:\s*"(%s)"' % codes.KB, lines[line - 1]) or _FACT_RE.search(lines[line - 1])
+    if m:
+        return m.group(1)
+    for back in range(line - 2, max(-1, line - 42), -1):
+        m = _FACT_RE.search(lines[back])
+        if m:
+            return m.group(1)
+    return None
+
+
+def _where(line: int, text: str | None) -> str:
+    """` at line 12 (KB-WROX)`: the line and the fact of a hit after its file and class, never the value; "" for a
+    finding of the whole file (line 0)."""
+    if not line:
+        return ""
+    fact = fact_of_line(text, line)
+    return " at line %d%s" % (line, " (%s)" % fact if fact else "")
 
 
 def release_notes(manifest: dict, sums: dict[str, str] | None = None, new: str = "",

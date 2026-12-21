@@ -5,6 +5,9 @@
                                 waits on the owner, each item with where it is done and a ready command block
                                 (OPEN.md of the live projects, QUEUE.md, the build list)
     awb owner status --mail     the same list as one mail (the owner's timer, 08:00 Europe/Berlin)
+    awb owner status --unpark CODE   the items of CODE parked after 21 days come back to the list (his yes U5)
+    awb owner failed UNIT       what awb_unit_failed@UNIT.service runs (OnFailure= of every awb-* unit): one mail
+                                at once with the unit, the time and the last journal lines (awb/unitfail.py)
     awb owner status --json     the status as the owner-actions service would show it
     awb owner status --write    write it to /var/lib/awb-owner-status/status.json (the timer of the owner, every minute)
                                 and first writes the lock of the vault and the key service, the lapsed login of the
@@ -594,13 +597,19 @@ def clients() -> dict:
 
 def host() -> dict:
     """The view of the regular host check (awb/hostwatch.py): units whose last run failed, files of the seal that
-    differ from the release, files of the owner the work user cannot read; never stops the status."""
-    from awb import hostwatch
+    differ from the release, files of the owner the work user cannot read; the units whose OnFailure= mail went out
+    (awb/unitfail.py) come first; never stops the status."""
+    from awb import hostwatch, unitfail
 
     try:
-        return hostwatch.read()
+        view = hostwatch.read()
     except Exception:
-        return {"state": "missing", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
+        view = {"state": "missing", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
+    try:
+        # a unit whose OnFailure= mail went out is there at once, first (UX review 2026-12-21, fix 2)
+        return unitfail.merge(view, unitfail.current())
+    except Exception:
+        return view
 
 
 def migration(p: config.Paths) -> dict:
@@ -792,6 +801,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="the closed and open waits of project CODE from the wait history: start, end, hours, where")
     s.add_argument("--record", action="store_true",
                    help="record the items in the wait history and print one line (the owner's hourly timer)")
+    s.add_argument("--unpark", metavar="CODE",
+                   help="bring the parked items of project CODE back to the list: their wait counts from now "
+                        "(an item that waits 21 days is parked)")
     s.add_argument("--out", help=argparse.SUPPRESS)
     s = sub.add_parser("answer", help="his answer to owner items by their handles (q7m4-417, printed by owner status): "
                                       "one note with his word per item into its project, shown at its next prompt; "
@@ -799,6 +811,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("handles", nargs="+", metavar="HANDLE", help="the four signs of the project code and the digits "
                                                                 "owner status prints after it, q7m4-417")
     s.add_argument("--default", action="store_true", help="take the Default: of each item")
+    fl = sub.add_parser("failed", help="as the owner, run by awb_unit_failed@UNIT.service (OnFailure= of every awb-* "
+                                       "unit): mail him the failed unit at once with its last journal lines")
+    fl.add_argument("unit", metavar="UNIT", help="the failed unit, awb-NAME.service")
     last = sub.add_parser("last", help="the last owner commands a session handed him (import, start, images "
                                        "release, register keep, tenant bucket-grant), newest first: time, command, "
                                        "project code, exit code and counts, so nothing is pasted back")
@@ -809,6 +824,17 @@ def main(argv: list[str] | None = None) -> int:
         a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else 2
+    if a.cmd == "failed":
+        from awb import unitfail
+        from awb.tcp import keys
+
+        try:
+            word = unitfail.handle(a.unit, send=keys.send_mail, check=push_check)
+        except ValueError as err:
+            print("awb owner failed: %s" % err, file=sys.stderr)
+            return 2
+        print("awb owner failed: %s, mail %s" % (a.unit, word))
+        return 0 if word in ("sent", "skipped") else 1
     if a.cmd == "last":
         from awb import ownerrun
 
@@ -829,6 +855,15 @@ def main(argv: list[str] | None = None) -> int:
         print("awb owner: the work user has no owner status", file=sys.stderr)
         return 2
     try:
+        if a.unpark is not None:
+            from awb import codes, ownerwaits
+
+            if not codes.is_project_code(a.unpark):
+                print("awb owner: --unpark takes a project code, tcp-xxxx", file=sys.stderr)
+                return 2
+            n = ownerwaits.touch(a.unpark)
+            print("awb owner: %d open wait%s of %s touched, back on the list" % (n, "" if n == 1 else "s", a.unpark))
+            return 0
         if a.history is not None:
             from awb import ownerwaits
 

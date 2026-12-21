@@ -46773,8 +46773,64 @@
    "name": "doc hosts: the list names the rule that development adds a documentation host",
    "run": ".venv/bin/pytest tests/test_u4_doc_fetch.py::test_the_list_names_the_rule_that_development_adds_a_documentation_host",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u2_every_awb_unit_gets_the_mail_template_in_on_failure_and_verify_proves_it",
+   "phase": "ux-2026-12-21",
+   "name": "u2 every awb unit gets the mail template in on failure and verify proves it",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u2_every_awb_unit_gets_the_mail_template_in_on_failure_and_verify_proves_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u2_a_failed_unit_mails_the_unit_the_german_time_and_the_journal_without_a_secret",
+   "phase": "ux-2026-12-21",
+   "name": "u2 a failed unit mails the unit the german time and the journal without a secret",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u2_a_failed_unit_mails_the_unit_the_german_time_and_the_journal_without_a_secret",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u2_a_check_that_finds_sends_no_line_and_a_task_unit_is_skipped",
+   "phase": "ux-2026-12-21",
+   "name": "u2 a check that finds sends no line and a task unit is skipped",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u2_a_check_that_finds_sends_no_line_and_a_task_unit_is_skipped",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u2_a_failed_unit_is_the_first_line_of_owner_status_and_on_the_dev_view",
+   "phase": "ux-2026-12-21",
+   "name": "u2 a failed unit is the first line of owner status and on the dev view",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u2_a_failed_unit_is_the_first_line_of_owner_status_and_on_the_dev_view",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u2_the_console_shows_the_failed_unit_first_and_red",
+   "phase": "ux-2026-12-21",
+   "name": "u2 the console shows the failed unit first and red",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u2_the_console_shows_the_failed_unit_first_and_red",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u2_the_dataset_refusal_names_file_line_and_fact_never_the_value",
+   "phase": "ux-2026-12-21",
+   "name": "u2 the dataset refusal names file line and fact never the value",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u2_the_dataset_refusal_names_file_line_and_fact_never_the_value",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u5_an_item_older_than_21_days_is_parked_out_of_the_list_and_the_count",
+   "phase": "ux-2026-12-21",
+   "name": "u5 an item older than 21 days is parked out of the list and the count",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u5_an_item_older_than_21_days_is_parked_out_of_the_list_and_the_count",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u2_u5_failures_park.py::test_u5_the_console_gets_the_parked_items_marked_and_counts_them_apart",
+   "phase": "ux-2026-12-21",
+   "name": "u5 the console gets the parked items marked and counts them apart",
+   "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u5_the_console_gets_the_parked_items_marked_and_counts_them_apart",
+   "status": "pass"
   }
  ],
- "total_tests": 6682,
+ "total_tests": 6690,
  "checked": "2026-11-22"
 }

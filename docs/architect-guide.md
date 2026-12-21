@@ -195,6 +195,15 @@ CODE` lists the waits of one project, closed and open: start, end, hours, where.
 codes-only summary `tcp-shared/owner-waits/waits.tsv` (code, open count, first seen of the oldest) for the column
 "Waits on you" of `awb board show`.
 
+An item of a project that waits 21 days or longer since its last touch is parked (his yes U5 of 2026-12-21): it
+leaves the list and its count and shows under "parked: N items older than 21 days" with its age; `waits.tsv` counts
+it in a section `# parked` after the rows, not in the open count and the console shows it in the panel Parked of
+Decisions. It comes back when it is touched: its text changes, you answer it or `awb owner status --unpark CODE`.
+
+A failed awb unit is the first line of `awb owner status` (`unit: awb-NAME.service FAILED (exit-code) at ...`) and
+was mailed to you when it failed (`awb owner failed`, the template `awb_unit_failed@` every awb-* unit names in
+`OnFailure=`). It stays first until systemd says its next run succeeded.
+
 `awb owner status` also lists each `export-*` folder directly in the owner's home whose newest regular file is
 younger than 30 days and none of whose files matches an imported original by SHA-256. Files are counted
 recursively; links are skipped. Import history is read from the private intake reports and the originals they

@@ -2150,6 +2150,9 @@ def _schemas_docs_review_action() -> dict:
                              pattern=r"^[a-z0-9]{4}-([1-9][0-9]{2}|[1-9][0-9]{4})$"),
             "digest": string("The first 16 signs of the SHA-256 of the whole item text. take-default needs it beside "
                              "the handle: a handle can come back for another text.", pattern=r"^[0-9a-f]{16}$"),
+            "parked": integer("Only on a parked item: the hours it waits since its last touch, 504 (21 days) or "
+                              "more. A parked item is not in the open list and not in its count; it comes back when "
+                              "it is touched (his yes U5 of 2026-12-21).", minimum=0),
         }, required=["code", "item", "text", "has_default", "app"], closed=True),
         "OwnerItems": obj({"items": array(ref("OwnerItem"), "Project decisions in owner status order and limits."),
                            "written": string(format="date-time"), "stale": boolean()}),

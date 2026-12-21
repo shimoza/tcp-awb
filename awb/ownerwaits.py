@@ -16,6 +16,12 @@ The board runs as the work user and cannot read the owner's state folder, so eac
 one row per project code with open waits, its count and the first-seen time of its oldest open wait. Codes,
 counts and times only; `awb board show` checks every cell against its form before it shows the column.
 
+Parking (his yes U5 of 2026-12-21): an open entry of a project code whose wait since its last touch is PARK_DAYS or
+longer is parked. A parked item leaves the list of `awb owner status`, its count and the open column of the summary;
+it is listed under "parked" with its age and counted in the column parked. It comes back when it is touched: its
+text changes (a new key opens a new entry), he answers it (the answered item is quiet, its entry closes) or
+`awb owner status --unpark CODE` gives every open entry of CODE the time of now as its touch.
+
 The labels passed the name check of `collect` before they get here (a label with a hit is "?").
 """
 from __future__ import annotations
@@ -39,8 +45,12 @@ MAX_ENTRIES = 5000
 MAX_BYTES = 4 * 1024 * 1024
 SUMMARY_MAX = 64 * 1024
 STALE_HOURS = 3
+PARK_DAYS = 21
+"""An item of a project that waits this long since its last touch is parked (his yes U5 of 2026-12-21)."""
 """A summary older than this is not a measurement any more: the board says so instead of showing hours."""
 HEADER = "code\topen\tsince"
+PARKED_HEADER = "# parked"
+"""The section after the rows, only when an item is parked: one row `code<TAB>parked waits` per project code."""
 _TIME = "%Y-%m-%dT%H:%M:%SZ"
 _TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 _KEY_RE = re.compile(r"[0-9a-f]{16}")
@@ -85,6 +95,8 @@ def _valid(e) -> bool:
         parse(e["first"]), parse(e["last"])
         if e.get("end") is not None:
             parse(e["end"])
+        if e.get("touched") is not None:
+            parse(e["touched"])
     except (KeyError, ValueError):
         return False
     return True
@@ -175,10 +187,46 @@ def hours_text(h: float) -> str:
     return "<1 h" if h < 1 else "%d h" % int(h)
 
 
+def since(e: dict) -> str:
+    """The start of the wait of entry E: its first sight or its last touch when that is later."""
+    t = e.get("touched")
+    return t if t and t > e["first"] else e["first"]
+
+
+def is_parked(e: dict, now: dt.datetime) -> bool:
+    from awb import codes
+
+    return (e["end"] is None and codes.is_project_code(e["code"])
+            and hours(since(e), now) >= PARK_DAYS * 24)
+
+
 def open_waits(entries: list[dict], now: dt.datetime | None = None) -> dict[str, float]:
-    """key -> hours of every open entry."""
+    """key -> hours of every open entry since its last touch."""
     now = _now(now)
-    return {e["key"]: hours(e["first"], now) for e in entries if e["end"] is None}
+    return {e["key"]: hours(since(e), now) for e in entries if e["end"] is None}
+
+
+def touch(code: str, now: dt.datetime | None = None, path: Path | None = None) -> int:
+    """`awb owner status --unpark CODE`: every open entry of CODE gets NOW as its touch, so its parked items come
+    back to the list. Returns how many entries were touched. Raises OSError when the history cannot be written."""
+    now = _now(now)
+    path = Path(path or history_path())
+    if path.parent.is_symlink() or not path.parent.is_dir():
+        raise FileNotFoundError("no state folder")
+    lock_fd = os.open(path.parent / LOCK, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        entries = load(path)
+        n = 0
+        for e in entries:
+            if e["end"] is None and e["code"] == code:
+                e["touched"] = stamp(now)
+                n += 1
+        if n:
+            _write_json(path, entries)
+    finally:
+        os.close(lock_fd)
+    return n
 
 
 def annotate(items, entries: list[dict], now: dt.datetime | None = None) -> None:
@@ -193,22 +241,31 @@ def annotate(items, entries: list[dict], now: dt.datetime | None = None) -> None
 # -- the summary of the shared side, for the board -------------------------------------------------------------------
 
 
-def summary_rows(entries: list[dict]) -> list[tuple[str, int, str]]:
-    """(code, open waits, first seen of the oldest) per project code with an open wait, by code."""
+def summary_rows(entries: list[dict], now: dt.datetime | None = None) -> list[tuple[str, int, str, int]]:
+    """(code, open waits, start of the oldest open one or "-", parked waits) per project code with an open wait, by
+    code. A parked wait counts in the last place alone."""
     from awb import codes
 
+    now = _now(now)
     out: dict[str, list] = {}
     for e in entries:
         if e["end"] is None and codes.is_project_code(e["code"]):
-            row = out.setdefault(e["code"], [0, e["first"]])
+            row = out.setdefault(e["code"], [0, None, 0])
+            if is_parked(e, now):
+                row[2] += 1
+                continue
             row[0] += 1
-            row[1] = min(row[1], e["first"])
-    return [(c, n, since) for c, (n, since) in sorted(out.items())]
+            row[1] = min(row[1] or since(e), since(e))
+    return [(c, n, first or "-", parked) for c, (n, first, parked) in sorted(out.items())]
 
 
 def summary_text(entries: list[dict], now: dt.datetime) -> str:
+    rows = summary_rows(entries, now)
     lines = ["# owner waits, written %s" % stamp(now), HEADER]
-    lines += ["%s\t%d\t%s" % row for row in summary_rows(entries)]
+    lines += ["%s\t%d\t%s" % row[:3] for row in rows if row[1]]
+    parked = [(row[0], row[3]) for row in rows if row[3]]
+    if parked:
+        lines += [PARKED_HEADER] + ["%s\t%d" % row for row in parked]
     return "\n".join(lines) + "\n"
 
 
@@ -269,8 +326,9 @@ def _read_small(path, cap: int) -> str | None:
 
 
 def read_summary(p, now: dt.datetime | None = None) -> dict:
-    """What the board shows: {"state": "missing" | "stale" | "ok", "written": time or None, "hours": {code: h}}.
-    Every row is checked against its form; a row that fails is left out."""
+    """What the board shows: {"state": "missing" | "stale" | "ok", "written": time or None, "hours": {code: h},
+    "parked": {code: n} only when an item is parked}. Every row is checked against its form; a row that fails is left out. A code whose open
+    waits are all parked has no hours."""
     from awb import codes
 
     now = _now(now)
@@ -288,15 +346,24 @@ def read_summary(p, now: dt.datetime | None = None) -> dict:
     if now - written > dt.timedelta(hours=STALE_HOURS):
         return {"state": "stale", "written": stamp(written), "hours": {}}
     out: dict[str, float] = {}
+    parked: dict[str, int] = {}
+    in_parked = False
     for line in lines[2:]:
+        if line == PARKED_HEADER:
+            in_parked = True
+            continue
         cells = line.split("\t")
+        if in_parked:
+            if len(cells) == 2 and codes.is_project_code(cells[0]) and re.fullmatch(r"[1-9][0-9]{0,4}", cells[1]):
+                parked[cells[0]] = int(cells[1])
+            continue
         if len(cells) != 3 or not codes.is_project_code(cells[0]) or not re.fullmatch(r"[1-9][0-9]{0,4}", cells[1]):
             continue
         try:
             out[cells[0]] = hours(cells[2], now)
         except ValueError:
             continue
-    return {"state": "ok", "written": stamp(written), "hours": out}
+    return {"state": "ok", "written": stamp(written), "hours": out, **({"parked": parked} if parked else {})}
 
 
 # -- awb owner status --history CODE ---------------------------------------------------------------------------------
@@ -320,6 +387,7 @@ def history_lines(code: str, entries: list[dict], now: dt.datetime | None = None
              "start                 end                   hours  where"]
     for e in mine:
         end = parse(e["end"]) if e["end"] else now
-        lines.append("%-20s  %-20s  %5s  %s" % (_show(e["first"]), _show(e["end"]) if e["end"] else "open",
+        state = "open, parked" if is_parked(e, now) else "open"
+        lines.append("%-20s  %-20s  %5s  %s" % (_show(e["first"]), _show(e["end"]) if e["end"] else state,
                                                hours_text(hours(e["first"], end)), e["where"] or "-"))
     return lines

@@ -545,6 +545,8 @@ def invented_blocklist(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("AWB_REPORT_CODES", str(own / "report-codes"))
     # never the state of the regular host check of the host (awb host watch)
     monkeypatch.setenv("AWB_HOST_WATCH", str(own / "host-watch" / "state.json"))
+    # never the failed units the OnFailure= mails of the host recorded (awb/unitfail.py)
+    monkeypatch.setenv("AWB_UNIT_FAILED", str(own / "unit-failed"))
     monkeypatch.setenv("AWB_PRICE_API", DEAD_URL)
     from awb.tcp import mirror
     monkeypatch.setattr(mirror, "ORG_API", DEAD_URL + "orgs/%s/repos?page=%d")

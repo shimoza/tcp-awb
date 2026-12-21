@@ -18,7 +18,8 @@
 # awb-refresh-weekly.timer is enabled, fires Saturday 17:00 UTC and its unit runs awb refresh weekly as the owner
 # (fact-check F5); awb-report-codes.timer is enabled, fires every hour and its unit runs awb report --codes
 # --from-shared --put --if-changed as the owner (task R1), awb-report-codes-work.timer is enabled, fires every hour
-# and its unit runs awb report --codes --to-shared as the work user (task R1b). The egress table of the work user is loaded in the mode of the host file, takes
+# and its unit runs awb report --codes --to-shared as the work user (task R1b). Every awb unit names
+# OnFailure=awb_unit_failed@%n.service, the template that mails the owner (UX fix 2). The egress table of the work user is loaded in the mode of the host file, takes
 # the work user's uid alone, lets an established connection pass only with the mark of the allow rules, counts a
 # planted connection of the work user to 192.0.2.1 (and refuses it in the mode enforce) and leaves one of the owner's
 # uid, which the key service runs under, uncounted; its timer is active. That an established connection opened before
@@ -375,6 +376,20 @@ allowed "the timer $REFRESH_WEEKLY_UNIT.timer is enabled, fires Saturday 17:00 U
     grep -qx "OnCalendar=Sat \*-\*-\* 17:00:00 UTC" "$4"' \
     verify "/etc/systemd/system/$REFRESH_WEEKLY_UNIT.service" "$owner" "$REFRESH_WEEKLY_UNIT" \
     "/etc/systemd/system/$REFRESH_WEEKLY_UNIT.timer"
+# UX review 2026-12-21, fix 2: the drop-ins of the prefix awb- give every awb-* unit the owner's mail template in
+# OnFailure=; systemd itself is asked for each installed unit (a template has no instance to ask). The template's own
+# name starts with awb_, so no drop-in reaches it
+allowed "every awb unit names OnFailure=awb_unit_failed@%n.service and the template mails the owner as the owner" \
+    sh -c 'for k in service timer; do d="$1/awb-.$k.d/10-awb-on-failure.conf";
+    test "$(stat -c "%U %a" -- "$d")" = "root 644" && grep -qx "OnFailure=awb_unit_failed@%n.service" "$d" || exit 1;
+    done; n=0; for f in "$1"/awb-*.service "$1"/awb-*.timer; do [ -f "$f" ] || continue; u=${f##*/};
+    case "$u" in *@.*) continue ;; esac; n=$((n + 1));
+    systemctl show -p OnFailure --value "$u" | grep -q "awb_unit_failed@$u.service" || exit 1; done;
+    [ "$n" -gt 0 ] && test "$(stat -c "%U %a" -- "$1/awb_unit_failed@.service")" = "root 644" &&
+    grep -qx "User=$2" "$1/awb_unit_failed@.service" &&
+    grep -qx "ExecStart=/usr/local/bin/awb owner failed %i" "$1/awb_unit_failed@.service" &&
+    ! grep -q "^OnFailure=" "$1/awb_unit_failed@.service"' \
+    verify /etc/systemd/system "$owner"
 
 # --------------------------------------------------------------------------- the egress filter (seal/egress)
 

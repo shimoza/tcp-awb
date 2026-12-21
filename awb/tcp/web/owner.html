@@ -182,6 +182,7 @@ body{margin:0}
 <section class="view" id="v-decisions" aria-labelledby="t-decisions" hidden>
 <div class="head"><div><h1 id="t-decisions" tabindex="-1">Decisions</h1><p class="sub">The open decisions of the projects. Take the default here or answer several at once at the desk.</p></div></div>
 <section class="panel" aria-labelledby="h-decisions"><header><h2 id="h-decisions">Open decisions</h2><span class="hint" id="decisions-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
+<section class="panel" aria-labelledby="h-parked"><header><h2 id="h-parked">Parked</h2><span class="hint" id="parked-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Waits</th></tr></thead><tbody id="parked"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note">An item that waits 21 days or longer is parked: it leaves the open list and its count. It comes back when it is touched: its text changes, you answer it or awb owner status --unpark CODE.</p></section>
 </section>
 
 <section class="view" id="v-docsrep" aria-labelledby="t-docsrep" hidden>
@@ -428,12 +429,16 @@ function paintHome(){
     railCount("home",waiting,waiting?"warn":s&&d?"ok":"");
     /* the counter tiles */
     var box=el("home-tiles");clear(box);
-    countTile(box,"decisions","Decisions",d?String(items.length):"-",d?(items.length?withDefault+" with a default":"none open"):"not read yet",!d?"":items.length?"warn":"ok");
+    var parkedN=d?(d.parked||[]).length:0,parkedLine=parkedN?", "+parkedN+" parked":"";
+    countTile(box,"decisions","Decisions",d?String(items.length):"-",d?(items.length?withDefault+" with a default"+parkedLine:"none open"+parkedLine):"not read yet",!d?"":items.length?"warn":"ok");
     countTile(box,"docsrep","Documentation drafts",s?String(docsWait.length):"-",s?(docs.length?docsWait.length+" of "+docs.length+" wait for you":"no draft"):"not read yet",!s?"":docsWait.length?"warn":"ok");
     countTile(box,"work","Asks that block",s?String(blocking.length):"-",s?asks.length+" open asks, "+(q.readable?(q.rows||[]).length+" queue rows":"queue not readable"):"not read yet",!s?"":blocking.length?"crit":!q.readable?"warn":"ok");
     countTile(box,"names","Name review",s?String(namesWait):"-",s?wipeWait+" wipe, "+xc+" cross-check; "+(wl.learned||0)+" learned, "+(wl.refused||0)+" refused":"not read yet",!s?"":namesWait?"warn":"ok");
     countTile(box,"budget","Budget",s?String(bWarn+bAsk):"-",!s?"not read yet":!b.readable?"not known":bWarn+" warnings, "+bAsk+" wait on you",!s||!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
-    countTile(box,"system","System",h||s?String(bad+warn):"-",h||s?(bad||warn?bad+" red, "+warn+" amber":s&&h?"all green":s?"health not read":"state not read"):"not read yet",bad?"crit":warn?"warn":s&&h?"ok":"");
+    /* UX review 2026-12-21, fix 2: a failed awb unit is named first on the System tile, red */
+    var failedUnits=s&&s.host?(s.host.units||[]):[];
+    var sysLine=failedUnits.length?failedUnits.length+" unit"+(failedUnits.length===1?"":"s")+" FAILED: "+failedUnits.slice(0,3).map(function(u){return u.unit.replace(/\.service$/,"");}).join(", ")+(failedUnits.length>3?", ...":"")+(bad+warn>1?"; "+bad+" red, "+warn+" amber":""):null;
+    countTile(box,"system","System",h||s?String(bad+warn):"-",sysLine||(h||s?(bad||warn?bad+" red, "+warn+" amber":s&&h?"all green":s?"health not read":"state not read"):"not read yet"),failedUnits.length||bad?"crit":warn?"warn":s&&h?"ok":"");
     if(s){el("home-sub").textContent="Only what needs your word or your eye. Every tile opens its section. As of "+when(s.written)+(s.stale?", older than five minutes":"")+".";}
     if(SEEN.error){el("home-sub").textContent="The owner state could not be read: "+SEEN.error+(s?" The counters are from "+when(s.written)+".":" The counters below are not complete.")+" The page tries again every minute.";
       if(!s){waitEmpty(el("home-docs"),"Not read.");waitEmpty(el("home-asks"),"Not read.");}}
@@ -460,7 +465,7 @@ function paintHome(){
         var n=document.createElement("b");n.textContent=String(per[c].n);
         a.appendChild(i);a.appendChild(t);a.appendChild(n);li.appendChild(a);list.appendChild(li);
       });
-      el("decisions-hint").textContent=items.length+" open, "+withDefault+" with a default";
+      el("decisions-hint").textContent=items.length+" open, "+withDefault+" with a default"+parkedLine;
     }
   }catch(e){var t=el("home-tiles");if(t){t.textContent="The counters are not available: "+e.message;}}
 }
@@ -671,6 +676,9 @@ function daemon(d){if(!d){return ["-",""];}var t=d.state==="unlocked"||d.state==
 function loadState(){
   return api("/api/owner/state").then(function(s){
     csrf=s.csrf||"";SEEN.state=s;SEEN.error="";showAsks(s);showQueue(s);showRunning(s);showGrants(s);showSent(s);showRequests(s);showDocsReports(s);showBudget(s);var fa=s.facts||{},fb=el("facts");clear(fb);tile(fb,"Facts",fa.readable?fa.facts+" standing, "+fa.untimed+" without a timer, "+(fa.no_source?fa.no_source+" with no source that can change, ":"")+fa.wasted_count+" wasted rechecks, highest error rate "+((fa.rates.service||[])[0]||{key:"-"}).key:"not read yet",fa.readable?"ok":"warn");showDemand(s.demand||{});showQuestions(s.questions||{});var box=el("state");clear(box);
+    var fu=(s.host||{}).units||[];
+    /* UX review 2026-12-21, fix 2: the failed units first, red; each one mailed you when it failed */
+    if(fu.length){tile(box,"Failed units",fu.map(function(u){return u.unit+" ("+u.result+") since "+when(u.since);}).join("; "),"bad");}
     var v=daemon(s.vault),k=daemon(s.keys);
     tile(box,"Vault",v[0],v[1]);tile(box,"Key service",k[0],k[1]);
     tile(box,"Release",s.deployed&&s.deployed.release?String(s.deployed.release).slice(0,12):"-");
@@ -714,8 +722,8 @@ function loadState(){
     if(cl.length){tile(box,"Claude logins",cl.map(function(r){return r.user+" "+(r.version||"?")+(r.state==="ok"||r.state==="soon"?", ends "+(r.until||r.from):r.state==="over"?", login ended":r.state==="off"?", no login":r.state==="unknown"?", end not named":", no answer");}).join("; "),clw.some(function(r){return r.state!=="soon";})?"bad":clw.length?"warn":"ok");}
     if(s.stale){tile(box,"Owner status","not written since "+when(s.written),"bad");}
     var note=[];
+    hu.forEach(function(u){note.push(u.unit+" failed ("+u.result+") since "+when(u.since)+": journalctl -u "+u.unit+" -n 50 as ubuntu in your terminal.");});
     if(bad.length){note.push(bad.length+" imported file(s) failed and have no copy. The originals are in the vault: fix the cause, then run the redo command of the tile Failed imports.");}
-    hu.forEach(function(u){note.push(u.unit+" failed ("+u.result+") since "+when(u.since)+".");});
     hd.forEach(function(d){note.push(d.path+" differs from the release ("+d.what+") since "+when(d.since)+": "+(d.repair==="deploy"?"the next deploy repairs it.":"only the full seal repairs it."));});
     cb.forEach(function(r){note.push(r.channel+": "+r.why+".");});
     ha.forEach(function(a){note.push(a.count+" file"+(a.count===1?"":"s")+" under "+a.area+" cannot be read by the other side (owner or work user).");});
@@ -747,7 +755,14 @@ var SENT={},GONE={};
 function itemKey(item){return [item.code,handle(item),item.digest||"",item.text].join(" ");}
 function loadDecisions(){
   return api("/api/owner/items").then(function(d){
+    /* his yes U5 of 2026-12-21: an item parked by its age leaves the open list and the count, listed under Parked */
+    var parked=d.items.filter(function(i){return i.parked!=null;});
+    d=Object.assign({},d,{items:d.items.filter(function(i){return i.parked==null;}),parked:parked});
     SEEN.items=d;paintHome();
+    var pb=el("parked");clear(pb);
+    el("parked-hint").textContent=parked.length?parked.length+" parked":"none";
+    if(!parked.length){empty(pb,3,"No parked item.");}
+    parked.forEach(function(item){var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);cell(tr,item.parked>=48?Math.floor(item.parked/24)+" days":item.parked+" h");pb.appendChild(tr);});
     var body=el("decisions");clear(body);
     el("decisions-note").textContent=d.stale?"The decisions are older than five minutes ("+when(d.written)+"). Reload for the latest status.":"";
     if(!d.items.length){empty(body,3,"No decisions.");return true;}

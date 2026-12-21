@@ -13471,6 +13471,10 @@ components:
           type: string
           description: "The first 16 signs of the SHA-256 of the whole item text. take-default needs it beside the handle: a handle can come back for another text."
           pattern: "^[0-9a-f]{16}$"
+        parked:
+          type: integer
+          description: "Only on a parked item: the hours it waits since its last touch, 504 (21 days) or more. A parked item is not in the open list and not in its count; it comes back when it is touched (his yes U5 of 2026-12-21)."
+          minimum: 0
       required:
         - code
         - item

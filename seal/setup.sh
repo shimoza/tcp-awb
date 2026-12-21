@@ -100,6 +100,8 @@ RECHECK_WATCH_UNIT=awb-kb-recheck-watch   # .service and .timer: awb kb recheck-
 IMPORT_AUTO_UNIT=awb-import-auto          # .service and .timer: awb import --auto as the owner every 2 minutes (lc-laptop-clean)
 DATASET_WEEKLY_UNIT=awb-dataset-weekly    # .service and .timer: awb dataset weekly as the owner, Monday 06:00 UTC (task KS)
 REFRESH_WEEKLY_UNIT=awb-refresh-weekly    # .service and .timer: awb refresh weekly as the owner, Saturday 17:00 UTC
+UNIT_FAILED_UNIT=awb_unit_failed@.service  # OnFailure= of every awb unit: a mail to the owner at once (awb/unitfail.py)
+UNIT_FAILED_DROPIN=10-awb-on-failure.conf  # in awb-.service.d/ and awb-.timer.d/: systemd adds it to every awb-* unit
 BUILD_MODEL_DEFAULT=login             # D-S7 changed: his subscription login; build_model = key in the host file is the fallback
 BUILD_MODEL_KEY=/etc/awb/build-model.key     # the owner's copy for the runner (build_model = key), never printed
 BUILD_MODEL_KEY_SOURCE=/etc/awb/anthropic.key   # the default source; build_model_key_source in the host file wins
@@ -1096,6 +1098,7 @@ step_units() {
         write_file "$UNITS_DIR/$name" 644 root:root < <(sed -e "s|@OWNER@|$owner|g" -e "s|@OWNER_HOME@|$owner_home|g" "$f")
     done
     [ "$units_only" -eq 1 ] || build_failed_unit
+    [ "$units_only" -eq 1 ] || unit_failed_unit
     [ "$units_only" -eq 1 ] || build_nudge_unit
     [ "$units_only" -eq 1 ] || owner_status_unit
     [ "$units_only" -eq 1 ] || recheck_watch_unit
@@ -1793,6 +1796,66 @@ ExecStart=$BIN_LINK build failed %i
 TimeoutStartSec=60
 LimitCORE=0
 EOF
+}
+
+unit_failed_unit() {
+    # written by step_units (not in --units-only) like the build template above (UX review 2026-12-21, his yes U2: a
+    # failed unit mails him at once, mail only). The OnFailure= line is one drop-in of the prefix awb-: systemd adds
+    # it to every unit whose name starts with awb-, the ones of this script, of seal/*.service, of the work jobs and
+    # every later one. The template's own name starts with awb_, so its failure never starts it again
+    local kind
+    info "$UNIT_FAILED_UNIT: every awb-* unit names it in OnFailure= (the drop-in $UNIT_FAILED_DROPIN of awb-.service.d"
+    info "and awb-.timer.d); as the owner it mails him the failed unit, the time in German time and the last journal"
+    info "lines through the check of the owner status (awb owner failed) and keeps one row for awb owner status and"
+    info "the console"
+    write_file "$UNITS_DIR/$UNIT_FAILED_UNIT" 644 root:root <<EOF
+# Written by seal/setup.sh (UX review 2026-12-21, fix 2). Every awb-* unit names awb_unit_failed@%n.service in
+# OnFailure= through the drop-in awb-.service.d/$UNIT_FAILED_DROPIN (and awb-.timer.d/): one mail through the key
+# service's notify, the unit, the time and the last journal lines of the run (a line with a secret, a key, a token or
+# a home path withheld) and one row in failed.json of its state folder for awb owner status. Its name starts with awb_, so no
+# drop-in of the prefix awb- reaches it and its own failure starts nothing. The journal is read through the group
+# systemd-journal; the mail goes over the key service's unix socket, so no address family but unix.
+[Unit]
+Description=Architect Workbench: mail the owner that the unit %i failed
+
+[Service]
+Type=oneshot
+User=$owner
+Group=$WORK_GROUP
+SupplementaryGroups=systemd-journal
+UMask=0027
+Environment=AWB_CONF=$CONF_FILE
+Environment=AWB_UNIT_FAILED=/var/lib/awb-unit-failed
+StateDirectory=awb-unit-failed
+StateDirectoryMode=0700
+ExecStart=$BIN_LINK owner failed %i
+TimeoutStartSec=120
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+LimitCORE=0
+EOF
+    for kind in service timer; do
+        run install -d -o root -g root -m 755 "$UNITS_DIR/awb-.$kind.d"
+        write_file "$UNITS_DIR/awb-.$kind.d/$UNIT_FAILED_DROPIN" 644 root:root <<EOF
+# Written by seal/setup.sh (UX review 2026-12-21, fix 2): every awb-* $kind mails the owner when it fails.
+[Unit]
+OnFailure=awb_unit_failed@%n.service
+EOF
+    done
 }
 
 build_nudge_unit() {

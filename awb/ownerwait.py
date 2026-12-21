@@ -35,6 +35,13 @@ check inside (DMZ 4).
 
 `awb owner status` and `awb owner status --record` pass record=True to `collect`: the items go into the wait history
 (awb/ownerwaits.py) and each line ends with "waits N h".
+
+A failed awb unit (awb/unitfail.py, OnFailure= of every unit of the seal, UX review 2026-12-21 fix 2) is the first
+line of the list, "FAILED", until systemd says its next run succeeded; a copy goes to the dev view for development.
+
+An item of a project that waits longer than ownerwaits.PARK_DAYS (21 days, his yes U5 of 2026-12-21) is parked: it
+leaves the list and its count and is listed under "parked" with its age, until it is touched (its text changes, he
+answers it or `awb owner status --unpark CODE`).
 """
 from __future__ import annotations
 
@@ -85,6 +92,7 @@ REPORT_DIR = Path("/var/lib/awb-report-codes")   # StateDirectory= of awb-report
 REPORT_ENV = "AWB_REPORT_CODES"                  # another folder for the tests
 REPORT_STATE = "last.json"
 LAST_RECORD = ""              # the word of the last record of the wait history in this process (awb owner status --record)
+LAST_PARKED: list = []        # the items `collect` parked in this process (ownerwaits.PARK_DAYS), oldest first
 
 
 @dataclass
@@ -289,10 +297,12 @@ def page_items(p: config.Paths) -> list[dict]:
     from awb import codes, owneranswer
 
     items, _ = collect(p)
+    rows = [(it, None) for it in items] + [(it, int(it.waited or 0)) for it in LAST_PARKED]
     return [{"code": it.label, "item": it.item, "text": it.text,
              "has_default": it.has_default, "app": it.app,
-             **({"handle": it.handle, "digest": owneranswer.item_hash(it.source)} if it.handle else {})}
-            for it in items if it.kind == "owner" and it.item is not None and codes.is_project_code(it.label)]
+             **({"handle": it.handle, "digest": owneranswer.item_hash(it.source)} if it.handle else {}),
+             **({"parked": hours} if hours is not None else {})}
+            for it, hours in rows if it.kind == "owner" and it.item is not None and codes.is_project_code(it.label)]
 
 
 def validate_status(status: dict) -> None:
@@ -340,7 +350,11 @@ def _validate_decisions(status: dict) -> None:
         if isinstance(row, dict) and "digest" in row and not (isinstance(row["digest"], str)
                                                               and re.fullmatch(r"[0-9a-f]{16}", row["digest"])):
             raise status_shape.StatusError("the status field decisions has an unexpected shape")
-        if (not isinstance(row, dict) or set(row) - {"handle", "digest"} != keys or not isinstance(row["code"], str) or
+        if isinstance(row, dict) and "parked" in row and not (type(row["parked"]) is int and
+                                                              0 <= row["parked"] <= 10 ** 6):
+            raise status_shape.StatusError("the status field decisions has an unexpected shape")
+        if (not isinstance(row, dict) or set(row) - {"handle", "digest", "parked"} != keys or
+                not isinstance(row["code"], str) or
                 not codes.is_project_code(row["code"]) or type(row["item"]) is not int or row["item"] < 0 or
                 not isinstance(row["has_default"], bool) or
                 not isinstance(row["text"], str) or not 0 < len(row["text"]) <= TEXT_MAX or
@@ -1035,6 +1049,32 @@ def host_items(path: Path | None = None, now: datetime.datetime | None = None) -
     return [Item("host", text[len("host: "):], "", source=key)]
 
 
+def unit_items(path: Path | None = None, run=None) -> list[Item]:
+    """The awb units whose OnFailure= mail went out (awb/unitfail.py) and that have not run with success since: one
+    item each for him, first and marked FAILED and one for the dev view of development. Unit names, words and German
+    times only."""
+    import subprocess
+
+    from awb import unitfail, when
+
+    try:
+        rows = unitfail.current(path, run or subprocess.run)
+    except Exception:
+        return []
+    out: list[Item] = []
+    for r in rows:
+        try:
+            since = when.full(datetime.datetime.strptime(r["since"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=datetime.timezone.utc))
+        except ValueError:
+            since = r["since"]
+        text = "%s FAILED (%s) at %s, mailed; journalctl -u %s -n 50" % (r["unit"], r["result"], since, r["unit"])
+        out.append(Item("unit", text, "", kind="failed", source="unit failed %s" % r["unit"]))
+        out.append(Item("unit", "%s failed (%s) at %s: development reads the journal" % (r["unit"], r["result"], since),
+                        "", kind="dev", source="unit failed dev %s" % r["unit"]))
+    return out
+
+
 def client_items(path: Path | None = None) -> list[Item]:
     """A Claude login of this host that ends soon or has ended (awb/clients.py), with the command that renews it: the
     login is his alone, in his browser."""
@@ -1059,7 +1099,9 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
     from awb import devask, projects
 
     p = p or config.paths()
-    items, parked = open_items(p)
+    items = unit_items()                                      # a failed unit first (UX fix 2)
+    owner, parked = open_items(p)
+    items += owner
     items += queue_items(queue)
     items += export_items(p, queue)
     commits = projects.note_commits()
@@ -1092,10 +1134,42 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
             steps = statusstep.of("%s: %s" % (it.label, it.text))
             if steps and not statusstep.his(steps):
                 it.kind = "dev"           # a status line whose step is not his: off his list, on the dev view
+    global LAST_PARKED
     if record:
         global LAST_RECORD
         LAST_RECORD = record_waits(p, items, online, now)
+    else:
+        _annotate_only(items, online, now)
+    items, LAST_PARKED = park(items, now)
     return decide(items, view, code), parked
+
+
+def _annotate_only(items: list[Item], skip: list[Item] = (), now: datetime.datetime | None = None) -> None:
+    """The hours of the wait history on ITEMS without recording them (the mail, the console): a history that cannot
+    be read leaves them without hours."""
+    from awb import ownerwaits
+
+    try:
+        ownerwaits.annotate(waiting(items, skip), ownerwaits.load(), now)
+    except Exception:
+        pass
+
+
+def park(items: list[Item], now: datetime.datetime | None = None) -> tuple[list[Item], list[Item]]:
+    """(the items that stay, the parked ones): an item of a project that waits ownerwaits.PARK_DAYS or longer since
+    it was last touched is parked (his yes U5 of 2026-12-21). A failure, a system item or an item without hours
+    never is."""
+    from awb import codes, ownerwaits
+
+    stay, parked = [], []
+    for it in items:
+        if (it.waited is not None and it.kind not in ("failed", "dev", "done", "more") and codes.is_project_code(it.label)
+                and it.waited >= ownerwaits.PARK_DAYS * 24):
+            parked.append(it)
+        else:
+            stay.append(it)
+    parked.sort(key=lambda it: -(it.waited or 0.0))
+    return stay, parked
 
 
 def waiting(items: list[Item], skip: list[Item] = ()) -> list[Item]:
@@ -1130,10 +1204,14 @@ def count(items: list[Item]) -> int:
     return sum(1 for it in items if it.kind != "more")
 
 
-def render(items: list[Item], parked: int, note_lines: list[str] | tuple = ()) -> list[str]:
-    """The list: one line per item, the block indented under it, then the notes. A status line that names no step
-    gets its step lines under it (`statusstep.lines`: whose step it is and the command)."""
-    from awb import statusstep
+def render(items: list[Item], parked: int, note_lines: list[str] | tuple = (),
+           parked_items: list[Item] | None = None) -> list[str]:
+    """The list: one line per item, the block indented under it, the parked items with their age, then the notes. A
+    status line that names no step gets its step lines under it (`statusstep.lines`: whose step it is and the
+    command). PARKED_ITEMS None takes the ones the last `collect` parked."""
+    from awb import ownerwaits, statusstep
+
+    parked_items = LAST_PARKED if parked_items is None else parked_items
 
     if not items:
         head = ["nothing waits on you"]
@@ -1161,6 +1239,11 @@ def render(items: list[Item], parked: int, note_lines: list[str] | tuple = ()) -
             lines += statusstep.lines(line)
     if parked:
         lines.append("%d parked project%s not listed" % (parked, "" if parked == 1 else "s"))
+    if parked_items:
+        lines.append("parked: %d item%s older than %d days, back when touched (awb owner status --unpark CODE)" % (
+            len(parked_items), "" if len(parked_items) == 1 else "s", ownerwaits.PARK_DAYS))
+        for it in parked_items:
+            lines.append("    %s: %s  waits %s" % (it.label, it.shown or it.text, ownerwaits.hours_text(it.waited or 0)))
     for ln in note_lines:
         lines += [ln] + statusstep.lines(ln)
     return lines
@@ -1202,7 +1285,10 @@ def mail(p: config.Paths | None = None, send=None, queue: Path | None = None, ru
         lines.insert(1, "%d unclear item%s, the project rewrites %s" % (
             unclear, "" if unclear == 1 else "s", "it" if unclear == 1 else "them"))
     body = fit(lines)
-    subject = ("Workbench: %d item%s wait on you" % (count(items), "" if count(items) == 1 else "s") if items
+    failed = sum(1 for it in items if it.kind == "failed")
+    subject = ("Workbench: %d unit%s FAILED, %d item%s wait on you" % (
+        failed, "" if failed == 1 else "s", count(items), "" if count(items) == 1 else "s") if failed
+               else "Workbench: %d item%s wait on you" % (count(items), "" if count(items) == 1 else "s") if items
                else "Workbench: nothing waits on you, %d note%s" % (len(note_lines), "" if len(note_lines) == 1 else "s"))
     try:
         word = send(subject, body)

@@ -63,6 +63,13 @@ The seal keeps the register of names away from every working session. It uses tw
   owner with the group `awb`; while a runner holds its lock it writes nothing (the runner reports the unit), else
   one `failed` row in `tcp-shared/build/state.tsv`, which the board line shows until the runner writes the file
   again.
+- `awb_unit_failed@.service` and the drop-ins `awb-.service.d/10-awb-on-failure.conf`, `awb-.timer.d/10-awb-on-failure.conf`
+  (written by `setup.sh` with the units): systemd adds the drop-in of the prefix awb- to every awb-* unit, so each one
+  names `OnFailure=awb_unit_failed@%n.service`. The template runs `awb owner failed <unit>` as the owner with the
+  group `awb` and `systemd-journal`: one mail through the key service's notify (the unit, the time in MEZ or MESZ,
+  the last journal lines of the run, a line with a secret, a key, a token or a home path withheld) and one row in `/var/lib/awb-unit-failed/failed.json`
+  for `awb owner status` and the console. Its name starts with `awb_`, so no drop-in reaches it and its own failure
+  starts nothing. `verify.sh` asks systemd for the OnFailure of every installed awb unit.
 - `build-claude/settings.json`: the client settings of a build task (section "The build side").
 - `../hooks-build/`: the commit hooks of a build clone, installed with every release as
   `/opt/tcp-awb/src/hooks-build`.
