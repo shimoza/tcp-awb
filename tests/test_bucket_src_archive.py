@@ -75,8 +75,8 @@ def test_a_put_key_of_src_is_a_put_and_archive_or_in_never(key, ok):
 
 def test_a_markdown_put_goes_to_src_its_page_to_the_top_and_get_it_names_the_page(svc, lab, lab_project, capsys):
     c = lab_project.code
-    out, _ = put([str(write(lab_project, "r.md", LETTER)), "--as", "reply.md"], capsys)
-    md, page = src(c) + "reply.md", folder(c) + "reply.html"
+    out, _ = put([str(write(lab_project, "r.md", LETTER)), "--as", "plan.md"], capsys)
+    md, page = src(c) + "plan.md", folder(c) + "plan.html"
     assert puts(lab, c) == [page, md]
     lines = out.splitlines()
     assert lines[-1] == xchg.get_it_line("awb-lab-eu-de", page) and "folder %s " % folder(c) in lines[-1]
@@ -86,18 +86,18 @@ def test_a_markdown_put_goes_to_src_its_page_to_the_top_and_get_it_names_the_pag
 
 def test_a_russian_reading_copy_goes_to_src_with_its_page(svc, lab, lab_project, capsys):
     c = lab_project.code
-    put([str(write(lab_project, "r.md", RUSSIAN)), "--as", "reply.md", "--lang", "ru"], capsys)
-    assert puts(lab, c) == [src(c) + "reply-ru.html", src(c) + "reply-ru.md"]
-    put([str(write(lab_project, "letter.html", "<p>ru</p>\n")), "--as", "letter.html", "--lang", "ru"], capsys)
-    assert src(c) + "letter-ru.html" in lab.objects
+    put([str(write(lab_project, "r.md", RUSSIAN)), "--as", "plan.md", "--lang", "ru"], capsys)
+    assert puts(lab, c) == [src(c) + "plan-ru.html", src(c) + "plan-ru.md"]
+    put([str(write(lab_project, "notes.html", "<p>ru</p>\n")), "--as", "notes.html", "--lang", "ru"], capsys)
+    assert src(c) + "notes-ru.html" in lab.objects
 
 
 def test_evidence_goes_to_src_and_the_deliverable_stays_at_the_top(svc, lab, lab_project, capsys):
     c = lab_project.code
     put([str(write(lab_project, "calls.json", '{"a": 1}\n')), "--as", "api-calls.json"], capsys)
     put([str(write(lab_project, "run.txt", "ok\n")), "--as", "run.txt"], capsys)
-    put([str(write(lab_project, "letter.html", "<p>de</p>\n")), "--as", "reply.html", "--lang", "de"], capsys)
-    assert puts(lab, c) == [folder(c) + "reply-de.html", src(c) + "api-calls.json", src(c) + "run.txt"]
+    put([str(write(lab_project, "notes.html", "<p>de</p>\n")), "--as", "plan.html", "--lang", "de"], capsys)
+    assert puts(lab, c) == [folder(c) + "plan-de.html", src(c) + "api-calls.json", src(c) + "run.txt"]
 
 
 def test_front_and_src_override_the_rule_and_never_go_together(svc, lab, lab_project, capsys):
@@ -111,13 +111,13 @@ def test_front_and_src_override_the_rule_and_never_go_together(svc, lab, lab_pro
 
 def test_a_name_is_free_only_when_it_is_free_at_the_top_and_in_src(svc, lab, lab_project, capsys):
     c = lab_project.code
-    put([str(write(lab_project, "r.md", LETTER)), "--as", "reply.md"], capsys)
+    put([str(write(lab_project, "r.md", LETTER)), "--as", "plan.md"], capsys)
     # an html of the same name: the top holds the page of the md, so the html is a later issue
-    put([str(write(lab_project, "r.html", "<p>x</p>\n")), "--as", "reply.html"], capsys)
-    again = "reply-%s-1432" % DAY
+    put([str(write(lab_project, "r.html", "<p>x</p>\n")), "--as", "plan.html"], capsys)
+    again = "plan-%s-1432" % DAY
     assert folder(c) + again + ".html" in lab.objects
     # an md of a name whose page would land on that html: stamped once more, md and page under one stem
-    put([str(write(lab_project, "r.md", LETTER)), "--as", "reply.md"], capsys)
+    put([str(write(lab_project, "r.md", LETTER)), "--as", "plan.md"], capsys)
     assert src(c) + again + "-2.md" in lab.objects and folder(c) + again + "-2.html" in lab.objects
     assert lab.objects[folder(c) + again + ".html"] == b"<p>x</p>\n", "never overwritten"
 
@@ -125,7 +125,7 @@ def test_a_name_is_free_only_when_it_is_free_at_the_top_and_in_src(svc, lab, lab
 # --------------------------------------------------------------------------- older issues to _archive/
 
 
-def _issue(project, capsys, clock, when, text=LETTER, name="reply.md"):
+def _issue(project, capsys, clock, when, text=LETTER, name="plan.md"):
     clock["t"] = when
     put([str(write(project, "r.md", text)), "--as", name], capsys)
 
@@ -135,7 +135,7 @@ def test_an_older_issue_moves_to_archive_three_days_after_a_newer_one_with_its_p
     c = lab_project.code
     _issue(lab_project, capsys, clock, NOW, LETTER + "first\n")
     _issue(lab_project, capsys, clock, NOW + datetime.timedelta(days=1), LETTER + "second\n")
-    newer = "reply-%s-1432" % (NOW + datetime.timedelta(days=1)).date().isoformat()
+    newer = "plan-%s-1432" % (NOW + datetime.timedelta(days=1)).date().isoformat()
     assert len(puts(lab, c)) == 4
     clock["t"] = NOW + datetime.timedelta(days=3, hours=23)          # the newer one is 2 days 23 hours old
     code, out, err = run(["xchg", "list"], capsys)
@@ -145,19 +145,19 @@ def test_an_older_issue_moves_to_archive_three_days_after_a_newer_one_with_its_p
     assert code == 0, err
     assert "moved 2 file(s) of older issues to _archive/" in out
     assert puts(lab, c) == [folder(c) + newer + ".html", src(c) + newer + ".md"]
-    assert b"first" in lab.objects[folder(c) + "_archive/reply.md"]
-    assert b"first" in lab.objects[folder(c) + "_archive/reply.html"], "the page goes with its md"
+    assert b"first" in lab.objects[folder(c) + "_archive/plan.md"]
+    assert b"first" in lab.objects[folder(c) + "_archive/plan.html"], "the page goes with its md"
     text = lab.objects[index(c)].decode("utf-8")
     assert [r["key"] for r in kx.index_rows(text, c)] == [src(c) + newer + ".md"], "the row of the moved issue goes"
     assert "## Moved to _archive/" in text
-    assert "| %s | %s |" % (src(c) + "reply.md", folder(c) + "_archive/reply.md") in text
-    assert "| %s | %s |" % (folder(c) + "reply.html", folder(c) + "_archive/reply.html") in text
+    assert "| %s | %s |" % (src(c) + "plan.md", folder(c) + "_archive/plan.md") in text
+    assert "| %s | %s |" % (folder(c) + "plan.html", folder(c) + "_archive/plan.html") in text
     # idempotent: a second list moves nothing and the record stays, also across the next put
     before = dict(lab.objects)
     code, out, _ = run(["xchg", "list"], capsys)
     assert "moved" not in out and lab.objects == before
     put([str(write(lab_project, "x.json", "{}\n")), "--as", "x.json"], capsys)
-    assert "| %s | %s |" % (src(c) + "reply.md", folder(c) + "_archive/reply.md") in \
+    assert "| %s | %s |" % (src(c) + "plan.md", folder(c) + "_archive/plan.md") in \
         lab.objects[index(c)].decode("utf-8")
 
 
@@ -166,9 +166,9 @@ def test_the_next_put_archives_older_issues_of_every_name(svc, lab, lab_project,
     _issue(lab_project, capsys, clock, NOW)
     _issue(lab_project, capsys, clock, NOW + datetime.timedelta(hours=2))
     clock["t"] = NOW + datetime.timedelta(days=5)
-    out, _ = put([str(write(lab_project, "s.html", "<p>s</p>\n")), "--as", "summary.html"], capsys)
+    out, _ = put([str(write(lab_project, "s.html", "<p>s</p>\n")), "--as", "plan.html"], capsys)
     assert "put: 2 file(s) of older issues moved to _archive/" in out
-    assert folder(c) + "_archive/reply.html" in lab.objects and src(c) + "reply.md" not in lab.objects
+    assert folder(c) + "_archive/plan.html" in lab.objects and src(c) + "plan.md" not in lab.objects
 
 
 def test_two_letters_within_three_days_stay_and_other_names_and_languages_are_apart(svc, lab, lab_project, capsys,
@@ -176,7 +176,7 @@ def test_two_letters_within_three_days_stay_and_other_names_and_languages_are_ap
     c = lab_project.code
     _issue(lab_project, capsys, clock, NOW)
     _issue(lab_project, capsys, clock, NOW + datetime.timedelta(days=2))
-    _issue(lab_project, capsys, clock, NOW, RUSSIAN, "reply-ru.md")
+    _issue(lab_project, capsys, clock, NOW, RUSSIAN, "plan-ru.md")
     _issue(lab_project, capsys, clock, NOW, LETTER, "offer.md")
     clock["t"] = NOW + datetime.timedelta(days=4)
     code, out, _ = run(["xchg", "list"], capsys)
@@ -196,10 +196,10 @@ def test_a_first_issue_without_a_row_counts_as_the_oldest(svc, lab, lab_project,
 
 def test_in_shared_datasets_and_reports_are_untouched_by_put_list_and_archive(svc, lab, lab_project, capsys, clock):
     c = lab_project.code
-    others = {folder(c) + "in/reply.md": b"original", folder(c) + "in/reply-2026-11-01-0900.md": b"original 2",
-              "shared/inbox/reply.md": b"inbox", "shared/images/disk.qcow2": b"image",
-              "datasets/tcp-facts/2026-11-01/reply.md": b"data", "reports/projects.csv": b"codes",
-              folder(c) + "_archive/reply.md": b"kept"}
+    others = {folder(c) + "in/plan.md": b"original", folder(c) + "in/plan-2026-11-01-0900.md": b"original 2",
+              "shared/inbox/plan.md": b"inbox", "shared/images/disk.qcow2": b"image",
+              "datasets/tcp-facts/2026-11-01/plan.md": b"data", "reports/projects.csv": b"codes",
+              folder(c) + "_archive/plan.md": b"kept"}
     lab.objects.update(others)
     _issue(lab_project, capsys, clock, NOW)
     _issue(lab_project, capsys, clock, NOW + datetime.timedelta(days=1))
@@ -208,8 +208,8 @@ def test_in_shared_datasets_and_reports_are_untouched_by_put_list_and_archive(sv
     assert all(lab.objects.get(k) == v for k, v in others.items())
     archived = sorted(k for k in lab.objects if "/_archive/" in k)
     stamp = layout.stamp(clock["t"])
-    assert archived == [folder(c) + "_archive/reply-%s.html" % stamp, folder(c) + "_archive/reply-%s.md" % stamp,
-                        folder(c) + "_archive/reply.md"], "a name taken in _archive/ gets the stamp, md and page alike"
+    assert archived == [folder(c) + "_archive/plan-%s.html" % stamp, folder(c) + "_archive/plan-%s.md" % stamp,
+                        folder(c) + "_archive/plan.md"], "a name taken in _archive/ gets the stamp, md and page alike"
 
 
 def test_a_failed_move_leaves_the_issue_and_its_row_and_never_fails_the_put(svc, lab, lab_project, capsys, clock,
@@ -225,7 +225,7 @@ def test_a_failed_move_leaves_the_issue_and_its_row_and_never_fails_the_put(svc,
     clock["t"] = NOW + datetime.timedelta(days=5)
     code, out, _ = run(["xchg", "list"], capsys)
     assert code == 0 and "2 move(s) to _archive/ failed" in out
-    assert src(c) + "reply.md" in lab.objects and src(c) + "reply.md" in [r[2] for r in rows(lab, c)]
+    assert src(c) + "plan.md" in lab.objects and src(c) + "plan.md" in [r[2] for r in rows(lab, c)]
 
 
 # --------------------------------------------------------------------------- list, clean and fetch
@@ -234,16 +234,16 @@ def test_a_failed_move_leaves_the_issue_and_its_row_and_never_fails_the_put(svc,
 def test_the_list_shows_the_top_first_then_src(svc, lab, lab_project, capsys):
     c = lab_project.code
     put([str(write(lab_project, "a.json", "{}\n")), "--as", "a.json"], capsys)
-    put([str(write(lab_project, "r.md", LETTER)), "--as", "reply.md"], capsys)
+    put([str(write(lab_project, "r.md", LETTER)), "--as", "plan.md"], capsys)
     code, out, _ = run(["xchg", "list"], capsys)
     keys_ = [line.split()[1] for line in out.splitlines()]
-    assert keys_[0] == folder(c) + "reply.html" and sorted(keys_[1:]) == [src(c) + "a.json", src(c) + "reply.md"]
+    assert keys_[0] == folder(c) + "plan.html" and sorted(keys_[1:]) == [src(c) + "a.json", src(c) + "plan.md"]
 
 
-@pytest.mark.parametrize("named", ["reply.html", "reply.md", "src/reply.md"])
+@pytest.mark.parametrize("named", ["plan.html", "plan.md", "src/plan.md"])
 def test_clean_key_of_a_markdown_or_its_page_deletes_the_pair_and_nothing_else(svc, lab, lab_project, capsys, named):
     c = lab_project.code
-    put([str(write(lab_project, "r.md", LETTER)), "--as", "reply.md"], capsys)
+    put([str(write(lab_project, "r.md", LETTER)), "--as", "plan.md"], capsys)
     put([str(write(lab_project, "a.json", "{}\n")), "--as", "a.json"], capsys)
     code, out, err = run(["xchg", "clean", c, "--key", named, "--go"], capsys)
     assert code == 0 and "2 object(s) deleted" in out, err
@@ -253,18 +253,18 @@ def test_clean_key_of_a_markdown_or_its_page_deletes_the_pair_and_nothing_else(s
 def test_fetch_takes_the_top_marks_the_md_row_by_its_page_and_takes_src_with_all(svc, lab, cust_project, capsys,
                                                                                  tmp_path, owner_terminal):
     c = cust_project.code
-    put([str(write(cust_project, "r.md", LETTER)), "--as", "reply.md"], capsys)
+    put([str(write(cust_project, "r.md", LETTER)), "--as", "plan.md"], capsys)
     put([str(write(cust_project, "a.json", "{}\n")), "--as", "a.json"], capsys)
     lab.objects[folder(c) + "_archive/old.html"] = b"<p>old</p>\n"
     into = tmp_path / "f"
     code, out, err = run(["fetch", c, "--into", str(into)], capsys)
     assert code == 0 and "1 new file(s)" in out, err
-    assert sorted(p.name for p in into.iterdir()) == ["reply.html"]
-    assert {r[2]: r[-1] for r in rows(lab, c)}[src(c) + "reply.md"] == NOW.date().isoformat(), \
+    assert sorted(p.name for p in into.iterdir()) == ["plan.html"]
+    assert {r[2]: r[-1] for r in rows(lab, c)}[src(c) + "plan.md"] == NOW.date().isoformat(), \
         "the page fetched marks the row of its md"
     code, out, err = run(["fetch", c, "--all", "--into", str(into)], capsys)
     assert code == 0 and "1 new file(s)" in out, err                  # the json; the md counts as fetched
-    assert sorted(p.name for p in into.iterdir()) == ["a.json", "reply.html"]
+    assert sorted(p.name for p in into.iterdir()) == ["a.json", "plan.html"]
 
 
 # --------------------------------------------------------------------------- the one-off move

@@ -1198,7 +1198,8 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
     secrets += int(a.get("secrets", 0) or 0)
     # the lines of the key service are its fixed ones; they never carry the name; an --as name it did not use
     # is not repeated either
-    notes = [n for n in a.get("notes") or () if n in (AS_NOT_USED, KIND_NOT_USED, INDEX_NOT_WRITTEN)]
+    notes = [n for n in a.get("notes") or () if n in (AS_NOT_USED, KIND_NOT_USED, INDEX_NOT_WRITTEN,
+                                                       MAIL_PLACED)]
     shown = _public_text(path.name if AS_NOT_USED in notes else name, "file")
     lines = ["put: %s as %s (%d bytes); the owner gets a mail" % (shown, key, a.get("size", 0))]
     lines += ["put: %s" % n for n in notes]

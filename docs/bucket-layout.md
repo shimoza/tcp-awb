@@ -54,6 +54,8 @@ alone (`bucket_layout.place_of`), never by the session's choice:
   the owner bucket only, so a draft is never taken back as material; a session never reads or deletes a file of
   `emails/`, the key service writes it. A draft is an issue of its own name there and never moves a document of the
   same words to `_archive/`.
+- A put whose name or kind says mail, email, reply, letter or antwort goes into `emails/` even without `--mail`, and
+  over `--src` or `--front` (the owner's word of 2026-12-21: a mail lies there and nowhere else).
 - `INDEX.md` stays at the top of the folder.
 
 When a name has more than one issue, every issue older than the newest issue put three days ago or more moves to

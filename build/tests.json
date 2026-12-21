@@ -46619,8 +46619,22 @@
    "name": "another unit still differs",
    "run": ".venv/bin/pytest tests/test_write_ru_unit_cases_1220.py::test_another_unit_still_differs",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_by_name_1221.py::test_a_mail_by_its_name_or_kind_goes_into_emails",
+   "phase": "asks-2026-12-21",
+   "name": "a mail by its name or kind goes into emails",
+   "run": ".venv/bin/pytest tests/test_mail_place_by_name_1221.py::test_a_mail_by_its_name_or_kind_goes_into_emails",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_by_name_1221.py::test_a_document_of_other_words_keeps_its_place",
+   "phase": "asks-2026-12-21",
+   "name": "a document of other words keeps its place",
+   "run": ".venv/bin/pytest tests/test_mail_place_by_name_1221.py::test_a_document_of_other_words_keeps_its_place",
+   "status": "pass"
   }
  ],
- "total_tests": 6660,
+ "total_tests": 6662,
  "checked": "2026-11-22"
 }

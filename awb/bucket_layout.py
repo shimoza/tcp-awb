@@ -218,6 +218,18 @@ def issue_of(stem: str) -> tuple[str, str | None]:
     return (m.group(1), m.group(2)) if m else (stem, None)
 
 
+MAIL_WORDS = frozenset(("mail", "email", "emails", "mails", "reply", "replies", "letter", "letters", "antwort"))
+"""The words of a kind or a name that make a put a mail (the owner's word of 2026-12-21: a mail lies in emails/ and
+nowhere else, whatever the session asked)."""
+
+
+def is_mail(words: str, kind: str | None = None) -> bool:
+    """True when the kind or one word of the name (split at - and _) is one of MAIL_WORDS: reply-ru, mail,
+    calico-mail-2026-12-19, --kind reply."""
+    parts = {w for w in re.split(r"[-_.\s]+", (words or "").lower()) if w}
+    return bool(parts & MAIL_WORDS) or (kind or "").lower() in MAIL_WORDS
+
+
 def place_of(name: str, lang: str | None = None) -> str:
     """FRONT or SOURCE for a file `name` of a project folder, by its suffix and its language alone (never the
     session's choice): every Markdown file, text evidence, a script, a file without a suffix and every Russian file

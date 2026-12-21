@@ -529,6 +529,10 @@ def authorise_put(ctx: Context, req: dict) -> None:
         raise XchgError("a put goes to the key the key service builds (<YYYY-MM>/<code>/<name>)")
 
 
+MAIL_PLACED = ("a mail (its kind or its name says mail, reply or letter) goes into emails/ of the folder whatever "
+               "the flag; next time put it with --mail")
+
+
 def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, str, str, list[str]]:
     """(the key without its extension, the extension, the kind, the language, the lines for the session) of a new
     put, in the layout of 2026-12-05: `<YYYY-MM>/<code>/[src/]<words>[-de|-ru]` (src/ by bucket_layout.place_of or
@@ -559,6 +563,10 @@ def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, s
     # what he sends or opens at the top, Markdown, Russian copies and evidence in src/ (2026-12-09); --front or
     # --src of the session overrides the rule for the rare case
     place = req.get("place") or bucket_layout.place_of(words + ext, lang)
+    if place != bucket_layout.MAIL and bucket_layout.is_mail(words, req.get("kind")):
+        # the owner's word of 2026-12-21: a mail and its copies lie in emails/ and nowhere else
+        place = bucket_layout.MAIL
+        notes.append(MAIL_PLACED)
     sub = {bucket_layout.SOURCE: bucket_layout.SRC, bucket_layout.MAIL: bucket_layout.EMAILS}.get(place, "")
     base = lab_folder(ctx, project) + sub + words
     return base, ext, kind, lang, list(dict.fromkeys(notes))

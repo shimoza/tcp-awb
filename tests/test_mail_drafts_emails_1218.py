@@ -33,8 +33,8 @@ def test_a_mail_draft_and_its_page_go_into_emails(svc, lab, lab_project, capsys)
 
 def test_a_put_without_mail_is_unchanged(svc, lab, lab_project, capsys):
     c = lab_project.code
-    put([str(write(lab_project, "m.md", LETTER)), "--as", "reply.md"], capsys)
-    assert src(c) + "reply.md" in lab.objects and folder(c) + "reply.html" in lab.objects
+    put([str(write(lab_project, "m.md", LETTER)), "--as", "summary.md"], capsys)
+    assert src(c) + "summary.md" in lab.objects and folder(c) + "summary.html" in lab.objects
     assert not [k for k in lab.objects if k.startswith(mails(c))]
 
 
@@ -59,12 +59,12 @@ def test_a_second_draft_of_the_same_name_gets_the_minute_and_list_shows_both(svc
 def test_a_draft_never_archives_a_document_of_the_same_words(svc, lab, lab_project, capsys, clock):
     c = lab_project.code
     clock["t"] = NOW
-    put([str(write(lab_project, "d.html", "<p>doc</p>\n")), "--as", "reply.html"], capsys)
+    put([str(write(lab_project, "d.html", "<p>doc</p>\n")), "--as", "overview.html"], capsys)
     clock["t"] = NOW + datetime.timedelta(hours=1)
-    put([str(write(lab_project, "m.html", "<p>mail</p>\n")), "--as", "reply.html", "--mail"], capsys)
+    put([str(write(lab_project, "m.html", "<p>mail</p>\n")), "--as", "overview.html", "--mail"], capsys)
     clock["t"] = NOW + datetime.timedelta(days=5)
     put([str(write(lab_project, "s.html", "<p>s</p>\n")), "--as", "summary.html"], capsys)
-    assert folder(c) + "reply.html" in lab.objects and mails(c) + "reply.html" in lab.objects
+    assert folder(c) + "overview.html" in lab.objects and mails(c) + "overview.html" in lab.objects
     assert not [k for k in lab.objects if "/_archive/" in k]
 
 
