@@ -137,8 +137,9 @@ of customer material and at the exit of the public repositories; the session hoo
 for a key block or key pair in a prompt and, outside a project folder, a written file (the name check there is the
 one that goes to the vault daemon).
 
-Hook notes (Q-0005): the session start carries FOOTER_RULE, that every note of the hooks goes into one footer
-line under the answer ("Notes: " and the notes joined with "; "), never a paragraph and never above the answer;
+Hook notes (Q-0005, U6 of 2026-12-21): the session start carries FOOTER_RULE, that the notes of the hooks are for
+the session only: it acts on them, keeps what is worth keeping (a lesson, a commit, a guard note) in STATE.md or
+notes/ of the project, and its reply to the owner carries no hook notes and no "Notes: " line (NOTES_PREFIX);
 the first note of a held stop starts with STOP_FOOTER (a draft gate line keeps its own text). A prompt that is an
 interim notification (is_notification: it starts with "<task-notification" or "[SYSTEM NOTIFICATION" or carries
 "<side-sessions-event") gets no note, and a stop after such a turn adds none;
@@ -240,15 +241,16 @@ SECRET_CLASSES = ("secret", "private-key", "token")
 """Seconds a hook waits and retries while the vault daemon answers with its rate limit."""
 UNLOCK_HINT = "as the owner run awb vault unlock (and awb keys unlock)"
 NOTES_PREFIX = "Notes: "
-"""The fixed start of the one footer line under an answer that carries the notes of the hooks (Q-0005)."""
-FOOTER_RULE = ("Hook notes: every note the Workbench hooks add (a notice, a release line, a receipt, a request, the "
-               "reason a reply was held) goes into one footer line under your answer, \"%s\" and the notes joined "
-               "with \"; \". Never a paragraph of its own and never above the answer. A reply to an interim agent or "
-               "background task notification carries no hook notes." % NOTES_PREFIX.strip())
+"""The start of the tail line the replies of project sessions carried until U6 (2026-12-21); a reply carries none."""
+FOOTER_RULE = ("Hook notes: the notes the Workbench hooks add (a notice, a release line, a receipt, a request, the "
+               "reason a reply was held) are for this session only. Act on them and keep what is worth keeping (a "
+               "lesson, a commit, a guard note) in STATE.md or notes/ of the project. Your reply to the owner carries "
+               "no hook notes and no \"%s\" line, also not a reply to an interim agent or background task "
+               "notification." % NOTES_PREFIX.strip())
 """The standing rule a project session gets at its start (and again after a compaction). The notes of the prompt
-hook keep their exact text, so the rule that shapes them comes once from here (Q-0005)."""
-STOP_FOOTER = ("Act on these, then put them into the one footer line under your answer (\"%s\" and the notes "
-               "joined with \"; \"), never a paragraph of its own and never above the answer: " % NOTES_PREFIX.strip())
+hook keep their exact text, so the rule on where they go comes once from here (Q-0005, U6)."""
+STOP_FOOTER = ("For this session only: act on these and keep what is worth keeping in STATE.md or notes/, never in "
+               "your reply to the owner (no \"%s\" line): " % NOTES_PREFIX.strip())
 """The start of the first note the stop hook hands back; a draft gate line alone keeps its own text."""
 NOTIFICATION_STARTS = ("<task-notification", "[SYSTEM NOTIFICATION")
 NOTIFICATION_MARK = "<side-sessions-event"
@@ -1963,7 +1965,7 @@ def hook_stop(data: dict) -> int:
             continue
         sources.append(token)
         if note and not shaped:
-            # Q-0005: the first note carries the footer shape; a draft gate line keeps its own text
+            # Q-0005, U6: the first note says the notes stay in the session; a draft gate line keeps its own text
             msg, shaped = STOP_FOOTER + msg, True
         said.append(msg)
     if said:

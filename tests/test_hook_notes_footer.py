@@ -4,6 +4,9 @@ Finding 2 of the UX review of 2026-11-18: the sessions wrote the notes of the ho
 often as the last one, and answered interim notifications of background agents with them. The session start now
 carries the footer rule, the first note of a held stop carries the footer shape, and a prompt or a stop that
 answers a notification adds no note (the notes wait). The checks, blocks and refusals are unchanged.
+
+Since U6 (the owner's yes of 2026-12-21) the notes stay in the session and the reply carries no "Notes:" line:
+the wording of the rule is tested in test_hook_notes_session_only.py.
 """
 from __future__ import annotations
 
@@ -61,15 +64,6 @@ def lagging(project: Path) -> None:
 
 
 # --------------------------------------------------------------------------- the shape rule
-
-
-def test_the_rule_names_the_footer_prefix_the_join_and_the_two_never():
-    for text in (hooks.FOOTER_RULE, hooks.STOP_FOOTER):
-        assert "one footer line under your answer" in text and '"Notes:"' in text and '"; "' in text
-        assert "never a paragraph" in text.lower() and "never above the answer" in text
-        assert "—" not in text
-    assert hooks.NOTES_PREFIX == "Notes: "
-    assert "notification" in hooks.FOOTER_RULE
 
 
 def test_the_session_start_carries_the_footer_rule(project, monkeypatch, capsys):  # noqa: F811
