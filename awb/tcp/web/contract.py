@@ -1272,6 +1272,20 @@ def _schemas_tenant_cost() -> dict:
                 "The failed files a redo does not bring (no reader for the format, an empty file, an image without "
                 "a text layer or the same failure again after a redo), oldest first, at most 200; for development, "
                 "with no redo command. Empty for a status file without them."),
+            "import_redone": array(obj({
+                "project": string("The project code of the ask."),
+                "stamp": string("The stamp of the import that was redone, or - when the dry run did not find it."),
+                "file": string("The file id, F-XXXX."),
+                "at": string("When the timer handled it, UTC, YYYY-MM-DDTHH:MM:SSZ."),
+                "result": string("redone: the copy was rebuilt; left: the copy stays as it was, why says why."),
+                "why": string("Fixed words and counts: dry run ok on release X, dry run says withheld, replaced "
+                              "less now (person 3 to 1) and the like."),
+                "ask": string("The handle of the development ask the release closed."),
+                "release": string("The first 7 characters of the release that closed the ask."),
+            }, required=["project", "stamp", "file", "at", "result", "why", "ask", "release"]),
+                "The copies the timer awb-import-auto rebuilt by itself after an intake fix (awb/redoauto.py, "
+                "decision U1), or left with the reason, in the last 14 days, newest first, at most 200. Empty for a "
+                "status file without them."),
             "grants": ref("OwnerGrants"),
             "kept": array(ref("OwnerKept"), "The buckets awb lab run end --keep left, by project and bucket, at "
                                             "most 200; empty for a status file without them."),
@@ -2946,6 +2960,10 @@ def _owner_paths_state() -> dict:
                                    "state": "failed"}],
                 "import_held": [{"project": "tcp-q7m4", "stamp": "2026-12-02-130400", "file": "F-ABCE",
                                  "state": "unsupported"}],
+                "import_redone": [{"project": "tcp-q7m4", "stamp": "2026-12-02-130400", "file": "F-ABCD",
+                                   "at": "2026-12-21T09:40:00Z", "result": "redone",
+                                   "why": "dry run ok on release 0123456", "ask": "2026-12-21-tcp-q7m4-1",
+                                   "release": "0123456"}],
                 "grants": OWNER_GRANTS, "kept": OWNER_KEPT, "lab_runs": OWNER_LAB_RUNS, "running": OWNER_RUNNING, "ended": OWNER_ENDED,
                 "winlab_sent": OWNER_WINLAB_SENT, "migration": OWNER_MIGRATION,
                 "host": {"state": "bad", "written": "2026-12-02T13:45:00Z",

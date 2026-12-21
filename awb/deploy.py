@@ -222,6 +222,7 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/importcmd.py": "awb import, run by the owner in his own terminal",
     "awb/importauto.py": "awb import --auto, run by the owner's timer awb-import-auto (a oneshot, new code each run)",
     "awb/dryfailed.py": "awb import --dry-failed and dry-report, run by the owner's timer awb-import-auto or a terminal",
+    "awb/redoauto.py": "the redo of a copy after an intake fix, run by the owner's timer awb-import-auto",
     "awb/importdupes.py": "the content hashes of awb import (repeated files), run with awb import and its timer",
     "awb/cleanfetch.py": "awb clean fetch, run on the owner's laptop",
     "awb/relayout.py": "tools/bucket_relayout.py, the one move of both buckets to one layout, run by hand on the host",

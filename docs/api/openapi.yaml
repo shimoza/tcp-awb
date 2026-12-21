@@ -4234,6 +4234,15 @@ paths:
                         stamp: "2026-12-02-130400"
                         file: F-ABCE
                         state: unsupported
+                    import_redone:
+                      - project: tcp-q7m4
+                        stamp: "2026-12-02-130400"
+                        file: F-ABCD
+                        at: "2026-12-21T09:40:00Z"
+                        result: redone
+                        why: dry run ok on release 0123456
+                        ask: "2026-12-21-tcp-q7m4-1"
+                        release: "0123456"
                     grants:
                       readable: true
                       bucket:
@@ -10121,6 +10130,45 @@ components:
               - stamp
               - file
               - state
+        import_redone:
+          type: array
+          description: The copies the timer awb-import-auto rebuilt by itself after an intake fix (awb/redoauto.py, decision U1), or left with the reason, in the last 14 days, newest first, at most 200. Empty for a status file without them.
+          items:
+            type: object
+            properties:
+              project:
+                type: string
+                description: The project code of the ask.
+              stamp:
+                type: string
+                description: The stamp of the import that was redone, or - when the dry run did not find it.
+              file:
+                type: string
+                description: The file id, F-XXXX.
+              at:
+                type: string
+                description: "When the timer handled it, UTC, YYYY-MM-DDTHH:MM:SSZ."
+              result:
+                type: string
+                description: "redone: the copy was rebuilt; left: the copy stays as it was, why says why."
+              why:
+                type: string
+                description: "Fixed words and counts: dry run ok on release X, dry run says withheld, replaced less now (person 3 to 1) and the like."
+              ask:
+                type: string
+                description: The handle of the development ask the release closed.
+              release:
+                type: string
+                description: The first 7 characters of the release that closed the ask.
+            required:
+              - project
+              - stamp
+              - file
+              - at
+              - result
+              - why
+              - ask
+              - release
         grants:
           "$ref": "#/components/schemas/OwnerGrants"
         kept:

@@ -257,6 +257,17 @@ def import_held(p: config.Paths) -> list[dict]:
         return []
 
 
+def import_redone(p: config.Paths) -> list[dict]:
+    """The copies the timer awb-import-auto rebuilt by itself after an intake fix, or left with the reason, in the last
+    14 days (awb/redoauto.py, decision U1), newest first; never stops the status."""
+    try:
+        from awb import redolog
+
+        return redolog.console_rows(p)
+    except Exception:
+        return []
+
+
 def requests(p: config.Paths) -> dict:
     """The request items of the ledger (awb/tcp/ownerextra.py); never stops the status."""
     from awb.tcp import ownerextra
@@ -542,7 +553,8 @@ def collect(p: config.Paths | None = None) -> dict:
             "lists_built": lists_built,
             "running": events.running_rows(p), "ended": events.ended_rows(p), "career_feed": career_feed(p),
             "de_words": de_words(), "browser": browser(), "wipe_learn": wipe_learn(p), "imports": imports(p),
-            "import_failed": import_failed(p), "import_held": import_held(p), **_extras(p, REUSE, lists_built),
+            "import_failed": import_failed(p), "import_held": import_held(p), "import_redone": import_redone(p),
+            **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
             "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels(),
             "demand": demand(p), "questions": questions(p), "check_ignores": check_ignores(p), "clients": clients()}

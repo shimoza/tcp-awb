@@ -19,6 +19,8 @@ The sources, read on the owner's side only:
 - the last put of the codes file of his report workbook (`awb report --codes --put`, awb-report-codes.timer, every
   hour): a failed one is the item "reports: ..." with its reason until a put succeeds; it says
   "projects.csv older than 24 h" when the last good put is that old or there was none.
+- the copies the timer awb-import-auto rebuilt by itself after an intake fix, or left with the reason (awb/redoauto.py,
+  decision U1): a note for 24 hours, so the 08:00 mail after it carries it.
 - the imports with failed files (awb/importfail.py, the intake logs of the outbox): "tcp-xxxx: import STAMP: N
   file(s) failed, no copy (F-...)" with `awb import CODE --redo STAMP`, until a redo writes the copies or 14 days.
 - the open windows of his Windows lab machines (task WL, awb/winlab.py: winlab.json beside keys.conf) with the
@@ -689,12 +691,23 @@ def doc_host_lines() -> list[str]:
 
 def notes(path: Path | None = None, now: datetime.datetime | None = None, p: config.Paths | None = None,
           view: str | None = None) -> list[str]:
-    """The lines that tell him something without waiting on him: the weekly publish of the last 24 hours and the documentation hosts added on
+    """The lines that tell him something without waiting on him: the weekly publish of the last 24 hours, the copies
+    rebuilt by themselves after an intake fix in the last 24 hours (awb/redoauto.py) and the documentation hosts added on
     the host and on a Monday the five lines of the counted frictions of the week before (Q-0024, awb/ux.py). The
     hosts line is development's step (awb/statusstep.py): the view "decisions" leaves it out, "dev", "all" and no
     view carry it."""
     hosts = [] if view == "decisions" else doc_host_lines()
-    return _publish_notes(path, now, p) + hosts + _ux_lines(now, p)
+    return _publish_notes(path, now, p) + _redo_lines(now, p) + hosts + _ux_lines(now, p)
+
+
+def _redo_lines(now: datetime.datetime | None, p: config.Paths | None) -> list[str]:
+    """The copies the owner's import unit rebuilt by itself after an intake fix, or left with the reason, in the last
+    24 hours (awb/redoauto.py, decision U1)."""
+    try:
+        from awb import redolog
+        return redolog.note_lines(p or config.paths(), now)
+    except Exception:
+        return []
 
 
 def notes_for(view: str) -> list[str]:

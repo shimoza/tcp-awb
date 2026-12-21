@@ -240,6 +240,14 @@ of the project's customer; then the owner runs the redo once, for the rows with 
 a heading fix is proven by its count without reading a copy; a name the final check still finds in a heading shows
 as `withheld` with the class `heading`.
 
+The owner is no longer the test loop of an intake fix (decision U1 of 2026-12-21, awb/redoauto.py): once a deploy
+closes a development ask whose text names a file id `F-XXXX`, the next run of the timer `awb-import-auto` runs the
+dry run of that file on the new release and, only when its row reads `ok` with no class of the final check and no
+class replaced less than by its import, the redo of exactly that import stamp for exactly that file. Otherwise the
+copy stays as it was and the reason is recorded. Each file gets one line in `~/tcp-vault/import-auto.log`, a note in
+`awb owner status` and the 08:00 mail for 24 hours, a row of the tile "Copies rebuilt" of the owner console, and a
+rebuilt copy a note from development in its project. An ask is handled once, and only within 3 days of its close.
+
 Every import copy, also with `--trusted` and `--redo`, has its home paths replaced by `[path]` and its blocklist words by `[withheld]`, so the commit gate accepts the copies; the import ends with the gate's check on them: `N copies, gate clean` or the classes left.
 
 ### Report workbook

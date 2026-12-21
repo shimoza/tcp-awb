@@ -334,11 +334,13 @@ def session_may(files: list[Path], *, customer: str | None, review: bool, redo: 
 def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None = None, review: bool = False,
         redo: bool = False, read=None, tty=None, edit=None, confirm=None, trusted: bool = False,
         auto: bool = False, pulled: bool = False, paths: dict | None = None, origins: dict | None = None,
-        retry: list[str] | None = None) -> int:
+        retry: list[str] | None = None, only: list[str] | None = None) -> int:
     """`pulled`: the files came from the bucket folder in/ (awb start), not from the command line. `paths`: file ->
     its relative path below the folder given (`folder_files`), carried wiped into the copy. `origins`: file -> (key,
     etag) of its object in in/ (the timer), so a failed file is known when it is put again. `retry` (the timer, no
-    FILE): the file ids of failed files that were put into in/ again, run again from the vault (`retry_failed`)."""
+    FILE): the file ids of failed files that were put into in/ again, run again from the vault (`retry_failed`).
+    `only` (the timer's redo after an intake fix, awb/redoauto.py): with `redo` STAMP, the file ids of that import
+    that run again; the other files of the import stay as they are."""
     from awb import projects, vault
 
     session = vault.in_assistant_session()
@@ -394,8 +396,11 @@ def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None =
             LAST_FAILED.clear()
             return retry_failed(p, code, cust, retry, auto=auto, project_dir=Path(project.path))
         RETRY.clear()
+        if only is not None and not (isinstance(redo, str) and only):
+            raise ImportRefused("only file ids of a redo STAMP run again alone")
         out = _take(p, code, files, cust, review=review, redo=redo, edit=edit, confirm=confirm, trusted=trusted,
-                    auto=auto, paths=paths, project_dir=Path(project.path), origins=origins)
+                    auto=auto, paths=paths, project_dir=Path(project.path), origins=origins,
+                    only=set(only) if only is not None else None)
         if RETRY:
             again, failed = list(RETRY), list(LAST_FAILED)
             RETRY.clear()

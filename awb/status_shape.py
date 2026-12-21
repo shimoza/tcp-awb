@@ -108,11 +108,11 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed", "import_held",
-                   "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions", "check_ignores", "clients")
+                   "import_redone", "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions", "check_ignores", "clients")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
-                "import_failed", "import_held", "requests", "docs_reports", "budget", "facts", "channels", "demand",
+                "import_failed", "import_held", "import_redone", "requests", "docs_reports", "budget", "facts", "channels", "demand",
                 "questions", "check_ignores", "clients")
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
@@ -138,6 +138,12 @@ KIND_RE = re.compile(r"^[a-z]{2,20}$")
 IMPORT_FAILED_KEYS = {"project", "stamp", "file", "state"}
 FILE_ID_RE = re.compile(r"^F-[A-Z2-7]{4}$")
 STATE_WORD_RE = re.compile(r"^[a-z][a-z -]{0,23}$")
+IMPORT_REDONE_KEYS = {"project", "stamp", "file", "at", "result", "why", "ask", "release"}
+REDONE_WHY_RE = re.compile(r"^[a-z][a-z0-9 ,._()-]{0,99}$")
+REDONE_ASK_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-%s-[1-9][0-9]{0,3}$" % codes.PROJECT)
+REDONE_STAMP_RE = re.compile(r"^(?:\d{4}-\d{2}-\d{2}-\d{6}|-)$")
+REDONE_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+SHORT_RELEASE_RE = re.compile(r"^[0-9a-f]{7}$")
 HOST_STATES = ("off", "missing", "stale", "ok", "bad")
 HOST_UNIT_RE = re.compile(r"^awb-[a-z0-9@-]{1,60}\.(?:service|timer)$")                          # awb.hostwatch.UNIT_RE
 HOST_PATH_RE = re.compile(r"^(?:/[A-Za-z0-9._@/+-]{1,200}|(?:useradd|groupadd|usermod|gpasswd) [a-z][a-z0-9-]{0,31})$")
@@ -468,6 +474,18 @@ def validate_extras(status: dict) -> None:
                     or not is_str(IMPORT_STAMP_RE, row["stamp"]) or not is_str(FILE_ID_RE, row["file"])
                     or not is_str(STATE_WORD_RE, row["state"])):
                 bad(field)
+
+    redone = status.get("import_redone", [])
+    if not isinstance(redone, list) or len(redone) > LIST_MAX:
+        bad("import_redone")
+    for row in redone:
+        if (not isinstance(row, dict) or set(row) != IMPORT_REDONE_KEYS
+                or not (is_str(PROJECT_CODE_RE, row["project"]) or row["project"] == "tcp-xxxx")
+                or not is_str(REDONE_STAMP_RE, row["stamp"]) or not is_str(FILE_ID_RE, row["file"])
+                or not is_str(REDONE_AT_RE, row["at"]) or row["result"] not in ("redone", "left")
+                or not is_str(REDONE_WHY_RE, row["why"]) or not is_str(REDONE_ASK_RE, row["ask"])
+                or not is_str(SHORT_RELEASE_RE, row["release"])):
+            bad("import_redone")
 
     def count(v):
         return type(v) is int and 0 <= v <= 10 ** 7

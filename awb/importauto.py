@@ -19,6 +19,12 @@ drops, skips and errors as counts and codes, never a file name. A file whose ext
 intake log of the outbox and `awb import CODE --redo STAMP` runs it again (awb/importfail.py). A file whose content
 the project has already (awb/importdupes.py) is dropped from in/ without an import and counted apart: already in the
 project, twice in one upload, or of a failed file that runs again from the vault.
+
+After the dry run a deploy wished, the run rebuilds by itself the copies a released intake fix repairs
+(awb/redoauto.py, decision U1 of 2026-12-21): for each development ask a deploy closed that names a file id F-XXXX,
+the dry run of that file on the new release, and the redo of exactly its import stamp only when the dry report shows
+it ok with no class of the final check and no count that went down. One line per file goes into the same log, the
+console and the notes of `awb owner status`; a rebuilt copy leaves a note from development in the project.
 """
 from __future__ import annotations
 
@@ -111,7 +117,20 @@ def run(p: config.Paths, client=None, now: datetime | None = None) -> int:
     code = _run(p, client, now)
     if not (config.is_work_user() or vault.in_assistant_session()):
         _dry_after(p, now)
+        _redo_after(p, now)
     return code
+
+
+def _redo_after(p: config.Paths, now: datetime | None) -> None:
+    """The redo of a copy after an intake fix, by itself (awb/redoauto.py, decision U1): one line per file of an ask
+    a deploy closed; never fails the timer's run."""
+    from awb import redoauto
+
+    stamp = (now or datetime.now()).strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        redoauto.run(p, log=lambda line: _log(p, "%s redo after an intake fix: %s" % (stamp, line)))
+    except Exception as err:  # noqa: BLE001  the imports of the run stand; the ask is tried by the next run
+        _log(p, "%s redo after an intake fix: failed (%s)" % (stamp, type(err).__name__))
 
 
 def _dry_after(p: config.Paths, now: datetime | None) -> None:

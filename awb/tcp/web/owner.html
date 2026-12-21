@@ -699,6 +699,9 @@ function loadState(){
     var held=s.import_held||[],hs={};
     held.forEach(function(r){hs[r.state]=(hs[r.state]||0)+1;});
     tile(box,"Imports held",held.length?held.length+" file(s) a redo does not bring ("+Object.keys(hs).map(function(k){return k+" "+hs[k];}).join(", ")+"), for development":"none",held.length?"muted":"ok");
+    /* awb/redoauto.py (U1): copies the import unit rebuilt by itself after an intake fix, or left with the reason */
+    var rd=s.import_redone||[],rdn=rd.filter(function(r){return r.result==="redone";});
+    tile(box,"Copies rebuilt",rd.length?rd.slice(0,6).map(function(r){return r.project+" "+r.file+(r.result==="redone"?" rebuilt, release "+r.release:" left: "+r.why);}).join("; "):"none",rd.length&&rdn.length<rd.length?"warn":rd.length?"ok":"muted");
     tile(box,"Failed imports",bad.length?bad.length+" file(s), no copy: "+redos.map(function(k){return "awb import "+k+" ("+redo[k].join(", ")+")";}).join("; "):"none",bad.length?"warn":"ok");
     /* the regular check of the host (awb host watch): awb units whose last run failed, files of the seal that differ from the release */
     var h=s.host||{state:"off"},hu=h.units||[],hd=h.drift||[],ha=h.access||[],hn=h.unchecked||[];

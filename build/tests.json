@@ -46668,8 +46668,57 @@
    "name": "a path below a provider is below it by either API version",
    "run": ".venv/bin/pytest tests/test_lab_end_child_rows_1221.py::test_a_path_below_a_provider_is_below_it_by_either_api_version",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto.py::test_a_released_ask_on_a_failed_file_rebuilds_its_copy_once_with_a_line_everywhere",
+   "phase": "u1-2026-12-21",
+   "name": "a released ask on a failed file rebuilds its copy once with a line everywhere",
+   "run": ".venv/bin/pytest tests/test_redo_auto.py::test_a_released_ask_on_a_failed_file_rebuilds_its_copy_once_with_a_line_everywhere",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto.py::test_a_count_that_went_down_leaves_the_copy_and_says_why",
+   "phase": "u1-2026-12-21",
+   "name": "a count that went down leaves the copy and says why",
+   "run": ".venv/bin/pytest tests/test_redo_auto.py::test_a_count_that_went_down_leaves_the_copy_and_says_why",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto.py::test_a_file_the_final_check_still_withholds_is_left",
+   "phase": "u1-2026-12-21",
+   "name": "a file the final check still withholds is left",
+   "run": ".venv/bin/pytest tests/test_redo_auto.py::test_a_file_the_final_check_still_withholds_is_left",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto.py::test_only_a_fresh_released_ask_with_a_file_id_is_tried",
+   "phase": "u1-2026-12-21",
+   "name": "only a fresh released ask with a file id is tried",
+   "run": ".venv/bin/pytest tests/test_redo_auto.py::test_only_a_fresh_released_ask_with_a_file_id_is_tried",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto.py::test_the_redo_is_the_owners_job_and_never_runs_in_a_session",
+   "phase": "u1-2026-12-21",
+   "name": "the redo is the owners job and never runs in a session",
+   "run": ".venv/bin/pytest tests/test_redo_auto.py::test_the_redo_is_the_owners_job_and_never_runs_in_a_session",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto.py::test_the_console_carries_the_rows_in_their_own_checked_field",
+   "phase": "u1-2026-12-21",
+   "name": "the console carries the rows in their own checked field",
+   "run": ".venv/bin/pytest tests/test_redo_auto.py::test_the_console_carries_the_rows_in_their_own_checked_field",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto.py::test_the_note_goes_through_the_work_user_when_the_owner_cannot_write_the_project",
+   "phase": "u1-2026-12-21",
+   "name": "the note goes through the work user when the owner cannot write the project",
+   "run": ".venv/bin/pytest tests/test_redo_auto.py::test_the_note_goes_through_the_work_user_when_the_owner_cannot_write_the_project",
+   "status": "pass"
   }
  ],
- "total_tests": 6667,
+ "total_tests": 6674,
  "checked": "2026-11-22"
 }
