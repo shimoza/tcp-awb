@@ -1,4 +1,8 @@
 # public documentation and vendor hosts that are never a customer and are not replaced (one per line)
+# Who adds a host (the owner's word 2026-12-21, U4): development adds the official documentation host of a vendor,
+# a project or a standards body without asking the owner, when a project session was refused it ("not on
+# rules/allow-domains.txt"). Never a forum, blog, community site, mirror, download host, package registry, API
+# endpoint, search site or a customer: those stay off or go to the owner. One exact host a line, no wildcard.
 example.com
 example.org
 example.net
@@ -114,3 +118,39 @@ istio.io
 k8s.io
 # the prefix of the CCE pod annotations (security groups of a pod), public documentation (tcp-bqxi, 2026-12-14)
 yangtse.io
+# official documentation hosts project sessions were refused until 2026-12-21, added by development (U4)
+www.rfc-editor.org
+docs.otc-service.com
+httpd.apache.org
+docs.gitlab.com
+www.bsi.bund.de
+www.microsoft.com
+open-telekom-cloud.com
+docs.github.com
+developers.cloudflare.com
+opentelekomcloud.github.io
+nginx.org
+manpages.debian.org
+www.python.org
+kafka.apache.org
+docs.ansible.com
+www.open-telekom-cloud.com
+docs.openstack.org
+developer.mozilla.org
+kyverno.io
+man7.org
+www.postgresql.org
+go.dev
+yaml.org
+docs.okd.io
+openid.net
+www.w3.org
+fetch.spec.whatwg.org
+code.claude.com
+datatracker.ietf.org
+www.ietf.org
+openssl-library.org
+www.openssl.org
+docs.fortinet.com
+kubernetes.github.io
+dissect.readthedocs.io

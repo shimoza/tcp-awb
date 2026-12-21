@@ -211,25 +211,25 @@ def test_the_request_carries_no_cookie_no_auth_and_the_fixed_user_agent(monkeypa
 
 def test_the_rate_limit_per_minute_and_per_day(tmp_path):
     lim = doc.Limiter(lambda: tmp_path)
-    for n in range(30):
-        assert lim.take(PROJECT, now=100.0 + n) is None
-    assert "30 fetches a minute" in lim.take(PROJECT, now=130.0)
+    for n in range(60):
+        assert lim.take(PROJECT, now=100.0 + n * 0.5) is None
+    assert "60 fetches a minute" in lim.take(PROJECT, now=130.0)
     assert lim.take("tcp-zz9z", now=130.0) is None            # per project
     assert lim.take(PROJECT, now=161.0) is None                # the first one left the minute
     day = doc.Limiter(lambda: tmp_path, per_minute=10 ** 6)
-    for n in range(500):
+    for n in range(1000):
         assert day.take(PROJECT, now=float(n)) is None
-    assert "500 fetches a day" in day.take(PROJECT, now=600.0)
+    assert "1000 fetches a day" in day.take(PROJECT, now=2000.0)
 
 
 def test_the_count_of_the_day_survives_a_restart_from_the_ledger(tmp_path):
-    for _ in range(499):
+    for _ in range(999):
         doc.ledger_line(tmp_path, PROJECT, "example.com", "/x", 10, "200")
     doc.ledger_line(tmp_path, PROJECT, "example.com", "/x", None, "rate")
     doc.ledger_line(tmp_path, PROJECT, "-", "-", None, "refused")
     lim = doc.Limiter(lambda: tmp_path)
     assert lim.take(PROJECT) is None
-    assert "500 fetches a day" in lim.take(PROJECT)
+    assert "1000 fetches a day" in lim.take(PROJECT)
 
 
 @contextlib.contextmanager

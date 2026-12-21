@@ -46717,8 +46717,50 @@
    "name": "the note goes through the work user when the owner cannot write the project",
    "run": ".venv/bin/pytest tests/test_redo_auto.py::test_the_note_goes_through_the_work_user_when_the_owner_cannot_write_the_project",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_u4_doc_fetch.py::test_the_limits_of_a_minute_and_a_day_are_doubled",
+   "phase": "asks-2026-12-21",
+   "name": "doc fetch: 60 fetches a minute and 1000 a day per project (U4)",
+   "run": ".venv/bin/pytest tests/test_u4_doc_fetch.py::test_the_limits_of_a_minute_and_a_day_are_doubled",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u4_doc_fetch.py::test_the_size_caps_that_protect_memory_stay",
+   "phase": "asks-2026-12-21",
+   "name": "doc fetch: the size caps and redirect limit stay",
+   "run": ".venv/bin/pytest tests/test_u4_doc_fetch.py::test_the_size_caps_that_protect_memory_stay",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u4_doc_fetch.py::test_a_documentation_host_a_session_was_refused_now_fetches",
+   "phase": "asks-2026-12-21",
+   "name": "doc fetch: an official documentation host sessions were refused now fetches",
+   "run": ".venv/bin/pytest tests/test_u4_doc_fetch.py::test_a_documentation_host_a_session_was_refused_now_fetches",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u4_doc_fetch.py::test_a_host_that_is_no_documentation_is_still_refused",
+   "phase": "asks-2026-12-21",
+   "name": "doc fetch: a forum, mirror, API, calculator or download host is still refused",
+   "run": ".venv/bin/pytest tests/test_u4_doc_fetch.py::test_a_host_that_is_no_documentation_is_still_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u4_doc_fetch.py::test_every_line_of_the_list_passes_the_checks_of_a_new_host",
+   "phase": "asks-2026-12-21",
+   "name": "doc hosts: every line of the list passes the checks of a new host",
+   "run": ".venv/bin/pytest tests/test_u4_doc_fetch.py::test_every_line_of_the_list_passes_the_checks_of_a_new_host",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_u4_doc_fetch.py::test_the_list_names_the_rule_that_development_adds_a_documentation_host",
+   "phase": "asks-2026-12-21",
+   "name": "doc hosts: the list names the rule that development adds a documentation host",
+   "run": ".venv/bin/pytest tests/test_u4_doc_fetch.py::test_the_list_names_the_rule_that_development_adds_a_documentation_host",
+   "status": "pass"
   }
  ],
- "total_tests": 6674,
+ "total_tests": 6680,
  "checked": "2026-11-22"
 }

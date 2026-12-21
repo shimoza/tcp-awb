@@ -30,7 +30,8 @@ file (removed in every case), with an argument list and a timeout of 60 s; each 
 characters a page) are refused with the reason. HTML is turned into readable text with the standard library: headings, paragraphs,
 lists, code blocks, tables as rows of cells; scripts, styles and forms are left out.
 
-Rate: at most 30 fetches a minute and 500 a day per project. Each fetch writes one line of the doc ledger,
+Rate: at most 60 fetches a minute and 1000 a day per project (doubled 2026-12-21, U4: the limits were tighter than real
+research). Each fetch writes one line of the doc ledger,
 `<vault>/log/doc-YYYY-MM.tsv`: the time, the project, the host, the path, the size and the status. Never page
 content and never a query (the path of the line is without the query of a redirect).
 
@@ -84,8 +85,8 @@ USER_AGENT = "Architect-Workbench-doc-reader/1 (+https://github.com/shimoza/tcp-
 MAX_PATH = 300
 MAX_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 3
-PER_MINUTE = 30
-PER_DAY = 500
+PER_MINUTE = 60
+PER_DAY = 1000
 PER_DAY_KEY = "doc_per_day"
 PER_DAY_MAX = 5000
 """The owner raises the count of a day with the line `doc_per_day = N` of the host file (paths.conf), read at each
@@ -611,7 +612,7 @@ def per_day() -> int:
 
 
 class Limiter:
-    """30 fetches a minute and 500 a day per project, or the count of `doc_per_day`. The count of the day starts
+    """60 fetches a minute and 1000 a day per project, or the count of `doc_per_day`. The count of the day starts
     from the doc ledger, so a restart of the service does not reset it."""
 
     def __init__(self, ledger_dir_fn, per_minute: int = PER_MINUTE, per_day: int | None = None):

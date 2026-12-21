@@ -40,7 +40,7 @@ Left to the owner, with the default (24):
   L-LAB-26 recipes with zero slack, L-KEYS-1 lease 15 to 60 min, L-KEYS-7 answer caps 8 and 16 MB, L-KEYS-8 `max_mb`
   100, L-CHECK-3 check learn 30 min, L-HOOK-1 `HOOK_BUDGET` 50 s, L-BUILD-12 `MAX_COMMITS` 5, L-BUDGET-1 key week cap
   25 USD, L-BUDGET-3 Fable cap 150 USD, L-IMPORT-1 import --auto 50 min, L-IMPORT-2 `REDO_WAIT` 30 min, L-KB-3 read
-  tier 1 h, L-DOC-1 doc fetch 30 a minute and 500 a day, L-WEB-1 sign-in lockout, L-WEB-3 owner session 1 h.
+  tier 1 h, L-DOC-1 doc fetch 60 a minute and 1000 a day, L-WEB-1 sign-in lockout, L-WEB-3 owner session 1 h.
 
 ## Alert channels
 
@@ -283,7 +283,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 
 | Id | Limit | Value | Where | Why it exists | When it fires | Verdict |
 |---|---|---|---|---|---|---|
-| L-DOC-1 | doc `PER_MINUTE`, `PER_DAY` | 30, 500 (`doc_per_day` of paths.conf, at most 5000) | awb/tcp/doc.py:87-90 | Public documentation read by the key service (2e5a22a6b 2026-10-22). | `awb doc fetch` is refused for the rest of the minute or day. | owner: default: keep |
+| L-DOC-1 | doc `PER_MINUTE`, `PER_DAY` | 60, 1000 (`doc_per_day` of paths.conf, at most 5000) | awb/tcp/doc.py:88-91 | Public documentation read by the key service (2e5a22a6b 2026-10-22). | `awb doc fetch` is refused for the rest of the minute or day. | fixed 2026-12-21 (U4, the owner's word): doubled from 30 and 500, the counts real research hit; the size caps of L-DOC-2 stay |
 | L-DOC-2 | doc `TIMEOUT`, `MAX_BYTES`, `MAX_PDF_BYTES`, `PDF_TIMEOUT`, `MAX_REDIRECTS` | 30 s, 5 MB, 32 MB, 60 s, 3 | awb/tcp/doc.py:83-98 | DF and DF-PDF (2e5a22a6b, 0ee21ac51). | Refused. | right |
 | L-DOC-3 | docsreport `MIRROR_MAX_DAYS`, `FETCH_SECONDS` | 14 days, 30 s | awb/tcp/docsreport.py:96, :102 | A quote comes from a fresh mirror (a3a2f44be). | The mirror is refreshed first. | right |
 | L-DOC-4 | docsgithub `SECONDS`, `POST_SECONDS`; docs_review `CONFIRM_SECONDS` | 20 s, 60 s, 600 s | awb/tcp/docsgithub.py:70-71, awb/tcp/web/docs_review.py:50 | The owner console review (ec8abc54a). | The post fails; a confirmation expires. | right |
