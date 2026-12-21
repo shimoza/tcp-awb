@@ -130,12 +130,12 @@ def test_owner_status_counts_the_hosts_added_on_the_host(extra):
 def test_the_owner_raises_the_fetches_of_a_day_without_a_restart(extra, tmp_path):
     conf = tmp_path / "paths.conf"
     lim = doc.Limiter(lambda: None, per_minute=10 ** 6)
-    for n in range(500):
+    for n in range(1000):
         assert lim.take(PROJECT, now=float(n)) is None
-    assert "500 fetches a day" in lim.take(PROJECT, now=600.0)
-    conf.write_text(conf.read_text(encoding="utf-8") + "doc_per_day = 502\n", encoding="utf-8")
-    assert lim.take(PROJECT, now=601.0) is None and lim.take(PROJECT, now=602.0) is None
-    assert "502 fetches a day" in lim.take(PROJECT, now=603.0)
+    assert "1000 fetches a day" in lim.take(PROJECT, now=1100.0)
+    conf.write_text(conf.read_text(encoding="utf-8") + "doc_per_day = 1002\n", encoding="utf-8")
+    assert lim.take(PROJECT, now=1101.0) is None and lim.take(PROJECT, now=1102.0) is None
+    assert "1002 fetches a day" in lim.take(PROJECT, now=1103.0)
     for bad in ("0", "-1", "many", "99999", "5001"):
         conf.write_text("doc_per_day = %s\n" % bad, encoding="utf-8")
         assert doc.per_day() == doc.PER_DAY

@@ -550,7 +550,7 @@ line `--- page N ---`, and the first line then ends with `, pdf, N pages`; an en
 without a text layer are refused with the reason. A gzip body (the docs host sends one although the reader asks
 for identity) is unpacked under the same cap; a broken one and any other encoding are refused. It sends no cookie
 and no auth header, and
-its User-Agent names the Workbench. A project gets at most 30 fetches a minute and 500 a day (from 00:00 UTC; the line
+its User-Agent names the Workbench. A project gets at most 60 fetches a minute and 1000 a day (doubled 2026-12-21, U4; from 00:00 UTC; the line
 `doc_per_day = N` of `/etc/awb/paths.conf` sets another count, at most 5000, without a restart). Of
 `raw.githubusercontent.com` only the pages under `/opentelekomcloud-docs/` are read. Each fetch writes one
 line to `<vault>/log/doc-YYYY-MM.tsv`: time, project, host, path, size and status, never page content. The page itself
@@ -560,7 +560,10 @@ say to quote such a page with its source and date and never to state it from mem
 off the list is refused with one line that tells the session to leave one owner item in OPEN.md under the owner
 heading, `Steering: allow documentation host HOST (vendor, why)`, instead of asking. `rules/allow-domains.txt` now
 also lists the official documentation hosts of Red Hat, Ubuntu, Cisco, Broadcom, VMware, NVIDIA and TCP
-(`docs.otc.t-systems.com`, `docs-beta.otc.t-systems.com`); no forum, blog or Q&A site.
+(`docs.otc.t-systems.com`, `docs-beta.otc.t-systems.com`); no forum, blog or Q&A site. Development adds the official
+documentation host of a vendor, a project or a standards body that a project session was refused without asking the
+owner (his word 2026-12-21, U4); a forum, blog, community site, mirror, download host, package registry, API endpoint,
+search site or customer host stays off. The rule stands at the head of `rules/allow-domains.txt`.
 
 ## Test tenants and keys
 
