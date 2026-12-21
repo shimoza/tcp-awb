@@ -46633,8 +46633,22 @@
    "name": "a document of other words keeps its place",
    "run": ".venv/bin/pytest tests/test_mail_place_by_name_1221.py::test_a_document_of_other_words_keeps_its_place",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_asked_name_1221.py::test_a_name_that_closes_a_question_goes",
+   "phase": "asks-2026-12-21",
+   "name": "a name that closes a question goes",
+   "run": ".venv/bin/pytest tests/test_wipe_asked_name_1221.py::test_a_name_that_closes_a_question_goes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_asked_name_1221.py::test_a_known_word_or_an_addressee_that_closes_a_question_stays",
+   "phase": "asks-2026-12-21",
+   "name": "a known word or addressee that closes a question stays",
+   "run": ".venv/bin/pytest tests/test_wipe_asked_name_1221.py::test_a_known_word_or_an_addressee_that_closes_a_question_stays",
+   "status": "pass"
   }
  ],
- "total_tests": 6662,
+ "total_tests": 6664,
  "checked": "2026-11-22"
 }

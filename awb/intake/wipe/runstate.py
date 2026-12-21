@@ -73,6 +73,7 @@ RULE_LABELS = {
     "_von_unknown_candidates": "known noun von unknown word",
     "_vocative_candidates": "vocative",
     "_greeted_name_candidates": "name after a greeting",
+    "_asked_name_candidates": "name closing a question",
     "_initial_candidates_known": "initial",
     "_initials_candidates": "initials",
     "_cn_candidates": "calendar common name",

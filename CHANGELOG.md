@@ -4,6 +4,8 @@ What changed in the Architect Workbench, one entry per week (ISO week, Monday to
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and projects appear as codes only.
 
 ## Week 52, 2026-12-21 to 2026-12-27 (in progress)
+### Added
+- The name finder of the intake wipes a person asked by name at the end of a question in a transcript ("Anything from your end, NAME?"), also a nickname no list holds; known words, vendor and technical words, codes and generic addressees stay (ask 2026-12-21-tcp-bqxi-1).
 ### Changed
 - `awb xchg put` of a mail lays it into `emails/` of the project's folder whatever the session asked: a name or a kind with mail, email, reply, letter or antwort goes there even without `--mail` (and over `--src` or `--front`), and the put says to use `--mail` next time (the owner's word of 2026-12-21: mails lie in one folder and nowhere else).
 
