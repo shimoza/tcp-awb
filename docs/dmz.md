@@ -215,9 +215,10 @@ customer data out of the model as far as it can:
   the merge message of `awb pr take` keep the registered names, secrets, private keys, tokens, home paths and your
   blocklist, and never report an id (32 hex, a UUID, a tenant, domain or project number), an address or a host name.
   The runner's prompt, its result lines (subjects, test ids, the end of the suite log) and the deploy check no content.
-- Hook notes go into one footer line (Q-0005): the start of a project session tells it to put every note of the
-  hooks (a notice, a release line, a receipt, a request, the reason a reply was held) into one line under its
-  answer, `Notes: ` and the notes joined with `; `, never a paragraph and never above the answer. A prompt that is
+- Hook notes stay in the session (Q-0005, U6 of 2026-12-21): the start of a project session tells it that every
+  note of the hooks (a notice, a release line, a receipt, a request, the reason a reply was held) is for the session
+  only. It acts on them and keeps what is worth keeping (a lesson, a commit, a guard note) in `STATE.md` or `notes/`
+  of the project; its reply to the owner carries no hook notes and no `Notes: ` line. A prompt that is
   an interim agent or background task notification gets no note, and neither does the stop after it: the notes
   wait for the next prompt or stop. The checks and blocks run on a notification as on any prompt.
 - The prompt, stop and pre-compact hooks count frictions (Q-0024): one line per event in `<shared>/ux/events.tsv`

@@ -28094,8 +28094,22 @@
   {
    "id": "Q05-1",
    "phase": "T",
-   "name": "Q-0005 hook notes: the footer rule names the Notes: prefix, the join and never a paragraph or above the answer",
-   "run": ".venv/bin/pytest tests/test_hook_notes_footer.py::test_the_rule_names_the_footer_prefix_the_join_and_the_two_never",
+   "name": "U6 hook notes: the rule keeps the notes in the session (STATE.md or notes/) and asks for no Notes: footer",
+   "run": ".venv/bin/pytest tests/test_hook_notes_session_only.py::test_the_rule_keeps_the_notes_in_the_session_and_asks_for_no_footer",
+   "status": "passing"
+  },
+  {
+   "id": "U6-1",
+   "phase": "T",
+   "name": "U6 hook notes: the session start no longer asks for a Notes: footer",
+   "run": ".venv/bin/pytest tests/test_hook_notes_session_only.py::test_the_session_start_no_longer_asks_for_a_notes_footer",
+   "status": "passing"
+  },
+  {
+   "id": "U6-2",
+   "phase": "T",
+   "name": "U6 hook notes: a stop with notes holds once and a reply without a Notes: line passes",
+   "run": ".venv/bin/pytest tests/test_hook_notes_session_only.py::test_a_stop_with_notes_holds_once_and_a_reply_without_a_notes_line_passes",
    "status": "passing"
   },
   {
@@ -46761,6 +46775,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 6680,
+ "total_tests": 6682,
  "checked": "2026-11-22"
 }

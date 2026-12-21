@@ -891,7 +891,7 @@ a last step and both checks again. After he sends it, `awb voice learn DRAFT SEN
 
 `awb hook prompt | pre-write | pre-tool | post-write | stop | session-start` are the hooks of working sessions. No
 answer of a hook is longer than 2000 bytes, which is what the client shows a session inline: a longer session start
-keeps the project line, the footer rule, a short SCOPE.md, the order to read SCOPE.md, STATE.md and OPEN.md, the
+keeps the project line, the hook notes rule, a short SCOPE.md, the order to read SCOPE.md, STATE.md and OPEN.md, the
 Status: and Next: lines and the checks (the access checks as one count), a longer prompt note lists the newest five
 notes from development and counts the others, and the last line names `.claude/hook-notes/session-start.md` or
 `prompt.md` of the project, which holds the whole note (never committed: `.git/info/exclude`).
