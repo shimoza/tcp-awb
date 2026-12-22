@@ -46829,8 +46829,43 @@
    "name": "u5 the console gets the parked items marked and counts them apart",
    "run": ".venv/bin/pytest tests/test_u2_u5_failures_park.py::test_u5_the_console_gets_the_parked_items_marked_and_counts_them_apart",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_probe_unit_held_1222.py::test_the_task_units_mask_the_owners_mail_drop_in_and_verify_proves_it",
+   "phase": "probe-2026-12-22",
+   "name": "the task units mask the owners mail drop in and verify proves it",
+   "run": ".venv/bin/pytest tests/test_probe_unit_held_1222.py::test_the_task_units_mask_the_owners_mail_drop_in_and_verify_proves_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_probe_unit_held_1222.py::test_a_check_never_reads_the_result_of_a_unit_it_did_not_start",
+   "phase": "probe-2026-12-22",
+   "name": "a check never reads the result of a unit it did not start",
+   "run": ".venv/bin/pytest tests/test_probe_unit_held_1222.py::test_a_check_never_reads_the_result_of_a_unit_it_did_not_start",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_probe_unit_held_1222.py::test_a_held_unit_is_reset_and_the_check_starts_after_it_left",
+   "phase": "probe-2026-12-22",
+   "name": "a held unit is reset and the check starts after it left",
+   "run": ".venv/bin/pytest tests/test_probe_unit_held_1222.py::test_a_held_unit_is_reset_and_the_check_starts_after_it_left",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_probe_unit_held_1222.py::test_a_refusal_check_on_a_unit_that_never_started_fails",
+   "phase": "probe-2026-12-22",
+   "name": "a refusal check on a unit that never started fails",
+   "run": ".venv/bin/pytest tests/test_probe_unit_held_1222.py::test_a_refusal_check_on_a_unit_that_never_started_fails",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_probe_unit_held_1222.py::test_systemd_units_read_the_load_state",
+   "phase": "probe-2026-12-22",
+   "name": "systemd units read the load state",
+   "run": ".venv/bin/pytest tests/test_probe_unit_held_1222.py::test_systemd_units_read_the_load_state",
+   "status": "pass"
   }
  ],
- "total_tests": 6690,
+ "total_tests": 6695,
  "checked": "2026-11-22"
 }

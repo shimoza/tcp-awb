@@ -1856,6 +1856,15 @@ EOF
 OnFailure=awb_unit_failed@%n.service
 EOF
     done
+    # the units of the build runner (awb-task-*, the probe among them) keep only their own OnFailure=: a task names
+    # awb-task-failed@ (SB5), the probe none. A drop-in of the same name in the more specific awb-task-.service.d
+    # masks the one above (2026-12-22: the mail handler held each failed probe unit, the next probe could not start
+    # and its check read the old unit's Result)
+    run install -d -o root -g root -m 755 "$UNITS_DIR/awb-task-.service.d"
+    write_file "$UNITS_DIR/awb-task-.service.d/$UNIT_FAILED_DROPIN" 644 root:root <<EOF
+# Written by seal/setup.sh: masks awb-.service.d/$UNIT_FAILED_DROPIN for the units of the build runner, which keep
+# their own OnFailure= (a task: awb-task-failed@, SB5; the probe: none).
+EOF
 }
 
 build_nudge_unit() {

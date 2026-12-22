@@ -24,6 +24,9 @@ NO_RESOLVER = "no resolver for the task unit"
 TCP_API_HOST = "iam.eu-de.otc.t-systems.com"    # seal/verify.sh names the same host
 GITHUB_HOST = "github.com"
 PROBE_SECONDS = 60
+PROBE_LOADED_WAIT = 15.0
+"""Seconds a check waits for the unit of the check before it to leave systemd (2026-12-22: the OnFailure= handler
+of the owner's mail held a failed probe unit, the next start failed and read the old unit's Result as its own)."""
 PROBE_FILE = "probe.tsv"
 
 
@@ -108,6 +111,16 @@ def probe_spec(host: Host, argv: list[str], allow: list[str], stdout: Path | Non
 
 
 def _probe_wait(host: Host, spec: Spec) -> Ended:
+    """Start one check's unit and wait for its end. A unit of the same name that systemd still holds is reset and
+    waited for; when it stays, the check counts as never started (start-failed), never as the old unit's result."""
+    deadline = time.monotonic() + PROBE_LOADED_WAIT
+    while host.units.loaded(spec.name):
+        reset = getattr(host.units, "reset", None)
+        if reset is not None:
+            reset(spec.name)
+        if time.monotonic() > deadline:
+            return Ended("start-failed", 1)
+        time.sleep(0.2)
     handle = host.units.start(spec)
     while True:
         e = handle.poll()

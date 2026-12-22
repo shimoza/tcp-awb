@@ -348,6 +348,12 @@ class Units:
     def probe(self) -> bool:
         raise NotImplementedError
 
+    def loaded(self, name: str) -> bool:
+        """True while systemd still holds a unit of that name (an ended unit another unit still names, such as the
+        handler of its OnFailure=): a start under that name would fail and its old Result would be read as the new
+        one's. The default knows no such unit."""
+        return False
+
 
 def _unit(name: str) -> str:
     if not UNIT_RE.fullmatch(name):
@@ -421,6 +427,14 @@ class SystemdUnits(Units):
         if s.get("ActiveState") in ("failed", "inactive") and s.get("Result") in RESULTS:
             return s["Result"]
         return None
+
+    def loaded(self, name: str) -> bool:
+        try:
+            r = self.run(["systemctl", "show", "-p", "LoadState", "--value", _unit(name)], capture_output=True,
+                         text=True, timeout=30, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return (r.stdout or "").strip() not in ("", "not-found")
 
     def reset(self, name: str) -> None:
         with contextlib.suppress(OSError, subprocess.SubprocessError):

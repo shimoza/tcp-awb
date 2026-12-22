@@ -382,7 +382,9 @@ allowed "the timer $REFRESH_WEEKLY_UNIT.timer is enabled, fires Saturday 17:00 U
 allowed "every awb unit names OnFailure=awb_unit_failed@%n.service and the template mails the owner as the owner" \
     sh -c 'for k in service timer; do d="$1/awb-.$k.d/10-awb-on-failure.conf";
     test "$(stat -c "%U %a" -- "$d")" = "root 644" && grep -qx "OnFailure=awb_unit_failed@%n.service" "$d" || exit 1;
-    done; n=0; for f in "$1"/awb-*.service "$1"/awb-*.timer; do [ -f "$f" ] || continue; u=${f##*/};
+    done; m="$1/awb-task-.service.d/10-awb-on-failure.conf";
+    test "$(stat -c "%U %a" -- "$m")" = "root 644" && ! grep -q "^OnFailure=" "$m" || exit 1;
+    n=0; for f in "$1"/awb-*.service "$1"/awb-*.timer; do [ -f "$f" ] || continue; u=${f##*/};
     case "$u" in *@.*) continue ;; esac; n=$((n + 1));
     systemctl show -p OnFailure --value "$u" | grep -q "awb_unit_failed@$u.service" || exit 1; done;
     [ "$n" -gt 0 ] && test "$(stat -c "%U %a" -- "$1/awb_unit_failed@.service")" = "root 644" &&
