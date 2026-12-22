@@ -49657,8 +49657,36 @@
    "name": "every action of awb lab run reaches the client",
    "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_every_action_of_awb_lab_run_reaches_the_client",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail_quiet_1222.py::test_a_unit_that_fails_every_minute_mails_twice_and_stays_on_the_list",
+   "phase": "ux-2026-12-21",
+   "name": "a unit that fails every minute mails twice and stays on the list",
+   "run": ".venv/bin/pytest tests/test_unitfail_quiet_1222.py::test_a_unit_that_fails_every_minute_mails_twice_and_stays_on_the_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail_quiet_1222.py::test_a_mail_that_did_not_go_out_never_starts_the_quiet_time",
+   "phase": "ux-2026-12-21",
+   "name": "a mail that did not go out never starts the quiet time",
+   "run": ".venv/bin/pytest tests/test_unitfail_quiet_1222.py::test_a_mail_that_did_not_go_out_never_starts_the_quiet_time",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail_quiet_1222.py::test_the_planned_exit_of_the_runner_is_no_failure",
+   "phase": "ux-2026-12-21",
+   "name": "the planned exit of the runner is no failure",
+   "run": ".venv/bin/pytest tests/test_unitfail_quiet_1222.py::test_the_planned_exit_of_the_runner_is_no_failure",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail_quiet_1222.py::test_the_control_lines_go_from_the_project_of_the_first_copy",
+   "phase": "ux-2026-12-21",
+   "name": "the control lines go from the project of the first copy",
+   "run": ".venv/bin/pytest tests/test_unitfail_quiet_1222.py::test_the_control_lines_go_from_the_project_of_the_first_copy",
+   "status": "pass"
   }
  ],
- "total_tests": 7094,
+ "total_tests": 7098,
  "checked": "2026-11-22"
 }

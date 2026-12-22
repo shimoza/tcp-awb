@@ -11,6 +11,8 @@ imports the platform package):
   the owner, so it is inside and runs no name check (B-089, DMZ 4; customer data is checked once at entry, and the
   units print codes and words, never a value); our own output gets the secret check, so a line with a secret, a
   private key, a token or a home path is [withheld];
+- a unit that fails again within six hours gets one more mail, then none until the window is over (a timer of a
+  minute never fills his mailbox); a planned exit for a restart (75, the build runner after a deploy) is no failure;
 - one row in the state file `failed.json` of the template's state folder (`/var/lib/awb-unit-failed`, the owner's):
   unit, result, time and the word of the mail. Unit names, words and times only.
 
@@ -23,6 +25,7 @@ of the build runner (awb-task-*) is skipped here: its board line and `awb build 
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
 import os
@@ -43,6 +46,13 @@ INVOCATION_RE = re.compile(r"[0-9a-f]{32}")
 JOURNAL_LINES = 15
 LINE_MAX = 300
 KEEP = 50
+PLANNED_EXIT = "75"
+"""The exit of a unit that leaves for its own restart (awb/buildrun.py after a deploy): systemd counts it as failed
+and starts the unit again, so it is no failure to mail."""
+REPEAT_HOURS = 6
+REPEAT_NOTE = ("It failed again. More failures of this unit stay without a mail for %d hours; awb owner status keeps "
+               "showing it" % REPEAT_HOURS)
+"""The second mail of a unit says this: a timer of one minute mailed six times in six minutes on 2026-12-22."""
 _TIME = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -59,7 +69,15 @@ def _valid_row(unit, row) -> bool:
             and isinstance(row.get("result"), str) and WORD_RE.fullmatch(row["result"]) is not None
             and isinstance(row.get("since"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",
                                                                    row["since"]) is not None
-            and isinstance(row.get("mail"), str) and WORD_RE.fullmatch(row["mail"]) is not None)
+            and isinstance(row.get("mail"), str) and WORD_RE.fullmatch(row["mail"]) is not None
+            and (row.get("again") is None or _time(row["again"]) is not None))
+
+
+def _time(text) -> dt.datetime | None:
+    try:
+        return dt.datetime.strptime(text, _TIME).replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
 
 
 def load(path: Path | None = None) -> dict[str, dict]:
@@ -80,7 +98,8 @@ def load(path: Path | None = None) -> dict[str, dict]:
         return {}
     if not isinstance(units, dict):
         return {}
-    return {u: {k: r[k] for k in ("result", "since", "mail")} for u, r in units.items() if _valid_row(u, r)}
+    return {u: {k: r[k] for k in ("result", "since", "mail", "again") if k in r} for u, r in units.items()
+            if _valid_row(u, r)}
 
 
 def save(units: dict[str, dict], path: Path | None = None) -> None:
@@ -262,11 +281,27 @@ def handle(unit: str, *, env: dict | None = None, send=None, run=subprocess.run,
         raise ValueError("not an awb unit")
     if unit.startswith("awb-task-"):
         return "skipped"            # a task unit of the build runner: its board line and awb build nudge have it
+    if env.get("MONITOR_EXIT_STATUS") == PLANNED_EXIT:
+        return "skipped"
     now = _now(now)
+    window = dt.timedelta(hours=REPEAT_HOURS)
+    before = load(path).get(unit)
+    again = _time(before.get("again")) if before else None
     result = env.get("MONITOR_SERVICE_RESULT", "") or "failed"
     result = result if WORD_RE.fullmatch(result) else "failed"
+    if again is not None and now - again < window:
+        # two mails went out in this window: the row takes the new time, no third mail
+        with contextlib.suppress(OSError):
+            rows = load(path)
+            rows[unit] = {**before, "result": result, "since": now.strftime(_TIME)}
+            save(rows, path)
+        return "quiet"
+    last = _time(before["since"]) if before and before["mail"] == "sent" else None
+    second = last is not None and now - last < window
     raw = journal(unit, env.get("MONITOR_INVOCATION_ID", ""), run)
     lines, note = (None, "") if raw is None else screened(raw, check)
+    if second:
+        note = "%s. %s" % (note, REPEAT_NOTE) if note else REPEAT_NOTE
     subject, body = message(unit, result, now, lines, note)
     from awb.ownerwait import MAIL_MAX
 
@@ -281,6 +316,8 @@ def handle(unit: str, *, env: dict | None = None, send=None, run=subprocess.run,
     try:
         rows = load(path)
         rows[unit] = {"result": result, "since": now.strftime(_TIME), "mail": mail}
+        if second and mail == "sent":
+            rows[unit]["again"] = now.strftime(_TIME)
         save(rows, path)
     except OSError:
         pass

@@ -29,4 +29,5 @@ LockPersonality=yes
 RestrictAddressFamilies=AF_UNIX
 CapabilityBoundingSet=
 LimitCORE=0
-TimeoutStartSec=50
+# the run waits on the name check, whose budget it shares: 35 s on a quiet host, over 50 beside a push of many commits
+TimeoutStartSec=170

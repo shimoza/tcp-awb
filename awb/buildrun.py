@@ -84,6 +84,8 @@ from awb.build_units import (CLIENT, PROBE_UNIT, RESULTS, SMALL_MAX, UNIT_RE, Ct
 
 # --------------------------------------------------------------------------- the fixed values
 
+EXIT_RELEASE = 75
+"""The exit for the restart under a new release; awb/unitfail.py mails nothing for it."""
 LOGIN_COMMAND = "sudo -u awb-build -H %s login" % CLIENT
 """The one command he runs, as the owner in his own terminal, when the build user has no login yet."""
 LOGIN_HELD = "held: login missing"
@@ -194,7 +196,7 @@ class Runner:
                     self.log("stopped by awb build stop")
                     return 0
                 if self.restart_due():
-                    return 75
+                    return EXIT_RELEASE
                 if not self.poll_once():
                     h.sleep(h.poll)
         finally:

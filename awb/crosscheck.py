@@ -591,7 +591,7 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
                         raise NoPath("no model path for the pot %s here" % res.pot)
                 if canary:
                     canary = False
-                    probe = send(SYSTEM, numbered(1, list(CANARY)), _client_cwd(p, ""))
+                    probe = send(SYSTEM, numbered(1, list(CANARY)), _client_cwd(p, c.code))
                     res.tokens += probe.tokens or estimate(SYSTEM, numbered(1, list(CANARY)))
                     res.usd += probe.usd or 0.0
                     if not answer_read(probe.text) or not read_answer(probe.text, 1, list(CANARY))[0]:
