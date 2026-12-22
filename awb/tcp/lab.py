@@ -2102,6 +2102,11 @@ def main(argv: list[str] | None = None) -> int:
         from awb import labnames
 
         return labnames.main(argv[2:])
+    if argv[:1] == ["console"]:
+        # wait for a line on the serial console of a server of the open run (UX review 2026-12-21, awb/labwait.py)
+        from awb import labwait
+
+        return labwait.main(argv[1:])
     if argv[:1] == ["obs"]:
         # LO: a large object to or from OBS in a lab run, moved by the key service as a job (awb/tcp/labobs.py)
         from awb import labclient

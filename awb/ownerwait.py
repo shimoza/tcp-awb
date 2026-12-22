@@ -819,13 +819,25 @@ def doc_host_lines() -> list[str]:
 
 def notes(path: Path | None = None, now: datetime.datetime | None = None, p: config.Paths | None = None,
           view: str | None = None) -> list[str]:
-    """The lines that tell him something without waiting on him: the weekly publish of the last 24 hours, the copies
+    """The lines that tell him something without waiting on him: the progress of the open lab runs, the weekly
+    publish of the last 24 hours, the copies
     rebuilt by themselves after an intake fix in the last 24 hours (awb/redoauto.py) and the documentation hosts added on
     the host and on a Monday the five lines of the counted frictions of the week before (Q-0024, awb/ux.py). The
     hosts line is development's step (awb/statusstep.py): the view "decisions" leaves it out, "dev", "all" and no
     view carry it."""
     hosts = [] if view == "decisions" else doc_host_lines()
-    return _publish_notes(path, now, p) + _redo_lines(now, p) + hosts + _ux_lines(now, p)
+    return _lab_progress_lines(now, p) + _publish_notes(path, now, p) + _redo_lines(now, p) + hosts \
+        + _ux_lines(now, p)
+
+
+def _lab_progress_lines(now: datetime.datetime | None, p: config.Paths | None) -> list[str]:
+    """Where each open lab run stands, as its session reported it (`awb lab run progress`, awb/labruns.py): `tcp-ab2c
+    lab run on tcp-10503: step 3 of 7, next check 14:20 MEZ` (UX review 2026-12-21, fix 4)."""
+    try:
+        from awb import labruns
+        return labruns.progress_lines(p or config.paths(), now.timestamp() if now is not None else None)
+    except Exception:
+        return []
 
 
 def _redo_lines(now: datetime.datetime | None, p: config.Paths | None) -> list[str]:

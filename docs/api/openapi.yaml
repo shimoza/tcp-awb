@@ -693,6 +693,11 @@ paths:
                             calls: 12
                             live_creates: 2
                             kept: 1
+                            progress:
+                              step: 3
+                              of: 7
+                              at: "2026-11-28T09:00:00Z"
+                              next: "2026-11-28T09:20:00Z"
                       - code: tcp-q7m4
                         kind: engagement
                         customer: CUST-Q7M4
@@ -4274,6 +4279,11 @@ paths:
                         calls: 12
                         live_creates: 2
                         kept: 1
+                        progress:
+                          step: 3
+                          of: 7
+                          at: "2026-11-28T09:00:00Z"
+                          next: "2026-11-28T09:20:00Z"
                         project: tcp-m3fx
                     running:
                       - kind: check
@@ -7992,6 +8002,31 @@ components:
       required:
         - host
         - folder
+    LabRunProgress:
+      type: object
+      description: "Present only on a run whose session reported where it stands (awb lab run progress): counts and times, no text of the session. The pages show it in German time."
+      properties:
+        step:
+          type: integer
+          description: The step the run is at, from 1.
+        of:
+          type: integer
+          description: How many steps the run has, at most 99.
+        at:
+          type: string
+          description: When the session reported it.
+          format: date-time
+        next:
+          type:
+            - string
+            - "null"
+          description: "When the run looks again, as the session said; null when it named no wait. A time that has passed means the check is overdue."
+          format: date-time
+      required:
+        - step
+        - of
+        - at
+        - next
     ProjectLabRun:
       type: object
       description: "The open lab run of a project: codes, counts and times only."
@@ -8023,6 +8058,8 @@ components:
         for_answer:
           type: boolean
           description: "Present and true only while the run backs a customer answer the owner has not checked: awb lab run end waits for his word (--owner-word)."
+        progress:
+          "$ref": "#/components/schemas/LabRunProgress"
       required:
         - id
         - tenant
@@ -11527,6 +11564,8 @@ components:
         for_answer:
           type: boolean
           description: "Present and true only while the run backs a customer answer the owner has not checked: awb lab run end waits for his word (--owner-word)."
+        progress:
+          "$ref": "#/components/schemas/LabRunProgress"
       required:
         - project
         - id

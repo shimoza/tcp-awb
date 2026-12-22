@@ -2,7 +2,8 @@
 
 The owner's timer writes `<shared>/owner-waits/holds.json` (awb/tcp/ownerextra.py: `holds`, `write_holds`): per
 project code the bucket grants it holds (tenant, bucket), its kept buckets (names) and its open lab run (id, tenant,
-started, last call, calls, live creates, kept). The grants, the kept list and the run records live on the vault
+started, last call, calls, live creates, kept and, when its session reported it, the progress: step N of M and
+the next check). The grants, the kept list and the run records live on the vault
 side, which the console data service cannot read; this file is what it reads. Codes, bucket names, counts and times
 only. Standard library and awb.codes only."""
 from __future__ import annotations
@@ -37,6 +38,14 @@ def _full(rx, value) -> bool:
     return isinstance(value, str) and bool(rx.fullmatch(value))
 
 
+def progress_ok(value) -> bool:
+    """The progress of the open lab run as its session reported it (awb/labruns.py): {step, of, at, next} with 1 <=
+    step <= of <= 99, `at` a time and `next` a time or null. Counts and times only, no text of the session."""
+    return (isinstance(value, dict) and set(value) == {"step", "of", "at", "next"}
+            and type(value["step"]) is int and type(value["of"]) is int and 1 <= value["step"] <= value["of"] <= 99
+            and _full(_TIME_RE, value["at"]) and (value["next"] is None or _full(_TIME_RE, value["next"])))
+
+
 def path(p) -> Path:
     return Path(p.shared) / HOLDS_DIR / HOLDS_FILE
 
@@ -49,8 +58,9 @@ def hold_ok(h) -> bool:
                     and _full(_BUCKET_RE, g["bucket"]) for g in h["bucket_grants"])
             and isinstance(h["kept_buckets"], list) and len(h["kept_buckets"]) <= NAMES_MAX
             and all(_full(_BUCKET_RE, n) for n in h["kept_buckets"])
-            and (run is None or (isinstance(run, dict) and set(run) - {"for_answer"} == RUN_KEYS
+            and (run is None or (isinstance(run, dict) and set(run) - {"for_answer", "progress"} == RUN_KEYS
                                  and run.get("for_answer", True) is True
+                                 and ("progress" not in run or progress_ok(run["progress"]))
                                  and _full(_RUN_RE, run["id"]) and _full(_TENANT_RE, run["tenant"])
                                  and _full(_TIME_RE, run["started"])
                                  and (run["last_call"] is None or _full(_TIME_RE, run["last_call"]))

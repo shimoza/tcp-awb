@@ -64,6 +64,18 @@ on 2026-12-02.
   deleted by a clear and a resource that is still there is refused. A Terraform record that is live or removed
   unproven (its resource deleted by its id outside Terraform) is cleared the same way by the id its state held (ask
   2026-12-15-tcp-bqxi-22).
+- Some creates answer their id under a key of their own and no `id` (record sweep of 2026-12-22 over the public API
+  reference): Auto Scaling (`scaling_group_id`, `scaling_configuration_id`, `scaling_policy_id`), DMS (`instance_id`),
+  FunctionGraph (`func_urn`), DLI (`connection_id`, `elastic_resource_pool_name`, `job.job_id`, a database by the
+  `database_name` of the request) and DeH (`dedicated_host_ids`, one record per host). Each key counts for its own
+  collection alone. Any other 2xx `POST` whose answer holds a key named after its collection (`group_id` of `POST
+  .../resource-groups`, `template_id` of `.../alarm-templates`, `host_group_id` of `.../host-group`) is recorded as
+  "not recorded" and named at the end: the call made something, and no delete is guessed for it.
+- A `PUT` or `PATCH` below a platform id (`PUT rds /v3/{project_id}/instances/{id}/name`, `PUT ecs
+  /v2.1/{project_id}/servers/{id}/metadata`) sets a part of the resource `{id}` and is never a create, even when the
+  read before it answered 404 because the path is no read route: the run records the resource `{id}` as changed. The
+  project id of a path is no such id, so a `PUT` to a free name below it stays a create. OBS and the grants of IAM
+  keep their own rules. A `PUT` that ends in `action` or another word of a call that makes nothing is no create.
 - The end settles a "not recorded" create before its deletes (dev ask 2026-12-09: such rows stayed in `awb owner
   status` for good). It reads the class list once with a GET of the same service: the create path (the dedicated WAF,
   a CCE cluster, an SMN topic, RDS), `/detail` for ECS servers and EVS volumes, `/v2/cloudimages` for an image job. An
@@ -165,6 +177,18 @@ keeps the refusal of PUT `?object-lock`.
 | MRS cluster (v1.1) | `POST mrs /v1.1/{project_id}/run-job-flow` | `cluster_id` | yes | `DELETE /v1.1/{project_id}/clusters/{id}`; after its jobs |
 | DDS | `POST dds /v3/{project_id}/instances` | `id` | yes | `DELETE /v3/{project_id}/instances/{id}`; before its subnet |
 | DLI queue | `POST dli /v1.0/{project_id}/queues` | `queue_name` | yes | `DELETE /v1.0/{project_id}/queues/lr_queue`; newest first |
+| AS group | `POST as /autoscaling-api/v1/{project_id}/scaling_group` | `scaling_group_id` | yes | `DELETE /autoscaling-api/v1/{project_id}/scaling_group/{id}`; after its policies |
+| AS configuration | `POST as /autoscaling-api/v1/{project_id}/scaling_configuration` | `scaling_configuration_id` | yes | `DELETE /autoscaling-api/v1/{project_id}/scaling_configuration/{id}`; after the group that uses it |
+| AS policy | `POST as /autoscaling-api/v1/{project_id}/scaling_policy` | `scaling_policy_id` | yes | `DELETE /autoscaling-api/v1/{project_id}/scaling_policy/{id}`; before its group |
+| AS policy (v2) | `POST as /autoscaling-api/v2/{project_id}/scaling_policy` | `scaling_policy_id` | yes | `DELETE /autoscaling-api/v1/{project_id}/scaling_policy/{id}`; v1 holds the only delete |
+| DMS instance | `POST dms /v2/{project_id}/instances` | `instance_id` | yes | `DELETE /v2/{project_id}/instances/{id}`; before its subnet |
+| DMS instance (engine path) | `POST dms /v2/kafka/{project_id}/instances` | `instance_id` | yes | `DELETE /v2/{project_id}/instances/{id}`; also `/v2/{project_id}/rocketmq/instances` |
+| FunctionGraph function | `POST functiongraph /v2/{project_id}/fgs/functions` | `func_urn` | yes | `DELETE /v2/{project_id}/fgs/functions/{func_urn}`; newest first |
+| DLI enhanced connection | `POST dli /v2.0/{project_id}/datasource/enhanced-connections` | `connection_id` | yes | `DELETE /v2.0/{project_id}/datasource/enhanced-connections/{id}`; before its queue |
+| DLI elastic resource pool | `POST dli /v3/{project_id}/elastic-resource-pools` | `elastic_resource_pool_name` | yes | `DELETE /v3/{project_id}/elastic-resource-pools/{name}`; after its queues |
+| DLI database | `POST dli /v1.0/{project_id}/databases` | `database_name of the request` | yes | `DELETE /v1.0/{project_id}/databases/{name}`; the answer names nothing, the request does |
+| DLI Flink job | `POST dli /v1.0/{project_id}/streaming/flink-jobs` | `job.job_id` | yes | `DELETE /v1.0/{project_id}/streaming/jobs/{id}`; also `streaming/sql-jobs` |
+| DeH host | `POST deh /v1.0/{project_id}/dedicated-hosts` | `dedicated_host_ids` | yes | `DELETE /v1.0/{project_id}/dedicated-hosts/{id}`; one record per host, after its servers |
 | ECS (job answer alone) | `POST ecs /v1/{project_id}/cloudservers` | `job_id, then entities.sub_jobs[].entities.server_id of the job` | yes | `POST /v1/{project_id}/cloudservers/delete`; read from the job at the end |
 | EVS | `POST evs /v2/{project_id}/cloudvolumes` | `job_id, then entities.volume_id of the job` | yes | `DELETE /v2/{project_id}/cloudvolumes/{id}`; read from the job at the end |
 | IMS (image from a server or a file) | `POST ims /v2/cloudimages/action` | `job_id, then entities.image_id of the job` | yes | `DELETE /v2/images/{id}`; read from the job at the end |

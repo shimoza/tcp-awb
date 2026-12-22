@@ -1153,6 +1153,10 @@ def _parser(action: str) -> argparse.ArgumentParser:
              "end": "delete what the run made, newest first, report created, removed and failed, close the run",
              "status": "the open runs of this project and their leftovers",
              "answer": "the open run backs this answer: its end waits until the owner has checked the answer",
+             "progress": "say where the open run stands: step STEP of OF and, with --next, in how many minutes the "
+                         "next check comes. The owner reads it in awb owner status and on the console (German "
+                         "time) and gets one mail with the verdict when the run ends; nothing is written into "
+                         "STATE.md",
              "clear": "name a \"not recorded\" create of a run by the id its answer gave or a Terraform record "
                       "(live or removed unproven) by the id its state held; a read must prove it gone (404), then "
                       "the run stops listing it. Nothing is deleted"}
@@ -1170,6 +1174,12 @@ def _parser(action: str) -> argparse.ArgumentParser:
                                                        "project folder")
         ap.add_argument("--run", default=None, metavar="RUN_ID",
                         help="the open run to link (default: the open run of the tenant)")
+    if action == "progress":
+        ap.add_argument("step", type=int, metavar="STEP", help="the step the run is at, from 1")
+        ap.add_argument("of", type=int, metavar="OF", help="how many steps the run has, at most 99")
+        ap.add_argument("--next", dest="next_minutes", type=int, default=None, metavar="MINUTES",
+                        help="the run waits now and looks again in this many minutes (1 to 1440)")
+        ap.add_argument("--run", default=None, metavar="RUN_ID", help="default: the open run of the tenant")
     if action == "clear":
         ap.add_argument("item", help="the number of the \"not recorded\" create or the Terraform record (#N in awb "
                                      "lab run status)")
@@ -1183,7 +1193,7 @@ def _parser(action: str) -> argparse.ArgumentParser:
         ap.add_argument("--run", default=None, metavar="RUN_ID",
                         help="an ended run whose failed or left deletes it lists (default: the open run of the "
                              "tenant); the create then stays and the run stops listing it")
-    if action in ("start", "end", "keep", "answer", "clear"):
+    if action in ("start", "end", "keep", "answer", "clear", "progress"):
         ap.add_argument("--tenant", required=action == "start", default=None,
                         help="tcp-10491, tcp-10497, tcp-10503 or a granted customer tenant in write mode (end: "
                              "default the one open run)")
@@ -1205,8 +1215,8 @@ def run_main(argv: list[str]) -> int:
         from awb import labterraform
 
         return labterraform.main(argv[1:])
-    if action not in ("start", "keep", "answer", "end", "status", "clear"):
-        _print("awb lab run: start, keep, answer, end, status, clear or terraform", file=sys.stderr)
+    if action not in ("start", "keep", "answer", "progress", "end", "status", "clear"):
+        _print("awb lab run: start, keep, answer, progress, end, status, clear or terraform", file=sys.stderr)
         return EXIT_REFUSED
     ap = _parser(action)
     try:
@@ -1240,6 +1250,10 @@ def run_main(argv: list[str]) -> int:
             return _keep(root, project, args.tenant, args.item, args.reason, args.run)
         if action == "answer":
             return _answer(root, project, args.tenant, args.answer, args.run)
+        if action == "progress":
+            _print("run %s on %s: %s" % _progress(root, project, args.tenant, args.step, args.of, args.next_minutes,
+                                                  args.run))
+            return EXIT_OK
         if action == "clear":
             return _clear(root, project, args.tenant, args.item, args.id, args.run)
         keep = [n for n in args.keep.split(",") if n.strip()] if args.keep is not None else []
@@ -1299,6 +1313,39 @@ def _start(root: Path | None, project: str, tenant: str, note: str, listed: list
                "delete_listed=True" % (o.get("name"), o.get("handle")))
     _print("run a script with %s (plain python3 has no awb module)" % (sys.executable or "/opt/tcp-awb/venv/bin/python3"))
     return EXIT_OK
+
+
+def _progress(root: Path | None, project: str, tenant: str | None, step: int, of: int,
+              next_minutes: int | None = None, run: str | None = None) -> tuple[str, str, str]:
+    """(run, tenant, the progress line) after the key service took the progress of the open run. The run log gets
+    one line; STATE.md is never touched (a session may be editing it)."""
+    from awb import labruns
+
+    if root is None:
+        raise LabClientError("a lab run runs from the folder of a project (its SCOPE.md)")
+    try:
+        labruns.new_progress(step, of, next_minutes)
+    except ValueError as err:
+        raise LabClientError("refused: %s" % err) from None
+    tenant, run = _pick(root, tenant, run)
+    answer = _request({"op": "lab_run", "action": "progress", "project": project, "tenant": tenant, "run": run,
+                       "step": step, "of": of, "next_minutes": next_minutes}, root)
+    if not answer.get("ok"):
+        raise LabClientError(_service_error(answer))
+    pr = labruns.progress_of({"progress": answer.get("progress")})
+    line = labruns.progress_text(pr) if pr is not None else "step %d of %d" % (step, of)
+    log(root, run, ["## %s progress: %s" % (_stamp(), line)])
+    return run, tenant, line
+
+
+def progress(step: int, of: int, next_minutes: int | None = None, *, tenant: str | None = None,
+             run: str | None = None, start: Path | None = None) -> str:
+    """For a script of the open run: say that the run is at step `step` of `of` and, when it waits now, that it
+    looks again in `next_minutes`. The owner reads the line in `awb owner status` and on the console and gets one
+    mail with the verdict when the run ends. Returns the line (`step 3 of 7, next check 14:20 MEZ`); a refusal
+    raises LabClientError."""
+    root = _root(start)
+    return _progress(root, _code(root), tenant, step, of, next_minutes, run)[2]
 
 
 @_boundary
@@ -1577,6 +1624,11 @@ def _status(project: str | None, root: Path | None = None) -> int:
             len(r.get("left") or []), r.get("kept", 0),
             # S5: a run that holds a keyed server ends by itself after the keyed budget of its tenant
             ", keyed: ends after %d min" % keyed if isinstance(keyed, int) and not isinstance(keyed, bool) else ""))
+        from awb import labruns
+
+        pr = labruns.progress_of(r)
+        if pr is not None:
+            _print("    %s" % labruns.progress_text(pr))
         for c in r.get("left") or []:
             _print("    #%s %s %s %s%s" % (c.get("n") or "-", c["state"], c["label"], c.get("name") or "",
                                      " (%s)" % _display_error(c["error"]) if c.get("error") else ""))

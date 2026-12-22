@@ -47445,8 +47445,421 @@
    "name": "the text of a record carries an id as a word",
    "run": ".venv/bin/pytest tests/test_career_feed_uuid_1222.py::test_the_text_of_a_record_carries_an_id_as_a_word",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_create_that_answers_its_own_id_key_is_recorded_with_its_delete",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a create that answers its own id key is recorded with its delete",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_create_that_answers_its_own_id_key_is_recorded_with_its_delete",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_the_table_in_docs_holds_every_row_of_this_file",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the table in docs holds every row of this file",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_the_table_in_docs_holds_every_row_of_this_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_create_named_after_its_collection_is_never_silent",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a create named after its collection is never silent",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_create_named_after_its_collection_is_never_silent",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_key_of_another_collection_or_a_failed_dli_create_is_no_record",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a key of another collection or a failed dli create is no record",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_key_of_another_collection_or_a_failed_dli_create_is_no_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_put_below_a_platform_id_is_a_change_of_that_resource_and_no_create",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a put below a platform id is a change of that resource and no create",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_put_below_a_platform_id_is_a_change_of_that_resource_and_no_create",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_put_to_a_free_name_stays_a_create_and_the_project_id_is_no_resource",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a put to a free name stays a create and the project id is no resource",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_put_to_a_free_name_stays_a_create_and_the_project_id_is_no_resource",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_rename_of_an_rds_instance_ends_as_changed_1_created_0_and_no_delete",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a rename of an rds instance ends as changed 1 created 0 and no delete",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_rename_of_an_rds_instance_ends_as_changed_1_created_0_and_no_delete",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_an_as_group_of_the_run_is_deleted_by_the_end",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "an as group of the run is deleted by the end",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_an_as_group_of_the_run_is_deleted_by_the_end",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_ready_count_of_a_kubernetes_answer",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the ready count of a kubernetes answer",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_ready_count_of_a_kubernetes_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_ready_n_waits_for_the_count_and_prints_each_change_once",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "ready n waits for the count and prints each change once",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_ready_n_waits_for_the_count_and_prints_each_change_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_ready_all_needs_at_least_one_and_every_one",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "ready all needs at least one and every one",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_ready_all_needs_at_least_one_and_every_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_failure_value_or_an_error_status_does_not_count_as_ready",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a failure value or an error status does not count as ready",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_failure_value_or_an_error_status_does_not_count_as_ready",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_bad_ready_count_is_refused",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a bad ready count is refused",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_bad_ready_count_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_old_form_without_ready_still_reads_one_field",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the old form without ready still reads one field",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_old_form_without_ready_still_reads_one_field",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_reads_through_the_open_run_and_logs_one_block",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "cloud wait with a cluster reads through the open run and logs one block",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_reads_through_the_open_run_and_logs_one_block",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_needs_an_open_run_and_a_cluster_id",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "cloud wait with a cluster needs an open run and a cluster id",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_needs_an_open_run_and_a_cluster_id",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_refusal_of_the_key_service_ends_the_wait_with_its_line",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a refusal of the key service ends the wait with its line",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_refusal_of_the_key_service_ends_the_wait_with_its_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_console_wait_ends_at_the_line_and_prints_growth_once",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the console wait ends at the line and prints growth once",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_console_wait_ends_at_the_line_and_prints_growth_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_console_wait_stops_at_the_failure_text_and_at_the_timeout",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the console wait stops at the failure text and at the timeout",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_console_wait_stops_at_the_failure_text_and_at_the_timeout",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_console_line_with_a_password_is_never_printed_in_clear",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a console line with a password is never printed in clear",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_console_line_with_a_password_is_never_printed_in_clear",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_awb_lab_console_finds_the_server_by_name_and_reads_through_the_open_run",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "awb lab console finds the server by name and reads through the open run",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_awb_lab_console_finds_the_server_by_name_and_reads_through_the_open_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_awb_lab_console_refuses_a_name_that_is_not_one_server",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "awb lab console refuses a name that is not one server",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_awb_lab_console_refuses_a_name_that_is_not_one_server",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_side_wait_returns_when_the_session_is_done",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "side wait returns when the session is done",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_side_wait_returns_when_the_session_is_done",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_side_wait_says_which_session_failed_and_which_still_runs",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "side wait says which session failed and which still runs",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_side_wait_says_which_session_failed_and_which_still_runs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_side_wait_refuses_a_name_that_is_no_side_session",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "side wait refuses a name that is no side session",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_side_wait_refuses_a_name_that_is_no_side_session",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_progress_line_is_in_german_time",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the progress line is in german time",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_progress_line_is_in_german_time",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_progress_is_whole_numbers_in_their_range",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a progress is whole numbers in their range",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_progress_is_whole_numbers_in_their_range",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_record_with_a_progress_of_another_form_shows_none",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a record with a progress of another form shows none",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_record_with_a_progress_of_another_form_shows_none",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_key_service_keeps_the_progress_in_the_run_record",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the key service keeps the progress in the run record",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_key_service_keeps_the_progress_in_the_run_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_key_service_refuses_a_progress_without_its_open_run_or_of_another_form",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the key service refuses a progress without its open run or of another form",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_key_service_refuses_a_progress_without_its_open_run_or_of_another_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_progress_carries_no_text_of_the_session",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the progress carries no text of the session",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_progress_carries_no_text_of_the_session",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_and_leaves_state_md_alone",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the command reports the progress and leaves state md alone",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_and_leaves_state_md_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_owner_status_says_where_each_open_run_stands",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "owner status says where each open run stands",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_owner_status_says_where_each_open_run_stands",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_console_data_and_the_project_summary_carry_the_progress",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the console data and the project summary carry the progress",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_console_data_and_the_project_summary_carry_the_progress",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_api_contract_names_the_progress",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the api contract names the progress",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_api_contract_names_the_progress",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the owner page shows the progress under its run",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_project_page_shows_the_progress_of_the_open_run",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the project page shows the progress of the open run",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_project_page_shows_the_progress_of_the_open_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_run_that_reported_progress_mails_its_verdict_once",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a run that reported progress mails its verdict once",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_run_that_reported_progress_mails_its_verdict_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_short_clean_run_without_progress_mails_nothing",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a short clean run without progress mails nothing",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_short_clean_run_without_progress_mails_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_long_run_mails_its_verdict_without_a_progress",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a long run mails its verdict without a progress",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_long_run_mails_its_verdict_without_a_progress",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_red_end_mails_what_is_left_and_the_second_end_stays_silent",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a red end mails what is left and the second end stays silent",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_red_end_mails_what_is_left_and_the_second_end_stays_silent",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_mail_that_cannot_be_sent_never_fails_the_end",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a mail that cannot be sent never fails the end",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_mail_that_cannot_be_sent_never_fails_the_end",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_verdict_counts_by_state_and_names_kinds_only",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the verdict counts by state and names kinds only",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_verdict_counts_by_state_and_names_kinds_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_each_missing_piece_has_its_one_command",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "each missing piece has its one command",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_each_missing_piece_has_its_one_command",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_a_piece_that_is_there_or_cannot_be_judged_names_no_command",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a piece that is there or cannot be judged names no command",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_a_piece_that_is_there_or_cannot_be_judged_names_no_command",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_one_line_per_command_names_every_piece_it_brings",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "one line per command names every piece it brings",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_one_line_per_command_names_every_piece_it_brings",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_the_commands_the_fix_lines_name_exist",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the commands the fix lines name exist",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_the_commands_the_fix_lines_name_exist",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_the_preflight_ends_with_the_fix_lines",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the preflight ends with the fix lines",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_the_preflight_ends_with_the_fix_lines",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_the_plain_preflight_makes_no_login_and_login_asks_once_per_lab_tenant",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the plain preflight makes no login and login asks once per lab tenant",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_the_plain_preflight_makes_no_login_and_login_asks_once_per_lab_tenant",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_a_refused_login_is_missing_with_the_password_command_and_no_error_text",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a refused login is missing with the password command and no error text",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_a_refused_login_is_missing_with_the_password_command_and_no_error_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_a_login_that_is_not_loaded_names_the_unlock",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a login that is not loaded names the unlock",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_a_login_that_is_not_loaded_names_the_unlock",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_an_answer_that_proves_nothing_is_unknown",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "an answer that proves nothing is unknown",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_an_answer_that_proves_nothing_is_unknown",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_a_store_newer_than_the_loaded_login_is_not_tried",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a store newer than the loaded login is not tried",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_a_store_newer_than_the_loaded_login_is_not_tried",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_only_a_lab_tenant_with_a_loaded_admin_login_is_asked",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "only a lab tenant with a loaded admin login is asked",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_only_a_lab_tenant_with_a_loaded_admin_login_is_asked",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_the_session_hook_carries_the_fix_lines_and_never_a_login",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the session hook carries the fix lines and never a login",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_the_session_hook_carries_the_fix_lines_and_never_a_login",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_the_key_service_logs_in_once_and_opens_no_run",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the key service logs in once and opens no run",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_the_key_service_logs_in_once_and_opens_no_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_the_key_service_says_a_refused_login_as_http_401",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the key service says a refused login as http 401",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_the_key_service_says_a_refused_login_as_http_401",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_the_login_test_has_the_gate_of_a_run_start",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the login test has the gate of a run start",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_the_login_test_has_the_gate_of_a_run_start",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_preflight_login_1222.py::test_a_login_that_is_not_loaded_is_refused_like_a_start",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a login that is not loaded is refused like a start",
+   "run": ".venv/bin/pytest tests/test_preflight_login_1222.py::test_a_login_that_is_not_loaded_is_refused_like_a_start",
+   "status": "pass"
   }
  ],
- "total_tests": 6778,
+ "total_tests": 6837,
  "checked": "2026-11-22"
 }

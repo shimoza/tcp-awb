@@ -241,7 +241,8 @@ def lab_runs(p, kept_rows: list[dict] | None = None) -> list[dict]:
     record: every call rewrites it), calls, live_creates (what an end would still delete) and kept, the kept
     buckets of the project, and for_answer: true only on a run that backs an answer the owner has not checked
     (labruns.held_for_answer: an answer the run names or a file of the project that cites it; the end waits for his
-    word). Codes and counts only; the oldest first."""
+    word), and progress ({step, of, at, next}) only on a run whose session reported it (`awb lab run progress`).
+    Codes, counts and times only; the oldest first."""
     from awb import labruns
 
     kept_rows = kept(p) if kept_rows is None else kept_rows
@@ -262,6 +263,9 @@ def lab_runs(p, kept_rows: list[dict] | None = None) -> list[dict]:
                "kept": sum(1 for k in kept_rows if k["project"] == run["project"])}
         if _held_for_answer(p, run):
             row["for_answer"] = True
+        progress = labruns.progress_of(run)
+        if progress is not None:
+            row["progress"] = progress      # step N of M and the next check, as the session reported it
         out.append(row)
     return sorted(out, key=lambda r: (r["started"], r["id"]))[:ROWS_MAX]
 
@@ -301,7 +305,8 @@ def holds(grant_data: dict, kept_rows: list[dict], runs: list[dict], now: dt.dat
     for r in runs:
         if of(r["project"])["lab_run"] is None:
             of(r["project"])["lab_run"] = {k: r[k] for k in ("id", "tenant", "started", "last_call", "calls",
-                                                             "live_creates", "kept", "for_answer") if k in r}
+                                                             "live_creates", "kept", "for_answer", "progress")
+                                           if k in r}
     return {"version": 1, "written": _z(now or _utc_now()), "grants_readable": bool(grant_data.get("readable")),
             "projects": projects}
 

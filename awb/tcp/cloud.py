@@ -508,14 +508,24 @@ def main(argv: list[str] | None = None) -> int:
                         "2xx answer (F6): a parser reads stdout as one JSON document; an answer that is not JSON "
                         "is printed as a JSON string")
     wt = sub.add_parser("wait", help="wait for one state of a resource instead of a sleep loop: one GET through the "
-                                     "key service every --every seconds until --until FIELD=VALUE holds or --gone "
-                                     "(404); exit 0 reached, 1 a --fail value, 3 timeout (awb/tcp/cloudwait.py)")
+                                     "key service every --every seconds until --until FIELD=VALUE holds, --gone "
+                                     "(404) or --ready N of a Kubernetes answer are ready (--cluster ID: inside a "
+                                     "cluster of the open lab run); exit 0 reached, 1 a --fail value, 3 timeout "
+                                     "(awb/tcp/cloudwait.py)")
     wt.add_argument("service")
     wt.add_argument("path")
     wt.add_argument("--tenant", required=True)
     wt.add_argument("--until", default=None, metavar="FIELD=VALUE[,VALUE]",
                     help="a dotted field of the answer, for example server.status=ACTIVE or status.phase=Available")
     wt.add_argument("--gone", action="store_true", help="wait until the GET answers 404")
+    wt.add_argument("--ready", default=None, metavar="N|all",
+                    help="a Kubernetes answer: wait until N are ready (the pods or nodes of a list by their "
+                         "condition Ready, the ready replicas of a Deployment, StatefulSet or DaemonSet, the Active "
+                         "nodes of a CCE cluster), or with all until everything wanted is ready")
+    wt.add_argument("--cluster", default=None, metavar="ID",
+                    help="the CCE cluster whose Kubernetes API the path names (header X-Cluster-ID); the read goes "
+                         "through the open lab run of this folder, for example: awb cloud wait cce "
+                         "/api/v1/namespaces/default/pods --tenant T --cluster ID --ready 3")
     wt.add_argument("--fail", default=None, metavar="FIELD=VALUE[,VALUE]", help="stop with exit 1 when this shows")
     wt.add_argument("--timeout", type=float, default=900.0, help="seconds, at most 3600 (default 900)")
     wt.add_argument("--every", type=float, default=20.0, help="seconds between reads, at least 5 (default 20)")

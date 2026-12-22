@@ -335,6 +335,12 @@ SERVER --key FILE` hands the private key to the key service, which reads the enc
 sees the entry, never the value, and the owner reads it with `pass show`. Only a server a run of the project made is
 taken, and a server with the tenant key in its user data is refused.
 
+A run says where it stands with `awb lab run progress STEP OF [--next MINUTES]` (from a script
+`labclient.progress(3, 7, 20)`): the key service keeps the two counts and the times in the run record, and the owner
+reads "step 3 of 7, next check 14:20 MEZ" in `awb owner status`, on the console and on the project page. STATE.md is
+not touched. The first end of a run that reported progress, was open 15 minutes or longer or leaves something
+mails him its verdict once: clean or red, with counts and kinds, never a resource name.
+
 A run that backs a customer answer stays until the owner has checked the answer (mail or deliverable) and says so
 (his rule of 2026-12-02). `awb lab run answer deliverables/FILE` links the open run to the answer; a file under
 `deliverables/` or `reviews/` of the project that cites the run id links it too (the key service reads both at the

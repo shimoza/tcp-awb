@@ -121,8 +121,17 @@ def preflight_hosts() -> list[str]:
     return sorted((set(doc.current_hosts()) | set(download)) - set(portals))
 
 
-def preflight_access(p, row, grant, *, request=None, store=None):
+LOGIN_TIMEOUT = 40
+"""Seconds for the answer to one login test: the key service gives IAM 30."""
+
+
+def preflight_access(p, row, grant, *, request=None, store=None, login=False):
     """GET probes using only read keys. Never acquire a token or open a lab run.
+
+    With `login` (`awb projects preflight CODE --login`) one more question per lab tenant whose admin login is
+    loaded and not older than the store: the key service logs in once with it (`lab_run` action login, the gate
+    of a run start) and answers a fixed word. No run is opened. A tenant whose login parts are missing is not
+    asked: its lines name the command already, and a login with an old password is a failed login in the tenant.
 
     The call socket exposes loaded timestamps, but no store stat or project grant RPC. On the work side
     inaccessible owner metadata stays unknown. A successful work-side probe proves a project grant.
@@ -223,6 +232,7 @@ def preflight_access(p, row, grant, *, request=None, store=None):
             free = max(0, cap - used) if valid else None
             out.append(Check(alias + "/" + label, ("ok" if free else "missing") if valid else "unknown",
                              "free=%d" % free if valid else "unreadable"))
+        parts = []
         for part in ("domain", "user", "password"):
             entry = "awb/admin/%s/%s" % (alias, part)
             stamps = tenant.get("store_times")
@@ -236,5 +246,31 @@ def preflight_access(p, row, grant, *, request=None, store=None):
                     state = "missing" if current > loaded else "ok"
                 except OSError:
                     pass
+            parts.append(state)
             out.append(Check(alias + "/admin/" + part, state, "store-age"))
+        if login and labadmin.allowed(alias) and tenant.get("admin") is True and "missing" not in parts:
+            out.append(_login_check(Check, request, alias, row.code, token))
     return out
+
+
+def _login_check(Check, request, alias: str, code: str, token):
+    """`ALIAS/admin/login`: ok when the key service logged in with the loaded admin login, missing (refused) when
+    the platform refused the login (HTTP 401: the password in the store is not the one of the tenant), unknown
+    for every other answer. Only the fixed words leave; the error text of the service is not printed."""
+    from awb.tcp import keys
+
+    req = {"op": "lab_run", "action": "login", "tenant": alias, "project": code, "token": token}
+    try:
+        answer = request(keys.call_socket(), req, timeout=LOGIN_TIMEOUT)
+        if not isinstance(answer, dict):
+            raise ValueError()
+    except (OSError, ValueError, keys.KeysError):
+        return Check(alias + "/admin/login", "unknown", "key-service")
+    if answer.get("ok") is True and answer.get("login") == "ok":
+        return Check(alias + "/admin/login", "ok")
+    error = str(answer.get("error", ""))
+    if error.startswith("HTTP 401"):
+        return Check(alias + "/admin/login", "missing", "refused")
+    if "is not loaded" in error:
+        return Check(alias + "/admin/login", "missing", "not-loaded")
+    return Check(alias + "/admin/login", "unknown", "key-service")
