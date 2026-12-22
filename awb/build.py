@@ -90,6 +90,20 @@ two instruction files. A task is held to its paths by check 7; a branch has no p
 list the other way round (build_checks.check_protected)."""
 """Paths every task may change beside its own `paths`, under the rules of DESIGN.md section 2 (checked in SB3). They
 never reserve a path (A3): a task that lists one waits on no other task for it and keeps no other task waiting."""
+SUITE_CONFIG = ("conftest.py", "pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg", "setup.py", "sitecustomize.py",
+                "usercustomize.py")
+"""File names that decide how the suite runs and what it reports, in any folder; with them every `*.pth` file and
+`tests/__init__.py` (`suite_config`). Checks 9 to 11 read the result of a suite these files shape, so a change of
+one is no ordinary change under `tests/`: a task may change one only when its `paths` name that file itself (a
+folder does not cover it), and for a branch from outside it is a protected path."""
+
+
+def suite_config(path: str) -> bool:
+    """True for a file that shapes the run of the suite (SUITE_CONFIG)."""
+    name = path.rsplit("/", 1)[-1]
+    return name in SUITE_CONFIG or name.endswith(".pth") or path == "tests/__init__.py"
+
+
 QUEUE_MAX = 1 << 20
 PROMPT_MAX = 64 << 10
 ANSWER_MAX = 8 << 10

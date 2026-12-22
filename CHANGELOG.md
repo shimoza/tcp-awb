@@ -29,6 +29,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - The dataset build and the fact checks of the owner's side keep a copy of the list of resource names beside the register (`resource-names.kept.jsonl`, 600). A list that lost names since the last build stops the build once with the count, and the names are put back.
 - `awb dataset build` refuses when `RELEASED.jsonl` is missing although the clone holds release tags: the look back at the public state has nothing to read then. Before the first release nothing changes.
 - `awb cloud call` adds the resource names of a 2xx answer to the list the facts are checked against, for every tenant and role, as the lab client does for its own calls.
+- The build runner takes a file that shapes the run of the suite (a `conftest.py`, `pyproject.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`, `setup.py`, a `.pth` file, `tests/__init__.py`) only when the `paths` of the task name that file; a folder does not cover it. For a branch from outside it is a protected path (`awb pr take N --allow-protected`). The suite result of such a tip is not kept as the baseline of later tasks.
+- A unit of the build runner that did not start says `start-failed`: a start waits for systemd to let go of a held unit name, a failed start never takes the result systemd shows for the name, and a state systemd did not give counts as still running. Behind such a unit no file is read: the hand-over and the suite hold the run as `held: unit start`, the baseline is none, a clean that did not start leaves a line in the checks log. A session the runner gives up on after a restart is stopped first.
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

@@ -393,9 +393,11 @@ def _plain_path(path: str | None) -> bool:
 
 def path_allowed(path: str, paths: tuple[str, ...]) -> bool:
     """Inside the task's paths (a file or under a folder written with a trailing slash) or in the always allowed
-    set; CLAUDE.local.md, .claude/, hooks/, seal/, rules/ and plugin/ only when the paths name them."""
-    if os.path.basename(path) == "CLAUDE.local.md":
-        return path in paths
+    set; CLAUDE.local.md, .claude/, hooks/, seal/, rules/ and plugin/ only when the paths name them. A file that
+    shapes the run of the suite (build.suite_config: a conftest.py, pyproject.toml, a .pth file) only when the
+    paths name that file."""
+    if os.path.basename(path) == "CLAUDE.local.md" or build.suite_config(path):
+        return path in paths                 # named as a file: a folder of the paths does not cover it
     for p in paths:
         if path == p or (p.endswith("/") and path.startswith(p)):
             return True
@@ -417,7 +419,8 @@ def check_paths(host: Host, ctx: Ctx) -> None:
 
 
 def protected(path: str) -> bool:
-    return any(path == p or (p.endswith("/") and path.startswith(p)) for p in build.PROTECTED)
+    return build.suite_config(path) or any(path == p or (p.endswith("/") and path.startswith(p))
+                                           for p in build.PROTECTED)
 
 
 def check_protected(host: Host, ctx: Ctx, allowed: bool) -> None:
@@ -738,8 +741,8 @@ def baseline(host: Host, ctx: Ctx) -> dict[str, str] | None:
     finally:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tar)
-    if ended.result == "timeout":
-        return None
+    if ended.result not in ("success", "exit-code"):
+        return None                      # a suite that hung or did not start left no baseline of this commit
     got = outcomes(_take(host.out(ctx.tid, ctx.n) / "base.xml", host.uid(), LOG_MAX))
     if got is not None:
         build._mkdir(cache)
@@ -761,6 +764,8 @@ def check_suite(host: Host, ctx: Ctx) -> dict[str, str]:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tar)
     ctx.suite_minutes = minutes
+    if ended.result == "start-failed":
+        raise _fail(ctx, 9, UNSTARTED)   # the junit files in the out folder are of an earlier suite: never read
     out = host.out(ctx.tid, ctx.n)
     log = _take(out / "suite.log", host.uid(), LOG_MAX) or b""
     _write(ctx.folder / "suite.log", log)
@@ -785,8 +790,11 @@ def check_suite(host: Host, ctx: Ctx) -> dict[str, str]:
         ("; %d passed on the one rerun" % len(flaky) if flaky else ""))
     if flaky:
         note_flaky(host, ctx, flaky)
-    build._mkdir(host.runs / ".baseline")
-    _write(host.runs / ".baseline" / ("%s.json" % ctx.tip), json.dumps(got, sort_keys=True))
+    if not any(build.suite_config(path) for path, _, _ in ctx.entries):
+        # the result of a tip that changed a file which shapes the suite is no baseline for a later task: that one
+        # gets its baseline from a run of its own
+        build._mkdir(host.runs / ".baseline")
+        _write(host.runs / ".baseline" / ("%s.json" % ctx.tip), json.dumps(got, sort_keys=True))
     return got
 
 
@@ -918,11 +926,18 @@ def unit_run(host: Host, ctx: Ctx, kind: str, args: list[str], stdin: Path | Non
     return wait(host, host.units.start(spec), ctx, None)
 
 
+CLEAN_UNSTARTED_LINE = "- the clean unit did not start: what it removes (the task's home, key or clone) is still there"
+UNSTARTED = "held: unit start"
+"""The state of a run whose helper unit did not start: nothing of that unit was read, no check judged it."""
+
+
 def clean(host: Host, ctx: Ctx, what: str) -> None:
     """The clean unit. A login of the task that was not copied back for its account (exit LOGIN_KEPT, B7) is one
     fixed line of the run's result; the owner never reads the login itself."""
     e = unit_run(host, ctx, "hand", ["clean", str(host.root), ctx.tid, str(ctx.n), what] +
                  (["login"] if host.model == "login" else []))
+    if e.result == "start-failed" and CLEAN_UNSTARTED_LINE not in ctx.lines:
+        ctx.lines.append(CLEAN_UNSTARTED_LINE)
     if host.model == "login" and e.code == LOGIN_KEPT and LOGIN_KEPT_LINE not in ctx.lines:
         ctx.lines.append(LOGIN_KEPT_LINE)
 
@@ -933,6 +948,10 @@ def handover(host: Host, ctx: Ctx) -> bool:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(ctx.folder / name)
     e = unit_run(host, ctx, "hand", ["handover", str(host.root), ctx.tid, str(ctx.n)])
+    if e.result == "start-failed":
+        ctx.unstarted = "handover"       # the files in the out folder are of an earlier hand-over: never taken
+        return False
+    ctx.unstarted = ""
     out = host.out(ctx.tid, ctx.n)
     status = _take(out / "status.txt", host.uid(), SMALL_MAX)
     if status is not None:

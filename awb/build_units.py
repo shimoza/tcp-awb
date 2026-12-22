@@ -91,6 +91,8 @@ PROBE_UNIT = "awb-task-probe"
 FAILED_UNIT = "awb-task-failed@%s.service"
 """The oneshot every task unit names in OnFailure= (seal/setup.sh writes the template, SB5): it runs `awb build
 failed <unit>` as the owner, which writes one board line when no runner waits on the unit. The probe unit has none."""
+HELD_NAME_WAIT = 20
+"""Seconds a start waits for systemd to let go of a unit name it still holds."""
 RESULTS = ("success", "exit-code", "signal", "core-dump", "timeout", "watchdog", "start-limit-hit", "resources",
            "oom-kill", "protocol", "exec-condition", "start-failed")
 """The Result words of a systemd service; anything else read back is treated as a failed start."""
@@ -395,6 +397,14 @@ class SystemdUnits(Units):
         return out + ["--"] + list(spec.argv)
 
     def start(self, spec: Spec):
+        # a unit of this name that systemd still holds (a failed one its failure handler keeps) is reset and waited
+        # for; when it stays, this start did not happen and says so, it never borrows the old unit's result
+        deadline = time.monotonic() + HELD_NAME_WAIT
+        while self.loaded(spec.name):
+            self.reset(spec.name)
+            if time.monotonic() > deadline:
+                return _NotStarted()
+            time.sleep(0.2)
         files = []
         try:
             fin = open(spec.stdin, "rb") if spec.stdin else open(os.devnull, "rb")
@@ -412,7 +422,7 @@ class SystemdUnits(Units):
 
     def show(self, name: str) -> dict[str, str]:
         try:
-            r = self.run(["systemctl", "show", "-p", "ActiveState", "-p", "Result", _unit(name)],
+            r = self.run(["systemctl", "show", "-p", "ActiveState", "-p", "Result", "-p", "LoadState", _unit(name)],
                          capture_output=True, text=True, timeout=30, check=False)
         except (OSError, subprocess.SubprocessError):
             return {}
@@ -424,6 +434,8 @@ class SystemdUnits(Units):
 
     def result(self, name: str) -> str | None:
         s = self.show(name)
+        if s.get("LoadState") == "not-found":
+            return None                 # systemd holds no such unit: its `Result=success` is of nothing that ran
         if s.get("ActiveState") in ("failed", "inactive") and s.get("Result") in RESULTS:
             return s["Result"]
         return None
@@ -442,7 +454,8 @@ class SystemdUnits(Units):
                      check=False)
 
     def attach(self, name: str):
-        if self.show(name).get("ActiveState") in ("active", "activating", "deactivating", "reloading"):
+        # no answer of systemctl is not "gone": the handle reads again until a state says what the unit does
+        if self.show(name).get("ActiveState") in (None, "active", "activating", "deactivating", "reloading"):
             return _SystemdHandle(self, name, None)
         return None
 
@@ -460,6 +473,13 @@ class SystemdUnits(Units):
             time.sleep(0.2)
 
 
+class _NotStarted:
+    """The handle of a unit that was not started because systemd still held its name."""
+
+    def poll(self) -> Ended:
+        return Ended("start-failed", 1)
+
+
 class _SystemdHandle:
     def __init__(self, units: SystemdUnits, name: str, proc):
         self.units, self.name, self.proc = units, name, proc
@@ -470,14 +490,15 @@ class _SystemdHandle:
             if code is None:
                 return None
         else:
-            if self.units.show(self.name).get("ActiveState") in ("active", "activating", "deactivating",
-                                                                  "reloading"):
-                return None
+            state = self.units.show(self.name).get("ActiveState")
+            if state is None or state in ("active", "activating", "deactivating", "reloading"):
+                return None             # no answer of systemctl is no end: the unit counts as running until one says so
             code = None
         result = self.units.result(self.name)
-        if result is None:
-            # a transient unit that ended well is unloaded at once: no Result left means success, unless sudo or
-            # systemd-run itself failed (a non-zero code without a unit)
+        if result is None or (result == "success" and code not in (0, None)):
+            # a transient unit that ended well is unloaded at once: no unit left means success, unless sudo or
+            # systemd-run itself failed (a non-zero code without a unit, or with a unit that reports a success
+            # this start cannot have had)
             result = "success" if code in (0, None) else "start-failed"
         self.units.reset(self.name)
         return Ended(result, code if code is not None else (0 if result == "success" else 1))
@@ -612,6 +633,7 @@ class Ctx:
     suite: dict | None = None
     suite_minutes: float | None = None
     lost: int = 0
+    unstarted: str = ""                 # the helper unit that did not start (handover), "" when each one did
     markers: int = 0
     removed_tests: int = 0
     tail: list[str] = field(default_factory=list)

@@ -47419,6 +47419,216 @@
    "status": "pass"
   },
   {
+   "id": "tests/test_build_units_not_started.py::test_a_start_that_failed_with_no_unit_left_is_start_failed",
+   "phase": "security-2026-12-22",
+   "name": "a start that failed with no unit left is start failed",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_start_that_failed_with_no_unit_left_is_start_failed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_start_that_failed_never_takes_the_success_of_a_unit_systemd_still_shows",
+   "phase": "security-2026-12-22",
+   "name": "a start that failed never takes the success of a unit systemd still shows",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_start_that_failed_never_takes_the_success_of_a_unit_systemd_still_shows",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_unit_that_ran_keeps_its_own_result",
+   "phase": "security-2026-12-22",
+   "name": "a unit that ran keeps its own result",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_unit_that_ran_keeps_its_own_result",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_name_systemd_still_holds_is_reset_and_waited_for",
+   "phase": "security-2026-12-22",
+   "name": "a name systemd still holds is reset and waited for",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_name_systemd_still_holds_is_reset_and_waited_for",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_name_that_stays_held_starts_nothing_and_says_so",
+   "phase": "security-2026-12-22",
+   "name": "a name that stays held starts nothing and says so",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_name_that_stays_held_starts_nothing_and_says_so",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_session_found_again_is_not_ended_by_a_state_that_could_not_be_read",
+   "phase": "security-2026-12-22",
+   "name": "a session found again is not ended by a state that could not be read",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_session_found_again_is_not_ended_by_a_state_that_could_not_be_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tests/conftest.py]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [tests/conftest.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tests/conftest.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[conftest.py]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [conftest.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[conftest.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[awb/conftest.py]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [awb/conftest.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[awb/conftest.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[pyproject.toml]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [pyproject.toml]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[pyproject.toml]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[pytest.ini]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [pytest.ini]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[pytest.ini]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[setup.py]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [setup.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[setup.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[setup.cfg]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [setup.cfg]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[setup.cfg]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tox.ini]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [tox.ini]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tox.ini]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tests/__init__.py]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [tests/__init__.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tests/__init__.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[sitecustomize.py]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [sitecustomize.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[sitecustomize.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tools/x.pth]",
+   "phase": "security-2026-12-22",
+   "name": "a file that shapes the suite needs its own name in the paths [tools/x.pth]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_file_that_shapes_the_suite_needs_its_own_name_in_the_paths[tools/x.pth]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[tests/test_guard.py]",
+   "phase": "security-2026-12-22",
+   "name": "an ordinary file is covered by its folder as before [tests/test_guard.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[tests/test_guard.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[awb/build.py]",
+   "phase": "security-2026-12-22",
+   "name": "an ordinary file is covered by its folder as before [awb/build.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[awb/build.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[tests/fixtures.py]",
+   "phase": "security-2026-12-22",
+   "name": "an ordinary file is covered by its folder as before [tests/fixtures.py]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[tests/fixtures.py]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[docs/pyproject.md]",
+   "phase": "security-2026-12-22",
+   "name": "an ordinary file is covered by its folder as before [docs/pyproject.md]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_an_ordinary_file_is_covered_by_its_folder_as_before[docs/pyproject.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_hand_over_that_did_not_start_takes_no_file_of_the_one_before",
+   "phase": "security-2026-12-22",
+   "name": "a hand over that did not start takes no file of the one before",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_hand_over_that_did_not_start_takes_no_file_of_the_one_before",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_suite_that_did_not_start_is_held_and_never_ok",
+   "phase": "security-2026-12-22",
+   "name": "a suite that did not start is held and never ok",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_suite_that_did_not_start_is_held_and_never_ok",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_baseline_that_did_not_start_gives_none_and_writes_no_cache",
+   "phase": "security-2026-12-22",
+   "name": "a baseline that did not start gives none and writes no cache",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_baseline_that_did_not_start_gives_none_and_writes_no_cache",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_clean_that_did_not_start_says_so_once",
+   "phase": "security-2026-12-22",
+   "name": "a clean that did not start says so once",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_clean_that_did_not_start_says_so_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks[tests/test_x.py-True]",
+   "phase": "security-2026-12-22",
+   "name": "a tip that changed the suite configuration is no baseline for later tasks [tests/test_x.py-True]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks[tests/test_x.py-True]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks[tests/conftest.py-False]",
+   "phase": "security-2026-12-22",
+   "name": "a tip that changed the suite configuration is no baseline for later tasks [tests/conftest.py-False]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks[tests/conftest.py-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks[pyproject.toml-False]",
+   "phase": "security-2026-12-22",
+   "name": "a tip that changed the suite configuration is no baseline for later tasks [pyproject.toml-False]",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks[pyproject.toml-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_a_unit_whose_state_cannot_be_read_at_the_restart_is_not_taken_as_gone",
+   "phase": "security-2026-12-22",
+   "name": "a unit whose state cannot be read at the restart is not taken as gone",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_a_unit_whose_state_cannot_be_read_at_the_restart_is_not_taken_as_gone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_units_not_started.py::test_the_runner_stops_the_unit_of_a_session_it_gives_up_on",
+   "phase": "security-2026-12-22",
+   "name": "the runner stops the unit of a session it gives up on",
+   "run": ".venv/bin/pytest tests/test_build_units_not_started.py::test_the_runner_stops_the_unit_of_a_session_it_gives_up_on",
+   "status": "pass"
+  },
+  {
    "id": "tests/test_seal_work_paths.py::test_a_run_that_is_not_root_takes_the_programs_of_its_path",
    "phase": "security-2026-12-22",
    "name": "a run that is not root takes the programs of its path",
@@ -47433,6 +47643,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 6776,
+ "total_tests": 6806,
  "checked": "2026-11-22"
 }
