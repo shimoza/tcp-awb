@@ -519,6 +519,8 @@ def invented_blocklist(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("AWB_BUDGET_RULES", str(none / "budget-rules.conf"))
     # export-* folders waiting on the owner are looked for in a folder of the test's own, never the host's home
     monkeypatch.setenv("AWB_EXPORTS_ROOT", str(own / "exports"))
+    # nor the open decisions of the owner's build diary (build/OPEN.md of his checkout, awb/ownerwait.py)
+    monkeypatch.setenv("AWB_BUILD_OPEN", str(own / "build-open.md"))
     monkeypatch.setattr(config, "HOST_CONF", str(none / "paths.conf"))
     monkeypatch.setattr(hooks, "HOST_FILE", none / "paths.conf")
     # nothing of the host a run could share with another run (two runs waited on each other for hours on

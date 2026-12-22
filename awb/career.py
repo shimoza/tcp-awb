@@ -28,7 +28,7 @@ feed (`ev-NNN`, the item behind it kept in the state file only). Codes, tenants,
 written as words ("a customer", "a project", "a tenant", "an address", "an amount"), and so are the vendor's name,
 file and fact ids, note and task ids, commit hashes and package names; the file then passes the exit check
 (`exit_check`: the name check, secrets, keys, tokens, home paths, the blocklist, a code left, the vendor's name, an
-internal id, a commit hash, a package name, a line about another customer's material); a finding stops it with the
+internal id, the id of a resource (a UUID), a commit hash, a package name, a line about another customer's material); a finding stops it with the
 record and the field named (exit 1, nothing written, the state kept). The numbers of a record are never summed; a
 count whose method changed is named as such, never shown as growth. There is no LinkedIn line.
 
@@ -448,6 +448,9 @@ _NOTE_ID_RE = re.compile(r"(?<![\w-])(?:note-[0-9TZ]+-[0-9a-f]{8}(?:\.json)?"
 """The ids of development notes (awb/devnote.py) and the files of notices/dev/."""
 _HASH_RE = re.compile(r"(?<![\w-])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w-])")
 """A commit hash: 7 to 40 hex digits with a digit and a letter."""
+_UUID_RE = re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])")
+"""The id of a resource of a tenant (a backup, a server, a vault) in its UUID form, also inside a path or a longer
+token. The feed of 2026-12-18 let the id of a backup through in two lines: the hash rule stops at a hyphen."""
 _PACKAGE_RE = re.compile(r"(?i)(?<![\w-])(?:huaweicloudsdk\w*|huaweicloud-sdk[\w-]*|python-docx|python-pptx|openpyxl"
                          r"|reportlab|poppler-utils|[a-z][\w.-]*==\d[\w.]*)(?![\w-])")
 """Package names: the vendor SDK, the document libraries of the tests and any pinned requirement."""
@@ -625,14 +628,15 @@ def _vendor_re() -> re.Pattern:
 
 def internal_words(text: str) -> str:
     """Point 6 of the career project's answer: a file id becomes "a file", a fact id "a fact", a development note
-    "a note", a task or finding id "a task", a package name "a package", a commit hash "a commit" and the vendor's
-    name "the vendor". Runs before the codes are masked, so a note file named after a project is still whole."""
+    "a note", a task or finding id "a task", a package name "a package", the id of a resource in its UUID form "an
+    id", a commit hash "a commit" and the vendor's name "the vendor". Runs before the codes are masked, so a note file named after a project is still whole."""
     from awb import codes
 
     text = codes.OWN_ID_RE.sub(lambda m: "a fact" if m.group(0).startswith("KB-") else "a file", text)
     text = _NOTE_ID_RE.sub("a note", text)
     text = _TASK_ID_RE.sub("a task", text)
     text = _PACKAGE_RE.sub("a package", text)
+    text = _UUID_RE.sub("an id", text)
     text = _HASH_RE.sub("a commit", text)
     return _vendor_re().sub("the vendor", text)
 
@@ -643,7 +647,8 @@ def internal_classes(text: str) -> list[str]:
 
     found = []
     for cls, rx in (("vendor", _vendor_re()), ("internal-id", codes.OWN_ID_RE), ("internal-id", _NOTE_ID_RE),
-                    ("internal-id", _TASK_ID_RE), ("commit", _HASH_RE), ("package", _PACKAGE_RE),
+                    ("internal-id", _TASK_ID_RE), ("resource-id", _UUID_RE), ("commit", _HASH_RE),
+                    ("package", _PACKAGE_RE),
                     ("other-material", _OTHER_MATERIAL_RE)):
         if cls not in found and rx.search(text):
             found.append(cls)
@@ -1053,7 +1058,8 @@ def counts(records: list[Record]) -> dict[str, int]:
 def exit_check(items: list[tuple[str, str, str]], reg: Path | None) -> None:
     """The exit check of the feed over (where, field, text): the name check (a registered name), a secret, a private
     key, a token, a home path, a word of the blocklist, a code left over, the vendor's name, a file, fact, note or
-    task id, a commit hash, a package name and a line about another customer's material. Raises FeedStopped at the
+    task id, the id of a resource in its UUID form (`resource-id`), a commit hash, a package name and a line about
+    another customer's material. Raises FeedStopped at the
     first finding with the record, the field and the classes, CareerError when the check cannot run."""
     from awb import codes
 

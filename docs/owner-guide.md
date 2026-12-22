@@ -118,6 +118,15 @@ the note "live in release X" and the ask gets `"state": "closed"` with the `rele
 is passed over. A failed close is one line of the deploy's output and never fails the deploy. When the ask carries a
 command recorded with `--command`, the note adds `Run the command you recorded again: COMMAND`.
 
+An ask that names the handle of another ask of its project, in its text or with `--follows HANDLE`, is a follow-up of
+it and the asks joined this way are one chain (UX review 2026-12-21, fix 8). The release that closes one ask of a
+chain closes the open ones of the chain with it: each gets its own note, which names the ask the release settled and
+`awb dev reopen` for the case that it still fails. A commit that names an ask which is closed already still settles
+the open follow-ups of it. The note of a release also names the open asks of the project outside the chain; the
+project closes one of them itself with `awb dev settle HANDLE` when the release settled it too. `awb dev ask` says
+which asks the new one follows; when its text reads as a follow-up and names none, it lists the handles of the last
+three days.
+
 When the release did not fix it, run `awb dev reopen HANDLE --error "TEXT"` in the asking project: the closed ask goes
 back to open (it shows in `awb dev status` and `awb owner status --dev` again) with `reopened` counting the takes back,
 `reopened_at` and `reopened_release`, the release it failed on. The ask file gets a `## Reopened N` section with the

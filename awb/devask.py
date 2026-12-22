@@ -1,4 +1,12 @@
-"""UX4: project requests to development and their answer notes."""
+"""UX4: project requests to development and their answer notes.
+
+A chain (UX review 2026-12-21, fix 8: two follow-ups of tcp-q4zj stayed open for two days after the fix was live).
+An ask that names the handle of another ask of its project, in its text or with `--follows HANDLE`, is a follow-up of
+it; the asks joined this way are one chain. The release that closes one ask of a chain closes the open ones of the
+chain with it, each with a note that says so and how to take it back (`awb dev reopen`). A commit that names an ask
+which is closed already still settles the open follow-ups of it. An open ask of the project outside the chain is
+named in the note and the project closes one the release settled too with `awb dev settle HANDLE`.
+"""
 from __future__ import annotations
 
 import fcntl
@@ -22,6 +30,8 @@ FILE_RE = re.compile(r"\d{4}-\d{2}-\d{2}-" + codes.PROJECT + r"-[1-9][0-9]*\.md"
 HANDLE_RE = re.compile(r"(?<![0-9A-Za-z])(\d{4}-\d{2}-\d{2}-" + codes.PROJECT + r"-[1-9][0-9]{0,3})(?![0-9A-Za-z])")
 """The handle of an ask: its file name without `.md` (2026-11-19-tcp-q7m4-5). A commit that names it closes the ask
 when the deploy that makes the commit live ends well (Q-0007)."""
+STILL_SHOWN = 6
+"""Open asks outside the chain that the note of a release names."""
 NEW_HOURS = 24
 LATE_DAYS = 3
 """An open ask older than this is named in the owner status by its handle: "development is late: HANDLE"."""
@@ -265,8 +275,66 @@ def call_section(p: config.Paths, pr, run: str, number: int | None = None) -> st
     return section
 
 
+def _project_of(handle: str) -> str:
+    """The project code inside a handle (2026-11-19-tcp-q7m4-5 gives tcp-q7m4)."""
+    return handle[11:].rsplit("-", 1)[0]
+
+
+def _refs(handle: str, data: dict, content: str) -> set[str]:
+    """The asks of its own project an ask names: `follows` of its header and every handle in its title and text."""
+    code = _project_of(handle)
+    named = data.get("follows")
+    named = [h for h in named if isinstance(h, str)] if isinstance(named, list) else []
+    body = content.partition("\n")[2].partition("\n\n## Command\n\n")[0]
+    return {h for h in set(named) | handles_in(body) if HANDLE_RE.fullmatch(h) and _project_of(h) == code
+            and h != handle}
+
+
+def _chains(p: config.Paths, code: str | None = None) -> tuple[dict[str, str], dict[str, set[str]]]:
+    """(the state of every ask by its handle, the asks each ask is joined to) of project CODE or of all projects.
+    A link counts both ways and only to an ask that is there. An unreadable ask is left out."""
+    state: dict[str, str] = {}
+    refs: dict[str, set[str]] = {}
+    try:
+        with _notices_directory(p) as directory:
+            for name in sorted(os.listdir(directory)):
+                if not FILE_RE.fullmatch(name) or (code is not None and _project_of(name[:-3]) != code):
+                    continue
+                try:
+                    content = _bytes(Path(name), dir_fd=directory)
+                    data = read(p.shared / FOLDER / name, text=content)
+                except (AskError, OSError, UnicodeError):
+                    continue
+                state[name[:-3]] = data["state"]
+                refs[name[:-3]] = _refs(name[:-3], data, content)
+    except (OSError, AskError):
+        return {}, {}
+    links: dict[str, set[str]] = {h: set() for h in state}
+    for h, named in refs.items():
+        for other in named:
+            if other in state:
+                links[h].add(other)
+                links[other].add(h)
+    return state, links
+
+
+def chain(p: config.Paths, handle: str) -> list[str]:
+    """The open asks in one chain with HANDLE, itself left out, oldest first."""
+    if not HANDLE_RE.fullmatch(handle):
+        return []
+    state, links = _chains(p, _project_of(handle))
+    seen, todo = {handle}, [handle]
+    while todo:
+        for other in links.get(todo.pop(), ()):
+            if other not in seen:
+                seen.add(other)
+                todo.append(other)
+    return sorted(h for h in seen if h != handle and state.get(h) == "open")
+
+
 def write(p: config.Paths, text: str, blocks: bool = False, command: str = "not supplied",
-          error: str = "not supplied", run: str | None = None, call: int | None = None) -> Path:
+          error: str = "not supplied", run: str | None = None, call: int | None = None,
+          follows: list[str] | None = None) -> Path:
     pr = _here(p, "ask")
     if not text.strip():
         raise AskError("give the ask some text")
@@ -277,6 +345,11 @@ def write(p: config.Paths, text: str, blocks: bool = False, command: str = "not 
     title = " ".join(text.splitlines()[0].split())[:120] or "development request"
     now = datetime.now(timezone.utc)
     data = dict(project=pr.code, title=title, created=now.isoformat(), blocks=blocks, state="open")
+    if follows:
+        known = {h for h, _ in project_asks(p, pr.code, closed=True)}
+        if any(not isinstance(h, str) or not HANDLE_RE.fullmatch(h) or h not in known for h in follows):
+            raise AskError("--follows takes the handle of an ask of this project (awb dev status --all lists them)")
+        data["follows"] = sorted(set(follows))
     body = ("<!-- %s -->\n# %s\n\nProject: %s\nBlocks: %s\n\n## Text\n\n%s\n\n## Command\n\n%s\n\n"
             "## Error\n\n%s\n") % (json.dumps(data), title, pr.code, "yes" if blocks else "no", text, command, error)
     if section is not None:
@@ -348,7 +421,9 @@ def status_lines(asks: list[tuple[str, dict]]) -> list[str]:
         line = "%-28s %-12s %s" % (handle, state, d["title"])
         if isinstance(d.get("reopened"), int) and d["reopened"] > 0:
             line += "  reopened %d" % d["reopened"]
-        if d["state"] == "closed":
+        if d["state"] == "closed" and d.get("settled") and not d.get("answer"):
+            line += "  (settled by the project)"
+        elif d["state"] == "closed":
             line += "  (answer %s%s)" % (d.get("answer", "-"),
                                          ", release %s" % str(d["release"])[:7] if d.get("release") else "")
         lines.append(line)
@@ -452,28 +527,71 @@ def reopen(p: config.Paths, handle: str, error: str) -> Path:
     return path
 
 
+def settle(p: config.Paths, handle: str) -> Path:
+    """`awb dev settle HANDLE`: the project closes an open ask of its own that a release or an answer to another ask
+    settled too or that it needs no more. The header gets `settled` with the time; no note is written, the project
+    did it itself. A closed ask and another project's ask are refused."""
+    pr = _here(p, "settle")
+    if not HANDLE_RE.fullmatch(handle):
+        raise AskError("give a development ask handle")
+    path = folder(p) / (handle + ".md")
+    try:
+        with _notices_directory(p) as directory:
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            content = _bytes(Path(path.name), dir_fd=directory)
+            data = read(path, text=content)
+            if data["project"] != pr.code:
+                raise AskError("the ask belongs to another project")
+            if data["state"] != "open":
+                raise AskError("the ask is closed already")
+            data.update(state="closed", settled=datetime.now(timezone.utc).isoformat())
+            with _staged(directory, "<!-- %s -->\n%s" % (json.dumps(data), content.partition("\n")[2])) as temp:
+                os.replace(temp, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+    except (OSError, UnicodeError, ValueError):
+        raise AskError("the development ask cannot be settled") from None
+    events.end("ask", handle, "ok", project=pr.code, board=p.shared / "build")
+    return path
+
+
+_FOLLOW_WORDS = re.compile(r"(?i)\b(?:follow[- ]?up|still\s+(?:refus|fail|open|wrong|broken|block|miss|the\s+same)\w*"
+                           r"|reply\s+to|after\s+the\s+(?:\w+\s+){0,2}(?:fix|release|answer|note))\b")
+FOLLOW_DAYS = 3
+FOLLOW_SHOWN = 5
+
+
+def follow_lines(p: config.Paths, path: Path, text: str) -> list[str]:
+    """What `awb dev ask` says about the chain of the new ask: the asks it follows, or, when its text reads as a
+    follow-up and names none, the asks of the project of the last FOLLOW_DAYS days by their handles alone, so the
+    next one names its chain."""
+    handle = path.name[:-3]
+    try:
+        state, links = _chains(p, _project_of(handle))
+    except Exception:
+        return []
+    joined = sorted(links.get(handle, ()))
+    if joined:
+        return ["follows %s: the release that settles one closes the open asks of the chain" % ", ".join(joined)]
+    if not _FOLLOW_WORDS.search(text):
+        return []
+    day = datetime.now(timezone.utc).date() - timedelta(days=FOLLOW_DAYS)
+    recent = sorted(h for h in state if h != handle and h[:10] >= day.isoformat())[-FOLLOW_SHOWN:]
+    if not recent:
+        return []
+    return ["this reads as a follow-up and names no earlier ask (%s): name its handle in the text or with --follows "
+            "next time, then one release closes the chain; `awb dev settle HANDLE` closes an ask a release settled "
+            "too" % ", ".join(recent)]
+
+
 def handles_in(text: str) -> set[str]:
     """The ask handles a commit message names."""
     return set(HANDLE_RE.findall(text or ""))
 
 
 def open_handles(p: config.Paths) -> set[str]:
-    """The handles of the open asks, from their headers alone: nothing of their text leaves (the deploy plan)."""
-    out = set()
-    try:
-        with _notices_directory(p) as directory:
-            for name in os.listdir(directory):
-                if not FILE_RE.fullmatch(name):
-                    continue
-                try:
-                    data = read(p.shared / FOLDER / name, text=_bytes(Path(name), dir_fd=directory))
-                except (AskError, OSError, UnicodeError):
-                    continue
-                if data["state"] == "open":
-                    out.add(name[:-3])
-    except (OSError, AskError):
-        return set()
-    return out
+    """The handles a release can settle (the deploy plan): the open asks and each closed ask an open ask is joined
+    to, since a commit that names it settles its open follow-ups. Handles alone: nothing of a text leaves."""
+    state, links = _chains(p)
+    return {h for h, s in state.items() if s == "open" or any(state.get(o) == "open" for o in links.get(h, ()))}
 
 
 def released(p: config.Paths, handles, release: str) -> tuple[list[str], bool]:
@@ -486,28 +604,54 @@ def released(p: config.Paths, handles, release: str) -> tuple[list[str], bool]:
         raise AskError("give the full commit id of the release")
     short = release[:7]
     lines, ok = [], True
-    for handle in sorted(set(handles)):
+    named = sorted(set(handles))
+    for handle in named:
         if not HANDLE_RE.fullmatch(handle):
             lines.append("not a development ask handle: skipped")
             ok = False
             continue
         path = folder(p) / (handle + ".md")
+        joined = [h for h in chain(p, handle) if h not in named]
+        others = [h for h, _ in project_asks(p, _project_of(handle)) if h != handle and h not in joined
+                  and h not in named]
+        still = (" Still open of this project: %s. If this release settles one of them too, close it with "
+                 "`awb dev settle HANDLE`." % ", ".join(others[:STILL_SHOWN])) if others else ""
         try:
             note, data = _close(
                 p, path, "live in release %s" % short,
                 lambda d: "Your development ask %s/%s (%s) is live in release %s. Check it in this project and "
-                          "close the item.%s" % (FOLDER, path.name, d["title"], short,
-                                                 " Run the command you recorded again: %s" % d["command"]
-                                                 if d["command"] else ""),
+                          "close the item.%s%s" % (FOLDER, path.name, d["title"], short,
+                                                   " Run the command you recorded again: %s" % d["command"]
+                                                   if d["command"] else "", still),
                 extra=dict(release=release))
         except AskClosed:
-            continue
+            pass                            # closed before: its open follow-ups still close with this release
         except (AskError, devnote.NoteError) as err:
             lines.append("%s: not closed (%s)" % (handle, err))
             ok = False
             continue
-        lines.append("%s: development ask %s live in release %s, note %s/%s" % (
-            data["project"], handle, short, devnote.FOLDER, note.name))
+        else:
+            lines.append("%s: development ask %s live in release %s, note %s/%s" % (
+                data["project"], handle, short, devnote.FOLDER, note.name))
+        for member in joined:
+            mpath = folder(p) / (member + ".md")
+            try:
+                note, data = _close(
+                    p, mpath, "live in release %s" % short,
+                    lambda d: "Your development ask %s/%s (%s) is in one chain with %s, which release %s settles, "
+                              "so it is closed with it. Check it in this project. If it still fails: "
+                              "`awb dev reopen %s --error TEXT`.%s" % (
+                                  FOLDER, mpath.name, d["title"], handle, short, member,
+                                  " Run the command you recorded again: %s" % d["command"] if d["command"] else ""),
+                    extra=dict(release=release, chain=handle))
+            except AskClosed:
+                continue
+            except (AskError, devnote.NoteError) as err:
+                lines.append("%s: not closed (%s)" % (member, err))
+                ok = False
+                continue
+            lines.append("%s: development ask %s closed with its chain (%s) in release %s, note %s/%s" % (
+                data["project"], member, handle, short, devnote.FOLDER, note.name))
     return lines, ok
 
 
@@ -601,6 +745,9 @@ def main(argv: list[str] | None = None) -> int:
                                                   "notes/lab-runs): method, service, path with {id}, body keys, answer")
     ask.add_argument("--call", type=int, metavar="N", help="with --run: call N of the log (default: the last call "
                                                             "with a status of 400 or more)")
+    ask.add_argument("--follows", action="append", metavar="HANDLE",
+                     help="this ask follows an earlier ask of the project: the release that settles one closes "
+                          "both (a handle named in TEXT counts the same way)")
     st = sub.add_parser("status", help="the open asks of the current project (--all: the answered ones too)")
     st.add_argument("--all", action="store_true", help="also the closed asks with their answer note")
     close = sub.add_parser("close", help="close the open asks a released commit names (the deploy runs it as the "
@@ -610,7 +757,22 @@ def main(argv: list[str] | None = None) -> int:
     again = sub.add_parser("reopen", help="take a closed ask of the current project back to open")
     again.add_argument("handle", metavar="HANDLE", help="an ask file name without .md")
     again.add_argument("--error", required=True, metavar="TEXT", help="what failed after the release")
+    done = sub.add_parser("settle", help="close an open ask of the current project yourself: a release or an answer "
+                                         "to another ask settled it too or it is needed no more")
+    done.add_argument("handles", nargs="+", metavar="HANDLE", help="an ask file name without .md")
     args = ap.parse_args(argv)
+    if args.cmd == "settle":
+        code = 0
+        for handle in args.handles:
+            try:
+                path = settle(config.paths(), handle)
+            except (AskError, projects.ProjectError, OSError) as exc:
+                print("awb dev settle: %s" % (exc if isinstance(exc, AskError) else type(exc).__name__),
+                      file=sys.stderr)
+                code = 2
+                continue
+            print("%s/%s settled by the project" % (FOLDER, path.name))
+        return code
     if args.cmd == "reopen":
         try:
             path = reopen(config.paths(), args.handle, args.error)
@@ -642,10 +804,13 @@ def main(argv: list[str] | None = None) -> int:
             print(line)
         return 0 if ok else 2
     try:
-        path = write(config.paths(), args.text, args.blocks, args.command, args.error, args.run, args.call)
+        path = write(config.paths(), args.text, args.blocks, args.command, args.error, args.run, args.call,
+                     args.follows)
     except (AskError, projects.ProjectError, OSError) as exc:
         reason = str(exc) if isinstance(exc, AskError) else type(exc).__name__
         print("awb dev ask: %s" % reason, file=sys.stderr)
         return 2
     print("%s/%s written; development will see it at its next prompt" % (FOLDER, path.name))
+    for line in follow_lines(config.paths(), path, args.text):
+        print(line)
     return 0
