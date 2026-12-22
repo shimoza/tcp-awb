@@ -90,9 +90,12 @@ of a TLS-inspecting proxy. Everything happens as your own user, in PowerShell:
 5. GPT4All for `--llm`: install the desktop app, under Settings, Application tick Enable Local API Server (port
    4891), download one small model and leave the app running. Set `AWB_CLEAN_LLM_MODEL` to the model name as
    `awb clean doctor` lists it (`setx AWB_CLEAN_LLM_MODEL "NAME"`, then a new window).
-6. `awb clean doctor` prints Python, the install, the laptop home, the poppler tools, the proxy (the variables and
-   the proxy of Windows Settings), TLS to the object storage and to github.com and the local model: `GET
-   http://localhost:4891/v1/models` with the model names it lists, or the hint to switch the API server on.
+6. `awb clean doctor` prints Python, the install, the laptop home, whether PATH finds the `awb.exe` of this install
+   (not on PATH, or an `awb` of an older install first), the poppler tools, the wipe pack of `measure` (`AWB_REPO`
+   not set, a folder that is not there or holds no pack, or STALE: a copy of another commit than the awb that
+   runs), the proxy (the variables and the proxy of Windows Settings), TLS to the object storage and to github.com
+   and the local model: `GET http://localhost:4891/v1/models` with the model names it lists, or the hint to switch
+   the API server on.
 7. Then as on Linux:
 
    ```powershell
@@ -102,8 +105,12 @@ of a TLS-inspecting proxy. Everything happens as your own user, in PowerShell:
    awb clean measure --llm
    ```
 
-   `measure` needs the wipe pack, which the pip install does not carry: unpack the zip of the public main once
-   (`Expand-Archive main.zip C:\Tools`) and `setx AWB_REPO "C:\Tools\tcp-awb-main"`.
+   `measure` needs the wipe pack, which the pip install does not carry: unpack the zip of the public main
+   (`Expand-Archive main.zip C:\Tools -Force`) and `setx AWB_REPO "C:\Tools\tcp-awb-main"`. The pack belongs to
+   its commit: after `awb clean update` or a new pip install download and unpack the zip again, `awb clean doctor`
+   and the first line of `measure` say when the copy is stale. A case that builds an Office file or a PDF needs
+   `py -m pip install --user python-docx python-pptx openpyxl reportlab`; `--only transcripts meetings` runs the
+   text modules without them.
 
 The laptop home is `%USERPROFILE%\awb-laptop` (`AWB_LAPTOP_HOME` names another folder). Windows has no folder
 modes: the 700 and 600 of Linux change nothing there, and the ACL of your user profile keeps the vault folder to
@@ -169,7 +176,12 @@ are for WSL only.
 - `awb clean measure [--llm [URL]]` runs the wipe pack (`calibration/redteam/wipe/` of the clone, invented cases
   only) with the rules alone and with `--llm` also with the model. It prints the cases that leak and lose per case
   module for both, so you see on the laptop whether the model helps. `--only meetings` runs the 40 meeting
-  transcripts alone (with the rules alone 17 leak and 1 loses, see `calibration/redteam/EXPECTED.md`).
+  transcripts alone (with the rules alone 17 leak and 1 loses, see `calibration/redteam/EXPECTED.md`). A measure
+  counts only when every case ran: a case run that ended in an error stands in the last column of its module (a
+  module in which no case ran shows `-`, never 0), the class of the first error is named, and the measure ends with
+  `measure: NOT VALID` and exit code 1. The same holds for a pack without a case and for a model that answered no
+  piece. On Windows the transcripts take about a minute with the rules alone; a table after a second measured
+  nothing.
 - Nothing in this path opens a network connection to another machine (`--llm` talks to the loopback address
   only). `--put` is the one exception: the clean copies (never the
   originals) go into `<YYYY-MM>/tcp-xxxx/in/` of the bucket `awb` (eu-de) with your own key from `AWB_OBS_AK` and

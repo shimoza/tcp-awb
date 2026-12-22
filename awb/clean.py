@@ -952,6 +952,27 @@ def poppler_lines() -> list[str]:
     return lines
 
 
+def awb_path_line() -> str:
+    """Whether PowerShell finds awb.exe of this install (Windows): the Scripts folder of the install on PATH, and no
+    other awb.exe before it."""
+    import shutil
+
+    scripts = laptop.scripts_dir()
+    exe = scripts / "awb.exe"
+    found = shutil.which("awb")
+    same = bool(found) and os.path.normcase(os.path.normpath(os.path.dirname(found))) == os.path.normcase(
+        os.path.normpath(str(scripts)))
+    if found and not same:
+        return ("awb.exe: PATH finds another awb first (%s), not the one of this install (%s): an older install; "
+                "remove it or put the folder of this install first (awb clean shell prints the line)"
+                % (found, exe))
+    if found or laptop._on_path(scripts):
+        return "awb.exe: on PATH (%s)" % scripts
+    return ("awb.exe: NOT on PATH: PowerShell does not find awb, because %s is not in PATH; fix: py -m awb clean "
+            "shell prints the line that adds it, then open a new PowerShell window (until then every command "
+            "works as py -m awb ...)" % scripts)
+
+
 def model_lines(url: str | None = None, opener=None, timeout: float = 5.0) -> list[str]:
     """The local model of --llm: GET <server>/v1/models on loopback, never through a proxy, and the model names it
     lists (the names of public models, cut to plain characters), or the hint to switch the API server on."""
@@ -1006,6 +1027,7 @@ def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
                                       "pip%s (awb clean update installs the public main again)"
                                       % (" --user" if cleanupdate.user_install() else "")))
         lines.append(windows_home_line())
+        lines.append(awb_path_line())
         lines.extend(poppler_lines())
     elif portable.mac():
         home = laptop.home()
@@ -1014,6 +1036,10 @@ def doctor(opener=None, model_opener=None) -> tuple[list[str], int]:
                                               "not there yet, awb clean init makes it"))
         lines.extend(poppler_lines())
     lines.append(words_line())
+    if win or portable.mac() or os.environ.get("AWB_REPO"):
+        from awb import cleanlm
+
+        lines.append(cleanlm.pack_line())
     lines += ["%s: %s" % (k, proxy_host(os.environ.get(k)) if "NO_PROXY" not in k.upper()
                           else _proxy_bypass(os.environ.get(k))) for k in PROXY_VARS]
     if win:
@@ -1339,6 +1365,10 @@ def main(argv: list[str] | None = None) -> int:
     if model is not None and model.sent:
         print("local model: %d piece%s sent, %d missed (the rules alone for those)"
               % (model.sent, "" if model.sent == 1 else "s", model.missed))
+        if model.missed >= model.sent:
+            # never a run that looks like a model pass when the model said nothing (the measure of 2026-12-22)
+            print("local model: NO piece was answered, the copies are the rules alone; awb clean doctor names the "
+                  "local server and its models")
     if copies and not args.put:
         print("next: awb clean put sends the %d clean cop%s of this run" % (copies, "y" if copies == 1 else "ies"))
     return EXIT_OK if ok else EXIT_HELD

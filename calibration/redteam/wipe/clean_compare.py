@@ -33,14 +33,16 @@ PROJECT = "tcp-q7m4"
 
 
 def fresh_laptop(root: Path) -> Path:
-    from awb import laptop
+    from awb import laptop, portable
     from tests import fixtures
 
     base = Path(tempfile.mkdtemp(prefix="lap-", dir=str(root)))
     os.environ[laptop.HOME_ENV] = str(base / "laptop")
     laptop.init()
-    laptop.register_path().write_text("\n".join(fixtures.register_lines()) + "\n", encoding="utf-8")
-    os.chmod(laptop.register_path(), 0o600)
+    # bytes, never text mode: Python on Windows writes CRLF in text mode and the register refuses its header then
+    # (the owner's measure of 2026-12-22 on Windows: every case ended in a RegisterError and the table showed zeros)
+    laptop.register_path().write_bytes(("\n".join(fixtures.register_lines()) + "\n").encode("utf-8"))
+    portable.chmod(laptop.register_path(), 0o600)
     return base
 
 
@@ -49,12 +51,13 @@ def clean_once(case: dict, root: Path, kind: str, llm=None) -> dict:
     measure --llm`)."""
     from awb import clean
 
-    base = fresh_laptop(root)
     rec = {"error": None, "outputs": 0, "withheld": False, "skipped": False, "leaks": [], "losses": [], "kept": 0,
            "code": None}
     texts: list[tuple[str, str]] = []
     outputs: list[str] = []
+    base = None
     try:
+        base = fresh_laptop(root)                       # inside the try: a laptop that cannot be made is an error
         inbox = base / "inbox"
         inbox.mkdir()
         src = Path(case["build"](inbox))
@@ -84,7 +87,8 @@ def clean_once(case: dict, root: Path, kind: str, llm=None) -> dict:
             rec["losses"].append({"term": i})
     if case.get("code"):
         rec["code"] = "CUST-Q7M4" in joined
-    shutil.rmtree(base, ignore_errors=True)
+    if base is not None:
+        shutil.rmtree(base, ignore_errors=True)
     return rec
 
 

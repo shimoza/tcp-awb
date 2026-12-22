@@ -47123,8 +47123,99 @@
    "name": "one unknown word keeps a name wide",
    "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_one_unknown_word_keeps_a_name_wide",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_the_measure_runs_its_cases_on_windows_where_text_mode_writes_crlf",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "the measure runs its cases on windows where text mode writes crlf",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_measure_runs_its_cases_on_windows_where_text_mode_writes_crlf",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_the_throw_away_register_is_written_with_lf_whatever_text_mode_does",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "the throw away register is written with lf whatever text mode does",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_throw_away_register_is_written_with_lf_whatever_text_mode_does",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_case_that_ends_in_an_error_shows_in_the_table_and_makes_the_measure_invalid",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a case that ends in an error shows in the table and makes the measure invalid",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_case_that_ends_in_an_error_shows_in_the_table_and_makes_the_measure_invalid",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_the_command_ends_with_exit_code_1_when_a_case_could_not_run",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "the command ends with exit code 1 when a case could not run",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_command_ends_with_exit_code_1_when_a_case_could_not_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_measure_of_no_case_is_an_error_too",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a measure of no case is an error too",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_measure_of_no_case_is_an_error_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_missing_python_module_names_the_packages_to_install",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a missing python module names the packages to install",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_missing_python_module_names_the_packages_to_install",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_model_that_answers_no_piece_makes_the_measure_invalid",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a model that answers no piece makes the measure invalid",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_model_that_answers_no_piece_makes_the_measure_invalid",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_an_exception_outside_a_case_stops_the_command_with_its_class_alone",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "an exception outside a case stops the command with its class alone",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_an_exception_outside_a_case_stops_the_command_with_its_class_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_laptop_that_cannot_be_made_is_an_error_of_the_case_not_a_crash",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a laptop that cannot be made is an error of the case not a crash",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_laptop_that_cannot_be_made_is_an_error_of_the_case_not_a_crash",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_the_pack_state_tells_unset_missing_wrong_stale_and_right",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "the pack state tells unset missing wrong stale and right",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_pack_state_tells_unset_missing_wrong_stale_and_right",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_measure_with_a_stale_pack_says_so_first",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a measure with a stale pack says so first",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_measure_with_a_stale_pack_says_so_first",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_the_doctor_names_an_awb_exe_that_path_does_not_find",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "the doctor names an awb exe that path does not find",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_doctor_names_an_awb_exe_that_path_does_not_find",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_the_doctor_on_windows_carries_the_awb_exe_line_and_the_pack_line",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "the doctor on windows carries the awb exe line and the pack line",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_doctor_on_windows_carries_the_awb_exe_line_and_the_pack_line",
+   "status": "pass"
   }
  ],
- "total_tests": 6732,
+ "total_tests": 6745,
  "checked": "2026-11-22"
 }

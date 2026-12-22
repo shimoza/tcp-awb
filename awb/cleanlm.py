@@ -27,8 +27,10 @@ matched like a registered form of no customer and becomes a token of its kind. N
 bucket, a report or an update; `awb clean teach list` prints counts per kind.
 
 `awb clean measure` runs the wipe pack (calibration/redteam/wipe/, invented cases only, through clean_compare.py of
-the pack) with the rules alone and with `--llm` also with the model pass. It prints leaks and losses per case
-module for both. Nothing here prints, logs or raises with a value.
+the pack) with the rules alone and with `--llm` also with the model pass. It prints leaks, losses and errors per case
+module for both. A case run that ended in an error, a pack without a case and a model that answered no piece make
+the measure invalid: it says so, names the class of the first error and ends with exit code 1. Nothing here prints,
+logs or raises with a value.
 """
 from __future__ import annotations
 
@@ -509,6 +511,60 @@ MISSING_PACK = ("the wipe pack is not in this install: unpack the zip of the pub
                 "(https://github.com/shimoza/tcp-awb/archive/refs/heads/main.zip) and set %s to its folder" % REPO_ENV)
 
 
+def pack_state() -> tuple[str, int]:
+    """How the wipe pack of `awb clean measure` stands, and a count for "stale":
+
+    - "clone": no AWB_REPO, the pack lies beside the rules (a git clone);
+    - "unset": no AWB_REPO and no pack beside the rules (an install by pip);
+    - "missing": AWB_REPO names no folder; "no-pack": the folder holds no pack (not the unpacked zip, or its parent);
+    - "stale": the awb of that folder is not the awb that runs (the count of its .py files that differ or are gone):
+      `awb clean update` installed a newer awb and the unpacked zip stayed, so the pack is of another commit;
+    - "ok": the copy in AWB_REPO is of the commit of the awb that runs."""
+    repo = os.environ.get(REPO_ENV)
+    if not repo:
+        return ("clone" if (pack_dir() / "clean_compare.py").is_file() else "unset"), 0
+    root = Path(repo.strip().strip('"'))
+    if not root.is_dir():
+        return "missing", 0
+    if not (root / "calibration" / "redteam" / "wipe" / "clean_compare.py").is_file() or not (root / "awb").is_dir():
+        return "no-pack", 0
+    own = Path(__file__).resolve().parent
+    differ = 0
+    for path in sorted(own.rglob("*.py")):
+        rel = path.relative_to(own)
+        if "__pycache__" in rel.parts:
+            continue
+        try:
+            same = (root / "awb" / rel).read_bytes().replace(b"\r\n", b"\n") == path.read_bytes().replace(b"\r\n",
+                                                                                                         b"\n")
+        except OSError:
+            same = False
+        differ += not same
+    return ("stale" if differ else "ok"), differ
+
+
+STALE_PACK = ("the copy of the repository in %s is not the commit of the awb that runs (%%d files of awb differ): "
+              "download and unpack the zip of the public main again" % REPO_ENV)
+
+
+def pack_line() -> str:
+    """The line of `awb clean doctor` about the wipe pack of `awb clean measure`."""
+    state, n = pack_state()
+    if state == "clone":
+        return "wipe pack: in this clone (awb clean measure runs it)"
+    if state == "unset":
+        return "wipe pack: %s is not set, awb clean measure cannot run; %s" % (REPO_ENV, MISSING_PACK)
+    if state == "missing":
+        return ("wipe pack: %s names a folder that is not there (a new terminal after setx?); %s"
+                % (REPO_ENV, MISSING_PACK))
+    if state == "no-pack":
+        return ("wipe pack: the folder of %s holds no calibration/redteam/wipe (it must be the folder with awb/, "
+                "rules/ and calibration/ in it, for example C:\\Tools\\tcp-awb-main); %s" % (REPO_ENV, MISSING_PACK))
+    if state == "stale":
+        return "wipe pack: STALE, " + STALE_PACK % n
+    return "wipe pack: %s holds the pack of the awb that runs" % REPO_ENV
+
+
 def _modules(pack: Path, only) -> list[tuple[str, Path]]:
     found = {p.stem[len("cases_"):]: p for p in sorted(pack.glob("cases_*.py"))}
     if only:
@@ -523,7 +579,12 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
             say=print, model: Model | None = None) -> dict:
     """`awb clean measure`: every case of the wipe pack through `awb clean` (docs) in a throw-away laptop with the
     invented register, with the rules alone and, with `use_model`, with the model pass. Prints a line per case
-    module with leaks and losses (cases) for both and returns the counts."""
+    module with leaks, losses and errors (cases) for both and returns the counts.
+
+    A measure is valid only when every case ran (the owner's measure of 2026-12-22 on Windows: every case ended in
+    an error within half a second and the table showed zeros): `result["problems"]` names what makes it invalid (a
+    case run that ended in an error, with the class of the first one; no case at all; a model that answered no
+    piece) and is empty for a valid one. A column in which no case ran shows `-`, never 0."""
     if use_model and model is None:
         model = Model(url)
     root = pack_dir().parents[2]
@@ -541,11 +602,16 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
     from awb.intake.wipe import lexicon  # noqa: F401  read the word lists before the laptop home is a throw-away one
     saved = os.environ.get(laptop.HOME_ENV)
     work = Path(tempfile.mkdtemp(prefix="awb-measure-"))
-    say("measure: the wipe pack through awb clean (docs), invented cases only; leaks and losses count cases")
-    say("%-14s %5s | %-11s | %-11s" % ("module", "cases", "rules", "with model" if model else "model"))
-    say("%-14s %5s | %5s %5s | %5s %5s" % ("", "", "leak", "loss", "leak", "loss"))
+    say("measure: the wipe pack through awb clean (docs), invented cases only; leaks, losses and errors count cases")
+    if pack_state()[0] == "stale":
+        say("warning: " + STALE_PACK % pack_state()[1])
+    say("%-14s %5s | %-11s | %-11s | %s" % ("module", "cases", "rules", "with model" if model else "model",
+                                            "errors (empty: none)"))
+    say("%-14s %5s | %5s %5s | %5s %5s | %s" % ("", "", "leak", "loss", "leak", "loss",
+                                                "rules model" if model else "rules"))
     named: list[str] = []                               # the ids of the invented cases that leak or lose
-    result: dict = {"modules": {}, "rules": Counter(), "model": Counter() if model else None}
+    result: dict = {"modules": {}, "rules": Counter(), "model": Counter() if model else None, "cases": 0,
+                    "errors": 0, "first_error": None, "problems": []}
     try:
         for name, path in modules:
             cases = wh.load_cases(path)
@@ -555,28 +621,36 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
                     if col == "model" and model is None:
                         continue
                     rec = cc.clean_once(case, work, "docs", llm=llm)
-                    row[col]["error"] += bool(rec["error"])
-                    if not rec["error"]:                # a case that could not run says nothing about the cleaning
-                        row[col]["leak"] += bool(rec["leaks"])
-                        row[col]["loss"] += bool(rec["losses"])
-                        if col == "model" or model is None:
-                            found = [w for w, k in (("leak", "leaks"), ("loss", "losses")) if rec[k]]
-                            if found:
-                                named.append("%s %s: %s" % (name, case["id"], " and ".join(found)))
+                    if rec["error"]:                    # a case that could not run says nothing about the cleaning
+                        row[col]["error"] += 1
+                        if result["first_error"] is None:
+                            # the class of the exception, the module and the id of the invented case: never a text
+                            result["first_error"] = (_class_name(rec["error"]), name, str(case["id"]))
+                        continue
+                    row[col]["ran"] += 1
+                    row[col]["leak"] += bool(rec["leaks"])
+                    row[col]["loss"] += bool(rec["losses"])
+                    if col == "model" or model is None:
+                        found = [w for w, k in (("leak", "leaks"), ("loss", "losses")) if rec[k]]
+                        if found:
+                            named.append("%s %s: %s" % (name, case["id"], " and ".join(found)))
             result["modules"][name] = row
+            result["cases"] += row["cases"]
             result["rules"].update(row["rules"])
             if model:
                 result["model"].update(row["model"])
             say(_measure_line(name, row))
-        say(_measure_line("all", {"cases": sum(r["cases"] for r in result["modules"].values()),
-                                  "rules": result["rules"], "model": result["model"]}))
+        say(_measure_line("all", {"cases": result["cases"], "rules": result["rules"], "model": result["model"]}))
         if model:
             say("model: %d pieces sent, %d missed" % (model.sent, model.missed))
         for line in named:
             say("  " + line)
-        errors = result["rules"]["error"] + (result["model"]["error"] if model else 0)
-        if errors:
-            say("%d case runs ended in an error (a case that needs python-docx or reportlab on this laptop)" % errors)
+        result["errors"] = result["rules"]["error"] + (result["model"]["error"] if model else 0)
+        result["problems"] = _measure_problems(result, model)
+        for line in result["problems"]:
+            say(line)
+        if result["problems"]:
+            say("measure: NOT VALID, the numbers above say nothing about the cleaning")
     finally:
         shutil.rmtree(work, ignore_errors=True)
         if saved is None:
@@ -586,10 +660,49 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
     return result
 
 
+def _class_name(text) -> str:
+    """The name of an exception class as a line may carry it: an identifier, cut."""
+    return re.sub(r"[^A-Za-z0-9_.]", "", str(text))[:60] or "Exception"
+
+
+MISSING_MODULE_ERRORS = ("ModuleNotFoundError", "ImportError")
+
+
+def _measure_problems(result: dict, model) -> list[str]:
+    """What makes a measure invalid, one line each; empty for a valid one."""
+    out = []
+    if not result["cases"]:
+        out.append("no case ran: the pack has no case in the modules asked for")
+    if result["errors"]:
+        cls, module, case_id = result["first_error"]
+        runs = result["rules"]["ran"] + result["rules"]["error"] + (
+            result["model"]["ran"] + result["model"]["error"] if model else 0)
+        hint = ("a case that builds a docx, pptx, xlsx or pdf needs python-docx, python-pptx, openpyxl or reportlab "
+                "on this laptop: py -m pip install --user python-docx python-pptx openpyxl reportlab, or name the "
+                "modules with --only" if cls in MISSING_MODULE_ERRORS
+                else "awb clean doctor checks the install; send this line to the Workbench")
+        out.append("%d of %d case runs ended in an error; the first one: %s in %s %s (%s)"
+                   % (result["errors"], runs, cls, module, case_id, hint))
+    if model is not None and result["model"]["ran"] and (not model.sent or model.missed >= model.sent):
+        out.append("the local model answered no piece (%d sent, %d missed): the model column is the rules alone; "
+                   "awb clean doctor names the models of the local server" % (model.sent, model.missed))
+    return out
+
+
+def _measure_cells(c) -> str:
+    if c is None or (c["error"] and not c["ran"]):      # no case of this column ran: no number, never a zero
+        return "%5s %5s" % ("-", "-")
+    return "%5d %5d" % (c["leak"], c["loss"])
+
+
 def _measure_line(name: str, row: dict) -> str:
-    m = row["model"]
-    model = "%5d %5d" % (m["leak"], m["loss"]) if m is not None else "%5s %5s" % ("-", "-")
-    return "%-14s %5d | %5d %5d | %s" % (name, row["cases"], row["rules"]["leak"], row["rules"]["loss"], model)
+    """One line of the table. The last column counts the case runs that ended in an error (rules, then model); it is
+    empty for a row without one, so a line with a number there is never a clean line."""
+    r, m = row["rules"], row["model"]
+    errors = ""
+    if r["error"] or (m is not None and m["error"]):
+        errors = " | %5d" % r["error"] + (" %5d" % m["error"] if m is not None else "") + "  <- ERROR"
+    return "%-14s %5d | %s | %s%s" % (name, row["cases"], _measure_cells(r), _measure_cells(m), errors)
 
 
 # --------------------------------------------------------------------------- the commands
@@ -644,8 +757,12 @@ def measure_main(argv: list[str]) -> int:
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else 2
     try:
-        measure(args.llm or None, use_model=args.llm is not None, only=args.only)
+        result = measure(args.llm or None, use_model=args.llm is not None, only=args.only)
     except LLMError as err:
         print("awb clean measure: %s" % err, file=sys.stderr)
         return 2
-    return 0
+    except Exception as err:  # noqa: BLE001 - the class alone: a text of an exception may carry a path or a value
+        print("awb clean measure: stopped by %s before the table was complete; nothing was measured"
+              % _class_name(type(err).__name__), file=sys.stderr)
+        return 2
+    return 1 if result["problems"] else 0
