@@ -161,12 +161,42 @@ def budget_item(evs: list[dict], now: dt.datetime) -> dict | None:
     return found.get("key-cap") or found.get("key-fallback")
 
 
+STATE_STALE_MINUTES = 10
+"""An idle runner writes state.tsv again on every poll (awb/build_units.py POLL, 30 s). A file older than this with
+no run at work was not written by a runner that lives."""
+BUSY_STALE_HOURS = 6
+"""While a run is at work the runner waits for it and writes nothing. A file older than this is too old for that."""
+BUSY_WORDS = ("running", "green", "answered", "widened", "held")
+"""The state words of a run the runner may be at work on (awb.build.OPEN_STATES without queued, plus held)."""
+
+
+def runner_silent(build: dict | None, written: str | None, now: dt.datetime | None) -> str | None:
+    """How long the runner has been silent, judged by the age of state.tsv at NOW: `bad` when no run is at work and
+    the file is older than STATE_STALE_MINUTES, `warn` when a run is at work and it is older than BUSY_STALE_HOURS,
+    None when the file is young enough or the age is not known (no state, no time, no NOW)."""
+    if build is None or now is None or not isinstance(written, str) or not END_RE.fullmatch(written):
+        return None
+    age = now - dt.datetime.strptime(written, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    busy = any(x["state"].split(": ")[0] in BUSY_WORDS for x in build.get("tasks", []) + build.get("checks", []))
+    if busy:
+        return "warn" if age > dt.timedelta(hours=BUSY_STALE_HOURS) else None
+    return "bad" if age > dt.timedelta(minutes=STATE_STALE_MINUTES) else None
+
+
 def runner_tile(build: dict | None, written: str | None, budget: dict | None = None,
                 now: dt.datetime | None = None) -> dict:
     """The build runner as state.tsv shows it: held, running or idle, with the time the runner last wrote it. With
     an open budget item the detail says where the money goes and until when (German time) and the tile is at least
-    warn (the API key) or bad (the weekly key cap)."""
+    warn (the API key) or bad (the weekly key cap). With NOW the age of the file counts: a state the runner has not
+    written again in time (runner_silent) is never ok, the tile says since when the runner is silent."""
     tile = _runner_tile(build, written)
+    silent = runner_silent(build, written, now)
+    if silent == "bad":
+        return _tile("runner", "Build runner", "bad", "not running", "runner not running since %s" % written)
+    if silent == "warn":
+        rank = ("unknown", "ok", "warn", "bad")
+        return dict(tile, state=max(tile["state"], "warn", key=rank.index),
+                    detail="no state of the runner since %s" % written)
     if budget is None or budget.get("id") not in BUDGET_TILE:
         return tile
     from awb import when
@@ -199,13 +229,18 @@ def _runner_tile(build: dict | None, written: str | None) -> dict:
     return _tile("runner", "Build runner", "ok", "idle" if not queued else "%d queued" % queued, detail)
 
 
-def release_tile(live: str | None, journal: dict | None, build: dict | None) -> dict:
+def release_tile(live: str | None, journal: dict | None, build: dict | None, written: str | None = None,
+                 now: dt.datetime | None = None) -> dict:
+    """The live release, with main and the commits not deployed as state.tsv says them. With WRITTEN and NOW a state
+    the runner has not written again in time (runner_silent) says nothing about main: the tile is unknown."""
     if live is None:
         return _tile("release", "Live release", "unknown", "none", "no release under /opt/tcp-awb")
     value = _short(live) or ("plain" if live == "plain" else "unknown")
     state = journal.get("state") if isinstance(journal, dict) else None
     if isinstance(state, str) and JOURNAL_WORD.fullmatch(state) and state != "done":
         return _tile("release", "Live release", "warn", value, "deploy %s" % state)
+    if build and runner_silent(build, written, now):
+        return _tile("release", "Live release", "unknown", value, "main not known since %s" % written)
     if build:
         nd = build.get("not_deployed")
         main = build.get("main") if SHORT_RE.fullmatch(str(build.get("main"))) else "unknown"
@@ -428,7 +463,7 @@ def health(paths, *, opt: Path = OPT, proc: Path = PROC, disk: Path = DISK, now:
     except Exception:
         budget, transfers = None, []
     tiles = [vault_tile(vault_ping), keys_tile(keys_ping), runner_tile(build, written, budget, now),
-             release_tile(live, journal, build), disk_tile(disk), web_tile(journal, live, proc)]
+             release_tile(live, journal, build, written, now), disk_tile(disk), web_tile(journal, live, proc)]
     return {"generated_at": _z(now), "health": tiles,
             "now": now_items(build, journal, live, paths.shared / "notices", now, transfers)}
 

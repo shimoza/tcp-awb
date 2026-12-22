@@ -48187,8 +48187,491 @@
    "name": "the words of a brace expansion",
    "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_the_words_of_a_brace_expansion",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_verify.py::test_a_control_that_fails_is_a_fail_that_says_so",
+   "phase": "security-2026-12-22",
+   "name": "a control that fails is a fail that says so",
+   "run": ".venv/bin/pytest tests/test_seal_verify.py::test_a_control_that_fails_is_a_fail_that_says_so",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_verify.py::test_a_control_that_ran_and_a_refused_action_pass_and_an_allowed_action_fails",
+   "phase": "security-2026-12-22",
+   "name": "a control that ran and a refused action pass and an allowed action fails",
+   "run": ".venv/bin/pytest tests/test_seal_verify.py::test_a_control_that_ran_and_a_refused_action_pass_and_an_allowed_action_fails",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_verify.py::test_a_line_without_a_control_or_without_an_action_fails",
+   "phase": "security-2026-12-22",
+   "name": "a line without a control or without an action fails",
+   "run": ".venv/bin/pytest tests/test_seal_verify.py::test_a_line_without_a_control_or_without_an_action_fails",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_verify.py::test_the_dry_run_lists_the_line_and_its_control_and_runs_nothing",
+   "phase": "security-2026-12-22",
+   "name": "the dry run lists the line and its control and runs nothing",
+   "run": ".venv/bin/pytest tests/test_seal_verify.py::test_the_dry_run_lists_the_line_and_its_control_and_runs_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_verify.py::test_the_push_check_fails_when_the_push_cannot_start_and_passes_on_a_refusal",
+   "phase": "security-2026-12-22",
+   "name": "the push check fails when the push cannot start and passes on a refusal",
+   "run": ".venv/bin/pytest tests/test_seal_verify.py::test_the_push_check_fails_when_the_push_cannot_start_and_passes_on_a_refusal",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_verify.py::test_the_build_user_push_line_carries_its_control",
+   "phase": "security-2026-12-22",
+   "name": "the build user push line carries its control",
+   "run": ".venv/bin/pytest tests/test_seal_verify.py::test_the_build_user_push_line_carries_its_control",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_the_time_of_the_row_is_the_epoch_the_cases_use",
+   "phase": "security-2026-12-22",
+   "name": "the time of the row is the epoch the cases use",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_the_time_of_the_row_is_the_epoch_the_cases_use",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_a_unit_systemd_does_not_know_stays",
+   "phase": "security-2026-12-22",
+   "name": "a unit systemd does not know stays",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_a_unit_systemd_does_not_know_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_success_without_a_start_time_stays",
+   "phase": "security-2026-12-22",
+   "name": "success without a start time stays",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_success_without_a_start_time_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_success_with_a_start_before_the_failure_stays",
+   "phase": "security-2026-12-22",
+   "name": "success with a start before the failure stays",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_success_with_a_start_before_the_failure_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_success_with_a_later_start_leaves",
+   "phase": "security-2026-12-22",
+   "name": "success with a later start leaves",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_success_with_a_later_start_leaves",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_a_start_time_in_another_form_stays",
+   "phase": "security-2026-12-22",
+   "name": "a start time in another form stays",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_a_start_time_in_another_form_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_a_timer_leaves_by_the_start_of_its_service",
+   "phase": "security-2026-12-22",
+   "name": "a timer leaves by the start of its service",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_a_timer_leaves_by_the_start_of_its_service",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_a_failed_result_and_a_silent_systemctl_keep_the_row",
+   "phase": "security-2026-12-22",
+   "name": "a failed result and a silent systemctl keep the row",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_a_failed_result_and_a_silent_systemctl_keep_the_row",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_unitfail.py::test_the_question_asks_load_state_and_start_time_in_unix_form",
+   "phase": "security-2026-12-22",
+   "name": "the question asks load state and start time in unix form",
+   "run": ".venv/bin/pytest tests/test_unitfail.py::test_the_question_asks_load_state_and_start_time_in_unix_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_host_watch_units_answer.py::test_a_systemctl_that_ends_with_an_error_is_no_answer",
+   "phase": "security-2026-12-22",
+   "name": "a systemctl that ends with an error is no answer",
+   "run": ".venv/bin/pytest tests/test_host_watch_units_answer.py::test_a_systemctl_that_ends_with_an_error_is_no_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_host_watch_units_answer.py::test_an_error_of_the_second_question_is_no_answer_either",
+   "phase": "security-2026-12-22",
+   "name": "an error of the second question is no answer either",
+   "run": ".venv/bin/pytest tests/test_host_watch_units_answer.py::test_an_error_of_the_second_question_is_no_answer_either",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_host_watch_units_answer.py::test_the_line_and_the_view_name_the_units_as_not_checked",
+   "phase": "security-2026-12-22",
+   "name": "the line and the view name the units as not checked",
+   "run": ".venv/bin/pytest tests/test_host_watch_units_answer.py::test_the_line_and_the_view_name_the_units_as_not_checked",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_host_watch_units_answer.py::test_an_empty_list_on_a_host_with_the_watch_timer_is_no_answer",
+   "phase": "security-2026-12-22",
+   "name": "an empty list on a host with the watch timer is no answer",
+   "run": ".venv/bin/pytest tests/test_host_watch_units_answer.py::test_an_empty_list_on_a_host_with_the_watch_timer_is_no_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_host_watch_units_answer.py::test_a_full_answer_is_still_read",
+   "phase": "security-2026-12-22",
+   "name": "a full answer is still read",
+   "run": ".venv/bin/pytest tests/test_host_watch_units_answer.py::test_a_full_answer_is_still_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_holds_grants_not_read.py::test_a_summary_with_the_grants_is_read",
+   "phase": "security-2026-12-22",
+   "name": "a summary with the grants is read",
+   "run": ".venv/bin/pytest tests/test_holds_grants_not_read.py::test_a_summary_with_the_grants_is_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_holds_grants_not_read.py::test_a_summary_written_without_the_grants_is_not_a_measurement",
+   "phase": "security-2026-12-22",
+   "name": "a summary written without the grants is not a measurement",
+   "run": ".venv/bin/pytest tests/test_holds_grants_not_read.py::test_a_summary_written_without_the_grants_is_not_a_measurement",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_holds_grants_not_read.py::test_a_summary_that_does_not_say_whether_the_grants_were_read_is_not_one_either",
+   "phase": "security-2026-12-22",
+   "name": "a summary that does not say whether the grants were read is not one either",
+   "run": ".venv/bin/pytest tests/test_holds_grants_not_read.py::test_a_summary_that_does_not_say_whether_the_grants_were_read_is_not_one_either",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_runner_beat.py::test_an_old_state_with_a_queued_row_is_not_ok",
+   "phase": "security-2026-12-22",
+   "name": "an old state with a queued row is not ok",
+   "run": ".venv/bin/pytest tests/test_console_runner_beat.py::test_an_old_state_with_a_queued_row_is_not_ok",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_runner_beat.py::test_an_old_idle_state_is_not_ok_and_a_fresh_one_is",
+   "phase": "security-2026-12-22",
+   "name": "an old idle state is not ok and a fresh one is",
+   "run": ".venv/bin/pytest tests/test_console_runner_beat.py::test_an_old_idle_state_is_not_ok_and_a_fresh_one_is",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_runner_beat.py::test_a_running_row_keeps_the_tile_for_the_hours_a_run_may_take_and_no_longer",
+   "phase": "security-2026-12-22",
+   "name": "a running row keeps the tile for the hours a run may take and no longer",
+   "run": ".venv/bin/pytest tests/test_console_runner_beat.py::test_a_running_row_keeps_the_tile_for_the_hours_a_run_may_take_and_no_longer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_runner_beat.py::test_the_release_tile_is_unknown_without_a_state_written_in_time",
+   "phase": "security-2026-12-22",
+   "name": "the release tile is unknown without a state written in time",
+   "run": ".venv/bin/pytest tests/test_console_runner_beat.py::test_the_release_tile_is_unknown_without_a_state_written_in_time",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_runner_beat.py::test_health_takes_the_age_from_the_file",
+   "phase": "security-2026-12-22",
+   "name": "health takes the age from the file",
+   "run": ".venv/bin/pytest tests/test_console_runner_beat.py::test_health_takes_the_age_from_the_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[]",
+   "phase": "security-2026-12-22",
+   "name": "an answer in another form leaves the copy unchecked and the run failed []",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[   \\n]",
+   "phase": "security-2026-12-22",
+   "name": "an answer in another form leaves the copy unchecked and the run failed [   \\n]",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[   \\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[I cannot help with this text.]",
+   "phase": "security-2026-12-22",
+   "name": "an answer in another form leaves the copy unchecked and the run failed [I cannot help with this text.]",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[I cannot help with this text.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[[{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv Pomblet\"}]]",
+   "phase": "security-2026-12-22",
+   "name": "an answer in another form leaves the copy unchecked and the run failed [[{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv Pomblet\"}]]",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[[{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv Pomblet\"}]]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv ]",
+   "phase": "security-2026-12-22",
+   "name": "an answer in another form leaves the copy unchecked and the run failed [{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv ]",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv ]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[NONE found]",
+   "phase": "security-2026-12-22",
+   "name": "an answer in another form leaves the copy unchecked and the run failed [NONE found]",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[NONE found]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv Pomblet\"}\\nThat is all.]",
+   "phase": "security-2026-12-22",
+   "name": "an answer in another form leaves the copy unchecked and the run failed [{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv Pomblet\"}\\nThat is all.]",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_an_answer_in_another_form_leaves_the_copy_unchecked_and_the_run_failed[{\"line\": 1, \"kind\": \"person\", \"text\": \"Xqarv Pomblet\"}\\nThat is all.]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_the_asked_forms_are_read",
+   "phase": "security-2026-12-22",
+   "name": "the asked forms are read",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_the_asked_forms_are_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_one_part_in_another_form_keeps_the_whole_copy_unchecked_and_its_findings",
+   "phase": "security-2026-12-22",
+   "name": "one part in another form keeps the whole copy unchecked and its findings",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_one_part_in_another_form_keeps_the_whole_copy_unchecked_and_its_findings",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_the_exit_is_3_for_a_cap_only",
+   "phase": "security-2026-12-22",
+   "name": "the exit is 3 for a cap only",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_the_exit_is_3_for_a_cap_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_a_cap_after_a_read_copy_is_exit_3",
+   "phase": "security-2026-12-22",
+   "name": "a cap after a read copy is exit 3",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_a_cap_after_a_read_copy_is_exit_3",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_the_control_lines_go_first_and_no_finding_on_them_fails_the_run",
+   "phase": "security-2026-12-22",
+   "name": "the control lines go first and no finding on them fails the run",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_the_control_lines_go_first_and_no_finding_on_them_fails_the_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_no_copy_to_read_sends_no_control_lines",
+   "phase": "security-2026-12-22",
+   "name": "no copy to read sends no control lines",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_no_copy_to_read_sends_no_control_lines",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_unread.py::test_the_ask_path_refuses_an_answer_that_was_cut",
+   "phase": "security-2026-12-22",
+   "name": "the ask path refuses an answer that was cut",
+   "run": ".venv/bin/pytest tests/test_crosscheck_unread.py::test_the_ask_path_refuses_an_answer_that_was_cut",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_selftest.py::test_a_register_with_its_header_and_no_form_fails_the_selftest",
+   "phase": "security-2026-12-22",
+   "name": "a register with its header and no form fails the selftest",
+   "run": ".venv/bin/pytest tests/test_gate_selftest.py::test_a_register_with_its_header_and_no_form_fails_the_selftest",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_selftest.py::test_a_register_with_retired_forms_only_fails_it_too",
+   "phase": "security-2026-12-22",
+   "name": "a register with retired forms only fails it too",
+   "run": ".venv/bin/pytest tests/test_gate_selftest.py::test_a_register_with_retired_forms_only_fails_it_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_selftest.py::test_a_register_with_one_form_passes",
+   "phase": "security-2026-12-22",
+   "name": "a register with one form passes",
+   "run": ".venv/bin/pytest tests/test_gate_selftest.py::test_a_register_with_one_form_passes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_empty_register.py::test_the_exit_of_the_facts_refuses_a_register_without_a_form",
+   "phase": "security-2026-12-22",
+   "name": "the exit of the facts refuses a register without a form",
+   "run": ".venv/bin/pytest tests/test_dataset_empty_register.py::test_the_exit_of_the_facts_refuses_a_register_without_a_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_empty_register.py::test_a_register_with_retired_forms_only_is_refused_too",
+   "phase": "security-2026-12-22",
+   "name": "a register with retired forms only is refused too",
+   "run": ".venv/bin/pytest tests/test_dataset_empty_register.py::test_a_register_with_retired_forms_only_is_refused_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_empty_register.py::test_the_scan_of_a_dataset_folder_refuses_it",
+   "phase": "security-2026-12-22",
+   "name": "the scan of a dataset folder refuses it",
+   "run": ".venv/bin/pytest tests/test_dataset_empty_register.py::test_the_scan_of_a_dataset_folder_refuses_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_empty_register.py::test_the_build_fails_on_a_register_without_a_form",
+   "phase": "security-2026-12-22",
+   "name": "the build fails on a register without a form",
+   "run": ".venv/bin/pytest tests/test_dataset_empty_register.py::test_the_build_fails_on_a_register_without_a_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_the_installed_hooks_are_the_ones_of_this_release",
+   "phase": "security-2026-12-22",
+   "name": "the installed hooks are the ones of this release",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_the_installed_hooks_are_the_ones_of_this_release",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_a_hook_with_the_mark_line_and_another_body_is_not_the_hook",
+   "phase": "security-2026-12-22",
+   "name": "a hook with the mark line and another body is not the hook",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_a_hook_with_the_mark_line_and_another_body_is_not_the_hook",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_one_more_line_one_line_less_and_a_changed_line_are_named",
+   "phase": "security-2026-12-22",
+   "name": "one more line one line less and a changed line are named",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_one_more_line_one_line_less_and_a_changed_line_are_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_the_fallback_line_may_name_another_interpreter_and_nothing_else",
+   "phase": "security-2026-12-22",
+   "name": "the fallback line may name another interpreter and nothing else",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_the_fallback_line_may_name_another_interpreter_and_nothing_else",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_the_hooks_of_the_knowledge_base_are_compared_with_their_own_text",
+   "phase": "security-2026-12-22",
+   "name": "the hooks of the knowledge base are compared with their own text",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_the_hooks_of_the_knowledge_base_are_compared_with_their_own_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_a_missing_hook_one_that_cannot_run_a_link_and_a_hooks_path_are_named",
+   "phase": "security-2026-12-22",
+   "name": "a missing hook one that cannot run a link and a hooks path are named",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_a_missing_hook_one_that_cannot_run_a_link_and_a_hooks_path_are_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_a_folder_that_is_no_repository_is_exit_2",
+   "phase": "security-2026-12-22",
+   "name": "a folder that is no repository is exit 2",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_a_folder_that_is_no_repository_is_exit_2",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_gate_check_hooks.py::test_verify_asks_it_for_the_knowledge_base",
+   "phase": "security-2026-12-22",
+   "name": "verify asks it for the knowledge base",
+   "run": ".venv/bin/pytest tests/test_gate_check_hooks.py::test_verify_asks_it_for_the_knowledge_base",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[cli raises]",
+   "phase": "security-2026-12-22",
+   "name": "a blocking hook of a guarded user ends with exit 2 and the fixed line [cli raises]",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[cli raises]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[cli syntax]",
+   "phase": "security-2026-12-22",
+   "name": "a blocking hook of a guarded user ends with exit 2 and the fixed line [cli syntax]",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[cli syntax]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[hooks raises]",
+   "phase": "security-2026-12-22",
+   "name": "a blocking hook of a guarded user ends with exit 2 and the fixed line [hooks raises]",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[hooks raises]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[hooks syntax]",
+   "phase": "security-2026-12-22",
+   "name": "a blocking hook of a guarded user ends with exit 2 and the fixed line [hooks syntax]",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[hooks syntax]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[a part raises]",
+   "phase": "security-2026-12-22",
+   "name": "a blocking hook of a guarded user ends with exit 2 and the fixed line [a part raises]",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_a_blocking_hook_of_a_guarded_user_ends_with_exit_2_and_the_fixed_line[a part raises]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_the_build_user_of_the_host_file_is_guarded_too",
+   "phase": "security-2026-12-22",
+   "name": "the build user of the host file is guarded too",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_the_build_user_of_the_host_file_is_guarded_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_the_session_start_of_a_guarded_user_says_that_the_start_is_refused",
+   "phase": "security-2026-12-22",
+   "name": "the session start of a guarded user says that the start is refused",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_the_session_start_of_a_guarded_user_says_that_the_start_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_another_user_and_another_hook_get_the_error_as_before",
+   "phase": "security-2026-12-22",
+   "name": "another user and another hook get the error as before",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_another_user_and_another_hook_get_the_error_as_before",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_another_command_fails_as_before_also_for_a_guarded_user",
+   "phase": "security-2026-12-22",
+   "name": "another command fails as before also for a guarded user",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_another_command_fails_as_before_also_for_a_guarded_user",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_a_tree_without_a_fault_runs_the_hook",
+   "phase": "security-2026-12-22",
+   "name": "a tree without a fault runs the hook",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_a_tree_without_a_fault_runs_the_hook",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_who_is_guarded_is_read_from_the_host_file",
+   "phase": "security-2026-12-22",
+   "name": "who is guarded is read from the host file",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_who_is_guarded_is_read_from_the_host_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_not_loaded.py::test_the_dispatcher_answers_a_hook_module_that_raises",
+   "phase": "security-2026-12-22",
+   "name": "the dispatcher answers a hook module that raises",
+   "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_the_dispatcher_answers_a_hook_module_that_raises",
+   "status": "pass"
   }
  ],
- "total_tests": 6884,
+ "total_tests": 6953,
  "checked": "2026-11-22"
 }

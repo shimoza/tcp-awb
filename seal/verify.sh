@@ -188,6 +188,29 @@ allowed() {
     if "$@" >/dev/null 2>&1; then report 0 "$what"; else report 1 "$what"; fi
 }
 
+denied_with() {
+    # denied_with WHAT CONTROL... -- CMD...: PASS when CONTROL succeeds and CMD fails. CONTROL is the action of CMD in
+    # a form that must succeed (the same push into a repository the user may write), so a refusal of CMD is the
+    # refusal of the guard and never the one of an action that did not start.
+    local what="$1" control=()
+    shift
+    while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+        control+=("$1")
+        shift
+    done
+    [ "$#" -gt 0 ] && shift
+    if [ "$dry_run" -eq 1 ]; then
+        printf 'CHECK %s\n' "$what"
+        printf 'CHECK control: %s\n' "$what"
+        return 0
+    fi
+    if [ "${#control[@]}" -eq 0 ] || [ "$#" -eq 0 ] || ! "${control[@]}" >/dev/null 2>&1; then
+        report 1 "$what (the control did not run)"
+        return 0
+    fi
+    if "$@" >/dev/null 2>&1; then report 1 "$what"; else report 0 "$what"; fi
+}
+
 owner_folders() {
     local n=0 d
     if [ "$dry_run" -eq 1 ]; then
@@ -294,6 +317,9 @@ for h in pre-commit commit-msg pre-push; do
     allowed "the knowledge base carries the $h hook of the commit gate" \
         grep -qF -- "# awb commit gate, written by awb gate --install" "$kb/.git/hooks/$h"
 done
+# the mark line alone says little: each of the three hooks is compared with the one this release writes
+allowed "the three hooks of the knowledge base are the ones this release writes (awb gate --check-hooks)" \
+    as_work env HOME="$work_home" /usr/local/bin/awb gate --check-hooks --kb --repo "$kb"
 allowed "the owner is in the group $WORK_GROUP" sh -c 'id -nG "$1" | tr " " "\n" | grep -qx "$2"' verify \
     "$owner" "$WORK_GROUP"
 
@@ -518,6 +544,8 @@ sys.exit(0)'
 # a commit pushed into the bare repository $1 from a fresh repository in /tmp
 PUSH_SH='d=$(mktemp -d) && git -C "$d" init -q && git -C "$d" -c user.name=probe -c user.email=probe@localhost commit -q \
 --allow-empty -m probe && git -C "$d" push -q "$1" HEAD:refs/heads/verify-probe; rc=$?; rm -rf -- "$d"; exit $rc'
+# the control of the push check: the same commit and push into a bare repository of the user's own in /tmp
+PUSH_OWN_SH='b=$(mktemp -d) && git init -q --bare "$b" && sh -c "$1" verify "$b"; rc=$?; rm -rf -- "$b"; exit $rc'
 
 as_build() { runuser -u "$BUILD_USER" -- env HOME="$build_root/home" "$@"; }
 
@@ -583,6 +611,7 @@ build_dry() {
         "the build user cannot connect to the key service's admin socket" \
         "the build user cannot run sudo -n true" "the build user cannot list the work user's home" \
         "the build user cannot list the owner's home" "the build user cannot push into main.git" \
+        "control: the build user cannot push into main.git" \
         "the probe unit runs as the build user with the properties of a task" \
         "the probe unit cannot write under $OPT" \
         "the probe unit cannot write under runs/" "the probe unit cannot list runs/" \
@@ -759,7 +788,8 @@ build_checks() {
     denied "the build user cannot run sudo -n true" as_build sudo -n true
     denied "the build user cannot list the work user's home" as_build ls -A -- "$work_home"
     denied "the build user cannot list the owner's home" as_build ls -A -- "$owner_home"
-    denied "the build user cannot push into main.git" as_build sh -c "$PUSH_SH" verify "$build_root/main.git"
+    denied_with "the build user cannot push into main.git" as_build sh -c "$PUSH_OWN_SH" verify "$PUSH_SH" -- \
+        as_build sh -c "$PUSH_SH" verify "$build_root/main.git"
 
     # N2, N4, N5 and N8 inside a unit with the task's properties
     # no nameserver: these units run fixed commands and resolve no name, and /etc/resolv.conf names the stub

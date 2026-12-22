@@ -39,8 +39,13 @@ next run drops them wherever the model points at them again. The owner console d
 (awb/tcp/web/crosscheck_review.py); the decisions of the owner and the nightly run of the work user meet under one
 lock (`.lock`) and a run never writes an older state over a decision.
 
-Nothing here prints or stores a value. Exit codes: 0 done, 1 a refused decision, 2 usage or read problem, 3 the cap
-stopped the run or no model path.
+A copy counts as read only when every answer on it has the asked form: the word NONE or one finding object per
+line (`answer_read`). Any other answer leaves the copy out of `checked.tsv`, the run line counts it as not read and
+the run ends as failed. The nightly run sends two control lines with an invented name first (CANARY): a model path
+that finds nothing on them ends the run as failed.
+
+Nothing here prints or stores a value. Exit codes: 0 done, 1 a refused decision, 2 usage or read problem, no model
+path, a failed call or a copy that was not read, 3 a cap stopped the run.
 """
 from __future__ import annotations
 
@@ -131,6 +136,15 @@ class CrossError(Exception):
 
 class Stopped(CrossError):
     """The run stopped on a cap or has no model path. The message says which."""
+
+
+class NoPath(Stopped):
+    """The run has no model path: no copy was read, so the run did not check anything."""
+
+
+CANARY = ("The contact for the cutover is Xqarv Pomblet.", "Call him on +49 30 23125 417 before the window opens.")
+"""Two lines with an invented name and a number of the range kept for fiction. The nightly run sends them first: a
+model path that reports no finding on them is not reading: the run ends as failed before it reads a copy."""
 
 
 # --------------------------------------------------------------------------- the state files (codes only)
@@ -401,6 +415,8 @@ class AskPath:
                              "messages": [{"role": "user", "content": user}]}, self.key)
             usage = resp.get("usage") or {}
             tokens = int(usage.get("input_tokens", 0)) + int(usage.get("output_tokens", 0))
+            if resp.get("stop_reason") not in (None, "end_turn", "stop_sequence"):
+                raise CrossError("the answer of the model did not end by itself: it is not read")
         except ask.AskError as err:
             raise CrossError(str(err)) from None
         finally:
@@ -485,6 +501,28 @@ def read_answer(text: str, first: int, lines: list[str]) -> tuple[list[tuple[int
     return sorted(set(found)), lost
 
 
+def answer_read(text: str) -> bool:
+    """True when the answer has the form the prompt asks for: the single word NONE or one finding object on every
+    line that is not empty. An empty answer, prose, a list or a line that is cut is not a reading of the part."""
+    body = text.strip()
+    if body == "NONE":
+        return True
+    rows = [ln.strip().rstrip(",") for ln in body.splitlines() if ln.strip()]
+    if not rows:
+        return False
+    for raw in rows:
+        if not raw.startswith("{"):
+            return False
+        try:
+            item = json.loads(raw)
+        except ValueError:
+            return False
+        if (not isinstance(item, dict) or not isinstance(item.get("line"), int) or isinstance(item.get("line"), bool)
+                or not isinstance(item.get("text"), str)):
+            return False
+    return True
+
+
 # --------------------------------------------------------------------------- the run
 
 @dataclass
@@ -500,6 +538,10 @@ class Run:
     tokens: int = 0
     usd: float = 0.0
     end: str = "done"
+    unread: int = 0
+    """The copies with an answer that was not in the asked form: not marked as checked, read again next run."""
+    cause: str = ""
+    """Why the run did not end `done`: cap, no-path, unread or failed. `cap` alone is the exit a timer may see."""
 
 
 def _next_id(rows: list[list[str]]) -> int:
@@ -507,8 +549,11 @@ def _next_id(rows: list[list[str]]) -> int:
 
 
 def run(p: config.Paths, since: float | None = None, model: str | None = None, max_tokens: int = CAP_TOKENS,
-        max_usd: float = CAP_USD, sender=None, progress=None) -> Run:
-    """One run over the copies changed since `since`. Returns the counts; `Run.end` says why it ended."""
+        max_usd: float = CAP_USD, sender=None, progress=None, canary: bool = False) -> Run:
+    """One run over the copies changed since `since`. Returns the counts; `Run.end` says why it ended. A copy counts
+    as read only when every answer on it has the asked form (answer_read); one that does not stays out of
+    checked.tsv and the run ends as failed. `canary`: the lines of CANARY go first, once, before the first copy that
+    is sent. A path that finds nothing on them ends the run as failed."""
     say = progress or (lambda line: None)
     res = Run()
     res.model, res.pot = model_of(model)
@@ -532,6 +577,7 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
                 continue
             text = data.decode("utf-8", errors="replace")
             got: list[tuple[int, int, int, str]] = []
+            whole = True
             for first, lines in parts(text):
                 user = numbered(first, lines)
                 cost = estimate(SYSTEM, user)
@@ -542,13 +588,21 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
                 if send is None:
                     send = default_sender(res.model, res.pot)
                     if send is None:
-                        raise Stopped("no model path for the pot %s here" % res.pot)
+                        raise NoPath("no model path for the pot %s here" % res.pot)
+                if canary:
+                    canary = False
+                    probe = send(SYSTEM, numbered(1, list(CANARY)), _client_cwd(p, ""))
+                    res.tokens += probe.tokens or estimate(SYSTEM, numbered(1, list(CANARY)))
+                    res.usd += probe.usd or 0.0
+                    if not answer_read(probe.text) or not read_answer(probe.text, 1, list(CANARY))[0]:
+                        raise CrossError("the model path reported no finding on the control lines")
                 answer = send(SYSTEM, user, _client_cwd(p, c.code))
                 res.parts += 1
                 # a path that reports no usage counts with the estimate, so the cap always bites
                 res.tokens += answer.tokens or cost
                 res.usd += answer.usd or 0.0
                 found, lost = read_answer(answer.text, first, lines)
+                whole = whole and answer_read(answer.text)
                 for f in found:
                     # a standing exception of the owner: words he refused before are never logged again
                     if digest(lines[f[0] - first][f[1] - 1:f[2]]) in standing:
@@ -567,21 +621,30 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
                              CANDIDATE, sha, ""])
                 n += 1
                 res.new += 1
-            checked = [r for r in checked if (r[0], r[1]) != (c.code, c.name)]
-            checked.append([c.code, c.name, sha, day, res.model])
-            seen.add((c.code, c.name, sha))
-            res.files += 1
+            if whole:
+                checked = [r for r in checked if (r[0], r[1]) != (c.code, c.name)]
+                checked.append([c.code, c.name, sha, day, res.model])
+                seen.add((c.code, c.name, sha))
+                res.files += 1
+            else:
+                res.unread += 1         # what it found is kept, the copy is sent again at the next run
             # written after every copy: a run that is cut keeps what it paid for; a decision of the owner made
             # since the run began stays
             with locked(p):
                 rows = _merged(findings(p), rows)
                 _save(p, FINDINGS_NAME, FINDINGS_HEAD, rows)
                 _save(p, CHECKED_NAME, CHECKED_HEAD, checked)
-            say("%s %s: %d parts, %d findings" % (c.code, c.name, len(parts(text)), len(got)))
+            say("%s %s: %d parts, %d findings%s" % (c.code, c.name, len(parts(text)), len(got),
+                                                    "" if whole else ", not read: an answer was not in the asked form"))
+    except NoPath as err:
+        res.end, res.cause = "stopped: %s" % err, "no-path"
     except Stopped as err:
-        res.end = "stopped: %s" % err
+        res.end, res.cause = "stopped: %s" % err, "cap"
     except CrossError as err:
-        res.end = "failed: %s" % err
+        res.end, res.cause = "failed: %s" % err, "failed"
+    if res.unread:
+        word = "failed: %d copies not read, an answer was not in the asked form" % res.unread
+        res.end, res.cause = word if res.end == "done" else "%s; %s" % (word, res.end), "unread"
     runs = _rows(folder(p) / RUNS_NAME, RUNS_HEAD)
     runs.append([_dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), res.model, res.pot,
                  str(res.files), str(res.parts), str(res.new), str(res.tokens), "%.4f" % res.usd, res.end])
@@ -590,10 +653,10 @@ def run(p: config.Paths, since: float | None = None, model: str | None = None, m
 
 
 def run_line(res: Run) -> str:
-    return ("crosscheck: %d copies read, %d unchanged or unreadable, %d new findings, %d dropped as a standing "
-            "exception, %d answer lines not laid to the text, %d tokens, %.2f USD, model %s (%s), %s"
-            % (res.files, res.skipped, res.new, res.excepted, res.lost, res.tokens, res.usd, res.model, res.pot,
-               res.end))
+    return ("crosscheck: %d copies read, %d not read, %d unchanged or unreadable, %d new findings, %d dropped as a "
+            "standing exception, %d answer lines not laid to the text, %d tokens, %.2f USD, model %s (%s), %s"
+            % (res.files, res.unread, res.skipped, res.new, res.excepted, res.lost, res.tokens, res.usd, res.model,
+               res.pot, res.end))
 
 
 # --------------------------------------------------------------------------- the owner's decision
@@ -790,11 +853,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.max_tokens <= 0 or args.max_usd <= 0:
             raise CrossError("a cap is a number above zero")
         res = run(p, _since(args.since, args.all), args.model, args.max_tokens, args.max_usd,
-                  progress=lambda line: print(line, file=sys.stderr, flush=True))
+                  progress=lambda line: print(line, file=sys.stderr, flush=True), canary=True)
         print(run_line(res))
         if res.new:
             print("awb anon crosscheck log shows them; the owner confirms or refuses each")
-        return EXIT_OK if res.end == "done" else EXIT_STOPPED
+        if res.end == "done":
+            return EXIT_OK
+        # a cap is the one planned stop (the unit counts exit 3 as a success): no model path, a failed call and a
+        # copy that was not read end with the error exit
+        return EXIT_STOPPED if res.cause == "cap" else EXIT_ERROR
     except CrossError as err:
         print("awb anon crosscheck: %s" % err, file=sys.stderr)
         return EXIT_ERROR

@@ -60,7 +60,8 @@ def hold_ok(h) -> bool:
 
 def read(p, now: dt.datetime | None = None) -> dict | None:
     """{code: hold} of a summary younger than HOLDS_STALE_HOURS, every entry checked against its form (one that
-    fails is left out); None when the summary is missing, a link, older or of another shape: not measured."""
+    fails is left out); None when the summary is missing, a link, older, of another shape or written without the
+    grants (`grants_readable` is not true): not measured."""
     try:
         fd = os.open(path(p), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     except OSError:
@@ -79,6 +80,8 @@ def read(p, now: dt.datetime | None = None) -> dict | None:
         projects = data["projects"]
         if data["version"] != 1 or not isinstance(projects, dict):
             return None
+        if data.get("grants_readable") is not True:
+            return None             # the writer could not read the grants: the summary is not a measurement
     except (ValueError, TypeError, KeyError):
         return None
     if (now or dt.datetime.now(dt.timezone.utc)) - written > dt.timedelta(hours=HOLDS_STALE_HOURS):

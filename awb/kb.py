@@ -715,14 +715,20 @@ def register_of(register_path: Path | None = None) -> Path:
     return Path(register_path) if register_path is not None else config.paths().register
 
 
+NO_FORM = "the register holds no form, names cannot be checked"
+
+
 def _require_register(register_path: Path) -> None:
-    """Refuse to run on a readable vault folder that holds no register: names could not be checked at all."""
+    """Refuse to run on a readable vault folder that holds no register and on a register that holds no active form:
+    names could not be checked at all."""
     try:
-        kind, _ = check.register_source(register_path)
+        kind, entries = check.register_source(register_path)
     except register.RegisterError as err:
         raise KBError(_unavailable(err)) from None
     if kind == check.MISSING:
         raise KBError("no register found, names cannot be checked")
+    if kind == check.LOCAL and not any(e.status == "active" for e in entries):
+        raise KBError(NO_FORM)
     if kind == check.REMOTE:
         _name_hits("", register_path)
 
