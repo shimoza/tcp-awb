@@ -274,3 +274,11 @@ PRODUCT_FIRST_NAMES = ("Julia", "Pascal")
 LAB_ACRONYM = "QVB"
 LAB_SERVER = "-".join((LAB_ACRONYM, "Summit", "Test"))
 LAB_SERVER_BLANKS = LAB_SERVER.replace("-", " ")
+
+# UX review 2026-12-18, fix 6 (calibration/redteam/wipe/cases_speech.py, tests/test_wipe_speech_1222.py): the shapes a
+# speech to text gives a name. Four of the meeting people as a Russian speaker writes them (the first names and the
+# invented German surnames in Cyrillic, the n-th of each one person of MEETING_FIRSTS and MEETING_LASTS at the same
+# place: 0, 2, 4, 5) and an invented Russian surname with the ending of one
+SPEECH_CYRILLIC_FIRSTS = ("Йонас", "Маркус", "Сабина", "Хенрик")
+SPEECH_CYRILLIC_LASTS = ("Врелкам", "Квиддель", "Острунд", "Венцмар")
+SPEECH_RUSSIAN_SURNAME = "Квжртов"

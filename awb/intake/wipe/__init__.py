@@ -15,7 +15,10 @@ neither knows: strings shaped like the name of a person, a company or a place. I
                            of a name a speech to text cut off after a comma (mit [person 4], Xxxxxx, dass), a
                            surname after its cue (my last name is X, Nachname X) with the token of the person of
                            its sentence, an ordinary word in three places of address and nowhere else (thanks, X;
-                           X, can you), the words after Herr or Frau up to the clause end (Frau x y; B-143) ...
+                           X, can you), the words after Herr or Frau up to the clause end (Frau x y; B-143), the
+                           speaker a tool wraps ([X] text, <x> text, (x, 00:09) text, X - text, Speaker 2 (X):) and
+                           the speaker field of a JSON export, a word of three or four letters no list knows where
+                           only a person stands in a recording (das hat der x gesagt; fix 6 of 2026-12-18) ...
     owner     [owner]      every mention of the owner of the host (`owner_name` of the host file, AWB_OWNER_NAME on a
                            laptop): his full name, his surname, his first name while no other person of the text
                            carries it, in their case forms and letter cases; one token, never a number (B-142)
@@ -28,7 +31,9 @@ neither knows: strings shaped like the name of a person, a company or a place. I
     place     [place 1]    a street and number, a postcode and town, a place label or column, the place of a
                            site (das Rechenzentrum in X), the name of a hotel
     unknown   [name 1]     a run of capitalised words that no list knows, an identifier, a lone word in a heading,
-                           the account of a code-host address
+                           the account of a code-host address, in a talk a word no list knows (in a recording
+                           without capitals also with a possessive or a hyphen, in a talk with capitals in lower
+                           case after an article or a preposition, a Latin word with a Russian ending)
 
 A technical word is never a candidate of any class (`_technical_word`): an acronym of up to four capitals or its
 plural (VMs, IPs, ECSs), a hyphen compound in lower case (pre-shared-key), a word of the section intake-seed of

@@ -406,7 +406,7 @@ repository.
 
 ## wipe-transcripts
 
-- talk-russian-lowercase-surname: leak. a Russian surname in small letters in a recording without capitals, after a preposition: without a Russian dictionary no rule tells it from a word (limit; register the name, or `awb clean --llm`)
+- talk-russian-lowercase-surname: leak only on a host without the Russian dictionary (hunspell-ru in the local list). With it the short call counts as a recording since 2026-12-22 and the surname goes; without one no rule tells it from a word (limit; register the name, or `awb clean --llm`)
 
 ## wipe-mail-chains
 
@@ -483,6 +483,16 @@ cut off after a comma and sentences of both shapes that name nobody) are 7 more 
 their outcome.
 
 - ask-unlisted-preposition-only: leak. a first name no list holds that stands only after a preposition and nowhere in a sentence about a person (limit)
+
+## wipe-speech
+
+The shapes a speech to text gives a name (calibration/redteam/wipe/cases_speech.py, 110 cases with invented names in
+German, English, Russian and mixed, 17 of them name nobody; fix 6 of the UX review of 2026-12-18, not one of the nine
+dimensions above). Run through `awb clean` (docs) with the rules alone on 2026-12-22 with `awb clean measure --only
+speech`, on a host with the long German list and the Russian dictionary: 23 cases leaked a value and 3 lost a term
+before the fix, none after it.
+
+- none: every case clean
 
 ## wipe-harmless
 

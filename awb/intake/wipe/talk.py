@@ -5,7 +5,12 @@ A talk names people and companies by one word that no list holds, without a titl
 Vrelkam, bei Zrbltech, от Врелкама). In a document a capitalised word nobody knows is often a product or a term, so
 the rules of `proposed.py` ask for more; in a talk it is nearly always a name, and a name that stays costs more than a
 word that goes. The rules of this module read a talk only (`is_talk`), except the legend of initials, the lower-case
-title and the spoken domain, which carry their own proof."""
+title, the spoken domain and the speaker a tool wraps at the start of a line, which carry their own proof.
+
+Fix 6 of the UX review of 2026-12-18 (the shapes a speech to text gives a name, calibration/redteam/wipe/
+cases_speech.py): a short call counts as a recording, a recording gives up a surname with a possessive, with a hyphen
+or of four letters where only a person stands, a talk with capitals a name the tool left in lower case after a cue,
+a Russian talk a German name in Cyrillic at the start of a sentence, in Latin letters and with a Russian ending."""
 
 from __future__ import annotations
 
@@ -64,10 +69,21 @@ _CAP_RE = re.compile(r"(?<![\w.@/\\&+#-])(?P<v>[%s][%s'’]{2,}(?:-[%s][%s]{2,})
 _CAP_RU_RE = re.compile(r"(?<![\w.@/\\&+#-])(?P<v>[А-ЯЁ][а-яё]{2,}(?:-[А-ЯЁа-яё][а-яё]+)*)(?![\w@/\\+#]|\.\w|-\w)")
 
 
+_SHORT_CALL_WORDS, _SHORT_CALL_SHARE, _SHORT_CALL_KINDS = 15, 0.15, 4
+
+
 def _recording(text: str) -> bool:
-    """The running text of a phone recorder: 60 words and more, hardly a capital and hardly a mark."""
+    """The running text of a phone recorder: 60 words and more, hardly a capital and hardly a mark. A short call of
+    15 words and more counts when 15 in 100 of its words are words of people who speak to each other, four of them
+    or more (да привет слышно меня ... ну всё тогда пока; fix 6 of the UX review of 2026-12-18)."""
     words = len(re.findall(r"[^\W\d_]{2,}", text))
-    return words >= 60 and _small_letters(text) and len(re.findall(r"[^\w\s'’-]", text)) <= 0.02 * words
+    if words < _SHORT_CALL_WORDS or not _small_letters(text) or len(re.findall(r"[^\w\s'’-]", text)) > 0.02 * words:
+        return False
+    if words >= 60:
+        return True
+    said = [w.casefold() for w in _WORD_RE.findall(text)]
+    spoken = [w for w in said if w in _SPOKEN_WORDS]
+    return len(spoken) >= _SHORT_CALL_SHARE * len(said) and len(set(spoken)) >= _SHORT_CALL_KINDS
 
 
 @functools.lru_cache(maxsize=1)
@@ -102,7 +118,14 @@ def _compound(low: str) -> bool:
         head = low[:i]
         if any(head.endswith(k) and len(head) - len(k) >= 3 and _german_part(head[:len(head) - len(k)]) for k in _LINKS):
             return True
+        if len(head) >= 7 and _two_parts(head):
+            return True   # notstrom + aggregat: the head is two words itself, its second one free (strom)
     return False
+
+
+def _two_parts(low: str) -> bool:
+    """Two German words in a row, as the head of a compound: the second one may be the tail of a surname there."""
+    return any(_german_part(low[:i]) and _german_part(low[i:]) for i in range(3, len(low) - 2))
 
 
 def _tail_word(tail: str) -> bool:
@@ -197,6 +220,10 @@ def _unknown_words(text: str, blocked) -> list[tuple[int, int, str]]:
         if (not blocked.hit(a, b) and _unknown_name(m.group("v"), lows) and not _plain(m.group("v"))
                 and (_known_word(m.group("h")) or _plain(m.group("h")))):
             out.append((a, b, "unknown"))
+    for m in _LATIN_RU_ENDING_RE.finditer(text):   # у Vrelkamа, напишем Kwiddelу
+        a, b = m.span("v")
+        if not blocked.hit(a, b) and _unknown_name(m.group("v"), lows, least=3) and not _plain(m.group("v")):
+            out.append((a, b, "unknown"))
     small = set(re.findall(r"(?<!\w)[а-яё]{3,}(?!\w)", text))
     stems, opening = set(), []
     for m in _CAP_RU_RE.finditer(text):
@@ -209,11 +236,16 @@ def _unknown_words(text: str, blocked) -> list[tuple[int, int, str]]:
         else:
             out.append((a, b, "unknown"))
             stems.add(_stem(low))
-    out += [(a, b, "unknown") for a, b, low in opening if _stem(low) in stems or _RU_SURNAME_RE.search(low)]
-    # Врелков пишет: у Врелкова inside, or the shape of a surname
+    russian = _russian_words()
+    out += [(a, b, "unknown") for a, b, low in opening if _stem(low) in stems or _RU_SURNAME_RE.search(low)
+            or russian and len(low) >= 4 and not _plain_russian(low, True)]
+    # Врелков пишет: у Врелкова inside, or the shape of a surname, or a word the Russian dictionary does not hold
+    # (Йонас сказал, Квиддель не пришёл)
     return out
 
 
+_LATIN_RU_ENDING_RE = re.compile(r"(?<![\w.@/\\&+#-])(?P<v>[A-ZÄÖÜ][a-zäöüß]{2,})(?=(?:ами|ом|ем|ой|ов|ам|а|у|е|ы|и|ю|я)(?![\w-]))")
+"""A name in Latin letters with a Russian case ending written onto it (notes of a Russian speaker)."""
 _BEFORE_HYPHEN_RE = re.compile(r"(?<![\w.@/\\&+#-])(?P<v>[A-ZÄÖÜ][a-zäöüß]{3,})(?=-(?P<h>[A-ZÄÖÜ][a-zäöüß]{3,})(?![\w-]))")
 
 
@@ -281,11 +313,47 @@ def _known_surnames(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
+def _lower_word(low: str) -> bool:
+    """A word in lower case that some list knows, or a form of one."""
+    return (_known_word(low) or _dictionary_word(low) or _technical_word(low) or low in _COMMON_WORDS or _plain(low)
+            or _inflected(low) or _borrowed_verb(low))
+
+
+def _borrowed_verb(low: str) -> bool:
+    """An English verb with a German ending (deployen, mergen, gepusht is a form by its prefix already): its stem is
+    a known word and no first name (jensen)."""
+    for e in ("en", "n", "t", "st", "te", "ten", "et", "e"):
+        stem = low[:-len(e)]
+        if low.endswith(e) and len(stem) >= 4 and stem not in _FIRST_NAMES and (_known_word(stem) or _known_word(stem + "e")):
+            return True
+    return False
+
+
+_LOWER_LONG_RE = re.compile(r"(?<![\w.@/'’-])(?P<v>[a-zäöüß]{5,})(?:(?=['’]s(?![\w'’-]))|(?![\w@/'’-]))")
+_LOWER_HYPHEN_RE = re.compile(r"(?<![\w.@/'’-])(?P<v>[a-zäöüß]{4,}(?:-[a-zäöüß]{4,}){1,2})(?![\w@/'’-])")
+_SAYS = (r"sagt|sagte|meint|meinte|weiß|wusste|kennt|fragt|fragte|schreibt|schrieb|schickt|said|says|told|asked|knows|"
+         r"thinks|wrote|mentioned")
+_DONE = (r"gesagt|gemeint|gefragt|geschrieben|geschickt|bestätigt|freigegeben|entschieden|erzählt|angerufen|gebaut|"
+         r"geprüft|versprochen|zugesagt|abgesagt")
+_SHORT = r"(?P<v>[a-zäöüß]{3,4})"
+_REST = r"(?:[ \t]+[a-zäöüß]{2,5})?"
+_SHORT_FRAMES = tuple(re.compile(r"(?<![\w.@/'’-])" + p + r"(?![\w@/'’-])") for p in (
+    r"(?:der|die)[ \t]+%s%s[ \t]+(?:%s)" % (_SHORT, _REST, _DONE),                                 # hat der vrel kam gesagt
+    r"(?:der|die)[ \t]+%s[ \t]+(?:hat|hatte)(?:[ \t]+[a-zäöüß]+){0,3}[ \t]+(?:%s)" % (_SHORT, _DONE),  # die zrbl hat das ...
+    r"%s%s[ \t]+(?:who[ \t]+)?(?:%s)" % (_SHORT, _REST, _SAYS),                                    # vrel kam who said
+    r"(?:frag|fragt|fragen|ask|tell)(?:[ \t]+(?:mal|da|doch|bitte|den|die|dem))*[ \t]+%s" % _SHORT,
+))
+"""The places of a person in a recording without capitals, for a surname of three or four letters or the first piece
+of one a speech to text split (zrbl, vrel kam): a word that short reads like an acronym everywhere else (vpn, elb)."""
+
+
 def _lower_unknown_words(text: str, blocked) -> list[tuple[int, int, str]]:
-    """In a talk without capitals: a word of five letters or more that no list knows, in German
-    only where the long German list is there."""
+    """In a talk without capitals: a word of five letters or more that no list knows, also with a possessive s
+    (vrelkam's script), in German only where the long German list is there; two or three such words of four letters
+    or more with a hyphen (ostrund-wenzmar); and a word of three or four letters no list knows where only a person
+    stands (`_SHORT_FRAMES`). In a talk with capitals: `_lower_after_cue`."""
     if not _small_letters(text):
-        return []
+        return _lower_after_cue(text, blocked)
     letters = [c for c in text[:100_000] if c.isalpha()]
     if sum("а" <= c.lower() <= "я" for c in letters) > 0.8 * len(letters):
         return _lower_unknown_russian(text, blocked)
@@ -294,22 +362,56 @@ def _lower_unknown_words(text: str, blocked) -> list[tuple[int, int, str]]:
         return []
     if not german and sum(c.isascii() for c in letters) < 0.95 * len(letters):
         return []
+    return _lower_unknown_latin(text, blocked)
 
-    def word(low: str) -> bool:
-        return (_known_word(low) or _dictionary_word(low) or _technical_word(low) or low in _COMMON_WORDS or _plain(low)
-                or _inflected(low))
 
-    rx = re.compile(r"(?<![\w.@/'’-])(?P<v>[a-zäöüß]{5,})(?![\w@/'’-])")
+def _lower_unknown_latin(text: str, blocked) -> list[tuple[int, int, str]]:
+    out = [(*m.span("v"), "unknown") for m in _LOWER_LONG_RE.finditer(text)
+           if not _lower_word(m.group("v")) and not blocked.hit(*m.span("v"))]
+    out += [(*m.span("v"), "unknown") for m in _LOWER_HYPHEN_RE.finditer(text)
+            if not any(_lower_word(w) or w in _FIRST_NAMES for w in m.group("v").split("-")) and not blocked.hit(*m.span("v"))]
+    for rx in _SHORT_FRAMES:
+        for m in rx.finditer(text):
+            v = m.group("v")
+            if not _lower_word(v) and v not in _SPOKEN_WORDS and v not in _FUNCTION_WORDS and not blocked.hit(*m.span("v")):
+                out.append((*m.span("v"), "person"))
+    return out
+
+
+_CUE_DE_RE = re.compile(r"(?<![\w-])(?i:der|die|den|dem|vom|beim|mit|von|bei|für|und|oder|mal|doch|auch)[ \t]+"
+                        r"(?P<v>[a-zäöüß]{5,})(?![\w@/'’-])(?![ \t]+[A-ZÄÖÜ])")
+_CUE_EN_RE = re.compile(r"(?<![\w-])(?i:ask|tell|told|with|to|from|by|and|thanks)[ \t]+(?P<v>[a-z]{5,})"
+                        r"(?:(?=['’]s(?![\w'’-]))|(?![\w@/'’-]))")
+
+
+def _lower_after_cue(text: str, blocked) -> list[tuple[int, int, str]]:
+    """In a talk with capitals: a word in lower case that no list knows, in German after an article, a preposition or
+    a filler and not before a noun (das hat der vrelkam gesagt, mit vrelkam gesprochen, frag doch mal zdravimir), in
+    English after a word that leads to a person (ask vrelkam, we talk to brinkhove): a speech to text gives a name it
+    does not know no capital. In German only where the long German list is there."""
+    if _german_text(text):
+        rx = _CUE_DE_RE if _german_forms() else None
+    else:
+        letters = [c for c in text[:100_000] if c.isalpha()]
+        rx = _CUE_EN_RE if sum(c.isascii() for c in letters) >= 0.95 * len(letters) else None
+    if rx is None:
+        return []
     return [(*m.span("v"), "unknown") for m in rx.finditer(text)
-            if not word(m.group("v")) and not blocked.hit(*m.span("v"))]
+            if not _lower_word(m.group("v")) and not blocked.hit(*m.span("v"))]
+
+
+_RU_LATIN_RE = re.compile(r"(?<![\w.@/'’-])(?P<v>[a-zäöüß]{5,})(?![\w@/'’-])")
 
 
 def _lower_unknown_russian(text: str, blocked) -> list[tuple[int, int, str]]:
-    """The same in a Russian recording (лицензии надо у врелкова спросить), only with the Russian dictionary."""
+    """The same in a Russian recording (лицензии надо у врелкова спросить), only with the Russian dictionary; and a
+    word in Latin letters that no list knows (спросим у wenzmar)."""
+    out = [(*m.span("v"), "unknown") for m in _RU_LATIN_RE.finditer(text)
+           if not _lower_word(m.group("v")) and not blocked.hit(*m.span("v"))]
     if not _russian_words():
-        return []
-    return [(*m.span("v"), "unknown") for m in re.finditer(r"(?<![\w.@/'’-])(?P<v>[а-яё]{4,}(?:-[а-яё]+)?)(?![\w@/'’-])", text)
-            if not _plain_russian(m.group("v"), True) and not _technical_word(m.group("v")) and not blocked.hit(*m.span("v"))]
+        return out
+    return out + [(*m.span("v"), "unknown") for m in re.finditer(r"(?<![\w.@/'’-])(?P<v>[а-яё]{4,}(?:-[а-яё]+)?)(?![\w@/'’-])", text)
+                  if not _plain_russian(m.group("v"), True) and not _technical_word(m.group("v")) and not blocked.hit(*m.span("v"))]
 
 
 _MONTH_NAMES = frozenset(("june", "april", "may", "august", "march", "juni", "juli", "jan"))
@@ -375,11 +477,12 @@ def _short_calls(text: str, blocked) -> list[tuple[int, int, str]]:
 
 
 _LOWER_TITLE_RE = re.compile(r"(?<![\w-])(?:herr|herrn|frau|doktor|pfarrer|schwester|opa|mister|mr|mrs|ms|miss)[ \t]+"
-                             r"(?P<v>(?:(?:von[ \t]+der|von[ \t]+dem|von|van|zu|de)[ \t]+)?[a-zäöüß]{3,})(?![\w-])")
+                             r"(?P<v>(?:(?:von[ \t]+der|von[ \t]+dem|von|van|zu|de)[ \t]+)?[a-zäöüß]{3,}(?:-[a-zäöüß]{3,})?)(?![\w-])")
 _NO_NAME_AFTER_TITLE = frozenset("""doktor professor kollege kollegin und oder die der das den dem wie was wer ist war hat
 hatte sagt sagte meint meinte macht kommt geht wird will kann soll muss heute morgen gestern immer auch noch schon aber
 dann also hier dort dazu bitte danke nicht kein keine mein meine dein ihre ihr sein seine direkt selbst selber ruft
-schreibt schickt weiß kennt möchte wollte konnte sollte musste braucht bekommt leitet""".split())
+schreibt schickt weiß kennt möchte wollte konnte sollte musste braucht bekommt leitet chairman chairwoman president
+speaker""".split())
 
 
 def _lower_titles(text: str, blocked) -> list[tuple[int, int, str]]:
@@ -497,6 +600,45 @@ def _lower_places_and_firsts(text: str, blocked) -> list[tuple[int, int, str]]:
                   and not _known_word(m.group("v").split("-")[0])]
 
 
+_WRAPPED_LABEL_RES = tuple(re.compile(r"(?m)^[ \t]*" + p + r"[ \t]+(?P<said>\S[^\n]*)$") for p in (
+    r"\[(?P<l>[^\W\d_][^\]\[\n\d:<>/=]{1,40})\]",                                       # [Zdravimir] Gut so.
+    r"<(?P<l>[^\W\d_][^<>\n\d:/=\[\]]{1,40})>",                                         # <jvrelkam> gut so
+    r"\((?P<l>[^\W\d_][^()\n\d:,]{1,40}),?[ \t]+\d{1,2}:\d{2}(?::\d{2})?\)",            # (zdravimir, 00:09) gut so
+    r"(?P<l>[A-ZÄÖÜА-ЯЁ][^\W\d_]+(?:[ \t][A-ZÄÖÜА-ЯЁ][^\W\d_]+){0,2})[ \t]+[-–—]",      # Zdravimir - Gut so.
+))
+
+
+def _wrapped_labels(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The speaker a tool wraps at the start of a line ([Zdravimir] Gut so., <jvrelkam> gut so, (zdravimir, 00:09)
+    gut so, Zdravimir - Gut so.), when the label stands on two such lines and speaks: one to three capitalised
+    words, one of them a first name or a word no list knows, or one word in lower case that no list knows.
+    [Applause], [INFO], [main], <div> and Backup - are none."""
+    from awb.intake.wipe.proposed import _SYSTEM_USERS, _name_shaped, _service_name
+    from awb.intake.wipe.lexicon import _person_known
+
+    found: dict[str, list[tuple[int, int]]] = {}
+    said: dict[str, bool] = {}
+    for rx in _WRAPPED_LABEL_RES:
+        for m in rx.finditer(text):
+            label = m.group("l").strip()
+            words = label.split()
+            lows = [w.casefold() for w in words]
+            if (not 1 <= len(words) <= 3 or not all(_name_shaped(w) for w in words) or label.casefold() in _NEUTRAL_LABELS
+                    or any(w in _NEUTRAL_LABELS or w in _ROLE_WORDS or _role_shape(w) for w in lows)):
+                continue
+            if all(w[:1].isupper() for w in words):
+                if all(_person_known(w) or _dictionary_word(w) or _plain(w) or w.isupper() and len(w) <= 4 for w in words):
+                    continue
+            elif (len(words) != 1 or not label.islower() or len(label) < 4 or _known_word(label) or _dictionary_word(label)
+                  or _technical_word(label) or label in _SYSTEM_USERS or _service_name(label) or _plain(label)):
+                continue
+            a = m.start("l") + len(m.group("l")) - len(m.group("l").lstrip())
+            found.setdefault(" ".join(lows), []).append((a, a + len(label)))
+            said[" ".join(lows)] = said.get(" ".join(lows), False) or _speech_shaped(m.group("said"))
+    return [(a, b, "person") for k, spans in found.items() if len(spans) >= 2 and said[k]
+            for a, b in spans if not blocked.hit(a, b)]
+
+
 def _small_letters(text: str) -> bool:
     letters = [c for c in text[:100_000] if c.isalpha()]
     return bool(letters) and sum(c.isupper() for c in letters) <= 0.02 * len(letters)
@@ -506,7 +648,7 @@ def sure_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     """The names that carry their own proof: a legend of initials, a title, a spelled address, the label of a speaker
     that comes back."""
     out = _initials_legend(text, blocked) + _lower_titles(text, blocked) + _spoken_addresses(text, blocked)
-    out += _initials_dialogue(text, blocked)
+    out += _initials_dialogue(text, blocked) + _wrapped_labels(text, blocked)
     return out + (_label_lines(text, blocked) + _called(text, blocked) if is_talk(text) else [])
 
 
