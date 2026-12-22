@@ -333,6 +333,11 @@ function showDemand(d){var tb=el("demand-tiles"),hd=el("demand-head"),body=el("d
     var t=document.createElement("td");t.textContent=String(r.total);row.appendChild(t);
     var m=document.createElement("td"),sp=document.createElement("span");sp.className="mark "+cls[r["class"]];sp.textContent=r["class"];m.appendChild(sp);row.appendChild(m);body.appendChild(row);});}
 function tile(parent,label,value,cls){var d=document.createElement("div");d.className="tile";var b=document.createElement("b");b.textContent=label;var s=document.createElement("span");s.textContent=value;if(cls){s.className=cls;}d.appendChild(b);d.appendChild(s);parent.appendChild(d);}
+function runProgress(g){
+  /* step 3 of 7, next check 14:20 MEZ: the time alone when it is today, German time */
+  var t=g.next||g.at,w=when(t),hm=w.slice(0,10)===when(new Date().toISOString()).slice(0,10)?w.slice(11):w;
+  return "step "+g.step+" of "+g.of+", "+(g.next?(Date.parse(g.next)>=Date.now()?"next check ":"check was due "):"reported ")+hm;
+}
 function age(t){var ms=Date.now()-Date.parse(t||"");if(!(ms>=0)){return "-";}var m=Math.round(ms/60000);if(m<60){return m+" min";}var h=Math.floor(m/60);if(h<48){return h+" h";}return Math.floor(h/24)+" d";}
 function stateTile(parent,t){var cls=t.state==="ok"||t.state==="warn"||t.state==="bad"?t.state:"muted";tile(parent,t.label,t.value+(t.detail?" · "+t.detail:""),cls);var d=parent.children[parent.children.length-1];d.className="tile t-"+cls;}
 /* ----- one section on screen (the owner's yes of 2026-12-05): the rail chooses, the hash keeps it (#docsrep) ----- */
@@ -641,6 +646,8 @@ function showGrants(s){
       cell(tr,when(r.started)+" ("+age(r.started)+")");cell(tr,r.last_call?when(r.last_call)+" ("+age(r.last_call)+")":"-");
       cell(tr,r.calls);cell(tr,r.live_creates,r.live_creates?"warn":"");
       cell(tr,r.for_answer===true?r.kept+", run kept for an answer: its end waits until you checked the answer":r.kept,r.for_answer===true?"warn":"");body.appendChild(tr);
+      /* UX review 2026-12-21, fix 4: where the run stands, as its session reported it (awb lab run progress) */
+      if(r.progress&&r.progress.step){var pr=document.createElement("tr"),late=!!r.progress.next&&Date.parse(r.progress.next)<Date.now();cell(pr,runProgress(r.progress),late?"warn":"").setAttribute("colspan","8");body.appendChild(pr);}
     });
   }catch(e){empty(el("grants"),6,"Grants unavailable.");empty(el("labruns"),8,"Not available.");}
 }

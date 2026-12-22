@@ -47298,8 +47298,134 @@
    "name": "side wait refuses a name that is no side session",
    "run": ".venv/bin/pytest tests/test_waits_1222.py::test_side_wait_refuses_a_name_that_is_no_side_session",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_progress_line_is_in_german_time",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the progress line is in german time",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_progress_line_is_in_german_time",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_progress_is_whole_numbers_in_their_range",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a progress is whole numbers in their range",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_progress_is_whole_numbers_in_their_range",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_record_with_a_progress_of_another_form_shows_none",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a record with a progress of another form shows none",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_record_with_a_progress_of_another_form_shows_none",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_key_service_keeps_the_progress_in_the_run_record",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the key service keeps the progress in the run record",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_key_service_keeps_the_progress_in_the_run_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_key_service_refuses_a_progress_without_its_open_run_or_of_another_form",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the key service refuses a progress without its open run or of another form",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_key_service_refuses_a_progress_without_its_open_run_or_of_another_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_progress_carries_no_text_of_the_session",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the progress carries no text of the session",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_progress_carries_no_text_of_the_session",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_and_leaves_state_md_alone",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the command reports the progress and leaves state md alone",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_and_leaves_state_md_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_owner_status_says_where_each_open_run_stands",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "owner status says where each open run stands",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_owner_status_says_where_each_open_run_stands",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_console_data_and_the_project_summary_carry_the_progress",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the console data and the project summary carry the progress",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_console_data_and_the_project_summary_carry_the_progress",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_api_contract_names_the_progress",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the api contract names the progress",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_api_contract_names_the_progress",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the owner page shows the progress under its run",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_project_page_shows_the_progress_of_the_open_run",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the project page shows the progress of the open run",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_project_page_shows_the_progress_of_the_open_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_run_that_reported_progress_mails_its_verdict_once",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a run that reported progress mails its verdict once",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_run_that_reported_progress_mails_its_verdict_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_short_clean_run_without_progress_mails_nothing",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a short clean run without progress mails nothing",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_short_clean_run_without_progress_mails_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_long_run_mails_its_verdict_without_a_progress",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a long run mails its verdict without a progress",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_long_run_mails_its_verdict_without_a_progress",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_red_end_mails_what_is_left_and_the_second_end_stays_silent",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a red end mails what is left and the second end stays silent",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_red_end_mails_what_is_left_and_the_second_end_stays_silent",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_a_mail_that_cannot_be_sent_never_fails_the_end",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a mail that cannot be sent never fails the end",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_a_mail_that_cannot_be_sent_never_fails_the_end",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_the_verdict_counts_by_state_and_names_kinds_only",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the verdict counts by state and names kinds only",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_verdict_counts_by_state_and_names_kinds_only",
+   "status": "pass"
   }
  ],
- "total_tests": 6757,
+ "total_tests": 6775,
  "checked": "2026-11-22"
 }

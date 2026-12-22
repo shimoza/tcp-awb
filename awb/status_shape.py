@@ -421,6 +421,17 @@ BUCKET_GRANT_KEYS = {"tenant", "bucket", "project", "day", "word", "withheld"}
 EGRESS_GRANT_KEYS = {"host", "project", "until", "active", "why", "withheld"}
 KEPT_KEYS = {"project", "tenant", "region", "bucket", "run", "date"}
 LAB_RUN_KEYS = {"project", "id", "tenant", "started", "last_call", "calls", "live_creates", "kept"}
+
+
+def lab_progress_ok(value) -> bool:
+    """The progress of an open lab run as awb/labruns.py writes it: {step, of, at, next}, 1 <= step <= of <= 99, at
+    a time and next a time or null. Counts and times only."""
+    time_re = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+    return (isinstance(value, dict) and set(value) == {"step", "of", "at", "next"}
+            and type(value["step"]) is int and type(value["of"]) is int and 1 <= value["step"] <= value["of"] <= 99
+            and isinstance(value["at"], str) and bool(time_re.fullmatch(value["at"]))
+            and (value["next"] is None or (isinstance(value["next"], str)
+                                           and bool(time_re.fullmatch(value["next"])))))
 """The optional fields of awb/tcp/ownerextra.py; an older status file has none and stays valid."""
 
 
@@ -521,8 +532,9 @@ def validate_extras(status: dict) -> None:
     if not isinstance(runs, list) or len(runs) > LIST_MAX:
         bad("lab_runs")
     for row in runs:
-        if (not isinstance(row, dict) or set(row) - {"for_answer"} != LAB_RUN_KEYS
+        if (not isinstance(row, dict) or set(row) - {"for_answer", "progress"} != LAB_RUN_KEYS
                 or row.get("for_answer", True) is not True or not is_str(PROJECT_CODE_RE, row["project"])
+                or ("progress" in row and not lab_progress_ok(row["progress"]))
                 or not is_str(LAB_RUN_RE, row["id"]) or not is_str(TENANT_RE, row["tenant"])
                 or not is_str(TIME_RE, row["started"])
                 or not (row["last_call"] is None or is_str(TIME_RE, row["last_call"]))

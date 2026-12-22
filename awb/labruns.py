@@ -3,7 +3,9 @@
 The key service (awb/tcp/labadmin.py) writes them; `awb owner status` (awb/ownerwait.py) reads them for the runs
 open for more than OLD_AFTER seconds and the runs that ended with failed deletes. A record holds the run id, the
 project code, the tenant alias, a note, the state (open, ended), the start, the count of calls and every resource
-the run made with the call that deletes it and its state (live, removed, failed). Standard library only; core code,
+the run made with the call that deletes it and its state (live, removed, failed). It also holds the progress the
+session reports (`awb lab run progress`: step N of M and the next check), which the owner status, the console and
+the mail at the end of the run read: the session writes it here through the key service and never into STATE.md. Standard library only; core code,
 so the owner status needs no module of the platform package.
 """
 from __future__ import annotations
@@ -122,6 +124,113 @@ def held_for_answer(run: dict, now: float | None = None) -> bool:
     now = time.time() if now is None else now
     return (run.get("state") == "open" and bool(run.get("answers")) and not run.get("answer_checked")
             and now - float(run.get("started_ts") or now) < ANSWER_HOLD_DAYS * 86400)
+
+
+PROGRESS_STEPS = 99
+PROGRESS_NEXT_MINUTES = 24 * 60
+MAIL_MIN_SECONDS = 15 * 60
+"""A run that was open at least this long mails its verdict when it ends; a shorter one only when it reported
+progress or ends with something left (a clean probe of a few minutes stays silent)."""
+_TIME_FORM = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def _time(text) -> datetime | None:
+    try:
+        return datetime.strptime(text, _TIME_FORM).replace(tzinfo=timezone.utc) if isinstance(text, str) else None
+    except ValueError:
+        return None
+
+
+def new_progress(step, of, next_minutes=None, now: float | None = None) -> dict:
+    """The progress a session reports for its open run (UX review 2026-12-21, fix 4): step N of M and, when it
+    waits, in how many minutes it looks again. Counts and times only, no text of the session: the record is shown
+    to the owner on the console and in a mail. ValueError names what is wrong."""
+    if type(step) is not int or type(of) is not int or not 1 <= step <= of <= PROGRESS_STEPS:
+        raise ValueError("progress is STEP OF, two whole numbers with 1 <= STEP <= OF <= %d" % PROGRESS_STEPS)
+    if next_minutes is not None and (type(next_minutes) is not int
+                                     or not 1 <= next_minutes <= PROGRESS_NEXT_MINUTES):
+        raise ValueError("the next check is in 1 to %d minutes" % PROGRESS_NEXT_MINUTES)
+    now = time.time() if now is None else now
+    stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime(_TIME_FORM)  # noqa: E731
+    return {"step": step, "of": of, "at": stamp(now),
+            "next": stamp(now + next_minutes * 60) if next_minutes is not None else None}
+
+
+def progress_of(run: dict) -> dict | None:
+    """The progress of a run record in its checked form ({step, of, at, next}), else None."""
+    pr = run.get("progress") if isinstance(run, dict) else None
+    if not isinstance(pr, dict) or type(pr.get("step")) is not int or type(pr.get("of")) is not int \
+            or not 1 <= pr["step"] <= pr["of"] <= PROGRESS_STEPS or _time(pr.get("at")) is None \
+            or not (pr.get("next") is None or _time(pr.get("next")) is not None):
+        return None
+    return {"step": pr["step"], "of": pr["of"], "at": pr["at"], "next": pr.get("next")}
+
+
+def progress_text(pr: dict, now: float | None = None) -> str:
+    """`step 3 of 7, next check 14:20 MEZ` in German time; a check time that has passed reads `check was due`, a
+    progress without one names when it was reported."""
+    from awb import when
+
+    now_t = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
+    day = when.today(now_t)
+    head = "step %d of %d" % (pr["step"], pr["of"])
+    nxt = _time(pr.get("next"))
+    if nxt is None:
+        return "%s, reported %s" % (head, when.hm(_time(pr["at"]), day))
+    return "%s, %s %s" % (head, "next check" if nxt >= now_t else "check was due", when.hm(nxt, day))
+
+
+def progress_lines(p, now: float | None = None) -> list[str]:
+    """One line per open run that reported progress, for `awb owner status`: the project, the tenant and
+    `progress_text`. The oldest run first."""
+    out = []
+    for run in sorted(load_runs(p), key=lambda r: str(r.get("started") or "")):
+        pr = progress_of(run) if run.get("state") == "open" else None
+        if pr is not None:
+            out.append("%s  lab run on %s: %s" % (run.get("project") or "?", run.get("tenant") or "?",
+                                                  progress_text(pr, now)))
+    return out
+
+
+def verdict(run: dict, now: float | None = None) -> tuple[str, str]:
+    """(subject, message) of the one mail a run sends when it ends: clean or red with the counts by state, the kinds
+    of what is left, how long it was open and its last progress. Codes, kinds, counts and times only: no name of a
+    resource and no text of the session."""
+    from awb import when
+
+    rows = [c for c in run.get("created", []) if isinstance(c, dict)]
+    count = lambda *states: sum(1 for c in rows if c.get("state") in states)  # noqa: E731
+    left = [c for c in rows if c.get("state") in ("failed", "left", "unrecorded")]
+    now = time.time() if now is None else now
+    minutes = max(0, int((now - float(run.get("started_ts") or now)) // 60))
+    word = "clean" if not left else "red, %d left" % len(left)
+    subject = "Workbench: lab run of %s on %s ended %s" % (run.get("project"), run.get("tenant"), word)
+    lines = ["Lab run %s of %s on %s ended %s." % (run.get("id"), run.get("project"), run.get("tenant"),
+                                                   "clean" if not left else "red"),
+             "Open %d h %02d min, until %s." % (minutes // 60, minutes % 60,
+                                               when.full(datetime.fromtimestamp(now, timezone.utc))),
+             "Created %d, removed %d, failed %d, kept %d, changed %d, calls %d." % (
+                 len(rows), count("removed", "recycled"), len(left), count("kept"), len(run.get("changed") or []),
+                 int(run.get("calls") or 0))]
+    if left:
+        kinds = sorted({str(c.get("label") or "resource") for c in left})
+        lines.append("Left: %s. The project session runs awb lab run end --tenant %s again; awb owner status "
+                     "lists it until then." % (", ".join(kinds)[:300], run.get("tenant")))
+    pr = progress_of(run)
+    if pr is not None:
+        lines.append("Last progress: step %d of %d." % (pr["step"], pr["of"]))
+    return subject, "\n".join(lines) + "\n"
+
+
+def mail_wanted(run: dict, now: float | None = None) -> bool:
+    """True for the first end of a run that the owner followed or must hear of: it reported progress, was open at
+    least MAIL_MIN_SECONDS or ends with something left. Once per run (`verdict_mailed`)."""
+    if run.get("verdict_mailed"):
+        return False
+    now = time.time() if now is None else now
+    left = any(isinstance(c, dict) and c.get("state") in ("failed", "left", "unrecorded")
+               for c in run.get("created", []))
+    return left or progress_of(run) is not None or now - float(run.get("started_ts") or now) >= MAIL_MIN_SECONDS
 
 
 def kept_dir(p) -> Path:

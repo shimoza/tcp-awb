@@ -3919,11 +3919,33 @@ def _kept_rows(rows: list[dict]) -> list[dict]:
     return [{k: r.get(k) for k in ("project", "tenant", "region", "kind", "name", "run", "date")} for r in rows]
 
 
+def _mail_verdict(svc, p, run: dict) -> None:
+    """One mail to the owner when a run of a project session ends, with its verdict (UX review 2026-12-21, fix 4: he
+    asked "done?" and "all stopped?" nine times in three days). Only the first end of a run that he followed or
+    must hear of (labruns.mail_wanted); a later end of the same run that takes down what was left is in `awb owner
+    status`. Never fails the end: a mail that was not sent is recorded by the channel watch."""
+    try:
+        if not labruns.mail_wanted(run):
+            return
+        from awb import channels
+
+        subject, message = labruns.verdict(run)
+        sent = bool(svc._notify(subject, message))
+        channels.record_send(subject, sent, "" if sent else svc._notify_why())
+        with svc.lab.lock:
+            run["verdict_mailed"] = _now() if sent else "not sent"
+            save(p, run)
+    except Exception:
+        return
+
+
 def serve_run(svc, req: dict, uid: int, caller) -> dict:
     """The op lab_run: start, end or status of the runs of a project."""
     action = req.get("action")
-    if action not in ("start", "end", "status", "keep", "drop", "answer", "clear", "credential", "terraform"):
-        raise _refused("a lab run action is start, keep, answer, end, status, clear, drop, credential or terraform")
+    if action not in ("start", "end", "status", "keep", "drop", "answer", "clear", "credential", "terraform",
+                      "progress"):
+        raise _refused("a lab run action is start, keep, answer, progress, end, status, clear, drop, credential or "
+                       "terraform")
     p = svc.paths_fn()
     end_stale_keyed(svc)
     close_expired_egress(svc)
@@ -3956,6 +3978,8 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
                              if run.get("state") == "open" and holds_keyed(run) else None,
                              "left": [{"n": c.get("n"), "label": c["label"], "name": c.get("name"), "state": c["state"],
                                        "error": c.get("error") or c.get("doubt")} for c in left]})
+                if run.get("state") == "open" and labruns.progress_of(run) is not None:
+                    rows[-1]["progress"] = labruns.progress_of(run)
         return {"ok": True, "runs": rows, "kept_list": _kept_rows(load_kept(p, project))}
     project = _project(svc, req, uid, caller)
     alias = req.get("tenant")
@@ -3980,6 +4004,22 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             if listed_old:
                 answer["listed_old"] = [{"name": o["name"], "handle": o["handle"]} for o in listed_old]
             return answer
+        if action == "progress":
+            # UX review 2026-12-21, fix 4: step N of M and the next check, kept in the run record on the owner's
+            # side. Counts and times only, so nothing a session types reaches the console or the mail
+            if run is None:
+                raise _refused(NO_RUN_LINE % (project, alias, alias))
+            if req.get("run") is not None and req.get("run") != run["id"]:
+                raise _refused("refused: %s is not the open lab run of %s on %s (that is %s)"
+                               % (str(req.get("run"))[:64], project, alias, run["id"]))
+            try:
+                run["progress"] = labruns.new_progress(req.get("step"), req.get("of"), req.get("next_minutes"))
+            except ValueError as err:
+                raise _refused("refused: %s" % err) from None
+            save(p, run)
+            svc._log(uid, alias, "admin", "PROGRESS", "lab-run", "-", "%d/%d" % (
+                run["progress"]["step"], run["progress"]["of"]), project)
+            return {"ok": True, "run": run["id"], "tenant": alias, "project": project, "progress": run["progress"]}
         if action == "answer":
             if run is None:
                 raise _refused(NO_RUN_LINE % (project, alias, alias))
@@ -4042,10 +4082,13 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
             save(p, run)
     done = _end(svc, run, alias, login, p)
     with svc.lab.lock:
+        first_end = run.get("state") == "open"
         run["state"] = "ended"
         run["ended"] = _now()
         save(p, run)
         svc.lab.forget(run["id"])
+    if first_end:
+        _mail_verdict(svc, p, run)
     created = run.get("created", [])
     svc._log(uid, alias, "admin", "END", "lab-run", "-", "%d/%d" % (
         sum(1 for c in created if c["state"] == "removed"), len(created)), project)

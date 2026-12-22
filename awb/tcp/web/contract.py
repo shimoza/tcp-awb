@@ -415,7 +415,9 @@ P_QUERY = {"code": "tcp-k2wd", "kind": "query", "customer": "none", "state": "ac
                       "behind": 0, "redacted": False}}
 P_HOLDS = {"bucket_grants": [{"tenant": "tcp-10491", "bucket": "lab-images"}], "kept_buckets": ["awb-lab-kept-one"],
            "lab_run": {"id": "run-20261128-071500-ab2c", "tenant": "tcp-10491", "started": "2026-11-28T07:15:00Z",
-                       "last_call": "2026-11-28T09:00:00Z", "calls": 12, "live_creates": 2, "kept": 1}}
+                       "last_call": "2026-11-28T09:00:00Z", "calls": 12, "live_creates": 2, "kept": 1,
+                       "progress": {"step": 3, "of": 7, "at": "2026-11-28T09:00:00Z",
+                                    "next": "2026-11-28T09:20:00Z"}}}
 P_LAB = {"code": "tcp-m3fx", "kind": "lab", "customer": "none", "state": "active", "created": "2026-09-30",
          "goal": "Test a virtual firewall appliance on a test tenant", "goal_redacted": False,
          "open_items": 5, "live_resources": 3, "updated": "2026-10-02T11:05:47.902114+00:00",
@@ -749,6 +751,15 @@ def _schemas_error(summary: dict) -> dict:
                            "awb start prints)."),
             "folder": string("The verified project folder under projects in paths.conf."),
         }, description="Absent without a configured destination. Project access restrictions also cover app."),
+        "LabRunProgress": obj({
+            "step": integer("The step the run is at, from 1."),
+            "of": integer("How many steps the run has, at most 99."),
+            "at": string("When the session reported it.", format="date-time"),
+            "next": string("When the run looks again, as the session said; null when it named no wait. A time "
+                           "that has passed means the check is overdue.", format="date-time", nullable=True),
+        }, required=["step", "of", "at", "next"],
+           description="Present only on a run whose session reported where it stands (awb lab run progress): "
+                       "counts and times, no text of the session. The pages show it in German time."),
         "ProjectLabRun": obj({
             "id": string("The run of awb lab run.", pattern=r"^run-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$"),
             "tenant": string("The tenant alias of the run."),
@@ -760,6 +771,7 @@ def _schemas_error(summary: dict) -> dict:
             "kept": integer("The kept buckets of the project."),
             "for_answer": boolean("Present and true only while the run backs a customer answer the owner has not "
                                   "checked: awb lab run end waits for his word (--owner-word)."),
+            "progress": ref("LabRunProgress"),
         }, required=["id", "tenant", "started", "last_call", "calls", "live_creates", "kept"],
            description="The open lab run of a project: codes, counts and times only."),
         "ProjectHolds": obj({
@@ -1632,6 +1644,7 @@ def _schemas_owner_docs_reports() -> dict:
             "kept": integer("The kept buckets of the project."),
             "for_answer": boolean("Present and true only while the run backs a customer answer the owner has not "
                                   "checked: awb lab run end waits for his word (--owner-word)."),
+            "progress": ref("LabRunProgress"),
         }, required=["project", "id", "tenant", "started", "last_call", "calls", "live_creates", "kept"],
            description="An open lab run (console gap 9): codes, counts and times only."),
         "OwnerCareerFeed": obj({
