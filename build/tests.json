@@ -47398,6 +47398,27 @@
    "status": "pass"
   },
   {
+   "id": "tests/test_cloud_call_names.py::test_a_read_of_a_tenant_records_the_names_it_shows",
+   "phase": "security-2026-12-22",
+   "name": "a read of a tenant records the names it shows",
+   "run": ".venv/bin/pytest tests/test_cloud_call_names.py::test_a_read_of_a_tenant_records_the_names_it_shows",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_call_names.py::test_a_refused_or_failed_call_records_nothing",
+   "phase": "security-2026-12-22",
+   "name": "a refused or failed call records nothing",
+   "run": ".venv/bin/pytest tests/test_cloud_call_names.py::test_a_refused_or_failed_call_records_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cloud_call_names.py::test_a_list_that_cannot_be_written_never_fails_the_call",
+   "phase": "security-2026-12-22",
+   "name": "a list that cannot be written never fails the call",
+   "run": ".venv/bin/pytest tests/test_cloud_call_names.py::test_a_list_that_cannot_be_written_never_fails_the_call",
+   "status": "pass"
+  },
+  {
    "id": "tests/test_seal_work_paths.py::test_a_run_that_is_not_root_takes_the_programs_of_its_path",
    "phase": "security-2026-12-22",
    "name": "a run that is not root takes the programs of its path",
@@ -47412,6 +47433,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 6773,
+ "total_tests": 6776,
  "checked": "2026-11-22"
 }

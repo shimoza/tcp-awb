@@ -687,6 +687,13 @@ def _through_service(args) -> int:
         _not_made(args, tenant, "refused", str(line))
         return 2
     status = int(answer.get("status") or 0)
+    if 200 <= status < 300:
+        # the names of resources this call shows join the list the facts are checked against (awb/labnames.py),
+        # for every tenant and role, as the lab client does for its own calls
+        from awb import labnames
+
+        labnames.note_call(tenant, req.get("project") or "", req["method"], args.service, args.path, body,
+                           answer.get("data") if answer.get("data") is not None else answer.get("text"))
     if not 200 <= status < 300:
         data = answer.get("data") if isinstance(answer.get("data"), dict) else {}
         said = " ".join(str(data.get(k) or "") for k in ("code", "error_code", "message", "error_msg")).strip()

@@ -28,6 +28,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - Every git and gh call of `awb dataset put --github` stands in the clone that was checked: the call opens the clone without following a link, checks owner and mode of the folder and its `.git` on the descriptor and runs the program there. A clone that is not yours alone is refused at every call, not only at the start.
 - The dataset build and the fact checks of the owner's side keep a copy of the list of resource names beside the register (`resource-names.kept.jsonl`, 600). A list that lost names since the last build stops the build once with the count, and the names are put back.
 - `awb dataset build` refuses when `RELEASED.jsonl` is missing although the clone holds release tags: the look back at the public state has nothing to read then. Before the first release nothing changes.
+- `awb cloud call` adds the resource names of a 2xx answer to the list the facts are checked against, for every tenant and role, as the lab client does for its own calls.
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed
