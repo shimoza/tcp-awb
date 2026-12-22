@@ -2390,7 +2390,8 @@ def _preflight_notes(p: config.Paths, root: Path, sid) -> list[str]:
         except OSError:
             pass
     try:
-        return [c.line(root.name) for c in cli.preflight_checks(p, root.name) if c.status != "ok"]
+        bad = [c for c in cli.preflight_checks(p, root.name) if c.status != "ok"]
+        return [c.line(root.name) for c in bad] + preflight.fix_lines(root.name, bad)
     except Exception:
         return [preflight.Check("preflight", "unknown", "unreadable").line(root.name)]
 

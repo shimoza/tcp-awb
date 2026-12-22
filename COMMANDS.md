@@ -606,6 +606,23 @@ The work user of the seal reads the mirrors read-only under `/srv/tcp-mirrors/`:
 
 ## Projects
 
+After the checks the preflight names the one command for each missing piece, one `fix` line per command with the
+pieces it brings and who runs it: `tcp-q7m4 fix tcp-10001/eip: the session runs awb tenant tags
+tcp-10001`. A missing grant names `awb projects kind CODE KIND`, a login that is not loaded or older than the store
+`awb keys unlock`, a refused read key `awb keys status`, a full quota `awb tenant tags ALIAS` (the session's own
+step) and a host outside the lists `awb doc hosts add HOST` (the word HOST: a line never carries a host name). A
+check that is unknown names no command. The session start, `awb spawn`, `awb start` and `awb projects unpark` print
+the same lines.
+
+`awb projects preflight CODE --login`, before a lab: one more check per lab tenant, `ALIAS/admin/login`. The key
+service logs in once with the loaded admin login, the login the first call of a lab run would make, keeps the
+token and answers a fixed word; no run is opened and nothing is recorded. The gate is the one of `awb lab run
+start`, so nobody may do more than before. `missing refused` means the platform refused the password in the store
+(`awb tenant password ALIAS`), `missing not-loaded` that the key service holds no login (`awb keys unlock`);
+every other answer is unknown. A tenant whose store is newer than the loaded login is not tried, since a login
+with the old password is a failed login in the tenant: its lines name `awb keys unlock` first. Without `--login`
+the preflight makes no login.
+
 `awb projects preflight CODE` checks access from the work side without changing the project. Each line carries
 the project code, a check handle and `ok`, `missing` or `unknown`. It checks the granted kind, one GET with the
 read key per reachable granted tenant, free EIPs, VPCs and route tables on lab tenants, hosts in SCOPE.md and
@@ -628,7 +645,7 @@ access, writes a project token or attempts a login.
 
 | command | what it does |
 |---|---|
-| `awb projects preflight CODE` | read-only access report; exit 1 for any missing or unknown check |
+| `awb projects preflight CODE [--login]` | read-only access report, then one `fix` line per command that brings a missing piece; `--login` also tests the admin login of each lab tenant; exit 1 for any missing or unknown check |
 | `awb spawn query --goal "..." [--customer new] --tag iam` | a query `tcp-<code>` with its files, hooks and git: the knowledge base, the docs mirror, live prices and calculations, no test tenant (the key service refuses it). It ends with the project's folder `<YYYY-MM>/tcp-<code>/` with `in/` in the owner bucket, made by the key service; when the service cannot be reached it says so in one line and goes on (the first take or `awb bucket folder CODE` makes it). The console's creation runs the same spawn |
 | `awb spawn project --goal "..." [--customer new] --tag vpn` | a project: everything a query has plus the test tenants through the key service |
 | `awb spawn ask --goal "..."` | an ask project: the owner's standing question session on how TCP behaves. No customer, no outbox copies, no tenant line (each refused); its CLAUDE.md says to answer from `awb kb find`, then `awb doc fetch`, then one read call, to name the source and to write a verified new finding with `awb kb add`. Its checks step back only after your grant `awb projects kind CODE ask` |
@@ -1090,10 +1107,11 @@ list the projects with their goal
 - `--paths`: the folder of each project instead of its goal
 - `--all`: also the deleted projects
 
-### `awb projects preflight CODE`
+### `awb projects preflight CODE [--login]`
 
-read-only access checks: ok, missing or unknown; exit 1 unless all ok
+read-only access checks: ok, missing or unknown, then one fix line per command that brings a missing piece; exit 1 unless all ok
 - `CODE`
+- `--login`: before a lab: also test the admin login of each lab tenant with one login through the key service (ALIAS/admin/login); no run is opened
 
 ### `awb projects kind CODE KIND [--customer CODE]`
 

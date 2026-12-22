@@ -67,6 +67,8 @@ the counts of an active project as well. A parked project keeps its folder, gran
 `awb projects preflight CODE` checks the granted kind, tenant reads, free EIP/VPC/route-table quotas, hosts in
 SCOPE.md and input/, and lab admin store freshness. Each line shows a code, a handle and `ok`, `missing` or
 `unknown`; exit 0 means all checks passed, otherwise exit 1. It uses GET with read keys and spends no login.
+After the checks one `fix` line per command names what brings a missing piece and who runs it. `--login` adds
+one login per lab tenant through the key service (`ALIAS/admin/login`), for the step before a lab.
 Inaccessible owner grant records or store timestamps and login-backed tenants remain unknown. Hosts use stable
 hashed handles so names and URLs stay out of the report. Spawn, start and unpark print the same report without
 changing their operation's exit status; session-start shows non-ok lines once per session and project.

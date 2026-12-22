@@ -1,7 +1,10 @@
 """Read-only project access checks. Platform readers are supplied by the command dispatcher.
 
 Only codes, opaque handles, fixed labels and counts leave this module. Unavailable evidence is unknown,
-never success. The command does not repair grants, write tokens, fetch documents or log in.
+never success. The command does not repair grants, write tokens, fetch documents or log in. With `--login` the
+platform reader asks the key service for one login with the loaded admin login of each lab tenant (the one the first
+call of a lab run would make) and reports `ALIAS/admin/login`. After the checks comes one `fix` line per command
+that brings a missing piece (`fix`, `fix_lines`).
 """
 from __future__ import annotations
 
@@ -53,10 +56,11 @@ def _valid_check(check) -> bool:
         return False
     fixed = {"grant", "input", "tenants", "tenant-register", "platform", "preflight", "host-list"}
     opaque = re.fullmatch(r"(?:file|host)-[0-9a-f]{12}", check.handle)
-    tenant = re.fullmatch(r"[a-z][a-z0-9-]{1,30}/(?:grant|read|eip|vpc|route-table|admin/(?:domain|user|password))",
+    tenant = re.fullmatch(r"[a-z][a-z0-9-]{1,30}/(?:grant|read|eip|vpc|route-table|admin/(?:domain|user|password|login))",
                           check.handle)
     detail = check.detail in {"", "kind=query", "kind=project", "unreadable", "host-list", "key-service",
-                              "none-discovered", "store-age"} or re.fullmatch(r"free=[0-9]+", check.detail)
+                              "none-discovered", "store-age", "refused", "not-loaded"} \
+        or re.fullmatch(r"free=[0-9]+", check.detail)
     return bool((check.handle in fixed or opaque or tenant)
                 and check.status in {"ok", "missing", "unknown"} and detail)
 
@@ -249,10 +253,57 @@ def checks(p, code: str, access, allowed) -> list[Check]:
     return out
 
 
+OWNER, SESSION = "the owner runs", "the session runs"
+
+
+def fix(code: str, check: Check) -> tuple[str, str] | None:
+    """(who, command) for a piece that is missing, the one command that brings it (UX review 2026-12-21, fix 3), or
+    None when no single command does. Built from the project code, the tenant alias of the handle and fixed words
+    only: a host stays the word HOST, since a line of the preflight never carries a host name."""
+    if not _valid_check(check) or check.status == "ok":
+        return None
+    handle_, status, detail = check.handle, check.status, check.detail
+    if handle_ == "grant" and status == "missing" and detail.startswith("kind="):
+        return OWNER, "awb projects kind %s %s" % (code, detail[5:])
+    if handle_ == "tenants" and detail == "key-service":
+        return OWNER, "awb keys unlock"
+    if re.fullmatch(r"host-[0-9a-f]{12}", handle_) and status == "missing":
+        return OWNER, "awb doc hosts add HOST"
+    alias, _, part = handle_.partition("/")
+    if not part or status != "missing":
+        return None
+    if part in ("eip", "vpc", "route-table"):
+        return SESSION, "awb tenant tags %s" % alias
+    if part == "read":
+        return OWNER, "awb keys status"
+    if part == "admin/login" and detail == "refused":
+        # the platform refused the loaded password: the store holds an old one
+        return OWNER, "awb tenant password %s" % alias
+    if part.startswith("admin/"):
+        return OWNER, "awb keys unlock"
+    return None
+
+
+def fix_lines(code: str, checks: list[Check]) -> list[str]:
+    """One line per command, in the order of the checks, each with the pieces it brings:
+    `tcp-q7m4 fix tcp-10001/eip: the session runs awb tenant tags tcp-10001`."""
+    if not isinstance(code, str) or not codes.is_project_code(code):
+        raise projects.ProjectError("preflight needs a project code")
+    found: dict[tuple[str, str], list[str]] = {}
+    for check in checks:
+        hit = fix(code, check)
+        if hit is not None and check.handle not in found.setdefault(hit, []):
+            found[hit].append(check.handle)
+    return ["%s fix %s: %s %s" % (code, ", ".join(handles), who, command)
+            for (who, command), handles in found.items()]
+
+
 def report(code: str, checks: list[Check]) -> int:
     if not isinstance(code, str) or not codes.is_project_code(code):
         raise projects.ProjectError("preflight needs a project code")
     checks = [c if _valid_check(c) else Check("preflight", "unknown", "unreadable") for c in checks]
     for check in checks:
         print(check.line(code))
+    for line in fix_lines(code, checks):
+        print(line)
     return int(any(c.status != "ok" for c in checks))

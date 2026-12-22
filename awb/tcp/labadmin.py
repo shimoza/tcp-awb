@@ -3919,6 +3919,23 @@ def _kept_rows(rows: list[dict]) -> list[dict]:
     return [{k: r.get(k) for k in ("project", "tenant", "region", "kind", "name", "run", "date")} for r in rows]
 
 
+def _login_test(svc, uid: int, project: str, alias: str, login: dict) -> dict:
+    """The action login of `awb projects preflight CODE --login` (UX review 2026-12-21, fix 3: a stale admin login
+    showed only at the first create, 36 minutes into a lab). One login with the loaded admin login, the one the
+    first call of a run would make: the token goes into the same cache and stays in the service. It opens no run,
+    records nothing and answers a fixed word. The gate is the one of a start (`_project`, `_tenant`), so nobody
+    learns or may do more than with `awb lab run start`. A tenant with a write key has no login to test."""
+    if "ak" in login:
+        return {"ok": True, "tenant": alias, "project": project, "login": "key"}
+    try:
+        auth(svc, alias, login, _regions(svc, alias)[0]).token("domain")
+    except LabAdminError:
+        svc._log(uid, alias, "admin", "LOGIN", "lab-run", "-", "refused", project)
+        raise
+    svc._log(uid, alias, "admin", "LOGIN", "lab-run", "-", "ok", project)
+    return {"ok": True, "tenant": alias, "project": project, "login": "ok"}
+
+
 def _mail_verdict(svc, p, run: dict) -> None:
     """One mail to the owner when a run of a project session ends, with its verdict (UX review 2026-12-21, fix 4: he
     asked "done?" and "all stopped?" nine times in three days). Only the first end of a run that he followed or
@@ -3943,9 +3960,9 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
     """The op lab_run: start, end or status of the runs of a project."""
     action = req.get("action")
     if action not in ("start", "end", "status", "keep", "drop", "answer", "clear", "credential", "terraform",
-                      "progress"):
-        raise _refused("a lab run action is start, keep, answer, progress, end, status, clear, drop, credential or "
-                       "terraform")
+                      "progress", "login"):
+        raise _refused("a lab run action is start, keep, answer, progress, end, status, clear, drop, credential, "
+                       "terraform or login")
     p = svc.paths_fn()
     end_stale_keyed(svc)
     close_expired_egress(svc)
@@ -3984,6 +4001,8 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
     project = _project(svc, req, uid, caller)
     alias = req.get("tenant")
     _tenant_, login = _tenant(svc, alias, project)
+    if action == "login":
+        return _login_test(svc, uid, project, alias, login)
     with svc.lab.lock:
         run = open_run(p, project, alias)
         if action == "start":

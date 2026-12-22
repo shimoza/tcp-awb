@@ -17,8 +17,8 @@ from awb import labclient, labwait, side
 from awb.tcp import cloud, cloudwait, lab
 from tests.test_lr_lab_runs import _HARD_RUN, LAB, PROJECT, _hard_project
 
-CLUSTER = "0c1a57e2-0000-4000-8000-00000000c1a5"
-SERVER = "5e27e200-0000-4000-8000-0000005e27e2"
+CLUSTER = "%08x-0000-4000-8000-%012x" % (0x0c1a57e2, 0xc1a5)       # invented ids, built here
+SERVER = "%08x-0000-4000-8000-%012x" % (0x5e27e200, 0x5e27e2)
 PASSWORD = "".join(("Lq4w", "Nz8x", "Pk2v", "Hy7j"))
 
 

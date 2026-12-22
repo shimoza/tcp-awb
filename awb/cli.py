@@ -387,8 +387,9 @@ def _cmd_spawn(args, p: config.Paths) -> int:
     return EXIT_OK
 
 
-def preflight_checks(p: config.Paths, code: str):
-    """The platform boundary for the command and the session hook."""
+def preflight_checks(p: config.Paths, code: str, login: bool = False):
+    """The platform boundary for the command and the session hook. `login` (the command with --login) also tests
+    the admin login of each lab tenant through the key service; the hook, spawn and unpark never ask for it."""
     from awb import preflight
 
     if not codes.is_project_code(code):
@@ -399,17 +400,22 @@ def preflight_checks(p: config.Paths, code: str):
         return preflight.checks(p, code, lambda *_: [preflight.Check("platform", "unknown")],
                                 lambda: (_ for _ in ()).throw(OSError()))
     adapter = importlib.import_module("awb.%s.tenanttags" % DELEGATED["tenant"][0].rsplit(".", 1)[0])
-    return preflight.checks(p, code, adapter.preflight_access, adapter.preflight_hosts)
+    access = adapter.preflight_access
+    if login:
+        import functools
+
+        access = functools.partial(adapter.preflight_access, login=True)
+    return preflight.checks(p, code, access, adapter.preflight_hosts)
 
 
-def _print_preflight(p: config.Paths, code: str) -> int:
+def _print_preflight(p: config.Paths, code: str, login: bool = False) -> int:
     from awb import preflight
 
-    return preflight.report(code, preflight_checks(p, code))
+    return preflight.report(code, preflight_checks(p, code, login=True) if login else preflight_checks(p, code))
 
 
 def _cmd_projects_preflight(args, p: config.Paths) -> int:
-    return _print_preflight(p, args.code)
+    return _print_preflight(p, args.code, login=bool(args.login))
 
 
 def _lock_word(probe) -> str:
@@ -976,8 +982,12 @@ def _build() -> argparse.ArgumentParser:
     s.add_argument("--paths", action="store_true", help="the folder of each project instead of its goal")
     s.add_argument("--all", action="store_true", help="also the deleted projects")
     s.set_defaults(func=_cmd_projects_list)
-    s = psub.add_parser("preflight", help="read-only access checks: ok, missing or unknown; exit 1 unless all ok")
+    s = psub.add_parser("preflight", help="read-only access checks: ok, missing or unknown, then one fix line per "
+                                          "command that brings a missing piece; exit 1 unless all ok")
     s.add_argument("code")
+    s.add_argument("--login", action="store_true",
+                   help="before a lab: also test the admin login of each lab tenant with one login through the "
+                        "key service (ALIAS/admin/login); no run is opened")
     s.set_defaults(func=_cmd_projects_preflight)
     s = psub.add_parser("kind", help="switch a project between query (knowledge only), project (test tenants) and "
                                      "ask (the owner's question session; refused with a customer or material)")

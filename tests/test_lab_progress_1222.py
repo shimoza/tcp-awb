@@ -18,6 +18,7 @@ import pytest
 from awb import config, labclient, labruns, ownerwait, status_shape
 from awb.tcp import labadmin, ownerextra
 from awb.tcp.web import contract, holds
+from tests import fixtures as fx
 from tests.test_console_grants_runs import node, owner_page
 from tests.test_keys import calls_logged_here, no_waiting  # noqa: F401
 from tests.test_lr_lab_runs import LAB, LAB2, OTHER, PROJECT, fake, run_op, session, svc  # noqa: F401
@@ -108,10 +109,11 @@ def test_the_key_service_refuses_a_progress_without_its_open_run_or_of_another_f
 def test_the_progress_carries_no_text_of_the_session(session, tmp_path):
     svc, uid = session
     run = run_op(svc, uid, "start")["run"]
-    answer = run_op(svc, uid, "progress", step=1, of=2, text="Northwind Traders cluster", note="Northwind")
+    answer = run_op(svc, uid, "progress", step=1, of=2, text=fx.CUSTOMER_FORMS[0] + " cluster",
+                    note=fx.CUSTOMER_FORMS[0])
     assert answer["ok"]
     assert set(_record(svc, run)["progress"]) == {"step", "of", "at", "next"}
-    assert "Northwind" not in json.dumps(_record(svc, run))
+    fx.assert_no_fixture_name(json.dumps(_record(svc, run)))
 
 
 def test_the_command_reports_the_progress_and_leaves_state_md_alone(svc, fake, tmp_path, monkeypatch, capsys):
