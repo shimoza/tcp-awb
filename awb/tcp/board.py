@@ -349,7 +349,8 @@ BUILD_REASONS = {
     "stopped": ("by_owner", "no_result", "session_gone", "error", "error_max_turns", "error_during_execution",
                 "error_max_budget_usd"),
     "held": ("checks pending", "push refused", "push pending", "prompt", "prepare", "model endpoint", "no main",
-             "baseline", "gate selftest", "login missing", "changelog week", "rebase"),
+             "baseline", "gate selftest", "login missing", "changelog week", "rebase",
+             "unit start"),
 }
 """The fixed phrases of the runner (a test reads them out of awb/buildrun.py)."""
 QUEUE_HELD = ("vault locked", "no vault daemon", "key service not loaded", "no key service", "gate selftest",

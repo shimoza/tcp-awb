@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 import os
 from pathlib import Path
 
@@ -194,6 +195,9 @@ def make_reader(s):
 def test_a_lease_is_refused_while_a_server_with_the_key_in_its_user_data_lives(service):
     s, platform = service
     assert lease(s)["ok"]
+    with pytest.raises(keys.Refused, match="a lease of test-1 is out until"):
+        make_reader(s)                      # the other order is refused too: the lease holder could read the disk
+    s.leases["test-1"] = time.time() - 1    # the lease ran out
     a = make_reader(s)
     assert a["ok"] and a["status"] == 200, a
     sent = platform.sent[-1][3]["server"]
