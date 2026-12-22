@@ -47123,8 +47123,120 @@
    "name": "one unknown word keeps a name wide",
    "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_one_unknown_word_keeps_a_name_wide",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_short_call_without_capitals_is_a_recording",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a short call without capitals is a recording",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_short_call_without_capitals_is_a_recording",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_surname_with_a_possessive_in_an_english_recording",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a surname with a possessive in an english recording",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_surname_with_a_possessive_in_an_english_recording",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_surname_of_two_names_with_a_hyphen_in_a_recording",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a surname of two names with a hyphen in a recording",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_surname_of_two_names_with_a_hyphen_in_a_recording",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_short_or_split_surname_where_only_a_person_stands",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a short or split surname where only a person stands",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_short_or_split_surname_where_only_a_person_stands",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_split_surname_in_an_english_recording",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a split surname in an english recording",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_split_surname_in_an_english_recording",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_name_in_lower_case_after_an_article_in_a_german_talk_with_capitals",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a name in lower case after an article in a german talk with capitals",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_name_in_lower_case_after_an_article_in_a_german_talk_with_capitals",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_latin_name_with_a_russian_ending",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a latin name with a russian ending",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_latin_name_with_a_russian_ending",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_latin_name_in_a_russian_recording",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a latin name in a russian recording",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_latin_name_in_a_russian_recording",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_the_speaker_a_tool_wraps_in_brackets",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "the speaker a tool wraps in brackets",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_the_speaker_a_tool_wraps_in_brackets",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_the_name_and_the_company_in_brackets_after_a_speaker",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "the name and the company in brackets after a speaker",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_the_name_and_the_company_in_brackets_after_a_speaker",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_label_before_a_stamp_in_brackets_and_a_label_that_speaks_once",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a label before a stamp in brackets and a label that speaks once",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_label_before_a_stamp_in_brackets_and_a_label_that_speaks_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_the_speaker_field_of_a_json_export",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "the speaker field of a json export",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_the_speaker_field_of_a_json_export",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_greeting_an_office_and_a_long_compound_name_nobody",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a greeting an office and a long compound name nobody",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_greeting_an_office_and_a_long_compound_name_nobody",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_name_in_lower_case_after_a_cue_in_a_talk_with_capitals",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a name in lower case after a cue in a talk with capitals",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_name_in_lower_case_after_a_cue_in_a_talk_with_capitals",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_a_name_the_russian_dictionary_does_not_hold_opens_a_sentence",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "a name the russian dictionary does not hold opens a sentence",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_a_name_the_russian_dictionary_does_not_hold_opens_a_sentence",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_speech_1222.py::test_more_wrappers_of_a_speaker",
+   "phase": "ux-2026-12-18-fix6",
+   "name": "more wrappers of a speaker",
+   "run": ".venv/bin/pytest tests/test_wipe_speech_1222.py::test_more_wrappers_of_a_speaker",
+   "status": "pass"
   }
  ],
- "total_tests": 6732,
+ "total_tests": 6748,
  "checked": "2026-11-22"
 }

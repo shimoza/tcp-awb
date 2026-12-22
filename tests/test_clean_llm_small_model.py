@@ -76,8 +76,8 @@ def test_initials_of_a_speaker_go_also_when_they_are_a_unit_elsewhere(tmp_path, 
 
 def test_the_measure_names_the_cases_that_leak_or_lose(monkeypatch):
     lines = []
-    cleanlm.measure(only=["transcripts"], say=lines.append)
-    assert any(x.strip().startswith("transcripts ") and x.endswith(": leak") for x in lines[4:]), lines
+    cleanlm.measure(only=["meetings"], say=lines.append)   # its nickname cases leak on purpose (EXPECTED.md)
+    assert any(x.strip().startswith("meetings ") and x.endswith(": leak") for x in lines[4:]), lines
 
 
 def test_everyday_words_and_plain_labels_are_no_names():

@@ -61,7 +61,10 @@ flowchart LR
   ist, Nachname, моя фамилия), a company after its cue (I work at, I work for, I am with, ich arbeite bei), a first
   name it heard as an ordinary English word where the same word speaks to a person three times or more (thanks, X;
   hi X; X, can you; ..., X?) and nowhere else, the words it made of a surname after Herr or Frau (Frau x y) and the
-  rest of a name it cut off after a comma. The wipe
+  rest of a name it cut off after a comma. It reads the speaker in the forms a tool writes it ([Name], <name>,
+  (name, 00:09), Name -, Speaker 2 (Name):, the speaker field of a JSON export), a surname with a hyphen, with a
+  possessive or of four letters where only a person stands, a name in lower case in a text with capitals after an
+  article or a preposition, and a German name in a Russian talk, in Cyrillic or with a Russian ending. The wipe
   learns from every import (`awb wipe-learn`): a harmless word it took for a name is learned once the
   calibration pack shows it opens no leak, a word that could be a name waits for a review, and the learned words
   stay in the vault, never in this repository. The owner reviews the waiting words on the owner console: he marks

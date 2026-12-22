@@ -356,7 +356,8 @@ def _name_shaped(w: str) -> bool:
 _STAMP = r"(?:\[?\(?(?:[\d./-]{6,10}[,\s]+)?\d{1,2}:\d{2}(?::\d{2})?(?:[ \t]*(?:AM|PM|am|pm))?\)?\]?[ \t]*[-–]?[ \t]*)"
 _SPEAKER_RE = re.compile(
     r"(?m)^[ \t>*_-]*" + _STAMP + r"?(?P<label>[^\s:\[\]|<>(){}\"'#*_-][^:\n\[\]|<>{}]{0,40}?)"
-    r"(?:[ \t]*\((?P<paren>[^()\n]{1,30})\))?[*_]*[ \t]*(?:\(\d{1,2}:\d{2}(?::\d{2})?\))?[ \t]*:[*_]*(?:[ \t]+(?=\S)|[ \t]*$)")
+    r"(?:[ \t]*\((?P<paren>[^()\n]{1,30})\))?[*_]*[ \t]*(?:\(\d{1,2}:\d{2}(?::\d{2})?\)|\[\d{1,2}:\d{2}(?::\d{2})?\])?"
+    r"[ \t]*:[*_]*(?:[ \t]+(?=\S)|[ \t]*$)")
 _SPEAKER_PIPE_RE = re.compile(r"(?m)^[ \t>*_-]*" + _STAMP + r"?(?P<label>[^\s:\[\]|<>(){}\"'#*_-][^:\n\[\]|<>{}]{0,40}?)[ \t]*\|[ \t]*(?P<company>[^:\n|]{1,40}?)[ \t]*:[ \t]+(?=\S)")
 _STAMP_ONLY_RE = re.compile(r"(?m)^[ \t>*_-]*" + _STAMP + r"(?P<label>[^\W\d_][\w'’.-]*(?:[ \t]+[^\W\d_][\w'’.-]*){0,3})[ \t]*(?:\([^()\n]{1,30}\))?[ \t]*$")
 _TEAMS_RE = re.compile(r"(?m)^[ \t]*(?P<label>[^\n\t]{2,60}?)(?:[ \t]{2,}|\t+)\d{1,2}:\d{2}(?::\d{2})?(?:[ \t]*(?:AM|PM|am|pm))?[ \t]*$")
@@ -403,6 +404,7 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     speech: dict[str, bool] = {}
     fields: set[str] = set()
     found: list[tuple[int, int, str, str]] = []   # (start, end, key, company after von or "")
+    out_named: list[tuple[int, int, str]] = []
     for m in _SPEAKER_RE.finditer(text):
         label = m.group("label").strip()
         company = ""
@@ -410,8 +412,19 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         if von:
             company = von.group("company")
             label = label[:von.start()].strip()
+        if not company and m.group("paren") and _paren_company(m.group("paren")):
+            company = m.group("paren")
         key = " ".join(label.split()).casefold()
         if not label or _neutral_label(label) or any(c.isdigit() for c in label) or len(key) < 2:
+            if label and m.group("paren") and _numbered_speaker(label):
+                named = _paren_name(text, m.start("paren"), m.end("paren"), blocked)
+                if named:
+                    out_named.append((*named, "person"))   # Sprecher 2 (Kwiddel): the legend stands in the label
+            tail = _NUMBERED_THEN_NAME_RE.fullmatch(m.group("label")) if label else None
+            if tail:
+                named = _paren_name(text, m.start("label") + tail.start("n"), m.start("label") + tail.end("n"), blocked)
+                if named:
+                    out_named.append((*named, "person"))   # Speaker 2 - Zdravimir: the same after a dash
             continue
         words = label.split()
         if not 1 <= len(words) <= 4 or len(label) > 40:
@@ -460,13 +473,14 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         a = m.start("label") + m.group("label").find(rest[0])
         run = re.compile(r"\s+".join(re.escape(w) for w in rest)).match(text, a)   # blanked marks leave wide gaps
         found.append((a, run.end() if run else a + len(" ".join(rest)), rkey, company))
-    out = []
-    # a dialogue: two labels or more that are speakers on their own; there a label of one unknown word that speaks
-    # once is a speaker too (a participant with one line whose first name no list holds, tcp-xjg4)
+    out = out_named
+    # a dialogue: two labels or more that are speakers on their own, or one that speaks twice (a subtitle file with
+    # two people, fix 6 of 2026-12-18); there a label of one unknown word that speaks once is a speaker too (a
+    # participant with one line whose first name no list holds, tcp-xjg4)
     speakers = {k for _, _, k, _ in found if not k.startswith("initials:")
                 and (len(k.split()) >= 2 or counts[k] >= 2 or k in _FIRST_NAMES)
                 and not (k in fields and not speech.get(k))}
-    dialogue = len(speakers) >= 2
+    dialogue = len(speakers) >= 2 or any(counts[k] >= 2 and len(k.split()) >= 2 for k in speakers)
     for a, b, key, company in found:
         words = key.split()
         if key.startswith("initials:"):
@@ -517,6 +531,38 @@ def _speaker_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
+_NUMBERED_SPEAKER = (r"(?:speaker|sprecher|sprecherin|teilnehmer|teilnehmerin|participant|stimme|voice|"
+                     r"спикер|голос|участник)[ \t_]*(?:\d{1,2}|[A-ZА-Я])")
+_NUMBERED_SPEAKER_RE = re.compile(r"(?i)" + _NUMBERED_SPEAKER)
+
+
+_NUMBERED_THEN_NAME_RE = re.compile(r"(?i)[ \t]*%s[ \t]*[-–—,/][ \t]*(?P<n>\S.*?)[ \t]*" % _NUMBERED_SPEAKER)
+
+
+def _numbered_speaker(label: str) -> bool:
+    return bool(_NUMBERED_SPEAKER_RE.fullmatch(label.strip()))
+
+
+def _paren_name(text: str, a: int, b: int, blocked) -> tuple[int, int] | None:
+    """The name a tool wrote in brackets after a numbered speaker (Sprecher 2 (Kwiddel):): one to three capitalised
+    words in the shape of a name, one of them a first name or a word no list knows, none a role."""
+    words = text[a:b].split()
+    if (not 1 <= len(words) <= 3 or blocked.hit(a, b) or not all(_name_shaped(w) and w[:1].isupper() for w in words)
+            or any(_role_word(w) or w.casefold() in _NEUTRAL_LABELS or w.casefold() in _COMPANY_LABELS for w in words)
+            or all(_person_known(w) for w in words)):
+        return None
+    return a, b
+
+
+def _paren_company(value: str) -> bool:
+    """The brackets after a speaker hold one or two capitalised words, one of them a word no list knows (Kwiddel
+    (Oxtrel):): the company of the speaker. A role, a team or a note in lower case is none (Anna (Netzwerk), (lacht))."""
+    words = value.split()
+    return (1 <= len(words) <= 2 and all(_name_shaped(w) and w[:1].isupper() and not w.isupper() for w in words)
+            and not all(_known_word(w) or _dictionary_word(w) for w in words)
+            and not any(_role_word(w) or w.casefold() in _FIRST_NAMES or codes.is_code(w) for w in words))
+
+
 def _role_word(w: str) -> bool:
     low = w.casefold().strip(".,;:")
     return low in _ROLE_WORDS or _role_shape(low)
@@ -563,7 +609,8 @@ _PERSON_LABELS = (
 _LOGIN_LABELS = frozenset(("name", "login", "user", "username", "user_name", "nick", "nickname", "handle", "display_name",
                            "displayname", "real_name", "realname", "ansible_user", "remote_user", "become_user",
                            "ssh_user", "db_user", "git_user", "owner", "assignee", "reporter", "maintainer",
-                           "created_by", "createdby", "modified_by", "modifiedby", "last_modified_by"))
+                           "created_by", "createdby", "modified_by", "modifiedby", "last_modified_by", "speaker",
+                           "sprecher"))
 """Labels whose value may be a login in lower case (tpomblet, t.pomblet): one token of letters, dots and digits."""
 _COMPANY_LABELS = (
     "firma", "company", "unternehmen", "organisation", "organization", "kunde", "kundin", "customer", "client",
@@ -2213,6 +2260,12 @@ def _von_unknown_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
+def _everyday_german(low: str) -> bool:
+    from awb.intake.wipe import talk
+
+    return low in _GERMAN_KNOWN or talk.everyday_word(low)
+
+
 _VOCATIVE_RE = re.compile(r"(?im)(?<![\w-])(?:danke|hallo|hi|hey|moin|servus|thanks|thx|merci|спасибо|привет)[ \t]+"
                           r"(?P<v>[A-ZÄÖÜА-ЯЁ][\wäöüßа-яё'’-]{2,})(?=[ \t]*(?:[,.!?;:]|$))")
 
@@ -2228,6 +2281,8 @@ def _vocative_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
             continue
         if v[:1].islower() and v.casefold() not in _FIRST_NAMES and (_dictionary_word(v) or v.casefold() in _NAME_WORDS):
             continue   # hi pebble: an ordinary word in lower case is a name in three such places only (B-143)
+        if v[:1].islower() and v.casefold() not in _FIRST_NAMES and _everyday_german(v.casefold()):
+            continue   # hallo allerseits, danke vielmals: a German word of the long list in lower case
         out.append((a, b, "person"))
     return out
 
