@@ -605,6 +605,68 @@ def _kms_gone(raw: bytes) -> bool:
     return isinstance(info, dict) and str(info.get("key_state")) == KMS_PENDING_STATE
 
 
+NAMED_IDS = {("as", "scaling_group"): "scaling_group_id", ("as", "scaling_policy"): "scaling_policy_id",
+             ("as", "scaling_configuration"): "scaling_configuration_id", ("dms", "instances"): "instance_id",
+             ("functiongraph", "functions"): "func_urn", ("dli", "enhanced-connections"): "connection_id",
+             ("dli", "elastic-resource-pools"): "elastic_resource_pool_name"}
+"""(service family, last path segment) of the creates that answer their id under a key of their own (record sweep of
+2026-12-22 over the public API reference: each was a 200 without `id`, so the run recorded nothing and the end left
+the resource, as it did with the DLI queue on 2026-12-05). The key counts for its collection alone. Each is deleted
+with `DELETE {create path}/{id}`; DMS and the v2 policy of Auto Scaling delete at another path (see `creates`)."""
+_PROJECT_AFTER = frozenset({"projects", "kafka", "rabbitmq", "rocketmq", "reliability"})
+"""Path words that stand between the version and the project id (/api/v3/projects/{project_id}, DMS
+/v2/{engine}/{project_id})."""
+_NAMED_KEY_ENDS = ("_id", "_urn", "_name")
+_VERSION_RE = re.compile(r"^v\d", re.I)
+
+
+def _project_at(segs: list[str]) -> int | None:
+    """The index of the project id of a path: its second segment, or the one after `projects` or a DMS engine."""
+    for i in (1, 2, 3):
+        if i < len(segs) and _PROJECT_ID_RE.match(segs[i]) and (
+                i == 1 or segs[i - 1].lower() in _PROJECT_AFTER
+                or (i == 2 and _VERSION_RE.match(segs[1]) and not _VERSION_RE.match(segs[0]))):
+            return i            # the last form is /autoscaling-api/v1/{project_id}
+    return None
+
+
+def _ids_above(segs: list[str]) -> list[int]:
+    """The indexes of the platform ids of a path before its last segment, the project id left out."""
+    project = _project_at(segs)
+    return [i for i, s in enumerate(segs[:-1]) if i != project and i > 0
+            and (_RID_RE.match(s) or _RDS_ID_RE.match(s))]
+
+
+def setting_of(segs: list[str]) -> int | None:
+    """The index of the platform id a path lies below, when its last segment is no id: a path like
+    /v3/{project_id}/instances/{id}/name sets a part of the resource {id} and names no resource of its own. None
+    when the path holds no platform id besides its project id."""
+    if not segs or _RID_RE.match(segs[-1]) or _RDS_ID_RE.match(segs[-1]):
+        return None
+    found = _ids_above(segs)
+    return found[-1] if found else None
+
+
+def named_after(last: str, data) -> str | None:
+    """The key of an answer that is named after the collection of the create: `scaling_group_id` of POST
+    .../scaling_group, `group_id` of .../resource-groups, `template_id` of .../alarm-templates. Top level or under
+    the one object of the answer. Such a key says that the call made something, whatever the service."""
+    stem = re.sub(r"[^a-z0-9]+", "_", last.lower()).strip("_")
+    stems = {stem, stem[:-1] if stem.endswith("s") else stem}
+    if not isinstance(data, dict) or not stem:
+        return None
+    inner = [v for v in data.values() if isinstance(v, dict)]
+    for obj in [data] + (inner if len(inner) == 1 else []):
+        for key, value in obj.items():
+            if not isinstance(key, str) or isinstance(value, bool) or not isinstance(value, (str, int)):
+                continue
+            for end in _NAMED_KEY_ENDS:
+                word = key[:-len(end)].lower() if key.lower().endswith(end) else ""
+                if word and any(s == word or s.endswith("_" + word) for s in stems):
+                    return key
+    return None
+
+
 def creates(method: str, service: str, path: str, query: dict, status: int, data, region: str,
             absent: bool = False, customer: bool = False, headers: dict | None = None, body=None) -> list[dict]:
     """The resources a call of the run made, each with the call that deletes it ([] for none). `path` is the
@@ -630,7 +692,12 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if method in ("PUT", "PATCH"):
         if not absent or not segs or (customer and service != "obs") or (service, segs[-1].lower()) in UPLOADS:
             return []
-        if service not in ("obs", "iam") and _RID_RE.match(segs[-1]):
+        if service not in ("obs", "iam") and (_RID_RE.match(segs[-1]) or setting_of(segs) is not None
+                                              or segs[-1].lower() in NOT_CREATE or segs[-1].lower() in ACTION_SEGS):
+            # a PUT below a platform id sets a part of the resource that is there (PUT rds
+            # /v3/{project_id}/instances/{id}/name, PUT ecs .../servers/{id}/metadata): the read before it answers
+            # 404 because the path is no read route, and the end must not count it as created or send a DELETE to
+            # it (record sweep of 2026-12-22, the class of the subnet rename). So does a PUT that ends in `action`.
             # a PUT to a platform id changes what is there: the platform gives the id, a call never chooses it. The
             # read before a rename of a subnet (PUT /v1/{project_id}/vpcs/{vpc_id}/subnets/{id}) answers 404 because
             # VPC reads a subnet at /v1/{project_id}/subnets/{id} (tcp-qg4v ask 2026-12-05-1: "created 1, kept").
@@ -758,6 +825,51 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
             return [item("dli queues", qname, {"method": "DELETE", "service": service, "path": "%s/%s" % (base, qname)})]
         return [{"label": "dli queues", "name": base[:128], "state": "unrecorded",
                  "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
+    if family(service) == "dli" and last == "databases" and len(segs) == 3:
+        # DLI answers {"is_success": true} and no name: the database is named by the body of the create alone
+        dname = body.get("database_name") if isinstance(body, dict) else None
+        if isinstance(dname, str) and re.match(r"^[A-Za-z0-9_]{1,128}$", dname):
+            return [item("dli databases", dname, {"method": "DELETE", "service": service,
+                                                  "path": "%s/%s" % (base, dname)})]
+        return [{"label": "dli databases", "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
+    if family(service) == "dli" and len(segs) == 4 and segs[2] == "streaming" and last in ("flink-jobs", "sql-jobs"):
+        # a Flink job answers {"job": {"job_id": N}} and is deleted beside the creates, at streaming/jobs/{id}
+        job = data.get("job") if isinstance(data.get("job"), dict) else {}
+        jid = _plain(job.get("job_id"))
+        if jid:
+            return [item("dli %s" % last, jid, {"method": "DELETE", "service": service,
+                                                "path": "/%s/jobs/%s" % ("/".join(segs[:3]), jid)})]
+        return [{"label": "dli %s" % last, "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
+    if family(service) == "deh" and last == "dedicated-hosts" and len(segs) == 3:
+        # DeH answers the list of the hosts it allocated; a host is released by its id
+        hosts = data.get("dedicated_host_ids")
+        ids = [h for h in hosts if isinstance(h, str) and _PLAIN_ID_RE.match(h)] if isinstance(hosts, list) else []
+        if ids and len(ids) == len(hosts):
+            return [item("deh dedicated-hosts", h, {"method": "DELETE", "service": service,
+                                                    "path": "%s/%s" % (base, h)}) for h in ids]
+        return [{"label": "deh dedicated-hosts", "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
+    named_key = NAMED_IDS.get((family(service), last))
+    if named_key is not None and not _ids_above(segs):
+        nid = _plain(data.get(named_key))
+        project = _project_at(segs)
+        if nid and family(service) == "dms" and project is not None:
+            # DMS creates at /v2/{engine}/{project_id}/instances or /v2/{project_id}/rocketmq/instances and deletes
+            # every instance at /{version}/{project_id}/instances/{id}
+            return [item("dms instances", nid, {"method": "DELETE", "service": service, "path": "/%s/%s/instances/%s"
+                                                % (segs[0], segs[project], nid)})]
+        if nid and (family(service), last) == ("as", "scaling_policy"):
+            # a policy made with /autoscaling-api/v2 is deleted with v1, the only delete there is
+            return [item("as scaling_policy", nid, {"method": "DELETE", "service": service,
+                                                    "path": "/autoscaling-api/v1/%s/scaling_policy/%s"
+                                                    % (segs[project] if project is not None else segs[2], nid)})]
+        if nid:
+            return [item(_label(service, segs, False), nid, {"method": "DELETE", "service": service,
+                                                             "path": "%s/%s" % (base, nid)})]
+        return [{"label": _label(service, segs, False), "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     rid, name = _new_id(data, service)
     if service == "iam" and base == "/v3.0/OS-USER/users" and rid:
         return [item("iam users", name or rid, {"method": "DELETE", "service": "iam", "path": "/v3/users/%s" % rid})]
@@ -782,6 +894,12 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
     if status == 201 or ((_job(data) or isinstance(data.get("order_id"), str)) and not _below_a_resource(segs)):
         # a create answered without a known id key (a 201 or a job or an order of a collection): nothing can
         # delete it, the end lists it as left behind
+        return [{"label": _label(service, segs, False), "name": base[:128], "state": "unrecorded",
+                 "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
+    if named_after(last, data) is not None:
+        # the answer holds a key named after the collection (`group_id` of POST .../resource-groups) and no rule
+        # reads it: the call made something, so the end names it as left behind instead of saying nothing (record
+        # sweep of 2026-12-22). No delete is guessed: a wrong path would answer 404 and read as removed
         return [{"label": _label(service, segs, False), "name": base[:128], "state": "unrecorded",
                  "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
     return []
@@ -844,9 +962,14 @@ def change(method: str, service: str, path: str, status: int, absent: bool = Fal
         return None
     segs = _segs(path)
     if method in ("PUT", "PATCH") and segs:
-        if absent and not _RID_RE.match(segs[-1]):
+        below = setting_of(segs) if service not in ("obs", "iam") and (service, segs[-1].lower()) not in UPLOADS \
+            else None
+        if absent and below is not None:
+            own = segs[:below + 1]          # PUT .../instances/{id}/name changes the instance {id}
+        elif absent and not _RID_RE.match(segs[-1]):
             return None
-        own = segs[:-1] if (service, segs[-1].lower()) in UPLOADS else segs
+        else:
+            own = segs[:-1] if (service, segs[-1].lower()) in UPLOADS else segs
     elif method == "POST" and "tags" in [s.lower() for s in segs]:
         own = segs[:[s.lower() for s in segs].index("tags")]
         if len(own) < 3 or not _RID_RE.match(own[-1]):

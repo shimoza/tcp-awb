@@ -47123,8 +47123,64 @@
    "name": "one unknown word keeps a name wide",
    "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_one_unknown_word_keeps_a_name_wide",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_create_that_answers_its_own_id_key_is_recorded_with_its_delete",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a create that answers its own id key is recorded with its delete",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_create_that_answers_its_own_id_key_is_recorded_with_its_delete",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_the_table_in_docs_holds_every_row_of_this_file",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the table in docs holds every row of this file",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_the_table_in_docs_holds_every_row_of_this_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_create_named_after_its_collection_is_never_silent",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a create named after its collection is never silent",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_create_named_after_its_collection_is_never_silent",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_key_of_another_collection_or_a_failed_dli_create_is_no_record",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a key of another collection or a failed dli create is no record",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_key_of_another_collection_or_a_failed_dli_create_is_no_record",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_put_below_a_platform_id_is_a_change_of_that_resource_and_no_create",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a put below a platform id is a change of that resource and no create",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_put_below_a_platform_id_is_a_change_of_that_resource_and_no_create",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_put_to_a_free_name_stays_a_create_and_the_project_id_is_no_resource",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a put to a free name stays a create and the project id is no resource",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_put_to_a_free_name_stays_a_create_and_the_project_id_is_no_resource",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_a_rename_of_an_rds_instance_ends_as_changed_1_created_0_and_no_delete",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a rename of an rds instance ends as changed 1 created 0 and no delete",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_a_rename_of_an_rds_instance_ends_as_changed_1_created_0_and_no_delete",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_record_sweep_1222.py::test_an_as_group_of_the_run_is_deleted_by_the_end",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "an as group of the run is deleted by the end",
+   "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_an_as_group_of_the_run_is_deleted_by_the_end",
+   "status": "pass"
   }
  ],
- "total_tests": 6732,
+ "total_tests": 6740,
  "checked": "2026-11-22"
 }
