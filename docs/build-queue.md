@@ -140,8 +140,9 @@ it never runs beside a task: with no runner it runs at once, else it waits until
 next task. No model session runs and nothing is merged, pushed or deployed. It prints the state (`passed` or the
 first failure, as `red: gate name` or `red: tests lost`) and the check lines, exits 0 only for `passed` and keeps
 `runs/C-001/1/result.md`; `awb build list` and the board show the newest three checks. A branch that changes
-`seal/`, `plugin/hooks/`, `rules/`, `.claude/`, `CLAUDE.md` or `CLAUDE.local.md` is `red: protected path` before
-any code runs, with a line that names the paths: read their diff, then `awb build check REF --allow-protected` lets
+`seal/`, `plugin/hooks/`, `rules/`, `.claude/`, `CLAUDE.md` or `CLAUDE.local.md`, or a file that shapes the run of
+the suite (a `conftest.py`, `pyproject.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`, `setup.py`, a `.pth` file,
+`tests/__init__.py`), is `red: protected path` before any code runs, with a line that names the paths: read their diff, then `awb build check REF --allow-protected` lets
 them through and the check line names them. A branch that replaced a test on purpose names it with
 `--tests-replaced TEST[,TEST...]`, an id of build/tests.json or a test node id as the `tests_replaced` field of a
 task takes them: the check writes them to `tests-replaced` in its run folder, check 10 lets their loss pass and the
