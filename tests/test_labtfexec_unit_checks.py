@@ -1,4 +1,4 @@
-"""The Terraform unit checks a request itself, whoever sent it (awb/labtfexec.py): no provisioner, no configuration
+"""A run of terraform checks a request itself, whoever sent it (awb/labtfexec.py): no provisioner, no configuration
 in JSON, no provider outside the two of a lab run, no apply without a plan file. The terraform here is a stand-in
 that records what it was asked; every key is invented."""
 from __future__ import annotations
