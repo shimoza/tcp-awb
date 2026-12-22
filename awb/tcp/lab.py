@@ -2097,6 +2097,11 @@ def main(argv: list[str] | None = None) -> int:
         from awb import lablogscan
 
         return lablogscan.main(argv[2:])
+    if argv[:2] == ["names", "collect"]:
+        # the resource names of the older run logs, for the checks of the facts and of STATE.md (awb/labnames.py)
+        from awb import labnames
+
+        return labnames.main(argv[2:])
     if argv[:1] == ["obs"]:
         # LO: a large object to or from OBS in a lab run, moved by the key service as a job (awb/tcp/labobs.py)
         from awb import labclient

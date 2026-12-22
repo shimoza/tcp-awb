@@ -47,7 +47,7 @@ hook and no commit gate reads content inside a project, below), and the tool gua
 while every refused place (another project, a key folder, the client's folder, the session records) still refuses.
 The session answers from the facts first (`awb kb find`), then the public docs (`awb doc fetch`), then a call on a
 test tenant (`awb cloud call`); it names the source of each answer and writes a verified
-finding that is not yet in the facts with `awb kb add`, which checks the form, the language and the price and no content (the
+finding that is not yet in the facts with `awb kb add`, which checks the form, the language, the price and for the name of a resource of a tenant (the
 dataset build checks every fact at the exit, because the facts are published). It reaches the test tenants directly, read and lab role, writes and lab runs (owner's word of
 2026-11-24); a customer tenant, a read-only tenant and another project's code are refused by the key service.
 The key service takes the ask project from the key token of the folder, never from the code a request names, so a

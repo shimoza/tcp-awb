@@ -654,9 +654,18 @@ entry was withdrawn), why (one line, only then). `INDEX.md` is generated.
   exist", "no ... available", "not possible", "unavailable") without two `--tried`, an unknown tag. Shows the three
   most similar entries (word overlap) and refuses above 0.6 unless `--force-new`. No name, structured data, code or
   secret check runs (B-089, the knowledge base is inside): a fact is written and shown as written, and needs no register.
+  One exception for the scope tcp (decision A of 2026-12-22): `add` and `amend` refuse the name of a resource of a tenant
+  (`kb.resource_name_problems`) in the statement, the source or a tried text; the message names the field, never the name.
   The exit is `kb.exit_screen` (run by `kb.export`, so by `awb kb export` and the dataset build): a fact with a registered
-  name, a secret, a private key, a token, a home path, a blocklist word or a code is left out and counted; an identifier,
-  an address, a host name and a URL are never findings.
+  name, a secret, a private key, a token, a home path, a blocklist word, a code (also inside a longer token) or the name of
+  a resource of a tenant is left out and counted; an identifier, an address, a host name and a URL are never findings.
+  `kb.exit_reasons(entries) -> (shown, {id: reason})` gives the reason per fact; `export` counts `resource name` apart
+  from `withheld`.
+- `awb/labnames.py`: the names of the resources of our tenants, `<shared>/tenants/resource-names.jsonl` (one row per name:
+  name, tenant, project, first). `note_call` and `note` add the names of each call the lab client logs and never fail the
+  call; `awb lab names collect [CODE...]` reads every run log and RESOURCES.md and prints counts only. `load(p) -> Names`,
+  `Names.count(text)`, `problems(fields, names, hint)`. `rules/platform-names.txt` holds what TCP itself names (`name GLOB`,
+  `regex RX`, `part WORD`). `LabNamesError` when the list cannot be read: every check then refuses.
 - `awb kb amend [--checked D] [--force-new] ID STATEMENT|-` replaces the statement of an entry and keeps its id,
   its scope, its tags, its grade, its class, its source and its tried texts. Every check of `add` runs again, a
   negative against the tried texts the entry carries, and the entry itself is left out of the similarity check.

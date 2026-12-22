@@ -855,7 +855,8 @@ def facts_changes(ds: Dataset, since: str, change: str | None = None, tag: str |
         notes.append("no fact was added, amended or retired in a release after %s" % since)
     if rows:
         notes.append("an amended fact holds the old statement as old_statement; a retired fact is no longer in the "
-                     "dataset: never state it as valid, say that it was retired and in which release")
+                     "dataset: never state it as valid, say that it was retired and in which release; a row with "
+                     "withdrawn gives no text of a fact that was taken back")
         out["cite"] = CITE
         out["report_wrong_fact"] = REPORT_NOTE
     out["note"] = "; ".join(notes)

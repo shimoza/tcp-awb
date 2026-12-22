@@ -46864,8 +46864,176 @@
    "name": "systemd units read the load state",
    "run": ".venv/bin/pytest tests/test_probe_unit_held_1222.py::test_systemd_units_read_the_load_state",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_the_collect_prints_counts_and_keeps_the_list_in_the_shared_layer",
+   "phase": "leak-2026-12-22",
+   "name": "the collect prints counts and keeps the list in the shared layer",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_the_collect_prints_counts_and_keeps_the_list_in_the_shared_layer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_kb_add_refuses_the_name_by_field_and_kind_and_never_says_it",
+   "phase": "leak-2026-12-22",
+   "name": "kb add refuses the name by field and kind and never says it",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_kb_add_refuses_the_name_by_field_and_kind_and_never_says_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_the_shape_a_flavor_and_a_public_image_pass",
+   "phase": "leak-2026-12-22",
+   "name": "the shape a flavor and a public image pass",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_the_shape_a_flavor_and_a_public_image_pass",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_only_a_fact_of_the_scope_tcp_is_checked",
+   "phase": "leak-2026-12-22",
+   "name": "only a fact of the scope tcp is checked",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_only_a_fact_of_the_scope_tcp_is_checked",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_amend_refuses_the_name_too",
+   "phase": "leak-2026-12-22",
+   "name": "amend refuses the name too",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_amend_refuses_the_name_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_an_old_entry_with_the_name_is_withheld_at_the_exit_with_its_own_reason",
+   "phase": "leak-2026-12-22",
+   "name": "an old entry with the name is withheld at the exit with its own reason",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_an_old_entry_with_the_name_is_withheld_at_the_exit_with_its_own_reason",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_a_list_that_cannot_be_read_fails_closed",
+   "phase": "leak-2026-12-22",
+   "name": "a list that cannot be read fails closed",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_a_list_that_cannot_be_read_fails_closed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_a_name_of_known_words_counts_as_its_own_token_only",
+   "phase": "leak-2026-12-22",
+   "name": "a name of known words counts as its own token only",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_a_name_of_known_words_counts_as_its_own_token_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_the_table_of_resources_gives_names_and_no_prose",
+   "phase": "leak-2026-12-22",
+   "name": "the table of resources gives names and no prose",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_the_table_of_resources_gives_names_and_no_prose",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_the_lab_client_records_the_names_of_a_call_it_logs",
+   "phase": "leak-2026-12-22",
+   "name": "the lab client records the names of a call it logs",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_the_lab_client_records_the_names_of_a_call_it_logs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_the_state_check_refuses_a_next_line_with_the_name",
+   "phase": "leak-2026-12-22",
+   "name": "the state check refuses a next line with the name",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_the_state_check_refuses_a_next_line_with_the_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_name_registered_after_the_release_stops_the_next_build_as_a_public_leak",
+   "phase": "leak-2026-12-22",
+   "name": "a name registered after the release stops the next build as a public leak",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_name_registered_after_the_release_stops_the_next_build_as_a_public_leak",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_the_name_in_the_released_changelog_alone_is_found_too",
+   "phase": "leak-2026-12-22",
+   "name": "the name in the released changelog alone is found too",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_the_name_in_the_released_changelog_alone_is_found_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_public_fact_withheld_now_is_named_and_its_text_leaves_the_changelog",
+   "phase": "leak-2026-12-22",
+   "name": "a public fact withheld now is named and its text leaves the changelog",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_public_fact_withheld_now_is_named_and_its_text_leaves_the_changelog",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_the_put_refuses_a_withdrawn_row_whose_other_fields_were_changed",
+   "phase": "leak-2026-12-22",
+   "name": "the put refuses a withdrawn row whose other fields were changed",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_the_put_refuses_a_withdrawn_row_whose_other_fields_were_changed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_an_amended_fact_gives_no_old_text_with_a_resource_name",
+   "phase": "leak-2026-12-22",
+   "name": "an amended fact gives no old text with a resource name",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_an_amended_fact_gives_no_old_text_with_a_resource_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_fact_retired_by_hand_keeps_its_last_text_and_raises_no_alarm",
+   "phase": "leak-2026-12-22",
+   "name": "a fact retired by hand keeps its last text and raises no alarm",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_fact_retired_by_hand_keeps_its_last_text_and_raises_no_alarm",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_key_alias_of_a_customer_tenant_leaves_as_a_customer_tenant",
+   "phase": "leak-2026-12-22",
+   "name": "a key alias of a customer tenant leaves as a customer tenant",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_key_alias_of_a_customer_tenant_leaves_as_a_customer_tenant",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_project_code_inside_a_token_is_withheld_and_refused_by_the_scan_after_the_build",
+   "phase": "leak-2026-12-22",
+   "name": "a project code inside a token is withheld and refused by the scan after the build",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_project_code_inside_a_token_is_withheld_and_refused_by_the_scan_after_the_build",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_four_letters_that_are_no_code_and_a_fact_id_are_no_finding",
+   "phase": "leak-2026-12-22",
+   "name": "four letters that are no code and a fact id are no finding",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_four_letters_that_are_no_code_and_a_fact_id_are_no_finding",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_script_name_leaves_the_source_of_a_live_call",
+   "phase": "leak-2026-12-22",
+   "name": "a script name leaves the source of a live call",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_script_name_leaves_the_source_of_a_live_call",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_scan_that_cannot_find_its_own_plant_builds_nothing",
+   "phase": "leak-2026-12-22",
+   "name": "a scan that cannot find its own plant builds nothing",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_scan_that_cannot_find_its_own_plant_builds_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lookback.py::test_a_build_without_a_list_of_resource_names_says_so",
+   "phase": "leak-2026-12-22",
+   "name": "a build without a list of resource names says so",
+   "run": ".venv/bin/pytest tests/test_dataset_lookback.py::test_a_build_without_a_list_of_resource_names_says_so",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_harvest.py::test_the_rule_against_real_names_reads_the_same_in_every_rule_text",
+   "phase": "leak-2026-12-22",
+   "name": "the rule against real names reads the same in every rule text",
+   "run": ".venv/bin/pytest tests/test_harvest.py::test_the_rule_against_real_names_reads_the_same_in_every_rule_text",
+   "status": "pass"
   }
  ],
- "total_tests": 6695,
+ "total_tests": 6719,
  "checked": "2026-11-22"
 }

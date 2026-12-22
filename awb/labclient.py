@@ -84,7 +84,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from awb import refusal_lines as _refusal_lines
-from awb import safefile, tenantname
+from awb import labnames, safefile, tenantname
 from awb import jsonlimit
 
 EXIT_OK, EXIT_REFUSED, EXIT_LEFT = 0, 2, 4
@@ -671,6 +671,7 @@ def call(method: str, service: str, path: str, body=None, params=None, region=No
                                               "row %s in RESOURCES.md set to deleted" % ", ".join(marked)
                                               if marked else "no row in RESOURCES.md matched")]
     log(root, run, lines)
+    labnames.note_call(tenant, _code(root), method, service, path, body, None if quiet else out)
     return answer.get("status"), answer.get("headers") or {}, out
 
 
@@ -1443,6 +1444,8 @@ def _log_end(root: Path, run: str, tenant: str, answer: dict, owner_word: str | 
                   if marked else "no row in RESOURCES.md matched the recycled ones"]
     lines += [_end_counts(answer)]
     log(root, run, lines)
+    labnames.note([c.get("name") for key in ("removed", "recycled", "changed", "failed") for c in answer.get(key) or []],
+                  tenant, _code(root))
     from awb import lablog
 
     lablog.refresh(root, root / LOG_FOLDER / (run + ".log"))

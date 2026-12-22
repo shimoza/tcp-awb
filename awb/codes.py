@@ -169,6 +169,17 @@ def fold_for_codes(text: str) -> str:
     return _DASH_LIKE.sub("-", text)
 
 
+def code_parts(text: str, ids) -> int:
+    """How often one of `ids` (the four characters of a live project code, projects.tsv) stands in `text` as a part of
+    a token: q7m4-key, ecs-q7m4-game, tcpq7m4-g1, tcp_q7m4. The four characters alone are no finding, and four letters
+    that are no known code never are (S7 and S8 of the leak analysis of 2026-12-22)."""
+    if not ids:
+        return 0
+    one = "(?:%s)" % "|".join(sorted(re.escape(i) for i in ids))
+    return len(re.findall(r"(?i)(?<![a-z0-9])(?:tcp[-_.]?%s(?![a-z0-9])|(?<=[a-z0-9][-_.])(?<!kb-)%s(?![a-z0-9])|%s(?=[-_][a-z0-9]))"
+                          % (one, one, one), fold_for_codes(text)))
+
+
 def count_codes(text: str) -> tuple[int, int]:
     """(register codes, project codes) in `text`, also when a code is written with a look-alike dash, fullwidth
     characters or invisible characters inside."""

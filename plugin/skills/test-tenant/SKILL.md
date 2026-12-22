@@ -34,6 +34,9 @@ You never hold a key. The key service of the owner signs every call:
   with `--query tagging=`; the key service sends it as XML with the Content-MD5 OBS requires.
 - What you learn live (a call that behaves unlike the docs, a limit, an error and its fix) goes into the knowledge
   base at once: `awb kb add --grade live --class api --source "live call on ALIAS, project tcp-xxxx, DATE" ...`.
+  A fact never holds the real name of a server, bucket, host, user, domain, tag value or project. Write the
+  shape: `NAME-WITH-HYPHENS`, `ecs-example`, `bucket-example`, `example.com`, `<name>`. The same for the source
+  line: the tenant alias and the date, no resource name, no file name.
 
 ## Lab recipes
 

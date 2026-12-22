@@ -184,6 +184,23 @@ def behind(root: Path) -> int | None:
     return sum(1 for t in times.split() if t.isdigit() and int(t) > since + GRACE)
 
 
+ROLE = "write the role of the resource (\"the game host\"), not its name"
+
+
+def resource_names(summary: str | None, next: str | None) -> str | None:
+    """None when neither line holds the name of a resource of a tenant (awb/labnames.py), else what is wrong, with the
+    line and the count and never the name. The two lines leave the project: the console, the owner mail and the codes
+    file show them (S13 of the leak analysis of 2026-12-22)."""
+    from awb import labnames
+
+    try:
+        found = labnames.problems((("the Status: line", summary or ""), ("the Next: line", next or "")),
+                                  labnames.load(), ROLE)
+    except labnames.LabNamesError as err:
+        return "the Status: and Next: lines are not checked: %s" % err
+    return "; ".join(found) or None
+
+
 def reminder(root: Path) -> str | None:
     """What the stop hook tells a session whose STATE.md lags behind its commits or lacks the two lines; None when
     STATE.md is current or cannot be judged (no file, no readable git history: the reminder ends with a commit)."""
@@ -207,6 +224,9 @@ def reminder(root: Path) -> str | None:
     if bad:
         parts.append("the two lines of STATE.md are too long or repeat themselves (%s): move the detail below the "
                      "two lines" % bad)
+    named = resource_names(rec.summary, rec.next)
+    if named:
+        parts.append("the two lines of STATE.md leave the project: %s" % named)
     pin = pin_shape(text)
     if pin:
         parts.append("the pinned block of STATE.md lost its shape (%s): it carries only the reply language, the "

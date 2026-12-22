@@ -22,4 +22,7 @@ Answer from the knowledge base of the Architect Workbench, never from memory.
    unproven negatives. A negative ("has no", "is not offered", "cannot") needs two different `--tried "what you
    did"` texts. A fact close to an entry that is there is refused as too similar: read that entry first and amend
    it, or add `--force-new` when it is a different fact. Do it without asking him.
+   A fact never holds the real name of a server, bucket, host, user, domain, tag value or project. Write the
+   shape: `NAME-WITH-HYPHENS`, `ecs-example`, `bucket-example`, `example.com`, `<name>`. The same for the source
+   line: the tenant alias and the date, no resource name, no file name.
 7. A team that wants the facts as data gets `awb kb export --out facts.jsonl` (live, contract and docs only).

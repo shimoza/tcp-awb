@@ -252,7 +252,6 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/tcp/lab.py": "awb lab list|dry-run|run, run in a working session",
     "awb/tcp/migrateveeam.py": "awb lab migrate-veeam plan|check, run in a working session (tcp-bytg 2026-11-30-9)",
     "awb/winlabsession.py": "awb winlab run|start|status|log|stop|put|get, run in a project session (task WL part 3)",
-    "awb/lablogscan.py": "python3 -m awb.lablogscan, a read-only scan of the lab run logs, run by the steering session",
     "awb/tcp/solutions.py": ("awb solutions build|status|screen|release|sweep, run in the solutions project or as "
                              "the work user, and the refresh part packages (Q-0019)"),
     "awb/tcp/recheck.py": "awb kb recheck-run, run in a working session or by the steering session",

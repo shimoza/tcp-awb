@@ -36,6 +36,10 @@ customer (a CUST code, the words "customer tenant" or a tenant alias that is not
 carries an IPv4 address, a UUID or a 32-character hex id (`customer_id_problems`); the harvest rule says "never a
 resource name, an IP, an ID", and the knowledge base is shown to the session of every customer. The test tenants
 (TEST_TENANTS) stay free.
+A second narrow exception (decision A of the leak analysis of 2026-12-22, a server name of our test tenant had reached
+the public dataset): `add` and `amend` refuse the name of a resource of a tenant (`resource_name_problems`, the list of
+awb/labnames.py) in the statement, the source or a tried text of a fact of the scope tcp. The message names the field
+and the count, never the name. A list that cannot be read refuses the fact; a missing list knows no name.
 
 An entry may end with a check block: a line `--- check`, then `key: value` lines in this order (design F4 of
 2026-10-14): tier (read | write | decision | none), event (an ISO date, optional), calls (read: `GET service
@@ -82,7 +86,8 @@ Nothing here prints, logs or raises with a refused value: messages carry field n
 
 The facts leave only at the exit (B-089): `exit_screen`, which `export` (and so `awb kb export` and the dataset build)
 runs on every fact, leaves a fact out and counts it when it carries a registered name, a secret, a private key, a
-token, a home path, a word of the owner's blocklist or a code. An identifier (an IP address, a host name, a URL, a
+token, a home path, a word of the owner's blocklist, a code (also as a part of a longer token) or the name of a
+resource of a tenant (awb/labnames.py, counted apart as "resource name"). An identifier (an IP address, a host name, a URL, a
 hash, a UUID, a tenant number) is never a finding. A name check that cannot run stops the export with exit 2: the
 exit fails closed. The name check of the exit drops one kind of hit: a name hit that lies inside an occurrence of the
 full name or short name of a service of rules/services.tsv, written as the service description writes it (whole
@@ -151,7 +156,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from awb import check, codes, config, gate, normalize, offered, patterns, register, safefile
+from awb import check, codes, config, gate, labnames, normalize, offered, patterns, register, safefile
 from awb import jsonlimit
 
 SCOPES = ("tcp", "hcs")
@@ -554,6 +559,25 @@ def customer_id_problems(statement: str, source: str, tried: Sequence[str] = ())
                            "carries a resource name, an address or an id (write the behaviour, not the resource)"
                            % (label, kind))
     return out
+
+
+def _resource_names() -> labnames.Names:
+    try:
+        return labnames.load()
+    except labnames.LabNamesError as err:
+        raise KBError("%s, a fact with the name of a resource cannot be told from another" % err) from None
+
+
+def _fields(statement: str, source: str, tried: Sequence[str]) -> list[tuple[str, str]]:
+    return [("the statement", statement), ("the source", source),
+            *[("tried %d" % i, t) for i, t in enumerate(tried, start=1)]]
+
+
+def resource_name_problems(statement: str, source: str, tried: Sequence[str] = ()) -> list[str]:
+    """F1 of the leak analysis of 2026-12-22 (decision A, the owner's yes of that day, for facts of the scope tcp only):
+    a fact never holds the name of a resource that exists or existed on a tenant (awb/labnames.py). The reason names
+    the field and the number of places, never the name. Raises KBError when the names cannot be read."""
+    return labnames.problems(_fields(statement, source, tried), _resource_names())
 
 
 def bsi_problems(statement: str, source: str, tried: Sequence[str] = (), path: Path | None = None, *,
@@ -1437,6 +1461,7 @@ def add(statement: str, *, scope: str, tags: Sequence[str], grade: str, cls: str
     reasons += _negative_problems(statement, tried, "--tried")
     if scope == "tcp":
         reasons += bsi_problems(statement, source, tried, tags=tags)
+        reasons += resource_name_problems(statement, source, tried)
     reasons += customer_id_problems(statement, source, tried)
 
     folder = root(where)
@@ -1544,6 +1569,8 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
         if old.scope == "tcp":
             reasons += bsi_problems(statement, old.source if source is None else source,
                                     old.tried if new_tried is None else new_tried, tags=old.tags)
+            reasons += resource_name_problems(statement, old.source if source is None else source,
+                                              old.tried if new_tried is None else new_tried)
         reasons += customer_id_problems(statement, old.source if source is None else source,
                                         old.tried if new_tried is None else new_tried)
         reasons += _duplicate_problems(near, force_new)
@@ -2340,43 +2367,83 @@ def screen(entries: Sequence[Entry], register_path: Path | None = None) -> tuple
     return list(entries), 0
 
 
+RESOURCE_NAME = "resource name"
+PROJECT_CODE = "project code"
+
+
+def project_codes() -> frozenset[str]:
+    """The four characters of every project code of the project register, whatever its state: a public text never holds
+    one, also not as a part of a name (S7 and S8 of the leak analysis of 2026-12-22). Empty without a register."""
+    try:
+        text = config.paths().projects_register.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return frozenset()
+    except (OSError, UnicodeDecodeError):
+        raise KBError("the project register cannot be read, a project code in a fact cannot be found") from None
+    first = (line.split("\t")[0].strip() for line in text.splitlines())
+    return frozenset(c[4:] for c in first if codes.is_project_code(c))
+
+
 def exit_screen(entries: Sequence[Entry], register_path: Path | None = None) -> tuple[list[Entry], int]:
-    """(entries that may leave, count left out). The exit of the facts (the dataset build and `kb export`, B-089) checks
-    every fact: a registered name, a secret, a private key, a token, a home path, a word of the owner's blocklist and a
-    register or project code. An identifier (an IP address, a host name, a URL, a hash, a UUID, a tenant number) is no
-    finding. Raises KBError when the name check cannot run."""
+    """(entries that may leave, count left out): `exit_reasons` without the reasons."""
+    shown, held = exit_reasons(entries, register_path)
+    return shown, len(held)
+
+
+def exit_reasons(entries: Sequence[Entry], register_path: Path | None = None) -> tuple[list[Entry], dict[str, str]]:
+    """(entries that may leave, {id: why it stays}). The exit of the facts (the dataset build and `kb export`, B-089)
+    checks every fact: a registered name, a secret, a private key, a token, a home path, a word of the owner's
+    blocklist, a register or project code (a project code also as a part of a token) and, for the scope tcp, the name
+    of a resource of a tenant (RESOURCE_NAME). An identifier (an IP address, a host name, a URL, a hash, a UUID, a
+    tenant number) is no finding. The reason is a class word, never a value. Raises KBError when a check cannot run."""
     entries = list(entries)
     reg = register_of(register_path)
     _require_register(reg)
+    held: dict[str, str] = {}
     if not entries:
-        return [], 0
+        return [], held
+    names = _resource_names()
+    ours = project_codes()
+    every = entries
+    entries = []
+    for e in every:
+        if e.scope == "tcp" and any(names.count(t) for _, t in _fields(e.statement, e.source, e.tried)):
+            held[e.id] = RESOURCE_NAME
+        elif codes.code_parts(_entry_text(e), ours):
+            held[e.id] = PROJECT_CODE
+        else:
+            entries.append(e)
+    if not entries:
+        return [], held
 
-    def dirty(group: list[Entry]) -> bool:
+    def dirty(group: list[Entry]) -> str:
         text = "\n\n".join(_entry_text(e) for e in group)
         if any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") and c not in "\n\t" for c in text):
-            return True
+            return "invisible character"
         # tags get every check but the name check: a name in a tag is refused where it would leave (the dataset
         # build stops on it), never left out here without a word
         hits = _name_hits("\n\n".join(_entry_text(e, tags=False) for e in group), reg)
         if any(isinstance(h, dict) and h.get("cls") == "name" for h in hits):
-            return True
+            return "name"
         norm = normalize.normalize(text).text
         if max(sum(codes.count_codes(text)), sum(codes.count_codes(norm))):
-            return True
-        return any(_count(text, norm, gate.DETECTORS[cls]) for cls in _GATE_CLASSES if cls in gate.DETECTORS)
+            return "code"
+        return next((cls for cls in _GATE_CLASSES
+                     if cls in gate.DETECTORS and _count(text, norm, gate.DETECTORS[cls])), "")
 
     def clean(group: list[Entry]) -> list[Entry]:
         # halves instead of one check per entry: a few requests for a long list, so the export never runs into the
         # rate limit of the vault daemon
-        if not dirty(group):
+        why = dirty(group)
+        if not why:
             return group
         if len(group) == 1:
+            held[group[0].id] = why
             return []
         mid = len(group) // 2
         return clean(group[:mid]) + clean(group[mid:])
 
-    shown = clean(entries)
-    return shown, len(entries) - len(shown)
+    return clean(entries), held
 
 
 EXPORT_GRADES = ("live", "contract", "docs")
@@ -2459,6 +2526,23 @@ def code_free_source(source: str, grade: str, checked: str) -> str:
     return (CUSTOMER_READ if customer else TEST_READ) % (dates[-1] if dates else checked)
 
 
+CUSTOMER_TENANT = "a customer tenant"
+
+
+def customer_tenant_free(text: str, ours: frozenset[str]) -> str:
+    """`text` with each key alias of a customer tenant (`xxxx-key`, `xxxx-ro`: the code of a project and the kind of
+    its key) written as CUSTOMER_TENANT (S7 of the leak analysis of 2026-12-22)."""
+    if not ours:
+        return text
+    return re.sub(r"(?i)\b(?:(?:the|a)\s+)?(?:(?:customer\s+)?tenant\s+)?(?<![\w-])(?:tcp-)?(?:%s)-(?:key|ro)(?![\w-])"
+                  % "|".join(sorted(ours)), CUSTOMER_TENANT, text)
+
+
+class Left(dict):
+    """The counts of what an export left out and why; `held` is {id: reason} of the facts the exit check kept in."""
+    held: dict = {}
+
+
 def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXPORT_GRADES,
            tags: Sequence[str] = (), include_expired: bool = False, today: date | None = None,
            register_path: Path | None = None, code_free_sources: bool = False
@@ -2466,14 +2550,15 @@ def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXP
     """The entries fit to leave as a dataset, as records, and the counts of what was left out and why. Retired
     entries never leave; expired ones only when asked; a fact that names the BSI never leaves (`bsi_problems`, the
     owner's word of 2026-12-05); every entry passes the exit check first (`exit_screen`). With `code_free_sources`
-    (the dataset build) the source of a live fact that carries a code leaves as `code_free_source` writes it, and
-    the exit check reads that copy: a code anywhere else in the entry still keeps it in."""
+    (the dataset build) the source of a live fact that carries a code leaves as `code_free_source` writes it and the
+    key alias of a customer tenant as CUSTOMER_TENANT, and the exit check reads that copy: a code anywhere else in the
+    entry still keeps it in."""
     today = today or date.today()
     bad = [g for g in grades if g not in GRADES]
     if bad:
         raise KBError("a grade is one of %s" % ", ".join(GRADES))
-    left: dict[str, int] = {"retired": 0, "other scope": 0, "grade": 0, "tag": 0, "expired": 0, "names the BSI": 0,
-                            "withheld": 0}
+    left = Left({"retired": 0, "other scope": 0, "grade": 0, "tag": 0, "expired": 0, "names the BSI": 0,
+                 RESOURCE_NAME: 0, "withheld": 0})
     keep: list[Entry] = []
     for e in load(where):
         if e.is_retired:
@@ -2493,8 +2578,14 @@ def export(where=None, *, scope: str | None = "tcp", grades: Sequence[str] = EXP
     if code_free_sources:
         keep = [e if (s := code_free_source(e.source, e.grade, e.checked)) == e.source
                 else _replace(e, source=s) for e in keep]
-    shown, withheld = exit_screen(keep, register_path)
-    left["withheld"] = withheld
+        ours = project_codes()
+        keep = [_replace(e, statement=customer_tenant_free(e.statement, ours),
+                         source=customer_tenant_free(e.source, ours),
+                         tried=tuple(customer_tenant_free(t, ours) for t in e.tried)) for e in keep]
+    shown, held = exit_reasons(keep, register_path)
+    left[RESOURCE_NAME] = sum(1 for why in held.values() if why == RESOURCE_NAME)
+    left["withheld"] = len(held) - left[RESOURCE_NAME]
+    left.held = held
     return [export_record(e, today) for e in sorted(shown, key=lambda x: x.id)], left
 
 

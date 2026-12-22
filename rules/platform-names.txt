@@ -1,0 +1,201 @@
+# Names that are no resource name of a tenant (F1 of the leak analysis of 2026-12-22, awb/labnames.py). The lab
+# client records the names of the resources it sees; `awb kb add`, the exit of the facts and the check of STATE.md
+# refuse them. What the platform, Kubernetes or a product names itself is public and stays free: it stands here.
+#
+# Never list the name of a server, bucket, network, user or project of a tenant here to get a fact through: write
+# the shape of the name in the fact (NAME-WITH-HYPHENS, ecs-example).
+#
+# Three kinds of lines, the word first, then one blank, any case:
+#   name GLOB    a name as it is written, * stands for any characters
+#   regex REGEX  the whole name
+#   part WORD    a part of a name (between - _ .) that says nothing about anybody: a kind of resource, a short word
+#                the word lists lack. A name made of known parts only is found as its own token, never as prose.
+
+# --- shapes a fact writes in place of a name
+name NAME-WITH-HYPHENS
+name *example*
+name <*>
+
+# --- regions, zones, tenant aliases, codes and ids
+regex (?:eu|ap|la|na|af|cn|me|sa|ru)-[a-z]+(?:-?[0-9]+)*[a-z]?(?:_[a-z]+)?
+regex (?:tcp|test)-[0-9]{5,6}
+regex tcp-[a-z0-9]{4}
+regex CUST-[A-Z2-7]{4}
+regex run-[0-9]{8}-[0-9]{6}-[a-z0-9]+
+regex [0-9a-f-]{20,}
+regex v?[0-9]+(?:\.[0-9]+)+(?:-r[0-9]+)?
+regex v[0-9]+(?:alpha|beta)?[0-9]*
+
+# --- flavors and instance specifications
+regex (?:[a-z0-9_]+\.)+(?:[0-9]*x?large|slarge|medium|small|tiny|[0-9]+xlarge)(?:\.[a-z0-9]+)*
+regex L[47]_flavor\..*
+
+# --- public images
+regex (?:Standard|Enterprise|Community|SBERT|OTC)_[A-Za-z0-9._-]+_(?:latest|prev)
+regex (?:Standard|Enterprise)_[A-Za-z0-9._-]+
+
+# --- system roles, policies and agencies of IAM and the config service
+name te_admin
+name te_agency
+name secu_admin
+name op_service
+name op_svc_*
+name system_all_*
+name *_adm
+name readonly
+name guest
+name MRS_ECS_DEFAULT_AGENCY
+name cce_admin_trust
+name cce_cluster_agency
+name rds_adm
+
+# --- what the platform makes by itself in a tenant
+name default
+name defaultRouteTable
+name obs-20181128-ims
+name sys-default
+name k8s_TCP_*
+name k8s_UDP_*
+name cluster-creator
+name internalAccess
+name Default-server
+name Default-webserver
+
+# --- Kubernetes and the add-ons of CCE: whole names only, a glob would free cce-<somebody>-prod too
+name kube-system
+name kube-public
+name kube-node-lease
+name kubernetes
+name coredns
+name everest-csi-controller
+name everest-csi-driver
+name cluster-admin
+name system:*
+name calico-node
+name calico-system
+name calico-apiserver
+name calico-cni-plugin
+name calico-kube-controllers
+name tigera-operator
+name icagent
+name metrics-server
+name cce-hpa-controller
+name cie-collector
+name log-agent
+name gpu-beta
+name gpu-device-plugin
+name storage-driver
+name autoscaler
+name volcano
+name npd
+name node-local-dns
+name nginx-ingress
+name ingress-nginx
+name cert-manager
+name default-secret
+name csi-disk
+name csi-obs
+name csi-nas
+name deny-all
+name deny-all-ingress
+name deny-all-egress
+name default-deny
+name default-deny-ingress
+name default-deny-egress
+name default-deny-all
+name priv
+name landing
+
+# --- words of an API, a guest or a database that the logs also show as a name
+name hw_disk_bus
+name os-keypairs
+name CD-ROM
+name Latin1_General_*
+name password-policy
+name login-policy
+name protect-policy
+
+# --- the Workbench's own names, the exit has its own rules for them
+name awb
+name awb-project
+name awb-lab
+name awb-read
+
+# --- parts that say nothing about anybody
+part acl
+part alb
+part api
+part app
+part as
+part asg
+part bak
+part bms
+part cbr
+part cce
+part ces
+part cidr
+part cts
+part db
+part dcs
+part dms
+part dns
+part ecs
+part eip
+part elb
+part er
+part evs
+part fw
+part gpu
+part gw
+part iam
+part ims
+part igw
+part ip
+part ipv4
+part ipv6
+part jumphost
+part kms
+part kp
+part lb
+part mysql
+part nacl
+part nat
+part nic
+part ns
+part nsg
+part obs
+part os
+part pg
+part poc
+part postgres
+part postgresql
+part rds
+part rg
+part rt
+part sdrs
+part sfs
+part sg
+part smn
+part snat
+part dnat
+part sql
+part ssh
+part subnet
+part subnets
+part svc
+part swr
+part tf
+part tmp
+part ubuntu
+part vm
+part vms
+part vip
+part vol
+part vpc
+part vpcep
+part vpn
+part waf
+part win
+part eu
+part de
+part nl

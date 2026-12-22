@@ -274,6 +274,17 @@ more before it is written. That check lets a registered form pass only inside th
 `rules/services.tsv`, written as the service description writes it: a service named like a customer stays a fact
 and the same word anywhere else still withholds the entry. The intake and the exit check of the push keep the plain check.
 
+A fact with the name of a resource of a tenant (a server, a VPC, a bucket, a key pair) stays too, counted as
+`resource name`: the names come from the lab run logs (`awb lab names collect`, `awb/labnames.py`), and what TCP itself names (flavors,
+public images, regions) stands in `rules/platform-names.txt`. A project code inside a longer token withholds the fact,
+and in a source line the alias of a customer key is written as "a customer tenant".
+
+Before each build the last release is read again (`RELEASED.jsonl` and `RELEASED-CHANGES.jsonl`) with the register of
+today. A registered name, a person, a secret or a home path in it stops the build with `public-leak`, the file, the line and
+the fact id, never the value, and the owner gets a mail. A fact that was public and is withheld now is named with its
+reason in the line `PUBLIC BEFORE, WITHHELD NOW` and in a mail. `CHANGES.jsonl` lists it as retired with
+`"withdrawn": true` and without its old text, so the changelog does not publish it again.
+
 A dataset ages. Facts about availability, stock, flavor lists and quotas expire after the days of their class (30 for
 availability). A live fact of the class stable or api that is no negative has `"expires": "none"`: it holds until a reason
 for a recheck appears (a release note, a changed section of the service description, a changed docs page, a refute or

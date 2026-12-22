@@ -1306,6 +1306,14 @@ def hook_post_write(data: dict, names: bool = True) -> int:
         if hits:
             problems.append("the written file carries %d hits of the name check: %s. Replace them with codes "
                             "(awb check FILE shows the positions)." % (len(hits), _describe(_lines(path, hits))))
+    if inside and text is not None and path == Path(os.path.realpath(root / "STATE.md")):
+        from awb import status as _status
+
+        # the Status: and Next: lines go into the console, the owner mail and the codes file (F1, 2026-12-22)
+        rec = _status.lines(text)
+        named = _status.resource_names(rec.summary, rec.next)
+        if named:
+            problems.append("STATE.md: %s." % named)
     if deliverable:
         try:
             tells = _writing_tells(path, _platform(root))

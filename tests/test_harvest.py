@@ -128,3 +128,12 @@ def test_the_harvest_message_asks_for_a_source_kb_add_takes(home, register_path)
         kb.add("The invented image service imports a vmdk image in six minutes.", scope="tcp", tags=["ims"],
                grade="live", cls="api", source="live call on test-1, project tcp-q7m4, 2026-10-08", where=home,
                register_path=register_path)
+
+
+def test_the_rule_against_real_names_reads_the_same_in_every_rule_text():
+    """F5 of the leak analysis of 2026-12-22: one wording, in the harvest message and the three rule texts."""
+    root = Path(__file__).resolve().parent.parent
+    assert "NAME-WITH-HYPHENS" in harvest.NAME_RULE and "ecs-example" in harvest.NAME_RULE
+    assert harvest.NAME_RULE in harvest.MESSAGE % 1
+    for rel in ("seal/work-claude/CLAUDE.md", "plugin/skills/tcp-facts/SKILL.md", "plugin/skills/test-tenant/SKILL.md"):
+        assert harvest.NAME_RULE in " ".join((root / rel).read_text(encoding="utf-8").split()), rel

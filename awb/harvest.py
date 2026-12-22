@@ -30,6 +30,14 @@ KB_RE = re.compile(r"\bawb\s+kb\s+(?:add|amend|recheck)\b")
 _SID_RE = re.compile(r"[^A-Za-z0-9_-]")
 MAX_TRANSCRIPT = 64 * 1024 * 1024
 
+NAME_RULE = (
+    "A fact never holds the real name of a server, bucket, host, user, domain, tag value or project. Write the shape: "
+    "`NAME-WITH-HYPHENS`, `ecs-example`, `bucket-example`, `example.com`, `<name>`. The same for the source line: the "
+    "tenant alias and the date, no resource name, no file name."
+)
+"""The one wording of the rule (F5 of the leak analysis of 2026-12-22): MESSAGE carries it, and the work rules, the
+tcp-facts skill and the test-tenant skill hold the same sentence (tests/test_harvest.py compares them)."""
+
 MESSAGE = (
     "Harvest before you stop: this session worked live on TCP, through its API or Terraform (%d time(s) since the "
     "last check), and added nothing "
@@ -37,7 +45,7 @@ MESSAGE = (
     "documentation, a limit, an error and what fixed it, a property a resource needs, an order of steps that "
     "matters. Use awb kb add --grade live --class api (availability for what can change within weeks) --source "
     "\"live call on <tenant alias>, <date>\" (a tenant alias and a date, never a project code: kb add refuses "
-    "one). One fact per entry, no project or customer code. When "
+    "one). One fact per entry, no project or customer code. " + NAME_RULE + " When "
     "nothing is new, end with one line that says so."
 )
 

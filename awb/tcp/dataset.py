@@ -132,7 +132,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from awb import rulesdir
-from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, obs, offered, pdf, register
+from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, labnames, obs, offered, pdf, register
 from awb.kbreview import (changes, datasets_dir, latest, read_facts, record_release, released, released_path,  # noqa: F401
                           require_review, review, review_path)
 from awb.tcp import factsflavors, factsmapping, flavorcapture, price, recheck
@@ -229,6 +229,12 @@ _INTERNAL_RULES = (
     (re.compile(_LEAD + r"(?<![\w/.-])(?:(?:evidence|runs|notes|presentations|outbox|inbox|" + codes.TCP_PROJECT_WIDE + r")/"
                 r"|input/F-)[^\s,;)]*" + _FILE_LIST + r"(?:\s+logs?\b)?"), ""),
 )
+# a bare script name in a source line of a live call, with the step of it (gaps.py G1; obs.py steps B0 to B2)
+_LIVE_LINE_RE = re.compile(r"^live\s+(?:lab\s+)?(?:calls?|runs?|reads?|checks?)\b", re.I)
+_STEP = r"[A-Z]\d?"
+_SCRIPT_RE = re.compile(r"(?<![\w/.-])[\w-]+\.py\b(?:\s+(?:steps?\s+)?%s(?:(?:\s*,\s*|\s+(?:and|to)\s+)%s)*\b)?"
+                        % (_STEP, _STEP))
+_SCRIPT_LEFT_RE = re.compile(r"^live\s+(?:lab\s+)?(?:calls?|runs?|reads?|checks?)\b.*(?<![\w/.-])[\w-]+\.py\b", re.I)
 _INTERNAL_LEFT_RE = re.compile(
     r"(?<![\w/.-])(?:evidence|presentations|outbox|inbox|notes/pastes)/[\w.*-]|(?<![\w/.-])notes/(?:docs|lab)-\w"
     r"|(?<![\w/.-])runs/(?:run-|[\w.-]+/)|(?<![\w/.-])input/F-[A-Z0-9]{4}|\brun-\d{8}-\d{6}-[a-z0-9]+"
@@ -237,6 +243,7 @@ _PLANT_INTERNAL = ("live call on a TCP test tenant, run r6tj, evidence/recheck-1
                    "summary.md (two rounds), full log in notes/pastes/log.txt; lab run run-20261125-072838-meh3 on "
                    "a tenant; "
                    "mirror /srv/tcp-mirrors/service-description/2026-10-09, lines 1-2; /home/someone/tcp-ab12/runs/x")
+_PLANT_SCRIPT = "live calls on a TCP test tenant, 2026-01-02 (gaps.py G1), obs.py steps B0 to B2"
 LIVE_SOURCE = "live call on a TCP test tenant, %s"      # a live source of which only the place was written down
 PLAIN_SOURCE = "checked %s"
 PUBLIC_FIELDS = ("statement", "source", "tried", "scope")          # of a fact; the check reads every text file too
@@ -330,6 +337,8 @@ def public_source(text: str, grade: str, checked: str) -> str:
     proof. A line that loses a place and holds no date gets the check date; a line that was only a place becomes
     "live call on a TCP test tenant, DATE" for a live fact and "checked DATE" for another."""
     clean = internal_free(text)
+    if _LIVE_LINE_RE.match(clean) and _SCRIPT_RE.search(clean):
+        clean = _tidy(_SCRIPT_RE.sub("", clean))
     if clean == text:
         return text
     if sum(1 for c in clean if c.isalpha()) < 8:
@@ -341,6 +350,12 @@ def public_source(text: str, grade: str, checked: str) -> str:
 
 def internal_left(text: str) -> bool:
     return bool(_INTERNAL_LEFT_RE.search(text))
+
+
+def code_left(text: str, ours) -> bool:
+    """The scan after the build for a project code (`ours`, kb.project_codes) as a part of a token: q7m4-key,
+    ecs-q7m4-game, tcpq7m4-g1. The exit check keeps such a fact in, so a hit here is a weak rewrite."""
+    return codes.code_parts(text, ours) > 0
 
 
 def of_revision(r: dict, revision: str) -> bool:
@@ -367,6 +382,17 @@ def _prove_rewrite() -> None:
             LIVE_SOURCE % "2026-01-02" or public_source("docs mirror, user guide", "docs", "2026-01-02") != \
             "docs mirror, user guide":
         raise DatasetError("the rewrite of internal paths failed its own test; nothing was built")
+    got = public_source(_PLANT_SCRIPT, "live", "2026-01-02")
+    if not _SCRIPT_LEFT_RE.search(_PLANT_SCRIPT) or _SCRIPT_LEFT_RE.search(got) or "2026-01-02" not in got:
+        raise DatasetError("the rewrite of a script name failed its own test; nothing was built")
+    ours = frozenset({"q7m4"})
+    got = kb.customer_tenant_free("live call on q7m4-key and on tenant q7m4-ro", ours)
+    if got != "live call on %s and on %s" % (kb.CUSTOMER_TENANT, kb.CUSTOMER_TENANT) or code_left(got, ours) \
+            or not all(code_left(x, ours) for x in ("q7m4-key", "ecs-q7m4-game", "tcpq7m4-g1", "tcp_q7m4")):
+        raise DatasetError("the rewrite of a customer key alias failed its own test; nothing was built")
+    planted = labnames.Names(["Qwxzv-Planted-Host"])
+    if planted.count("the server Qwxzv-Planted-Host answered") != 1 or planted.count("the server answered"):
+        raise DatasetError("the check for resource names failed its own test; nothing was built")
 
 
 def _prove_bsi() -> None:
@@ -1185,12 +1211,23 @@ def _change_row(day: str, since: str, kind: str, r: dict, before: dict | None = 
     return row
 
 
-def changes_text(day: str, since: str, previous: list[dict], history: str, records: list[dict]) -> str:
+TEXT_FIELDS = ("statement", "old_statement")
+
+
+def _without_text(row: dict, fields) -> dict:
+    """A changelog row without the texts `fields`, marked as withdrawn."""
+    return dict({k: v for k, v in row.items() if k not in fields}, withdrawn=True)
+
+
+def changes_text(day: str, since: str, previous: list[dict], history: str, records: list[dict],
+                 withdraw=None) -> str:
     """CHANGES.jsonl of a build (server 1.4): one first line that says what the file is and from which release on
     it knows the changes, then one line per fact added, amended (statement or grade changed, with the old one) and
     retired (with its last statement) of every release of the last CHANGES_KEEP_DAYS days. `previous` are the facts
     of the last release `since` ("" before the first), `history` the CHANGES.jsonl of that release ("" without).
-    The rows of this release are computed here, the older ones are carried over."""
+    The rows of this release are computed here, the older ones are carried over. `withdraw(id, text)` says which
+    texts of a row may not leave (F3 of the leak analysis of 2026-12-22: a fact withheld now, a text with the name of a
+    resource): the row stays without them and reads "withdrawn": true."""
     old_head, old_rows = {}, []
     for line in history.splitlines():
         if line.strip():
@@ -1215,11 +1252,15 @@ def changes_text(day: str, since: str, previous: list[dict], history: str, recor
             + [_change_row(day, since, "amended", now, old) for old, now in amended] \
             + [_change_row(day, since, "retired", before[i], before[i]) for i in retired]
     rows = kept + [r for r in rows if r not in kept]
+    if withdraw is not None:
+        out = {id(r): [f for f in TEXT_FIELDS if r.get(f) and withdraw(r["id"], r[f])] for r in rows}
+        rows = [_without_text(r, out[id(r)]) if out[id(r)] else r for r in rows]
     head = {"dataset": NAME, "date": day, "since": begins, "releases": sorted(set(old_releases) | {day}),
             "count": len(rows),
             "changes": "The facts added, amended (statement or grade changed) and retired, release by release, each "
                        "against the release before it (since). An amended fact holds old_statement or old_grade, a "
-                       "retired fact its last statement as old_statement. The file knows the changes of the "
+                       "retired fact its last statement as old_statement. A row that is withdrawn gives no text "
+                       "of a fact taken back. The file knows the changes of the "
                        "releases after the date in since."}
     return "".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in [head] + rows)
 
@@ -1251,6 +1292,27 @@ def _released_inputs(fd: int) -> tuple[str, list[dict], str]:
     return since, read_facts(text), history
 
 
+def _same_changes(have: str, want: str) -> bool:
+    """True when `have` is `want`, the changelog with every text in it, but for the texts a build took out of a row it
+    marks withdrawn: a text may only be missing there, never differ."""
+    if have == want:
+        return True
+    a, b = have.splitlines(), want.splitlines()
+    if len(a) != len(b) or have.endswith("\n") != want.endswith("\n"):
+        return False
+    for x, y in zip(a, b):
+        if x == y:
+            continue
+        try:
+            row, full = jsonlimit.loads(x), jsonlimit.loads(y)
+        except ValueError:
+            return False
+        if not isinstance(row, dict) or not isinstance(full, dict) or row.get("withdrawn") is not True \
+                or row != _without_text(full, [f for f in TEXT_FIELDS if f not in row]):
+            return False
+    return True
+
+
 def changes_check(folder: Path) -> None:
     """Before a put: CHANGES.jsonl of the folder is what the last release and its changelog give, both read as the
     owner's files (`released`, K2). A changelog a session wrote by hand or built against other files is refused. A
@@ -1267,7 +1329,7 @@ def changes_check(folder: Path) -> None:
     if not (folder / CHANGES_FILE).is_file():        # a folder of a build before 1.4: the public put names what it lacks
         return
     have = (folder / CHANGES_FILE).read_text(encoding="utf-8")
-    if have != changes_text(day, since, previous, history, read_facts(folder / "facts.jsonl")):
+    if not _same_changes(have, changes_text(day, since, previous, history, read_facts(folder / "facts.jsonl"))):
         raise DatasetError("%s of %s is not what the last release and the facts give; run awb dataset build --force "
                            "and awb kb review" % (CHANGES_FILE, day))
 
@@ -1287,6 +1349,7 @@ class Built:
     prices: dict
     left: dict
     lines: list[str] = field(default_factory=list)
+    taken_back: list[str] = field(default_factory=list)      # public before and withheld now, a line per fact
 
 
 def _sha(path: Path) -> str:
@@ -1352,10 +1415,53 @@ def _read_stream(stream) -> bytes:
     return data
 
 
+class PublicLeak(DatasetError):
+    """The public state holds what may not be public (class public-leak). The message names files, lines, kinds and
+    fact ids, never a value."""
+
+
+_PLANT_PUBLIC = '{"id": "KB-AAAA", "statement": "see /%s/qwxzv/notes.txt"}\n' % "home"      # in two parts for the gate
+LEAK_STEPS = ("amend or retire the fact, then take the release off GitHub (a rewritten history is not enough: GitHub "
+              "serves an unreachable commit by its SHA, so the repository is made again) and clean RELEASED.jsonl and "
+              "RELEASED-CHANGES.jsonl beside the folders")
+
+
+def look_back(p: config.Paths, fd: int, since: str) -> None:
+    """The public state, RELEASED.jsonl and RELEASED-CHANGES.jsonl in the pinned folder `fd`, read with the register
+    of today before anything is built (root cause 3 of the leak analysis of 2026-12-22): a name registered after a
+    release is found here and not by luck. PublicLeak names every place; the names of resources are no part of it, a fact that holds
+    one is withheld and named by `taken_back`."""
+    texts = {name: text for name in (kbreview.RELEASED, RELEASED_CHANGES)
+             if (text := _read_beside(fd, name)).strip()}
+    if not texts:
+        return
+    with tempfile.TemporaryDirectory(prefix="dataset-public-") as temp:
+        files = []
+        for name, text in texts.items():
+            files.append(Path(temp) / name)
+            files[-1].write_text(text, encoding="utf-8")
+        plant = Path(temp) / "plant.jsonl"             # proves in the same run that a finding comes back
+        plant.write_text(_PLANT_PUBLIC, encoding="utf-8")
+        found = scan_people([*files, plant], person_values(), p.register)
+    problems = [x for x in found if not x.startswith("dataset file: ")]
+    if len(problems) == len(found):
+        raise DatasetError("the look back at the public release failed its own test; nothing was built")
+    if problems:
+        raise PublicLeak("public-leak: the release of %s holds what may not be public: %s; %s; nothing was built"
+                         % (since or "an unknown date", "; ".join(problems), LEAK_STEPS))
+
+
+def taken_back(previous: list[dict], held: dict[str, str]) -> list[str]:
+    """`KB-XXXX (reason)` of each fact of the last release that the exit check withholds now: a leak report, not a
+    routine count (root cause 4)."""
+    return ["%s (%s)" % (i, held[i]) for i in sorted({r["id"] for r in previous} & set(held))]
+
+
 class Left(dict):
     """The counts of what the export left out and why. `bsi` holds the ids of the facts left out because they name
     the BSI, which the line "left out" of a build names."""
     bsi: tuple = ()
+    held: dict = {}                      # {id: reason} of the facts the exit check withheld
 
 
 def _knowledge(p: config.Paths, today: datetime.date):
@@ -1382,7 +1488,9 @@ def _knowledge(p: config.Paths, today: datetime.date):
         # the ids of the facts the export left out because they name the BSI, for the line of the build (the
         # owner's word of 2026-12-05); the same function over the same bytes. They ride on the counts, so the three
         # values a caller unpacks stay three.
+        held = left.held
         left = Left(left)
+        left.held = held
         left.bsi = tuple(sorted(e.id for e in entries if not e.is_retired and e.scope == "tcp"
                                 and e.grade in kb.EXPORT_GRADES
                                 and kb.bsi_problems(e.statement, e.source, e.tried, tags=e.tags)))
@@ -1476,6 +1584,7 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
                 if i == 0 and not force:
                     raise DatasetError("the folder of %s exists; give --force to build it again" % day)
             previous = _released_inputs(fd)
+            look_back(p, fd, previous[0])
             with tempfile.TemporaryDirectory(prefix=".dataset-", dir=pinned) as temp:
                 stage = Path(temp)
                 built = _build(p, out=stage, today=today, live=live, sample=sample, previous=previous)
@@ -1498,7 +1607,7 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
     except DatasetError:
         raise
     except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError, kb.KBError,
-            price.PriceError, register.RegisterError, gate.GateError) as err:
+            price.PriceError, register.RegisterError, gate.GateError, labnames.LabNamesError) as err:
         raise DatasetError("the dataset build failed (%s); no replacement was published" % type(err).__name__) from None
 
 
@@ -1598,6 +1707,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
            counts: dict, live: bool, sample: int, previous: tuple[str, list[dict], str] = ("", [], ""),
            bsi: list[str] | tuple = ()) -> Built:
     kept_rows: dict[str, list] = {}
+    ours = kb.project_codes()
     built_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     head = header(day, best_before, fetched)
 
@@ -1621,7 +1731,11 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
             f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
 
     since, released_facts, history = previous
-    (root / CHANGES_FILE).write_text(changes_text(day, since, released_facts, history, records), encoding="utf-8")
+    held = getattr(left, "held", {})
+    names = labnames.load(p)
+    (root / CHANGES_FILE).write_text(changes_text(
+        day, since, released_facts, history, records,
+        withdraw=lambda kb_id, text: kb_id in held or names.count(text) > 0 or code_left(text, ours)), encoding="utf-8")
     other_names, names_left = alias_rows(catalog, day)
     (root / ALIASES_FILE).write_text(aliases_text(day, other_names), encoding="utf-8")
     table_rows, table_lines = _tables(root, p, day, records, snapshots, catalog)
@@ -1679,6 +1793,8 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
             text = path.read_text(encoding="utf-8")
             if internal_left(text):
                 raise DatasetError("an internal path was left in %s; the folder was removed" % path.name)
+            if code_left(text, ours):
+                raise DatasetError("a project code was left in %s; the folder was removed" % path.name)
             if path.suffix == ".json":
                 continue
             if _LEFT_RE.search(text):
@@ -1710,6 +1826,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                 z.write(x, "%s/%s" % (root.name, x.relative_to(root)))
     pack_mcpb(root, day, best_before, len(records))
     built = Built(root, zpath, day, len(records), grades, len(tags), len(svc), counts, left)
+    built.taken_back = taken_back(released_facts, held)
     built.lines = ["%s: %d facts (%s), %d topics, %d services of revision %s, prices %s"
                    % (root.name, len(records), ", ".join("%s %d" % kv for kv in sorted(grades.items())), len(tags),
                       len(svc), revision, ", ".join("%s %d" % kv for kv in counts.items()) or "none"),
@@ -1718,6 +1835,10 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
                    + ("; facts naming a service not offered: %s" % ", ".join("%s (%s)" % (i, ", ".join(n)) for i, n in flagged)
                       if flagged else "")
                    + ("; facts that name the BSI, to amend or retire: %s" % ", ".join(bsi) if bsi else ""),
+                   *(["PUBLIC BEFORE, WITHHELD NOW: %s; read each one, the release of %s still holds it"
+                      % (", ".join(built.taken_back), since)] if built.taken_back else []),
+                   "resource names: %s" % ("%d known" % len(names) if len(names) else
+                                           "none known, so no fact was checked for one; run awb lab names collect"),
                    "coverage: %d of %d services have a plain fact, %d requirement area facts"
                    % (len(plain_service_facts(records, orderable)), len(orderable), len(area_facts(records))),
                    *check_lines,
@@ -2440,6 +2561,34 @@ _WEEKLY_ERRORS = (DatasetError, kbreview.ReviewError, kb.KBError, price.PriceErr
                   ValueError)
 
 
+def tell_owner(subject: str, text: str) -> str:
+    """One mail to the owner at once, through the notify of the key service: kinds, dates and fact ids, never a value.
+    Returns the word of the mail; a mail that cannot go out never changes the result of the build."""
+    from awb.ownerwait import MAIL_MAX
+    from awb.tcp import keys
+
+    try:
+        return keys.send_mail("Workbench: " + subject, text[:MAIL_MAX] + "\n")
+    except Exception as err:
+        return "not sent (%s)" % type(err).__name__
+
+
+def _built(p: config.Paths, **kw) -> Built:
+    """`build` with its two alarms (F3): a public leak and a public fact that is withheld now are mailed at once."""
+    try:
+        built = build(p, **kw)
+    except PublicLeak as err:
+        print("awb dataset build: owner mail %s" % tell_owner("PUBLIC LEAK in TCP Facts", str(err)), file=sys.stderr)
+        raise
+    if built.taken_back:
+        built.lines.append("owner mail %s" % tell_owner(
+            "TCP Facts, public before and withheld now",
+            "The build of %s keeps back facts that the last release holds: %s. Each one may be a leak: look at the "
+            "entry (awb kb show ID), amend or retire it. When it names somebody: %s."
+            % (built.day, ", ".join(built.taken_back), LEAK_STEPS)))
+    return built
+
+
 def weekly(p: config.Paths, *, today: datetime.date | None = None, state: Path | None = None) -> int:
     """The weekly publish of the owner's timer (task KS, Monday 06:00 UTC after the Saturday recheck): awb dataset
     build of today (again over a folder of today), awb kb review of that folder (the owner's mark; refused for the
@@ -2458,7 +2607,7 @@ def weekly(p: config.Paths, *, today: datetime.date | None = None, state: Path |
         print("awb dataset flavors: " + line)
     step = "build"
     try:
-        built = build(p, today=today, force=True)
+        built = _built(p, today=today, force=True)
         for line in built.lines:
             print("awb dataset build: " + line)
         day = built.day
@@ -2538,7 +2687,7 @@ def main(argv: list[str] | None = None) -> int:
             raise DatasetError("the date reads YYYY-MM-DD")
         if args.command == "build":
             today = datetime.date.fromisoformat(args.date) if args.date else None
-            built = build(p, out=args.out, today=today, force=args.force, live=not args.no_live,
+            built = _built(p, out=args.out, today=today, force=args.force, live=not args.no_live,
                           sample=max(1, args.price_sample))
             for line in built.lines:
                 print("awb dataset build: " + line)
