@@ -183,6 +183,7 @@ def test_the_candidate_rules_read_a_line_of_100000_blanks_in_seconds():
 
 
 @pytest.mark.wallclock
+@pytest.mark.lane   # five minutes against a bound of ten: beside the alone runs, never next to a full queue
 @pytest.mark.long   # 1500 members and four of 1 to 2 MB without --trusted: the size of a partner's package is the proof
 @pytest.mark.timeout(1200)   # the import takes up to ten minutes; the zip and the reading of the tree come on top
 def test_a_package_of_1500_members_imports_without_trusted_in_under_ten_minutes(home, tmp_path, capsys):

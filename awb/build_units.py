@@ -611,6 +611,7 @@ class Ctx:
     lines: list[str] = field(default_factory=list)                         # checks.log
     suite: dict | None = None
     suite_minutes: float | None = None
+    first: str | None = None                                               # the line of the changed tests, once read
     lost: int = 0
     markers: int = 0
     removed_tests: int = 0
@@ -656,13 +657,19 @@ def _hidden(host: Host, ctx: Ctx | None, clone: bool = True) -> list[str]:
     return out
 
 
-def wait(host: Host, handle, ctx: Ctx | None, deadline: float | None, stop_name: str | None = None) -> Ended:
-    """Wait for a unit; `awb build stop ID` (stop-wanted) and a deadline long past stop it with the one stop form."""
+def wait(host: Host, handle, ctx: Ctx | None, deadline: float | None, stop_name: str | None = None,
+         each=None) -> Ended:
+    """Wait for a unit; `awb build stop ID` (stop-wanted) and a deadline long past stop it with the one stop form.
+    `each` is called once per poll while the unit runs (the suite's look at its changed tests); what it raises is
+    dropped, it never ends the wait."""
     stopped = False
     while True:
         e = handle.poll()
         if e is not None:
             return e
+        if each is not None:
+            with contextlib.suppress(Exception):
+                each()
         if stop_name and ctx is not None and not stopped:
             if os.path.lexists(ctx.folder / "stop-wanted") or (deadline is not None
                                                                 and host.wall() > deadline + 120):

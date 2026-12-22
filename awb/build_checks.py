@@ -19,7 +19,8 @@ from datetime import datetime
 from pathlib import Path
 
 from awb import build, mergedriver
-from awb.build_unit_side import LOG_MAX, LOGIN_KEPT, LOGIN_KEPT_LINE, SHA_RE, failed_nodes, outcomes
+from awb.build_unit_side import (CHANGED_ARG, FIRST_FILE, LOG_MAX, LOGIN_KEPT, LOGIN_KEPT_LINE, SHA_RE, failed_nodes,
+                                 outcomes)
 from awb.build_units import (SMALL_MAX, SUITE_CPU_QUOTA, Ctx, Ended, Host, Spec, _hidden, _read, _take, _text, _write,
                              wait)
 
@@ -712,6 +713,61 @@ def run_suite(host: Host, ctx: Ctx, mode: str, tar: Path, tokens: tuple[str, ...
         return _run_suite(host, ctx, mode, tar, tokens)
 
 
+CHANGED_MAX = 200
+_CHANGED_RE = re.compile(r"(?:awb|tests)/[A-Za-z0-9_][A-Za-z0-9_./-]{0,150}\.py")
+_FIRST_RED_RE = re.compile(r"tests/test_[A-Za-z0-9_.-]{1,120}\.py")
+FIRST_NAME = "first"
+"""`first` in the run folder: the one line of first_line, written while the suite still runs."""
+
+
+def changed_args(host: Host, ctx: Ctx) -> tuple[str, ...]:
+    """The paths a check changed (start..tip) as the arguments the suite unit runs the changed tests first for:
+    plain `awb/**.py` and `tests/**.py` names only, CHANGED_MAX at most. A broader change, an odd name or a git
+    that fails names nothing, and the suite then runs in its usual order."""
+    if not (SHA_RE.fullmatch(ctx.start or "") and SHA_RE.fullmatch(ctx.tip or "")):
+        return ()
+    try:
+        raw = git(host, "diff", "--name-only", "--no-renames", "-z", ctx.start, ctx.tip).stdout
+    except GitFailed:
+        return ()
+    names = [n for n in raw.decode("utf-8", "replace").split("\0") if n]
+    plain = [n for n in names if _CHANGED_RE.fullmatch(n) and ".." not in n]
+    return tuple(CHANGED_ARG + n for n in plain) if 0 < len(plain) <= CHANGED_MAX else ()
+
+
+def first_line(obj) -> str | None:
+    """The one line of the suite unit's FIRST_FILE for the owner's records: counts and fixed words, and the red
+    files only where their names are plain test file names. None for anything that is not that file."""
+    if not isinstance(obj, dict):
+        return None
+    try:
+        n = {k: int(obj[k]) for k in ("files", "passed", "failed", "error", "skipped", "seconds")}
+    except (KeyError, TypeError, ValueError):
+        return None
+    if any(v < 0 or v > 10 ** 7 for v in n.values()) or not isinstance(obj.get("red"), list):
+        return None
+    red = [r for r in obj["red"] if isinstance(r, str) and _FIRST_RED_RE.fullmatch(r)]
+    if not obj["red"] and not n["failed"] and not n["error"]:
+        return "changed tests green: %(passed)d passed in %(files)d files after %(seconds)d s" % n
+    return "changed tests red: %d failed in %d files after %d s (%s); the whole suite still runs and decides" % (
+        n["failed"] + n["error"], n["files"], n["seconds"],
+        ", ".join(red[:5]) + (" and %d more" % (len(obj["red"]) - 5) if len(obj["red"]) > 5 else "")
+        if len(red) == len(obj["red"]) else "%d files" % len(obj["red"]))
+
+
+def note_first(host: Host, ctx: Ctx) -> None:
+    """Changed tests first: once the suite unit has written FIRST_FILE the line goes into `first` of the run
+    folder, while the rest of the suite still runs (`awb build list`, `status --ended` and `wait` say it)."""
+    if ctx.first is not None:
+        return
+    data = _take(host.out(ctx.tid, ctx.n) / FIRST_FILE, host.uid(), SMALL_MAX)
+    if data is None:
+        return
+    ctx.first = first_line(_json(data)) or ""
+    if ctx.first:
+        _write(ctx.folder / FIRST_NAME, ctx.first + "\n")
+
+
 def _run_suite(host: Host, ctx: Ctx, mode: str, tar: Path, tokens: tuple[str, ...]) -> tuple[Ended, float]:
     out = host.out(ctx.tid, ctx.n)
     spec = Spec("awb-task-%s-suite" % ctx.tid,
@@ -720,7 +776,11 @@ def _run_suite(host: Host, ctx: Ctx, mode: str, tar: Path, tokens: tuple[str, ..
                 allow=list(SUITE_ALLOW), netns=True, stdin=tar, stderr=ctx.folder / ("%s.err" % mode),
                 cpu=SUITE_CPU_QUOTA)
     t0 = host.wall()
-    ended = wait(host, host.units.start(spec), ctx, None)
+    ended = wait(host, host.units.start(spec), ctx, None,
+                 each=(lambda: note_first(host, ctx)) if mode == "suite" else None)
+    if mode == "suite":
+        with contextlib.suppress(Exception):
+            note_first(host, ctx)       # a suite shorter than one poll
     return ended, (host.wall() - t0) / 60.0
 
 
@@ -755,8 +815,12 @@ def _tail(text: str) -> list[str]:
 
 def check_suite(host: Host, ctx: Ctx) -> dict[str, str]:
     tar = export(host, ctx, ctx.tip, "export.tar")
+    ctx.first = None
+    for name in (FIRST_NAME, "first-told", "first-waited"):     # of an earlier suite of this run (a widen)
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(ctx.folder / name)
     try:
-        ended, minutes = run_suite(host, ctx, "suite", tar)
+        ended, minutes = run_suite(host, ctx, "suite", tar, changed_args(host, ctx))
     finally:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tar)

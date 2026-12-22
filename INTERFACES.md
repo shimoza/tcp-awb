@@ -434,6 +434,11 @@ and `clean` take `login` as a last argument in the login mode, `prepare` and `re
 `check_suite` (A7: when the first run of the whole suite has failures, the unit reran `failed_nodes(results)` (at
 most `RERUN_MAX`) into `rerun.xml`; all passed is green with `note_flaky(host, ctx, nodes)`: the line `flaky: NODE...`,
 `flaky.txt`, a row in `runs/FLAKY_LOG`, a line in `build/queue/FLAKY_FILE` the second time in `FLAKY_DAYS` days),
+changed tests first: `changed_args(host, ctx)` names the changed paths to the suite unit as `CHANGED_ARG + PATH`, the unit runs
+`first_files(tree, files, changed)` before every other file and writes `FIRST_FILE` (`first_verdict`), and
+`note_first(host, ctx)` puts `first_line(obj)` into `first` of the run folder while the suite still runs
+(`build.first_word(run)`, `build.first_red(run, mark)`, `build.FIRST_RE`); `lane_runs(tree, runs)` takes the
+tests of `SUITE_LANE` out of the alone runs into their own pytest, with `LANE_SPARE` queue workers idle meanwhile;
 `check_hollow`, `check_own`; `parse_result`, `outcomes(xml)`, `scan_commits`, `push_main(host,
 register) -> "pushed" | "pending" | "refused"`. `Runner(host)` with `serve()`, `reconcile()`, `poll_once()`,
 `pick(tasks)`, `start(task, run)` (returns the started session for `run_session`), `resume`, `judge`,

@@ -67,6 +67,21 @@ SUITE_WALLCLOCK = b"pytest.mark.wallclock"
 marker those tests run alone before the queue (`-m wallclock`) and the rest of the file runs in the queue
 (`-m "not wallclock"`): a bound of 30 s took 32.7 s next to three other files (C-314), and a whole file alone would
 cost its whole time in series."""
+SUITE_LANE = b"pytest.mark.lane"
+"""Suite speed (2026-12-22): a wall-clock test that takes minutes against a bound of about twice its time alone
+carries @pytest.mark.lane next to @pytest.mark.wallclock. One such test held the alone runs for five of the
+fourteen minutes of a check with seven of eight cores idle. The marked tests of all files run in one pytest of their
+own (`-m "wallclock and lane"`), started with the alone runs and beside them, and the queue keeps LANE_SPARE of its
+workers idle until that pytest has ended: the test never runs next to a full queue. Every other wall-clock test
+runs alone as before (`-m "wallclock and not lane"`)."""
+LANE_SPARE = 2
+CHANGED_ARG = "--awb-changed="
+"""Changed tests first (UX review 2026-12-18): the runner names the paths a check changed as `--awb-changed=PATH`
+after the interpreter. The test files among them, the test files named after a changed module and the ones that
+import it (first_files, FIRST_MAX at most) run before every other file, their alone runs first, and FIRST_FILE in
+the out folder says how they ended while the rest still runs. Every file still runs and the whole suite decides."""
+FIRST_MAX = 40
+FIRST_FILE = "first.json"
 SUITE_PYCACHE = "pyc"
 """Suite speed (2026-11-28): before the alone runs the bytecode of the interpreter's own paths and of the export goes
 into this folder of the suite's tmp, beside the tree and never inside it (WARM_SECONDS at most), and every pytest of
@@ -498,6 +513,71 @@ def alone_runs(alone: list[Job]) -> list[Job]:
     return whole + clock
 
 
+def lane_runs(tree: Path, runs: list[Job]) -> tuple[list[Job], list[Job]]:
+    """The lane of SUITE_LANE out of the alone runs: (the one pytest of the lane or none, the alone runs). A
+    wall-clock run that holds a file whose text names the marker gives its marked tests to the lane and keeps the
+    others; without such a file every run stays as it was."""
+    files = []
+    for _, args, _ in runs:
+        if args[-2:] == ["-m", "wallclock"]:
+            for rel in args[:-2]:
+                try:
+                    marked = SUITE_LANE in (tree / rel).read_bytes()
+                except OSError:
+                    marked = False
+                if marked and rel not in files:
+                    files.append(rel)
+    if not files:
+        return [], runs
+    rest = [(rel, args[:-1] + ["wallclock and not lane"], label) if args[-2:] == ["-m", "wallclock"] else
+            (rel, args, label) for rel, args, label in runs]
+    return [(files[0], files + ["-m", "wallclock and lane"],
+             "the wall-clock tests of minutes of %d file(s), in their lane" % len(files))], rest
+
+
+def first_files(tree: Path, files: list[str], changed: list[str]) -> list[str]:
+    """The test files that run first for the changed paths of a check, in the order of `files`: the changed test
+    files, the test files named after a changed module (`tests/test_<module>*.py`) and, while it stays within
+    FIRST_MAX, every test file that imports one. Only files of `files` are read; a changed path is compared and
+    never opened."""
+    if not changed:
+        return []
+    from awb import buildquick
+
+    known = set(files)
+    picked = [c for c in changed if c in known]
+    modules = [m for m in map(buildquick.module_of, changed) if m]
+    leaves = ["test_" + m.rpartition(".")[2] for m in modules]
+    picked += [f for f in files if f not in picked and any(f.rpartition("/")[2].startswith(x) for x in leaves)]
+    if modules and len(picked) < FIRST_MAX:
+        pats = [buildquick._imports(m) for m in modules]
+        importing = []
+        for rel in files:
+            if rel in picked or len(importing) > FIRST_MAX:
+                continue
+            try:
+                text = (tree / rel).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if any(pat.search(text) for pat in pats):
+                importing.append(rel)
+        if len(picked) + len(importing) <= FIRST_MAX:
+            picked += importing
+    keep = set(picked[:FIRST_MAX])
+    return [f for f in files if f in keep]
+
+
+def first_verdict(files: list[str], rows: list[tuple[str, int, Path]], seconds: float) -> dict:
+    """What FIRST_FILE says once the changed tests ran: the files, the count per outcome, the red files and the
+    failed nodes (RERUN_MAX at most)."""
+    got = outcomes(merge_junit(rows, seconds)) or {}
+    c = {"passed": 0, "failed": 0, "error": 0, "skipped": 0}
+    for o in got.values():
+        c[o] += 1
+    return dict(c, files=len(files), seconds=round(seconds), red=sorted({rel for rel, rc, _ in rows if rc not in (0, 5)}),
+                nodes=sorted(i for i, o in got.items() if o in ("failed", "error"))[:RERUN_MAX])
+
+
 def _missing_case(rel: str, rc: int) -> ET.Element:
     """A test file that left no readable junit (a crash, the clock): one error case under its own name, so the check
     is red and the file is never counted as passed or silently gone."""
@@ -538,12 +618,15 @@ def merge_junit(parts: list[tuple[str, int, Path]], seconds: float) -> bytes:
 
 
 def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log_path: Path, junit: Path,
-                    seconds: float | None, workers: int = SUITE_WORKERS) -> int:
+                    seconds: float | None, workers: int = SUITE_WORKERS, changed: list[str] | None = None,
+                    first_path: Path | None = None) -> int:
     """The whole suite as one pytest per test file: first the runs that go alone (suite_jobs: the files of
     SUITE_SOLO and the wall-clock tests of SUITE_WALLCLOCK) one at a time, then the others
     `workers` at a time from one queue (Q-0013), each with FILE_SECONDS at most. Each worker has a
     HOME and a TMPDIR of its own (the TMPDIR beside `tmp`, removed at the end), so the pytest temp folders of two files
-    never meet. The junit files become one
+    never meet. The lane of SUITE_LANE runs beside all of it from the start, and until it has ended the queue leaves
+    LANE_SPARE workers idle. With `changed` the files of first_files go through the same two steps before every
+    other file and `first_path` then holds first_verdict. The junit files become one
     (merge_junit); the log holds the files that passed first, then the output of every file that did not, then a
     summary with one FAILED line per file. 0 when every file passed or had no test, 124 when the clock ran out,
     else 1."""
@@ -555,23 +638,28 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
     deadline = None if seconds is None else time.monotonic() + seconds
     parts_dir = tmp / "parts"
     parts_dir.mkdir()
-    alone, rest = suite_jobs(tree, files)
-    alone = alone_runs(alone)
-    jobs = alone + rest
+    first = first_files(tree, files, changed or [])
+    lane, _ = lane_runs(tree, alone_runs(suite_jobs(tree, files)[0]))
+    steps = []
+    for part in ([first] if first else []) + [[f for f in files if f not in set(first)]]:
+        alone, rest = suite_jobs(tree, part)
+        alone = alone_runs(alone)
+        steps.append((lane_runs(tree, alone)[1] if lane else alone, rest))
+    jobs = [j for alone, rest in steps for j in alone + rest] + lane
+    index = {id(j): i for i, j in enumerate(jobs)}
     pycache = tmp / SUITE_PYCACHE if len(files) >= WARM_MIN_FILES else None
     if pycache is not None:
         warm = WARM_SECONDS if deadline is None else max(1.0, min(WARM_SECONDS, (deadline - time.monotonic()) / 10))
         os.makedirs(tmp / "home-warm", exist_ok=True)
         warm_bytecode(python, tree, dict(env, HOME=str(tmp / "home-warm")), pycache, files, parts_dir / "warm.log",
                       workers, warm)
-    solo = list(enumerate(jobs))[:len(alone)]
-    queue = list(enumerate(jobs))[len(alone):]
     lock = threading.Lock()
     done: dict[int, tuple[str, int, Path, Path, float]] = {}
     wtmp: dict[int, str] = {}
+    lane_over = threading.Event()
     t0 = time.monotonic()
 
-    def work(w: int, mine: list | None = None) -> None:
+    def work(w: int, todo: list[Job], spare: bool = False) -> None:
         # the TMPDIR of a worker is a sibling of `tmp` with a shorter name than it, never a folder inside it: a
         # Unix socket path is at most 107 bytes and a test's socket under tmp/tmp-N went over it (test_bucket_keys)
         with lock:
@@ -579,12 +667,16 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
                 wtmp[w] = tempfile.mkdtemp(prefix="awb-w%d-" % w, dir=str(tmp.parent))
         wenv = dict(env, HOME=str(tmp / ("home-%d" % w)), TMPDIR=wtmp[w])
         os.makedirs(wenv["HOME"], exist_ok=True)
-        todo = queue if mine is None else mine
         while True:
+            while spare and not lane_over.wait(0.2):
+                with lock:
+                    if not todo:
+                        return
             with lock:
                 if not todo:
                     return
-                i, (rel, args, label) = todo.pop(0)
+                job = todo.pop(0)
+            i, (rel, args, label) = index[id(job)], job
             left = FILE_SECONDS if deadline is None else min(FILE_SECONDS, deadline - time.monotonic())
             part_xml, part_log = parts_dir / ("%d.xml" % i), parts_dir / ("%d.log" % i)
             start = time.monotonic()
@@ -596,13 +688,41 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
             with lock:
                 done[i] = (rel, rc, part_xml, part_log, time.monotonic() - start, label)
 
+    def in_lane() -> None:
+        try:
+            work(n, list(lane))
+        finally:
+            lane_over.set()
+
+    n = max(1, workers)
+    side_thread = threading.Thread(target=in_lane, daemon=True) if lane else None
+    first_line = None
     try:
-        work(0, solo)
-        threads = [threading.Thread(target=work, args=(w,), daemon=True) for w in range(max(1, workers))]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        if side_thread is None:
+            lane_over.set()
+        else:
+            side_thread.start()
+        for step, (alone, rest) in enumerate(steps):
+            mine = [index[id(j)] for j in alone + rest]
+            work(0, list(alone))
+            queue = list(rest)
+            threads = [threading.Thread(target=work, args=(w, queue, n > LANE_SPARE and w >= n - LANE_SPARE),
+                                        daemon=True) for w in range(n)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            if first and step == 0:
+                verdict = first_verdict(first, [done[i][:3] for i in mine if i in done], time.monotonic() - t0)
+                first_line = ("=== the changed tests first: %(files)d files, %(passed)d passed, %(failed)d failed, "
+                              "%(error)d errors, %(skipped)d skipped after %(seconds)d s\n" % verdict)
+                if first_path is not None:
+                    with contextlib.suppress(OSError):
+                        part = first_path.with_name(".%s.part" % first_path.name)
+                        part.write_text(json.dumps(verdict, sort_keys=True), encoding="utf-8")
+                        os.replace(part, first_path)
+        if side_thread is not None:
+            side_thread.join()
     finally:
         for path in wtmp.values():
             shutil.rmtree(path, ignore_errors=True)
@@ -619,6 +739,8 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
         c = {"passed": 0, "failed": 0, "error": 0, "skipped": 0}
         for o in got.values():
             c[o] += 1
+        if first_line:
+            log.write(first_line.encode())
         log.write(("=== the whole suite: %d files on %d workers, %d passed, %d failed, %d errors, %d skipped"
                    " in %.0f s\n" % (len({r[0] for r in rows}), max(1, workers), c["passed"], c["failed"], c["error"],
                                       c["skipped"],
@@ -636,12 +758,16 @@ def unit_suite(root: str, tid: str, n: str, mode: str, python: str, tokens: list
     folder of this unit's private /tmp: the suite's interpreter with -I -B and the cache provider off, a fault handler
     after ten minutes, the outcome per test in out/<mode>.xml and the output in out/<mode>.log. A7: when the whole
     suite (mode `suite`, never the baseline or the task's own check) has failures, the failed nodes alone run once
-    more in this unit on the same tree, into out/rerun.xml and out/rerun.log; the exit code stays the first run's."""
+    more in this unit on the same tree, into out/rerun.xml and out/rerun.log; the exit code stays the first run's.
+    Tokens of the form CHANGED_ARG + PATH are no pytest arguments: in mode `suite` they name the changed paths whose
+    tests run first (out/FIRST_FILE), in the other modes they are dropped."""
     r, clone, out, home = _helper_places(root, tid, n)
     if mode not in ("base", "suite", "check"):
         return 2
     out.mkdir(exist_ok=True)
-    for name in ("rerun.xml", "rerun.log"):
+    changed = [t[len(CHANGED_ARG):] for t in tokens if t.startswith(CHANGED_ARG)]
+    tokens = [t for t in tokens if not t.startswith(CHANGED_ARG)]
+    for name in ("rerun.xml", "rerun.log", FIRST_FILE):
         with contextlib.suppress(FileNotFoundError):
             os.unlink(out / name)
     tmp = Path(tempfile.mkdtemp(prefix="awb-suite-"))
@@ -662,7 +788,8 @@ def unit_suite(root: str, tid: str, n: str, mode: str, python: str, tokens: list
         if tokens or mode == "check":
             rc = pytest(mode, xml, list(tokens), seconds)
         else:
-            rc = _suite_parallel(python, tree, tmp, env, out / ("%s.log" % mode), xml, seconds)
+            rc = _suite_parallel(python, tree, tmp, env, out / ("%s.log" % mode), xml, seconds,
+                                 changed=changed if mode == "suite" else None, first_path=out / FIRST_FILE)
         if xml.is_file():
             shutil.copyfile(xml, out / ("%s.xml" % mode))
         if mode == "suite" and rc not in (0, 124) and xml.is_file():
