@@ -78,7 +78,7 @@ def seen(home, login=True):
 ])
 def test_each_missing_piece_has_its_one_command(check, who, command):
     assert preflight.fix(CODE, check) == (who, command)
-    assert preflight.fix_lines(CODE, [check]) == ["%s fix %s: %s %s" % (CODE, check.handle, who, command)]
+    assert preflight.fix_lines(CODE, [check]) == ["%s fix %s -> %s %s" % (CODE, check.handle, who, command)]
 
 
 def test_a_piece_that_is_there_or_cannot_be_judged_names_no_command():
@@ -97,10 +97,10 @@ def test_one_line_per_command_names_every_piece_it_brings():
         + [Check(LAB2 + "/admin/login", "missing", "refused"), Check(LAB + "/eip", "missing", "free=0"),
            Check(LAB + "/vpc", "missing", "free=0"), Check(LAB + "/read", "ok")]
     assert preflight.fix_lines(CODE, checks) == [
-        "%s fix %s/admin/domain, %s/admin/user, %s/admin/password: the owner runs awb keys unlock"
+        "%s fix %s/admin/domain, %s/admin/user, %s/admin/password -> the owner runs awb keys unlock"
         % (CODE, LAB, LAB, LAB),
-        "%s fix %s/admin/login: the owner runs awb tenant password %s" % (CODE, LAB2, LAB2),
-        "%s fix %s/eip, %s/vpc: the session runs awb tenant tags %s" % (CODE, LAB, LAB, LAB)]
+        "%s fix %s/admin/login -> the owner runs awb tenant password %s" % (CODE, LAB2, LAB2),
+        "%s fix %s/eip, %s/vpc -> the session runs awb tenant tags %s" % (CODE, LAB, LAB, LAB)]
 
 
 def test_the_commands_the_fix_lines_name_exist(capsys):
@@ -133,8 +133,8 @@ def test_the_preflight_ends_with_the_fix_lines(home, lab, capsys):
     lines = capsys.readouterr().out.splitlines()
     assert "%s %s/eip missing free=0" % (CODE, LAB) in lines
     assert "%s %s/admin/password missing store-age" % (CODE, LAB) in lines
-    assert lines[-2:] == ["%s fix %s/eip: the session runs awb tenant tags %s" % (CODE, LAB, LAB),
-                          "%s fix %s/admin/password: the owner runs awb keys unlock" % (CODE, LAB)]
+    assert lines[-2:] == ["%s fix %s/eip -> the session runs awb tenant tags %s" % (CODE, LAB, LAB),
+                          "%s fix %s/admin/password -> the owner runs awb keys unlock" % (CODE, LAB)]
     assert all(line.startswith(CODE + " ") for line in lines)
 
 
@@ -158,7 +158,7 @@ def test_a_refused_login_is_missing_with_the_password_command_and_no_error_text(
     out = capsys.readouterr().out
     lines = out.splitlines()
     assert "%s %s/admin/login missing refused" % (CODE, LAB) in lines
-    assert lines[-1] == "%s fix %s/admin/login: the owner runs awb tenant password %s" % (CODE, LAB, LAB)
+    assert lines[-1] == "%s fix %s/admin/login -> the owner runs awb tenant password %s" % (CODE, LAB, LAB)
     fx.assert_no_fixture_name(out)
     assert "IAM.0062" not in out and "stale" not in out
 
@@ -203,7 +203,7 @@ def test_the_session_hook_carries_the_fix_lines_and_never_a_login(home, lab, mon
     hooks.hook_session_start({"cwd": str(lab.root), "session_id": "session-fix-lines"})
     out = capsys.readouterr().out
     assert "%s %s/eip missing free=0" % (CODE, LAB) in out
-    assert "%s fix %s/eip: the session runs awb tenant tags %s" % (CODE, LAB, LAB) in out
+    assert "%s fix %s/eip -> the session runs awb tenant tags %s" % (CODE, LAB, LAB) in out
     assert lab.asked == []
 
 

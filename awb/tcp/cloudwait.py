@@ -171,7 +171,7 @@ def wait(ask, until, gone: bool, fail, timeout: float, every: float, out=print, 
         sleep(every)
 
 
-_CLUSTER_RE = re.compile(r"^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
+_CLUSTER_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 CLUSTER_HEADER = "X-Cluster-ID"
 
 

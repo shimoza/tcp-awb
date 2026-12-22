@@ -286,7 +286,7 @@ def fix(code: str, check: Check) -> tuple[str, str] | None:
 
 def fix_lines(code: str, checks: list[Check]) -> list[str]:
     """One line per command, in the order of the checks, each with the pieces it brings:
-    `tcp-q7m4 fix tcp-10001/eip: the session runs awb tenant tags tcp-10001`."""
+    `tcp-q7m4 fix tcp-10001/eip -> the session runs awb tenant tags tcp-10001`."""
     if not isinstance(code, str) or not codes.is_project_code(code):
         raise projects.ProjectError("preflight needs a project code")
     found: dict[tuple[str, str], list[str]] = {}
@@ -294,7 +294,7 @@ def fix_lines(code: str, checks: list[Check]) -> list[str]:
         hit = fix(code, check)
         if hit is not None and check.handle not in found.setdefault(hit, []):
             found[hit].append(check.handle)
-    return ["%s fix %s: %s %s" % (code, ", ".join(handles), who, command)
+    return ["%s fix %s -> %s %s" % (code, ", ".join(handles), who, command)
             for (who, command), handles in found.items()]
 
 
