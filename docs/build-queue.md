@@ -22,7 +22,7 @@ Make the take check the size of a file before the get. ...
 awb build draft E1 --out task.md   # an add file from finding E1 of docs/review-2026-10-13.md, never queued
 awb build add task.md        # checked (the grammar and the size, no content check), then written atomically
 awb build list               # id, state, since when, waits on what
-awb build status --ended     # each run that ended since the last call, once
+awb build status --ended     # each run that ended since the last call, once; a running one whose changed tests are red, once
 awb build show B-012         # the agent's last message, in your own terminal only
 awb build answer B-012 "take 10 MB"
 awb build retry B-012        # a new run from main
@@ -30,7 +30,7 @@ awb build widen B-012 awb/tcp/keys.py
 awb build widen B-012 --tests-replaced SB1-20   # into the run's task.md, which the checks read
 awb build stop               # the runner ends after the current task
 awb build stop C-321         # a queued check never starts; a running one ends, its suite unit stopped
-awb build wait C-321 B-012   # blocks until the first ends (--all: each), one line each; exit 0 when each passed
+awb build wait C-321 B-012   # blocks until the first ends (--all: each), one line each; exit 0 when each passed, 3 at once when the changed tests are red
 awb build nudge              # a mail with your next commands for a task asked, red or held for 15 minutes
 awb build quick              # before the full run: import rules, test list, repository rules, gate selftest, the test files of the changed modules
 awb build check pr-12        # a branch from outside: the gate and the suite as awb-build, nothing merged
@@ -95,7 +95,7 @@ checks: the unit ended by itself, the client ended well, the first or the last l
 still passing and the block's `check` on a `git archive` export, as `awb-build` on loopback only. When the whole
 suite has failures, the failed nodes alone run once more in the same suite unit; when they pass the check passes
 with a line `flaky: NODE...` in `checks.log` and `result.md`; a node flaky a second time in seven days adds a line
-to `build/queue/FLAKY.md` for you. The baseline, the block's `check` and the hollow-test check never rerun. The whole suite runs as one pytest per test file, eight at a time; before them the bytecode of the interpreter and the export is compiled once into a folder beside the tree (never inside it) and every pytest reads it, then the files with a process pool run alone one by one and the wall-clock tests of every file run alone in one pytest. The runner holds `/tmp/awb-pytest.lock` while a suite unit runs, so a session that runs its tests under `flock /tmp/awb-pytest.lock` waits for the suite instead of slowing it (the runner waits 20 minutes at most for a session's lock, then runs all the same). Green moves `main`
+to `build/queue/FLAKY.md` for you. The baseline, the block's `check` and the hollow-test check never rerun. The whole suite runs as one pytest per test file, eight at a time; before them the bytecode of the interpreter and the export is compiled once into a folder beside the tree (never inside it) and every pytest reads it, then the files with a process pool run alone one by one and the wall-clock tests of every file run alone in one pytest. A wall-clock test of minutes (marker `lane`) runs beside all of that in a lane of its own, and the queue keeps two workers idle until it has ended. The tests of the files a check changed run first, and one line in `first` of the run folder says how they ended while the rest still runs; the whole suite still decides. The runner holds `/tmp/awb-pytest.lock` while a suite unit runs, so a session that runs its tests under `flock /tmp/awb-pytest.lock` waits for the suite instead of slowing it (the runner waits 20 minutes at most for a session's lock, then runs all the same). Green moves `main`
 in `main.git` (a rebase first when `main` moved), pushes it to GitHub after the exit gate with the register over the whole range (names, secrets, keys, tokens, home
 paths and your blocklist; an id is no finding) and ends
 `done`. Otherwise the run is `hung`, `red: <reason>`, `asked`, `stopped: <subtype>`, `stale` or `held: <reason>`,
@@ -155,7 +155,7 @@ stop C-NNN` ends a queued check with `stopped: by_owner`; a running one gets the
 `awb-task-C-NNN-suite.service` stopped with the runner's own `sudo -n systemctl stop`. `awb build wait ID...` reads
 the state files every 5 seconds until the first given check or task ends, or each with `--all`, and prints one line
 per ended one: id, state, time and the path of `result.md`. It exits 0 when each printed one passed (a check
-`passed`, a task `done`), 1 when not and 2 after `--timeout SECONDS`.
+`passed`, a task `done`), 1 when not and 2 after `--timeout SECONDS`. It exits 3 at once, with the line of the changed tests, when those are red while the suite of a given check or task still runs; this is said once per run, so the next `wait` for the same id waits for the end.
 `awb pr take N` does it in one command: it asks gh whose pull request it is and refuses one from a fork or by an
 account other than the repository's owner (and refuses without gh), fetches pull request N, rebases it onto your
 `main` in a temporary worktree (a conflict in `build/tests.json` merged by id, one in `CHANGELOG.md` by week, any

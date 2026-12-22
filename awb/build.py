@@ -4,7 +4,7 @@
     awb build draft FINDING      an add file from a row of a findings table (awb/builddraft.py), never queued
     awb build list               one line per task: id, state, since when, waits on what
     awb build status [--ended]   the board line with live, main and the count not deployed, or with --ended each run
-                                 that ended since the last call, once
+                                 that ended since the last call, once, and a running one whose changed tests are red
     awb build show ID            the agent's last message of the newest run, to his own terminal only
     awb build answer ID TEXT     the answer to a task that asked; the runner resumes the same session
     awb build retry ID           a new numbered run of the task, from main
@@ -421,6 +421,12 @@ STATE_RE = re.compile(r"(queued|running|green|done|asked|answered|widened|interr
                       r"|red: [a-z0-9][a-z0-9 ._-]{0,59}|stopped: [a-z0-9_]{1,40}|stopped: replaced by C-[0-9]{3,4}|held: [a-z0-9][a-z0-9 ._-]{0,59})")
 """Every state a run can be in. A reason is a short fixed phrase of the runner, matched before it is used. `passed`
 is the end of a check of a branch (awb build check) that met every check; a task never ends `passed`."""
+FIRST_RE = re.compile(r"changed tests (?:green: [0-9]{1,8} passed in [0-9]{1,5} files after [0-9]{1,6} s"
+                      r"|red: [0-9]{1,8} failed in [0-9]{1,5} files after [0-9]{1,6} s \([A-Za-z0-9_./, -]{1,800}\); "
+                      r"the whole suite still runs and decides)")
+"""`first` in a run folder: how the tests of the changed files ended, written by the runner while the rest of the
+suite still runs (changed tests first, awb/build_checks.py note_first). `first-told` and `first-waited` beside it
+mark that `status --ended` and `wait` said a red one, once each."""
 CHECK_ID_RE = re.compile(r"C-[0-9]{3,4}")
 """The id of a check of a branch from outside (`awb build check`): `runs/C-001/1/`, one run per check."""
 CHECK_REF = "ref"
@@ -634,13 +640,34 @@ def _kept(run: Run) -> bool:
     return os.path.lexists(run.folder / "task.bundle")
 
 
+def first_word(run: Run) -> str:
+    """The line of the changed tests of a run whose suite still runs, or "" (none yet, not running, not that form)."""
+    if run.word != "running":
+        return ""
+    try:
+        text = _read_regular(run.folder / "first", 2048).decode("utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return text if FIRST_RE.fullmatch(text) else ""
+
+
+def first_red(run: Run, mark: str) -> str:
+    """The red line of the changed tests of a running run, once per `mark` file in its folder; "" otherwise."""
+    word = first_word(run)
+    if not word.startswith("changed tests red") or os.path.lexists(run.folder / mark):
+        return ""
+    _write_atomic(run.folder / mark, b"told\n")
+    return "build %s%s running; %s" % ("check " if CHECK_ID_RE.fullmatch(run.id) else "", run.id, word)
+
+
 def line(run: Run) -> str:
     """The one line of a run as section 6 of DESIGN.md says it. Only the id, fixed words and a state that matched
     STATE_RE go in: no text of the agent."""
     tid, s, w = run.id, run.state, run.word
     if CHECK_ID_RE.fullmatch(tid):
         if w == "running":
-            return "build check %s running since %s" % (tid, _hm(run.since))
+            first = first_word(run)
+            return "build check %s running since %s%s" % (tid, _hm(run.since), "; " + first if first else "")
         if w == "queued":
             return "build check %s queued, waits for the runner" % tid
         return "build check %s %s; nothing merged; %s" % (tid, s, run.rel)
@@ -775,8 +802,10 @@ def list_lines(qdir: Path | None = None, runs: Path | None = None) -> list[str]:
     for cid in check_ids(runs):
         r = latest(cid, runs)
         if r is not None:
-            out.append("%s  %s  since %s  a check of a branch, %s" % (
-                cid, r.state, _since_shown(r.since), "waits on the runner" if r.open else "result in %s" % r.rel))
+            first = first_word(r)
+            out.append("%s  %s  since %s  a check of a branch, %s%s" % (
+                cid, r.state, _since_shown(r.since), "waits on the runner" if r.open else "result in %s" % r.rel,
+                "; " + first if first else ""))
     return out
 
 
@@ -829,11 +858,16 @@ def deploy_tail(runs: Path | None = None) -> str:
 def ended_lines(runs: Path | None = None) -> list[str]:
     """`awb build status --ended`: the line of every task whose newest run ended since the last call, once. The
     mark is `reported` in the run folder, holding the state line it was printed for: a run that ends again after an
-    answer or a widen is printed again."""
+    answer or a widen is printed again. A run whose suite still runs is printed once when its changed tests are red
+    (first_red): the whole suite still decides, the line only comes early."""
     runs = Path(runs or runs_dir())
     out: list[str] = []
     for tid in ids_with_runs(runs) + check_ids(runs):
         r = latest(tid, runs)
+        if r is not None and r.open:
+            early = first_red(r, "first-told")
+            if early:
+                out.append(early)
         if r is None or r.open or r.state == UNKNOWN:
             continue
         mark = ("%s\t%s\n" % (r.state, _since(r.since))).encode("utf-8")
@@ -1212,7 +1246,9 @@ def cmd_wait(ids: list[str], every: bool = False, timeout: float | None = None, 
              sleep=time.sleep, clock=time.monotonic, poll: float = WAIT_POLL) -> int:
     """`awb build wait ID...` (Q-0008): read the state files every `poll` seconds until the first given check or
     task ends (with `every`: each of them), one line per ended one. A task that has not run yet is waited for. Exit
-    0 when every printed one passed (a check `passed`, a task `done`), 1 otherwise, 2 on the timeout."""
+    0 when every printed one passed (a check `passed`, a task `done`), 1 otherwise, 2 on the timeout. Exit 3 as
+    soon as the changed tests of a given one are red while its suite still runs (first_red, once per run: the next
+    wait for it waits for the end)."""
     runs = Path(runs or runs_dir())
     ids = list(dict.fromkeys(ids))
     bad = [i for i in ids if not _wait_id(i)]
@@ -1230,6 +1266,11 @@ def cmd_wait(ids: list[str], every: bool = False, timeout: float | None = None, 
     while True:
         for i in list(left):
             r = latest(i, runs)
+            if r is not None and r.open:
+                early = first_red(r, "first-waited")
+                if early:
+                    _out(early)
+                    return 3
             if r is None or r.open or r.state == UNKNOWN:
                 continue
             _out(wait_line(r))
@@ -1310,7 +1351,8 @@ def main(argv: list[str] | None = None) -> int:
                                     "or running check C-NNN")
     s.add_argument("id", nargs="?")
     s = sub.add_parser("wait", help="block until the first given task or check ends (--all: each), one line per "
-                                    "ended one; exit 0 when each passed, 1 if not, 2 on --timeout")
+                                    "ended one; exit 0 when each passed, 1 if not, 2 on --timeout, 3 at once when the "
+                                    "changed tests of one are red while its suite still runs")
     s.add_argument("ids", nargs="+", metavar="ID")
     s.add_argument("--all", dest="every", action="store_true", help="wait until every given id has ended")
     s.add_argument("--timeout", type=float, default=None, metavar="SECONDS", help="give up after SECONDS (exit 2)")

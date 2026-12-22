@@ -285,11 +285,11 @@ The runner (`awb build serve`, step SB3) reads the queue and never writes it but
 `/srv/awb-build/runs/<ID>/<n>/`, owner 700: `task.md` and `prompt.txt` (the snapshot at the start), `result.json`,
 `session`, `deadline`, `ended`, `task.bundle`, `status.txt`, `checks.log` (one line per check), `suite.log`,
 `result.md` (fixed fields), `message.txt` (the agent's text, for `awb build show` alone), `commit`, `mail`, `state`,
-`flaky.txt` (the nodes that passed on the rerun), `widen.log`.
+`flaky.txt` (the nodes that passed on the rerun), `first` (the line of the changed tests), `widen.log`.
 
 The whole suite runs in the suite unit as one pytest per test file, eight at a time from one queue (Q-0013), each
 worker with a HOME and a TMPDIR of its own; the junit files become one and a file that leaves no report or runs over 20 minutes is an error
-case. A file that starts a process pool of its own runs alone before the queue. `suite.log` holds the files that passed first, then the output of every file that did not and a summary line
+case. A file that starts a process pool of its own runs alone before the queue. A wall-clock test of minutes (marker `lane` next to `wallclock`) runs in a lane of its own from the start, beside the alone runs, and the queue leaves two of its workers idle until that test has ended. The tests of the changed files of a check run first (the changed test files, the test files named after a changed module and the ones that import it, 40 files at most): the runner then writes one line `changed tests green: ...` or `changed tests red: ...` into `first` of the run folder while the rest still runs, `awb build list` shows it, and `awb build status --ended` and `awb build wait` (exit 3) say a red one once. Every file still runs and the whole suite decides. `suite.log` holds the files that passed first, then the output of every file that did not and a summary line
 with one `FAILED` line per file. The suite unit has `CPUQuota=800%` and a clock of 45 minutes; the session and helper
 units keep 200%. The task's own check of named tests and the rerun below keep the one process.
 
@@ -3488,7 +3488,7 @@ the runner ends after the current task, or stops the task ID or the queued or ru
 
 ### `awb build wait ID... [--all] [--timeout SECONDS]`
 
-block until the first given task or check ends (--all: each), one line per ended one; exit 0 when each passed, 1 if not, 2 on --timeout
+block until the first given task or check ends (--all: each), one line per ended one; exit 0 when each passed, 1 if not, 2 on --timeout, 3 at once when the changed tests of one are red while its suite still runs
 - `ID...`
 - `--all`: wait until every given id has ended
 - `--timeout SECONDS`: give up after SECONDS (exit 2)

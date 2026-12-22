@@ -85,10 +85,22 @@ def _marked(fn: ast.FunctionDef) -> bool:
     return any("wallclock" in ast.unparse(d) for d in fn.decorator_list)
 
 
+_SEEN: dict[tuple[str, bytes], tuple[dict[str, tuple[bool, list[int]]], list[str]]] = {}
+
+
 def wallclock_tests(path: Path) -> tuple[dict[str, tuple[bool, list[int]]], list[str]]:
     """The tests of a file that assert a wall-clock bound ({name: (marked, lines)}) and the helpers that do it
-    outside a test (they would hide the bound from the marker)."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    outside a test (they would hide the bound from the marker). The answer for one text of one file is worked out
+    once per run: two tests of this file read every test file of the tree, 36 s each."""
+    data = path.read_bytes()
+    if (str(path), data) not in _SEEN:
+        _SEEN[(str(path), data)] = _wallclock_tests(path, data.decode("utf-8"))
+    tests, loose = _SEEN[(str(path), data)]
+    return dict(tests), list(loose)
+
+
+def _wallclock_tests(path: Path, text: str) -> tuple[dict[str, tuple[bool, list[int]]], list[str]]:
+    tree = ast.parse(text)
     functions = list(_functions(tree))
     helpers: set[str] = set()
     for _ in range(3):
