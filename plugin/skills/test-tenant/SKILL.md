@@ -23,6 +23,8 @@ You never hold a key. The key service of the owner signs every call:
 - A Terraform folder: `awb lab run terraform check DIR` first, it names every finding of the folder at once.
 - Wait for a state, never a sleep loop: `awb cloud wait ecs "/v1/{project_id}/cloudservers/ID" --tenant ALIAS
   --until server.status=ACTIVE` (or `--gone` for a delete), as a background command for a long wait.
+  Pods of the run's own cluster: `--ready N|all --cluster ID`. A console line: `awb lab console NAME --until TEXT`.
+- Before a lab: `awb projects preflight CODE --login`. In a lab run at each step: `awb lab run progress STEP OF --next MINUTES`.
 - Build: `awb cloud call POST ecs "/v1/{project_id}/cloudservers" --tenant ALIAS --role lab --body server.json`.
   A write runs for the project of the working folder and needs an active project code.
 - A password goes into a body only as the whole value of a password field: `{"admin_pass": "{{secret:NAME}}"}`.
