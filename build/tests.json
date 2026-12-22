@@ -49650,8 +49650,15 @@
    "name": "a pdf that was skipped for want of poppler is an error not a clean case",
    "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_pdf_that_was_skipped_for_want_of_poppler_is_an_error_not_a_clean_case",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_progress_1222.py::test_every_action_of_awb_lab_run_reaches_the_client",
+   "phase": "ux-2026-12-21",
+   "name": "every action of awb lab run reaches the client",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_every_action_of_awb_lab_run_reaches_the_client",
+   "status": "pass"
   }
  ],
- "total_tests": 7093,
+ "total_tests": 7094,
  "checked": "2026-11-22"
 }

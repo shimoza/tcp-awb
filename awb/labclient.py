@@ -1143,6 +1143,10 @@ def obs_main(argv: list[str]) -> int:
 # --------------------------------------------------------------------------- awb lab run start|keep|answer|end|status|clear
 
 
+RUN_ACTIONS = ("start", "keep", "answer", "progress", "end", "status", "clear")
+"""What `awb lab run ACTION` takes; awb/tcp/lab.py sends exactly these here."""
+
+
 def _parser(action: str) -> argparse.ArgumentParser:
     from awb.cli import SafeParser
 
@@ -1215,7 +1219,7 @@ def run_main(argv: list[str]) -> int:
         from awb import labterraform
 
         return labterraform.main(argv[1:])
-    if action not in ("start", "keep", "answer", "progress", "end", "status", "clear"):
+    if action not in RUN_ACTIONS:
         _print("awb lab run: start, keep, answer, progress, end, status, clear or terraform", file=sys.stderr)
         return EXIT_REFUSED
     ap = _parser(action)

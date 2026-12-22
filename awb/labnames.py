@@ -287,6 +287,8 @@ def load_kept(p: config.Paths | None = None) -> Names:
                                 "put back from the owner's copy" % len(lost)) from None
         raise LabNamesError("the list of resource names lost %d name(s) since the last build; they were put back "
                             "from the owner's copy, run the build again" % len(lost))
+    if rows == kept:
+        return Names(r["name"] for r in rows)       # nothing new: the copy stays as it is
     try:
         fd = os.open(kept_path.with_name(".%s.tmp" % KEPT), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
                      | os.O_CLOEXEC, 0o600)

@@ -2787,25 +2787,15 @@ name a "not recorded" create of a run by the id its answer gave or a Terraform r
 - `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
 
-### `awb lab list`
+### `awb lab run progress STEP OF [--next MINUTES] [--run RUN_ID] [--tenant TENANT] [--project PROJECT]`
 
-the recipes, their question and their cost guard
-
-### `awb lab dry-run RECIPE [--param K=V] [--project PROJECT] [--tenant TENANT]`
-
-the calls a run would make; no call is made
-- `RECIPE`
-- `--param K=V`
-- `--project PROJECT`
-- `--tenant TENANT`
-
-### `awb lab run RECIPE [--project PROJECT] [--tenant TENANT] [--param K=V]`
-
-raise, check, write the evidence and always tear down; awb lab run start|keep|answer|end|status|clear is a lab run of the session's own scripts (answer PATH keeps the run until the owner checked that answer, end --keep NAME leaves a bucket, awb lab kept drop NAME deletes it later, clear N ID takes a "not recorded" create off once a read of ID answers 404) and awb lab obs put|get|status|abort moves a large object to or from OBS in it, awb lab obs link signs a time-limited GET link to one object
-- `RECIPE`
+say where the open run stands: step STEP of OF and, with --next, in how many minutes the next check comes. The owner reads it in awb owner status and on the console (German time) and gets one mail with the verdict when the run ends; nothing is written into STATE.md
+- `STEP`: the step the run is at, from 1
+- `OF`: how many steps the run has, at most 99
+- `--next MINUTES`: the run waits now and looks again in this many minutes (1 to 1440)
+- `--run RUN_ID`: default: the open run of the tenant
+- `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
-- `--tenant TENANT`: default: the tenant: line of this folder's SCOPE.md
-- `--param K=V`
 
 ### `awb lab kept drop NAME [--project PROJECT]`
 

@@ -2064,12 +2064,11 @@ def main(argv: list[str] | None = None) -> int:
     from awb.cli import SafeParser
 
     argv = sys.argv[1:] if argv is None else list(argv)
-    if argv[:1] == ["run"] and argv[1:2] in (["start"], ["keep"], ["answer"], ["end"], ["status"], ["clear"],
-                                             ["terraform"]):
-        # LR: a lab run of a session's own scripts with the admin login of a lab tenant (no recipe has these names;
-        # answer was missing here and fell to the recipe parser, tcp-j5sy ask 2026-12-02-3)
-        from awb import labclient
+    from awb import labclient
 
+    if argv[:1] == ["run"] and argv[1:2] and argv[1] in (*labclient.RUN_ACTIONS, "terraform"):
+        # LR: a lab run of a session's own scripts with the admin login of a lab tenant (no recipe has these names).
+        # The one list of labclient: an action missing here fell to the recipe parser twice (answer, progress)
         return labclient.run_main(argv[1:])
     if argv[:1] == ["tf-exec"]:
         # the side of the Terraform unit (awb/labtfexec.py): run by systemd-run as the Terraform user only

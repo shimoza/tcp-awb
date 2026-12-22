@@ -322,3 +322,15 @@ def test_the_verdict_counts_by_state_and_names_kinds_only():
     assert "Left: cce clusters, evs volumes." in message and "Last progress: step 6 of 7." in message
     assert "lr-" not in message and len(subject) <= 100
     assert labruns.mail_wanted(run, now=T0) and not labruns.mail_wanted(dict(run, verdict_mailed="x"), now=T0)
+
+
+def test_every_action_of_awb_lab_run_reaches_the_client(monkeypatch):
+    """`awb lab run ACTION` as it is typed: an action the dispatcher does not know falls to the recipe parser."""
+    from awb import labclient
+    from awb.tcp import lab
+
+    seen = []
+    monkeypatch.setattr(labclient, "run_main", lambda argv: seen.append(argv[0]) or 0)
+    for action in (*labclient.RUN_ACTIONS, "terraform"):
+        assert lab.main(["run", action, "3", "7"]) == 0
+    assert seen == [*labclient.RUN_ACTIONS, "terraform"] and "progress" in seen
