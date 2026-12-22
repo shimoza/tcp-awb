@@ -16,7 +16,7 @@ imports the platform package):
 
 `awb owner status` lists a failed unit first (`ownerwait.unit_items`), the console marks it red on the System tile
 (the `host` view gets the units of the state file, `merge`) and the dev view of `awb owner status --dev` carries it
-for development. A unit leaves the list when systemd says its last run succeeded.
+for development. A unit leaves the list when systemd says it ran again after the failure and that run succeeded.
 
 The template's name starts with awb_, so the drop-in never reaches it and its own failure starts nothing. A task unit
 of the build runner (awb-task-*) is skipped here: its board line and `awb build nudge` report it.
@@ -118,15 +118,68 @@ def last_results(units: list[str], run=subprocess.run) -> dict[str, str] | None:
     return out
 
 
+def last_runs(units: list[str], run=subprocess.run) -> dict[str, dict] | None:
+    """{unit: {"load": LoadState or None, "start": the start of the last run as epoch seconds or None}} from
+    systemctl; None when systemctl gives no answer. A timer has no run of its own: its start is the start of the
+    service of the same name."""
+    if not units:
+        return {}
+    ask = list(units) + [u[:-len(".timer")] + ".service" for u in units if u.endswith(".timer")]
+    try:
+        res = run(["systemctl", "show", "--no-pager", "--timestamp=unix", "-p",
+                   "Id,Result,LoadState,ExecMainStartTimestamp", *ask], capture_output=True, text=True, timeout=20)
+    except Exception:
+        return None
+    if getattr(res, "returncode", 1) != 0:
+        return None
+    seen: dict[str, dict] = {}
+    unit = None
+    for line in (res.stdout or "").splitlines():
+        if line.startswith("Id="):
+            unit = line[3:].strip()
+            seen.setdefault(unit, {"load": None, "start": None})
+        elif line.startswith("LoadState=") and unit:
+            seen[unit]["load"] = line[len("LoadState="):].strip()
+        elif line.startswith("ExecMainStartTimestamp=") and unit:
+            m = re.fullmatch(r"@(\d{1,12})", line[len("ExecMainStartTimestamp="):].strip())
+            seen[unit]["start"] = int(m.group(1)) if m else None
+    out = {}
+    for u in units:
+        row = dict(seen.get(u) or {"load": None, "start": None})
+        if u.endswith(".timer"):
+            row["start"] = (seen.get(u[:-len(".timer")] + ".service") or {}).get("start")
+        out[u] = row
+    return out
+
+
+def _ran_since(row: dict, run_row: dict | None) -> bool:
+    """True when systemd knows the unit and its last run started after the failure of ROW."""
+    if not run_row or run_row.get("load") != "loaded" or run_row.get("start") is None:
+        return False
+    try:
+        since = dt.datetime.strptime(row["since"], _TIME).replace(tzinfo=dt.timezone.utc).timestamp()
+    except ValueError:
+        return False
+    return run_row["start"] > since
+
+
 def current(path: Path | None = None, run=subprocess.run) -> list[dict]:
-    """The failed units of the state file that systemd does not report as succeeded since, oldest first:
-    [{unit, result, since}]. Without an answer of systemctl every row stays."""
+    """The failed units of the state file that have not run with success since, oldest first: [{unit, result,
+    since}]. A row leaves only when systemd says the unit is loaded, its result is success and its last run (for a
+    timer: the run of its service) started after the row's time. Without an answer of systemctl every row stays.
+    An answer that carries no LoadState line for a unit is judged by its result alone."""
     rows = load(path)
     results = last_results(sorted(rows), run)
+    good = sorted(u for u in rows if results is not None and results.get(u) == "success")
+    runs = last_runs(good, run) if good else {}
     out = []
     for unit, row in sorted(rows.items(), key=lambda kv: (kv[1]["since"], kv[0])):
-        if results is not None and results.get(unit) == "success":
-            continue
+        if unit in good and runs is not None:
+            seen = runs.get(unit)
+            if seen is not None and seen.get("load") is None and seen.get("start") is None:
+                continue                    # an answer of Id and Result only
+            if _ran_since(row, seen):
+                continue
         out.append({"unit": unit, "result": row["result"], "since": row["since"]})
     return out
 

@@ -70,7 +70,10 @@ Two caps per run, both in the unit file:
 - `--max-usd` (1.00): the cost the client reports is summed and the run stops once the sum reaches the cap. The Ask
   path reports no cost, there the token cap and the daily budget of the Ask path are the limit.
 
-A run that stops ends with exit 3. Every copy it finished is saved, the rest waits for the next night.
+A run that stops on a cap ends with exit 3. Every copy it finished is saved, the rest waits for the next night.
+A run without a model path, with a failed call or with a copy whose answer was not in the asked form (the word
+NONE or one finding object per line) ends with exit 2: the unit fails and the owner gets its mail. Such a copy is
+not marked as checked and is sent again at the next run.
 
 ## From a miss to a rule
 

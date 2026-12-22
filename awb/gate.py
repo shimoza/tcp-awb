@@ -1884,18 +1884,26 @@ _SELFTEST_CANDIDATE = " ".join(("Jonas", "Vrelkam"))
 """An unregistered invented person that opens with a listed first name (tests/fixtures.py FIRST_LAST)."""
 
 
+NO_FORM = "the register holds no form, names cannot be checked"
+"""A register that loads and holds no active form checks no name. --no-register is the one way to run without the
+name class."""
+
+
 def selftest(register_path: Path | None = None) -> list[str]:
     """Plant one case per class in a private temporary folder and check that exactly that class is found on
     the planted line, then check that a clean file gives nothing, then the same for a commit message. Returns
     the failures, empty when all pass.
 
     The name case uses a temporary register with an invented form, so the selftest never plants a real form.
-    A register at `register_path`, when it exists, is only loaded to prove that it is well formed.
+    A register at `register_path`, when it exists, is loaded to prove that it is well formed and that it holds at
+    least one active form (NO_FORM); its forms are never planted.
     """
     failures: list[str] = []
     if register_path is not None:
         try:
-            check.register_source(Path(register_path))
+            kind, entries = check.register_source(Path(register_path))
+            if kind == check.LOCAL and not register.forms_for_matching(entries):
+                failures.append(NO_FORM)
         except register.RegisterError as err:
             failures.append("the register does not load: %s" % err)
     with tempfile.TemporaryDirectory(prefix="awb-gate-selftest-") as tmp:
@@ -2266,6 +2274,71 @@ def install_hook(repo: Path, *, kb: bool = False, force: bool = False, fallback:
     return hooks_dir / "pre-commit"
 
 
+_FALLBACK_RE = re.compile(r"(?:'[^'\n]*'|[A-Za-z0-9_./+-]+) -m awb")
+"""The one part of a hook that differs from host to host: the interpreter of hook_fallback, quoted by shlex or a
+plain path."""
+STALE_HOOK = "awb gate --install"
+
+
+def _same_hook(text: str, want: str, installed: Path = INSTALLED_AWB) -> bool:
+    """True when the hook TEXT is WANT line for line. The line that names the fallback interpreter may name another
+    interpreter in the form of hook_fallback; every other byte is compared."""
+    seal = shlex.quote(str(installed))
+    head, tail = "if [ -x %s ]; then set -- %s; else set -- " % (seal, seal), "; fi"
+    got, exp = text.split("\n"), want.split("\n")
+    if len(got) != len(exp):
+        return False
+    for g, e in zip(got, exp):
+        if g == e:
+            continue
+        if not (e.startswith(head) and e.endswith(tail) and g.startswith(head) and g.endswith(tail)
+                and _FALLBACK_RE.fullmatch(g[len(head):len(g) - len(tail)])):
+            return False
+    return True
+
+
+def check_hooks(repo: Path, *, kb: bool = False, installed: Path = INSTALLED_AWB) -> list[str]:
+    """What is wrong with the three hooks of the commit gate in `repo`, empty when each one is the hook this release
+    writes (`install_hook`; with `kb`, the pre-commit hook of the knowledge base): a file of its own, executable,
+    the same text. A hook with the mark line and another body is not the hook. Raises GateError when git cannot say
+    where the hooks are."""
+    top = _toplevel(Path(repo))
+    try:
+        r = subprocess.run(["git", "-C", str(top), "config", "--get", "core.hooksPath"], capture_output=True,
+                           check=False, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise GateError("git cannot be run (%s)" % type(err).__name__) from None
+    if r.returncode == 0 and r.stdout.strip():
+        return ["the repository runs its hooks from core.hooksPath, not from its hooks folder"]
+    hooks_dir = Path(os.fsdecode(_git(top, "rev-parse", "--git-path", "hooks").strip()))
+    if not hooks_dir.is_absolute():
+        hooks_dir = top / hooks_dir
+    scripts = {
+        "pre-commit": hook_script(None, kb=kb, installed=installed),
+        "commit-msg": message_hook_script(None, installed=installed),
+        "pre-push": push_hook_script(None, installed=installed),
+    }
+    problems = []
+    for name in HOOK_NAMES:
+        hook = hooks_dir / name
+        try:
+            st = os.lstat(hook)
+        except OSError:
+            problems.append("%s: missing: %s" % (name, STALE_HOOK))
+            continue
+        if not stat.S_ISREG(st.st_mode) or not st.st_mode & 0o100:
+            problems.append("%s: not a file that can run: %s" % (name, STALE_HOOK))
+            continue
+        try:
+            text = hook.read_bytes()[:1 << 16].decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            problems.append("%s: cannot be read: %s" % (name, STALE_HOOK))
+            continue
+        if not _same_hook(text, scripts[name], installed):
+            problems.append("%s: not the hook of this release (stale or changed): %s" % (name, STALE_HOOK))
+    return problems
+
+
 # --------------------------------------------------------------------------- command line
 
 _SKIP_DIRS = frozenset((".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"))
@@ -2374,6 +2447,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--install", action="store_true",
                     help="write the commit hook of the repository: self-test first, then --staged")
     ap.add_argument("--kb", action="store_true", help="with --install: also run awb kb verify --staged")
+    ap.add_argument("--check-hooks", action="store_true",
+                    help="compare the three hooks of the repository (--repo, with --kb the ones of the knowledge "
+                         "base) with the ones this release writes: exit 0 the same, 1 with one line per hook")
     ap.add_argument("--force", action="store_true", help="with --install: replace a hook of another tool")
     ap.add_argument("paths", nargs="*", type=Path)
     try:
@@ -2388,6 +2464,17 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print("awb gate: the commit hook is installed: %s" % hook)
         return 0
+    if args.check_hooks:
+        try:
+            problems = check_hooks(args.repo if args.repo is not None else Path.cwd(), kb=args.kb)
+        except GateError as err:
+            print("awb gate: %s" % err, file=sys.stderr)
+            return 2
+        for line in problems:
+            print("awb gate: %s" % line)
+        if not problems:
+            print("awb gate: the three hooks are the ones of this release")
+        return 1 if problems else 0
     if not (args.staged or args.pushed or args.message or args.selftest or args.paths):
         # tcp-bytg ask 7 of 2026-11-21: the project rules say "awb gate before every commit"; inside a repository
         # the plain call is the check of what that commit takes

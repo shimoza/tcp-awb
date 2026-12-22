@@ -1584,6 +1584,16 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
                 if i == 0 and not force:
                     raise DatasetError("the folder of %s exists; give --force to build it again" % day)
             previous = _released_inputs(fd)
+            if out is None and not previous[0]:
+                # no record of a release beside the folders: the look back and the changelog have nothing to read.
+                # That is the state before the first release only; with release tags in the clone it is a lost
+                # record, and a build on it would look clean without having looked
+                public = release_dates(p, day)
+                if public is not None and len(public) > 1:
+                    raise DatasetError("%s is missing although %d release(s) are public (the newest %s): the look "
+                                       "back at the public state cannot run. Put the record back (facts.jsonl of "
+                                       "that release as %s), then build again"
+                                       % (kbreview.RELEASED, len(public) - 1, public[-2], kbreview.RELEASED))
             look_back(p, fd, previous[0])
             with tempfile.TemporaryDirectory(prefix=".dataset-", dir=pinned) as temp:
                 stage = Path(temp)
@@ -1606,8 +1616,10 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
                 return built
     except DatasetError:
         raise
+    except labnames.LabNamesError as err:
+        raise DatasetError("the dataset build failed: %s; no replacement was published" % err) from None
     except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError, kb.KBError,
-            price.PriceError, register.RegisterError, gate.GateError, labnames.LabNamesError) as err:
+            price.PriceError, register.RegisterError, gate.GateError) as err:
         raise DatasetError("the dataset build failed (%s); no replacement was published" % type(err).__name__) from None
 
 
@@ -1732,7 +1744,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
 
     since, released_facts, history = previous
     held = getattr(left, "held", {})
-    names = labnames.load(p)
+    names = labnames.load_kept(p)
     (root / CHANGES_FILE).write_text(changes_text(
         day, since, released_facts, history, records,
         withdraw=lambda kb_id, text: kb_id in held or names.count(text) > 0 or code_left(text, ours)), encoding="utf-8")
@@ -2123,9 +2135,13 @@ def clone_dir(p: config.Paths) -> Path:
 GIT_FIXED = (("core.hooksPath", "/dev/null"), ("core.fsmonitor", "false"), ("gpg.ssh.program", "ssh-keygen"))
 
 
-def _git_env() -> dict[str, str]:
+def _git_env(held: bool = False) -> dict[str, str]:
+    """The environment of a git or gh call. With `held` (a call in the clone) git takes the repository of the folder
+    it stands in and looks in no folder above it."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_CONFIG_KEY_")
            and not k.startswith("GIT_CONFIG_VALUE_")}
+    if held:
+        env["GIT_DIR"], env["GIT_WORK_TREE"] = ".git", "."
     env["GIT_CONFIG_COUNT"] = str(len(GIT_FIXED))
     for i, (key, value) in enumerate(GIT_FIXED):
         env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i] = key, value
@@ -2172,6 +2188,41 @@ def check_clone(clone: Path) -> None:
                                "nothing was published: remove it, the next put clones it again" % clone.name)
 
 
+def _pin_clone(clone: Path) -> int:
+    """The descriptor of the clone's folder for one git or gh call. The clone lies in a folder the work user may
+    write, so its name can stand for another folder a moment after check_clone. Every call therefore opens the
+    folder without following a link, proves on the descriptor that the folder and its .git are this user's and
+    writable by nobody else, and runs the program in that descriptor: the program stands in the folder that was
+    checked, whatever the name points to by then. Refused like check_clone."""
+    refused = DatasetError("the clone %s is not yours alone (a link, another owner or writable by others); "
+                           "nothing was published: remove it, the next put clones it again" % Path(clone).name)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    try:
+        fd = os.open(clone, flags)
+    except OSError:
+        raise refused from None
+    try:
+        checked = [fd]
+        try:
+            checked.append(os.open(".git", flags, dir_fd=fd))
+        except FileNotFoundError:
+            pass                        # no repository there: git says so itself, it is held to this folder (_run)
+        try:
+            for st in map(os.fstat, checked):
+                if st.st_uid != os.geteuid() or st.st_mode & 0o022:
+                    raise refused
+        finally:
+            for extra in checked[1:]:
+                os.close(extra)
+    except OSError:
+        os.close(fd)
+        raise refused from None
+    except DatasetError:
+        os.close(fd)
+        raise
+    return fd
+
+
 def _run(args: list[str], cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess:
     """One git or gh call. A failure names the command and its exit code, never its output."""
     shown = args[3:] if args[1:2] == ["-c"] else args[1:]          # the safe.directory setting names a path
@@ -2181,17 +2232,23 @@ def _run(args: list[str], cwd: Path | None = None, check: bool = True) -> subpro
     if command == "tag" and shown[1:2] == ["--list"]:
         command += " --list"
     program = args[0] if args[0] in ("git", "gh", "ssh-keygen") else "program"
+    # a call in the clone (every _git call and every gh call there) stands in the checked folder
+    pinned = _pin_clone(cwd) if cwd is not None and (args[:2] == ["git", "-c"] or args[0] == "gh") else None
     try:
         # umask 022: what git writes into the clone stays writable by the owner alone (check_clone), whatever the
         # owner's own umask
-        res = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=GIT_TIMEOUT, umask=0o022,
-                             env=_git_env() if args[0] in ("git", "gh") else None)
+        res = subprocess.run(args, cwd=cwd if pinned is None else "/proc/%d/fd/%d" % (os.getpid(), pinned),
+                             capture_output=True, text=True, timeout=GIT_TIMEOUT, umask=0o022,
+                             env=_git_env(held=pinned is not None) if args[0] in ("git", "gh") else None)
     except FileNotFoundError:
         raise DatasetError("%s is not installed" % program) from None
     except subprocess.TimeoutExpired:
         raise DatasetError("%s %s took longer than %d seconds" % (program, command, GIT_TIMEOUT)) from None
     except (OSError, UnicodeError):
         raise DatasetError("%s %s could not run" % (program, command)) from None
+    finally:
+        if pinned is not None:
+            os.close(pinned)
     if check and res.returncode != 0:
         raise DatasetError("%s %s failed (exit %d)" % (program, command, res.returncode))
     return res

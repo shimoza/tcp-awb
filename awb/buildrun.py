@@ -76,9 +76,10 @@ from awb.build_checks import (BUNDLE_MAX, CHECK_WAIT, TAIL_LINES, GitFailed, Sto
                               oversized, owner_identity, parse_result, resolve_ref, rev, roll_week, scan_commits,
                               unit_run)
 from awb.build_unit_side import KEY_IN_HOME, MODELS, SHA_RE, UUID_RE, handin
+from awb.build_checks import UNSTARTED
 from awb.build_units import (CLIENT, PROBE_UNIT, RESULTS, SMALL_MAX, UNIT_RE, Ctx, Ended, Host, Spec, _hidden, _read,
                              _take, _text, _write, board_read, board_write, client_argv, model_allow, name_binds,
-                             resolvers, wait)
+                             resolvers, start_unit, wait)
 
 
 # --------------------------------------------------------------------------- the fixed values
@@ -576,7 +577,7 @@ class Runner:
                     allow=allow, env={"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"},
                     stdin=ctx.folder / ("prompt.answer.txt" if session else "prompt.txt"),
                     stdout=ctx.folder / "result.json", stderr=ctx.folder / "agent.err")
-        return ctx, h.units.start(spec), deadline
+        return ctx, start_unit(h, spec), deadline
 
     def run_session(self, started) -> None:
         """Wait for the session's unit (stop-wanted stops it), record how it ended, then the rest."""
@@ -617,6 +618,10 @@ class Runner:
             check_answer(ctx, obj)
         except Stop as s:
             state = s.state
+        if ctx.unstarted and state in (None, "asked"):
+            # no hand-over of this session was read: the bundle and the status would be those of an earlier one
+            ctx.lines.append("- the %s unit did not start; nothing of it was read" % ctx.unstarted)
+            state = UNSTARTED
         if state is not None and state not in ("asked", "stopped: by_owner") and used == "login":
             texts = [raw, _read(ctx.folder / "agent.err", buildbudget.SCAN_MAX)]
             found, reset = buildbudget.find_limit(texts, h.wall())
@@ -943,6 +948,7 @@ class Runner:
                     at = os.lstat(r.folder / "result.json").st_mtime
                     self.after_agent(ctx, Ended("success", 0), deadline, at)
                 else:
+                    h.units.stop("awb-task-%s" % tid)      # a unit the runner gives up on never runs on
                     clean(h, ctx, "home")
                     self.finish(ctx, "interrupted")
                 continue

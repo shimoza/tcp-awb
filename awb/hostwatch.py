@@ -240,6 +240,8 @@ def _systemctl(args: list[str], run=subprocess.run) -> str | None:
                   timeout=30, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return None
+    if getattr(res, "returncode", 1) != 0:
+        return None             # systemctl did not reach the manager: no answer, never an empty one
     return res.stdout
 
 
@@ -257,9 +259,10 @@ def shown(text: str) -> list[dict]:
     return out
 
 
-def units(run=subprocess.run, earlier: list[dict] = ()) -> list[dict] | None:
+def units(run=subprocess.run, earlier: list[dict] = (), installed: bool | None = None) -> list[dict] | None:
     """The awb services whose last run failed and the awb timers that would not fire; None when systemd gave no
-    answer. `earlier` are the rows of the last check: a failed service that is starting again stays."""
+    answer. `earlier` are the rows of the last check: a failed service that is starting again stays. On a host that
+    has the watch timer (`installed`, as in `read`) a list without one awb unit file is no answer either."""
     listed = _systemctl(["list-unit-files", "awb-*.service", "awb-*.timer"], run)
     if listed is None:
         return None
@@ -269,7 +272,8 @@ def units(run=subprocess.run, earlier: list[dict] = ()) -> list[dict] | None:
         if len(cells) >= 2 and UNIT_RE.match(cells[0]) and "@" not in cells[0] and not SKIP_UNITS.match(cells[0]):
             files[cells[0]] = cells[1]
     if not files:
-        return []
+        there = (TIMER.exists() and not os.environ.get(STATE_ENV)) if installed is None else installed
+        return None if there else []
     text = _systemctl(["show", "-p", "Id", "-p", "ActiveState", "-p", "Result", *sorted(files)], run)
     if text is None:
         return None

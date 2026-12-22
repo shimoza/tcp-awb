@@ -376,6 +376,82 @@ inside() {
     return 1
 }
 
+# >>> work paths
+# The work user owns its home and the folders of the shared side, so a name below them can be a link at any moment.
+# mkdir, chown, chmod and install of this script never take such a path themselves: seal/workpath.py walks from the
+# home by descriptor, follows no link and sets owner and mode on the descriptor. A link or a file where a folder
+# must be ends the step. Every other path goes to the program as before.
+below_work() {
+    # below_work PATH: true when PATH lies below the home of the work user. Only a run as root goes this way: a
+    # run that is not root (a dry run, a step under the tests with its stand-in programs) changes no owner and
+    # takes the programs of its PATH; AWB_SETUP_WORKPATH=test is the tests' switch for this block itself
+    [ "$(id -u)" -eq 0 ] || [ "${AWB_SETUP_WORKPATH:-}" = test ] || return 1
+    [ "$work_home" != "<work-home>" ] || return 1
+    case "$1" in
+        "$work_home"/?*) return 0 ;;
+    esac
+    return 1
+}
+
+work_path() {
+    # work_path dir|own|mode|file PATH ARG...: seal/workpath.py on PATH, taken relative to the home
+    local what="$1" path="$2"
+    shift 2
+    python3 -I "$seal_dir/workpath.py" "$what" "$work_home" "${path#"$work_home"/}" "$@" ||
+        die "a place below the home of the work user could not be made safely: $path"
+}
+
+install() {
+    local orig=("$@") dir=0 owner=- group=- mode=- rest=() a
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -d) dir=1 ;;
+            -o) owner="$2"; shift ;;
+            -g) group="$2"; shift ;;
+            -m) mode="$2"; shift ;;
+            *) rest+=("$1") ;;
+        esac
+        shift
+    done
+    if [ "$dir" -eq 1 ] && [ "${#rest[@]}" -ge 1 ] && below_work "${rest[0]}"; then
+        for a in "${rest[@]}"; do
+            below_work "$a" || die "install -d mixes a place below the home of the work user with another"
+            work_path dir "$a" "$mode" "$owner" "$group"
+        done
+    elif [ "$dir" -eq 0 ] && [ "${#rest[@]}" -eq 2 ] && below_work "${rest[1]}"; then
+        work_path file "${rest[1]}" "$mode" "$owner" "$group" "${rest[0]}"
+    else
+        command install "${orig[@]}"
+    fi
+}
+
+mkdir() {
+    if [ $# -eq 2 ] && [ "$1" = -p ] && below_work "$2"; then
+        work_path dir "$2" - - -
+    elif [ $# -eq 1 ] && below_work "$1"; then
+        work_path dir "$1" - - -
+    else
+        command mkdir "$@"
+    fi
+}
+
+chown() {
+    if [ $# -eq 2 ] && below_work "$2"; then
+        work_path own "$2" "${1%%:*}" "$(case "$1" in *:*) printf '%s' "${1#*:}" ;; *) printf '%s' - ;; esac)"
+    else
+        command chown "$@"
+    fi
+}
+
+chmod() {
+    if [ $# -eq 2 ] && below_work "$2"; then
+        work_path mode "$2" "$1"
+    else
+        command chmod "$@"
+    fi
+}
+# <<< work paths
+
 guard() {
     # guard CMD ARG...: refuse a step that would touch the owner's vault or password store. Setting the mode of
     # the vault or the password store itself (chmod, not recursive) is the only exception.

@@ -294,6 +294,51 @@ def _check(req) -> tuple[str, list[str], dict, int, dict]:
 
 
 _BACKEND_S3 = re.compile(rb'\bbackend\s+"s3"\s*\{')
+_PROVISIONER = re.compile(r'(?m)^[\s{;]*(?:provisioner|connection)\b[^\n=]*\{|"(?:provisioner|connection)"\s*:')
+_LOCK_PROVIDER = re.compile(r'(?m)^\s*provider\s+"([^"]+)"\s*\{')
+PROVISIONER_LINE = "%s: a provisioner (local-exec, remote-exec, file) never runs with the run's credential"
+JSON_LINE = "%s: a .tf.json file (write it as .tf)"
+LOCK_LINE = "the lock file names the provider %s (only the providers of awb lab run terraform)"
+APPLY_LINE = "an apply names the plan file of awb lab run terraform"
+
+
+def _hcl(text: str) -> str:
+    """The text of a .tf file without its comments (a `#` or `//` inside a string ends the line too: the rest of
+    such a line is a string and holds no block)."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    return re.sub(r"(?m)(?:#|//).*$", "", text)
+
+
+def unit_refusals(files: dict[str, bytes], args: list[str]) -> list[str]:
+    """What the unit itself refuses in a request, whoever sent it (awb/labterraform.py checks the same on the side
+    of the session, which the unit does not rely on): a configuration in JSON, a provisioner or a connection block
+    in any .tf file, an apply without a plan file."""
+    out = []
+    for name in sorted(files):
+        if name.endswith(".tf.json"):
+            out.append(JSON_LINE % name)
+        elif name.endswith(".tf") and _PROVISIONER.search(_hcl(files[name].decode("utf-8", "replace"))):
+            out.append(PROVISIONER_LINE % name)
+    if args[0] == "apply" and not any(re.fullmatch(PLAN_FILE_RE, a) for a in args[1:]):
+        out.append(APPLY_LINE)
+    return out
+
+
+def lock_refusals(folder: Path) -> list[str]:
+    """The providers of the lock file of the folder that the unit runs with no credential: every one outside
+    labterraform.PROVIDERS. No lock file: no provider to run."""
+    from awb import labterraform
+
+    try:
+        text = (folder / ".terraform.lock.hcl").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    return [LOCK_LINE % n for n in _LOCK_PROVIDER.findall(text) if n not in labterraform.PROVIDERS]
+
+
+def _refused(lines: list[str]) -> dict:
+    text = "refused by the Terraform unit:\n" + "\n".join("- " + x for x in lines) + "\n"
+    return {"code": 2, "out": "", "files": {}, "err": base64.b64encode(text.encode("utf-8")).decode("ascii")}
 
 
 def _s3_backend(folder: Path) -> bool:
@@ -324,14 +369,23 @@ def execute(req, terraform: str | None = None, mirror: str | None = None, work: 
     terraform, mirror = terraform or TERRAFORM, mirror or MIRROR
     rel, args, env, seconds, files = _check(req)
     started = time.monotonic()
+    content = {name: base64.b64decode(b64, validate=True) for name, b64 in files.items()}
+    refused = unit_refusals(content, args)
+    if refused:
+        env.clear()
+        return _refused(refused)
     ws = Path(tempfile.mkdtemp(prefix="awb-tf-", dir=work))
     try:
-        for name, b64 in files.items():
+        for name, data in content.items():
             path = ws / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(base64.b64decode(b64, validate=True))
+            path.write_bytes(data)
         folder = ws / rel
         folder.mkdir(parents=True, exist_ok=True)
+        refused = lock_refusals(folder)
+        if refused:
+            env.clear()
+            return _refused(refused)
         home = ws / ".awb-home"
         home.mkdir()
         cfg = home / "terraform.rc"
@@ -369,6 +423,10 @@ def execute(req, terraform: str | None = None, mirror: str | None = None, work: 
             if left_record:
                 answer["backend"] = base64.b64encode(left_record).decode("ascii")
             return answer
+        refused = lock_refusals(folder)          # the lock file as the init left it
+        if refused:
+            env.clear()
+            return _refused(refused)
         left = seconds - (time.monotonic() - started)
         if left <= 0:
             return {"code": 124, "out": "", "files": {},
