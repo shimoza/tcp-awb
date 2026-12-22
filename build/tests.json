@@ -47214,8 +47214,15 @@
    "name": "the doctor on windows carries the awb exe line and the pack line",
    "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_doctor_on_windows_carries_the_awb_exe_line_and_the_pack_line",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_pdf_that_was_skipped_for_want_of_poppler_is_an_error_not_a_clean_case",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a pdf that was skipped for want of poppler is an error not a clean case",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_pdf_that_was_skipped_for_want_of_poppler_is_an_error_not_a_clean_case",
+   "status": "pass"
   }
  ],
- "total_tests": 6745,
+ "total_tests": 6746,
  "checked": "2026-11-22"
 }

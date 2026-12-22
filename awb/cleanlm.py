@@ -621,11 +621,14 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
                     if col == "model" and model is None:
                         continue
                     rec = cc.clean_once(case, work, "docs", llm=llm)
-                    if rec["error"]:                    # a case that could not run says nothing about the cleaning
+                    # a file that was skipped and gave no copy was not read (a pdf on a laptop without poppler):
+                    # nothing of it can leak, so it would count as clean; no case of the pack skips on the host
+                    error = rec["error"] or (NOT_READ if rec["skipped"] and not rec["outputs"] else None)
+                    if error:                           # a case that could not run says nothing about the cleaning
                         row[col]["error"] += 1
                         if result["first_error"] is None:
                             # the class of the exception, the module and the id of the invented case: never a text
-                            result["first_error"] = (_class_name(rec["error"]), name, str(case["id"]))
+                            result["first_error"] = (_class_name(error), name, str(case["id"]))
                         continue
                     row[col]["ran"] += 1
                     row[col]["leak"] += bool(rec["leaks"])
@@ -666,6 +669,7 @@ def _class_name(text) -> str:
 
 
 MISSING_MODULE_ERRORS = ("ModuleNotFoundError", "ImportError")
+NOT_READ = "FileNotRead"                                # no exception: awb clean skipped the file of the case
 
 
 def _measure_problems(result: dict, model) -> list[str]:
@@ -680,6 +684,8 @@ def _measure_problems(result: dict, model) -> list[str]:
         hint = ("a case that builds a docx, pptx, xlsx or pdf needs python-docx, python-pptx, openpyxl or reportlab "
                 "on this laptop: py -m pip install --user python-docx python-pptx openpyxl reportlab, or name the "
                 "modules with --only" if cls in MISSING_MODULE_ERRORS
+                else "awb clean skipped the file of the case and made no copy, as it does for a pdf when the poppler "
+                     "tools are missing: awb clean doctor names them" if cls == NOT_READ
                 else "awb clean doctor checks the install; send this line to the Workbench")
         out.append("%d of %d case runs ended in an error; the first one: %s in %s %s (%s)"
                    % (result["errors"], runs, cls, module, case_id, hint))
