@@ -55,6 +55,19 @@ def build(inbox):
 CASES = [{"id": "needs-docx", "values": [], "keep": [], "build": build}]
 '''
 
+PDF = '''
+def build(inbox):
+    from reportlab.pdfgen import canvas
+    p = inbox / "note.pdf"
+    c = canvas.Canvas(str(p))
+    c.drawString(72, 720, "the backup job runs at night")
+    c.save()
+    return p
+
+
+CASES = [{"id": "a-pdf", "values": ["a value that cannot leak from a file nobody read"], "keep": [], "build": build}]
+'''
+
 EMPTY = "CASES = []\n"
 
 
@@ -65,7 +78,8 @@ def repo(tmp_path, monkeypatch):
     wipe = root / "calibration" / "redteam" / "wipe"
     wipe.mkdir(parents=True)
     shutil.copy(PACK / "clean_compare.py", wipe / "clean_compare.py")
-    for name, text in (("good", GOOD), ("broken", BROKEN), ("needsdocx", NEEDS_DOCX), ("empty", EMPTY)):
+    for name, text in (("good", GOOD), ("broken", BROKEN), ("needsdocx", NEEDS_DOCX), ("empty", EMPTY),
+                       ("pdf", PDF)):
         (wipe / ("cases_%s.py" % name)).write_text(text, encoding="utf-8")
     monkeypatch.setenv(cleanlm.REPO_ENV, str(root))
     monkeypatch.setenv(laptop.HOME_ENV, str(tmp_path / "laptop"))
@@ -168,6 +182,22 @@ def test_a_missing_python_module_names_the_packages_to_install(repo):
     res = cleanlm.measure(only=["needsdocx"], say=lines.append)
     assert res["first_error"][0] == "ModuleNotFoundError"
     assert any("ModuleNotFoundError" in x and "pip install --user python-docx" in x for x in lines)
+
+
+def test_a_pdf_that_was_skipped_for_want_of_poppler_is_an_error_not_a_clean_case(repo, monkeypatch, capsys):
+    """The full pack with Windows simulated and no poppler: nine pdf cases were skipped, made no copy and counted
+    as cases without a leak."""
+    from awb import portable
+    lines: list[str] = []
+    assert cleanlm.measure(only=["pdf"], say=lines.append)["errors"] == 0       # with poppler the case runs
+    monkeypatch.setattr(portable, "poppler", lambda name: None)
+    lines = []
+    res = cleanlm.measure(only=["pdf"], say=lines.append)
+    assert res["errors"] == 1 and res["first_error"] == ("FileNotRead", "pdf", "a-pdf")
+    assert _row(lines, "pdf").split()[:6] == ["pdf", "1", "|", "-", "-", "|"] and "<- ERROR" in _row(lines, "pdf")
+    assert any("FileNotRead in pdf a-pdf" in x and "poppler" in x and "awb clean doctor" in x for x in lines)
+    assert lines[-1].startswith("measure: NOT VALID")
+    assert cleanlm.measure_main(["--only", "pdf"]) == 1
 
 
 def test_a_model_that_answers_no_piece_makes_the_measure_invalid(repo, capsys):

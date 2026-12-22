@@ -49643,8 +49643,15 @@
    "name": "the dispatcher answers a hook module that raises",
    "run": ".venv/bin/pytest tests/test_hook_not_loaded.py::test_the_dispatcher_answers_a_hook_module_that_raises",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_valid_1222.py::test_a_pdf_that_was_skipped_for_want_of_poppler_is_an_error_not_a_clean_case",
+   "phase": "owner-word-2026-12-22-clean-measure-windows",
+   "name": "a pdf that was skipped for want of poppler is an error not a clean case",
+   "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_a_pdf_that_was_skipped_for_want_of_poppler_is_an_error_not_a_clean_case",
+   "status": "pass"
   }
  ],
- "total_tests": 7092,
+ "total_tests": 7093,
  "checked": "2026-11-22"
 }

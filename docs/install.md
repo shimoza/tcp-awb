@@ -180,7 +180,8 @@ are for WSL only.
   counts only when every case ran: a case run that ended in an error stands in the last column of its module (a
   module in which no case ran shows `-`, never 0), the class of the first error is named, and the measure ends with
   `measure: NOT VALID` and exit code 1. The same holds for a pack without a case and for a model that answered no
-  piece. On Windows the transcripts take about a minute with the rules alone; a table after a second measured
+  piece. A case whose file was skipped without a copy (a pdf without the poppler tools) is such an error too,
+  named `FileNotRead`. On Windows the transcripts take about a minute with the rules alone; a table after a second measured
   nothing.
 - Nothing in this path opens a network connection to another machine (`--llm` talks to the loopback address
   only). `--put` is the one exception: the clean copies (never the
