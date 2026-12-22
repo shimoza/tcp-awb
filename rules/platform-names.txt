@@ -199,3 +199,50 @@ part win
 part eu
 part de
 part nl
+
+# --- words of the public TCP documentation the word lists lack (each on five of its pages or more, read one by one on
+# 2026-12-22). A name made of these and ordinary words only (cni-install) is found in its joined form alone; the same words
+# in prose (the CNI install) are free. A short word that could as well be somebody's initials stays out.
+part apiserver
+part asc
+part autobk
+part by
+part cbc
+part cfg
+part ci
+part cloudservers
+part cni
+part conn
+part cp
+part crd
+part ctl
+part dbs
+part dryrun
+part eips
+part eni
+part ep
+part ext
+part fgs
+part gcm
+part idp
+part img
+part in
+part ips
+part kube
+part loadbalancer
+part manualbk
+part no
+part nodepool
+part nodeport
+part publicip
+part pvc
+part ro
+part rsa
+part sa
+part securitygroups
+part sh
+part sqlserver
+part sys
+part vgw
+part virt
+part wan

@@ -330,7 +330,9 @@ CLI `awb spawn KIND --goal TEXT [--customer CODE] [--tag T]...`, `awb projects l
 ## `awb/cli.py`
 
 `awb init`, `awb intake [--customer CODE|new] [--review] FILE...`, `awb register add CODE KIND FORM...` (several
-forms in one write; `-` reads them from standard input), `awb register find WORD...` (the code and the kind of the
+forms in one write; `-` reads them from standard input; then `backscan.report(new, p)` prints where the new forms already
+stand, `awb/backscan.py`: `scan(entries, p, limit=None) -> Result(hits, unread, closed, read, binary)`, the exit code never
+changes), `awb register find WORD...` (the code and the kind of the
 entry whose form is these words or `no code`; the owner's terminal only, refused in a pipe, as the work user and in an
 assistant session),
 `awb register new CUST|PART` (prints a fresh code; PERS, ORG and SITE are refused with a line that names `--review`),

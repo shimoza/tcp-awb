@@ -47032,8 +47032,99 @@
    "name": "the rule against real names reads the same in every rule text",
    "run": ".venv/bin/pytest tests/test_harvest.py::test_the_rule_against_real_names_reads_the_same_in_every_rule_text",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_a_form_that_stands_nowhere_gives_one_line",
+   "phase": "leak-2026-12-22",
+   "name": "a form that stands nowhere gives one line",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_a_form_that_stands_nowhere_gives_one_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_every_place_is_named_the_public_one_first_and_the_name_never",
+   "phase": "leak-2026-12-22",
+   "name": "every place is named the public one first and the name never",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_every_place_is_named_the_public_one_first_and_the_name_never",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_only_the_new_forms_are_searched",
+   "phase": "leak-2026-12-22",
+   "name": "only the new forms are searched",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_only_the_new_forms_are_searched",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_a_file_name_with_the_name_is_shown_without_it",
+   "phase": "leak-2026-12-22",
+   "name": "a file name with the name is shown without it",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_a_file_name_with_the_name_is_shown_without_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_a_name_with_an_umlaut_in_an_escaped_json_file_is_found",
+   "phase": "leak-2026-12-22",
+   "name": "a name with an umlaut in an escaped json file is found",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_a_name_with_an_umlaut_in_an_escaped_json_file_is_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_the_fast_check_loses_no_shape_the_matcher_finds",
+   "phase": "leak-2026-12-22",
+   "name": "the fast check loses no shape the matcher finds",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_the_fast_check_loses_no_shape_the_matcher_finds",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_a_place_that_cannot_be_read_is_named_and_the_form_is_stored",
+   "phase": "leak-2026-12-22",
+   "name": "a place that cannot be read is named and the form is stored",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_a_place_that_cannot_be_read_is_named_and_the_form_is_stored",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_many_closed_files_are_counted_per_folder_and_empty_marks_left_out",
+   "phase": "leak-2026-12-22",
+   "name": "many closed files are counted per folder and empty marks left out",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_many_closed_files_are_counted_per_folder_and_empty_marks_left_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_a_slow_search_ends_at_its_limit_and_says_what_is_left",
+   "phase": "leak-2026-12-22",
+   "name": "a slow search ends at its limit and says what is left",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_a_slow_search_ends_at_its_limit_and_says_what_is_left",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_a_search_that_breaks_never_loses_the_registration",
+   "phase": "leak-2026-12-22",
+   "name": "a search that breaks never loses the registration",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_a_search_that_breaks_never_loses_the_registration",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_backscan.py::test_ctrl_c_in_the_middle_keeps_what_was_found",
+   "phase": "leak-2026-12-22",
+   "name": "ctrl c in the middle keeps what was found",
+   "run": ".venv/bin/pytest tests/test_register_backscan.py::test_ctrl_c_in_the_middle_keeps_what_was_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_a_name_of_platform_words_is_found_joined_and_never_in_prose",
+   "phase": "leak-2026-12-22",
+   "name": "a name of platform words is found joined and never in prose",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_a_name_of_platform_words_is_found_joined_and_never_in_prose",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_names.py::test_one_unknown_word_keeps_a_name_wide",
+   "phase": "leak-2026-12-22",
+   "name": "one unknown word keeps a name wide",
+   "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_one_unknown_word_keeps_a_name_wide",
+   "status": "pass"
   }
  ],
- "total_tests": 6719,
+ "total_tests": 6732,
  "checked": "2026-11-22"
 }

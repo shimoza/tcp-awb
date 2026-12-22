@@ -137,6 +137,19 @@ def test_a_name_of_known_words_counts_as_its_own_token_only():
     assert len(labnames.Names(["s3.large.2", "eu-de-01", "te_admin", "tcp-10491", "coredns", "server"])) == 0
 
 
+@pytest.mark.parametrize("name, prose", [("cni-install", "the CNI install fails"), ("eips-by-ci", "EIPs by CI"),
+                                         ("kube-nodepool-cfg", "a kube nodepool cfg")])
+def test_a_name_of_platform_words_is_found_joined_and_never_in_prose(name, prose):
+    names = labnames.Names([name])
+    assert names.count(prose) == 0
+    assert names.count("the job %s ended" % name) == 1 and names.count(name.upper().replace("-", "_")) == 1
+
+
+def test_one_unknown_word_keeps_a_name_wide():
+    names = labnames.Names(["cni-%s-install" % fx.LAB_ACRONYM])
+    assert names.count("the CNI %s install" % fx.LAB_ACRONYM) == 1 and names.count("the CNI install") == 0
+
+
 def test_the_table_of_resources_gives_names_and_no_prose():
     text = ("| handle | id | type | region | cost class | expiry | state | note |\n|---|---|---|---|---|---|---|---|\n"
             "| ecs-1 | %s | ECS %s s3.large.2, first-boot script | eu-de | x | - | live | - |\n"

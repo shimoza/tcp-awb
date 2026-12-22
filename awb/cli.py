@@ -157,7 +157,7 @@ def _cmd_register_add(args, p: config.Paths) -> int:
         forms = [f for f in forms if f.strip()]
         if not forms:
             return _err("register add: no form was read from standard input")
-    register.add_forms(p.register, args.code, args.kind, forms)
+    new = register.add_forms(p.register, args.code, args.kind, forms)
     active = sum(1 for e in register.load(p.register) if e.code == args.code and e.status == "active")
     print("added %d form(s) to %s (%d active)" % (len(forms), args.code, active))
     if args.kind == "CUST" and args.code.count("-") == 1:
@@ -167,6 +167,9 @@ def _cmd_register_add(args, p: config.Paths) -> int:
         except OSError:
             print("register add: the outbox folder of %s could not be made; awb spawn as the work user will "
                   "refuse the code until an intake ran" % args.code, file=sys.stderr)
+    from awb import backscan
+
+    backscan.report(new, p)
     return EXIT_OK
 
 
