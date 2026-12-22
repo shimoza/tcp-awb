@@ -47629,6 +47629,293 @@
    "status": "pass"
   },
   {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iam]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity service under any name [iam]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iam]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iam-pub]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity service under any name [iam-pub]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iam-pub]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iam-x]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity service under any name [iam-x]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iam-x]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iamx]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity service under any name [iamx]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[iamx]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[sts]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity service under any name [sts]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[sts]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[sts-eu]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity service under any name [sts-eu]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_service_under_any_name[sts-eu]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/users]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3/users]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/users]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/groups/abc]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3/groups/abc]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/groups/abc]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/auth/tokens]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3/auth/tokens]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/auth/tokens]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3.0/OS-CREDENTIAL/credentials]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3.0/OS-CREDENTIAL/credentials]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3.0/OS-CREDENTIAL/credentials]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3.0/OS-AGENCY/agencies]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3.0/OS-AGENCY/agencies]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3.0/OS-AGENCY/agencies]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3-ext/auth/assumerole]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3-ext/auth/assumerole]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3-ext/auth/assumerole]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/OS-FEDERATION/x]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3/OS-FEDERATION/x]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/OS-FEDERATION/x]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/V3/Users]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/V3/Users]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/V3/Users]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/%75sers]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v3/%75sers]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v3/%75sers]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v5/users]",
+   "phase": "security-2026-12-22",
+   "name": "no write reaches an identity path under another service name [/v5/users]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_no_write_reaches_an_identity_path_under_another_service_name[/v5/users]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_a_listed_service_still_writes_and_every_service_still_reads",
+   "phase": "security-2026-12-22",
+   "name": "a listed service still writes and every service still reads",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_a_listed_service_still_writes_and_every_service_still_reads",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_a_service_outside_the_list_takes_no_write_until_the_owner_names_it",
+   "phase": "security-2026-12-22",
+   "name": "a service outside the list takes no write until the owner names it",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_a_service_outside_the_list_takes_no_write_until_the_owner_names_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_the_default_list_holds_what_is_written_today_and_no_identity_service",
+   "phase": "security-2026-12-22",
+   "name": "the default list holds what is written today and no identity service",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_the_default_list_holds_what_is_written_today_and_no_identity_service",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[ecs, vpc-True]",
+   "phase": "security-2026-12-22",
+   "name": "keys conf refuses an identity service in the line [ecs, vpc-True]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[ecs, vpc-True]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[sfs-turbo-True]",
+   "phase": "security-2026-12-22",
+   "name": "keys conf refuses an identity service in the line [sfs-turbo-True]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[sfs-turbo-True]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[-True]",
+   "phase": "security-2026-12-22",
+   "name": "keys conf refuses an identity service in the line [-True]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[-True]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[iam-False]",
+   "phase": "security-2026-12-22",
+   "name": "keys conf refuses an identity service in the line [iam-False]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[iam-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[ecs, iam-pub-False]",
+   "phase": "security-2026-12-22",
+   "name": "keys conf refuses an identity service in the line [ecs, iam-pub-False]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[ecs, iam-pub-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[sts-False]",
+   "phase": "security-2026-12-22",
+   "name": "keys conf refuses an identity service in the line [sts-False]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[sts-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[ECS-False]",
+   "phase": "security-2026-12-22",
+   "name": "keys conf refuses an identity service in the line [ECS-False]",
+   "run": ".venv/bin/pytest tests/test_tw_identity_fence.py::test_keys_conf_refuses_an_identity_service_in_the_line[ECS-False]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"terraform_data\" \"x\" {\\n  provisioner \"local-exec\" {\\n    command = \"id > marker\"\\n  }\\n}\\n]",
+   "phase": "security-2026-12-22",
+   "name": "a provisioner never reaches terraform [resource \"terraform_data\" \"x\" {\\n  provisioner \"local-exec\" {\\n    command = \"id > marker\"\\n  }\\n}\\n]",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"terraform_data\" \"x\" {\\n  provisioner \"local-exec\" {\\n    command = \"id > marker\"\\n  }\\n}\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"opentelekomcloud_vpc_v1\" \"a\" {\\n\\tprovisioner \"remote-exec\" {\\n  }\\n}\\n]",
+   "phase": "security-2026-12-22",
+   "name": "a provisioner never reaches terraform [resource \"opentelekomcloud_vpc_v1\" \"a\" {\\n\\tprovisioner \"remote-exec\" {\\n  }\\n}\\n]",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"opentelekomcloud_vpc_v1\" \"a\" {\\n\\tprovisioner \"remote-exec\" {\\n  }\\n}\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"opentelekomcloud_vpc_v1\" \"a\" { /* x */\\n  provisioner   \"file\"   {\\n  }\\n}\\n]",
+   "phase": "security-2026-12-22",
+   "name": "a provisioner never reaches terraform [resource \"opentelekomcloud_vpc_v1\" \"a\" { /* x */\\n  provisioner   \"file\"   {\\n  }\\n}\\n]",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"opentelekomcloud_vpc_v1\" \"a\" { /* x */\\n  provisioner   \"file\"   {\\n  }\\n}\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"opentelekomcloud_vpc_v1\" \"a\" {\\n  connection {\\n    host = \"x\"\\n  }\\n}\\n]",
+   "phase": "security-2026-12-22",
+   "name": "a provisioner never reaches terraform [resource \"opentelekomcloud_vpc_v1\" \"a\" {\\n  connection {\\n    host = \"x\"\\n  }\\n}\\n]",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provisioner_never_reaches_terraform[resource \"opentelekomcloud_vpc_v1\" \"a\" {\\n  connection {\\n    host = \"x\"\\n  }\\n}\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_configuration_in_json_never_reaches_terraform",
+   "phase": "security-2026-12-22",
+   "name": "a configuration in json never reaches terraform",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_configuration_in_json_never_reaches_terraform",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provider_outside_the_two_of_a_lab_run_is_refused_before_the_init[registry.terraform.io/hashicorp/http]",
+   "phase": "security-2026-12-22",
+   "name": "a provider outside the two of a lab run is refused before the init [registry.terraform.io/hashicorp/http]",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provider_outside_the_two_of_a_lab_run_is_refused_before_the_init[registry.terraform.io/hashicorp/http]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provider_outside_the_two_of_a_lab_run_is_refused_before_the_init[registry.terraform.io/hashicorp/aws]",
+   "phase": "security-2026-12-22",
+   "name": "a provider outside the two of a lab run is refused before the init [registry.terraform.io/hashicorp/aws]",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provider_outside_the_two_of_a_lab_run_is_refused_before_the_init[registry.terraform.io/hashicorp/aws]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provider_outside_the_two_of_a_lab_run_is_refused_before_the_init[registry.terraform.io/hashicorp/external]",
+   "phase": "security-2026-12-22",
+   "name": "a provider outside the two of a lab run is refused before the init [registry.terraform.io/hashicorp/external]",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provider_outside_the_two_of_a_lab_run_is_refused_before_the_init[registry.terraform.io/hashicorp/external]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_provider_an_init_added_is_refused_before_the_command_with_the_credential",
+   "phase": "security-2026-12-22",
+   "name": "a provider an init added is refused before the command with the credential",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_provider_an_init_added_is_refused_before_the_command_with_the_credential",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_an_apply_names_a_plan_file",
+   "phase": "security-2026-12-22",
+   "name": "an apply names a plan file",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_an_apply_names_a_plan_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labtfexec_unit_checks.py::test_a_plain_folder_of_the_two_providers_runs_as_before",
+   "phase": "security-2026-12-22",
+   "name": "a plain folder of the two providers runs as before",
+   "run": ".venv/bin/pytest tests/test_labtfexec_unit_checks.py::test_a_plain_folder_of_the_two_providers_runs_as_before",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keys_lease_before_keyed.py::test_a_keyed_create_waits_for_the_end_of_a_lease",
+   "phase": "security-2026-12-22",
+   "name": "a keyed create waits for the end of a lease",
+   "run": ".venv/bin/pytest tests/test_keys_lease_before_keyed.py::test_a_keyed_create_waits_for_the_end_of_a_lease",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keys_lease_before_keyed.py::test_without_a_lease_a_keyed_create_is_sent_as_before",
+   "phase": "security-2026-12-22",
+   "name": "without a lease a keyed create is sent as before",
+   "run": ".venv/bin/pytest tests/test_keys_lease_before_keyed.py::test_without_a_lease_a_keyed_create_is_sent_as_before",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keys_lease_before_keyed.py::test_the_note_of_a_lease_outlives_a_restart_and_a_hand_over",
+   "phase": "security-2026-12-22",
+   "name": "the note of a lease outlives a restart and a hand over",
+   "run": ".venv/bin/pytest tests/test_keys_lease_before_keyed.py::test_the_note_of_a_lease_outlives_a_restart_and_a_hand_over",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_keys_lease_before_keyed.py::test_a_failed_lease_notes_nothing",
+   "phase": "security-2026-12-22",
+   "name": "a failed lease notes nothing",
+   "run": ".venv/bin/pytest tests/test_keys_lease_before_keyed.py::test_a_failed_lease_notes_nothing",
+   "status": "pass"
+  },
+  {
    "id": "tests/test_seal_work_paths.py::test_a_run_that_is_not_root_takes_the_programs_of_its_path",
    "phase": "security-2026-12-22",
    "name": "a run that is not root takes the programs of its path",
@@ -47643,6 +47930,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 6806,
+ "total_tests": 6847,
  "checked": "2026-11-22"
 }

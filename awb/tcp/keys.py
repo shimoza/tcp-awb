@@ -107,6 +107,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -130,6 +131,35 @@ HANDLE_OPS = ("call", "lab_call", "lab_run", "lab_obs")
 """The ops whose request may carry a bucket token (awb/handles.py) that the service fills with the real name."""
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 NO_WRITE_SERVICES = frozenset({"iam"})
+NO_WRITE_PREFIXES = ("iam", "sts")
+"""A service name that starts so is an identity service whatever follows (a second host name of it): no key of the
+service signs a write there."""
+IDENTITY_PATHS = ("/v3/users", "/v3/groups", "/v3/auth/", "/v3/roles", "/v3/domains", "/v3/os-", "/v3.0/os-",
+                  "/v3-ext/", "/v5/users", "/v5/groups", "/v5/policies", "/v5/agencies")
+"""The paths of users, groups, credentials, agencies and federation of the identity API: no write on them under
+any service name. Compared in lower case."""
+TENANT_WRITE_SERVICES = ("as", "bms", "cbr", "cce", "ces", "css", "dcs", "dds", "deh", "dms", "dns", "ecs", "eip",
+                         "elb", "evs", "ims", "lts", "nat", "obs", "rds", "sdrs", "sfs", "sfs-turbo", "smn", "swr",
+                         "vpc", "vpcep", "vpn")
+"""The services a customer tenant in write mode takes a write on when keys.conf has no `tenant_write_services` line:
+compute, network, storage and databases, what a migration builds. The line replaces the list; an identity service is
+never in it."""
+TENANT_WRITE_SERVICE_LINE = ("refused: write mode signs no write to the service %s; the owner names it in "
+                             "tenant_write_services of keys.conf and runs awb keys unlock")
+
+
+def identity_write(service, path) -> bool:
+    """True when a write would go to the identity service: by the name of the service or by the path."""
+    name = service if isinstance(service, str) else ""
+    low = urllib.parse.unquote(path).lower() if isinstance(path, str) else ""
+    return name in NO_WRITE_SERVICES or name.startswith(NO_WRITE_PREFIXES) or low.startswith(IDENTITY_PATHS)
+
+
+def tenant_write_services(settings: dict) -> frozenset[str]:
+    """The services of the `tenant_write_services` line, or the default list; never an identity service."""
+    value = settings.get("tenant_write_services")
+    names = TENANT_WRITE_SERVICES if value is None else [s.strip() for s in str(value).split(",") if s.strip()]
+    return frozenset(s for s in names if _SERVICE_NAME_RE.match(s) and not identity_write(s, ""))
 _NOT_ASKED = object()
 """The caller's project was not looked up: the owner, the console or a direct call of a test (K4)."""
 LAB_WRITE_LINE = "refused: lab write outside the lab_writes list of keys.conf, service %s"
@@ -797,6 +827,10 @@ def text_without_user_data(text, note=None):
 
 
 KEYED_FILE = "lab-keyed.json"
+LEASES_KEY = "leases given"
+"""The key of the vault file under which the ends of the leases stand: no alias has a blank in it."""
+LEASE_KEYED_LINE = ("refused: a lease of %s is out until %s: no server with the key of the tenant in its user data "
+                    "before that (the lease holder could read the disk of such a server)")
 """C-07: the vault file of the servers that may hold the tenant key in their user data (Service.keyed)."""
 
 
@@ -850,6 +884,7 @@ class Service:
 
         self.obs_jobs = labobs.Jobs()     # LO: the transfers running in this process; their records are on disk
         self.keyed: dict[str, list[dict]] = {}   # F2: the servers with the tenant key in their user data
+        self.leases: dict[str, float] = {}       # the end (epoch seconds) of the last lease given per tenant
         self._keyed_read = False                 # C-07: the list is also in the vault file KEYED_FILE, read once
         from awb import handles
 
@@ -1481,7 +1516,7 @@ class Service:
             digest = _digest(tenants, settings)
             (admin, admin_path, _), (call, call_path, _) = self._servers
             line = {"tenants": tenants, "settings": settings, "digest": digest, "admin_fd": admin.fileno(),
-                    "keyed": dict(self.keyed),
+                    "keyed": dict(self.keyed), "leases": dict(self.leases),
                     "call_fd": call.fileno(), "admin_path": str(admin_path), "call_path": str(call_path)}
 
             def check(reply: dict) -> str | None:
@@ -2050,9 +2085,9 @@ class Service:
                 raise Refused("a write needs the code of an active project")
         if not isinstance(service, str) or not _SERVICE_NAME_RE.match(service):
             raise Refused("a service name reads like ecs or vpc")
-        if method in WRITE_METHODS and service in NO_WRITE_SERVICES:
+        if method in WRITE_METHODS and identity_write(service, path):
             raise Refused("the key service does not write to %s; credentials and identities are an owner task"
-                          % service)
+                          % ("iam" if service not in NO_WRITE_SERVICES else service))
         if not _plain_path(path):
             raise Refused(path_refusal(path))
         if method in WRITE_METHODS:
@@ -2098,6 +2133,10 @@ class Service:
                                             endpoint=self.endpoint, fill_pairs=tenant.get("roles"), alias=alias)
             if with_key:
                 keyed_name_check(body)
+                until = self.lease_until(alias)
+                if until:
+                    raise Refused(LEASE_KEYED_LINE % (alias, datetime.fromtimestamp(until, timezone.utc).strftime(
+                        "%H:%M UTC")))
                 if script != "sqlbackup" and self._bucket_tenant_named(alias):
                     # the lab key reaches both exchange buckets there; the sqlserver key reaches its bucket only
                     raise Refused(KEYED_BUCKET_TENANT_LINE % alias)
@@ -2470,9 +2509,11 @@ class Service:
             # TW: only in write mode (the checks above), like a write of the lab key: an active project, never IAM
             if not (isinstance(project, str) and _PROJECT_RE.fullmatch(project) and self._active_project(project)):
                 raise Refused("a write needs the code of an active project")
-            if service in NO_WRITE_SERVICES:
+            if identity_write(service, path):
                 raise Refused("the key service does not write to %s here; a lab run on the tenant does (awb lab run "
-                              "start --tenant %s)" % (service, alias))
+                              "start --tenant %s)" % ("iam", alias))
+            if service not in tenant_write_services(self.settings):
+                raise Refused(TENANT_WRITE_SERVICE_LINE % service)
         if service == "obs":
             if auth == "login":
                 raise Refused(readonly.OBS_LINE % alias if not write else "refused: the write credential of %s is a "
@@ -2673,10 +2714,22 @@ class Service:
                 (r.data or {}).get("error"), dict) else None
             raise Refused("the lease failed: IAM answered HTTP %d%s" % (
                 r.status, " %s" % code if isinstance(code, str) and re.match(r"^[A-Za-z0-9._]{1,30}\Z", code) else ""))
+        with self.lock:
+            self._keyed_load()
+            self.leases[alias] = max(self.leases.get(alias, 0.0), time.time() + minutes * 60)
+            self._keyed_save()
         self._log(uid, alias, "lab", "LEASE", "iam", region, "%d %s %dmin" % (r.status, cred["access"][:4], minutes),
                   project)
         return {"ok": True, "tenant": alias, "region": region, "minutes": minutes, "ak": cred["access"],
                 "sk": cred["secret"], "token": cred["securitytoken"], "expires_at": cred.get("expires_at")}
+
+    def lease_until(self, alias: str) -> float | None:
+        """The end of a lease of the tenant that is still out, or None. The service notes every lease it gives, in
+        memory and in the vault file beside the keyed servers, so a restart does not forget one."""
+        with self.lock:
+            self._keyed_load()
+            until = self.leases.get(alias, 0.0)
+        return until if until > time.time() else None
 
     def _keyed_file(self) -> Path | None:
         try:
@@ -2697,6 +2750,10 @@ class Service:
             return
         if not isinstance(data, dict):
             return
+        given = data.get(LEASES_KEY)
+        for alias, until in (given.items() if isinstance(given, dict) else ()):
+            if isinstance(alias, str) and isinstance(until, (int, float)) and not isinstance(until, bool):
+                self.leases[alias] = max(self.leases.get(alias, 0.0), float(until))
         for alias, rows in data.items():
             if not isinstance(alias, str) or not isinstance(rows, list):
                 continue
@@ -2720,7 +2777,11 @@ class Service:
         try:
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump({a: r for a, r in self.keyed.items() if r}, fh)
+                rows: dict = {a: r for a, r in self.keyed.items() if r}
+                live = {a: t for a, t in self.leases.items() if t > time.time()}
+                if live:
+                    rows[LEASES_KEY] = live
+                json.dump(rows, fh)
             os.replace(tmp, path)
         except OSError:
             try:
@@ -3073,6 +3134,8 @@ def _hold(svc: Service, line: dict) -> None:
         svc.tenants = line["tenants"]
         svc.settings = dict(line["settings"])
         svc.keyed = dict(line.get("keyed") or {})
+        svc.leases = {a: float(t) for a, t in (line.get("leases") or {}).items()
+                      if isinstance(a, str) and isinstance(t, (int, float)) and not isinstance(t, bool)}
         svc._keyed_read = False                  # the vault file adds what the line does not carry
 
 
