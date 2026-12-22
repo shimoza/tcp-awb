@@ -358,6 +358,14 @@ def _code(root: Path) -> str:
     return _identifier(m.group(1) if m else root.name, "project")
 
 
+def _names_code(root: Path) -> str:
+    """The project code of a row of the list of resource names; "-" without one: the list never fails the end of a run."""
+    try:
+        return _code(root)
+    except LabClientError:
+        return "-"
+
+
 @_boundary
 def _scope_tenant(root: Path) -> str | None:
     """The tenant: line of SCOPE.md, None without one (the core never imports awb.tcp)."""
@@ -1445,7 +1453,7 @@ def _log_end(root: Path, run: str, tenant: str, answer: dict, owner_word: str | 
     lines += [_end_counts(answer)]
     log(root, run, lines)
     labnames.note([c.get("name") for key in ("removed", "recycled", "changed", "failed") for c in answer.get(key) or []],
-                  tenant, _code(root))
+                  tenant, _names_code(root))
     from awb import lablog
 
     lablog.refresh(root, root / LOG_FOLDER / (run + ".log"))
