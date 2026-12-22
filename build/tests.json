@@ -47928,8 +47928,267 @@
    "name": "a folder without a repository never reads one above it",
    "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_folder_without_a_repository_never_reads_one_above_it",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /nonexistent/a; cat ../tcp-z3k5/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "a path after a cd and a semicolon is taken against the old folder too [cd /nonexistent/a; cat ../tcp-z3k5/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /nonexistent/a; cat ../tcp-z3k5/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /nonexistent/a/b\\ncat ../tcp-z3k5/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "a path after a cd and a semicolon is taken against the old folder too [cd /nonexistent/a/b\\ncat ../tcp-z3k5/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /nonexistent/a/b\\ncat ../tcp-z3k5/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /tmp/x/y; cd /tmp/x/z; cat ../tcp-z3k5/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "a path after a cd and a semicolon is taken against the old folder too [cd /tmp/x/y; cd /tmp/x/z; cat ../tcp-z3k5/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /tmp/x/y; cd /tmp/x/z; cat ../tcp-z3k5/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /tmp/a && true; cat ../tcp-z3k5/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "a path after a cd and a semicolon is taken against the old folder too [cd /tmp/a && true; cat ../tcp-z3k5/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[cd /tmp/a && true; cat ../tcp-z3k5/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[true; cd /tmp/a; sed -n 1p ../tcp-z3k5/SCOPE.md]",
+   "phase": "security-2026-12-22",
+   "name": "a path after a cd and a semicolon is taken against the old folder too [true; cd /tmp/a; sed -n 1p ../tcp-z3k5/SCOPE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_path_after_a_cd_and_a_semicolon_is_taken_against_the_old_folder_too[true; cd /tmp/a; sed -n 1p ../tcp-z3k5/SCOPE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes && ls]",
+   "phase": "security-2026-12-22",
+   "name": "the usual cd of a session passes as before [cd notes && ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes && ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes && sed -n 1,5p ../SCOPE.md]",
+   "phase": "security-2026-12-22",
+   "name": "the usual cd of a session passes as before [cd notes && sed -n 1,5p ../SCOPE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes && sed -n 1,5p ../SCOPE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes; ls; cat ../SCOPE.md]",
+   "phase": "security-2026-12-22",
+   "name": "the usual cd of a session passes as before [cd notes; ls; cat ../SCOPE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes; ls; cat ../SCOPE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes\\nwc -l *.md]",
+   "phase": "security-2026-12-22",
+   "name": "the usual cd of a session passes as before [cd notes\\nwc -l *.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[cd notes\\nwc -l *.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[mkdir -p out && cd out && touch a.txt && cd .. && ls out]",
+   "phase": "security-2026-12-22",
+   "name": "the usual cd of a session passes as before [mkdir -p out && cd out && touch a.txt && cd .. && ls out]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_the_usual_cd_of_a_session_passes_as_before[mkdir -p out && cd out && touch a.txt && cd .. && ls out]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_cd_joined_by_and_still_decides_the_folder_of_the_next_command",
+   "phase": "security-2026-12-22",
+   "name": "a cd joined by and still decides the folder of the next command",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_cd_joined_by_and_still_decides_the_folder_of_the_next_command",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2 3; do cd ..; done; cat tcp-z3k5/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [for i in 1 2 3; do cd ..; done; cat tcp-z3k5/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2 3; do cd ..; done; cat tcp-z3k5/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2; do cd ..; done; ls]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [for i in 1 2; do cd ..; done; ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2; do cd ..; done; ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[while cd ..; do break; done; ls]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [while cd ..; do break; done; ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[while cd ..; do break; done; ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[i=0; until [ $i = 2 ]; do cd ..; i=2; done; ls]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [i=0; until [ $i = 2 ]; do cd ..; i=2; done; ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[i=0; until [ $i = 2 ]; do cd ..; i=2; done; ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[f() { cd ..; }; f; f; ls]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [f() { cd ..; }; f; f; ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[f() { cd ..; }; f; f; ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[function up { cd ..; }; up; up; ls]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [function up { cd ..; }; up; up; ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[function up { cd ..; }; up; up; ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2; do pushd ..; done; ls]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [for i in 1 2; do pushd ..; done; ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2; do pushd ..; done; ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2; do eval \"cd ..\"; done; ls]",
+   "phase": "security-2026-12-22",
+   "name": "a relative cd that may run more than once is unreadable [for i in 1 2; do eval \"cd ..\"; done; ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_relative_cd_that_may_run_more_than_once_is_unreadable[for i in 1 2; do eval \"cd ..\"; done; ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[for d in notes deliverables; do (cd notes && ls); done]",
+   "phase": "security-2026-12-22",
+   "name": "a loop without a repeated relative cd passes as before [for d in notes deliverables; do (cd notes && ls); done]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[for d in notes deliverables; do (cd notes && ls); done]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[for f in a.md b.md; do wc -l $f; done]",
+   "phase": "security-2026-12-22",
+   "name": "a loop without a repeated relative cd passes as before [for f in a.md b.md; do wc -l $f; done]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[for f in a.md b.md; do wc -l $f; done]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[for d in notes deliverables; do ls $d; done; cd notes && ls]",
+   "phase": "security-2026-12-22",
+   "name": "a loop without a repeated relative cd passes as before [for d in notes deliverables; do ls $d; done; cd notes && ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[for d in notes deliverables; do ls $d; done; cd notes && ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[while read -r line; do echo x; done < notes.txt]",
+   "phase": "security-2026-12-22",
+   "name": "a loop without a repeated relative cd passes as before [while read -r line; do echo x; done < notes.txt]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_loop_without_a_repeated_relative_cd_passes_as_before[while read -r line; do echo x; done < notes.txt]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat .{.,}/tcp-z3k5/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "every word of a brace expansion is checked [cat .{.,}/tcp-z3k5/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat .{.,}/tcp-z3k5/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat ..{/tcp-z3k5,}/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "every word of a brace expansion is checked [cat ..{/tcp-z3k5,}/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat ..{/tcp-z3k5,}/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat .{.,}/{x,tcp-z3k5}/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "every word of a brace expansion is checked [cat .{.,}/{x,tcp-z3k5}/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat .{.,}/{x,tcp-z3k5}/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[sed -n 1p {.,}./tcp-z3k5/SCOPE.md]",
+   "phase": "security-2026-12-22",
+   "name": "every word of a brace expansion is checked [sed -n 1p {.,}./tcp-z3k5/SCOPE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[sed -n 1p {.,}./tcp-z3k5/SCOPE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat ../{tcp-z3k5,x}/STATE.md]",
+   "phase": "security-2026-12-22",
+   "name": "every word of a brace expansion is checked [cat ../{tcp-z3k5,x}/STATE.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat ../{tcp-z3k5,x}/STATE.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat ~/{.ssh,notes}/id_ed25519]",
+   "phase": "security-2026-12-22",
+   "name": "every word of a brace expansion is checked [cat ~/{.ssh,notes}/id_ed25519]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cat ~/{.ssh,notes}/id_ed25519]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cd {..,.} && ls]",
+   "phase": "security-2026-12-22",
+   "name": "every word of a brace expansion is checked [cd {..,.} && ls]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_every_word_of_a_brace_expansion_is_checked[cd {..,.} && ls]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[ls deliverables/{a,b}.md]",
+   "phase": "security-2026-12-22",
+   "name": "a brace expansion inside the project passes [ls deliverables/{a,b}.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[ls deliverables/{a,b}.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[cp notes/a.md notes/a.md.{bak,old}]",
+   "phase": "security-2026-12-22",
+   "name": "a brace expansion inside the project passes [cp notes/a.md notes/a.md.{bak,old}]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[cp notes/a.md notes/a.md.{bak,old}]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[touch out/part{1..3}.txt]",
+   "phase": "security-2026-12-22",
+   "name": "a brace expansion inside the project passes [touch out/part{1..3}.txt]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[touch out/part{1..3}.txt]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[mkdir -p out/{img,src}]",
+   "phase": "security-2026-12-22",
+   "name": "a brace expansion inside the project passes [mkdir -p out/{img,src}]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[mkdir -p out/{img,src}]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[awb cloud call GET vpc /v1/{project_id}/vpcs --tenant test-1]",
+   "phase": "security-2026-12-22",
+   "name": "a brace expansion inside the project passes [awb cloud call GET vpc /v1/{project_id}/vpcs --tenant test-1]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[awb cloud call GET vpc /v1/{project_id}/vpcs --tenant test-1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[ls deliverables/{en,de}/*.md]",
+   "phase": "security-2026-12-22",
+   "name": "a brace expansion inside the project passes [ls deliverables/{en,de}/*.md]",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_a_brace_expansion_inside_the_project_passes[ls deliverables/{en,de}/*.md]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_guard_cd_andlist.py::test_the_words_of_a_brace_expansion",
+   "phase": "security-2026-12-22",
+   "name": "the words of a brace expansion",
+   "run": ".venv/bin/pytest tests/test_guard_cd_andlist.py::test_the_words_of_a_brace_expansion",
+   "status": "pass"
   }
  ],
- "total_tests": 6847,
+ "total_tests": 6884,
  "checked": "2026-11-22"
 }

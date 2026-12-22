@@ -227,7 +227,7 @@ def _log_tool(tool) -> str:
     return tool if tool in GUARD_TOOLS else "other"
 KEY_FOLDERS = (".ssh", ".config")
 _PROJECT_DIR_RE = re.compile(r"^(?:tcp|hcs)-")
-_GLOB_CHARS = "*?[{"
+_GLOB_CHARS = "*?["
 _SPLIT_RE = re.compile(r"[\s'\"`;|&<>(),=:]+")
 _SID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -261,6 +261,65 @@ class _Text:
 
     def __hash__(self) -> int:
         return hash(("text", self.path))
+
+
+_BRACE_MAX = 64
+_BRACE_SEQ_RE = re.compile(r"(-?\d+)\.\.(-?\d+)(?:\.\.(-?\d+))?|([A-Za-z])\.\.([A-Za-z])(?:\.\.(-?\d+))?")
+
+
+def _brace_at(text: str, start: int) -> tuple[int, int, list[str]] | None:
+    """The first brace expansion of `text` at or after `start`: (index of its {, index of its }, the alternatives).
+    A `{` after a `$` belongs to a variable, a pair without a comma and without a..b stays as it is."""
+    i = text.find("{", start)
+    while i >= 0:
+        if i == 0 or text[i - 1] != "$":
+            depth, parts, cut = 0, [], i + 1
+            for j in range(i + 1, len(text)):
+                c = text[j]
+                if c == "{":
+                    depth += 1
+                elif c == "}" and depth:
+                    depth -= 1
+                elif c == "," and not depth:
+                    parts.append(text[cut:j])
+                    cut = j + 1
+                elif c == "}":
+                    parts.append(text[cut:j])
+                    if len(parts) > 1:
+                        return i, j, parts
+                    m = _BRACE_SEQ_RE.fullmatch(parts[0])
+                    if m is not None:
+                        if m.group(1) is not None:
+                            a, b, step = int(m.group(1)), int(m.group(2)), abs(int(m.group(3) or 1)) or 1
+                            seq = [str(n) for n in (range(a, b + 1, step) if a <= b else range(a, b - 1, -step))]
+                        else:
+                            a, b, step = ord(m.group(4)), ord(m.group(5)), abs(int(m.group(6) or 1)) or 1
+                            seq = [chr(n) for n in (range(a, b + 1, step) if a <= b else range(a, b - 1, -step))]
+                        if abs(b - a) // step >= _BRACE_MAX:
+                            raise _Refused(UNREADABLE)
+                        return i, j, seq
+                    break
+        i = text.find("{", i + 1)
+    return None
+
+
+def _brace_words(text: str) -> list[str]:
+    """The words the shell makes of one word by brace expansion (`a/{b,c}/d`, `f{1..3}`), the word itself when it
+    has none. Each one is checked as a path of its own; more than _BRACE_MAX of them are refused as unreadable."""
+    if "{" not in text:
+        return [text]
+    todo, done = [text], []
+    while todo:
+        word = todo.pop()
+        found = _brace_at(word, 0)
+        if found is None:
+            done.append(word)
+        else:
+            i, j, parts = found
+            todo += [word[:i] + part + word[j + 1:] for part in reversed(parts)]
+        if len(todo) + len(done) > _BRACE_MAX:
+            raise _Refused(UNREADABLE)
+    return done
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -961,6 +1020,50 @@ def _loop_lists(words: list) -> list:
     return out
 
 
+_REPEATS = ("for", "while", "until", "select")
+_HOME_STARTS = ("/", "~", "$HOME", "${HOME}")
+
+
+def _repeated_cd(items: list) -> bool:
+    """True when one list of a command line holds a cd or pushd to a relative folder that may run more than once:
+    in the head or the body of a loop, or anywhere in a list that defines a function. Each run moves on from the
+    folder of the run before, so the folders it reaches cannot be listed. A cd inside ( ) is left alone: the
+    subshell ends with its folder. An absolute target is the same folder at every run. An eval or a source in such
+    a place is taken like a relative cd when the list names cd or pushd at all."""
+    words = _commands(items)
+    function = any(a == "(" and b == ")" for a, b in zip(items, items[1:])) or any(
+        cmd and not w.dynamic and w.value == "function" for w, _, cmd in words)
+    names_cd = any(not w.dynamic and any(c in w.value for c in _CD_WORDS) for w, _, _ in words)
+    depth, stack, n = 0, [], -1
+    for item in items:
+        if not isinstance(item, _Word):
+            if item == "(":
+                stack.append(depth)
+                depth = 0
+            elif item == ")":
+                depth = stack.pop() if stack else 0
+            continue
+        n += 1
+        w, _, cmd = words[n]
+        if w.dynamic:
+            continue
+        if w.value in _REPEATS and (cmd or n == 0 or words[n - 1][1] != words[n][1] or words[n - 1][0].value in
+                                    _CMD_PREFIXES):
+            depth += 1
+        elif cmd and w.value == "done":
+            depth = max(0, depth - 1)
+        again = depth or (function and not stack)
+        if not again or not (cmd or (function and w.value in _CD_WORDS)):
+            continue                        # in a list with a function the body may follow its { as an operand
+        if w.value in ("eval", "source", ".") and names_cd:
+            return True
+        if w.value in _CD_WORDS:
+            at = _cd_target(words, n)
+            if at is not None and not words[at][0].dynamic and not words[at][0].value.startswith(_HOME_STARTS):
+                return True
+    return False
+
+
 def _shell_checks(command: str, cwd: Path, home: Path) -> list:
     """The checks of a shell command in their order: a Path to classify, or a class to refuse at once. A relative
     path is taken against the folder the command stands in at that point: the folder of the call, changed by each
@@ -993,6 +1096,8 @@ def _shell_checks(command: str, cwd: Path, home: Path) -> list:
     words = [w for items in lists for w in _commands(items)]
     if any("CDPATH" in w.value for w, _, _ in words):
         raise _Refused(UNREADABLE)
+    if any(_repeated_cd(items) for items in lists):
+        raise _Refused(UNREADABLE)
     dirstack = any(w.value == "pushd" for w, _, _ in words)
     cds = [n for n, (w, _, cmd) in enumerate(words) if cmd and not w.dynamic and w.value in _CD_WORDS]
     exact = len(lists) == 1 and all(i in _ShellReader.EXACT for i in reader.items if isinstance(i, str))
@@ -1000,6 +1105,20 @@ def _shell_checks(command: str, cwd: Path, home: Path) -> list:
     programs = _programs(words) | _api_paths(words) | _search_patterns(words)
     visited, here = [cwd], [cwd]
     work = 0
+    # the separator after the command of each word, for the one list of an exact command line: a cd holds for the
+    # commands joined to it by &&; after a `;` or a new line the shell may stand in the old folder as well (the cd
+    # failed), so both are taken from there on
+    starts: set[int] = set()                # the index of the first word of each command
+    if exact:
+        count, fresh = 0, True
+        for item in reader.items:
+            if isinstance(item, _Word):
+                if fresh:
+                    starts.add(count)
+                count, fresh = count + 1, False
+            else:
+                fresh = True
+    before_cd: list[Path] | None = None     # the folders before the first cd of the and-list that is read now
 
     def move(n: int, base: list[Path]) -> list[Path]:
         nonlocal work
@@ -1011,7 +1130,8 @@ def _shell_checks(command: str, cwd: Path, home: Path) -> list:
             if words[n][0].value == "pushd":
                 raise _Refused(UNREADABLE)
             return [home]
-        if target.dynamic or target.mixed or target.value in ("", "-") or target.value.startswith("-"):
+        if target.dynamic or target.mixed or target.value in ("", "-") or target.value.startswith("-") or \
+                _brace_at(target.value, 0) is not None:
             raise _Refused(UNREADABLE)
         found = _one_path(target.value, base, home, dirstack)
         if not found:
@@ -1024,7 +1144,12 @@ def _shell_checks(command: str, cwd: Path, home: Path) -> list:
         here = visited
     checks: list = _loop_lists(words)
     for n, (w, _, _) in enumerate(words):
+        if before_cd is not None and n in starts and words[n][1] != "&&":
+            here = before_cd + [p for p in here if p not in before_cd]      # the and-list of the cd ended
+            before_cd = None
         if exact and n in cds:
+            if before_cd is None:
+                before_cd = list(here)
             here = move(n, here)
             visited += [p for p in here if p not in visited]
         if n in targets.values():
@@ -1042,8 +1167,9 @@ def _shell_checks(command: str, cwd: Path, home: Path) -> list:
                 checks += _one_path(w.value, here, home, dirstack)
             except _Refused:
                 pass
-        for tok in _SPLIT_RE.split(w.value):
-            checks += _token_paths(tok, here, home, dirstack, text)
+        for value in _brace_words(w.value):
+            for tok in _SPLIT_RE.split(value):
+                checks += _token_paths(tok, here, home, dirstack, text)
         if w.mixed and "/" in w.value:
             checks.append(UNREADABLE)
     for body in data:
