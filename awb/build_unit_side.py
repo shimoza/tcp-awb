@@ -79,7 +79,8 @@ CHANGED_ARG = "--awb-changed="
 """Changed tests first (UX review 2026-12-18): the runner names the paths a check changed as `--awb-changed=PATH`
 after the interpreter. The test files among them, the test files named after a changed module and the ones that
 import it (first_files, FIRST_MAX at most) run before every other file, their alone runs first, and FIRST_FILE in
-the out folder says how they ended while the rest still runs. Every file still runs and the whole suite decides."""
+the out folder says how they ended while the rest still runs: at the first of them that is red, and again when all
+of them ran. Every file still runs and the whole suite decides."""
 FIRST_MAX = 40
 FIRST_FILE = "first.json"
 SUITE_PYCACHE = "pyc"
@@ -657,7 +658,19 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
     done: dict[int, tuple[str, int, Path, Path, float]] = {}
     wtmp: dict[int, str] = {}
     lane_over = threading.Event()
+    first_ids = {index[id(j)] for j in steps[0][0] + steps[0][1]} if first else set()
+    told = [False]
     t0 = time.monotonic()
+
+    def say_first() -> dict:
+        # how the changed tests ended so far: at their first red file and again when all of them ran
+        verdict = first_verdict(first, [done[i][:3] for i in sorted(first_ids) if i in done], time.monotonic() - t0)
+        if first_path is not None:
+            with contextlib.suppress(OSError):
+                part = first_path.with_name(".%s.part" % first_path.name)
+                part.write_text(json.dumps(verdict, sort_keys=True), encoding="utf-8")
+                os.replace(part, first_path)
+        return verdict
 
     def work(w: int, todo: list[Job], spare: bool = False) -> None:
         # the TMPDIR of a worker is a sibling of `tmp` with a shorter name than it, never a folder inside it: a
@@ -687,6 +700,10 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
                 rc = _pytest_run(python, tree, wenv, part_xml, part_log, args, left, pycache)
             with lock:
                 done[i] = (rel, rc, part_xml, part_log, time.monotonic() - start, label)
+                early = i in first_ids and rc not in (0, 5) and not told[0]
+                told[0] = told[0] or early
+            if early:
+                say_first()
 
     def in_lane() -> None:
         try:
@@ -703,7 +720,6 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
         else:
             side_thread.start()
         for step, (alone, rest) in enumerate(steps):
-            mine = [index[id(j)] for j in alone + rest]
             work(0, list(alone))
             queue = list(rest)
             threads = [threading.Thread(target=work, args=(w, queue, n > LANE_SPARE and w >= n - LANE_SPARE),
@@ -713,14 +729,8 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
             for t in threads:
                 t.join()
             if first and step == 0:
-                verdict = first_verdict(first, [done[i][:3] for i in mine if i in done], time.monotonic() - t0)
                 first_line = ("=== the changed tests first: %(files)d files, %(passed)d passed, %(failed)d failed, "
-                              "%(error)d errors, %(skipped)d skipped after %(seconds)d s\n" % verdict)
-                if first_path is not None:
-                    with contextlib.suppress(OSError):
-                        part = first_path.with_name(".%s.part" % first_path.name)
-                        part.write_text(json.dumps(verdict, sort_keys=True), encoding="utf-8")
-                        os.replace(part, first_path)
+                              "%(error)d errors, %(skipped)d skipped after %(seconds)d s\n" % say_first())
         if side_thread is not None:
             side_thread.join()
     finally:

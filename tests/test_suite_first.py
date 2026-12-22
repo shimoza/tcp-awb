@@ -203,6 +203,26 @@ def test_a_red_changed_test_is_said_first_and_every_other_file_still_runs_and_th
     assert side.outcomes((out / "rerun.xml").read_bytes()) == {"tests/test_new.py::test_red": "failed"}
 
 
+def test_the_first_red_changed_file_is_said_while_the_other_changed_files_still_run(tmp_path):
+    said = tmp_path / "root" / "wt" / "B-012-1.out" / side.FIRST_FILE
+    seen = tmp_path / "seen.txt"
+    slow = ("import os, time\n\n\ndef test_slow():\n    t = time.time()\n"
+            "    while time.time() < t + 60 and not os.path.exists(%r):\n        time.sleep(0.05)\n"
+            "    open(%r, 'w').write(open(%r).read() if os.path.exists(%r) else 'nothing')\n"
+            % (str(said), str(seen), str(said), str(said)))
+    files = {"tests/test_a_slow.py": slow, "tests/test_b_red.py": "def test_red():\n    assert 1 == 2\n",
+             "tests/test_c.py": "def test_ok():\n    pass\n"}
+    rc, out = _run(tmp_path, files, tokens=(side.CHANGED_ARG + "tests/test_a_slow.py",
+                                            side.CHANGED_ARG + "tests/test_b_red.py"))
+    assert rc == 1
+    early = json.loads(seen.read_text(encoding="utf-8"))
+    assert early["red"] == ["tests/test_b_red.py"] and early["failed"] == 1 and early["files"] == 2
+    assert early["passed"] == 0, "written while the slow changed file was still running"
+    last = json.loads(said.read_text(encoding="utf-8"))
+    assert last["red"] == ["tests/test_b_red.py"] and last["passed"] == 1 and last["failed"] == 1
+    assert len(side.outcomes((out / "suite.xml").read_bytes())) == 3
+
+
 def test_without_changed_paths_and_in_the_baseline_nothing_runs_first_and_no_file_says_so(tmp_path):
     files = {"tests/test_a.py": "def test_ok():\n    pass\n"}
     rc, out = _run(tmp_path / "plain", files)
