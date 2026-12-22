@@ -47179,8 +47179,127 @@
    "name": "an as group of the run is deleted by the end",
    "run": ".venv/bin/pytest tests/test_lab_record_sweep_1222.py::test_an_as_group_of_the_run_is_deleted_by_the_end",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_ready_count_of_a_kubernetes_answer",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the ready count of a kubernetes answer",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_ready_count_of_a_kubernetes_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_ready_n_waits_for_the_count_and_prints_each_change_once",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "ready n waits for the count and prints each change once",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_ready_n_waits_for_the_count_and_prints_each_change_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_ready_all_needs_at_least_one_and_every_one",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "ready all needs at least one and every one",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_ready_all_needs_at_least_one_and_every_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_failure_value_or_an_error_status_does_not_count_as_ready",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a failure value or an error status does not count as ready",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_failure_value_or_an_error_status_does_not_count_as_ready",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_bad_ready_count_is_refused",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a bad ready count is refused",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_bad_ready_count_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_old_form_without_ready_still_reads_one_field",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the old form without ready still reads one field",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_old_form_without_ready_still_reads_one_field",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_reads_through_the_open_run_and_logs_one_block",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "cloud wait with a cluster reads through the open run and logs one block",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_reads_through_the_open_run_and_logs_one_block",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_needs_an_open_run_and_a_cluster_id",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "cloud wait with a cluster needs an open run and a cluster id",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_cloud_wait_with_a_cluster_needs_an_open_run_and_a_cluster_id",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_refusal_of_the_key_service_ends_the_wait_with_its_line",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a refusal of the key service ends the wait with its line",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_refusal_of_the_key_service_ends_the_wait_with_its_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_console_wait_ends_at_the_line_and_prints_growth_once",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the console wait ends at the line and prints growth once",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_console_wait_ends_at_the_line_and_prints_growth_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_the_console_wait_stops_at_the_failure_text_and_at_the_timeout",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "the console wait stops at the failure text and at the timeout",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_the_console_wait_stops_at_the_failure_text_and_at_the_timeout",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_a_console_line_with_a_password_is_never_printed_in_clear",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "a console line with a password is never printed in clear",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_a_console_line_with_a_password_is_never_printed_in_clear",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_awb_lab_console_finds_the_server_by_name_and_reads_through_the_open_run",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "awb lab console finds the server by name and reads through the open run",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_awb_lab_console_finds_the_server_by_name_and_reads_through_the_open_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_awb_lab_console_refuses_a_name_that_is_not_one_server",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "awb lab console refuses a name that is not one server",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_awb_lab_console_refuses_a_name_that_is_not_one_server",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_side_wait_returns_when_the_session_is_done",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "side wait returns when the session is done",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_side_wait_returns_when_the_session_is_done",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_side_wait_says_which_session_failed_and_which_still_runs",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "side wait says which session failed and which still runs",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_side_wait_says_which_session_failed_and_which_still_runs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_waits_1222.py::test_side_wait_refuses_a_name_that_is_no_side_session",
+   "phase": "lab-fixes-2026-12-22",
+   "name": "side wait refuses a name that is no side session",
+   "run": ".venv/bin/pytest tests/test_waits_1222.py::test_side_wait_refuses_a_name_that_is_no_side_session",
+   "status": "pass"
   }
  ],
- "total_tests": 6740,
+ "total_tests": 6757,
  "checked": "2026-11-22"
 }

@@ -828,6 +828,58 @@ def status_lines(cwd: Path | None = None) -> list[str]:
     return lines or ["no side sessions"]
 
 
+WAIT_EVERY, WAIT_EVERY_MIN = 15.0, 2.0
+WAIT_TIMEOUT, WAIT_TIMEOUT_MAX = 3600.0, 6 * 3600.0
+WAIT_DONE, WAIT_NOT_DONE, WAIT_REFUSED, WAIT_TIMED_OUT = 0, 1, 2, 3
+
+
+def wait(names: list[str], timeout: float = WAIT_TIMEOUT, every: float = WAIT_EVERY, cwd: Path | None = None,
+         out=print, clock=time.monotonic, sleep=time.sleep) -> int:
+    """`awb side wait NAME...`: wait until each named side session has ended, instead of a hand-made sleep loop
+    around `awb side status` (UX review 2026-12-21, fix 6). One line when a session leaves the state running, then
+    its status lines. 0 when every one is done, 1 when one failed, was stopped or is lost, 3 at the timeout (the
+    sessions go on). The check reads the local records only: no call, no model."""
+    root = project_root(cwd)
+    names = [_name(n) for n in names]
+    for name in names:
+        if not _plain(root, _paths(root, name)["state"]):
+            raise SideError("no side session %s here: awb side status lists them" % name)
+    timeout = min(max(float(timeout), 1.0), WAIT_TIMEOUT_MAX)
+    every = max(float(every), WAIT_EVERY_MIN)
+    start = clock()
+    ended: dict[str, str] = {}
+    while True:
+        for name in names:
+            if name in ended:
+                continue
+            st, _meta = _state(_paths(root, name))
+            if st != "running":
+                ended[name] = st
+                out("%4ds  %s  %s" % (int(clock() - start), name, st))
+        if len(ended) == len(names):
+            break
+        if clock() - start + every > timeout:
+            running = [n for n in names if n not in ended]
+            out("awb side wait: still running after %d s: %s; run it again, the sessions go on"
+                % (int(timeout), ", ".join(running)))
+            return WAIT_TIMED_OUT
+        sleep(every)
+    shown = False
+    try:
+        detail = status_lines(cwd)
+    except SideError:
+        detail = []             # another side command holds the lock: the states above are the answer
+    for line in detail:
+        if not line.startswith(" "):
+            shown = line.split("  ", 1)[0] in names
+        if shown:
+            out(line)
+    bad = [n for n in names if ended[n] != "done"]
+    out("awb side wait: %s" % ("every session is done: awb side take NAME" if not bad else
+                               "not done: %s" % ", ".join("%s (%s)" % (n, ended[n]) for n in bad)))
+    return WAIT_NOT_DONE if bad else WAIT_DONE
+
+
 _STAMP_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 
 
@@ -1209,8 +1261,18 @@ def main(argv: list[str] | None = None) -> int:
     for cmd, helptext in (("stop", "end a running side session"), ("drop", "remove a side session unused"),
                           ("open", "print what the owner runs to talk to an ended side session himself")):
         sub.add_parser(cmd, help=helptext).add_argument("name", metavar="NAME")
+    wt = sub.add_parser("wait", help="wait until the named side sessions have ended instead of a sleep loop "
+                                     "around status: exit 0 every one done, 1 one failed, stopped or lost, 3 "
+                                     "timeout")
+    wt.add_argument("names", metavar="NAME", nargs="+")
+    wt.add_argument("--timeout", type=float, default=WAIT_TIMEOUT,
+                    help="seconds, at most %d (default %d)" % (WAIT_TIMEOUT_MAX, WAIT_TIMEOUT))
+    wt.add_argument("--every", type=float, default=WAIT_EVERY,
+                    help="seconds between checks, at least %d (default %d)" % (WAIT_EVERY_MIN, WAIT_EVERY))
     args = ap.parse_args(argv)
     try:
+        if args.command == "wait":
+            return wait(args.names, args.timeout, args.every, out=lambda line: print(line, flush=True))
         if args.command == "start":
             print(start(args.name, args.brief, args.model, args.effort))
         elif args.command == "status":
