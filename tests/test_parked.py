@@ -2,6 +2,8 @@
 items out, and an active project's items under a closed or done heading are out of its counts. Synthetic folders."""
 from __future__ import annotations
 
+import datetime as real_datetime
+import os
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
@@ -21,6 +23,25 @@ OPEN_WITH_CLOSED = ("# Open items\n\n- first open question\n- second open questi
                     "## Next steps\n\n- a new step\n")
 
 
+PINNED = real_datetime.datetime(2026, 10, 1, 10, 0, tzinfo=real_datetime.timezone.utc)
+"""The clock of the board and the time of every planted file. The board prints the minute of both (12:00 MESZ), and a
+test that looks for a count in the board ("54" not in it) failed whenever the real minute was that count."""
+
+
+class _Clock(real_datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return PINNED.astimezone(tz) if tz is not None else PINNED.replace(tzinfo=None)
+
+
+class _PinnedTime:
+    """The datetime module as the board's module sees it: the same, with `datetime.now` pinned."""
+    datetime = _Clock
+
+    def __getattr__(self, name):
+        return getattr(real_datetime, name)
+
+
 def plant(home, code, state="active", opened="# Open items\n\n- one\n- two\n", customer=projects.NO_CUSTOMER):
     folder = home.projects_root / code
     folder.mkdir(parents=True)
@@ -30,6 +51,8 @@ def plant(home, code, state="active", opened="# Open items\n\n- one\n- two\n", c
                                      encoding="utf-8")
     (folder / "OPEN.md").write_text(opened, encoding="utf-8")
     (folder / "RESOURCES.md").write_text("# Resources\n", encoding="utf-8")
+    for name in ("SCOPE.md", "STATE.md", "OPEN.md", "RESOURCES.md"):
+        os.utime(folder / name, (PINNED.timestamp(), PINNED.timestamp()))
     return projects.Project(code, "query", customer, "tcp", str(folder), projects.memory_key(folder), state,
                             "2026-10-01")
 
@@ -43,7 +66,8 @@ def three(home):
 
 
 def board(home):
-    with patch.object(api, "checked", side_effect=lambda text, paths: (text, False)):
+    with patch.object(api, "checked", side_effect=lambda text, paths: (text, False)), \
+            patch.object(api, "datetime", _PinnedTime()):
         return api.board(home)
 
 
@@ -90,6 +114,8 @@ def test_the_board_counts_a_parked_project_apart_and_leaves_its_items_out(home, 
                                "reason": "waits on the customer", "since": data["parked"][0]["since"],
                                "board_redacted": False}]
     md = board_file.markdown(data)
+    assert data["generated_at"] == PINNED.isoformat() and "# Project status, 01.10.2026 12:00 MESZ" in md
+    assert all(p["status"]["updated"] == PINNED.isoformat() for p in data["projects"])
     assert "2 active, 1 parked project(s)" in md
     assert "## Parked" in md and "waits on the customer" in md
     assert md.index("## Parked") > md.index("## %s" % B)

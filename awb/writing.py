@@ -1,8 +1,8 @@
 """The writing checker, the fact keeper of the voice pass and the voice learner.
 
-    awb write check FILE [--mode mail|doc|chat] [--scope tcp|hcs] [--request REQUEST]
-    awb write keep BEFORE AFTER
-    awb write translate FILE --to de|en|ru [--to ...] [--verify]     (awb/translate.py)
+    awb write check FILE [--mode mail|doc|chat] [--scope tcp|hcs] [--request REQUEST] [--fix]
+    awb write keep BEFORE AFTER [--explain]
+    awb write translate FILE --to de|en|ru [--to ...] [--verify] [--explain]     (awb/translate.py)
     awb voice learn DRAFT SENT
     awb voice profile [--from DIR]
 
@@ -131,6 +131,21 @@ or "eu-de" into "eu-nl" does. Plain capitalised words (a product name such as a 
 start of a sentence they cannot be told from any other word. Across languages (`awb write translate`) the number
 words of the source in English, German and Russian count as their value (`number_word`) and the comparison runs
 paragraph by paragraph when both texts have as many paragraphs.
+
+The fix (UX review 2026-12-21, fix 5: 109 checks for 18 files, the top class the comma before "and"). `awb write
+check FILE --fix` repairs the classes of FIXABLE in the file before it checks it (`fix_text`): the comma before
+"and" or "or" goes and a dash between two words becomes a comma. A quote, a heading, a table row, code and a dash
+next to a digit are never touched and `keep` proves the result: an edit that would change a number, an identifier,
+a negation or a code block or add a tell of another blocking class, is not made. Every other class needs a choice
+of words and stays with the writer. Without `--fix` the check says how many of its blocking tells the flag would
+repair.
+
+The two lists (`explain`). `awb write keep --explain` and `awb write translate --explain` print, for every
+paragraph or line whose numbers differ, the numbers of both texts as the comparison reads them and those without a
+partner. Numbers are the one value a message of this module prints and only on request. Across languages a
+thousands group with a plain space pairs with the joined number of the other text (1 000 and 1,000), an ordinal in
+digits is its number (2nd, 2-й), a factor is its number (3x, в 3 раза), the adjective of a time unit is the unit
+(12-month, 12-месячный, 12-monatig) and a number glued to its rate is the number and the rate (0.05/hour).
 
 Voice learning. `awb voice learn DRAFT SENT` reads both files as UTF-8 text and runs no content check on them
 (B-089: no registered name, structured data, secret or blocklist check inside; the checks stay at the entry and at
@@ -1914,14 +1929,31 @@ _ACROSS_NUM_RE = re.compile(
     r"(?<![\w.,/:+])(?<!\w-)(?P<num>%s)(?:(?P<sep>[  -]?)(?P<unit>[^\W\d_]+(?:/[^\W\d_]+)?\.?))?" % _ACROSS_NUM)
 _ACROSS_ISO_RE = re.compile(r"(?<![\w.,/:+-])(\d{4})-(\d{2})-(\d{2})(?!\d|[.,-]\d)(?![^\W\d_])")
 _ACROSS_DMY_RE = re.compile(r"(?<![\w.,/:+-])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d|[.,]\d)(?![^\W\d_])")
+_ACROSS_ORDINAL_RE = re.compile(
+    r"(?<![\w.,/:+-])(\d{1,4})(?:(?:st|nd|rd|th)|-(?:й|я|е|го|му|м|х|ю|ми|ой|ый|ий|ая|ое|ые|ых|ом|ую))(?![\w-])")
+"""An ordinal written with digits: 2nd and 2-й (German writes 2., which reads as 2 already)."""
+_ACROSS_FACTOR_RE = re.compile(r"(?<![\w.,/:+-])(\d+(?:[.,]\d+)?)[x\u00d7](?![\w\u00d7]|[.,/:+-]\w)")
+"""A factor: 3x, 1.5x. The other language writes the number and a word (в 3 раза, 3-fach)."""
+_ACROSS_RATE_RE = re.compile(r"(?<![\w.,/:+-])(%s)/([^\W\d_]{1,8}\.?)(?![^\W\d_]|/)" % _ACROSS_NUM)
+"""A number glued to its rate: 0.05/hour and 0,05/час."""
 _ACROSS_PER_RE = re.compile(r"(?<![\w/])([^\W\d_]{1,6})/([^\W\d_]{1,8}\.?)(?![^\W\d_])")
+_UNIT_ADJ = (r"(?:{ru})(?:ый|ий|ой|ого|ому|ым|им|ом|ем|ая|яя|ую|юю|ей|ое|ее|ые|ие|ых|их|ыми|ими)"
+             r"|(?:{de})(?:e[rnms]?)?")
+"""The adjective of a time unit after a number and a hyphen: a 12-month term, 12-месячный срок, 12-monatige
+Laufzeit are one length of time."""
 _UNIT_RULES = (
-    ("month", r"months?|mo|monat(?:e|en|s)?|мес(?:яц(?:ами|ам|ах|ем|ев|а|ы|е|у)?)?"),
-    ("week", r"weeks?|wo|woche|wochen|нед(?:ел(?:ями|ям|ях|ей|я|и|ь|ю|е))?"),
-    ("day", r"days?|tag(?:e|en|es)?|д(?:ень|нями|ням|нях|нём|нем|ня|ней|ню|ни|н)"),
-    ("hour", r"hours?|hrs?|h|std|stunden?|час(?:ами|ам|ах|ом|а|ов|у|е)?|ч"),
-    ("year", r"years?|yrs?|jahr(?:e|en|es)?|год(?:ами|ам|ах|ом|а|у|е)?|лет"),
-    ("gb", r"gb|гб"), ("tb", r"tb|тб"), ("mb", r"mb|мб"), ("gib", r"gib"), ("tib", r"tib"), ("mib", r"mib"),
+    ("month", r"months?|mo|monat(?:e|en|s)?|мес(?:яц(?:ами|ам|ах|ем|ев|а|ы|е|у)?)?|%s" % _UNIT_ADJ.format(
+        ru="месячн", de="monatig")),
+    ("week", r"weeks?|wo|woche|wochen|нед(?:ел(?:ями|ям|ях|ей|я|и|ь|ю|е))?|%s" % _UNIT_ADJ.format(
+        ru="недельн", de="wöchig|woechig")),
+    ("day", r"days?|tag(?:e|en|es)?|д(?:ень|нями|ням|нях|нём|нем|ня|ней|ню|ни|н)|%s" % _UNIT_ADJ.format(
+        ru="дневн", de="tägig|taegig")),
+    ("hour", r"hours?|hrs?|h|std|stunden?|час(?:ами|ам|ах|ом|а|ов|у|е)?|ч|%s" % _UNIT_ADJ.format(
+        ru="часов", de="stündig|stuendig")),
+    ("year", r"years?|yrs?|jahr(?:e|en|es)?|год(?:ами|ам|ах|ом|а|у|е)?|лет|%s" % _UNIT_ADJ.format(
+        ru="летн|годичн", de="jährig|jaehrig")),
+    ("gb", r"gb|гб"), ("tb", r"tb|тб"), ("mb", r"mb|мб"), ("gib", r"gib|гиб"), ("tib", r"tib|тиб"),
+    ("mib", r"mib|миб"),
     ("vcpu", r"vcpus?"), ("mbit/s", r"mbit/s|mbps|мбит/с"), ("gbit/s", r"gbit/s|gbps|гбит/с"),
 )
 _CALENDAR_YEAR_RE = re.compile(r"(?:19|20|21)\d{2}")
@@ -1993,6 +2025,17 @@ def _across_scan(line: str) -> tuple[list[tuple[str, str]], str]:
         got = date(m.group(3), m.group(2), m.group(1))
         if got:
             facts.append(("number", got))
+            blank(m, 0)
+    for m in list(_ACROSS_ORDINAL_RE.finditer(line)):
+        facts.append(("number", m.group(1)))
+        blank(m, 0)
+    for m in list(_ACROSS_FACTOR_RE.finditer(line)):
+        facts.append(("number", _number_of(m.group(1))))
+        blank(m, 0)
+    for m in list(_ACROSS_RATE_RE.finditer(line)):
+        if _unit_of(m.group(2)) in _PER_UNITS:
+            facts.append(("number", _number_of(m.group(1))))
+            facts.append(("identifier", "/" + _unit_of(m.group(2))))
             blank(m, 0)
     for m in list(_ACROSS_PER_RE.finditer(line)):
         unit = _unit_of(m.group(2))
@@ -2312,9 +2355,9 @@ KEEP_ACROSS = ("number", "identifier", "code block")
 """What `keep` compares between two languages: negations are words of each language and are left to the reader."""
 
 
-def _paired_sets(a: dict, b: dict, kind: str, pa: dict[int, int], pb: dict[int, int] | None):
-    """(count before, count after, lines before, lines after) of numbers or identifiers. With `pb` the values are
-    compared paragraph by paragraph (`pa` and `pb` give the paragraph of a line), else as one set per text."""
+def _pair_groups(a: dict, b: dict, kind: str, pa: dict[int, int] | None, pb: dict[int, int] | None):
+    """(key, items before, items after, values before, values after, only before, only after) of numbers or
+    identifiers, per paragraph with `pb` (the key is the paragraph), else once for the whole text (key 0)."""
     def groups(items, par):
         out: dict[int, list[tuple[str, int]]] = {}
         for value, line in items:
@@ -2323,9 +2366,6 @@ def _paired_sets(a: dict, b: dict, kind: str, pa: dict[int, int], pb: dict[int, 
 
     ga, gb = groups(a[kind], pa if pb is not None else None), groups(b[kind], pb)
     oa, ob = groups(a["one"], pa if pb is not None else None), groups(b["one"], pb)
-    n_a = n_b = 0
-    lines_a: set[int] = set()
-    lines_b: set[int] = set()
     for key in sorted(set(ga) | set(gb)):
         items_a, items_b = ga.get(key, []), gb.get(key, [])
         va, vb = {v for v, _ in items_a}, {v for v, _ in items_b}
@@ -2337,6 +2377,16 @@ def _paired_sets(a: dict, b: dict, kind: str, pa: dict[int, int], pb: dict[int, 
             if "1" in only_b and oa.get(key):
                 only_b.discard("1")
                 vb.discard("1")
+        yield key, items_a, items_b, va, vb, only_a, only_b
+
+
+def _paired_sets(a: dict, b: dict, kind: str, pa: dict[int, int], pb: dict[int, int] | None):
+    """(count before, count after, lines before, lines after) of numbers or identifiers. With `pb` the values are
+    compared paragraph by paragraph (`pa` and `pb` give the paragraph of a line), else as one set per text."""
+    n_a = n_b = 0
+    lines_a: set[int] = set()
+    lines_b: set[int] = set()
+    for _, items_a, items_b, va, vb, only_a, only_b in _pair_groups(a, b, kind, pa, pb):
         n_a, n_b = n_a + len(va), n_b + len(vb)
         lines_a.update(_lines_of(items_a, only_a))
         lines_b.update(_lines_of(items_b, only_b))
@@ -2363,6 +2413,101 @@ def _plurals(text: str, other, par: dict[int, int], par_other: dict[int, int] | 
             if (par.get(n, 0) if split else 0, m.group(1)) in have]
 
 
+_SPACED_THOUSANDS_RE = re.compile(r"(?<![\w.,/:+-])(?<!\d )\d{1,3}(?: \d{3})+(?! \d|\d|[.,/:+-]\d)")
+
+
+def _join_thousands(text: str, other: str, par: dict[int, int], par_other: dict[int, int] | None) -> str:
+    """`text` with the plain space of a thousands group made a no-break space where the other text holds the joined
+    number in the same paragraph and not the groups: 1 000 next to 1,000 or 1.000 is 1000 and 20 120 next to
+    20 and 120 stays two numbers."""
+    if not _SPACED_THOUSANDS_RE.search(text):
+        return text
+    split = par_other is not None
+    have = {(par_other.get(n, 0) if split else 0, v.split(" ")[0]) for v, n in facts_of(other, True, words=True)["number"]}
+    lines = _split_lines(text)
+    for i, line in enumerate(lines):
+        key = par.get(i + 1, 0) if split else 0
+
+        def join(m, key=key):
+            groups = m.group(0).split(" ")
+            if (key, "".join(groups)) in have and not all((key, g) in have for g in groups):
+                return m.group(0).replace(" ", "\u00a0")
+            return m.group(0)
+
+        lines[i] = _SPACED_THOUSANDS_RE.sub(join, line)
+    return "\n".join(lines)
+
+
+def _keep_facts(before: str, after: str, across: bool):
+    """(facts before, facts after, paragraphs before, paragraphs after) as `keep` compares them; the paragraphs
+    after are None when the two texts are compared as one set each."""
+    pa = pb = None
+    if across:
+        pa, pb = paragraphs(before), paragraphs(after)
+        if max(pa.values(), default=0) != max(pb.values(), default=0):
+            pb = None
+        before, after = (_join_thousands(before, after, pa, pb),
+                         _join_thousands(after, before, pb or {}, pa if pb is not None else None))
+    a, b = facts_of(before, across, words=across), facts_of(after, across)
+    if across:
+        b["number"] = b["number"] + _numbers_as_words(a["number"], _split_lines(before),
+                                                     facts_of(after, across, words=True)["number"], pa, pb)
+        more_a = _plurals(before, b["identifier"], pa, pb)
+        more_b = _plurals(after, a["identifier"], pb or {}, pa if pb is not None else None)
+        a["identifier"], b["identifier"] = a["identifier"] + more_a, b["identifier"] + more_b
+    return a, b, pa, pb
+
+
+EXPLAIN_SHOWN = 20
+"""Paragraphs or lines `explain` prints per run."""
+
+
+def explain(before: str, after: str, across: bool = False) -> list[str]:
+    """`--explain`: the two number lists behind a refusal on numbers, so that the one who wrote AFTER sees which
+    value has no partner and need not guess the shape. Compared by paragraph: the numbers of the paragraph in both
+    texts, in the order they are read. Compared over the whole file: the numbers of every line that holds a value
+    the other text lacks. A value is printed as `keep` reads it (1.340,15 as 1340.15, 12 Monate as 12 month, a
+    number word of the source as its digits). Numbers only: an identifier, a negation and a code block keep to
+    kinds, counts and lines."""
+    a, b, pa, pb = _keep_facts(before, after, across)
+    out: list[str] = []
+    shown = left = 0
+
+    def listed(items) -> str:
+        return " | ".join(dict.fromkeys(v for v, _ in sorted(items, key=lambda t: t[1]))) or "none"
+
+    def lines_of(items) -> str:
+        nums = sorted({n for _, n in items})
+        return "line%s %s" % ("" if len(nums) == 1 else "s", _shown(nums)) if nums else "no line"
+
+    for key, items_a, items_b, _, _, only_a, only_b in _pair_groups(a, b, "number", pa, pb):
+        if not only_a and not only_b:
+            continue
+        if pb is not None:
+            if shown >= EXPLAIN_SHOWN:
+                left += 1
+                continue
+            shown += 1
+            out.append("numbers of paragraph %d, BEFORE %s: %s" % (key, lines_of(items_a), listed(items_a)))
+            out.append("numbers of paragraph %d, AFTER %s: %s" % (key, lines_of(items_b), listed(items_b)))
+            for side, other, only in (("BEFORE", "AFTER", only_a), ("AFTER", "BEFORE", only_b)):
+                if only:
+                    out.append("  only in %s: %s" % (side, " | ".join(sorted(only))))
+            continue
+        for side, other, items, only in (("BEFORE", "AFTER", items_a, only_a), ("AFTER", "BEFORE", items_b, only_b)):
+            for n in _lines_of(items, only):
+                if shown >= EXPLAIN_SHOWN:
+                    left += 1
+                    continue
+                shown += 1
+                here = [(v, k) for v, k in items if k == n]
+                out.append("numbers of %s line %d: %s" % (side, n, listed(here)))
+                out.append("  not in %s: %s" % (other, " | ".join(sorted({v for v, _ in here if v in only}))))
+    if left:
+        out.append("and %d more" % left)
+    return out
+
+
 def keep(before: str, after: str, across: bool = False) -> list[Kept]:
     """V-15: the facts of the text before a voice pass against the text after it, one `Kept` per kind in the order
     of KEEP_KINDS. Numbers and identifiers are compared as sets of values (a repeat that the pass merged is not a
@@ -2374,17 +2519,7 @@ def keep(before: str, after: str, across: bool = False) -> list[Kept]:
     word there is no number), and when both texts have the same number of paragraphs the numbers and identifiers
     are compared paragraph by paragraph: a 1 that stands for an ein of another paragraph is a difference. With a
     different number of paragraphs they are compared as one set per text (`paragraph_counts` says which)."""
-    a, b = facts_of(before, across, words=across), facts_of(after, across)
-    pa = pb = None
-    if across:
-        pa, pb = paragraphs(before), paragraphs(after)
-        if max(pa.values(), default=0) != max(pb.values(), default=0):
-            pb = None
-        b["number"] = b["number"] + _numbers_as_words(a["number"], _split_lines(before),
-                                                     facts_of(after, across, words=True)["number"], pa, pb)
-        more_a = _plurals(before, b["identifier"], pa, pb)
-        more_b = _plurals(after, a["identifier"], pb or {}, pa if pb is not None else None)
-        a["identifier"], b["identifier"] = a["identifier"] + more_a, b["identifier"] + more_b
+    a, b, pa, pb = _keep_facts(before, after, across)
     out: list[Kept] = []
     for kind in (KEEP_ACROSS if across else KEEP_KINDS):
         if kind == "negation":
@@ -2428,6 +2563,230 @@ def keep_lines(results: list[Kept]) -> list[str]:
             parts.append("see AFTER line%s %s" % ("" if len(k.lines_after) == 1 else "s", _shown(k.lines_after)))
         out.append("%s  differ: %s" % (label, "; ".join(parts)))
     return out
+
+
+# --------------------------------------------------------------------------- the fix of the mechanical classes
+
+FIXABLE = ("comma-and-or", "em-dash")
+"""The classes `awb write check --fix` repairs by rule: nothing in them needs a choice of words."""
+_FILL = "\x00"
+_QUOTE_CLOSERS = {'"': '"', "\u201c": "\u201d", "\u201e": "\u201c\u201d", "\u00ab": "\u00bb", "\u2018": "\u2019"}
+_BLOCKQUOTE_RE = re.compile(r"^ {0,3}>")
+_SINGLE_QUOTED_RE = re.compile(r"(?<!\w)'(?:[^'\n]|(?<=\w)'(?=\w))+'(?!\w)")
+"""A quote in straight single marks on one line; an apostrophe inside a word does not end it."""
+_AND_OR_START_RE = re.compile(r"(?i)(?:and|or)(?!\w)")
+_DASH_LEFT = ")*_\"\u201d\u201c\u00bb\u2019"
+_DASH_RIGHT = "(*_\"\u201c\u201e\u00ab\u2018"
+
+
+@dataclass
+class Fix:
+    """One place of a fixable class: its class, its line and whether the rule changed it. A place that stays is
+    inside a quote, a heading or a table row, stands next to a number or the edge of a line or its change would
+    not pass the proof."""
+    cls: str
+    line: int
+    done: bool
+    start: int = 0
+    end: int = 0
+    new: str = ""
+
+
+def _quoted(masked: str) -> list[bool]:
+    """True for every character of the prose that is quoted: between quotation marks (straight, curly, low and
+    angle; an open quote ends with its paragraph at the latest; straight single marks on one line) and on a block
+    quote line."""
+    out = [False] * len(masked)
+    closers = ""
+    pos = 0
+    for line in masked.split("\n"):
+        end = pos + len(line)
+        if not line.strip(" \t" + _FILL):
+            closers = ""
+        elif _BLOCKQUOTE_RE.match(line):
+            out[pos:end] = [True] * (end - pos)
+        else:
+            for i in range(pos, end):
+                c = masked[i]
+                if closers:
+                    out[i] = True
+                    if c in closers:
+                        closers = ""
+                elif c in _QUOTE_CLOSERS and (c != "\u2018" or "\u2019" in masked[i:end]):
+                    closers = _QUOTE_CLOSERS[c]
+                    out[i] = True
+        for m in _SINGLE_QUOTED_RE.finditer(line):
+            out[pos + m.start():pos + m.end()] = [True] * (m.end() - m.start())
+        pos = end + 1
+    return out
+
+
+def _fix_places(masked: str) -> list[Fix]:
+    """Every place of a fixable class in the prose (literals masked, the lines as long as in the text), with the
+    edit of the rule where it applies."""
+    quoted = _quoted(masked)
+    starts = _line_starts(masked)
+    lines = masked.split("\n")
+    out: list[Fix] = []
+    for m in _COMMA_AND_OR_RE.finditer(masked):
+        comma = m.start()
+        word = m.start(m.lastgroup)
+        fix = Fix("comma-and-or", bisect_right(starts, comma), False)
+        out.append(fix)
+        if any(quoted[comma:m.end()]) or _FILL in masked[comma:m.end()]:
+            continue
+        gap = masked[comma + 1:word]
+        fix.done, fix.start = True, comma
+        if not gap:
+            fix.end, fix.new = comma + 1, "" if comma and masked[comma - 1] in " \t" else " "
+        elif comma and masked[comma - 1] in " \t" and gap[0] in " \t":
+            fix.end = comma + 2
+        else:
+            fix.end = comma + 1
+    for m in _EM_DASH_RE.finditer(masked):
+        at = m.start()
+        n = bisect_right(starts, at)
+        fix = Fix("em-dash", n, False)
+        out.append(fix)
+        line, col = lines[n - 1], at - starts[n - 1]
+        left, right = line[:col].rstrip(" \t"), line[col + 1:].lstrip(" \t")
+        if quoted[at] or not left or not right or _HEADING_RE.match(line) or _TABLE_RE.match(line):
+            continue
+        if not (left[-1].isalpha() or left[-1] in _DASH_LEFT) or not (right[0].isalpha() or right[0] in _DASH_RIGHT):
+            continue
+        fix.done = True
+        fix.start, fix.end = starts[n - 1] + len(left), starts[n - 1] + len(line) - len(right)
+        fix.new = " " if _AND_OR_START_RE.match(right) else ", "
+    out.sort(key=lambda f: (f.start if f.done else starts[f.line - 1], f.line))
+    last = -1
+    for f in out:
+        if f.done and f.start < last:
+            f.done = False
+        elif f.done:
+            last = f.end
+    return out
+
+
+def _applied(text: str, fixes: list[Fix]) -> str:
+    for f in sorted((f for f in fixes if f.done), key=lambda f: f.start, reverse=True):
+        text = text[:f.start] + f.new + text[f.end:]
+    return text
+
+
+def fix_text(text: str, mode: str = "doc", scope: str = "tcp") -> tuple[str, list[Fix]]:
+    """(the text with its mechanical tells repaired, every place of a fixable class). The rules:
+
+        comma-and-or   the comma goes ("fast, cheap and simple" gives "fast, cheap and simple")
+        em-dash        a dash between two words becomes a comma, before "and" or "or" a space
+
+    Never touched: code blocks, inline code, URLs, mail addresses and link targets, a quote (between quotation
+    marks or on a block quote line), a heading, a table row and a dash next to a digit or at the edge of a line.
+    The proof is `keep`: every number, identifier, negation and code block of the result is that of the text, and
+    no other blocking class gains a tell. When the whole set of edits fails the proof, each edit is tried alone
+    and one that fails stays as it was (`done` False). Line breaks are kept as they are."""
+    _check_args(mode, scope)
+    seps = re.findall(r"\r\n|\r|\n", text)
+    plain = "\n".join(_split_lines(text))
+    lines = plain.split("\n")
+    masked = "\n".join(m if len(m) == len(o) else _FILL * len(o) for m, o in zip(prose(plain).split("\n"), lines))
+    fixes = _fix_places(masked)
+    if not any(f.done for f in fixes):
+        return text, fixes
+
+    def others(t: str) -> Counter:
+        return Counter(x.cls for x in check_text(t, mode, scope)[0] if x.blocking and x.cls not in FIXABLE)
+
+    base = others(plain)
+
+    def proven(candidate: str) -> bool:
+        return (all(k.same for k in keep(plain, candidate)) and candidate.count("\n") == plain.count("\n")
+                and not others(candidate) - base)
+
+    result = _applied(plain, fixes)
+    if not proven(result):
+        good: list[Fix] = []
+        for f in [f for f in fixes if f.done]:
+            if proven(_applied(plain, good + [f])):
+                good.append(f)
+            else:
+                f.done = False
+        result = _applied(plain, good)
+    out = result.split("\n")
+    return "".join(x + sep for x, sep in zip(out, seps + [""])), fixes
+
+
+def fix_lines(fixes: list[Fix]) -> list[str]:
+    """The report of `--fix`: classes, counts and lines, never a value."""
+    def part(cls: str, done: bool) -> list[int]:
+        return sorted(f.line for f in fixes if f.cls == cls and f.done is done)
+
+    def at(lines: list[int]) -> str:
+        return "line%s %s" % ("" if len(set(lines)) == 1 else "s", _shown(sorted(set(lines))))
+
+    out = []
+    commas, dashes = part("comma-and-or", True), part("em-dash", True)
+    if commas:
+        out.append("fix: %s before and/or dropped, %s" % (_plural(len(commas), "comma"), at(commas)))
+    if dashes:
+        out.append("fix: %s written as a comma, %s: read %s, a full stop or parentheses may fit better"
+                   % (_plural(len(dashes), "dash").replace("dashs", "dashes"), at(dashes),
+                      "it" if len(dashes) == 1 else "them"))
+    left = sorted(f.line for f in fixes if not f.done)
+    if left:
+        out.append("fix: %d left for you (a quote, a heading, a table row, a number next to it or a fact that would "
+                   "change), %s" % (len(left), at(left)))
+    if commas or dashes:
+        out.append("fix: every number, identifier, negation and code block is kept")
+    elif not left:
+        out.append("fix: nothing to repair by rule")
+    return out
+
+
+def fixable_count(path: Path, mode: str = "doc", scope: str = "tcp") -> int:
+    """How many places `--fix` would repair in the file; 0 for a file it does not write (a link, no UTF-8 text)."""
+    path = Path(path)
+    try:
+        if path.is_symlink():
+            return 0
+        data = path.read_bytes()
+        if len(data) > MAX_FILE_BYTES or b"\x00" in data or any(data.startswith(m) for m in _BINARY_MAGIC):
+            return 0
+        return sum(1 for f in fix_text(data.decode("utf-8"), mode, scope)[1] if f.done)
+    except (OSError, ValueError, WritingError):
+        return 0
+
+
+def fix_file(path: Path, mode: str = "doc", scope: str = "tcp") -> list[Fix]:
+    """`awb write check FILE --fix`: repair the file in place (`fix_text`) and return the places. Only a UTF-8 text
+    file that is no link is written, with its mode kept; a file without a change is not written."""
+    path = Path(path)
+    if path.is_symlink():
+        raise WritingError("--fix does not write through a link: name the file itself")
+    data = path.read_bytes()
+    if len(data) > MAX_FILE_BYTES:
+        raise WritingError("the file is larger than the writing check reads (%d MB)" % (MAX_FILE_BYTES // 1_000_000))
+    try:
+        if any(data.startswith(magic) for magic in _BINARY_MAGIC) or b"\x00" in data:
+            raise ValueError
+        text = data.decode("utf-8")
+    except ValueError:
+        raise WritingError("--fix repairs a UTF-8 text file: fix the source of this one") from None
+    fixed, fixes = fix_text(text, mode, scope)
+    if fixed != text:
+        mode_bits = path.stat().st_mode & 0o777
+        fd, tmp = tempfile.mkstemp(prefix=".%s." % path.name, suffix=".tmp", dir=path.parent)
+        try:
+            os.fchmod(fd, mode_bits)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(fixed.encode("utf-8"))
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+    return fixes
 
 
 # --------------------------------------------------------------------------- the language of a text
@@ -2949,23 +3308,31 @@ def _main_write(argv: list[str]) -> int:
     s.add_argument("--scope", choices=SCOPES, default="tcp")
     s.add_argument("--request", type=Path, default=None,
                    help="a file with the request: a section it did not ask for is reported")
+    s.add_argument("--fix", action="store_true",
+                   help="first repair the mechanical classes in the file (a comma before and/or, a dash between two "
+                        "words), every number, identifier, negation, quote and code block kept; then check it")
     sub.add_parser("translate", help="the German, English or Russian version of an accepted draft, facts kept")
     k = sub.add_parser("keep", help="the facts of a text before and after the voice pass must be the same")
     k.add_argument("before", type=Path)
     k.add_argument("after", type=Path)
+    k.add_argument("--explain", action="store_true",
+                   help="on a difference in numbers: both number lists of each place, as the comparison reads them")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
         return _exit_code(exc)
     if args.command == "keep":
-        return _main_keep(prog, args.before, args.after)
+        return _main_keep(prog, args.before, args.after, args.explain)
     if args.command != "check":
         ap.print_usage(sys.stderr)
         return EXIT_ERROR
     try:
+        fixes = fix_file(args.file, args.mode, args.scope) if args.fix else None
         tells, metrics = check_file(args.file, args.mode, args.scope, request=args.request)
     except (WritingError, OSError) as err:
         return _fail(prog, err)
+    for line in fix_lines(fixes) if fixes is not None else ():
+        print(line)
     tells = tells + file_trace_tells(args.file)
     for t in tells:
         print("%s  %d  %s%s" % (t.cls, t.line, t.hint, "" if t.blocking else " (not blocking)"))
@@ -2980,6 +3347,11 @@ def _main_write(argv: list[str]) -> int:
         except (WritingError, OSError):
             pass
     blocking = sum(1 for t in tells if t.blocking)
+    if fixes is None and any(t.blocking and t.cls in FIXABLE for t in tells):
+        n = fixable_count(args.file, args.mode, args.scope)
+        if n:
+            print("fix: %d of the blocking tells %s mechanical (a comma before and/or, a dash between two words): run "
+                  "the same command with --fix" % (n, "is" if n == 1 else "are"))
     print("result: %d blocking, %d reported" % (blocking, len(tells) - blocking))
     return EXIT_FINDINGS if blocking else EXIT_OK
 
@@ -3002,12 +3374,13 @@ def file_trace_tells(path: Path) -> list[Tell]:
         if f.blocking else "")) for f in rep.findings]
 
 
-def _main_keep(prog: str, before: Path, after: Path) -> int:
+def _main_keep(prog: str, before: Path, after: Path, explained: bool = False) -> int:
     try:
         results = keep_files(before, after)
+        more = explain(read_text(Path(before)), read_text(Path(after))) if explained else []
     except (WritingError, OSError) as err:
         return _fail(prog, err)
-    for line in keep_lines(results):
+    for line in keep_lines(results) + more:
         print(line)
     differ = [k for k in results if not k.same]
     if differ:

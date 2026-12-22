@@ -284,6 +284,13 @@ def test_kr_a_project_the_caller_wrote_never_reaches_the_log(ksvc, gw, tmp_path)
 def test_kr_a_full_call_socket_never_locks_the_owner_out_of_the_admin_socket(ksvc, monkeypatch):
     """The two sockets shared one count of open connections: sessions that held the call socket full made the
     service close every admin connection, so the owner could not lock it."""
+    # The unlock of the fixture got its answer before the service's thread closed that admin connection and gave
+    # its slot back. On a loaded host the thread ran late, the count below read 3 and the test failed (twice in
+    # seven days, 2026-12-22). The count is right, the test read it too early: it starts from an idle service.
+    end = time.monotonic() + 10
+    while ksvc._open and time.monotonic() < end:
+        time.sleep(0.02)
+    assert ksvc._open == 0 and ksvc._open_by == {True: 0, False: 0}
     monkeypatch.setattr(keys, "MAX_CONNECTIONS", 2)
     held = []
     try:
@@ -295,8 +302,10 @@ def test_kr_a_full_call_socket_never_locks_the_owner_out_of_the_admin_socket(ksv
         while ksvc._open < 2 and time.monotonic() < end:
             time.sleep(0.02)
         assert ksvc._open == 2
+        assert ksvc._open_by == {True: 0, False: 2}                 # the call socket is full, the admin socket free
         answer = keys.request(ksvc.admin_path, {"op": "ping"}, timeout=5)
         assert answer["ok"], answer
+        assert ksvc._open_by[False] == 2                            # and it stayed full while the owner was served
     finally:
         for s in held:
             s.close()

@@ -47214,8 +47214,239 @@
    "name": "the doctor on windows carries the awb exe line and the pack line",
    "run": ".venv/bin/pytest tests/test_clean_measure_valid_1222.py::test_the_doctor_on_windows_carries_the_awb_exe_line_and_the_pack_line",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_the_comma_before_and_or_goes_and_the_file_checks_clean",
+   "phase": "ux-2026-12-21",
+   "name": "the comma before and or goes and the file checks clean",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_the_comma_before_and_or_goes_and_the_file_checks_clean",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_a_quote_and_a_literal_are_never_touched",
+   "phase": "ux-2026-12-21",
+   "name": "a quote and a literal are never touched",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_a_quote_and_a_literal_are_never_touched",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_a_dash_between_two_words_becomes_a_comma",
+   "phase": "ux-2026-12-21",
+   "name": "a dash between two words becomes a comma",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_a_dash_between_two_words_becomes_a_comma",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_a_dash_next_to_a_number_in_a_heading_a_table_or_a_quote_stays",
+   "phase": "ux-2026-12-21",
+   "name": "a dash next to a number in a heading a table or a quote stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_a_dash_next_to_a_number_in_a_heading_a_table_or_a_quote_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_an_edit_that_would_add_another_tell_is_not_made",
+   "phase": "ux-2026-12-21",
+   "name": "an edit that would add another tell is not made",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_an_edit_that_would_add_another_tell_is_not_made",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_an_edit_that_would_change_a_fact_is_not_made",
+   "phase": "ux-2026-12-21",
+   "name": "an edit that would change a fact is not made",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_an_edit_that_would_change_a_fact_is_not_made",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_every_fact_of_a_text_full_of_numbers_is_kept",
+   "phase": "ux-2026-12-21",
+   "name": "every fact of a text full of numbers is kept",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_every_fact_of_a_text_full_of_numbers_is_kept",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_line_breaks_the_mode_and_an_unchanged_file_stay",
+   "phase": "ux-2026-12-21",
+   "name": "line breaks the mode and an unchanged file stay",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_line_breaks_the_mode_and_an_unchanged_file_stay",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_a_link_and_a_file_that_is_no_text_are_refused",
+   "phase": "ux-2026-12-21",
+   "name": "a link and a file that is no text are refused",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_a_link_and_a_file_that_is_no_text_are_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_1222.py::test_without_the_flag_nothing_is_written",
+   "phase": "ux-2026-12-21",
+   "name": "without the flag nothing is written",
+   "run": ".venv/bin/pytest tests/test_write_fix_1222.py::test_without_the_flag_nothing_is_written",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_the_lines_of_the_four_asks_pass_and_explain_has_nothing_to_say",
+   "phase": "ux-2026-12-21",
+   "name": "the lines of the four asks pass and explain has nothing to say",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_the_lines_of_the_four_asks_pass_and_explain_has_nothing_to_say",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_translate_explain_prints_both_number_lists_of_a_refused_paragraph",
+   "phase": "ux-2026-12-21",
+   "name": "translate explain prints both number lists of a refused paragraph",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_translate_explain_prints_both_number_lists_of_a_refused_paragraph",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_translate_explain_is_silent_on_a_clean_copy",
+   "phase": "ux-2026-12-21",
+   "name": "translate explain is silent on a clean copy",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_translate_explain_is_silent_on_a_clean_copy",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_with_another_paragraph_count_the_lines_that_differ_are_listed",
+   "phase": "ux-2026-12-21",
+   "name": "with another paragraph count the lines that differ are listed",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_with_another_paragraph_count_the_lines_that_differ_are_listed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_keep_explain_on_two_files_of_one_language",
+   "phase": "ux-2026-12-21",
+   "name": "keep explain on two files of one language",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_keep_explain_on_two_files_of_one_language",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_a_long_list_of_differences_is_cut",
+   "phase": "ux-2026-12-21",
+   "name": "a long list of differences is cut",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_a_long_list_of_differences_is_cut",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_one_number_in_two_written_shapes_is_one_number",
+   "phase": "ux-2026-12-21",
+   "name": "one number in two written shapes is one number",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_one_number_in_two_written_shapes_is_one_number",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_explain_1222.py::test_another_number_or_unit_still_differs",
+   "phase": "ux-2026-12-21",
+   "name": "another number or unit still differs",
+   "run": ".venv/bin/pytest tests/test_write_explain_1222.py::test_another_number_or_unit_still_differs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_ask_chain_1222.py::test_the_release_of_an_ask_closes_the_open_follow_up_that_names_it",
+   "phase": "ux-2026-12-21",
+   "name": "the release of an ask closes the open follow up that names it",
+   "run": ".venv/bin/pytest tests/test_dev_ask_chain_1222.py::test_the_release_of_an_ask_closes_the_open_follow_up_that_names_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_ask_chain_1222.py::test_a_chain_runs_over_several_links_and_the_follows_option",
+   "phase": "ux-2026-12-21",
+   "name": "a chain runs over several links and the follows option",
+   "run": ".venv/bin/pytest tests/test_dev_ask_chain_1222.py::test_a_chain_runs_over_several_links_and_the_follows_option",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_ask_chain_1222.py::test_follows_takes_only_an_ask_of_this_project",
+   "phase": "ux-2026-12-21",
+   "name": "follows takes only an ask of this project",
+   "run": ".venv/bin/pytest tests/test_dev_ask_chain_1222.py::test_follows_takes_only_an_ask_of_this_project",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_ask_chain_1222.py::test_a_commit_that_names_a_closed_ask_settles_its_open_follow_up",
+   "phase": "ux-2026-12-21",
+   "name": "a commit that names a closed ask settles its open follow up",
+   "run": ".venv/bin/pytest tests/test_dev_ask_chain_1222.py::test_a_commit_that_names_a_closed_ask_settles_its_open_follow_up",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_ask_chain_1222.py::test_a_follow_up_closed_with_its_chain_can_be_reopened",
+   "phase": "ux-2026-12-21",
+   "name": "a follow up closed with its chain can be reopened",
+   "run": ".venv/bin/pytest tests/test_dev_ask_chain_1222.py::test_a_follow_up_closed_with_its_chain_can_be_reopened",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_ask_chain_1222.py::test_the_project_settles_an_ask_of_its_own",
+   "phase": "ux-2026-12-21",
+   "name": "the project settles an ask of its own",
+   "run": ".venv/bin/pytest tests/test_dev_ask_chain_1222.py::test_the_project_settles_an_ask_of_its_own",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_ask_chain_1222.py::test_an_ask_that_reads_as_a_follow_up_and_names_none_is_told_the_handles",
+   "phase": "ux-2026-12-21",
+   "name": "an ask that reads as a follow up and names none is told the handles",
+   "run": ".venv/bin/pytest tests/test_dev_ask_chain_1222.py::test_an_ask_that_reads_as_a_follow_up_and_names_none_is_told_the_handles",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_build_decisions_1222.py::test_an_entry_with_a_default_that_asks_him_is_an_open_decision",
+   "phase": "ux-2026-12-21",
+   "name": "an entry with a default that asks him is an open decision",
+   "run": ".venv/bin/pytest tests/test_owner_build_decisions_1222.py::test_an_entry_with_a_default_that_asks_him_is_an_open_decision",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_build_decisions_1222.py::test_an_answered_entry_leaves_his_list_and_waits_on_the_dev_view",
+   "phase": "ux-2026-12-21",
+   "name": "an answered entry leaves his list and waits on the dev view",
+   "run": ".venv/bin/pytest tests/test_owner_build_decisions_1222.py::test_an_answered_entry_leaves_his_list_and_waits_on_the_dev_view",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_build_decisions_1222.py::test_owner_status_lists_them_with_the_default_under_each",
+   "phase": "ux-2026-12-21",
+   "name": "owner status lists them with the default under each",
+   "run": ".venv/bin/pytest tests/test_owner_build_decisions_1222.py::test_owner_status_lists_them_with_the_default_under_each",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_build_decisions_1222.py::test_no_diary_and_an_unreadable_one_give_no_item",
+   "phase": "ux-2026-12-21",
+   "name": "no diary and an unreadable one give no item",
+   "run": ".venv/bin/pytest tests/test_owner_build_decisions_1222.py::test_no_diary_and_an_unreadable_one_give_no_item",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_build_decisions_1222.py::test_a_long_default_is_cut_and_the_text_is_one_line",
+   "phase": "ux-2026-12-21",
+   "name": "a long default is cut and the text is one line",
+   "run": ".venv/bin/pytest tests/test_owner_build_decisions_1222.py::test_a_long_default_is_cut_and_the_text_is_one_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_career_feed_uuid_1222.py::test_the_exit_check_stops_the_file_on_a_uuid_and_never_shows_it",
+   "phase": "ux-2026-12-21",
+   "name": "the exit check stops the file on a uuid and never shows it",
+   "run": ".venv/bin/pytest tests/test_career_feed_uuid_1222.py::test_the_exit_check_stops_the_file_on_a_uuid_and_never_shows_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_career_feed_uuid_1222.py::test_a_date_a_range_and_a_zone_still_pass",
+   "phase": "ux-2026-12-21",
+   "name": "a date a range and a zone still pass",
+   "run": ".venv/bin/pytest tests/test_career_feed_uuid_1222.py::test_a_date_a_range_and_a_zone_still_pass",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_career_feed_uuid_1222.py::test_the_text_of_a_record_carries_an_id_as_a_word",
+   "phase": "ux-2026-12-21",
+   "name": "the text of a record carries an id as a word",
+   "run": ".venv/bin/pytest tests/test_career_feed_uuid_1222.py::test_the_text_of_a_record_carries_an_id_as_a_word",
+   "status": "pass"
   }
  ],
- "total_tests": 6745,
+ "total_tests": 6778,
  "checked": "2026-11-22"
 }

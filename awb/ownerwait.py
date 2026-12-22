@@ -39,6 +39,15 @@ check inside (DMZ 4).
 A failed awb unit (awb/unitfail.py, OnFailure= of every unit of the seal, UX review 2026-12-21 fix 2) is the first
 line of the list, "FAILED", until systemd says its next run succeeded; a copy goes to the dev view for development.
 
+The open decisions of the build diary (build/OPEN.md of the owner's repository, UX review 2026-12-21 fix 8: D1 to D4
+sat there for three days and one came back to him twice) are items of his list, each with its Default under it and a
+handle to name it by: `decision open-417  the question  [steering session]  waits 96 h`. An entry is an open
+decision when it names a Default and asks him (a question mark, the word decision, "until his yes", "on his word",
+"until he says"); DONE, CLOSED or SETTLED in capitals settle it. He says the handle and "default" or his word to the
+steering session, which writes the answer into the entry (`owner's word: "...", TIME`); an answered entry leaves his
+list and stays on the dev view until the steering session has applied and settled it. Its hours count from the date
+the entry starts with.
+
 An item of a project that waits longer than ownerwaits.PARK_DAYS (21 days, his yes U5 of 2026-12-21) is parked: it
 leaves the list and its count and is listed under "parked" with its age, until it is touched (its text changes, he
 answers it or `awb owner status --unpark CODE`).
@@ -91,6 +100,18 @@ REFRESH_ENV = "AWB_REFRESH_WEEKLY"                   # another folder for the te
 REPORT_DIR = Path("/var/lib/awb-report-codes")   # StateDirectory= of awb-report-codes.service, the owner's (700)
 REPORT_ENV = "AWB_REPORT_CODES"                  # another folder for the tests
 REPORT_STATE = "last.json"
+BUILD_OPEN_REL = Path("build/OPEN.md")
+BUILD_OPEN_ENV = "AWB_BUILD_OPEN"                # another file for the tests
+DECISION_LABEL = "decision"
+DECISION_TAIL = "open"                           # the handle of a decision: open-417
+DEFAULT_MAX = 220                                # characters of the Default line under a decision
+_DECISION_DEFAULT = re.compile(r"\(?\bdefault(?:\s+until\s+then)?:\s*", re.IGNORECASE)
+_DECISION_ASK = re.compile(r"\?|\bdecisions?\b|\b(?:until|on|after|needs?|waits?\s+on)\s+(?:his|the\s+owner's)\s+"
+                           r"(?:yes|word|go|ok)\b|\buntil\s+he\s+says\b", re.IGNORECASE)
+_DECISION_SETTLED = re.compile(r"\b(?:DONE|CLOSED|SETTLED)\b")
+_DECISION_ANSWERED = re.compile(r"owner's word:\s*\"")
+_DECISION_DATE = re.compile(r"(?<![0-9-])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9-])")
+DECISION_DATE_WITHIN = 60                        # the date of an entry stands in its first characters
 LAST_RECORD = ""              # the word of the last record of the wait history in this process (awb owner status --record)
 LAST_PARKED: list = []        # the items `collect` parked in this process (ownerwaits.PARK_DAYS), oldest first
 
@@ -410,6 +431,99 @@ def queue_items(path: Path | None = None) -> list[Item]:
         cmd = projects.item_command(nxt) if nxt else None
         words = _short(what or nxt or cells[cols["state"]])
         out.append(Item(_short(cells[0])[:20], words, WHERE_TERMINAL if cmd else WHERE_STEERING, cmd, source=line))
+    return out
+
+
+def build_open_file(queue: Path | None = None) -> Path:
+    """build/OPEN.md of the owner's repository: beside the queue (presentations/work-profile/queue.tsv), so a queue
+    of a test's own never reads the host's diary."""
+    named = os.environ.get(BUILD_OPEN_ENV)
+    if named:
+        return Path(named)
+    queue = Path(queue or queue_file())
+    return (queue.parents[2] if len(queue.parents) > 2 else queue.parent) / BUILD_OPEN_REL
+
+
+def diary_entries(text: str) -> list[str]:
+    """The dash entries of the build diary, each on one line: a "- " at the start of a line opens one, the lines
+    after it belong to it up to a blank line, a heading or the next entry. Fenced blocks are left out."""
+    out: list[str] = []
+    cur: list[str] | None = None
+    fence = ""
+    for line in text.splitlines():
+        marker = re.match(r"^\s*(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = ""
+            continue
+        if marker:
+            fence = marker[1]
+            continue
+        if line.startswith("- "):
+            if cur:
+                out.append(" ".join(cur))
+            cur = [line[2:].strip()]
+        elif not line.strip() or line.startswith("#"):
+            if cur:
+                out.append(" ".join(cur))
+            cur = None
+        elif cur is not None:
+            cur.append(line.strip())
+    if cur:
+        out.append(" ".join(cur))
+    return [e for e in out if e]
+
+
+def decision_parts(entry: str) -> tuple[str, str] | None:
+    """(the question, its Default) of a diary entry that is an open decision of his, None for any other entry: it
+    names a Default, it asks him (`_DECISION_ASK`) and nothing settles it."""
+    from awb import projects
+
+    plain = projects._plain(entry).replace("`", "").replace("**", "")
+    m = _DECISION_DEFAULT.search(plain)
+    if not m or not plain[m.end():].strip(" .)") or _DECISION_SETTLED.search(plain):
+        return None
+    if not _DECISION_ASK.search(plain):
+        return None
+    question = plain[:m.start()].strip(" (;,")
+    default = plain[m.end():].strip()
+    if m.group(0).startswith("(") and default.endswith(")."):
+        default = default[:-2]
+    elif m.group(0).startswith("(") and default.endswith(")"):
+        default = default[:-1]
+    return (question or plain), default
+
+
+def decision_items(path: Path | None = None, now: datetime.datetime | None = None) -> list[Item]:
+    """The open decisions of the build diary as items of his list, oldest first as the file has them and the
+    answered ones as items of the dev view. No file, no items."""
+    from awb import owneranswer
+
+    try:
+        text = _read_text(path or build_open_file())
+    except (OSError, ValueError):
+        return []
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    found = [(e, decision_parts(e)) for e in diary_entries(text)]
+    found = [(e, parts) for e, parts in found if parts is not None]
+    names = owneranswer.handles(DECISION_TAIL, [e for e, _ in found])
+    out: list[Item] = []
+    for (entry, (question, default)), name in zip(found, names):
+        if _DECISION_ANSWERED.search(entry):
+            out.append(Item(DECISION_LABEL, "answered, apply it and settle the entry of build/OPEN.md: %s"
+                            % _short(question), WHERE_STEERING, kind="dev", source=entry, handle=name))
+            continue
+        it = Item(DECISION_LABEL, _short(question), WHERE_STEERING,
+                  "Default: %s" % (default if len(default) <= DEFAULT_MAX else default[:DEFAULT_MAX - 3].rstrip() + "..."),
+                  "decision", has_default=True, source=entry, handle=name)
+        m = _DECISION_DATE.search(question[:DECISION_DATE_WITHIN])
+        if m:
+            try:
+                day = datetime.datetime(int(m[1]), int(m[2]), int(m[3]), tzinfo=datetime.timezone.utc)
+                it.waited = max(0.0, (now - day).total_seconds() / 3600)
+            except ValueError:
+                pass
+        out.append(it)
     return out
 
 
@@ -956,7 +1070,7 @@ def decide(items: list[Item], view: str = "decisions", code: str | None = None) 
     only. "decisions": no task that the owner stopped himself or that ended with success, no tooling or steering
     item, no quiet item (a lab window or a lab run in use, creates kept more than a day ago), the creates kept by
     lab runs as one line per project, and at most PER_PROJECT owner items per project (the oldest first, the order of
-    OPEN.md) with one line that counts the others."""
+    OPEN.md) with one line that counts the others; the open decisions of the build diary count as one project."""
     if view == "all":
         return [it for it in items if code is None or it.label == code]
     if view == "dev":
@@ -978,7 +1092,7 @@ def decide(items: list[Item], view: str = "decisions", code: str | None = None) 
                 line.waited = max(line.waited or 0.0, it.waited)
             line.block = str(int(line.block or 0) + 1)
             continue
-        if it.kind == "owner":
+        if it.kind in ("owner", "decision"):
             shown[it.label] = shown.get(it.label, 0) + 1
             if shown[it.label] > PER_PROJECT:
                 hidden[it.label] = hidden.get(it.label, 0) + 1
@@ -989,7 +1103,7 @@ def decide(items: list[Item], view: str = "decisions", code: str | None = None) 
         tenants = ", ".join(sorted(set(line.extra.split(","))))
         line.text, line.block = "%d create%s kept on %s, listed in RESOURCES.md" % (n, "" if n == 1 else "s", tenants), None
     for label, n in hidden.items():
-        last = max(i for i, it in enumerate(out) if it.kind == "owner" and it.label == label)
+        last = max(i for i, it in enumerate(out) if it.kind in ("owner", "decision") and it.label == label)
         out.insert(last + 1, Item("", "and %d more: awb owner status --all %s" % (n, label), "", None, "more"))
     return out
 
@@ -1103,6 +1217,9 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
     owner, parked = open_items(p)
     items += owner
     items += queue_items(queue)
+    decisions = decision_items(build_open_file(queue), now)
+    since = {id(it): it.waited for it in decisions}
+    items += decisions
     items += export_items(p, queue)
     commits = projects.note_commits()
     items += [Item(n["project"], "held note %s after %s" % (n["file"], n["after"]), "", kind="dev")
@@ -1140,6 +1257,9 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
         LAST_RECORD = record_waits(p, items, online, now)
     else:
         _annotate_only(items, online, now)
+    for it in decisions:                   # a decision waits since the date of its entry, not since the first list
+        if since[id(it)] is not None:
+            it.waited = max(it.waited or 0.0, since[id(it)])
     items, LAST_PARKED = park(items, now)
     return decide(items, view, code), parked
 

@@ -1,5 +1,5 @@
 """`awb write translate FILE --to de|en|ru [--to ...] [--mode mail|doc] [--scope tcp|hcs] [--model MODEL] [--parts]
-[--verify]`
+[--verify] [--explain]`
 
 The German version and his Russian reading copy of a draft are made from the accepted text in one step, never by
 rewriting (the work profile of 2026-10, proposal 4: 95 requests about translation, German texts polished in 38 % of
@@ -33,6 +33,9 @@ For each language it writes FILE.<lang>.md next to FILE (the suffix of FILE drop
    file.
    A difference refuses (exit 1): the model's text goes to the prompt folder as <name>.<lang>.refused.md and
    nothing is written next to FILE; with `--verify` the session's file stays where it is and must be fixed.
+   `--explain` adds, for every paragraph or line whose numbers differ, the numbers of the source and of the
+   translation as the comparison reads them and those without a partner (`writing.explain`; UX review 2026-12-21,
+   fix 5: four asks in a chain of tcp-q4zj guessed at the shape). Numbers are the one value this command prints.
 4. `writing.check_text` on the result in the mode of the source. A blocking tell refuses (exit 1). The Russian
    reading copy is for him alone and is exempt, as it is in the stop hook.
 
@@ -340,10 +343,12 @@ def ask_model(system: str, user: str, sender, key) -> str:
 # --------------------------------------------------------------------------- the proof
 
 
-def _keep_lines(source: str, result: str) -> tuple[bool, list[str]]:
+def _keep_lines(source: str, result: str, explain: bool = False) -> tuple[bool, list[str]]:
     kept = writing.keep(source, result, across=True)
-    lines = [line.replace("BEFORE", "the source").replace("AFTER", "the translation")
-             for line in writing.keep_lines(kept)]
+    lines = writing.keep_lines(kept)
+    if explain and not all(k.same for k in kept if k.kind == "number"):
+        lines += writing.explain(source, result, across=True)
+    lines = [line.replace("BEFORE", "the source").replace("AFTER", "the translation") for line in lines]
     n_src, n_out = writing.paragraph_counts(source, result)
     lines.append("paragraphs  %d in both, numbers and identifiers compared one by one" % n_src if n_src == n_out
                  else "paragraphs  %d in the source, %d in the translation: numbers and identifiers compared over "
@@ -415,7 +420,7 @@ def _write_prompts(path: Path, out: Path, lang: str, mode: str, scope: str, syst
 
 
 def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, scope: str, verify: bool,
-                  model, chunks: list[str] | None = None) -> Result:
+                  model, chunks: list[str] | None = None, explain: bool = False) -> Result:
     out = target_path(path, lang)
     many = chunks is not None and len(chunks) > 1
     if verify:
@@ -459,12 +464,12 @@ def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, 
                 result = model.ask(system, user, _project_root(path.resolve()) or path.resolve().parent)
             except ClientFailed as err:
                 # no answer: the session translates along the prompt, as with no model path at all
-                failed = translate_one(path, source, src_lang, lang, mode, scope, verify, None)
+                failed = translate_one(path, source, src_lang, lang, mode, scope, verify, None, explain=explain)
                 failed.lines = ["the client gave no %s translation: %s" % (NAMES[lang], err)]
                 return failed
         else:
             result = ask_model(system, user, *model)
-    kept, lines = _keep_lines(source, result)
+    kept, lines = _keep_lines(source, result, explain)
     if not kept:
         if not verify:
             refused = prompt_folder(path) / ("%s.%s.refused.md" % (out.name[: -len(".%s.md" % lang)], lang))
@@ -478,10 +483,12 @@ def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, 
 
 
 def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp", verify: bool = False,
-              model=None, client_model: str | None = None, parts: bool = False) -> tuple[list[Result], list[str]]:
+              model=None, client_model: str | None = None, parts: bool = False,
+              explain: bool = False) -> tuple[list[Result], list[str]]:
     """(results, notes). `model` is (sender, key) of the Ask path or a ClientModel; None asks `default_sender`
     and then `default_client` (with `client_model` as its model) unless `verify` is set. `parts` splits a long
-    source at its headings (`split_parts`) and translates each part on its own. Raises TranslateError for
+    source at its headings (`split_parts`) and translates each part on its own. `explain` adds both number lists
+    of every place whose numbers differ to the lines of a refused result. Raises TranslateError for
     a usage, read or check problem and writing.Refused when the source is not accepted."""
     path = Path(path)
     langs = list(dict.fromkeys(langs))
@@ -513,7 +520,8 @@ def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp
         model = model if model is not None else default_client(client_model)
         if isinstance(model, ClientModel):
             notes.append("model  %s through the client of this user" % model.model)
-    return [translate_one(path, source, src_lang, lang, mode, scope, verify, model, chunks) for lang in langs], notes
+    return [translate_one(path, source, src_lang, lang, mode, scope, verify, model, chunks, explain)
+            for lang in langs], notes
 
 
 def main(argv: list[str]) -> int:
@@ -534,6 +542,9 @@ def main(argv: list[str]) -> int:
                          "joined file" % MAX_SOURCE_CHARS)
     ap.add_argument("--verify", action="store_true",
                     help="no model: prove the translation the session wrote next to the file")
+    ap.add_argument("--explain", action="store_true",
+                    help="on a refusal on numbers: the numbers of the source and of the translation for every place "
+                         "that differs, as the comparison reads them")
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
@@ -542,7 +553,7 @@ def main(argv: list[str]) -> int:
         if args.model is not None and not MODEL_RE.fullmatch(args.model):
             raise TranslateError("MODEL is a model alias or id: letters, digits, dots and hyphens")
         results, notes = translate(args.file, args.to, args.mode, args.scope, args.verify, client_model=args.model,
-                                   parts=args.parts)
+                                   parts=args.parts, explain=args.explain)
     except writing.Refused as err:
         print("%s: %s" % (prog, err), file=sys.stderr)
         return EXIT_REFUSED
@@ -578,6 +589,8 @@ def main(argv: list[str]) -> int:
             print("%s  %s next to the source as <file>.%s.md, every number, identifier and code block kept"
                   % (name, "proved" if args.verify else "written", r.lang))
         else:
-            print("%s  refused%s" % (name, ", the model's text is in the prompt folder" if r.prompt else ""))
+            hint = ("" if args.explain or not any(x.startswith("numbers  differ") for x in r.lines)
+                    else "; --explain prints both number lists")
+            print("%s  refused%s%s" % (name, ", the model's text is in the prompt folder" if r.prompt else "", hint))
             refused = True
     return EXIT_REFUSED if refused else EXIT_OK
