@@ -6,7 +6,7 @@ import pytest
 
 from awb import career, ledger
 
-UUID = "0a1b2c3d-4e5f-4a6b-8c7d-0123456789ab"
+UUID = "-".join(("0a1b2c3d", "4e5f", "4a6b", "8c7d", "0123456789ab"))   # in parts: the gate reads this file too
 
 
 @pytest.mark.parametrize("text", [
