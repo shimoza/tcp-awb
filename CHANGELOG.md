@@ -23,6 +23,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - Hook notes stay in the project session (U6, the owner's yes of 2026-12-21): the session start and the first note of a held stop tell the session to act on them and keep what is worth keeping (a lesson, a commit, a guard note) in `STATE.md` or `notes/`; the reply to the owner carries no `Notes:` line any more. Every check, block, refusal and the held stop stay as they were; `awb projects sync` after the deploy.
 - `awb lab run end` counts a "not recorded" row below a resource it removed as removed with it (the OpenID Connect config of an identity provider goes with the provider), and matches the identity provider of IAM under /v3.0 and /v3 alike (ask 2026-12-21-tcp-bqxi-2).
 - `awb xchg put` of a mail lays it into `emails/` of the project's folder whatever the session asked: a name or a kind with mail, email, reply, letter or antwort goes there even without `--mail` (and over `--src` or `--front`), and the put says to use `--mail` next time (the owner's word of 2026-12-21: mails lie in one folder and nowhere else).
+### Security
+- `seal/setup.sh` makes its places below the work user's home without following a link: its `mkdir`, `chown`, `chmod` and `install` go through `seal/workpath.py` there, which walks from the home by descriptor and sets owner and mode on the descriptor. A link or a file where a folder must be ends the step with one line.
+- Every git and gh call of `awb dataset put --github` stands in the clone that was checked: the call opens the clone without following a link, checks owner and mode of the folder and its `.git` on the descriptor and runs the program there. A clone that is not yours alone is refused at every call, not only at the start.
+- The dataset build and the fact checks of the owner's side keep a copy of the list of resource names beside the register (`resource-names.kept.jsonl`, 600). A list that lost names since the last build stops the build once with the count, and the names are put back.
+- `awb dataset build` refuses when `RELEASED.jsonl` is missing although the clone holds release tags: the look back at the public state has nothing to read then. Before the first release nothing changes.
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

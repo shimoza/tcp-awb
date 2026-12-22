@@ -563,7 +563,7 @@ def customer_id_problems(statement: str, source: str, tried: Sequence[str] = ())
 
 def _resource_names() -> labnames.Names:
     try:
-        return labnames.load()
+        return labnames.load_kept()         # the owner's side notices a list that lost names
     except labnames.LabNamesError as err:
         raise KBError("%s, a fact with the name of a resource cannot be told from another" % err) from None
 

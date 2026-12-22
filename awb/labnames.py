@@ -20,7 +20,9 @@ blanks; a name of known words only counts as its own token, because `deny all` i
 Who asks: `kb add` and `amend` for a fact of the scope tcp, the exit of the facts (`kb.exit_screen`), the changelog of
 the dataset and the check of the Status: and Next: lines of STATE.md. Every message names the kind and the field and
 never the value. No list yet reads as an empty set, and the dataset build says so; a list that cannot be read is
-LabNamesError, and the callers fail closed. Standard library only.
+LabNamesError, and the callers fail closed. The dataset build of the owner keeps a copy of the rows in the vault
+folder (`load_kept`): a list that lost names since the last build stops the build once and gets them back.
+Standard library only.
 """
 from __future__ import annotations
 
@@ -250,6 +252,52 @@ def load(p: config.Paths | None = None) -> Names:
     except OSError:
         raise LabNamesError("rules/%s cannot be read" % PLATFORM_FILE.name) from None
     return _names(str(path), (st.st_ino, st.st_mtime_ns, st.st_size), (rules.st_mtime_ns, rules.st_size))
+
+
+KEPT = "resource-names.kept.jsonl"
+"""The owner's copy of the rows, beside the register in the vault folder (600), written by `load_kept`."""
+
+
+def _owner_side(p: config.Paths) -> bool:
+    return not config.is_work_user() and Path(p.vault).is_dir()
+
+
+def load_kept(p: config.Paths | None = None) -> Names:
+    """The names for an exit the owner runs (the dataset build). The list lies in the shared folder, where every
+    session reads and adds, so the owner's side keeps a copy of the rows it has seen. Rows are only added: a
+    list that is gone or holds fewer names than the copy did not run its check, it lost its input. The missing
+    rows are put back and LabNamesError says how many, so the build stops once and the next one runs on the whole
+    list. On the work side, where there is no copy to keep, this is `load`."""
+    p = p or config.paths()
+    if not _owner_side(p):
+        return load(p)
+    kept_path = Path(p.vault) / KEPT
+    try:
+        rows, kept = _read(path_of(p)), _read(kept_path)
+    except OSError:
+        raise LabNamesError("the list of resource names or the owner's copy of it cannot be read") from None
+    have = {parts_of(r["name"]) for r in rows}
+    lost = [r for r in kept if is_resource_name(r["name"]) and parts_of(r["name"]) not in have]
+    if lost:
+        try:
+            add([(r["name"], str(r.get("tenant") or ""), str(r.get("project") or ""), str(r.get("first") or ""))
+                 for r in lost], p)
+        except OSError:
+            raise LabNamesError("the list of resource names lost %d name(s) since the last build and could not be "
+                                "put back from the owner's copy" % len(lost)) from None
+        raise LabNamesError("the list of resource names lost %d name(s) since the last build; they were put back "
+                            "from the owner's copy, run the build again" % len(lost))
+    try:
+        fd = os.open(kept_path.with_name(".%s.tmp" % KEPT), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+                     | os.O_CLOEXEC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            for r in rows:
+                out.write(json.dumps({k: r.get(k) for k in ("name", "tenant", "project", "first")},
+                                     ensure_ascii=False) + "\n")
+        os.replace(kept_path.with_name(".%s.tmp" % KEPT), kept_path)
+    except OSError:
+        raise LabNamesError("the owner's copy of the list of resource names cannot be written") from None
+    return Names(r["name"] for r in rows)
 
 
 def problems(fields: Iterable[tuple[str, str]], names: Names, hint: str = SHAPE) -> list[str]:

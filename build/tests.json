@@ -47123,8 +47123,295 @@
    "name": "one unknown word keeps a name wide",
    "run": ".venv/bin/pytest tests/test_kb_resource_names.py::test_one_unknown_word_keeps_a_name_wide",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_folder_is_made_with_its_mode_and_parents",
+   "phase": "security-2026-12-22",
+   "name": "a folder is made with its mode and parents",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_folder_is_made_with_its_mode_and_parents",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_link_where_the_folder_must_be_is_refused_and_its_target_untouched[tcp-shared/owner-waits]",
+   "phase": "security-2026-12-22",
+   "name": "a link where the folder must be is refused and its target untouched [tcp-shared/owner-waits]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_link_where_the_folder_must_be_is_refused_and_its_target_untouched[tcp-shared/owner-waits]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_link_where_the_folder_must_be_is_refused_and_its_target_untouched[.claude]",
+   "phase": "security-2026-12-22",
+   "name": "a link where the folder must be is refused and its target untouched [.claude]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_link_where_the_folder_must_be_is_refused_and_its_target_untouched[.claude]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_link_where_the_folder_must_be_is_refused_and_its_target_untouched[tcp-shared/build]",
+   "phase": "security-2026-12-22",
+   "name": "a link where the folder must be is refused and its target untouched [tcp-shared/build]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_link_where_the_folder_must_be_is_refused_and_its_target_untouched[tcp-shared/build]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_link_on_the_way_is_refused",
+   "phase": "security-2026-12-22",
+   "name": "a link on the way is refused",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_link_on_the_way_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_owner_and_mode_of_a_link_are_refused",
+   "phase": "security-2026-12-22",
+   "name": "owner and mode of a link are refused",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_owner_and_mode_of_a_link_are_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_file_is_written_beside_its_place_and_replaces_a_link",
+   "phase": "security-2026-12-22",
+   "name": "a file is written beside its place and replaces a link",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_file_is_written_beside_its_place_and_replaces_a_link",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_file_into_a_linked_folder_is_refused",
+   "phase": "security-2026-12-22",
+   "name": "a file into a linked folder is refused",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_file_into_a_linked_folder_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[../victim]",
+   "phase": "security-2026-12-22",
+   "name": "a place outside the home is refused [../victim]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[../victim]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[/etc]",
+   "phase": "security-2026-12-22",
+   "name": "a place outside the home is refused [/etc]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[/etc]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[a/./b]",
+   "phase": "security-2026-12-22",
+   "name": "a place outside the home is refused [a/./b]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[a/./b]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[]",
+   "phase": "security-2026-12-22",
+   "name": "a place outside the home is refused []",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_place_outside_the_home_is_refused[]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[install -d -o \"$WORK_USER\" -g \"$WORK_GROUP\" -m 2770 \"$work_home/tcp-shared/owner-waits\"]",
+   "phase": "security-2026-12-22",
+   "name": "the scripts own commands do not follow a link below the work home [install -d -o \"$WORK_USER\" -g \"$WORK_GROUP\" -m 2770 \"$work_home/tcp-shared/owner-waits\"]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[install -d -o \"$WORK_USER\" -g \"$WORK_GROUP\" -m 2770 \"$work_home/tcp-shared/owner-waits\"]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[mkdir -p \"$work_home/tcp-shared/owner-waits\"]",
+   "phase": "security-2026-12-22",
+   "name": "the scripts own commands do not follow a link below the work home [mkdir -p \"$work_home/tcp-shared/owner-waits\"]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[mkdir -p \"$work_home/tcp-shared/owner-waits\"]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[chown \"$WORK_USER:$WORK_GROUP\" \"$work_home/tcp-shared/owner-waits\"]",
+   "phase": "security-2026-12-22",
+   "name": "the scripts own commands do not follow a link below the work home [chown \"$WORK_USER:$WORK_GROUP\" \"$work_home/tcp-shared/owner-waits\"]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[chown \"$WORK_USER:$WORK_GROUP\" \"$work_home/tcp-shared/owner-waits\"]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[chmod 700 \"$work_home/tcp-shared/owner-waits\"]",
+   "phase": "security-2026-12-22",
+   "name": "the scripts own commands do not follow a link below the work home [chmod 700 \"$work_home/tcp-shared/owner-waits\"]",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_the_scripts_own_commands_do_not_follow_a_link_below_the_work_home[chmod 700 \"$work_home/tcp-shared/owner-waits\"]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_the_scripts_own_commands_work_below_the_home_and_leave_other_paths_to_the_program",
+   "phase": "security-2026-12-22",
+   "name": "the scripts own commands work below the home and leave other paths to the program",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_the_scripts_own_commands_work_below_the_home_and_leave_other_paths_to_the_program",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_every_root_command_of_the_script_below_the_work_home_is_one_the_wrappers_take",
+   "phase": "security-2026-12-22",
+   "name": "every root command of the script below the work home is one the wrappers take",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_every_root_command_of_the_script_below_the_work_home_is_one_the_wrappers_take",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_a_call_reads_the_clone",
+   "phase": "security-2026-12-22",
+   "name": "a call reads the clone",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_call_reads_the_clone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_the_program_stands_in_the_checked_folder_when_the_name_moves",
+   "phase": "security-2026-12-22",
+   "name": "the program stands in the checked folder when the name moves",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_the_program_stands_in_the_checked_folder_when_the_name_moves",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[link]",
+   "phase": "security-2026-12-22",
+   "name": "a clone that is not the users alone is refused at every call [link]",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[link]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[group-writable]",
+   "phase": "security-2026-12-22",
+   "name": "a clone that is not the users alone is refused at every call [group-writable]",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[group-writable]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[git-writable]",
+   "phase": "security-2026-12-22",
+   "name": "a clone that is not the users alone is refused at every call [git-writable]",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[git-writable]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[no-git]",
+   "phase": "security-2026-12-22",
+   "name": "a clone that is not the users alone is refused at every call [no-git]",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[no-git]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[git-link]",
+   "phase": "security-2026-12-22",
+   "name": "a clone that is not the users alone is refused at every call [git-link]",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_clone_that_is_not_the_users_alone_is_refused_at_every_call[git-link]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_another_users_folder_is_refused",
+   "phase": "security-2026-12-22",
+   "name": "another users folder is refused",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_another_users_folder_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_release_dates_reads_no_folder_that_fails_the_check",
+   "phase": "security-2026-12-22",
+   "name": "release dates reads no folder that fails the check",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_release_dates_reads_no_folder_that_fails_the_check",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_the_first_load_keeps_a_copy_for_the_owner_alone",
+   "phase": "security-2026-12-22",
+   "name": "the first load keeps a copy for the owner alone",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_the_first_load_keeps_a_copy_for_the_owner_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_a_list_that_lost_names_stops_once_and_gets_them_back[gone]",
+   "phase": "security-2026-12-22",
+   "name": "a list that lost names stops once and gets them back [gone]",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_a_list_that_lost_names_stops_once_and_gets_them_back[gone]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_a_list_that_lost_names_stops_once_and_gets_them_back[empty]",
+   "phase": "security-2026-12-22",
+   "name": "a list that lost names stops once and gets them back [empty]",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_a_list_that_lost_names_stops_once_and_gets_them_back[empty]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_a_list_that_lost_names_stops_once_and_gets_them_back[one row]",
+   "phase": "security-2026-12-22",
+   "name": "a list that lost names stops once and gets them back [one row]",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_a_list_that_lost_names_stops_once_and_gets_them_back[one row]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_new_names_grow_the_copy_and_raise_nothing",
+   "phase": "security-2026-12-22",
+   "name": "new names grow the copy and raise nothing",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_new_names_grow_the_copy_and_raise_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_the_work_side_reads_the_list_as_before_and_keeps_no_copy",
+   "phase": "security-2026-12-22",
+   "name": "the work side reads the list as before and keeps no copy",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_the_work_side_reads_the_list_as_before_and_keeps_no_copy",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_a_copy_that_cannot_be_written_is_no_clean_answer",
+   "phase": "security-2026-12-22",
+   "name": "a copy that cannot be written is no clean answer",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_a_copy_that_cannot_be_written_is_no_clean_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_labnames_kept.py::test_the_check_of_a_fact_reads_through_the_kept_copy",
+   "phase": "security-2026-12-22",
+   "name": "the check of a fact reads through the kept copy",
+   "run": ".venv/bin/pytest tests/test_labnames_kept.py::test_the_check_of_a_fact_reads_through_the_kept_copy",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lost_record.py::test_no_record_and_public_releases_refuse_the_build",
+   "phase": "security-2026-12-22",
+   "name": "no record and public releases refuse the build",
+   "run": ".venv/bin/pytest tests/test_dataset_lost_record.py::test_no_record_and_public_releases_refuse_the_build",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lost_record.py::test_no_record_before_the_first_release_builds[None]",
+   "phase": "security-2026-12-22",
+   "name": "no record before the first release builds [None]",
+   "run": ".venv/bin/pytest tests/test_dataset_lost_record.py::test_no_record_before_the_first_release_builds[None]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lost_record.py::test_no_record_before_the_first_release_builds[public1]",
+   "phase": "security-2026-12-22",
+   "name": "no record before the first release builds [public1]",
+   "run": ".venv/bin/pytest tests/test_dataset_lost_record.py::test_no_record_before_the_first_release_builds[public1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_lost_record.py::test_a_record_beside_the_folders_builds_with_public_releases",
+   "phase": "security-2026-12-22",
+   "name": "a record beside the folders builds with public releases",
+   "run": ".venv/bin/pytest tests/test_dataset_lost_record.py::test_a_record_beside_the_folders_builds_with_public_releases",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_seal_work_paths.py::test_a_run_that_is_not_root_takes_the_programs_of_its_path",
+   "phase": "security-2026-12-22",
+   "name": "a run that is not root takes the programs of its path",
+   "run": ".venv/bin/pytest tests/test_seal_work_paths.py::test_a_run_that_is_not_root_takes_the_programs_of_its_path",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_clone_pin.py::test_a_folder_without_a_repository_never_reads_one_above_it",
+   "phase": "security-2026-12-22",
+   "name": "a folder without a repository never reads one above it",
+   "run": ".venv/bin/pytest tests/test_dataset_clone_pin.py::test_a_folder_without_a_repository_never_reads_one_above_it",
+   "status": "pass"
   }
  ],
- "total_tests": 6732,
+ "total_tests": 6773,
  "checked": "2026-11-22"
 }

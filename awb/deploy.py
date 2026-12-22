@@ -303,6 +303,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("seal/work-claude/", ("sync",)),
     ("seal/setup.sh", ()),
     ("seal/verify.sh", ()),
+    ("seal/workpath.py", ()),
     ("seal/needrestart-awb.conf", ()),
     ("seal/egress/", ()),
     ("seal/awb-egress.timer", ()),
