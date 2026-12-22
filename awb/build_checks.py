@@ -21,7 +21,7 @@ from pathlib import Path
 from awb import build, mergedriver
 from awb.build_unit_side import LOG_MAX, LOGIN_KEPT, LOGIN_KEPT_LINE, SHA_RE, failed_nodes, outcomes
 from awb.build_units import (SMALL_MAX, SUITE_CPU_QUOTA, Ctx, Ended, Host, Spec, _hidden, _read, _take, _text, _write,
-                             wait)
+                             start_unit, wait)
 
 
 # --------------------------------------------------------------------------- the fixed values
@@ -723,7 +723,7 @@ def _run_suite(host: Host, ctx: Ctx, mode: str, tar: Path, tokens: tuple[str, ..
                 allow=list(SUITE_ALLOW), netns=True, stdin=tar, stderr=ctx.folder / ("%s.err" % mode),
                 cpu=SUITE_CPU_QUOTA)
     t0 = host.wall()
-    ended = wait(host, host.units.start(spec), ctx, None)
+    ended = wait(host, start_unit(host, spec), ctx, None)
     return ended, (host.wall() - t0) / 60.0
 
 
@@ -923,7 +923,7 @@ def unit_run(host: Host, ctx: Ctx, kind: str, args: list[str], stdin: Path | Non
         rw = rw if rw is not None else [str(host.clone(ctx.tid, ctx.n)), str(host.out(ctx.tid, ctx.n))]
     spec = Spec(name, [host.awb, "build", "unit", *args], seconds, "/tmp", str(home) if kind == "prep" else "/tmp",
                 rw=rw, hidden=hidden, netns=netns, stdin=stdin, stderr=ctx.folder / ("%s.err" % args[0]))
-    return wait(host, host.units.start(spec), ctx, None)
+    return wait(host, start_unit(host, spec), ctx, None)
 
 
 CLEAN_UNSTARTED_LINE = "- the clean unit did not start: what it removes (the task's home, key or clone) is still there"

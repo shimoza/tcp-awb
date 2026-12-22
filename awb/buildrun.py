@@ -79,7 +79,7 @@ from awb.build_unit_side import KEY_IN_HOME, MODELS, SHA_RE, UUID_RE, handin
 from awb.build_checks import UNSTARTED
 from awb.build_units import (CLIENT, PROBE_UNIT, RESULTS, SMALL_MAX, UNIT_RE, Ctx, Ended, Host, Spec, _hidden, _read,
                              _take, _text, _write, board_read, board_write, client_argv, model_allow, name_binds,
-                             resolvers, wait)
+                             resolvers, start_unit, wait)
 
 
 # --------------------------------------------------------------------------- the fixed values
@@ -577,7 +577,7 @@ class Runner:
                     allow=allow, env={"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"},
                     stdin=ctx.folder / ("prompt.answer.txt" if session else "prompt.txt"),
                     stdout=ctx.folder / "result.json", stderr=ctx.folder / "agent.err")
-        return ctx, h.units.start(spec), deadline
+        return ctx, start_unit(h, spec), deadline
 
     def run_session(self, started) -> None:
         """Wait for the session's unit (stop-wanted stops it), record how it ended, then the rest."""

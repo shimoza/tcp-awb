@@ -397,14 +397,6 @@ class SystemdUnits(Units):
         return out + ["--"] + list(spec.argv)
 
     def start(self, spec: Spec):
-        # a unit of this name that systemd still holds (a failed one its failure handler keeps) is reset and waited
-        # for; when it stays, this start did not happen and says so, it never borrows the old unit's result
-        deadline = time.monotonic() + HELD_NAME_WAIT
-        while self.loaded(spec.name):
-            self.reset(spec.name)
-            if time.monotonic() > deadline:
-                return _NotStarted()
-            time.sleep(0.2)
         files = []
         try:
             fin = open(spec.stdin, "rb") if spec.stdin else open(os.devnull, "rb")
@@ -422,7 +414,7 @@ class SystemdUnits(Units):
 
     def show(self, name: str) -> dict[str, str]:
         try:
-            r = self.run(["systemctl", "show", "-p", "ActiveState", "-p", "Result", "-p", "LoadState", _unit(name)],
+            r = self.run(["systemctl", "show", "-p", "ActiveState", "-p", "Result", _unit(name)],
                          capture_output=True, text=True, timeout=30, check=False)
         except (OSError, subprocess.SubprocessError):
             return {}
@@ -434,8 +426,6 @@ class SystemdUnits(Units):
 
     def result(self, name: str) -> str | None:
         s = self.show(name)
-        if s.get("LoadState") == "not-found":
-            return None                 # systemd holds no such unit: its `Result=success` is of nothing that ran
         if s.get("ActiveState") in ("failed", "inactive") and s.get("Result") in RESULTS:
             return s["Result"]
         return None
@@ -676,6 +666,22 @@ def _hidden(host: Host, ctx: Ctx | None, clone: bool = True) -> list[str]:
                 if ctx is None or (r.id, r.n) != (ctx.tid, ctx.n):
                     out.append(str(host.home(r.id, r.n)))
     return out
+
+
+def start_unit(host: Host, spec: Spec):
+    """Start a unit of the runner. A unit of this name that systemd still holds (a failed one its failure handler
+    keeps) is reset and waited for; when it stays, this start did not happen and the handle says so (start-failed),
+    it never gives the old unit's result."""
+    deadline = time.monotonic() + HELD_NAME_WAIT
+    loaded = getattr(host.units, "loaded", None)
+    while loaded is not None and loaded(spec.name):
+        reset = getattr(host.units, "reset", None)
+        if reset is not None:
+            reset(spec.name)
+        if time.monotonic() > deadline:
+            return _NotStarted()
+        time.sleep(0.2)
+    return host.units.start(spec)
 
 
 def wait(host: Host, handle, ctx: Ctx | None, deadline: float | None, stop_name: str | None = None) -> Ended:

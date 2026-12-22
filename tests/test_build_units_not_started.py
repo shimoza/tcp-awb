@@ -68,14 +68,14 @@ def test_a_unit_that_ran_keeps_its_own_result():
 def test_a_name_systemd_still_holds_is_reset_and_waited_for(monkeypatch):
     monkeypatch.setattr(build_units, "HELD_NAME_WAIT", 5)
     host = Host(UNKNOWN, 0, load=["loaded", "loaded", "not-found"])
-    assert units(host).start(spec()).poll() == Ended("success", 0)
+    assert build_units.start_unit(SimpleNamespace(units=units(host)), spec()).poll() == Ended("success", 0)
     assert sum(1 for c in host.calls if "reset-failed" in c) >= 2 and host.started
 
 
 def test_a_name_that_stays_held_starts_nothing_and_says_so(monkeypatch):
     monkeypatch.setattr(build_units, "HELD_NAME_WAIT", 0.3)
     host = Host("ActiveState=failed\nResult=exit-code\nLoadState=loaded\n", 0, load=["loaded"])
-    assert units(host).start(spec()).poll() == Ended("start-failed", 1)
+    assert build_units.start_unit(SimpleNamespace(units=units(host)), spec()).poll() == Ended("start-failed", 1)
     assert not host.started
 
 
