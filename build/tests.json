@@ -51400,8 +51400,22 @@
    "name": "a flavor under another service still names that service",
    "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_a_flavor_under_another_service_still_names_that_service",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_start_bucket_record_1223.py::test_an_empty_folder_in_is_said_as_empty_and_the_start_ends_well",
+   "phase": "bughunt-2026-12-23",
+   "name": "an empty folder in is said as empty and the start ends well",
+   "run": ".venv/bin/pytest tests/test_start_bucket_record_1223.py::test_an_empty_folder_in_is_said_as_empty_and_the_start_ends_well",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_start_bucket_record_1223.py::test_the_files_of_the_record_are_imported",
+   "phase": "bughunt-2026-12-23",
+   "name": "the files of the record are imported",
+   "run": ".venv/bin/pytest tests/test_start_bucket_record_1223.py::test_the_files_of_the_record_are_imported",
+   "status": "pass"
   }
  ],
- "total_tests": 7343,
+ "total_tests": 7345,
  "checked": "2026-11-22"
 }
