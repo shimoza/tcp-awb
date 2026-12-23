@@ -51757,8 +51757,22 @@
    "name": "without a receipt the same default of two items says nothing",
    "run": ".venv/bin/pytest tests/test_open_sweep_one_item_1223.py::test_without_a_receipt_the_same_default_of_two_items_says_nothing",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto_notice_1223.py::test_a_redo_in_the_sealed_unit_tells_the_sessions_by_a_notice",
+   "phase": "bughunt-2026-12-23",
+   "name": "a redo in the sealed unit tells the sessions by a notice",
+   "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_a_redo_in_the_sealed_unit_tells_the_sessions_by_a_notice",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
+   "phase": "bughunt-2026-12-23",
+   "name": "the notice carries codes alone and another project reads nothing",
+   "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
+   "status": "pass"
   }
  ],
- "total_tests": 7394,
+ "total_tests": 7396,
  "checked": "2026-11-22"
 }
