@@ -51183,8 +51183,15 @@
    "name": "another command whose module is missing is still not built",
    "run": ".venv/bin/pytest tests/test_hook_import_error_1223.py::test_another_command_whose_module_is_missing_is_still_not_built",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_settle_cause_1223.py::test_a_handle_that_names_no_ask_says_so_and_names_the_list",
+   "phase": "bughunt-2026-12-23",
+   "name": "a handle that names no ask says so and names the list",
+   "run": ".venv/bin/pytest tests/test_dev_settle_cause_1223.py::test_a_handle_that_names_no_ask_says_so_and_names_the_list",
+   "status": "pass"
   }
  ],
- "total_tests": 7312,
+ "total_tests": 7313,
  "checked": "2026-11-22"
 }

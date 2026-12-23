@@ -547,8 +547,10 @@ def settle(p: config.Paths, handle: str) -> Path:
             data.update(state="closed", settled=datetime.now(timezone.utc).isoformat())
             with _staged(directory, "<!-- %s -->\n%s" % (json.dumps(data), content.partition("\n")[2])) as temp:
                 os.replace(temp, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+    except FileNotFoundError:
+        raise AskError("no development ask %s: awb dev status --all lists the asks of this project" % handle) from None
     except (OSError, UnicodeError, ValueError):
-        raise AskError("the development ask cannot be settled") from None
+        raise AskError("the development ask cannot be settled (its file could not be read or written)") from None
     events.end("ask", handle, "ok", project=pr.code, board=p.shared / "build")
     return path
 
