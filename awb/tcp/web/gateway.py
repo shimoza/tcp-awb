@@ -1457,6 +1457,22 @@ def document_csp(data):
     return "default-src 'none'; script-src " + (hashes('script') or "'none'") + "; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 
+def sign_out_page():
+    """The question before a sign-out, in the look of the sign-in page."""
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
+            'initial-scale=1"><title>Sign out - AWB</title><style>:root{color-scheme:dark;--bg:#0b0c0e;--box:#111315;'
+            '--line:#2e3237;--ink:#e8e9eb;--accent:#f0b167;--on:#1f1407}@media(prefers-color-scheme:light){:root{'
+            'color-scheme:light;--bg:#f6f7f9;--box:#fff;--line:#dfe2e8;--ink:#1a1d22;--accent:#cf006a;--on:#fff}}'
+            '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;'
+            'background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,'
+            'sans-serif}main{width:100%;max-width:380px;background:var(--box);border:1px solid var(--line);'
+            'border-radius:12px;padding:30px}h1{font-size:20px;margin:0 0 20px}button{width:100%;min-height:44px;border:0;'
+            'border-radius:7px;background:var(--accent);color:var(--on);font:inherit;font-weight:600;cursor:pointer}'
+            'a{display:block;margin-top:18px;color:var(--ink)}</style></head><body><main><h1>Sign out of AWB?</h1>'
+            '<form method="post" action="/logout"><button>Sign out</button></form><a href="/">Return to workspace</a>'
+            '</main></body></html>').encode()
+
+
 class DeadlineReader:
     """The read side of a connection with one monotonic deadline for all reads together: a client that sends a byte
     every few seconds cannot keep the thread past it (K17). `restart` starts a new deadline (the body of a request
@@ -1770,8 +1786,8 @@ class Gateway(BaseHTTPRequestHandler):
             return
         if path == '/logout':
             if self.command in {'GET', 'HEAD'}:
-                content = b'<html><head><title>Sign out - AWB</title></head><body><h1>Sign out of AWB?</h1><form method="post" action="/logout"><button>Sign out</button></form><a href="/">Return to workspace</a></body></html>'
-                self.reply(200, content)
+                content = sign_out_page()
+                self.reply(200, content, {'Content-Security-Policy': document_csp(content)})
             elif self.read_form() is not None:
                 self.server.auth.revoke_session(session)
                 self.reply(303, headers={'Location': '/login', 'Set-Cookie': '__Host-awb-session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'})

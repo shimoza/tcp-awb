@@ -239,6 +239,11 @@ and not answered in time keeps its reservation, since it may have been charged. 
 page waits its turn with the same `request_id`, and a lost connection costs neither the answer nor a second question.
 The host log names the HTTP status of a refused call, the page never does.
 
+On a phone the tables of the prices, the availability, the projects and the resources are cards that name their
+columns, and the board shows its project sections without the table that repeats them. "Customers" stands in the menu
+only where the site serves it (`can_create`). The tiles of the health strip carry names a reader knows; the API keeps
+its own labels.
+
 ## A forgotten password
 
 "Forgot your password?" on the sign-in page takes the username and tells the owner; there is no mail and no reset by

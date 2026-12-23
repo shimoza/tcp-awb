@@ -52373,8 +52373,36 @@
    "name": "the owner page shows them with the command and the check of the person",
    "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_owner_page_shows_them_with_the_command_and_the_check_of_the_person",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_project_and_resource_tables_name_every_column_on_a_phone",
+   "phase": "console-polish-2026-12-24",
+   "name": "the project and resource tables name every column on a phone",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_project_and_resource_tables_name_every_column_on_a_phone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_menu_has_customers_only_where_the_site_serves_them",
+   "phase": "console-polish-2026-12-24",
+   "name": "the menu has customers only where the site serves them",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_menu_has_customers_only_where_the_site_serves_them",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_health_tiles_say_what_they_are",
+   "phase": "console-polish-2026-12-24",
+   "name": "the health tiles say what they are",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_health_tiles_say_what_they_are",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_sign_out_page_looks_like_the_sign_in_page_and_fits_a_phone",
+   "phase": "console-polish-2026-12-24",
+   "name": "the sign out page looks like the sign in page and fits a phone",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_sign_out_page_looks_like_the_sign_in_page_and_fits_a_phone",
+   "status": "pass"
   }
  ],
- "total_tests": 7482,
+ "total_tests": 7486,
  "checked": "2026-11-22"
 }
