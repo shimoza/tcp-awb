@@ -22,7 +22,7 @@ KMS = "/v1.0/%s/kms" % P_DE
 ])
 def test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record(action, answer):
     assert labadmin.creates("POST", "kms", "%s/%s" % (KMS, action), {}, 200, answer, "eu-de",
-                            body={"key_id": U1, "sequence": "919c82d4-8046-4722-9094-35c3c6524cff"}) == []
+                            body={"key_id": U1, "sequence": U2}) == []
 
 
 def test_the_same_answer_with_an_id_the_call_did_not_send_is_still_named_as_left_behind():
