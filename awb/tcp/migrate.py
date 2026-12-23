@@ -1,4 +1,4 @@
-"""A migration to T Cloud Public (TCP) in phases, with its state on disk (the migration skill, first source Azure).
+"""A migration to T Cloud Public (TCP) in phases, with its state on disk (the migration skill, sources Azure and VMware).
 
 The phases run in order. Each has a phase file (`plugin/skills/azure-to-tcp/phases/<n>-<name>.md`) that tells the
 worker what to do, a worker tier and a gate. The orchestrator (the session that runs the skill) runs the
@@ -9,17 +9,24 @@ that phase and every phase after it turn stale and must be done again, so a run 
 
     <project>/migration/state.json       the phases, their state and the hashes of their artifacts
     <project>/migration/inventory.json   `awb migrate inventory`: the source machines, one row each (R-1, R-2 ...)
+    <project>/migration/obstacles.tsv    `awb migrate obstacles`: what stands in the way of each VMware machine
     <project>/migration/mapping.tsv      `awb migrate map`: per row the TCP flavor, the rule and a status
+    <project>/migration/licences.md      `awb migrate licences`: what the facts say about each licence, the questions
     <project>/migration/estimate-T.tsv   `awb migrate estimate --term T`: per row the price record and line total
 
 Commands (`awb migrate ...`, inside a project):
 
-    init --from azure          start a migration in the project
+    init --from azure|vmware   start a migration in the project
     status                     every phase, its state and the next step
     next                       the next phase: its phase file, its worker, what it reads and what it must write
-    inventory FILE [--table N] read the machines from a CSV or TSV file or a table of a sanitised copy (intake
-                               turns a spreadsheet into Markdown tables)
+    inventory FILE... [--table N]
+                               read the machines from a CSV or TSV file or a table of a sanitised copy (intake
+                               turns a spreadsheet into Markdown tables). An RVTools export (awb/tcp/rvtools.py) is
+                               known by its tabs; several files, also of both sources, become one inventory
+    obstacles                  what stands in the way of each VMware machine, with the fact behind it
     map [--region R]           each machine to the nearest TCP flavor that is not smaller, from the live price API
+    licences                   Windows Server, SQL Server, Red Hat, SUSE and Oracle: in the price or his own
+                               (awb/tcp/licences.py)
     estimate [--term T] [--hours H]
                                the monthly price per row and the totals, computed by awb calc (R-005)
     done PHASE                 run the gate of a phase and record it
@@ -47,13 +54,16 @@ from typing import Callable
 
 from awb import oserr
 from awb import calc, codes
+from awb.tcp import licences, rvtools
 
 FOLDER = "migration"
 STATE = "state.json"
 INVENTORY = "inventory.json"
 MAPPING = "mapping.tsv"
+OBSTACLES = "obstacles.tsv"
+LICENCES = "licences.md"
 ESTIMATE = "estimate-%s.tsv"      # one per term: estimate-PAYG.tsv, estimate-R12.tsv
-SOURCES = ("azure",)
+SOURCES = ("azure", "vmware")
 HOURS_PER_MONTH = 720      # the public price calculator counts 720 hours a month (KB-YNDP)
 MAX_ROWS = 5000
 PHASE_DIR = Path(__file__).resolve().parents[2] / "plugin" / "skills" / "azure-to-tcp" / "phases"
@@ -87,6 +97,8 @@ PHASES = (
 )
 PHASE_NAMES = tuple(p.name for p in PHASES)
 WORKERS = {"files": "awb:migration-worker-files", "shell": "awb:migration-worker-shell", "none": None}
+# files a phase makes only for some inventories: hashed with its artifacts when they are there
+SOMETIMES = {"discover": ("migration/obstacles.tsv",), "estimate": ("migration/licences.md",)}
 PENDING, DONE, STALE = "pending", "done", "stale"
 
 
@@ -138,7 +150,7 @@ def load_state(project: Path) -> dict:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise MigrateError("no migration in this project (awb migrate init --from azure)") from None
+        raise MigrateError("no migration in this project (awb migrate init --from azure or vmware)") from None
     except (OSError, ValueError):
         raise MigrateError("the migration state cannot be read") from None
     if [p.get("name") for p in state.get("phases", [])] != list(PHASE_NAMES):
@@ -185,7 +197,8 @@ def done(project: Path, name: str) -> list[str]:
     phase = PHASES[PHASE_NAMES.index(name)]
     entry = state["phases"][PHASE_NAMES.index(name)]
     entry.update(state=DONE, done_at=_now(),
-                 artifacts={rel: _sha(Path(project) / rel) for rel in phase.makes})
+                 artifacts={rel: _sha(Path(project) / rel) for rel in phase.makes + tuple(
+                     rel for rel in SOMETIMES.get(name, ()) if (Path(project) / rel).is_file())})
     _write(_folder(project) / STATE, json.dumps(state, indent=1) + "\n")
     return []
 
@@ -204,6 +217,8 @@ _HEADERS = {
     "disk": ("disk", "disk gb", "disks gb", "storage", "storage gb", "total disk", "total disk gb",
              "disk size", "disk size gb", "provisioned storage", "storage in gb"),
     "count": ("count", "quantity", "qty", "number", "instances"),
+    "licence": rvtools.COLUMNS["vInfo"]["licence"],
+    "software": rvtools.COLUMNS["vInfo"]["software"],
 }
 _MB_HINT = re.compile(r"\b(?:mb|mib)\b")
 
@@ -245,12 +260,16 @@ def _tables_of_markdown(text: str) -> list[list[list[str]]]:
     return tables
 
 
-def read_tables(path: Path) -> list[list[list[str]]]:
-    """The tables of a file: a CSV or TSV file is one table, a Markdown file (a sanitised copy) has one per block."""
+def _source_text(path: Path) -> str:
     try:
-        text = Path(path).read_text(encoding="utf-8-sig")
+        return Path(path).read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError):
         raise MigrateError("the inventory file cannot be read as text") from None
+
+
+def read_tables(path: Path) -> list[list[list[str]]]:
+    """The tables of a file: a CSV or TSV file is one table, a Markdown file (a sanitised copy) has one per block."""
+    text = _source_text(path)
     if Path(path).suffix.lower() in (".csv", ".tsv", ".txt"):
         sample = text[:4096]
         delim = "\t" if "\t" in sample else (";" if sample.count(";") > sample.count(",") else ",")
@@ -346,8 +365,67 @@ def parse_azure_size(size: str) -> dict | None:
             "arm": "p" in features, "features": features}
 
 
-def inventory(project: Path, source_file: Path, table: int | None = None) -> dict:
-    """Read the machines of `source_file` into migration/inventory.json. Returns the inventory."""
+def rvtools_tabs(path: Path) -> list[tuple[str, list[list[str]]]]:
+    """The tabs of an RVTools export in a file: a sanitised copy, the CSV of one tab or the workbook. Empty for any
+    other file."""
+    if Path(path).suffix.lower() == ".xlsx":
+        from awb.extract import extract
+
+        ex = extract(Path(path))
+        if ex.state != "ok":
+            raise MigrateError("the workbook cannot be read")
+        return rvtools.tabs(ex.text, _tables_of_markdown)
+    if Path(path).suffix.lower() in (".csv", ".tsv", ".txt"):
+        return rvtools.named(read_tables(path))
+    return rvtools.tabs(_source_text(path), _tables_of_markdown)
+
+
+def _last(rows: list[dict]) -> int:
+    return int(rows[-1]["row"][2:]) if rows else 0
+
+
+def inventory(project: Path, source_file: Path | list[Path], table: int | None = None) -> dict:
+    """Read the machines of one file or of several into migration/inventory.json. Returns the inventory. The tabs of
+    an RVTools export are joined over all files; every other file gives one table of machines."""
+    files = [Path(source_file)] if isinstance(source_file, (str, Path)) else [Path(f) for f in source_file]
+    found = {f: rvtools_tabs(f) if table is None else [] for f in files}
+    docs, out, missing = [], [], []
+    for f in files:
+        if not found[f]:
+            docs.append(_azure_rows(f, table, _last(out)))
+            out += docs[-1]["rows"]
+    tabs = [t for f in files for t in found[f]]
+    if tabs:
+        if not any(name == "vInfo" and rows for name, rows in tabs):
+            raise MigrateError("the RVTools export has no tab vInfo: the list of the machines")
+        rows, missing = rvtools.inventory_rows(tabs, _last(out) + 1)
+        if not rows:
+            raise MigrateError("the tab vInfo has no machines, or no column VM")
+        out += rows
+    if len(out) > MAX_ROWS:
+        raise MigrateError("more than %d machines in one inventory" % MAX_ROWS)
+    doc = {"source": "azure", "file": ", ".join(f.name for f in files), "table": docs[0]["table"] if docs else 0,
+           "read": _now(), "columns": sorted({c for d in docs for c in d["columns"]}), "rows": out}
+    if tabs:
+        doc.update(source="mixed" if docs else "vmware", tabs=sorted({name for name, _ in tabs}), missing=missing)
+    # the same table read again keeps the file as it is: a new time alone would change the hash of the file and
+    # turn a done discover phase stale (seen as a test that failed when the second ticked between two reads)
+    try:
+        old = json.loads((_folder(project) / INVENTORY).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = None
+    if isinstance(old, dict) and {k: v for k, v in old.items() if k != "read"} == \
+            {k: v for k, v in doc.items() if k != "read"}:
+        return old
+    _write(_folder(project) / INVENTORY, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
+    return doc
+
+
+def _azure_rows(source_file: Path, table: int | None, before: int) -> dict:
+    """The machines of one table (an Azure inventory or any list with a size or a vCPU column), numbered after
+    R-`before`, the last row of the files read earlier."""
+    if Path(source_file).suffix.lower() == ".xlsx":
+        raise MigrateError("a workbook is read only when it is an RVTools export: give the copy of the import")
     tables = read_tables(source_file)
     picked = None
     for i, t in enumerate(tables, start=1):
@@ -367,7 +445,7 @@ def inventory(project: Path, source_file: Path, table: int | None = None) -> dic
     if len(rows) - 1 > MAX_ROWS:
         raise MigrateError("more than %d machines in one table" % MAX_ROWS)
     out = []
-    for n, cells in enumerate(rows[1:], start=1):
+    for n, cells in enumerate(rows[1:], start=before + 1):
         def cell(key: str) -> str:
             i = cols.get(key)
             return cells[i].strip() if i is not None and i < len(cells) else ""
@@ -407,21 +485,10 @@ def inventory(project: Path, source_file: Path, table: int | None = None) -> dic
             "count": calc.text(count) if count and count == count.to_integral_value() and count > 0 else "1",
             "notes": notes,
         })
+        out[-1].update({key: cell(key) for key in ("licence", "software") if key in cols})
     if not out:
         raise MigrateError("the table has no machines")
-    doc = {"source": "azure", "file": Path(source_file).name, "table": index, "read": _now(),
-           "columns": sorted(cols), "rows": out}
-    # the same table read again keeps the file as it is: a new time alone would change the hash of the file and
-    # turn a done discover phase stale (seen as a test that failed when the second ticked between two reads)
-    try:
-        old = json.loads((_folder(project) / INVENTORY).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        old = None
-    if isinstance(old, dict) and {k: v for k, v in old.items() if k != "read"} == \
-            {k: v for k, v in doc.items() if k != "read"}:
-        return old
-    _write(_folder(project) / INVENTORY, json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
-    return doc
+    return {"table": index, "columns": sorted(cols), "rows": out}
 
 
 def load_inventory(project: Path) -> dict:
@@ -495,14 +562,16 @@ def map_rows(inv: dict, classes: dict[str, list[Flavor]]) -> list[dict]:
     out = []
     for r in inv["rows"]:
         fam = r.get("family") or ""
-        info = AZURE_FAMILIES.get(fam)
+        info = AZURE_FAMILIES.get(fam) or rvtools.FAMILIES.get(fam)
         row = {k: "" for k in MAPPING_FIELDS}
         row.update(row=r["row"], size=r.get("size", ""), family=fam, vcpu=r.get("vcpu", ""),
                    memory_gib=r.get("memory_gib", ""), count=r.get("count", "1"))
         notes = list(r.get("notes", []))
         if info is None:
             row.update(status=NEEDS_INPUT, tcp_class="",
-                       note="; ".join(notes + ["no Azure family: give the size or the kind of workload"]))
+                       note="; ".join(notes + [
+                           "vCPU or memory missing in the inventory" if r.get("source") == "vmware" else
+                           "no Azure family: give the size or the kind of workload"]))
             out.append(row)
             continue
         azure_class, tcp_class, flag = info
@@ -566,7 +635,7 @@ def load_mapping(project: Path) -> tuple[str, list[dict]]:
 # --------------------------------------------------------------------------- the estimate
 
 ESTIMATE_FIELDS = ("row", "flavor", "os_tier", "record", "term", "unit_price", "unit", "count", "hours",
-                   "line_total", "status")
+                   "line_total", "status", "licence", "without_licence")
 
 
 def os_tier(os_text: str) -> str:
@@ -574,13 +643,13 @@ def os_tier(os_text: str) -> str:
     s = (os_text or "").lower()
     if "windows" in s:
         return "windows"
-    if "red hat" in s or "rhel" in s:
+    if ("red hat" in s and "fedora" not in s) or "rhel" in s:       # vSphere writes "Red Hat Fedora"
         return "red hat"
     if "sap" in s and ("suse" in s or "sles" in s):
         return "suse for sap"
-    if "suse" in s or "sles" in s:
+    if ("suse" in s and "opensuse" not in s) or "sles" in s:
         return "suse linux"
-    if "oracle" in s:
+    if "oracle" in s and "solaris" not in s:
         return "oracle linux"
     return "open linux"
 
@@ -591,7 +660,13 @@ def _os_matches(tier: str, record_os: str) -> bool:
 
 
 def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: int = HOURS_PER_MONTH) -> dict:
-    """Price every mapped row and record the totals with awb calc. Returns {"rows", "total", "calc", "left_out"}."""
+    """Price every mapped row and record the totals with awb calc. Returns {"rows", "total", "calc", "left_out",
+    "total_own", "calc_own", "open"}.
+
+    The OS licence follows awb/tcp/licences.py `decision`: a machine with an own licence takes the open Linux row, every
+    other one the row of its OS. While it is open (and for an own Windows licence, which needs a dedicated host) the
+    column without_licence shows the open Linux row beside it. `total_own` is the total when every open Linux machine
+    brings its own licence; Windows stays in the price there, since a shared machine may not run an own one."""
     region, rows = load_mapping(project)
     inv = {r["row"]: r for r in load_inventory(project)["rows"]}
     f = fetch_region(region or "eu-de")
@@ -599,17 +674,29 @@ def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: i
     by_flavor: dict[str, list] = {}
     for r in records:
         by_flavor.setdefault(r.flavor, []).append(r)
-    out, left_out, totals = [], [], []
+    out, left_out, totals, totals_own, open_ = [], [], [], [], []
+
+    def monthly(price_: Decimal, count: Decimal) -> Decimal:
+        if term == "PAYG":
+            return calc.evaluate("p * h * n", {"p": price_, "h": Decimal(hours), "n": count})
+        return calc.evaluate("p * n", {"p": price_, "n": count})         # reserved rates are monthly (KB-T5E6)
+
     for m in rows:
         if m["status"] not in (OK, FLAG) or not m["flavor"]:
             left_out.append(m["row"])
             continue
-        tier = os_tier(inv.get(m["row"], {}).get("os", ""))
+        src = inv.get(m["row"], {})
+        tier = os_tier(src.get("os", ""))
+        licence = licences.decision(src, tier)
+        linux = [r for r in by_flavor.get(m["flavor"], []) if _os_matches("open linux", r.os)]
+        if licence == licences.OWN:
+            tier = "open linux"
         cands = [r for r in by_flavor.get(m["flavor"], []) if _os_matches(tier, r.os)]
         if not cands and tier == "open linux":
             cands = [r for r in by_flavor.get(m["flavor"], []) if "linux" in (r.os or "").lower()]
         line = {k: "" for k in ESTIMATE_FIELDS}
-        line.update(row=m["row"], flavor=m["flavor"], os_tier=tier, term=term, count=m["count"] or "1")
+        line.update(row=m["row"], flavor=m["flavor"], os_tier=tier, term=term, count=m["count"] or "1",
+                    licence=licence)
         price_ = cands[0].price(term) if cands else None
         if not cands or price_ is None or price_ == 0:
             line["status"] = "no price for this OS and term"
@@ -619,26 +706,67 @@ def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: i
         rec = cands[0]
         count = Decimal(line["count"])
         if term == "PAYG":
-            total = calc.evaluate("p * h * n", {"p": price_, "h": Decimal(hours), "n": count})
             line.update(hours=str(hours))
-        else:
-            total = calc.evaluate("p * n", {"p": price_, "n": count})     # reserved rates are monthly (KB-T5E6)
+        total = monthly(price_, count)
         line.update(record=rec.id, unit_price=calc.text(price_), unit=rec.unit,
                     line_total=calc.text(total, 2), status="ok")
         totals.append(line["line_total"])
+        totals_own.append(line["line_total"])
+        if licence in (licences.UNDECIDED, licences.OWN_HOST):
+            bare = linux[0].price(term) if linux else None
+            if bare:
+                line["without_licence"] = calc.text(monthly(bare, count), 2)
+                if tier != "windows":
+                    totals_own[-1] = line["without_licence"]
+            open_.append(m["row"])
         out.append(line)
     head = ("# estimate per month, %s, TCP %s, %s; machines only (no disks, network or licences beyond the OS); "
-            "line totals rounded half up to the cent" % (term, region or "eu-de", f.source_line()))
+            "line totals rounded half up to the cent; licence: how the OS licence is taken, without_licence: the open Linux "
+            "row while that is open (own Windows licences run on a dedicated host only, which is not priced here)" % (term, region or "eu-de", f.source_line()))
     lines = [head, "\t".join(ESTIMATE_FIELDS)]
     lines += ["\t".join(str(r[k]) for k in ESTIMATE_FIELDS) for r in out]
     _write(_folder(project) / (ESTIMATE % term), "\n".join(lines) + "\n")
-    result = {"rows": out, "left_out": left_out, "total": None, "calc": None}
+    result = {"rows": out, "left_out": left_out, "total": None, "calc": None, "total_own": None, "calc_own": None,
+              "open": open_}
     if totals:
         expr = "sum(%s)" % ", ".join(totals)
         value = calc.text(calc.evaluate(expr), 2)
         rec = calc.record(project, expr, [], value, "migration estimate %s per month" % term.lower())
         result.update(total=value, calc=rec.id)
+        if totals_own != totals:
+            expr = "sum(%s)" % ", ".join(totals_own)
+            value = calc.text(calc.evaluate(expr), 2)
+            rec = calc.record(project, expr, [], value,
+                              "migration estimate %s per month, open Linux licences brought by the customer" % term.lower())
+            result.update(total_own=value, calc_own=rec.id)
     return result
+
+
+# --------------------------------------------------------------------------- the obstacles and the licences
+
+
+def _stamp(project: Path) -> str:
+    """The inventory a file was made from: the gates refuse a file of an older one."""
+    return "of the inventory sha256 %s" % (_sha(_folder(project) / INVENTORY) or "")[:16]
+
+
+def write_obstacles(project: Path, facts: rvtools.Facts | None = None) -> list[dict]:
+    lines = rvtools.obstacles(load_inventory(project), facts or rvtools.Facts())
+    text = ["# what stands in the way, %s; limits from the knowledge base" % _stamp(project),
+            "\t".join(rvtools.FIELDS)]
+    text += ["\t".join(" ".join(str(o[k]).split()) for k in rvtools.FIELDS) for o in lines]
+    _write(_folder(project) / OBSTACLES, "\n".join(text) + "\n")
+    return lines
+
+
+def write_licences(project: Path, facts: rvtools.Facts | None = None) -> str:
+    text = licences.render(load_inventory(project), facts or rvtools.Facts(), os_tier, _stamp(project))
+    _write(_folder(project) / LICENCES, text)
+    return text
+
+
+def _has_vmware(inv: dict) -> bool:
+    return any(r.get("source") == "vmware" for r in inv["rows"])
 
 
 # --------------------------------------------------------------------------- the gates
@@ -668,6 +796,13 @@ def _gate_discover(project: Path) -> list[str]:
         open_ = not r.get("vcpu") or not r.get("memory_gib") or not r.get("family") or r.get("notes")
         if open_ and not _mentions(text, r["row"]):
             problems.append("discover.md does not say what happens with %s" % r["row"])
+    if _has_vmware(inv):
+        lines = (_read(_folder(project) / OBSTACLES) or "").splitlines()
+        if not lines or _stamp(project) not in lines[0]:
+            return problems + ["migration/obstacles.tsv is missing or older than the inventory (awb migrate obstacles)"]
+        for row in dict.fromkeys(line.split("\t")[0] for line in lines[2:]):
+            if row != rvtools.ALL and not _mentions(text, row) and not any(p.endswith(" " + row) for p in problems):
+                problems.append("discover.md does not say what stands in the way of %s" % row)
     return problems
 
 
@@ -712,7 +847,18 @@ def _gate_estimate(project: Path) -> list[str]:
         known = {r.id for r in calc.load(project)}
     except calc.CalcError as err:
         return [str(err)]
-    return ["estimate-notes.md names %s, which is not recorded" % i for i in sorted(ids - known)]
+    problems = ["estimate-notes.md names %s, which is not recorded" % i for i in sorted(ids - known)]
+    try:
+        inv = load_inventory(project)
+    except MigrateError as err:
+        return problems + [str(err)]
+    text = _read(_folder(project) / LICENCES)
+    if text is None and not _has_vmware(inv):
+        return problems             # an Azure run started before the licence check goes on without it
+    if text is None or _stamp(project) not in text.splitlines()[0]:
+        return problems + ["migration/licences.md is missing or older than the inventory (awb migrate licences)"]
+    return problems + ["estimate-notes.md does not say how the licence of %s is taken" % r["row"] for r in inv["rows"]
+                       if licences.needs_word(r, os_tier(r.get("os", ""))) and not _mentions(notes, r["row"])]
 
 
 def _gate_plan(project: Path) -> list[str]:
@@ -777,11 +923,15 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--from", dest="source", required=True, choices=SOURCES)
     sub.add_parser("status", help="every phase and its state")
     sub.add_parser("next", help="the next phase, its worker and its files")
-    s = sub.add_parser("inventory", help="read the machines from a CSV, TSV or a sanitised copy")
-    s.add_argument("file")
+    s = sub.add_parser("inventory", help="read the machines from a CSV, TSV or a sanitised copy, also of an RVTools "
+                                         "export (VMware); several files become one inventory")
+    s.add_argument("file", nargs="+")
     s.add_argument("--table", type=int, default=None)
+    sub.add_parser("obstacles", help="what stands in the way of each VMware machine, with the fact behind it")
     s = sub.add_parser("map", help="each machine to the nearest TCP flavor that is not smaller")
     s.add_argument("--region", default="eu-de")
+    sub.add_parser("licences", help="Windows Server, SQL Server, Red Hat, SUSE and Oracle: in the TCP price or the "
+                                    "customer's own, from the facts, and what to ask")
     s = sub.add_parser("estimate", help="the monthly price per row and the totals")
     s.add_argument("--term", default="PAYG")
     s.add_argument("--hours", type=int, default=HOURS_PER_MONTH)
@@ -808,12 +958,36 @@ def main(argv: list[str] | None = None) -> int:
             _print_next(project)
             return 0
         if args.command == "inventory":
-            doc = inventory(project, Path(args.file), args.table)
+            if args.table is not None and len(args.file) > 1:
+                print("awb migrate: --table goes with one file", file=sys.stderr)
+                return 2
+            doc = inventory(project, [Path(f) for f in args.file], args.table)
             rows = doc["rows"]
-            print("inventory: %d machines from table %d, columns %s" % (len(rows), doc["table"],
-                                                                       ", ".join(doc["columns"])))
+            if doc["source"] == "azure":
+                print("inventory: %d machines from table %d, columns %s" % (len(rows), doc["table"],
+                                                                           ", ".join(doc["columns"])))
+            else:
+                print("inventory: %d machines (%s), RVTools tabs %s" % (len(rows), doc["source"], ", ".join(doc["tabs"])))
+                for text in doc["missing"]:
+                    print("not in the export: %s" % text)
+                found = write_obstacles(project)
+                named = list(dict.fromkeys(o["row"] for o in found if o["row"] != rvtools.ALL))
+                print("something stands in the way of: %s (awb migrate obstacles)" % (", ".join(named) or "none"))
             open_ = [r["row"] for r in rows if not r["vcpu"] or not r["memory_gib"] or not r["family"] or r["notes"]]
             print("rows that need a word in discover.md: %s" % (", ".join(open_) or "none"))
+            return 0
+        if args.command == "obstacles":
+            if not _has_vmware(load_inventory(project)):
+                print("awb migrate: the inventory has no VMware machine", file=sys.stderr)
+                return 2
+            for o in write_obstacles(project):
+                print("%-5s %s: %s: %s%s" % (o["row"], o["kind"], o["what"], o["reason"],
+                                             " [%s]" % o["facts"] if o["facts"] else ""))
+            print("written: %s/%s; say in migration/discover.md what happens with each row" % (FOLDER, OBSTACLES))
+            return 0
+        if args.command == "licences":
+            print(write_licences(project).split("\n", 1)[1], end="")
+            print("written: %s/%s" % (FOLDER, LICENCES))
             return 0
         if args.command == "map":
             from awb.tcp import price
@@ -845,6 +1019,12 @@ def main(argv: list[str] | None = None) -> int:
                                                               " (%s)" % ", ".join(res["left_out"]) if res["left_out"] else ""))
             if res["total"] is not None:
                 print("total per month: %s EUR, calc:%s" % (res["total"], res["calc"]))
+            if res["total_own"] is not None:
+                print("total when the open Linux rows bring their own licence: %s EUR, calc:%s" % (res["total_own"],
+                                                                                                 res["calc_own"]))
+            if res["open"]:
+                print("OS licence still open or bound to a dedicated host: %s; the file shows both prices "
+                      "(awb migrate licences)" % ", ".join(res["open"]))
             return 0
         if args.command == "done":
             problems = done(project, args.phase)

@@ -840,3 +840,10 @@ Calibri
 Verdana
 Tahoma
 Helvetica
+
+# column headings of an RVTools export (VMware inventory), taken from its public sample files (awb/tcp/rvtools.py)
+SRM Placeholder
+Eagerly Scrub
+VMFS Upgradeable
+Numa Hotadd Exposed
+Fixed Passthru HotPlug

@@ -248,6 +248,8 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/tcp/fetch.py": "awb fetch, run by the owner in his own terminal",
     "awb/start.py": "awb start, run by the owner in his own terminal",
     "awb/tcp/migrate.py": "awb migrate, run in a working session",
+    "awb/tcp/rvtools.py": "the VMware inventory of awb migrate, run in a working session",
+    "awb/tcp/licences.py": "awb migrate licences, run in a working session",
     "awb/tcp/billed.py": "awb tenant billed and awb cost billed, run by the owner side and in working sessions",
     "awb/tcp/lab.py": "awb lab list|dry-run|run, run in a working session",
     "awb/labwait.py": "awb lab console NAME --until TEXT, run in a working session",

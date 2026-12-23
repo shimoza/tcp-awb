@@ -51,6 +51,10 @@ KEEP_WORDS = ["Netzwerkbrücke", "Load Balancer", "Terraform", "PostgreSQL", "St
               "Not Found", "Validation Failed", "Server Error", "Architect Workbench",
               # meeting tools, authenticator apps and plain German words of the transcript cases (B-143)
               "Authenticator App", "Teams Call", "Zoom Meeting", "Telecom System", "Publik",
+              # the column headings of an RVTools export and product words of the migration tests
+              "In Use", "Disk Key", "Disk Mode", "Shared Bus", "Raw Comp", "Mac Address", "Tools Version", "Device Node",
+              "Device Type", "Eagerly Scrub", "Numa Hotadd Exposed", "Software Assurance", "Red Hat Fedora",
+              "Oracle Solaris", "Bring Your Own License",
               "Im Formular", "Das Feld", "Nachname Pflicht", "Die Frau", "Meine Frau"]
 
 ALL_REGISTERED = CUSTOMER_FORMS + PERSON_FORMS + ORG_FORMS + LAWFIRM_FORMS + PLACE_FORMS

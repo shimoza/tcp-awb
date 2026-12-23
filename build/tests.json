@@ -52030,8 +52030,204 @@
    "name": "the notice carries codes alone and another project reads nothing",
    "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_machines_of_a_sanitised_copy",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the machines of a sanitised copy",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_machines_of_a_sanitised_copy",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_workbook_the_csv_files_and_the_copy_give_the_same_machines",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the workbook the csv files and the copy give the same machines",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_workbook_the_csv_files_and_the_copy_give_the_same_machines",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_old_headings_count_in_the_same_binary_unit_and_name_the_missing_column",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the old headings count in the same binary unit and name the missing column",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_old_headings_count_in_the_same_binary_unit_and_name_the_missing_column",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_a_heading_has_one_spelling",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "a heading has one spelling",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_a_heading_has_one_spelling",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_a_size_grouped_by_the_locale_is_no_fraction",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "a size grouped by the locale is no fraction",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_a_size_grouped_by_the_locale_is_no_fraction",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_a_missing_tab_or_column_is_named_and_never_read_as_nothing_there",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "a missing tab or column is named and never read as nothing there",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_a_missing_tab_or_column_is_named_and_never_read_as_nothing_there",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_two_machines_of_one_name_join_by_uuid_and_are_flagged_without_it",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "two machines of one name join by uuid and are flagged without it",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_two_machines_of_one_name_join_by_uuid_and_are_flagged_without_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_an_export_without_the_list_of_machines_is_refused",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "an export without the list of machines is refused",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_an_export_without_the_list_of_machines_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_import_keeps_what_the_parser_needs",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the import keeps what the parser needs",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_import_keeps_what_the_parser_needs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_every_heading_of_an_export_stays_in_the_import",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "every heading of an export stays in the import",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_every_heading_of_an_export_stays_in_the_import",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_every_obstacle_of_the_sample_with_its_fact",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "every obstacle of the sample with its fact",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_every_obstacle_of_the_sample_with_its_fact",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_a_limit_is_the_number_of_the_fact_of_now",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "a limit is the number of the fact of now",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_a_limit_is_the_number_of_the_fact_of_now",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_without_the_facts_every_limit_is_a_check_and_no_number_is_named",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "without the facts every limit is a check and no number is named",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_without_the_facts_every_limit_is_a_check_and_no_number_is_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_import_limit_in_gb_is_compared_with_a_disk_in_gib_in_bytes",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the import limit in gb is compared with a disk in gib in bytes",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_import_limit_in_gb_is_compared_with_a_disk_in_gib_in_bytes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_operating_system_against_the_import_list",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the operating system against the import list",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_operating_system_against_the_import_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_same_disk_file_on_two_machines_is_shared",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the same disk file on two machines is shared",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_same_disk_file_on_two_machines_is_shared",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_templates_and_placeholders_are_proposed_to_leave_out",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "templates and placeholders are proposed to leave out",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_templates_and_placeholders_are_proposed_to_leave_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_command_reads_maps_and_the_gate_wants_a_word_on_every_obstacle",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the command reads maps and the gate wants a word on every obstacle",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_command_reads_maps_and_the_gate_wants_a_word_on_every_obstacle",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_obstacles_of_an_older_inventory_do_not_pass_the_gate",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "obstacles of an older inventory do not pass the gate",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_obstacles_of_an_older_inventory_do_not_pass_the_gate",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_one_inventory_mixes_azure_and_vmware",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "one inventory mixes azure and vmware",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_one_inventory_mixes_azure_and_vmware",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_vmware.py::test_the_worked_example_of_the_docs_is_the_sample",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the worked example of the docs is the sample",
+   "run": ".venv/bin/pytest tests/test_migrate_vmware.py::test_the_worked_example_of_the_docs_is_the_sample",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licences.py::test_what_the_customer_says",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "what the customer says",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_what_the_customer_says",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licences.py::test_how_the_estimate_takes_the_licence_of_a_machine",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "how the estimate takes the licence of a machine",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_how_the_estimate_takes_the_licence_of_a_machine",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licences.py::test_every_answer_carries_its_fact_and_the_rest_is_a_question",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "every answer carries its fact and the rest is a question",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_every_answer_carries_its_fact_and_the_rest_is_a_question",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licences.py::test_an_answer_whose_fact_changed_is_open_and_asked",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "an answer whose fact changed is open and asked",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_an_answer_whose_fact_changed_is_open_and_asked",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licences.py::test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the estimate takes the row with or without the licence and shows both when open",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licences.py::test_the_gate_of_the_estimate_wants_the_licences_and_a_word_on_each_open_one",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the gate of the estimate wants the licences and a word on each open one",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_the_gate_of_the_estimate_wants_the_licences_and_a_word_on_each_open_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licences.py::test_the_command_prints_the_answers_and_an_azure_list_has_them_too",
+   "phase": "migrate-vmware-2026-12-23",
+   "name": "the command prints the answers and an azure list has them too",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_the_command_prints_the_answers_and_an_azure_list_has_them_too",
+   "status": "pass"
   }
  ],
- "total_tests": 7433,
+ "total_tests": 7461,
  "checked": "2026-11-22"
 }

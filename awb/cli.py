@@ -1106,7 +1106,7 @@ DELEGATED = {
     "material": ("material", "keep pasted text that holds no name as project material: add (inside a project folder)"),
     "paste": ("paste", "put a long terminal output into the project, masked, instead of the chat"),
     "keys": ("tcp.keys", "the key service: keys, logins and passwords of the test tenants, never shown to a session"),
-    "migrate": ("tcp.migrate", "a migration to TCP in phases: inventory, mapping, estimate, plan, review"),
+    "migrate": ("tcp.migrate", "a migration to TCP in phases: inventory (Azure, VMware), obstacles, mapping, licences, estimate, plan, review"),
     "lab": ("tcp.lab", "lab recipes: a live check on a test tenant in one command (list, dry-run, run)"),
     "cost": ("tcp.billed", "billed tenant and project costs from the shared cache"),
     "mcp": ("tcp.awb_mcp", "the internal read-only MCP server: test tenants, billed cost and projects for an "

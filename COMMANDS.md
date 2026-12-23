@@ -867,10 +867,12 @@ gate, the gate over what it carries and `awb kb verify --staged`, so a file writ
 | `awb review init deliverables/FILE --request REQUEST.md [--tier 2] --budget 400` | the contract: request, reader, questions, budget, tier. Also `--reader`, `--mode mail` (default doc), `--force` to write the contract again. A text for a customer or partner is tier 3; `--lowered "his words"` records that he lowered it |
 | `awb review claims deliverables/FILE` | every checkable statement into `reviews/FILE/claims.tsv`; fill evidence and verdict there. `kb.tsv` next to it lists the knowledge entries per claim and in its column `known_before` yes or no: an entry that carries half of the claim was checked before the project was created (task KF); one of grade live or contract that has not expired settles a claim as evidence `kb:KB-XXXX` |
 | `awb review l0 deliverables/FILE` | the level-0 check: style, names, budget, claims with evidence; a computed number (a total, a sum, a saving, 20 x 8) needs `calc:K-N` as evidence |
-| `awb migrate init --from azure` | start a migration in the project (every `awb migrate` command takes `--project DIR` before its name for another project); `awb migrate status` and `awb migrate next` show the phases (discover, map, estimate, plan, review), the next phase file and its worker |
-| `awb migrate inventory input/FILE [--table N]` | the machines of a CSV or a sanitised copy into `migration/inventory.json` as R-1, R-2 ...; vCPU from the Azure size name when the column is missing; `--table N` picks one table of a sanitised copy that holds several |
+| `awb migrate init --from azure\|vmware` | start a migration in the project (every `awb migrate` command takes `--project DIR` before its name for another project); `awb migrate status` and `awb migrate next` show the phases (discover, map, estimate, plan, review), the next phase file and its worker |
+| `awb migrate inventory input/FILE... [--table N]` | the machines of a CSV or a sanitised copy into `migration/inventory.json` as R-1, R-2 ...; vCPU from the Azure size name when the column is missing; `--table N` picks one table of a sanitised copy that holds several. An RVTools export (VMware) is known by its tabs, several files become one inventory, also of both sources; a tab or column it lacks is named |
+| `awb migrate obstacles` | what stands in the way of each VMware machine into `migration/obstacles.tsv`: disks, OS, UEFI, snapshots, shared and raw disks, powered off, USB, each with its reason and the fact behind it, the rest to ask or to check ([migrate-vmware.md](docs/migrate-vmware.md)) |
+| `awb migrate licences` | Windows Server, SQL Server, Red Hat, SUSE and Oracle into `migration/licences.md`: in the TCP price or the customer's own, on shared machines or a dedicated host only, what he has to show, each answer with its fact, and the questions |
 | `awb migrate map [--region eu-de]` | each machine to the nearest TCP flavor that is not smaller, from the live price API, into `migration/mapping.tsv` with a status: ok, flag, needs-input, manual, no-fit |
-| `awb migrate estimate [--term PAYG] [--hours N]` | the price per month (720 hours unless `--hours` says other) of every mapped row by its OS, into `migration/estimate-TERM.tsv`, the total recorded by `awb calc` |
+| `awb migrate estimate [--term PAYG] [--hours N]` | the price per month (720 hours unless `--hours` says other) of every mapped row by its OS, into `migration/estimate-TERM.tsv`, the total recorded by `awb calc`; an own Linux licence takes the open Linux row, while the OS licence is open both prices are shown |
 | `awb migrate done PHASE` | the gate of a phase; a phase whose files change later turns stale with every phase after it |
 | `awb state rotate [--keep N] [--project DIR]` | keeps STATE.md short: the dated layers (a heading of level 2 to 4 that starts with `YYYY-MM-DD`, with what is under it) older than the last N dates (default 3) move to `history/STATE-YYYY-MM-DD.md`; the title, `Status:`, `Next:` and every other heading stay. A line marked `pinned: Kind: text` (Kind: Language, Limit, Deliverable or Chain) becomes an entry of the `## Pinned` block, made when missing; the marked line stays, so a second run changes nothing. A marked line of another kind is refused and nothing is written. The start hook no longer withholds STATE.md or OPEN.md for a reserved test domain (example, test, invalid, localhost, local and their suffixes) or a private address (10/8, 172.16/12, 192.168/16, 100.64/10, fd00::/8); a public address and a real looking domain stay withheld |
 | `awb calc "20 * 8"` | exact decimal arithmetic, recorded in `calc/calc.tsv` of the project as K-N (R-005); a side session records into the same file of its project, so no K id is given twice. `--let hours=730`, `--places 2`, `--label TEXT`, `--project DIR`, `--dry`; functions sum, min, max, abs, round, ceil, floor, pct. `awb calc list`, `awb calc show K-N` |
@@ -2707,7 +2709,7 @@ the tenants, roles and secrets; store files newer than loaded, without a login
 
 ### `awb migrate [--project PROJECT]`
 
-a migration to TCP in phases: inventory, mapping, estimate, plan, review
+a migration to TCP in phases: inventory (Azure, VMware), obstacles, mapping, licences, estimate, plan, review
 - `--project PROJECT`
 
 ### `awb migrate init --from SOURCE`
@@ -2723,16 +2725,24 @@ every phase and its state
 
 the next phase, its worker and its files
 
-### `awb migrate inventory FILE [--table TABLE]`
+### `awb migrate inventory FILE... [--table TABLE]`
 
-read the machines from a CSV, TSV or a sanitised copy
-- `FILE`
+read the machines from a CSV, TSV or a sanitised copy, also of an RVTools export (VMware); several files become one inventory
+- `FILE...`
 - `--table TABLE`
+
+### `awb migrate obstacles`
+
+what stands in the way of each VMware machine, with the fact behind it
 
 ### `awb migrate map [--region REGION]`
 
 each machine to the nearest TCP flavor that is not smaller
 - `--region REGION`
+
+### `awb migrate licences`
+
+Windows Server, SQL Server, Red Hat, SUSE and Oracle: in the TCP price or the customer's own, from the facts, and what to ask
 
 ### `awb migrate estimate [--term TERM] [--hours HOURS]`
 

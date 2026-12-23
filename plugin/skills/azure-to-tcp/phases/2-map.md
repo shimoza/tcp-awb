@@ -12,6 +12,9 @@ Worker (files only): read `migration/mapping.tsv`, `migration/inventory.json` an
 - manual (GPU, FPGA, HPC, confidential computing): what must be decided with the workload owner.
 - no-fit: the largest flavor of the class and what that means.
 
+A VMware row whose obstacle names flavors (an operating system that boots on some families only, Secure Boot) gets an
+entry too, also when its status is ok: does the mapped flavor belong to them?
+
 Rows with the same decision may share one entry that lists all their ids. Never change `mapping.tsv` and never
 propose a flavor the mapping did not produce. When an input is wrong, say so: the orchestrator fixes the inventory
 and runs the map again. The gate checks every flavor against the source again and that every row that is not ok
