@@ -51414,8 +51414,29 @@
    "name": "the files of the record are imported",
    "run": ".venv/bin/pytest tests/test_start_bucket_record_1223.py::test_the_files_of_the_record_are_imported",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDECODE]",
+   "phase": "bughunt-2026-12-23",
+   "name": "inside an assistant session nothing is written",
+   "run": ".venv/bin/pytest tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDECODE]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDE_CODE_ENTRYPOINT]",
+   "phase": "bughunt-2026-12-23",
+   "name": "inside an assistant session nothing is written",
+   "run": ".venv/bin/pytest tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDE_CODE_ENTRYPOINT]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reveal_assistant_1223.py::test_in_his_own_terminal_it_still_writes",
+   "phase": "bughunt-2026-12-23",
+   "name": "in his own terminal it still writes",
+   "run": ".venv/bin/pytest tests/test_reveal_assistant_1223.py::test_in_his_own_terminal_it_still_writes",
+   "status": "pass"
   }
  ],
- "total_tests": 7345,
+ "total_tests": 7348,
  "checked": "2026-11-22"
 }

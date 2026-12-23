@@ -112,6 +112,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb dataset build` says what stopped it: "the dataset build failed (KBError: ...)" with the words of the knowledge base, the register or the gate, which carry no value by their own rule, and the cause of an operating system error. It said the class alone, "(KBError)" (bug hunt 2026-12-23).
 - `awb price check`: hours on a pay-as-you-go row whose record has no hourly unit (GB/month) are a problem and the month is counted once, as `awb pricebook` refuses the line; the row read "ok" with 0.12 x 2000 x 720 h when the total of the sheet held the same mistake. A row whose OS unit the flavor does not have names the units it has, where it advised the service the row already had (bug hunt 2026-12-23).
 - `awb start` without `--from` ends well again where the bucket folder can be read: its import step took the record the fetch answers with for the list of files, so an empty folder in/ ended every start with "file 1 of 11 is not a readable regular file" after the spawn, and files that were there stayed in the vault inbox (bug hunt 2026-12-23).
+- `awb reveal` is refused inside an assistant session, as `awb fetch`, `awb vault show`, `awb bucket put --reveal` and `awb report --reveal` are: it ran there under the owner user and wrote the named text where that session reads it (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

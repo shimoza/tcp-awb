@@ -87,6 +87,12 @@ def session_places(p: config.Paths) -> list[Path]:
 def owner_side() -> None:
     if config.is_work_user():
         raise RevealError("the names are put back on the owner side only, in your own shell")
+    from awb import vault
+
+    if vault.in_assistant_session():
+        # the session of an assistant under the owner user reads what it writes: `awb fetch`, `awb vault show`,
+        # `awb bucket put --reveal` and `awb report --reveal` refuse there, and this command did not
+        raise RevealError("the names are never put back inside an assistant session; run it in your own terminal")
 
 
 def write_named(text: str, out: Path, p: config.Paths, *, replace: bool = False) -> dict[str, int]:
