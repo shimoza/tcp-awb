@@ -50980,8 +50980,29 @@
    "name": "awb context lean prints the status",
    "run": ".venv/bin/pytest tests/test_lean_mode.py::test_awb_context_lean_prints_the_status",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_asks_range_1223.py::test_a_later_release_does_not_close_the_follow_up_of_a_settled_ask",
+   "phase": "bughunt-2026-12-23",
+   "name": "a later release does not close the follow up of a settled ask",
+   "run": ".venv/bin/pytest tests/test_deploy_asks_range_1223.py::test_a_later_release_does_not_close_the_follow_up_of_a_settled_ask",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_asks_range_1223.py::test_an_ask_that_was_opened_again_waits_for_a_new_commit",
+   "phase": "bughunt-2026-12-23",
+   "name": "an ask that was opened again waits for a new commit",
+   "run": ".venv/bin/pytest tests/test_deploy_asks_range_1223.py::test_an_ask_that_was_opened_again_waits_for_a_new_commit",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_asks_range_1223.py::test_the_plan_of_a_deploy_asks_with_the_deployed_commit",
+   "phase": "bughunt-2026-12-23",
+   "name": "the plan of a deploy asks with the deployed commit",
+   "run": ".venv/bin/pytest tests/test_deploy_asks_range_1223.py::test_the_plan_of_a_deploy_asks_with_the_deployed_commit",
+   "status": "pass"
   }
  ],
- "total_tests": 7283,
+ "total_tests": 7286,
  "checked": "2026-11-22"
 }

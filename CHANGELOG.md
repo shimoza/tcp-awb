@@ -97,6 +97,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - The nightly cross check sends a copy whose code has no project folder (a customer registered before its first project) from the folder of the first active project, never from the shared side, where the prompt hook refuses every call: such a copy ended the run as `failed` and stood before every newer copy for seven nights (bug hunt 2026-12-23).
 - The project pages show grants, kept buckets and the open lab run again: the unit of the owner status may write `owner-waits/`
 - The push gate checks the path of every file: a file whose content an earlier path of the same push already had was skipped with its name, so a name in that file name passed
+- A deploy closes only the development asks that a commit of its own release names (deployed..target, the range the gate reads): it read the messages of the whole history, so any later deploy closed an ask that was opened again with `awb dev reopen` and closed the follow-up of a settled ask "with its chain" (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

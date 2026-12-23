@@ -1498,7 +1498,7 @@ def owner_plan(opts: Options, repo: Path, host: Host, tree=None) -> dict:
                                        um.effects(since).units else "unchanged"}
     keep = sorted({r for r in (journal or {}).get("running", {}).values() if isinstance(r, str)}
                   | {d["release"] for d in daemons.values() if d.get("release")})
-    asks = released_asks(run, repo, target)
+    asks = released_asks(run, repo, target, deployed if deployed is not None and known(deployed) else None)
     if asks:
         notes.append("%d development ask%s named by a commit close when this release is live"
                      % (len(asks), "" if len(asks) == 1 else "s"))
@@ -1549,16 +1549,20 @@ def dry_failed_wanted(changed: list[str]) -> bool:
 # --------------------------------------------------------------------------- the gate over deployed..target (G2)
 
 
-def released_asks(run: Callable, repo: Path, target: str) -> list[str]:
-    """The handles of the open development asks (awb dev ask) that a commit of the target names in its message; the
-    deploy closes them when it ends well (Q-0007). Read as the owner; nothing of an ask but its handle leaves."""
+def released_asks(run: Callable, repo: Path, target: str, deployed: str | None = None) -> list[str]:
+    """The handles of the open development asks (awb dev ask) that a commit of this release names in its message; the
+    deploy closes them when it ends well (Q-0007). The commits of the release are deployed..target, as the gate reads
+    them: a commit that went live before settled what it named then, and an ask that was opened again, or a
+    follow-up written after that release, waits for a new commit. Without a deployed commit every commit the target
+    reaches counts. Read as the owner; nothing of an ask but its handle leaves."""
     from awb import devask
 
     try:
         wanted = devask.open_handles(config.paths())
         if not wanted:
             return []
-        named = devask.handles_in(git(run, repo, "log", "--format=%B", target))
+        span = "%s..%s" % (deployed, target) if deployed else target
+        named = devask.handles_in(git(run, repo, "log", "--format=%B", span))
     except (Refused, OSError, ValueError, devask.AskError):
         return []
     return sorted(wanted & named)
