@@ -22,6 +22,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, pastein
 
 KINDS = ("note",) + pastein.KINDS
@@ -141,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb material: the name check did not run (%s): nothing was written" % exc, file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb material: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb material: %s" % oserr.line(err), file=sys.stderr)
         return 2
     print(path.name)
     if not ledgered:

@@ -35,6 +35,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, importcmd, intake, projects, register
 
 EXIT_OK, EXIT_HELD, EXIT_ERROR = 0, 1, 2
@@ -249,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb start: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb start: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb start: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
 
 

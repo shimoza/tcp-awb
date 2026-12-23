@@ -51281,8 +51281,57 @@
    "name": "the built in command says the same cause",
    "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_the_built_in_command_says_the_same_cause",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_path_of_the_command_line_is_named_by_its_position_and_never_repeated",
+   "phase": "bughunt-2026-12-23",
+   "name": "a path of the command line is named by its position and never repeated",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_path_of_the_command_line_is_named_by_its_position_and_never_repeated",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_file_of_a_place_is_named_by_the_place_and_never_by_its_own_name",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file of a place is named by the place and never by its own name",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_file_of_a_place_is_named_by_the_place_and_never_by_its_own_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_machine_without_a_vault_says_that",
+   "phase": "bughunt-2026-12-23",
+   "name": "a machine without a vault says that",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_machine_without_a_vault_says_that",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_file_of_no_known_place_keeps_its_name_out_and_says_the_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file of no known place keeps its name out and says the cause",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_file_of_no_known_place_keeps_its_name_out_and_says_the_cause",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv0-the path given as word 3 of the command is not there: check the path]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the commands say it as a process",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv0-the path given as word 3 of the command is not there: check the path]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv1-the path given as word 3 of the command is a folder where a file is expected]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the commands say it as a process",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv1-the path given as word 3 of the command is a folder where a file is expected]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv2-the path given as word 4 of the command is not there: check the path]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the commands say it as a process",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv2-the path given as word 4 of the command is not there: check the path]",
+   "status": "pass"
   }
  ],
- "total_tests": 7326,
+ "total_tests": 7333,
  "checked": "2026-11-22"
 }

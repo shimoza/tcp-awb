@@ -38,6 +38,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from awb import oserr
 from awb import config
 from awb.tcp.web import publish
 
@@ -408,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb ui: the bridge did not answer", file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb ui: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb ui: %s" % oserr.line(err), file=sys.stderr)
         return 2
 
 

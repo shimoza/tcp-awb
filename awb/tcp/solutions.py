@@ -78,6 +78,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Callable, Sequence
 
+from awb import oserr
 from awb import codes, config, kb, kbpattern
 
 PACKAGES = "packages"
@@ -906,7 +907,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb solutions: %s" % err, file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb solutions: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb solutions: %s" % oserr.line(err), file=sys.stderr)
         return 2
 
 

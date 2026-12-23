@@ -189,6 +189,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from awb import oserr
 from awb import rulesdir
 from awb import codes, config
 
@@ -3288,7 +3289,7 @@ def _plural(n: int, word: str) -> str:
 
 def _fail(prog: str, err: Exception) -> int:
     if isinstance(err, OSError):
-        print("%s: %s (operating system error)" % (prog, type(err).__name__), file=sys.stderr)
+        print("%s: %s" % (prog, oserr.line(err)), file=sys.stderr)
         return EXIT_ERROR
     print(str(err) if isinstance(err, Held) else "%s: %s" % (prog, err), file=sys.stderr)
     return EXIT_FINDINGS if isinstance(err, Refused) else EXIT_ERROR

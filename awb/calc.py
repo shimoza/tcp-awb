@@ -34,6 +34,7 @@ from datetime import datetime, timezone
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, DecimalException, localcontext
 from pathlib import Path
 
+from awb import oserr
 from awb import codes
 
 HEADER = ("id", "time", "label", "expression", "lets", "result")
@@ -404,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb calc: %s" % err, file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb calc: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb calc: %s" % oserr.line(err), file=sys.stderr)
         return 2
 
 

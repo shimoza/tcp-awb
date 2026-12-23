@@ -68,6 +68,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from awb import oserr
 from awb import config, writing
 
 EXIT_OK = 0
@@ -561,7 +562,7 @@ def main(argv: list[str]) -> int:
         print("%s: %s" % (prog, err), file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("%s: %s (operating system error)" % (prog, type(err).__name__), file=sys.stderr)
+        print("%s: %s" % (prog, oserr.line(err)), file=sys.stderr)
         return EXIT_ERROR
     prompts = [r for r in results if r.state == "prompt"]
     for r in prompts:

@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from awb.tcp import ui
+from awb import oserr
 
 STATE = Path(".local/state/awb-codex")          # under the home of the user who runs codex
 USAGE_DEADLINE = 30.0
@@ -420,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb codex: git did not answer", file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb codex: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb codex: %s" % oserr.line(err), file=sys.stderr)
         return 2
 
 

@@ -20,7 +20,8 @@ Exit codes: 0 ok, 1 findings or a file withheld, 2 usage or error.
 Only `awb register list --forms` prints a written form and only `awb register keep --list` prints a kept phrase:
 both are the vault side. `awb register keep PHRASE` takes any phrase and prints counts only. Every other command
 prints codes, classes, counts, states and paths made of codes. Error messages of the Workbench modules carry no value by
-design. An operating system error is printed by its class only, because its text can carry a file name. A usage
+design. An operating system error is printed by its class, its cause and its place by kind (awb/oserr.py), never by
+its own text or a file name, because a file name can hold a name. A usage
 error never repeats an argument. `awb register retire` names its argument only when it is a code. `awb register find`
 prints a code or "no code" and only on the owner's own terminal (refused in a pipe, as the work user and inside an
 assistant session, as `awb vault show` is). `awb check`
@@ -38,6 +39,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, register
 
 EXIT_OK = 0
@@ -1225,7 +1227,7 @@ def _main(argv: list[str]) -> int:
     except (register.RegisterError, intake.IntakeError, projects.ProjectError) as err:
         return _err(str(err))
     except OSError as err:
-        return _err("%s (operating system error)" % type(err).__name__)
+        return _err("%s" % oserr.line(err))
 
 
 if __name__ == "__main__":

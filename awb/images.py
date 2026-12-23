@@ -45,6 +45,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from awb import oserr
 from awb import checktier, codes, config, safefile
 from awb import pathcheck
 from awb.extract import media
@@ -968,7 +969,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb images: %s" % err, file=sys.stderr)
         return 1
     except OSError as err:
-        print("awb images: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb images: %s" % oserr.line(err), file=sys.stderr)
         return 2
 
 

@@ -131,6 +131,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from awb import oserr
 from awb import rulesdir
 from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, labnames, obs, offered, pdf, register
 from awb.kbreview import (changes, datasets_dir, latest, read_facts, record_release, released, released_path,  # noqa: F401
@@ -2826,7 +2827,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb dataset: %s" % err, file=sys.stderr)
         return 1
     except OSError as err:
-        print("awb dataset: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb dataset: %s" % oserr.line(err), file=sys.stderr)
         return 1
 
 

@@ -104,6 +104,7 @@ from datetime import date
 from functools import wraps
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, safefile
 from awb import jsonlimit
 
@@ -2669,7 +2670,7 @@ def main(argv: list[str] | None = None) -> int:
         print("%s: %s" % (prog, err), file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("%s: %s (operating system error)" % (prog, type(err).__name__), file=sys.stderr)
+        print("%s: %s" % (prog, oserr.line(err)), file=sys.stderr)
         return EXIT_ERROR
     except (ValueError, RecursionError):
         print("%s: malformed review input" % prog, file=sys.stderr)

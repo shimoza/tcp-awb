@@ -35,6 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from awb import oserr
 from awb import config, events, ownerwait
 from awb.intake_counts import now_text, read_counts
 from awb.status_shape import DAEMON_STATES, RUN_RE, RUN_STATES, SUMMARY_MAX, TIME_RE, StatusError
@@ -870,7 +871,7 @@ def main(argv: list[str] | None = None) -> int:
             print("awb owner answer: %s" % exc, file=sys.stderr)
             return 2
         except OSError as exc:
-            print("awb owner answer: %s (operating system error)" % type(exc).__name__, file=sys.stderr)
+            print("awb owner answer: %s" % oserr.line(exc), file=sys.stderr)
             return 2
     if config.is_work_user():
         print("awb owner: the work user has no owner status", file=sys.stderr)
@@ -942,7 +943,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb owner: %s" % err, file=sys.stderr)
         return 1
     except OSError as err:
-        print("awb owner: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb owner: %s" % oserr.line(err), file=sys.stderr)
         return 2
     return 0
 

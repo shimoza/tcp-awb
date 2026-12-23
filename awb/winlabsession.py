@@ -83,6 +83,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, events, winlab, winlabexit
 from awb.winlab import WinlabError
 from awb.winlabjobs import (TASK_PATH, WINPATH_MAX, WINPATH_RE, _header, _job_dir, _job_winlog, _ps,  # noqa: F401
@@ -1678,7 +1679,7 @@ def main(args: argparse.Namespace, tail: list[str] | None) -> int:
         print("awb winlab: %s" % err, file=sys.stderr)
         return EXIT_REFUSED
     except OSError as err:
-        print("awb winlab: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb winlab: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_REFUSED
     return EXIT_REFUSED
 

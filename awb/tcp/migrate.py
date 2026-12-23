@@ -45,6 +45,7 @@ from decimal import Decimal, DecimalException
 from pathlib import Path
 from typing import Callable
 
+from awb import oserr
 from awb import calc, codes
 
 FOLDER = "migration"
@@ -859,7 +860,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb migrate: %s" % err, file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb migrate: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb migrate: %s" % oserr.line(err), file=sys.stderr)
         return 2
     return 2
 

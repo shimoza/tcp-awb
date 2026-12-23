@@ -79,6 +79,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 
+from awb import oserr
 from awb import rulesdir
 from awb import codes, config
 from awb import jsonlimit
@@ -1219,7 +1220,7 @@ def _exit_code(exc: SystemExit) -> int:
 
 def _fail(prog: str, err: Exception) -> int:
     if isinstance(err, OSError):
-        print("%s: %s (operating system error)" % (prog, type(err).__name__), file=sys.stderr)
+        print("%s: %s" % (prog, oserr.line(err)), file=sys.stderr)
         return EXIT_ERROR
     print("%s: %s" % (prog, err), file=sys.stderr)
     return EXIT_FINDINGS if isinstance(err, Refused) else EXIT_ERROR
