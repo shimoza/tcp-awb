@@ -140,6 +140,7 @@ def test_the_skills_and_the_rules_ask_for_the_sources_outside_the_text():
         assert "below the draft" in (root / rel).read_text(encoding="utf-8"), rel
 
 
+@pytest.mark.wallclock
 def test_the_check_of_a_long_mail_fits_a_hook():
     mail = MAIL.replace("It is 20 vCPU.", "The backup of the 3 machines runs at 02:00 and keeps 30 days.\n\n" * 200)
     began = time.monotonic()
