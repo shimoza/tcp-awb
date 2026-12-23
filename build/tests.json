@@ -51253,8 +51253,36 @@
    "name": "the helper names a missing file and a closed one apart",
    "run": ".venv/bin/pytest tests/test_xchg_cause_1223.py::test_the_helper_names_a_missing_file_and_a_closed_one_apart",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a register that is no text is one line with its place and no traceback",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status --json]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a register that is no text is one line with its place and no traceback",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status --json]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[board show]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a register that is no text is one line with its place and no traceback",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[board show]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_the_built_in_command_says_the_same_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "the built in command says the same cause",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_the_built_in_command_says_the_same_cause",
+   "status": "pass"
   }
  ],
- "total_tests": 7322,
+ "total_tests": 7326,
  "checked": "2026-11-22"
 }

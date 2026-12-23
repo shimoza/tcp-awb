@@ -1180,6 +1180,13 @@ def _delegate(name: str, argv: list[str]) -> int:
         return int(mod.main(argv))
     except SystemExit as exc:
         return _exit_code(exc)
+    except Exception as err:
+        # a project register that cannot be read (damaged, not UTF-8, a broken line) ended `awb owner status` and
+        # `awb board show` with a traceback, while `awb projects list` says it in one line: every command with a
+        # module of its own says it the same way. The hooks keep their own exits (the client reads them).
+        if name != "hook" and (type(err).__module__, type(err).__name__) == ("awb.projects", "ProjectError"):
+            return _err("%s (the project register %s)" % (err, config.paths().projects_register))
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
