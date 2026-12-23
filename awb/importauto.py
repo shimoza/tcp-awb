@@ -159,7 +159,7 @@ def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
     except (bucket.BucketError, projects.ProjectError) as err:
         _log(p, "%s import --auto: nothing done (%s)" % (stamp, err))
         return importcmd.EXIT_ERROR
-    looked = taken = trusted = dropped = left = skipped = errors = nocopy = redone = bad_again = changed = 0
+    looked = taken = trusted = dropped = left = skipped = errors = nocopy = redone = bad_again = changed = kept_again = 0
     dup = {"known": 0, "again": 0, "batch": 0}
     into: list[str] = []
     broke: list[str] = []
@@ -190,6 +190,7 @@ def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                 continue
             bad = 0
             dups: dict = {}
+            stay: set = set()
             origins = {f: (k, e) for f, k, e in zip(files, keys, etags) if e}
             groups = ([f for f in files if clean.is_clean_name(f.name)], True), \
                      ([f for f in files if not clean.is_clean_name(f.name)], False)
@@ -211,6 +212,9 @@ def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                     if rerun - set(importcmd.LAST_FAILED) and pr.code not in into:
                         into.append(pr.code)
                     dups.update((f, kind) for f, kind, _ in importcmd.DUPLICATES)
+                    # a file put again whose retry found nothing to run: its object stays in in/
+                    stay.update(f for f, kind, fid in importcmd.DUPLICATES
+                                if kind == "again" and fid in importcmd.NOT_FOUND)
                 except (importcmd.ImportRefused, intake.IntakeError, register.RegisterError, projects.ProjectError,
                         vault.VaultError, OSError) as err:
                     errors += 1
@@ -223,6 +227,9 @@ def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
                     with contextlib.redirect_stdout(quiet_out), contextlib.redirect_stderr(quiet_err):
                         importcmd.run(p, pr.code, [], tty=False, auto=True, retry=[fid for _, _, fid in again])
                     still = len(importcmd.LAST_FAILED)
+                    # a retry that found no row for a file ran nothing: its object stays in in/ for the next run
+                    lost = set(importcmd.NOT_FOUND)
+                    again = [row for row in again if row[2] not in lost]
                     bad_again += still
                     redone += len(again) - still
                     if still:
@@ -238,6 +245,9 @@ def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
             for f, key, etag in list(zip(files, keys, etags)) + [(None, k, e) for k, e, _ in again]:
                 if f is not None and f.exists():
                     left += 1
+                    continue
+                if f in stay:
+                    kept_again += 1
                     continue
                 if f in dups:
                     dup[dups[f]] += 1
@@ -269,6 +279,8 @@ def _run(p: config.Paths, client=None, now: datetime | None = None) -> int:
             + (", %d put again after a failed import and run again from the vault" % (redone + bad_again)
                if redone + bad_again else "")
             + (", %d changed in in/ since the fetch and kept for the next run" % changed if changed else "")
+            + (", %d kept in in/: the import to run again for it holds no such file (awb import CODE --redo-list)"
+               % kept_again if kept_again else "")
             + (", %d duplicate(s) by content not imported again (%d already in the project, %d twice in one "
                "upload, %d of a failed file run again from the vault)"
                % (sum(dup.values()), dup["known"], dup["batch"], dup["again"]) if sum(dup.values()) else "")

@@ -9,6 +9,9 @@ folders in the owner bucket (emails/ holds the correspondence, the owner's word 
 project's customer: the copies carry the customer as its code and every other name the candidate rules recognise as
 a token, nothing stops and no editor opens. It prints the files taken, the copies written, the values wiped per
 class, the pictures held and the files withheld, and leaves a notice for the sessions of the project (rulesync).
+The command returns 0 when every file came, 1 when the final check withheld a file, 2 when the import did not run
+and 3 when a file failed (EXIT_FAILED; a --redo keeps 0 and names the file). Each import has a stamp of its own
+(intake.free_stamp): its report, its rows of the intake log, the board step, a retry and --redo mean the same import.
 
 - The customer is the project's. A project without one runs with no customer code: every candidate becomes a token,
   nothing becomes a code and the copies and the public report go to the outbox under the project code. When a
@@ -104,6 +107,12 @@ from awb import oserr
 from awb import codes, config, intake, register
 
 EXIT_OK, EXIT_HELD, EXIT_ERROR = 0, 1, 2
+EXIT_FAILED = 3
+"""What the command `awb import` returns when a file of the import failed (no copy, its original is in the vault)
+and the rest is in the project; it returned 0. A code of its own: 1 is a file the final check withheld, 2 an import
+that did not run. Only the command returns it (`main`), and not for --redo: `run` keeps its result, so the callers inside the Workbench
+(the timer job, the automatic redo, `awb start`) go on counting the failed files by LAST_FAILED and one failed file
+turns no timer unit red."""
 
 
 class ImportRefused(Exception):
@@ -234,14 +243,18 @@ def retry_failed(p: config.Paths, code: str, cust: str, fids: list[str], *, auto
     log is no failure is left; the age of the failure does not count."""
     from awb import importdupes
 
-    wanted = set(fids)
+    wanted = set(fids) - importdupes.held_pictures(p, cust)      # a held picture is not failed: nothing to redo
     rows = [r for fid, r in importdupes.newest_rows(p, cust).items()
             if fid in wanted and importdupes.failed(r) and r["project"] in (code, "-")]
     out = EXIT_OK
+    failed: list[str] = []
+    NOT_FOUND.clear()
     for stamp in sorted({r["stamp"] for r in rows}):
         only = {r["file"] for r in rows if r["stamp"] == stamp}
         out = max(out, _take(p, code, [], cust, review=False, redo=stamp, edit=None, confirm=None, trusted=False,
                              auto=auto, project_dir=project_dir, only=only))
+        failed += LAST_FAILED          # each run starts its own list: the files of every stamp count, not the last
+    LAST_FAILED[:] = list(dict.fromkeys(failed))
     return out
 
 
@@ -261,6 +274,9 @@ def _imports(p: config.Paths, customer: str, read=None) -> list[tuple[str, list[
 
 
 STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{6}")
+REDO_STAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}-\d{6}(?:-[1-9]\d{0,2})?")
+"""What --redo takes for a stamp: the stamp of an import, or the name of a report an older release wrote for the
+second import of one second (STAMP-2). Since 2026-12-23 every import has a stamp of its own."""
 
 
 def _last_report(p: config.Paths, customer: str, n: int | str = 1) -> tuple[list[tuple[str, Path]], dict[str, str]]:
@@ -276,7 +292,7 @@ def _last_report(p: config.Paths, customer: str, n: int | str = 1) -> tuple[list
 
 def redo_choice(text: str) -> int | str:
     """The value of --redo: a number of --redo-list (an int) or the stamp of an import (a text)."""
-    if STAMP_RE.fullmatch(text):
+    if REDO_STAMP_RE.fullmatch(text):
         return text
     if re.fullmatch(r"-?\d{1,6}", text):
         return int(text)
@@ -402,6 +418,7 @@ def run(p: config.Paths, code: str, files: list[Path], *, customer: str | None =
             raise ImportRefused("an import of %s is running (awb import --auto or another terminal): try again when "
                                 "it ends" % code)
         DUPLICATES.clear()
+        NOT_FOUND.clear()
         if retry is not None:
             LAST_FAILED.clear()
             return retry_failed(p, code, cust, retry, auto=auto, project_dir=Path(project.path))
@@ -497,7 +514,24 @@ def keep_before(p: config.Paths, cust: str, project_dir: Path | None) -> tuple[s
     return stamp, text
 
 
-def redo_source_line(p: config.Paths, cust: str, n: int | str) -> str | None:
+def _own_before(p: config.Paths, cust: str, n: int | str, kept: tuple[str, str] | None) -> tuple[str, str] | None:
+    """What a redo is compared with: the public report of the import it redoes, kept in the outbox under its stamp
+    (`importfail.keep_report`). `kept` (the report that lay in the outbox, of the newest import of any stamp) is
+    the fallback for an import older than the kept reports: a redo of an older import was compared with the report
+    of another import and the totals of the console came from there."""
+    from awb import importfail
+
+    found = _imports(p, cust)
+    stamp = n if isinstance(n, str) else found[n - 1][0] if 1 <= n <= len(found) else None
+    if stamp and STAMP_RE.fullmatch(stamp):
+        try:
+            return stamp, (p.outbox / cust / (importfail.REPORT_STAMPED % stamp)).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            pass
+    return kept
+
+
+def redo_source_line(p: config.Paths, cust: str, n: int | str, only: set[str] | None = None) -> str | None:
     """The line a redo prints about the import it takes: its stamp and file count. Another import is named only when
     a file of it is really missing from the project (its newest row of the intake log says failed or no copy) and
     this redo does not bring it: then the line says which `--redo STAMP` does. tcp-7c7b 2026-11-29 asked for the
@@ -510,11 +544,16 @@ def redo_source_line(p: config.Paths, cust: str, n: int | str) -> str | None:
         return None
     stamp, rows = found[i][0], found[i][1]
     line = "redo of the import %s: %d file(s)" % (stamp, len(rows))
+    if only is not None:
+        # a retry of some files of the import said the count of all of them, then "1 file(s) from the vault"
+        line = "redo of the import %s: %d of its %d file(s)" % (stamp, len([f for f, _ in rows if f in only]),
+                                                               len(rows))
     here = {fid for fid, _ in rows}
     newest = importdupes.newest_rows(p, cust)
     missing: dict[str, list[str]] = {}
+    pictures = importdupes.held_pictures(p, cust)      # held, no copy is due: never "missing"
     for fid in dict.fromkeys(fid for _, other_rows, _ in found for fid, _ in other_rows):
-        if fid not in here and importdupes.failed(newest.get(fid)):
+        if fid not in here and fid not in pictures and importdupes.failed(newest.get(fid)):
             missing.setdefault(newest[fid]["stamp"], []).append(fid)
     for other, fids in sorted(missing.items()):
         line += "; %s missing, no copy: --redo %s takes %s" % (", ".join(fids), other,
@@ -582,6 +621,12 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
             if only is not None and last:
                 last = [row for row in last if row[0] in only]
                 if not last:
+                    # the import named holds none of these file ids: nothing ran, and that is no success (it read
+                    # as "imported" and the object left in/)
+                    LAST_FAILED[:] = sorted(only)
+                    NOT_FOUND.extend(f for f in sorted(only) if f not in NOT_FOUND)
+                    _say("%s: the import %s holds none of %s: nothing ran again (awb import %s --redo-list)"
+                         % (code, n, ", ".join(sorted(only)), code))
                     return EXIT_OK
             if not last:
                 if isinstance(n, str) and _imports(p, cust):
@@ -599,10 +644,10 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                 if last_paths.get(fid):
                     paths[copy] = last_paths[fid]     # the copy keeps the path of the first import
             files = list(mapping)
-            told = redo_source_line(p, cust, n)
+            told = redo_source_line(p, cust, n, only)
             if told:
                 _say(told)
-            kept_before = keep_before(p, cust, project_dir)
+            kept_before = _own_before(p, cust, n, keep_before(p, cust, project_dir))
             where = "the vault (the %s of %s)" % ("import %s" % n if isinstance(n, str) else "last import", cust)
         elif files:
             where = "the command line"
@@ -715,9 +760,20 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         fplearn.record("import", extra={"withheld": len(res.held)}, p=p)
     _note_objects(p, code, cust, files, res, origins, bool(redo))
     if redo:
+        written = {o.stem for o in copies}
         for fid, state in res.states.items():
-            _say("%s: %s, %s" % (fid, state, "withheld by the final check" if fid in res.held
-                                 else "failed, no copy" if fid in res.failed else "copy replaced"))
+            # what happened to the copy, read from what was written: a file without a copy said "copy replaced"
+            # and a failed one "failed, failed, no copy"
+            if fid in res.held:
+                _say("%s: %s, withheld by the final check" % (fid, state))
+            elif fid in res.failed:
+                _say("%s: failed, no copy" % fid if state == "failed" else "%s: %s, failed, no copy" % (fid, state))
+            elif fid in res.picture_files:
+                _say("%s: held as a picture, no copy is due" % fid)
+            elif fid in written:
+                _say("%s: %s, copy replaced" % (fid, state))
+            else:
+                _say("%s: %s, no copy" % (fid, state))
     else:
         fid_of = dict(zip(files, res.states))
         _record_hashes(p, code, dupes, fid_of, res)
@@ -766,6 +822,7 @@ def _duplicates(p: config.Paths, code: str, cust: str, files: list[Path], origin
     newest = importdupes.newest_rows(p, cust)
     first: dict[str, Path] = {}
     take = []
+    pictures = importdupes.held_pictures(p, cust)
     for f in files:
         sha = hashes.get(f)
         if sha is None:
@@ -773,7 +830,12 @@ def _duplicates(p: config.Paths, code: str, cust: str, files: list[Path], origin
             continue
         if sha in seen:
             fid, stamp = seen[sha]
-            if importdupes.failed(newest.get(fid)):
+            if fid in pictures:
+                # a picture of its own is held, not failed: nothing to run again
+                out["known"].append((f, fid, stamp))
+                _say("%s: the same picture as %s, held on the vault side since the import %s: nothing runs again"
+                     % (code, fid, stamp))
+            elif importdupes.failed(newest.get(fid)):
                 out["again"].append((f, fid, newest[fid]["stamp"]))
                 _say("%s: the same content as %s, whose import %s failed: it runs again from the vault under %s"
                      % (code, fid, newest[fid]["stamp"], fid))
@@ -855,6 +917,9 @@ def _after_duplicates(p: config.Paths, code: str, cust: str, dupes: dict, fid_of
         pass
 
 
+NOT_FOUND: list[str] = []
+"""The file ids of the last retry for which nothing ran, because the import named for them holds none of them. They
+are in LAST_FAILED too; `awb import --auto` keeps their objects in in/ (nothing proves the vault has them)."""
 LAST_FAILED: list[str] = []
 """The file ids that failed in the last import of this process (`awb import --auto` counts them)."""
 RETRY: list[str] = []
@@ -1161,8 +1226,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.paste:
             return run_paste(config.paths(), args.code, args.kind)
         files, paths = _expand_paths(args.files)
-        return run(config.paths(), args.code, files, customer=args.customer,
-                   review=args.review, redo=args.redo, trusted=args.trusted, paths=paths)
+        out = run(config.paths(), args.code, files, customer=args.customer,
+                  review=args.review, redo=args.redo, trusted=args.trusted, paths=paths)
+        # a file that failed is no success of the command: it returned 0 after "files failed: 1, no copy". A redo
+        # keeps 0: tests/test_import_failed_visible.py pins it for a redo that fails again (open point of the report)
+        return EXIT_FAILED if out == EXIT_OK and LAST_FAILED and not args.redo else out
     except (ImportRefused, intake.IntakeError, register.RegisterError, projects.ProjectError, vault.VaultError) as err:
         text = str(err)
         print(text if text.startswith("held: ") else "awb import: %s" % text, file=sys.stderr)
