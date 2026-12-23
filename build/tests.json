@@ -51435,8 +51435,29 @@
    "name": "in his own terminal it still writes",
    "run": ".venv/bin/pytest tests/test_reveal_assistant_1223.py::test_in_his_own_terminal_it_still_writes",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_import_bucket_cause_1223.py::test_a_bucket_that_could_not_be_read_is_said_with_its_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "a bucket that could not be read is said with its cause",
+   "run": ".venv/bin/pytest tests/test_import_bucket_cause_1223.py::test_a_bucket_that_could_not_be_read_is_said_with_its_cause",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_bucket_cause_1223.py::test_the_vault_inbox_is_still_taken_and_the_bucket_is_named",
+   "phase": "bughunt-2026-12-23",
+   "name": "the vault inbox is still taken and the bucket is named",
+   "run": ".venv/bin/pytest tests/test_import_bucket_cause_1223.py::test_the_vault_inbox_is_still_taken_and_the_bucket_is_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_bucket_cause_1223.py::test_a_bucket_that_was_read_and_is_empty_keeps_its_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "a bucket that was read and is empty keeps its line",
+   "run": ".venv/bin/pytest tests/test_import_bucket_cause_1223.py::test_a_bucket_that_was_read_and_is_empty_keeps_its_line",
+   "status": "pass"
   }
  ],
- "total_tests": 7348,
+ "total_tests": 7351,
  "checked": "2026-11-22"
 }
