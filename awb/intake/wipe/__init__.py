@@ -56,8 +56,10 @@ The lists that keep a text readable are rules files: the public corpus (rules/kn
 rules/known-phrases.txt, written by `awb words update`), rules/known-words-de.txt, rules/known-words-ru.txt,
 rules/first-names.txt, rules/common-words.txt (plain English words: no candidate on its own), rules/name-words.txt
 (plain English words that are also names: words in lower case), rules/tech-terms.txt (vendor and technical terms), rules/source-platforms.txt, rules/standards.txt, the section german-function of
-rules/sentence-openers.txt and the section intake-seed of rules/allowed-terms.txt. A missing list gives fewer
-exemptions, never more: more is wiped, nothing passes that would not pass with the list.
+rules/sentence-openers.txt and the section intake-seed of rules/allowed-terms.txt. A list of first names that is
+missing or holds no entry stops the package at its import with `RulesMissing` (the file name, no value): a missing
+list of known words only wipes more (fewer exemptions, never more) and reads as empty, as does the long German list
+of the host (awb/dewords.py), but a missing list that finds names finds nothing and says nothing.
 
 A German compound noun is no name where a rule reads a name from its place or its capitals alone (`_noun_compound`,
 `_noun_value`, `_NOUN_RULES`; wipe-learn 2026-11-28): Lieferantenportal under Name:, ## Mengenübersicht,
@@ -90,13 +92,30 @@ from awb import normalize, parts, patterns
 from awb import report as _awb_report
 
 
+class RulesMissing(RuntimeError):
+    """A list that finds names (FINDER_LISTS) is not there or holds no entry. The message names the file, never a
+    value."""
+
+
+FINDER_LISTS = ("first-names.txt",)
+"""The lists that find names: without one of them a rule finds nothing and says nothing (P3 of the review of
+2026-12-22). They must hold entries."""
+
+
 def _list(name: str, section: str | None = None, single: bool = False) -> frozenset[str]:
     """The entries of rules/<name>, case folded; with `section` only the lines after "# section: <section>" up to
-    the next section line; with `single` only entries of one word. A missing file gives an empty set."""
+    the next section line; with `single` only entries of one word. A missing list of exemptions reads as empty
+    (fewer exemptions, never more). A list of FINDER_LISTS that is missing or holds no entry is RulesMissing: these
+    lists find names, and an install without them must not run as if it had found none."""
     try:
         lines = (patterns.RULES_DIR / name).read_text(encoding="utf-8").splitlines()
     except OSError:
-        return frozenset()
+        if name not in FINDER_LISTS:
+            return frozenset()
+        raise RulesMissing("rules/%s cannot be read: the name finder does not run without its first names"
+                           % name) from None
+    if name in FINDER_LISTS and not any(ln.strip() and not ln.lstrip().startswith("#") for ln in lines):
+        raise RulesMissing("rules/%s holds no entry: the name finder does not run without its first names" % name)
     out: set[str] = set()
     inside = section is None
     for line in lines:

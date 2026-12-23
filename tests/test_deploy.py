@@ -241,9 +241,11 @@ def test_the_modules_of_step_7_restart_what_their_old_module_restarted():
 
 
 @pytest.mark.long   # it maps the whole awb tree twice: the size is the proof
-def test_the_intake_package_with_the_rules_of_a_talk_restarts_what_the_intake_restarted():
-    """Replaces test_the_intake_package_with_the_fast_path_restarts_what_the_intake_restarted (2026-12-14: the package
-    gains awb/intake/wipe/talk.py, the names of a talk, so it holds eleven modules), which replaced
+def test_the_intake_package_with_the_lone_words_restarts_what_the_intake_restarted():
+    """Replaces test_the_intake_package_with_the_rules_of_a_talk_restarts_what_the_intake_restarted (2026-12-23: the package
+    gains awb/intake/wipe/lone.py, the lone words and logins of a document, so it holds twelve modules), which
+    replaced test_the_intake_package_with_the_fast_path_restarts_what_the_intake_restarted (2026-12-14: the package
+    gained awb/intake/wipe/talk.py, the names of a talk, so it held eleven modules), which replaced
     test_the_intake_package_with_the_copy_check_restarts_what_the_intake_restarted (B-123, 2026-12-10:
     the package gains awb/intake/fastpath.py, the trusted fast path, so it held ten modules; before it, the wipe
     class sweep of 2026-12-02 added awb/intake/copycheck.py).
@@ -256,8 +258,8 @@ def test_the_intake_package_with_the_rules_of_a_talk_restarts_what_the_intake_re
     want = set(um.effects(["awb/intake.py"]).units)
     assert want
     new = sorted(f for f in um.imap.files if f.startswith("awb/intake/"))
-    assert len(new) == 11 and {"awb/intake/copycheck.py", "awb/intake/fastpath.py", "awb/intake/wipe/talk.py"} \
-        <= set(new), new
+    assert len(new) == 12 and {"awb/intake/copycheck.py", "awb/intake/fastpath.py", "awb/intake/wipe/talk.py",
+                               "awb/intake/wipe/lone.py"} <= set(new), new
     for rel in new:
         assert rel in um.reached and rel not in deploy.COMMAND_ONLY, rel
         assert set(um.effects([rel]).units) == want, rel

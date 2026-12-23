@@ -53,6 +53,7 @@ OWNER_TOKEN = "[owner]"
 OWNER_RULE = "the owner's name"
 OWNER_SHARED_RULE = "the owner's first name that another person carries"
 LEARNED = "learned form"
+LONE_LABEL = "word no list knows or login after its cue"
 RULE_LABELS = {
     "_firma_candidates": "Firma word or Russian legal form",
     "_company_candidates": "legal form",
@@ -104,6 +105,7 @@ RULE_LABELS = {
     "_lower_company_word_candidates": "company in lower case",
     "_lower_name_candidates": "name in lower case",
     "_talk_candidates": "name in a talk",
+    "_lone_candidates": LONE_LABEL,
     "_talk_sure_candidates": "title, speaker or spelled address in a talk",
     "_introduction_candidates": "introduction of a speaker",
     "_surname_cue_candidates": "surname after its cue",
@@ -295,6 +297,34 @@ def token_for(state: WipeState, span: Span, value: str) -> str:
     return token_for_key(state, (span.cls, _canon(value)))
 
 
+def _form_of_learned(state: WipeState, low: str) -> bool:
+    """`low` shares its stem with a person or a company the run has learned (у NAMEа, with NAMEом): the rules of
+    the case forms give it the token of that name."""
+    if len(low) < 5:
+        return False
+    import os.path
+
+    for w, (_, key) in state.learned.words.items():
+        if w == low or key[0] == "unknown":
+            continue
+        same = len(os.path.commonprefix((w, low)))
+        if same >= 4 and len(w) - same <= 3 and len(low) - same <= 3:
+            return True
+    return False
+
+
+def _rest_place(text: str, x: int, y: int, found: list) -> bool:
+    """The one word between the comma after a person and the end of the clause: `name_rest_spans` gives it the
+    token of that person."""
+    before = re.search(r"(?:(\[person \d+\])|\S)[ \t]*,[ \t]*$", text[max(0, x - 20):x])
+    if not before or not re.match(r"[ \t]*(?:[,.;:!?]|$)", text[y:y + 3], re.M):
+        return False
+    if before.group(1):
+        return True
+    end = x - len(before.group(0)) + 1
+    return any(c == "person" and b == end for _, a, b, c in found)
+
+
 def candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Span]:
     """The candidate spans of `text` with their classes and rules (in `form`), without overlaps, keep phrases dropped,
     codes, tokens and product-label values never inside.
@@ -321,7 +351,8 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
     bind(state)
     raw = text
     text = _blank_marks(text)
-    extra = _token_spans(text) + [Span(m.start("v"), m.end("v"), "token") for m in _PRODUCT_LABEL_RE.finditer(text)]
+    extra = _token_spans(text) + [Span(m.start("v"), m.end("v"), "token") for m in _PRODUCT_LABEL_RE.finditer(text)
+                                  if not _label_person(m.group("v"))]
     extra += _code_spans(text) + _tech_spans(text)   # code and vendor terms (KVM, Sapphire Rapids) give no candidates
     blocked = _Mask(len(text), known + _stop_spans(text) + extra)
     # the host rule reads inside a web address and a code span too (ask 2026-11-27-tcp-7c7b-3): only a registered form,
@@ -352,6 +383,14 @@ def _candidate_spans(state: WipeState, text: str, known: list[Span]) -> list[Spa
                     jw = joined.split()
                     cls2 = "person" if jw and jw[0].casefold() in _FIRST_NAMES else cls
                     found.append((prio, x, y, cls2))
+                    continue
+                if cls == "unknown" and rule.__name__ == "_lone_candidates":
+                    word = text[x:y].casefold()
+                    if state.learned._common(word) or (state.learned.key_of_word(text[x:y]) or ("unknown",))[0] != "unknown":
+                        continue   # a word the run writes in lower case; a form of a person the run already knows
+                    if _form_of_learned(state, word) or _rest_place(text, x, y, found):
+                        continue   # a case form of a learned person; the rest of a name after its comma (B-142)
+                    found.append((prio, x, y, cls))   # one word the rule has checked itself: no run to trim
                     continue
                 if cls == "unknown":
                     if rule.__name__ == "_run_candidates" and _german_noun_run(text, x, y):
@@ -770,11 +809,31 @@ def _weak_seed(span: Span, value: str) -> bool:
 
 
 def _learn(state: WipeState, cls: str, value: str, key: tuple[str, str], unknown_only: bool = False,
-           weak: bool = False) -> None:
+           weak: bool = False, strong: bool = False) -> None:
     before = set(state.learned.words)
-    state.learned.learn(cls, value, key, unknown_only=unknown_only, weak=weak)
+    state.learned.learn(cls, value, key, unknown_only=unknown_only, weak=weak, strong=strong)
     for w in set(state.learned.words) - before:
         state.sources[w] = value
+
+
+_PERSON_VALUE_RE = re.compile(r"(?<![\w-])(?:(?P<t>Herr|Herrn|Frau|Mr|Mrs|Ms|Dr|Prof)\.?|(?P<f>[A-ZÄÖÜ][a-zäöüß]{2,}))"
+                              r"[ \t]+(?P<l>[A-ZÄÖÜ][\w'’-]{2,})")
+
+
+def _label_person(value: str) -> bool:
+    """The value of a product label that names a person (Firewall: FIRST LAST, Monitoring: Herr LAST): a title or
+    a first name of the list, then a capitalised word that no list knows. Such a value is a name candidate like
+    any other text and its words never become terms of the run (security review 2026-12-22, P1)."""
+    from awb.intake.wipe.lexicon import _FIRST_NAMES, _dictionary_word, _known_word
+
+    for m in _PERSON_VALUE_RE.finditer(value):
+        last = m.group("l")
+        if _known_word(last) or _dictionary_word(last.casefold()):
+            continue
+        first = m.group("f")
+        if m.group("t") or (first.casefold() in _FIRST_NAMES and not _dictionary_word(first.casefold())):
+            return True
+    return False
 
 
 def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]) -> list[Span]:
@@ -788,10 +847,12 @@ def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]
         # a guess either; a learned form would wipe that guess wherever it stands again
         return []
     for m in _PRODUCT_LABEL_RE.finditer(text):
+        if _label_person(m.group("v")):
+            continue   # Firewall: FIRST LAST: the value is a person, never a term of the run
         state.run_exempt.update(w.casefold() for w in re.findall(r"[^\W\d_][\w'’-]{2,}", m.group("v"))
                                 if not codes.is_code(w))
     spans = [s for s in candidate_spans(state, text, names + structured) if s.cls != OWNER]
-    for s in spans:
+    for s in sorted(spans, key=lambda s: s.form == LONE_LABEL):   # the lone words last: they yield to a learned name
         value = text[s.start:s.end]
         if _SPACED_RE.fullmatch(value):
             value = " ".join(_spaced_words(value))   # a letter spaced stretch teaches its joined words
@@ -808,6 +869,11 @@ def learn(state: WipeState, text: str, names: list[Span], structured: list[Span]
             _learn(state, s.cls, value, key, weak=_weak_seed(s, value))
             if s.cls == "company":
                 state.learned.learn_short(value, ("company", _canon(value)), text[s.end:s.end + 40])
+        elif s.cls == "unknown" and s.form == LONE_LABEL and not re.search(r"\s", value):
+            # a lone word no list knows: learned like a strong form, so it goes in capitals and inside a host, zone
+            # or rule name too (CL-NAME-PROD, fw-name-01)
+            if not _form_of_learned(state, value.casefold()):
+                _learn(state, "unknown", value, ("unknown", _canon(value)), unknown_only=True, strong=True)
         elif s.cls == "unknown" and _person_like_run(value):
             # a run that looks like a person (a first name first, or unknown words only): its words are learned
             # with the run's token, so the surname of a full name is wiped where it stands alone later

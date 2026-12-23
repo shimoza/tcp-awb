@@ -34,7 +34,7 @@ ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
 SAMPLE = {
     "structured": (("iban-dashes", "caught"), ("phone-dots", "caught"), ("np-card", "escape")),
     "forms": (("b64-nopad-full", "caught"), ("leet-short-0", "escape"), ("qp-ascii-short", "escape")),
-    "derived": (("d-compound-team", "caught"), ("d-typo-one-letter", "escape"), ("d-acr-glue-vm", "escape")),
+    "derived": (("d-compound-team", "caught"), ("d-person-typo-alone", "escape"), ("d-acr-glue-vm", "escape")),
     "office": (("docx-hidden-runs", "caught"), ("docx-table-caption", "unseen"), ("xlsx-numfmt", "unseen")),
     "pdf": (("pdf-plain-iban", "caught"), ("pdf-outline", "unseen"), ("pdf-js", "unseen")),
     "mail_archive": (("m-fold-iban-plain", "caught"), ("m-body-qp-softbreak", "caught"), ("a-7z", "unseen")),
@@ -369,8 +369,8 @@ WIPE_SAMPLE = {
     "code_files": (("tf-comment-lower-surname", "leak"), ("tf-ident-known-first-suffix-surname", "clean"),
                    ("csv-inventory-owner-lower", "clean")),
     "tables": (("md-host-number-before-ip-cell", "clean"), ("docx-keyvalue-team-values", "clean")),
-    "german": (("de-lone-after-preposition", "leak"), ("de-particle-known-first", "clean")),
-    "russian": (("ru-customer-translit-short-alone", "leak"), ("ru-title-gn-gzha-prose", "clean")),
+    "german": (("de-surname-lang", "leak"), ("de-particle-known-first", "clean")),
+    "russian": (("ru-salutation-gospodin", "clean"), ("ru-title-gn-gzha-prose", "clean")),
     "disguised": (("pdf-two-columns-first-last", "clean"), ("md-bold-each-word", "clean")),
     "losses": (("fp-title-dr", "clean"), ("fp-learned-report-word", "clean")),
 }

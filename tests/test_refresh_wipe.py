@@ -15,7 +15,7 @@ from awb.tcp import board, refresh
 TODAY = datetime.date.today()
 ROOT = Path(__file__).resolve().parent.parent
 # one leaking and one clean case of EXPECTED.md (wipe-german), one clean case of the false-positive dimension
-ONLY = {"german": ["de-lone-after-preposition", "de-stadt-x"], "losses": []}
+ONLY = {"german": ["de-surname-lang", "de-stadt-x"], "losses": []}
 
 
 def only():
@@ -41,7 +41,7 @@ def test_the_counts_land_in_the_report_and_in_wipe_tsv(home, monkeypatch):
     text = report.read_text(encoding="utf-8")
     assert report.name == "REPORT-wipe.md"
     assert "## wipe: nothing overdue" in text
-    assert "3 cases: 1 with a leak (2 values), 0 with a loss (0 terms), 0 withheld, 0 errors" in text
+    assert "3 cases: 1 with a leak (1 values), 0 with a loss (0 terms), 0 withheld, 0 errors" in text
     assert "  german         2 cases, 1 leaks, 0 losses" in text
     assert "  losses         1 cases, 0 leaks, 0 losses" in text
     assert "the first line of wipe.tsv: nothing to compare" in text

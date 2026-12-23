@@ -455,7 +455,8 @@ def status(path: Path | None = None) -> dict:
 def status_line(path: Path | None = None) -> str:
     s = status(path)
     if not s["present"]:
-        return "German word list (local): absent, the hand list only (awb rules build-de-words as root)"
+        return ("German word list (local): absent, the hand list only and no search for a lone word no list knows "
+                "(awb rules build-de-words as root)")
     return "German word list (local): %d words, built %s from hunspell de_DE %s" % (s["words"], s["built"], s["version"])
 
 

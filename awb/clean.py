@@ -937,8 +937,8 @@ def words_line() -> str:
     s = dewords.status()
     if s["present"]:
         return "German word list: %d words" % s["words"]
-    return ("German word list: absent, the short list alone; copy /etc/awb/rules-local/de-words.txt of the Workbench host "
-            "to %s" % dewords.laptop_file())
+    return ("German word list: absent, the short list alone and no search for a lone word no list knows; copy "
+            "/etc/awb/rules-local/de-words.txt of the Workbench host to %s" % dewords.laptop_file())
 
 
 def poppler_lines() -> list[str]:

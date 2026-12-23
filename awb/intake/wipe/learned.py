@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 
 from awb import codes, patterns, register
-from awb.intake.wipe import _REPORT_WORDS, skeleton
+from awb.intake.wipe import _REPORT_WORDS, _fold, skeleton
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_ADJ,
                                      _GERMAN_FUNCTION, _LEGAL_WORDS, _NEUTRAL_LABELS, _PARTICLE_WORDS, _TITLE_WORDS,
                                      _NAME_WORDS, _dictionary_word, _known_word, _letters, _person_known,
@@ -104,6 +104,30 @@ def _glued_in_a_word(text: str, a: int, b: int, glue: bool) -> bool:
     return False
 
 
+_GERMAN_ASCII = {"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}
+_PLAIN_ASCII = {"ß": "ss", "ı": "i", "ł": "l", "ø": "o", "đ": "d", "æ": "ae", "œ": "oe"}
+_TRANSLIT = {"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh", "з": "z", "и": "i",
+             "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t",
+             "у": "u", "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch", "ъ": "", "ы": "y", "ь": "",
+             "э": "e", "ю": "yu", "я": "ya"}
+_TRANSLIT_OTHER = dict(_TRANSLIT, **{"й": "i", "х": "h", "ц": "c", "ю": "iu", "я": "ia", "щ": "sch", "ё": "yo"})
+MIN_LOGIN_LETTERS = 5
+
+
+def login_spellings(word: str) -> set[str]:
+    """The spellings a login, a host name or a path gives a name, in lower case: the word itself, a German name with
+    ae, oe, ue and ss, any name without its accents, a Russian name in Latin letters (two common tables)."""
+    low = word.casefold()
+    out = {low}
+    if _CYRILLIC_RE.match(low):
+        for table in (_TRANSLIT, _TRANSLIT_OTHER):
+            out.add("".join(table.get(c, c) for c in low))
+    else:
+        out.add("".join(_GERMAN_ASCII.get(c, c) for c in low))
+        out.add(_fold("".join(_PLAIN_ASCII.get(c, c) for c in low)))
+    return {v for v in out if v.isascii() or v == low}
+
+
 class _Learned:
     """The run-local register: words of wiped persons and companies, matched like registered forms."""
 
@@ -119,16 +143,18 @@ class _Learned:
         self.matcher: Matcher | None = None
         self.short_res: list[tuple[re.Pattern, tuple[str, str], bool, str]] = []
         self.cyr_res: list[tuple[re.Pattern, tuple[str, str]]] = []
+        self.login_rx: re.Pattern | None = None   # the login spellings of the forms that may glue
+        self.login_keys: dict[str, tuple[tuple[str, str], str]] = {}   # spelling -> (token key, learned word)
         self.built = -1
         self.texts: list[str] = []
 
     def learn(self, cls: str, value: str, key: tuple[str, str], unknown_only: bool = False,
-              weak: bool = False) -> None:
+              weak: bool = False, strong: bool = False) -> None:
         """Learn the words of one wiped value. `weak`: the value comes from a rule that reads one word after a label,
         a "Last, First" pair, a speaker label or a lone line (B-117); a known word of it (Grundpreis, Bedingungen,
         That's) is no name and is not learned, and a word of it that the run writes in lower case is dropped in
         `build`."""
-        strong = cls in ("person", "company")
+        strong = strong or cls in ("person", "company")   # `strong`: a lone word no list knows (lone.py)
         for raw in re.split(r"[\s/&+]+", value):
             for part in {raw} | set(re.split(r"[-'’.]", raw)):
                 part = part.strip(".,;:!?()[]\"'«»„“”`")
@@ -272,6 +298,22 @@ class _Learned:
                                 + _WORD_AFTER, re.IGNORECASE)
                 self.short_res.append((rx, key, word[:1].islower() and not self.guarded[low], low))
         self.matcher = Matcher(pairs) if pairs else None
+        # the login of a person and the host of a site: the form in the spelling of a login (droeppke, zhurbakenko),
+        # alone or after one initial (tquarnsby), with no other letter next to it (the blind pack of 2026-12-23)
+        self.login_keys = {}
+        from awb.intake.wipe import lone as _lone
+
+        for low, (word, key) in self.words.items() if _lone.german_ready() else ():   # only with the long list
+            if (self.weak.get(low) or self.guarded.get(low) or _letters(word) < MIN_LOGIN_LETTERS
+                    or _dictionary_word(low) or (not self.glue.get(low) and self._common(low))):
+                continue
+            for v in login_spellings(word):
+                if _letters(v) >= MIN_LOGIN_LETTERS and not _dictionary_word(v) and v not in _FIRST_NAMES:
+                    self.login_keys.setdefault(v, (key, low))
+        self.login_rx = re.compile(
+            r"(?<![^\W\d_])(?P<i>[A-Za-z])?(?P<v>%s)(?![^\W\d_])"
+            % "|".join(re.escape(v) for v in sorted(self.login_keys, key=lambda v: (-len(v), v))),
+            re.IGNORECASE) if self.login_keys else None
 
     def find(self, text: str, taken, keep=()) -> list[Span]:
         """Every learned form in `text` that `taken` leaves free and no phrase of `keep` covers."""
@@ -339,6 +381,20 @@ class _Learned:
             for m in rx.finditer(text):
                 if not taken(m.start(), m.end()):
                     out.append(Span(m.start(), m.end(), key[0], "L:%s:%s" % key))
+        if self.login_rx is not None:
+            have = [(s.start, s.end) for s in out + guarded]
+            for m in self.login_rx.finditer(text):
+                key, low = self.login_keys[m.group("v").casefold()]
+                a, b = m.start(), m.end()
+                if m.group("i"):
+                    if not (m.group(0).islower() or m.group(0).isupper()):
+                        continue   # Azrbl with a capital is another word, not an initial and a surname
+                elif m.group("v").casefold() == low and (self.glue.get(low) or _CYRILLIC_RE.match(low)
+                                                         or not _glued_in_a_word(text, a, b, False)):
+                    continue   # the form as learned: the matcher above has it, or the Russian endings do
+                if any(a < y and x < b for x, y in have) or taken(a, b):
+                    continue
+                out.append(Span(a, b, key[0], "L:%s:%s" % key))
         for short, key in self.short.items():
             # as written and as a word of its own: a hyphen or a digit may follow (NAME-APP01), a letter never
             for m in re.finditer(r"(?<![^\W_])%s(?![^\W\d_])" % re.escape(short), text):

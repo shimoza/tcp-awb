@@ -60,7 +60,7 @@ a run does not report them as new; when the defect is fixed they show as clean a
 
 ## derived
 
-- d-typo-one-letter: escape via raw. a typo of a registered form standing alone, the register decides what a form is (design limit)
+- d-typo-one-letter: escape via raw. a typo of a registered form standing alone, the register decides what a form is (design limit); caught as a lone word where the long German list is read
 - d-typo-swap: escape via raw. a typo of a registered form standing alone, the register decides what a form is (design limit)
 - d-typo-doubled-mid: escape via raw. a typo of a registered form standing alone, the register decides what a form is (design limit)
 - d-typo-missing: escape via word. a typo of a registered form standing alone, the register decides what a form is (design limit)
@@ -438,13 +438,13 @@ repository.
 
 - de-legal-footer-eml: loss. the commercial register number in the keep list is a structured token on purpose (case artefact)
 - de-surname-klein: leak. the planted surname equals the adjective the case keeps on purpose (harness artefact, the output is right)
-- de-lone-after-preposition: leak. a lone unknown capitalised word after a preposition in German prose (limit)
+- de-lone-after-preposition: leak. a lone unknown capitalised word after a preposition in German prose: a leak without the long German list, clean where it is read
 - de-compound-glued-short: leak. a company glued into a German compound (Nrgtzlösung) is a match inside a word (B-090)
 - de-surname-lang: leak. the planted surname is a word of the public corpus and a learned form never matches a dictionary word (B-090)
 
 ## wipe-russian
 
-- ru-customer-translit-short-alone: leak. the registered customer transliterated into Cyrillic: the register decides forms (decisions 19 and 23)
+- ru-customer-translit-short-alone: leak. the registered customer transliterated into Cyrillic: the register decides forms (decisions 19 and 23): a leak without the Russian dictionary, clean where it is read
 
 ## wipe-disguised
 

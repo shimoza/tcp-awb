@@ -2348,7 +2348,7 @@ def _asked_name_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
 
 def _particle_candidates_known(text: str, blocked) -> list[tuple[int, int, str]]:
     """First von Last of the intake, not when the first word is a known word that is no first name (Freigabe von X)
-    or the last word is a known word (Peter von Siemens stays a limit)."""
+    or the last word is a known word (Jonas von Klein stays a limit)."""
     out = []
     for a, b in _particle_candidates(text, blocked):
         words = [w for _, _, w in _value_words(text, a, b)]
@@ -2975,6 +2975,14 @@ def _talk_sure_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return talk.sure_candidates(text, blocked)
 
 
+def _lone_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
+    """The names that stand alone in a document and the logins after their cue (awb/intake/wipe/lone.py, which reads
+    the helpers of this file)."""
+    from awb.intake.wipe import lone
+
+    return lone.candidates(text, blocked)
+
+
 PROPOSED_RULES = (
     _talk_sure_candidates,
     _firma_candidates,
@@ -3033,6 +3041,7 @@ PROPOSED_RULES = (
     _lower_name_candidates,
     _spoken_first_name_candidates,
     _talk_candidates,
+    _lone_candidates,
 )
 
 
@@ -3041,7 +3050,7 @@ PROPOSED_RULES = (
 _LOWER_RULES = frozenset(("_lower_company_word_candidates", "_lower_name_candidates", "_russian_case_candidates",
                           "_spoken_first_name_candidates", "_company_context_candidates",
                           "_internal_domain_candidates", "_spelled_mail_candidates", "_talk_candidates",
-                          "_talk_sure_candidates"))
+                          "_talk_sure_candidates", "_lone_candidates"))
 """The rules of names in lower case (and of a company a host name or a spelled address writes in lower case): their
 company needs no capital."""
 

@@ -287,3 +287,93 @@ LAB_SERIES_SERVER = "-".join((LAB_SERIES_WORD, "Edge", "Front"))
 SPEECH_CYRILLIC_FIRSTS = ("Йонас", "Маркус", "Сабина", "Хенрик")
 SPEECH_CYRILLIC_LASTS = ("Врелкам", "Квиддель", "Острунд", "Венцмар")
 SPEECH_RUSSIAN_SURNAME = "Квжртов"
+
+# the blind second wipe pack of 2026-12-23 (calibration/redteam/wipe/cases_blind.py): invented people, companies,
+# places, streets and domains of a pack written without a view of the rules; none of them is registered. Common first
+# names (alone they name nobody) with invented surnames, the n-th first name and the n-th surname one person; every
+# name is one word per string, so that no capitalised run of two words stands in this file
+BLIND_FIRSTS = ("Dieter", "Monika", "Thorsten", "Heike", "Jürgen", "Birgit", "Graham", "Emily", "Trevor", "Hannah",
+                "Dmitri", "Oksana", "Sergej", "Murat", "Aylin", "Emre", "Krzysztof", "Agnieszka", "Piotr", "Stefan",
+                "Claudia", "Uwe", "Petra", "Holger", "Nicole", "Wolfgang", "Susanne", "Friedrich", "Marieke", "Karin")
+# German, English, Slavic, Turkish and Polish shapes, short ones, two with a hyphen, two with a particle and one
+# German compound of the list above
+BLIND_LASTS = ("Quendelmann", "Zwirbacher", "Dröppke", "Skrawitz", "Uxenhagen", "Flörzinger", "Thrackwell",
+               "Pimbleworth", "Quarnsby", "Fexby", "Tvrelkov", "Mlodzenko", "Zhurbakenko", "Zirbekoğlu", "Ürgemtaş",
+               "Çölmezer", "Plomczarek", "Brzeklowicz", "Gzybranski", "Zölk", "Vrenk", "Hülstrebe", "Nackwitzer",
+               "Obrelmann", "Knyp", "-".join(("Hörbrandt", "Uxel")), "-".join(("Pfennwick", "Dralow")),
+               " ".join(("von", "Quetzlow")), " ".join(("van", "der", "Zwelbroek")), COMPOUND_SURNAMES[2])
+BLIND_BRANDS = ("Vextora", "Hylmark", "Dornvex", "Quintrabo", "Nelvion", "Braxholm", "Tessovar", "Zumbrik", "Olfrana",
+                "Feldrux")
+BLIND_COMPANIES = (" ".join((BLIND_BRANDS[0], "Maschinenbau", "GmbH")), " ".join((BLIND_BRANDS[1], "Logistics", "Inc")),
+                   " ".join((BLIND_BRANDS[2], "Pharma", "AG")), " ".join((BLIND_BRANDS[3], "Versicherung", "AG")),
+                   " ".join((BLIND_BRANDS[4], "Energie", "GmbH", "&", "Co.", "KG")),
+                   " ".join((BLIND_BRANDS[5], "Engineering", "Ltd")),
+                   " ".join((BLIND_BRANDS[6], "-".join(("IT", "Service")), "GmbH")),
+                   " ".join((BLIND_BRANDS[7], "Telekom")), " ".join(("Stadtwerke", BLIND_BRANDS[8])),
+                   " ".join((BLIND_BRANDS[9], "Carrier", "Services")))
+# the abbreviation a contract text gives a company, by the initials of its first three words
+BLIND_ACRONYMS = tuple("".join(w[0] for w in c.split()[:3]).upper() for c in BLIND_COMPANIES)
+BLIND_DOMAINS = ("vextora.example", "hylmark.example", "dornvex-pharma.example", "quintrabo.example",
+                 "nelvion-energie.example", "braxholm.example", "tessovar.example", "zumbrik.example",
+                 "olfrana.example", "feldrux.example")
+BLIND_PLACES = ("Krellingen", "Oberzwirl", "Nordquetz", "Hölmstadt", "Pfarnbek", "Drezwice", "Thrackham", "Uxenau")
+BLIND_STREETS = ("Fropperstraße", "Zwirlweg", "Jemkenallee", "Ostrapring", "Wüllgasse", "Nebrichdamm")
+BLIND_ENGLISH_STREET = " ".join(("Dunmarrow", "Road"))
+# Russian people (first name, patronymic, surname and the short form colleagues use), companies, places and a street
+BLIND_CYRILLIC_FIRSTS = ("Дмитрий", "Оксана", "Сергей", "Наталья", "Алексей", "Ирина")
+BLIND_CYRILLIC_PATRONYMICS = ("Андреевич", "Викторовна", "Николаевич", "Павловна", "Борисович", "Олеговна")
+BLIND_CYRILLIC_LASTS = ("Тврелков", "Млодзенко", "Журбакенко", "Гзыбранская", "Хлюпенин", "Вржецкая")
+BLIND_CYRILLIC_SHORTS = ("Дима", "Ксюша", "Серёжа", "Наташа", "Лёша", "Ира")
+BLIND_CYRILLIC_BRANDS = ("Зумбрик", "Нелвион", "Кварнтех")
+BLIND_CYRILLIC_COMPANIES = ("ООО «%s»" % BLIND_CYRILLIC_BRANDS[0],
+                            "АО «%s»" % " ".join((BLIND_CYRILLIC_BRANDS[1], "Энерго")),
+                            "ООО «%s»" % " ".join((BLIND_CYRILLIC_BRANDS[2], "Сервис")))
+BLIND_CYRILLIC_PLACES = ("Зюльбинск", "Кварнево")
+BLIND_CYRILLIC_STREET = "Жемкенская"
+
+# the second blind wipe pack of 2026-12-23 (calibration/redteam/wipe/cases_blind2.py): invented people, companies,
+# places, streets and domains of a pack whose writer saw neither the rules nor the first blind pack; none of them is
+# registered. Common first names (alone they name nobody) with invented surnames, the n-th first name and the n-th
+# surname one person; one word per string, so that no capitalised run of two words stands in this file
+BLIND2_FIRSTS = ("Gerhard", "Renate", "Florian", "Ingrid", "Bernd", "Jens", "Sanne", "Wiebe", "Oliver", "Charlotte",
+                 "Nigel", "Mathieu", "Céline", "Giulia", "Matteo", "Astrid", "Magnus", "Zoltán", "Jiří", "Małgorzata",
+                 "Tariq", "Priya", "Ute", "Rainer", "Cornelia", "Rupert", "Konstantin")
+# shapes from the south and the north of the german speaking area, dutch, english, french, italian, scandinavian,
+# hungarian, czech, polish, arabic and indian looking ones, two short ones, two with a hyphen and one with a particle
+BLIND2_LASTS = ("Grümplinger", "Knürzhofer", "Plöbmayr", "Quirnthal", "Vexbrecht", "Drölksen", "Wybbstra", "Tjeppema",
+                "Snorbley", "Quaxcombe", "Glimthwaite", "Vrombeau", "Chalquier", "Gnolfetti", "Brulzoni",
+                "Skrummqvist", "Tjoxlund", "Bzelőczy", "Hřbolek", "Łużbrowicz", "-".join(("Al", "Zurqabi")),
+                "Jhunvalkar", "Zoln", "Kwep", "-".join(("Mörzbach", "Trelk")), "-".join(("Snaddleby", "Wroke")),
+                " ".join(("zu", "Plöckenrath")))
+BLIND2_BRANDS = ("Korvaxis", "Mildrex", "Uptrakon", "Brevunto", "Glaxmoor", "Quorbis", "Zenthryl", "Hobnarek",
+                 "Fyrnlink")
+BLIND2_COMPANIES = (" ".join((BLIND2_BRANDS[0], "Antriebstechnik", "GmbH")),
+                    " ".join((BLIND2_BRANDS[1], "Foods", "plc")),
+                    " ".join((BLIND2_BRANDS[2], "Klinikverbund", "gGmbH")),
+                    " ".join((BLIND2_BRANDS[3], "Assicurazioni", "S.p.A.")),
+                    " ".join((BLIND2_BRANDS[4], "Retail", "Group", "Ltd")),
+                    " ".join((BLIND2_BRANDS[5], "Consulting", "GmbH")),
+                    " ".join((BLIND2_BRANDS[6], "Stahlhandel", "KG")),
+                    " ".join((BLIND2_BRANDS[7], "s.r.o.")),
+                    " ".join((BLIND2_BRANDS[8], "Netz", "GmbH")))
+# the abbreviation a contract text gives a company, by the initials of its first three words
+BLIND2_ACRONYMS = tuple("".join(w[0] for w in c.split()[:3]).upper() for c in BLIND2_COMPANIES)
+BLIND2_DOMAINS = ("korvaxis.example", "mildrex-foods.example", "uptrakon-kliniken.example", "brevunto.example",
+                  "glaxmoor.example", "quorbis.example", "zenthryl.example", "hobnarek.example", "fyrnlink.example",
+                  "veldakor.example", "trymbeks.example")
+BLIND2_PLACES = ("Wörzelbach", "Niederquimm", "Hallvörde", "Pruxton", "Monteflugo", "Zbrovnice")
+BLIND2_STREETS = ("Plönkenweg", "Kwirzbrinkstraße", "Trübbelgasse", " ".join(("Drumbley", "Lane")))
+# Russian, Ukrainian and Georgian looking people (first name, patronymic, surname), the surnames and the first names
+# as a login writes them in Latin letters, companies with their Latin form, places and a street
+BLIND2_CYRILLIC_FIRSTS = ("Андрей", "Тамара", "Виктор", "Елена", "Борис")
+BLIND2_CYRILLIC_PATRONYMICS = ("Петрович", "Георгиевна", "Сергеевич", "Николаевна", "Олегович")
+BLIND2_CYRILLIC_LASTS = ("Бжындарчук", "Квирцхашвили", "Плюмзиков", "Дрыбцова", "Жвалецкий")
+BLIND2_CYRILLIC_FIRSTS_LATIN = ("andrey", "tamara", "viktor", "elena", "boris")
+BLIND2_CYRILLIC_LASTS_LATIN = ("bzhyndarchuk", "kvirtskhashvili", "plyumzikov", "drybtsova", "zhvaletskiy")
+BLIND2_CYRILLIC_BRANDS = ("Вельдакор", "Трымбекс", "Фырнлинк")
+BLIND2_CYRILLIC_BRANDS_LATIN = ("veldakor", "trymbeks", "fyrnlink")
+BLIND2_CYRILLIC_COMPANIES = ("ООО «%s»" % BLIND2_CYRILLIC_BRANDS[0],
+                             "АО «%s»" % " ".join((BLIND2_CYRILLIC_BRANDS[1], "Интеграция")))
+BLIND2_CYRILLIC_PLACES = ("Нижнежвальск", "Брымзино")
+BLIND2_CYRILLIC_PLACES_LATIN = ("nizhnezhvalsk", "brymzino")
+BLIND2_CYRILLIC_STREET = "Жвыркинская"

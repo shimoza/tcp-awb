@@ -366,7 +366,10 @@ _TECH_RE = WordAlternation(_TECH_MARKED, r"(?<![\w-])", "", "(?:%s)", r"(?![\w-]
                            piece=lambda t: re.escape(t).replace(r"\ ", "[ \\t-]"))
 
 _CODE_BACKTICK_RE = re.compile(r"`[^`\n]{1,400}`")
-_CODE_FENCE_RE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?(?:^[ \t]*\1[^\n]*$|\Z)", re.S | re.M)
+_CODE_FENCE_RE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?^[ \t]*\1[^\n]*$", re.S | re.M)
+"""A fenced block from its opening line to its closing line. A fence that is never closed (a paste that was cut off, a
+chat export) opens no block: the rest of the document stays prose and gives its candidates (P2 of the review of
+2026-12-22: every name after such a line stayed, silent)."""
 _CODE_LINE_RE = re.compile(
     r"^[ \t]*(?:"
     r"[$#][ \t]+(?:sudo[ \t]+)?[a-z][\w.+-]*(?:[ \t]+(?:-{1,2}[A-Za-z]|[/~.$|'\"])|[ \t]*$)"   # $ cmd, # cmd -x
@@ -377,7 +380,8 @@ _CODE_LINE_RE = re.compile(
 
 
 def _code_spans(text: str) -> list[Span]:
-    """The spans of a text that read as code and not as prose: a backtick span, a fenced block, a line that is a
+    """The spans of a text that read as code and not as prose: a backtick span, a fenced block with both its fence
+    lines, a line that is a
     shell command (a leading $ or # before a command word, a command with flags like -Ec and a quoted pattern, a path
     or a pipe). They give no candidates (the register still replaces a registered form in them)."""
     if not text:
@@ -808,6 +812,31 @@ def _contraction(word: str, known) -> bool:
     return stem not in _FIRST_NAMES and (stem in _CONTRACTION_STEMS or known(stem))
 
 
+_RU_WORD_RE = re.compile(r"[а-яё]{3,}(?:-[а-яё]{2,})*")
+_RU_SURNAME_SHAPE_RE = re.compile(r"(?:[а-яё]{3,}(?:ов|ев|ёв|ова|ева|ёва|ский|ская|цкий|цкая|енко|швили|дзе)"
+                                  r"|[а-яё]{4,}(?:ин|ина|ян|чук|юк|ич))$")
+
+
+@functools.lru_cache(maxsize=65536)
+def _russian_dictionary_word(low: str) -> bool:
+    """A word of the Russian dictionary of this host in any case form (awb/dewords.py), which is no first name and
+    has not the shape of a surname. A document writes headings, table cells and the parties of a contract with a
+    capital (Стороны договорились, Файловый сервер, СЛУЖЕБНАЯ ЗАПИСКА): the blind pack of 2026-12-23 lost them to
+    the rules that read a capitalised word as a name. Without the dictionary no word is one."""
+    if not _RU_WORD_RE.fullmatch(low) or low in _FIRST_NAMES or _RU_SURNAME_SHAPE_RE.search(low):
+        return False
+    russian = _russian_dictionary()
+    return bool(russian) and all(p in russian for p in low.split("-"))
+
+
+def _russian_dictionary():
+    """The Russian dictionary as the rules of the talks hold it (talk._russian_words): read once, at the moment
+    the first reader asks, so that `awb clean measure` reads it before its laptop home is a throw-away one."""
+    from awb.intake.wipe import talk
+
+    return talk._russian_words()
+
+
 def _known_word(word: str, suffix: bool = True) -> bool:
     """A word the run rule may not take for a name in proposed mode: a function word, a stop word, an opener, a
     tool name, a legal form, a month, a unit, a word of the public corpus or of the German list, a word with a long
@@ -826,6 +855,8 @@ def _known_word(word: str, suffix: bool = True) -> bool:
             return True
     if not any(c.isalpha() for c in low):
         return True
+    if _russian_dictionary_word(raw):
+        return True   # Согласовал, Стороны, Файловый: a Russian word that opens a cell, a heading or a sentence
     if _contraction(raw, lambda w: _known_word(w, suffix=suffix)):
         return True   # That's, they're: a known word with an apostrophe ending (B-117)
     if low in _runstate._RUN_EXEMPT:

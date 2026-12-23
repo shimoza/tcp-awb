@@ -7228,7 +7228,7 @@
    "id": "B-027-13",
    "phase": "B-027",
    "name": "deploy: the modules of the intake package restart what awb/intake.py restarts, awb/wipe.py is in no closure",
-   "run": ".venv/bin/pytest tests/test_deploy.py::test_the_intake_package_with_the_rules_of_a_talk_restarts_what_the_intake_restarted",
+   "run": ".venv/bin/pytest tests/test_deploy.py::test_the_intake_package_with_the_lone_words_restarts_what_the_intake_restarted",
    "status": "passing"
   },
   {
@@ -50980,8 +50980,253 @@
    "name": "awb context lean prints the status",
    "run": ".venv/bin/pytest tests/test_lean_mode.py::test_awb_context_lean_prints_the_status",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_word_no_list_knows_goes_where_it_stands_alone_in_a_document",
+   "phase": "names-2026-12-23",
+   "name": "a word no list knows goes where it stands alone in a document",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_word_no_list_knows_goes_where_it_stands_alone_in_a_document",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_russian_word_the_dictionary_does_not_hold_goes",
+   "phase": "names-2026-12-23",
+   "name": "a russian word the dictionary does not hold goes",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_russian_word_the_dictionary_does_not_hold_goes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_form_or_a_compound_of_known_words_and_a_product_stay",
+   "phase": "names-2026-12-23",
+   "name": "a form or a compound of known words and a product stay",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_form_or_a_compound_of_known_words_and_a_product_stay",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_capitalised_russian_word_of_the_dictionary_is_a_known_word",
+   "phase": "names-2026-12-23",
+   "name": "a capitalised russian word of the dictionary is a known word",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_capitalised_russian_word_of_the_dictionary_is_a_known_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_russian_surname_shape_and_a_first_name_are_no_dictionary_words",
+   "phase": "names-2026-12-23",
+   "name": "a russian surname shape and a first name are no dictionary words",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_russian_surname_shape_and_a_first_name_are_no_dictionary_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_name_tail_never_makes_a_compound_of_known_words",
+   "phase": "names-2026-12-23",
+   "name": "a name tail never makes a compound of known words",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_name_tail_never_makes_a_compound_of_known_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_compound_with_a_name_tail_is_a_noun_after_an_article_and_a_tool_stays",
+   "phase": "names-2026-12-23",
+   "name": "a compound with a name tail is a noun after an article and a tool stays",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_compound_with_a_name_tail_is_a_noun_after_an_article_and_a_tool_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_the_login_after_its_cue_is_a_person",
+   "phase": "names-2026-12-23",
+   "name": "the login after its cue is a person",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_the_login_after_its_cue_is_a_person",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_system_user_or_a_word_after_a_login_cue_stays",
+   "phase": "names-2026-12-23",
+   "name": "a system user or a word after a login cue stays",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_system_user_or_a_word_after_a_login_cue_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_piece_of_a_host_or_rule_name_no_list_knows_goes",
+   "phase": "names-2026-12-23",
+   "name": "a piece of a host or rule name no list knows goes",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_piece_of_a_host_or_rule_name_no_list_knows_goes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_an_identifier_of_known_pieces_stays",
+   "phase": "names-2026-12-23",
+   "name": "an identifier of known pieces stays",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_an_identifier_of_known_pieces_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_lone_name_also_goes_in_capitals_and_inside_a_host_name_later",
+   "phase": "names-2026-12-23",
+   "name": "a lone name also goes in capitals and inside a host name later",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_lone_name_also_goes_in_capitals_and_inside_a_host_name_later",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_login_spellings_of_a_german_a_turkish_and_a_russian_name",
+   "phase": "names-2026-12-23",
+   "name": "login spellings of a german a turkish and a russian name",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_login_spellings_of_a_german_a_turkish_and_a_russian_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_learned_person_goes_in_the_spelling_of_a_login_with_an_initial",
+   "phase": "names-2026-12-23",
+   "name": "a learned person goes in the spelling of a login with an initial",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_learned_person_goes_in_the_spelling_of_a_login_with_an_initial",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_russian_person_goes_in_latin_letters_as_a_login",
+   "phase": "names-2026-12-23",
+   "name": "a russian person goes in latin letters as a login",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_russian_person_goes_in_latin_letters_as_a_login",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_a_prefixed_account_and_a_syslog_mnemonic",
+   "phase": "names-2026-12-23",
+   "name": "a prefixed account and a syslog mnemonic",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_a_prefixed_account_and_a_syslog_mnemonic",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_1223.py::test_a_fence_that_is_never_closed_does_not_switch_the_name_finder_off",
+   "phase": "names-2026-12-23",
+   "name": "a fence that is never closed does not switch the name finder off",
+   "run": ".venv/bin/pytest tests/test_wipe_review_1223.py::test_a_fence_that_is_never_closed_does_not_switch_the_name_finder_off",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_1223.py::test_a_closed_fence_is_code_as_before_and_the_text_after_it_is_prose",
+   "phase": "names-2026-12-23",
+   "name": "a closed fence is code as before and the text after it is prose",
+   "run": ".venv/bin/pytest tests/test_wipe_review_1223.py::test_a_closed_fence_is_code_as_before_and_the_text_after_it_is_prose",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_1223.py::test_a_second_fence_without_an_end_leaves_the_first_block_code",
+   "phase": "names-2026-12-23",
+   "name": "a second fence without an end leaves the first block code",
+   "run": ".venv/bin/pytest tests/test_wipe_review_1223.py::test_a_second_fence_without_an_end_leaves_the_first_block_code",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_1223.py::test_a_missing_list_of_first_names_stops_the_name_finder_and_names_the_file",
+   "phase": "names-2026-12-23",
+   "name": "a missing list of first names stops the name finder and names the file",
+   "run": ".venv/bin/pytest tests/test_wipe_review_1223.py::test_a_missing_list_of_first_names_stops_the_name_finder_and_names_the_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_1223.py::test_a_list_of_first_names_without_an_entry_stops_the_name_finder",
+   "phase": "names-2026-12-23",
+   "name": "a list of first names without an entry stops the name finder",
+   "run": ".venv/bin/pytest tests/test_wipe_review_1223.py::test_a_list_of_first_names_without_an_entry_stops_the_name_finder",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_1223.py::test_the_lists_of_this_checkout_load_and_hold_first_names",
+   "phase": "names-2026-12-23",
+   "name": "the lists of this checkout load and hold first names",
+   "run": ".venv/bin/pytest tests/test_wipe_review_1223.py::test_the_lists_of_this_checkout_load_and_hold_first_names",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_review_1223.py::test_a_person_under_a_product_label_is_wiped_and_never_exempts_its_words",
+   "phase": "names-2026-12-23",
+   "name": "a person under a product label is wiped and never exempts its words",
+   "run": ".venv/bin/pytest tests/test_wipe_review_1223.py::test_a_person_under_a_product_label_is_wiped_and_never_exempts_its_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_a_plain_none_is_an_empty_list_and_no_missed_piece",
+   "phase": "names-2026-12-23",
+   "name": "a plain none is an empty list and no missed piece",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_a_plain_none_is_an_empty_list_and_no_missed_piece",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_an_answer_that_says_neither_names_nor_none_stays_a_missed_piece",
+   "phase": "names-2026-12-23",
+   "name": "an answer that says neither names nor none stays a missed piece",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_an_answer_that_says_neither_names_nor_none_stays_a_missed_piece",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_one_name_per_line_is_read_as_the_second_form",
+   "phase": "names-2026-12-23",
+   "name": "one name per line is read as the second form",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_one_name_per_line_is_read_as_the_second_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_a_json_answer_in_the_shape_of_the_model_is_read",
+   "phase": "names-2026-12-23",
+   "name": "a json answer in the shape of the model is read",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_a_json_answer_in_the_shape_of_the_model_is_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_the_forms_of_before_are_read_as_before",
+   "phase": "names-2026-12-23",
+   "name": "the forms of before are read as before",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_the_forms_of_before_are_read_as_before",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_the_prompt_is_short_and_carries_one_example",
+   "phase": "names-2026-12-23",
+   "name": "the prompt is short and carries one example",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_the_prompt_is_short_and_carries_one_example",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_a_none_answer_and_a_line_answer_cost_no_piece",
+   "phase": "names-2026-12-23",
+   "name": "a none answer and a line answer cost no piece",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_a_none_answer_and_a_line_answer_cost_no_piece",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_llm_forms_1223.py::test_a_name_of_a_line_answer_is_taken_only_where_it_stands_and_a_term_never",
+   "phase": "names-2026-12-23",
+   "name": "a name of a line answer is taken only where it stands and a term never",
+   "run": ".venv/bin/pytest tests/test_clean_llm_forms_1223.py::test_a_name_of_a_line_answer_is_taken_only_where_it_stands_and_a_term_never",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy.py::test_the_intake_package_with_the_lone_words_restarts_what_the_intake_restarted",
+   "phase": "names-2026-12-23",
+   "name": "the intake package with the lone words restarts what the intake restarted",
+   "run": ".venv/bin/pytest tests/test_deploy.py::test_the_intake_package_with_the_lone_words_restarts_what_the_intake_restarted",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_lone_1223.py::test_without_a_dictionary_no_lone_word_is_searched",
+   "phase": "names-2026-12-23",
+   "name": "without a dictionary no lone word is searched",
+   "run": ".venv/bin/pytest tests/test_wipe_lone_1223.py::test_without_a_dictionary_no_lone_word_is_searched",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_no_dictionary_1223.py::test_the_false_positive_shapes_lose_nothing_without_any_dictionary",
+   "phase": "names-2026-12-23",
+   "name": "the false positive shapes lose nothing without any dictionary",
+   "run": ".venv/bin/pytest tests/test_wipe_no_dictionary_1223.py::test_the_false_positive_shapes_lose_nothing_without_any_dictionary",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_wipe_no_dictionary_1223.py::test_the_false_positive_shapes_lose_nothing_with_a_list_that_is_not_there",
+   "phase": "names-2026-12-23",
+   "name": "the false positive shapes lose nothing with a list that is not there",
+   "run": ".venv/bin/pytest tests/test_wipe_no_dictionary_1223.py::test_the_false_positive_shapes_lose_nothing_with_a_list_that_is_not_there",
+   "status": "pass"
   }
  ],
- "total_tests": 7283,
+ "total_tests": 7318,
  "checked": "2026-11-22"
 }

@@ -9,8 +9,9 @@
 The rules run first and unchanged. With `--llm` the cleaned text of a docs run then goes in pieces (about 2,000
 characters, cut at a sentence) to a local model behind an OpenAI-compatible API (GPT4All serves one on
 http://localhost:4891/v1/chat/completions; AWB_CLEAN_LLM_URL and AWB_CLEAN_LLM_MODEL name another URL and model,
-AWB_CLEAN_LLM_TIMEOUT another deadline than 120 s per piece). A fixed prompt asks for a JSON list of spans
-{text, kind: person|company|place} that are still real names. A span is taken only when it stands literally in its
+AWB_CLEAN_LLM_TIMEOUT another deadline than 120 s per piece). A fixed short prompt with one example asks for a JSON
+list of spans {text, kind: person|company|place} that are still real names; an answer with one name per line
+(`person: X`, `X (company)`, a bare name under `Persons:`) and a plain "none" are read too. A span is taken only when it stands literally in its
 piece and is no entry of the lists of public words, technical terms or allowed terms (rules/*.txt) and no keep word
 of the owner; it becomes a token by the rules of wipe mode and goes into the map of the run. The model never
 rewrites the text: it only points at spans.
@@ -72,13 +73,18 @@ PUBLIC_LISTS = ("common-words.txt", "tech-terms.txt", "allowed-terms.txt", "vend
 """The lists whose entries a proposed span may not be: public words, technical terms and allowed terms."""
 
 PROMPT = (
-    "You check a text from which names were already replaced. Find the names of real persons, companies and places "
-    "that are still in it. Tokens in square brackets such as [person 1], [company 2], [place 1], [name 1], "
-    "[owner] or [secret] and codes such as CUST-Q7M4 are replaced already: never return them. Products, services, technical "
-    "terms, teams, roles and job titles are no names. Copy each name exactly as it stands in the text. Answer with a "
-    "JSON list and nothing else, one object per name: [{\"text\": \"...\", \"kind\": \"person\"}], the kind is person, "
-    "company or place. Name each one once. A title such as Herr, Frau or Mr alone is no name. When there is no name, "
-    "answer [].")
+    "Names in this text were already replaced by tokens in square brackets such as [person 1], [company 2], "
+    "[place 1], [name 1], [owner] or [secret] and by codes such as CUST-Q7M4. List the names of real persons, "
+    "companies and places that are still in it, each one once, copied exactly as it stands. Products, technical "
+    "terms, teams, roles, a title such as Herr or Mr alone, tokens and codes are no names. Answer with a JSON list "
+    "and nothing else; the kind is person, company or place. Without a name answer [].\n"
+    "Example text: Herr Mustermann von der Musterfirma GmbH in Musterstadt fragt [person 1] nach dem VPN.\n"
+    "Example answer: [{\"text\": \"Mustermann\", \"kind\": \"person\"}, {\"text\": \"Musterfirma GmbH\", "
+    "\"kind\": \"company\"}, {\"text\": \"Musterstadt\", \"kind\": \"place\"}]")
+"""Short, with one example: the Llama 3.2 3B of the laptop gave no list for 41 of 66 pieces under the long prompt
+without one (the owner's measure of 2026-12-23). The example names are the placeholders of a German form; a model
+that copies them proposes spans that stand in no piece. `parse_spans` also takes the plain forms a small model
+answers with."""
 
 
 class LLMError(Exception):
@@ -188,12 +194,134 @@ _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.I)
 _OBJECT_RE = re.compile(r"\{[^{}]*\}")
 
 
+KIND_WORDS = {
+    "person": "person", "persons": "person", "people": "person", "per": "person", "name": "person",
+    "names": "person", "human": "person", "personen": "person", "человек": "person", "люди": "person",
+    "company": "company", "companies": "company", "organization": "company", "organizations": "company",
+    "organisation": "company", "organisations": "company", "org": "company", "orgs": "company",
+    "corporation": "company", "business": "company", "firma": "company", "firmen": "company",
+    "unternehmen": "company", "компания": "company", "компании": "company", "организация": "company",
+    "place": "place", "places": "place", "location": "place", "locations": "place", "loc": "place",
+    "city": "place", "cities": "place", "town": "place", "gpe": "place", "ort": "place", "orte": "place",
+    "stadt": "place", "место": "place", "места": "place", "город": "place"}
+"""The words a small model writes for a kind (its own label set, a plural as a heading, German and Russian)."""
+
+_TEXT_KEYS = ("text", "name", "value", "span", "entity")
+_KIND_KEYS = ("kind", "type", "label", "category", "class", "entity_type")
+_NONE_WORDS = frozenset(("none", "no", "nothing", "n/a", "na", "null", "nil", "empty", "keine", "keiner", "nichts",
+                         "нет", "ничего", "-", ""))
+_NONE_MARK = frozenset(("none", "no", "nothing", "not", "keine", "keinen", "nichts", "нет", "ничего", "не"))
+_NONE_TALK = frozenset(
+    "there are is were was no none nothing not any i we did do does can could find found see left remaining remain "
+    "more further other of real names name persons person people companies company places place or and in the this "
+    "that text piece it to list return answer here sorry "
+    "es gibt sind ist keine keinen nichts namen name im in dem diesem text gefunden vorhanden mehr weitere "
+    "нет ничего не имён имен имена в этом тексте найдено осталось".split())
+"""Every word of a sentence that says none. An answer with any other word (a word that may be a name) is no plain
+none: it is a missed piece, as before."""
+_BULLET_RE = re.compile(r"^\s*(?:[-*\u2022\u2013]+|\d{1,2}[.)])\s+")
+_WRAP = "\"'`*_ \t\u201c\u201d\u201e\u00ab\u00bb"
+_KIND_FIRST_RE = re.compile(r"^([^\W\d_]+)\s*[:=\-\u2013|]\s*(.+)$")
+_KIND_LAST_RE = re.compile(r"^(.+?)\s*(?:[:=|,\-\u2013]\s*([^\W\d_]+)|[(\[]\s*([^\W\d_]+)\s*[)\]])\s*$")
+MAX_LINE_WORDS = 7
+"""A line of a plain answer with more words than this is a sentence of the model, no name."""
+
+
+def _kind_of(word) -> str | None:
+    return KIND_WORDS.get(str(word or "").strip(_WRAP + ".:").casefold())
+
+
+def _items(value, kind: str | None = None) -> list[dict]:
+    """The spans of a parsed JSON value in the shapes a model gives them: a list of {text, kind} (also name or value
+    for text, type or label for kind, the kind in the model's own word), a list of plain strings, an object that
+    groups the names under a kind ({"persons": [...], "company": "..."}) or under "spans" or "names". A name without
+    a kind counts as a person: the checks of the pass decide whether it is taken."""
+    out: list[dict] = []
+    if isinstance(value, str):
+        if value.strip() and value.strip(_WRAP + ".").casefold() not in _NONE_WORDS:
+            out.append({"text": value.strip(), "kind": kind or "person"})
+    elif isinstance(value, list):
+        for item in value:
+            out += _items(item, kind)
+    elif isinstance(value, dict):
+        text = next((value[k] for k in _TEXT_KEYS if isinstance(value.get(k), str)), None)
+        if text is not None:
+            named = next((value[k] for k in _KIND_KEYS if k in value), None)
+            found = _kind_of(named) if named is not None else (kind or "person")
+            if found:                                   # a kind that is none of the three (product, date) is no name
+                out += _items(text, found)
+        else:
+            for key, sub in value.items():
+                if key in ("spans", "names", "entities", "result", "results"):
+                    out += _items(sub, kind)
+                elif _kind_of(key):
+                    out += _items(sub, _kind_of(key))
+    return out
+
+
+def says_none(text: str) -> bool:
+    """A short plain answer that says there is no name: none, None., No names found, Keine Namen. One line that
+    opens with the word that says so, and every word of it a word of such a sentence (`_NONE_TALK`): an answer that goes on
+    about anything else is no plain none."""
+    text = text.strip()
+    if not text or "\n" in text or len(text) > 120:
+        return False
+    if text.strip(_WRAP + ".!").casefold() in _NONE_WORDS:
+        return True
+    words = [w.casefold() for w in re.findall(r"[^\W\d_]+", text)]
+    return bool(words) and words[0] in _NONE_MARK and all(w in _NONE_TALK for w in words)
+
+
+def parse_lines(text: str) -> list[dict] | None:
+    """The second form of an answer, one name per line: `person: X`, `X (company)`, `X - place`, `- X`, `1. X`, a
+    bare name on each line, under a heading such as `Persons:`. A line that reads as a sentence (it ends in a full
+    stop, a colon or a question mark, or has more than MAX_LINE_WORDS words) is the model talking and is left out;
+    a single line without a kind is no list. None when no line gives a name and none says that there is none."""
+    out: list[dict] = []
+    heading: str | None = None
+    said_none = False
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    for raw in lines:
+        bullet = _BULLET_RE.match(raw) is not None
+        line = _BULLET_RE.sub("", raw).strip().strip(_WRAP)
+        if not line:
+            continue
+        if line.endswith(":") and _kind_of(line[:-1]):  # Persons:  /  **Companies:**
+            heading = _kind_of(line[:-1])
+            continue
+        kind, name = None, None
+        m = _KIND_FIRST_RE.match(line)
+        if m and _kind_of(m.group(1)):
+            kind, name = _kind_of(m.group(1)), m.group(2)
+        else:
+            m = _KIND_LAST_RE.match(line)
+            if m and _kind_of(m.group(2) or m.group(3)):
+                kind, name = _kind_of(m.group(2) or m.group(3)), m.group(1)
+        if name is None:
+            if says_none(line):
+                said_none = True
+                continue
+            if line[-1:] in ".:!?" or not (bullet or heading or len(lines) > 1):
+                continue
+            kind, name = heading or "person", line
+        name = name.strip().strip(_WRAP + ",;")
+        if name.casefold() in _NONE_WORDS or says_none(name):
+            said_none = True
+            continue
+        if not name or len(name.split()) > MAX_LINE_WORDS or not re.search(r"[^\W\d_]{2}", name):
+            continue
+        out.append({"text": name, "kind": kind})
+    return out if out or said_none else None
+
+
 def parse_spans(content) -> list[dict] | None:
-    """The spans of an answer: a JSON list of {text, kind} (also inside a code fence or under "spans" or "names" of
-    an object); None when the answer is no such JSON. Items of another shape or kind are left out."""
+    """The spans of an answer, {text, kind} each; None when the answer gives none and does not say so. The first
+    form is JSON (`_items`: a list, also inside a code fence, cut off, or an object); the second one name per line
+    (`parse_lines`); a plain "none" is an empty list (`says_none`)."""
     if not isinstance(content, str):
         return None
     text = _FENCE_RE.sub("", content.strip())
+    value = None
     try:
         value = json.loads(text)
     except ValueError:
@@ -210,20 +338,14 @@ def parse_spans(content) -> list[dict] | None:
                     value.append(json.loads(m.group(0)))
                 except ValueError:
                     continue
-            if not value:
-                return None
-    if isinstance(value, dict):
-        value = [value] if "text" in value else value.get("spans", value.get("names"))
-    if not isinstance(value, list):
+            value = value or None
+    if isinstance(value, (list, dict)):
+        return _items(value)
+    if value is not None and not isinstance(value, str):   # a bare number or true: no answer
         return None
-    out = []
-    for item in value:
-        if not isinstance(item, dict):
-            continue
-        t, kind = item.get("text"), str(item.get("kind") or "").casefold()
-        if isinstance(t, str) and t.strip() and kind in KINDS:
-            out.append({"text": t.strip(), "kind": kind})
-    return out
+    if says_none(text):
+        return []
+    return parse_lines(text)
 
 
 # --------------------------------------------------------------------------- the pass over one text
