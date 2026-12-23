@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config
 
 MAX_TRANSCRIPT = 64 * 1024 * 1024
@@ -713,6 +714,6 @@ def main(argv: list[str] | None = None) -> int:
         print("awb lessons: %s" % err, file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb lessons: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb lessons: %s" % oserr.line(err), file=sys.stderr)
         return 2
     return 0

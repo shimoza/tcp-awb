@@ -70,7 +70,9 @@ on 2026-12-02.
   `database_name` of the request) and DeH (`dedicated_host_ids`, one record per host). Each key counts for its own
   collection alone. Any other 2xx `POST` whose answer holds a key named after its collection (`group_id` of `POST
   .../resource-groups`, `template_id` of `.../alarm-templates`, `host_group_id` of `.../host-group`) is recorded as
-  "not recorded" and named at the end: the call made something, and no delete is guessed for it.
+  "not recorded" and named at the end: the call made something, and no delete is guessed for it. An answer whose
+  key holds a value the request itself sent is no create: `POST kms .../kms/describe-key` with a `key_id` reads
+  that key, as `enable-key` and `disable-key` switch it.
 - A `PUT` or `PATCH` below a platform id (`PUT rds /v3/{project_id}/instances/{id}/name`, `PUT ecs
   /v2.1/{project_id}/servers/{id}/metadata`) sets a part of the resource `{id}` and is never a create, even when the
   read before it answered 404 because the path is no read route: the run records the resource `{id}` as changed. The

@@ -124,6 +124,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
+from awb import oserr
 from awb import cleanlogs, codes, laptop, portable
 from awb import jsonlimit
 
@@ -1138,7 +1139,7 @@ def _fetch_main(argv: list[str]) -> int:
         print("awb clean fetch: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb clean fetch: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean fetch: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     return EXIT_HELD if failed else EXIT_OK
 
@@ -1172,7 +1173,7 @@ def _report_main(argv: list[str]) -> int:
         print("awb clean report: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb clean report: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean report: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     return EXIT_OK
 
@@ -1204,7 +1205,7 @@ def _inventory_main(argv: list[str]) -> int:
         print("awb clean inventory: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb clean inventory: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean inventory: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     print("\n".join(cleaninventory.summary(res)))
     if not args.put:
@@ -1316,7 +1317,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb clean: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb clean: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     model = None
     if args.llm is not None:
@@ -1347,7 +1348,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb clean: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb clean: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     ok, copies = True, 0
     for kind, how, res in runs:
@@ -1424,7 +1425,7 @@ def _use_main(argv: list[str]) -> int:
         print("awb clean use: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb clean use: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean use: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     customer = laptop.customer_of(args.project)
     print(_project_line(args.project, "awb clean use"))
@@ -1488,7 +1489,7 @@ def _layout_main(argv: list[str]) -> int:
         root.mkdir(exist_ok=True)
         laptop.save_layout(root)
     except OSError as err:
-        print("awb clean layout: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean layout: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     print("layout root: %s" % root)
     print("a project lives in YYYY-MM/tcp-xxxx/ there with private/, clean/, out/ and _archive/: awb clean use "
@@ -1525,7 +1526,7 @@ def _put_main(argv: list[str]) -> int:
         print("awb clean put: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb clean put: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb clean put: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     return EXIT_OK
 

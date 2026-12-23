@@ -103,6 +103,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from awb import oserr
 from awb import codes, config, jobs, obs, safefile, tenantname
 from awb.tcp import sweep as _sweep
 
@@ -1379,7 +1380,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb tenant: %s" % err, file=sys.stderr)
         return 1
     except OSError as err:
-        print("awb tenant: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb tenant: %s" % oserr.line(err), file=sys.stderr)
         return 1
     except (ValueError, KeyError, TypeError) as err:
         # a broken file in the tenant folder: the kind of the error, never the text it read

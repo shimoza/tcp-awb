@@ -139,6 +139,15 @@ class XchgError(Exception):
     """An exchange step that cannot be done. The message never carries a key or a file name of the owner."""
 
 
+class FolderError(XchgError):
+    """A file or folder below a pinned folder could not be opened, read or written (`_directory`). `missing` says
+    that it is not there; a caller that knows which file it asked for says so in its own words."""
+
+    def __init__(self, message: str, missing: bool = False):
+        super().__init__(message)
+        self.missing = missing
+
+
 # --------------------------------------------------------------------------- settings (owner side)
 
 
@@ -412,8 +421,10 @@ def _project() -> tuple[Path, str, str]:
     try:
         with _directory(root) as directory, _regular(directory, "SCOPE.md") as stream:
             lines = stream.read().decode("utf-8").splitlines()
-    except (OSError, UnicodeError):
-        raise XchgError("not inside a project (no SCOPE.md)") from None
+    except (OSError, UnicodeError, FolderError):
+        # the folder helper turns an operating system error into its own: without it here this line was never said
+        raise XchgError("not inside a project (no SCOPE.md that can be read): run the command in the project "
+                        "folder") from None
     code = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("- code:")), "")
     customer = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("- customer:")), "none")
     if not _CODE_RE.match(code):
@@ -591,13 +602,21 @@ def _directory(path: Path, create: bool = False):
             child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
             os.close(fd)
             fd = child
+    except FileNotFoundError:
+        os.close(fd)
+        raise FolderError("a folder of the path is not there", missing=True) from None
     except (OSError, ValueError):
         os.close(fd)
-        raise XchgError("the exchange folder cannot be opened safely") from None
+        raise FolderError("the exchange folder cannot be opened safely (a link on the way, or a folder this user "
+                          "may not enter)") from None
     try:
         yield fd
-    except OSError:
-        raise XchgError("a file in the exchange folder could not be read or written (its mode or owner)") from None
+    except FileNotFoundError:
+        # one text for every cause hid this one: a put of a path that does not exist read as a fault of the modes
+        raise FolderError("a file the step needs is not there", missing=True) from None
+    except OSError as err:
+        raise FolderError("a file in the exchange folder could not be read or written (%s)" % (
+            "its mode or owner" if isinstance(err, PermissionError) else type(err).__name__)) from None
     finally:
         os.close(fd)
 
@@ -730,8 +749,8 @@ def _ignore_opaque(root: Path) -> None:
                 stream.write(projects.GITIGNORE.encode("utf-8"))
             elif projects.OPAQUE_DIR + "/" not in text.splitlines():
                 stream.write((("" if text.endswith("\n") else "\n") + projects.OPAQUE_DIR + "/\n").encode())
-    except (OSError, UnicodeError):
-        raise XchgError("the opaque input ignore file cannot be updated safely") from None
+    except (OSError, UnicodeError, FolderError):
+        raise XchgError("the opaque input ignore file cannot be updated safely (.gitignore of the project)") from None
 
 
 def take(words: str | None = None, project: str | None = None, customer: str | None = None,
@@ -1153,6 +1172,11 @@ def put(path: Path, as_name: str | None = None, image: bool = False, reason: str
             with _directory(path.parent) as directory, _regular(directory, path.name) as source:
                 with open(snapshot, "xb") as target:
                     shutil.copyfileobj(source, target)
+        except FolderError as err:
+            if err.missing:
+                raise XchgError("the file to put is not there: check the path (it is read from the folder the "
+                                "command runs in)") from None
+            raise XchgError("the file to put cannot be read safely (%s)" % err) from None
         except (OSError, ValueError):
             raise XchgError("the file to put cannot be read safely") from None
         # A page whose every image is a picture the owner released into this project passes without --internal-image
@@ -1253,8 +1277,8 @@ def _log_image(root: Path, ident: str, reason: str) -> None:
             fcntl.flock(stream, fcntl.LOCK_EX)
             stream.write(("%s\t%s\t%s\n" % (datetime.datetime.now().isoformat(timespec="seconds"), ident,
                                                " ".join(reason.split()))).encode("utf-8"))
-    except OSError:
-        raise XchgError("the image log cannot be updated safely") from None
+    except (OSError, FolderError):
+        raise XchgError("the image log cannot be updated safely (evidence/images-put.log of the project)") from None
 
 
 def puts(code: str, tidy: bool = False, answer: dict | None = None) -> list[dict]:

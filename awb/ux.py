@@ -28,6 +28,7 @@ import stat
 import sys
 from pathlib import Path
 
+from awb import oserr
 from awb import rulesdir
 from awb import codes, config, safefile
 
@@ -460,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb ux: %s" % exc, file=sys.stderr)
         return 2
     except OSError as exc:
-        print("awb ux: %s (operating system error)" % type(exc).__name__, file=sys.stderr)
+        print("awb ux: %s" % oserr.line(exc), file=sys.stderr)
         return 2
 
 

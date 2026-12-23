@@ -56,6 +56,7 @@ from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
 
+from awb import oserr
 from awb import normalize, patterns, register
 from awb.matcher import Matcher, Span, public
 
@@ -741,7 +742,7 @@ def _ignore_command(argv: list[str]) -> int:
         print("awb check ignore: %s" % err, file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb check ignore: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb check ignore: %s" % oserr.line(err), file=sys.stderr)
         return 2
 
 
@@ -813,7 +814,7 @@ def _baseline_command(argv: list[str]) -> int:
         print("awb check baseline: %s" % err, file=sys.stderr)
         return 2
     except OSError as err:
-        print("awb check baseline: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb check baseline: %s" % oserr.line(err), file=sys.stderr)
         return 2
 
 

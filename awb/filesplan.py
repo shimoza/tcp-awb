@@ -92,6 +92,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from awb import oserr
 from awb import bucket_layout, codes, config, inventory, ledger, projects
 
 PROG = "awb files plan"
@@ -846,7 +847,7 @@ def run(args) -> int:
         print("%s: the object storage refused a call (HTTP %s)" % (PROG, err.status), file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("%s: %s (operating system error)" % (PROG, type(err).__name__), file=sys.stderr)
+        print("%s: %s" % (PROG, oserr.line(err)), file=sys.stderr)
         return EXIT_ERROR
     for note in res["notes"]:
         print("%s: %s" % (PROG, note))

@@ -55,6 +55,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, ledger
 
 EXIT_OK = 0
@@ -1138,7 +1139,7 @@ def feed(p: config.Paths | None = None, since=None, out=None, day=None, repo: Pa
 
 def _fail(err: Exception) -> int:
     if isinstance(err, OSError):
-        print("awb career: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb career: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     print("awb career: %s" % err, file=sys.stderr)
     return EXIT_ERROR

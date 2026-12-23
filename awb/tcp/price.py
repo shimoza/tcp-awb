@@ -563,11 +563,18 @@ def check_row(row: dict, fetch_region: Callable[[str], Fetch], *, today: datetim
                  and (not row.get("os") or r.os.strip().lower() == row["os"].strip().lower())]
     if not found:
         res.verdict = "missing"
-        others = [] if row.get("id") else sorted({r.service for r in f.records
-                                                  if r.flavor.lower() == row["flavor"].strip().lower()})
-        if others:
+        same = [] if row.get("id") else [r for r in f.records if r.flavor.lower() == row["flavor"].strip().lower()]
+        asked = (row.get("service") or "").strip().lower()
+        own = sorted({r.os or "-" for r in same if r.service == asked})
+        others = sorted({r.service for r in same} - {asked})
+        if own:
+            # the flavor is there under the service of the row and only the OS unit is none of its own: the line
+            # below advised the service the row already has
+            res.problems.append("no record of the flavor has an OS unit like %s (it has: %s); give one of them or "
+                                "the id" % ((row.get("os") or "-").strip(), ", ".join(own)))
+        elif others:
             res.problems.append("no record under sn=%s; the flavor is listed under %s, so give that service or the "
-                                "id (KB-3KHR)" % (row["service"].strip().lower(),
+                                "id (KB-3KHR)" % (asked,
                                                   ", ".join("sn=" + o for o in others)))
         else:
             res.problems.append("no record in the price API for %s; the API covers part of the catalog, so check "
@@ -609,7 +616,11 @@ def check_row(row: dict, fetch_region: Callable[[str], Fetch], *, today: datetim
     if rec.tier_group:
         res.notes.append("tiered rate, group %s, from %s up to %s" % (rec.tier_group, rec.tier_from, rec.tier_up_to))
 
-    factor = hours.value if (hours is not None and term == "PAYG") else Decimal(1)
+    if term == "PAYG" and not hourly and hours is not None:
+        # a monthly rate times 720 hours read "ok" when the total of the sheet held the same mistake
+        res.problems.append("hours apply to an hourly rate; the unit of this record is %s, so hours stay empty"
+                            % (rec.unit or "-"))
+    factor = hours.value if (hours is not None and term == "PAYG" and hourly) else Decimal(1)
     res.total = (api * qty.value * factor).quantize(CENT, ROUND_HALF_UP)
     res.detail = "%s %s x %s%s = %s" % (term, api, qty.value, " x %s h" % hours.value if factor != 1 else "",
                                         res.total)

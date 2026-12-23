@@ -222,6 +222,32 @@ def verdict(run: dict, now: float | None = None) -> tuple[str, str]:
     return subject, "\n".join(lines) + "\n"
 
 
+END_WAIT_MAX = 40 * 60.0
+"""Seconds the end of a run waits for the asynchronous deletes of CCE: the client sends its end again that long
+(awb/labclient.py) and the key service holds the verdict mail that long (awb/tcp/labadmin.py)."""
+CCE_WAITS = ("waits for its CCE node to go", "waits for its CCE cluster to go", "waits for the nodes of its CCE cluster")
+
+
+def waits_on_cce(failed: list) -> bool:
+    """True when every failed row of an end waits on an asynchronous CCE delete: a row the key service held back
+    for its node or cluster, a CCE row still there after its delete, a Kubernetes object that goes with its cluster,
+    or a network delete that answered 409 while a cluster of the run still holds it. At least one row is of CCE."""
+    if not failed:
+        return False
+    cce = False
+    for c in failed:
+        label = str(c.get("label") or "").removeprefix("terraform ")
+        error = str(c.get("error") or "")
+        service = str(c.get("delete") or "").split(" ")[1:2]
+        if error.startswith(CCE_WAITS) or label.startswith("cce") and (
+                error.startswith("still there after delete") or error.startswith("not recorded")
+                or error.startswith("HTTP 400")):
+            cce = True
+        elif not (error.startswith("HTTP 409") and service and service[0].split("-")[0] in ("vpc", "nat")):
+            return False
+    return cce
+
+
 def mail_wanted(run: dict, now: float | None = None) -> bool:
     """True for the first end of a run that the owner followed or must hear of: it reported progress, was open at
     least MAIL_MIN_SECONDS or ends with something left. Once per run (`verdict_mailed`)."""

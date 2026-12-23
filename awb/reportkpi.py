@@ -38,6 +38,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from awb import oserr
 from awb import bucket_layout, codes, config, ledger, period, projects, reportcodes
 from awb.projectfacts import mtime_date
 
@@ -275,7 +276,7 @@ def run(p: config.Paths, codes_out: Path, *, from_shared: bool = False,
         print("%s: %s: %s" % (prog, FILE_NAME, err), file=sys.stderr)
         return reportcodes.EXIT_ERROR
     except OSError as err:
-        print("%s: %s: %s (operating system error)" % (prog, FILE_NAME, type(err).__name__), file=sys.stderr)
+        print("%s: %s: %s" % (prog, FILE_NAME, oserr.line(err)), file=sys.stderr)
         return reportcodes.EXIT_ERROR
     if word == "unchanged":
         print("%s: %s unchanged, %d rows" % (prog, out, len(rows)))
@@ -305,7 +306,7 @@ def run(p: config.Paths, codes_out: Path, *, from_shared: bool = False,
     except OSError as err:
         reportcodes.write_state({"state": "failed", "reason": "%s (operating system error)" % type(err).__name__,
                                  "sha256": sha}, state_path())
-        print("%s: put of %s failed, %s (operating system error)" % (prog, FILE_NAME, type(err).__name__),
+        print("%s: put of %s failed, %s" % (prog, FILE_NAME, oserr.line(err)),
               file=sys.stderr)
         return reportcodes.EXIT_FAILED
     reportcodes.write_state({"state": "put", "sha256": sha}, state_path())

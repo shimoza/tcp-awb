@@ -480,8 +480,13 @@ def _close(p: config.Paths, path: Path, title, text, *, code: str | None = None,
                         answered=datetime.now(timezone.utc).isoformat(), **(extra or {}))
             with _staged(directory, "<!-- %s -->\n%s" % (json.dumps(data), body)) as temp:
                 os.replace(temp, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+    except FileNotFoundError:
+        # a handle that names no ask read as a fault of the storage
+        raise AskError("no %s ask %s: awb %s lists the asks" % (
+            "desk" if sub == "desk" else "development", path.stem,
+            "desk list" if sub == "desk" else "dev status --all")) from None
     except (OSError, UnicodeError, ValueError):
-        raise AskError("the development answer cannot be stored") from None
+        raise AskError("the %s answer cannot be stored" % ("desk" if sub == "desk" else "development")) from None
     if sub == "dev":
         events.end("ask", path.name[:-3], "ok", project=data["project"], board=p.shared / "build")
     return note, data
@@ -547,8 +552,10 @@ def settle(p: config.Paths, handle: str) -> Path:
             data.update(state="closed", settled=datetime.now(timezone.utc).isoformat())
             with _staged(directory, "<!-- %s -->\n%s" % (json.dumps(data), content.partition("\n")[2])) as temp:
                 os.replace(temp, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+    except FileNotFoundError:
+        raise AskError("no development ask %s: awb dev status --all lists the asks of this project" % handle) from None
     except (OSError, UnicodeError, ValueError):
-        raise AskError("the development ask cannot be settled") from None
+        raise AskError("the development ask cannot be settled (its file could not be read or written)") from None
     events.end("ask", handle, "ok", project=pr.code, board=p.shared / "build")
     return path
 

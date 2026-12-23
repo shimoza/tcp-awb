@@ -131,6 +131,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from awb import oserr
 from awb import rulesdir
 from awb import bucket, bucket_layout, codes, config, gate, kb, kbreview, labnames, obs, offered, pdf, register
 from awb.kbreview import (changes, datasets_dir, latest, read_facts, record_release, released, released_path,  # noqa: F401
@@ -1589,6 +1590,10 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
                 # That is the state before the first release only; with release tags in the clone it is a lost
                 # record, and a build on it would look clean without having looked
                 public = release_dates(p, day)
+                if public is None and tags_unread(p):
+                    raise DatasetError("the release tags of the clone %s cannot be read: the build cannot tell "
+                                       "whether a release is public, so the look back cannot run. Run the build as "
+                                       "the owner" % clone_dir(p).name)
                 if public is not None and len(public) > 1:
                     raise DatasetError("%s is missing although %d release(s) are public (the newest %s): the look "
                                        "back at the public state cannot run. Put the record back (facts.jsonl of "
@@ -1618,8 +1623,14 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
         raise
     except labnames.LabNamesError as err:
         raise DatasetError("the dataset build failed: %s; no replacement was published" % err) from None
-    except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError, kb.KBError,
-            price.PriceError, register.RegisterError, gate.GateError) as err:
+    except (kb.KBError, register.RegisterError, gate.GateError) as err:
+        # the text of these three carries no value by their own rule (ids, classes, counts, lines): the class
+        # alone, "(KBError)", left the reader with no cause and nothing to do next
+        raise DatasetError("the dataset build failed (%s: %s); no replacement was published" % (
+            type(err).__name__, " ".join(str(err).split())[:300])) from None
+    except OSError as err:
+        raise DatasetError("the dataset build failed (%s); no replacement was published" % oserr.line(err)) from None
+    except (ValueError, TypeError, KeyError, RecursionError, OverflowError, price.PriceError) as err:
         raise DatasetError("the dataset build failed (%s); no replacement was published" % type(err).__name__) from None
 
 
@@ -2157,15 +2168,74 @@ def _git(clone: Path, *args: str) -> list[str]:
 def release_dates(p: config.Paths, day: str) -> list[str] | None:
     """The release dates up to `day` for the first screen of the README: the date tags of the clone of the public
     repository before `day`, then `day`. None without a clone (a build that never published), so the README names
-    no count it cannot know. Only `git tag --list`, nothing is fetched or written."""
+    no count it cannot know. Nothing is fetched or written. The owner asks git (`git tag --list` in the checked
+    clone). A build as the work user stands before a clone that is not its own, where no git runs (_pin_clone):
+    it reads the tag names from the files of the clone, which is a read of names alone. None too when the tags
+    cannot be read either way; `tags_unread` tells that case from "no clone"."""
     clone = clone_dir(p)
     if not (clone / ".git").is_dir():
         return None
     try:
         tags = _run(_git(clone, "tag", "--list"), cwd=clone).stdout.split()
     except DatasetError:
-        return None
+        tags = _tag_names(clone)
+        if tags is None:
+            return None
     return sorted({t for t in tags if re.fullmatch(r"\d{4}-\d{2}-\d{2}", t) and t < day}) + [day]
+
+
+def tags_unread(p: config.Paths) -> bool:
+    """True when there is a clone and its tags can be read neither by git nor from its files: whether a release is
+    public is not known then, which is never the same as "no release"."""
+    clone = clone_dir(p)
+    if not (clone / ".git").is_dir():
+        return False
+    try:
+        _run(_git(clone, "tag", "--list"), cwd=clone)
+    except DatasetError:
+        return _tag_names(clone) is None
+    return False
+
+
+def _tag_names(clone: Path) -> list[str] | None:
+    """The tag names of a clone read from its files, without git: the loose refs of .git/refs/tags and the lines of
+    .git/packed-refs. No link is followed and no program runs in the folder. None when neither can be read."""
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+    names: set[str] = set()
+    read = False
+    try:
+        git = os.open(clone / ".git", flags | os.O_DIRECTORY)
+    except OSError:
+        return None
+    try:
+        try:
+            fd = os.open("refs/tags", flags | os.O_DIRECTORY, dir_fd=git)
+        except OSError:
+            fd = None
+        if fd is not None:
+            try:
+                names.update(os.listdir(fd))
+                read = True
+            except OSError:
+                pass
+            finally:
+                os.close(fd)
+        try:
+            fd = os.open("packed-refs", flags, dir_fd=git)
+        except FileNotFoundError:
+            fd = None
+        except OSError:
+            return sorted(names) if read else None
+        if fd is not None:
+            with os.fdopen(fd, "rb") as fh:
+                for line in fh.read(4 << 20).decode("utf-8", "replace").splitlines():
+                    ref = line.partition(" ")[2].strip()
+                    if ref.startswith("refs/tags/"):
+                        names.add(ref[len("refs/tags/"):])
+            read = True
+    finally:
+        os.close(git)
+    return sorted(names) if read else None
 
 
 def check_clone(clone: Path) -> None:
@@ -2763,7 +2833,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb dataset: %s" % err, file=sys.stderr)
         return 1
     except OSError as err:
-        print("awb dataset: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb dataset: %s" % oserr.line(err), file=sys.stderr)
         return 1
 
 

@@ -234,6 +234,22 @@ def sweep(root: Path) -> str:
     return "\n".join(rows)
 
 
+def _with_closed(text: str, settled: list[str]) -> str:
+    """`text` with the settled lines under its "## Closed" heading: at the end of the section that is there, else
+    under a new one at the end. Every close wrote one more heading of the same name."""
+    lines = text.rstrip("\r\n").split("\n") if text.strip() else []
+    start = next((i for i in range(len(lines) - 1, -1, -1) if re.fullmatch(r"##[ \t]+Closed[ \t]*\r?", lines[i])), None)
+    if start is None:
+        return "\n".join(lines) + "\n\n## Closed\n\n" + "\n".join(settled) + "\n"
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"#{1,2}[ \t]", lines[i])), len(lines))
+    last = end
+    while last > start + 1 and not lines[last - 1].strip():
+        last -= 1
+    body = lines[:last] + ([""] if last == start + 1 else []) + settled
+    rest = lines[end:]
+    return "\n".join(body + ([""] + rest if rest else [])) + "\n"
+
+
 def close(root: Path, numbers: list[int]) -> int:
     code = _code(root)
     # Serialize closes against the same numbering, keeping the file's mode and owner.
@@ -253,7 +269,7 @@ def close(root: Path, numbers: list[int]) -> int:
             lines[pos] = ""
         # Existing board and project-close readers exclude closed sections. Keep the
         # ticks there so every reader agrees that these items are settled.
-        updated = "".join(lines).rstrip("\r\n") + "\n\n## Closed\n\n" + "\n".join(settled) + "\n"
+        updated = _with_closed("".join(lines), settled)
         ledger.add("other", "closed owner items %s with their defaults" % ", ".join(map(str, chosen)),
                    project=code)
         stream.seek(0)

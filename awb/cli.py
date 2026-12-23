@@ -20,7 +20,8 @@ Exit codes: 0 ok, 1 findings or a file withheld, 2 usage or error.
 Only `awb register list --forms` prints a written form and only `awb register keep --list` prints a kept phrase:
 both are the vault side. `awb register keep PHRASE` takes any phrase and prints counts only. Every other command
 prints codes, classes, counts, states and paths made of codes. Error messages of the Workbench modules carry no value by
-design. An operating system error is printed by its class only, because its text can carry a file name. A usage
+design. An operating system error is printed by its class, its cause and its place by kind (awb/oserr.py), never by
+its own text or a file name, because a file name can hold a name. A usage
 error never repeats an argument. `awb register retire` names its argument only when it is a code. `awb register find`
 prints a code or "no code" and only on the owner's own terminal (refused in a pipe, as the work user and inside an
 assistant session, as `awb vault show` is). `awb check`
@@ -38,6 +39,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, register
 
 EXIT_OK = 0
@@ -1142,17 +1144,19 @@ def _delegate(name: str, argv: list[str]) -> int:
     module, _ = DELEGATED[name]
     try:
         mod = importlib.import_module("awb.%s" % module)
-    except ImportError:
-        return _err("the command %s is not built yet" % name)
-    except Exception:
+    except Exception as err:
         # a hook that cannot be loaded never lets a prompt, a write or a tool call of a guarded user pass (exit 2,
-        # awb/__main__.py); every other command fails as before
+        # awb/__main__.py); every other command fails as before. A name that one module of a release misses in
+        # another is an ImportError, the most likely fault of all: it takes the same way, before the line for a
+        # command that is not built
         from awb.__main__ import hook_did_not_run
 
         code = hook_did_not_run(argv[0]) if name == "hook" and argv else None
-        if code is None:
-            raise
-        return code
+        if code is not None:
+            return code
+        if isinstance(err, ImportError):
+            return _err("the command %s is not built yet" % name)
+        raise
     if name in ("report", "voice"):
         argv = [name] + list(argv)
     if name == "kb" and argv[:1] == ["recheck-run"]:
@@ -1178,6 +1182,13 @@ def _delegate(name: str, argv: list[str]) -> int:
         return int(mod.main(argv))
     except SystemExit as exc:
         return _exit_code(exc)
+    except Exception as err:
+        # a project register that cannot be read (damaged, not UTF-8, a broken line) ended `awb owner status` and
+        # `awb board show` with a traceback, while `awb projects list` says it in one line: every command with a
+        # module of its own says it the same way. The hooks keep their own exits (the client reads them).
+        if name != "hook" and (type(err).__module__, type(err).__name__) == ("awb.projects", "ProjectError"):
+            return _err("%s (the project register %s)" % (err, config.paths().projects_register))
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1216,7 +1227,7 @@ def _main(argv: list[str]) -> int:
     except (register.RegisterError, intake.IntakeError, projects.ProjectError) as err:
         return _err(str(err))
     except OSError as err:
-        return _err("%s (operating system error)" % type(err).__name__)
+        return _err("%s" % oserr.line(err))
 
 
 if __name__ == "__main__":

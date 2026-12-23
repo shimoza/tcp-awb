@@ -35,6 +35,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, importcmd, intake, projects, register
 
 EXIT_OK, EXIT_HELD, EXIT_ERROR = 0, 1, 2
@@ -117,14 +118,21 @@ def grant_step(p: config.Paths, code: str, kind: str, customer: str | None = Non
 
 
 def import_step(p: config.Paths, code: str, *, read=None, tty=None) -> int:
-    files = importcmd._from_bucket(p, code)
-    if files is None:
+    pulled = importcmd._from_bucket(p, code)
+    if pulled is None:
         _say("%s: the bucket folder in/ cannot be read here; awb import %s takes it later" % (code, code))
         return EXIT_OK
+    # the fetch answers with a record (files, keys, paths ...), no list: the record itself went on as the files, so
+    # an empty folder was never seen as empty and the import refused "file 1 of 11" after every spawn
+    files = list(pulled["files"]) if isinstance(pulled, dict) else list(pulled)
     if not files:
         _say("%s: nothing in the bucket folder in/ yet; awb import %s takes what you drop there" % (code, code))
         return EXIT_OK
-    return importcmd.run(p, code, files, read=read, tty=tty, pulled=True)
+    paths = origins = None
+    if isinstance(pulled, dict):
+        paths = dict(pulled.get("paths") or {}) or None
+        origins = {f: (k, e) for f, k, e in zip(files, pulled.get("keys") or [], pulled.get("etags") or [])} or None
+    return importcmd.run(p, code, files, read=read, tty=tty, pulled=True, paths=paths, origins=origins)
 
 
 def walk_from(folder: str) -> tuple[list[Path], int]:
@@ -249,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb start: %s" % err, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb start: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb start: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
 
 

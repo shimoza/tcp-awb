@@ -84,7 +84,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from awb import refusal_lines as _refusal_lines
-from awb import labnames, safefile, tenantname
+from awb import labnames, labruns, safefile, tenantname
 from awb import jsonlimit
 
 EXIT_OK, EXIT_REFUSED, EXIT_LEFT = 0, 2, 4
@@ -1518,31 +1518,13 @@ def _log_end(root: Path, run: str, tenant: str, answer: dict, owner_word: str | 
 
 
 END_WAIT_EVERY = 60.0
-END_WAIT_MAX = 40 * 60.0
+END_WAIT_MAX = labruns.END_WAIT_MAX
 """How long `awb lab run end` waits for the asynchronous deletes of CCE (ask 2026-12-18-tcp-7zmx-3: with four
 clusters the end needed three runs about ten minutes apart). A node, then its cluster, then the network of the
 cluster go one after the other; each takes minutes on the platform."""
-CCE_WAITS = ("waits for its CCE node to go", "waits for its CCE cluster to go", "waits for the nodes of its CCE cluster")
-
-
-def _waits_on_cce(failed: list) -> bool:
-    """True when every failed row of an end waits on an asynchronous CCE delete: a row the key service held back
-    for its node or cluster, a CCE row still there after its delete, a Kubernetes object that goes with its cluster,
-    or a network delete that answered 409 while a cluster of the run still holds it. At least one row is of CCE."""
-    if not failed:
-        return False
-    cce = False
-    for c in failed:
-        label = str(c.get("label") or "").removeprefix("terraform ")
-        error = str(c.get("error") or "")
-        service = str(c.get("delete") or "").split(" ")[1:2]
-        if error.startswith(CCE_WAITS) or label.startswith("cce") and (
-                error.startswith("still there after delete") or error.startswith("not recorded")
-                or error.startswith("HTTP 400")):
-            cce = True
-        elif not (error.startswith("HTTP 409") and service and service[0].split("-")[0] in ("vpc", "nat")):
-            return False
-    return cce
+CCE_WAITS = labruns.CCE_WAITS
+_waits_on_cce = labruns.waits_on_cce
+"""The rule lives in awb/labruns.py: the key service holds the verdict mail of a run by the same rule."""
 
 
 def _end_until_settled(req: dict, root: Path | None) -> dict:

@@ -77,6 +77,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, events, safefile
 from awb import when as _when
 from awb import jsonlimit
@@ -1195,6 +1196,6 @@ def main(argv: list[str] | None = None) -> int:
         print("awb winlab: %s" % err, file=sys.stderr)
         return 1
     except OSError as err:
-        print("awb winlab: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb winlab: %s" % oserr.line(err), file=sys.stderr)
         return 1
     return 0

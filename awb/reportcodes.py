@@ -60,6 +60,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from awb import oserr
 from awb import bucket_layout, codes, config, ledger, ownerwait, projects, status
 from awb.projectfacts import git_dates, mtime_date
 from awb import pathcheck
@@ -481,7 +482,7 @@ def _codes(args, prog: str, p_out: list) -> int:
     except OSError as err:
         if args.put:
             write_state({"state": "failed", "reason": "%s (operating system error)" % type(err).__name__})
-        print("%s: %s (operating system error)" % (prog, type(err).__name__), file=sys.stderr)
+        print("%s: %s" % (prog, oserr.line(err)), file=sys.stderr)
         return EXIT_ERROR
     if word == "unchanged":
         print("%s: %s unchanged, %d rows" % (prog, out, len(rows)))
@@ -510,7 +511,7 @@ def _codes(args, prog: str, p_out: list) -> int:
         return EXIT_FAILED
     except OSError as err:
         write_state({"state": "failed", "reason": "%s (operating system error)" % type(err).__name__, "sha256": sha})
-        print("%s: put failed, %s (operating system error)" % (prog, type(err).__name__), file=sys.stderr)
+        print("%s: put failed, %s" % (prog, oserr.line(err)), file=sys.stderr)
         return EXIT_FAILED
     write_state({"state": "put", "sha256": sha})
     for key in keys:

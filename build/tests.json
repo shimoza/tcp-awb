@@ -51225,8 +51225,694 @@
    "name": "the false positive shapes lose nothing with a list that is not there",
    "run": ".venv/bin/pytest tests/test_wipe_no_dictionary_1223.py::test_the_false_positive_shapes_lose_nothing_with_a_list_that_is_not_there",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_asks_range_1223.py::test_a_later_release_does_not_close_the_follow_up_of_a_settled_ask",
+   "phase": "bughunt-2026-12-23",
+   "name": "a later release does not close the follow up of a settled ask",
+   "run": ".venv/bin/pytest tests/test_deploy_asks_range_1223.py::test_a_later_release_does_not_close_the_follow_up_of_a_settled_ask",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_asks_range_1223.py::test_an_ask_that_was_opened_again_waits_for_a_new_commit",
+   "phase": "bughunt-2026-12-23",
+   "name": "an ask that was opened again waits for a new commit",
+   "run": ".venv/bin/pytest tests/test_deploy_asks_range_1223.py::test_an_ask_that_was_opened_again_waits_for_a_new_commit",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_deploy_asks_range_1223.py::test_the_plan_of_a_deploy_asks_with_the_deployed_commit",
+   "phase": "bughunt-2026-12-23",
+   "name": "the plan of a deploy asks with the deployed commit",
+   "run": ".venv/bin/pytest tests/test_deploy_asks_range_1223.py::test_the_plan_of_a_deploy_asks_with_the_deployed_commit",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_a_run_with_a_cluster_that_ends_clean_after_the_wait_mails_no_red_verdict",
+   "phase": "bughunt-2026-12-23",
+   "name": "a run with a cluster that ends clean after the wait mails no red verdict",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_a_run_with_a_cluster_that_ends_clean_after_the_wait_mails_no_red_verdict",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_a_run_that_is_still_left_after_the_wait_mails_its_red_verdict_once",
+   "phase": "bughunt-2026-12-23",
+   "name": "a run that is still left after the wait mails its red verdict once",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_a_run_that_is_still_left_after_the_wait_mails_its_red_verdict_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_a_first_end_that_leaves_something_else_mails_at_once",
+   "phase": "bughunt-2026-12-23",
+   "name": "a first end that leaves something else mails at once",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_a_first_end_that_leaves_something_else_mails_at_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_the_rule_of_the_wait_is_one_for_the_client_and_the_key_service",
+   "phase": "bughunt-2026-12-23",
+   "name": "the rule of the wait is one for the client and the key service",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_the_rule_of_the_wait_is_one_for_the_client_and_the_key_service",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[describe-key-answer0]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[describe-key-answer0]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[enable-key-answer1]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[enable-key-answer1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[disable-key-answer2]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[disable-key-answer2]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[cancel-key-deletion-answer3]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[cancel-key-deletion-answer3]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_the_same_answer_with_an_id_the_call_did_not_send_is_still_named_as_left_behind",
+   "phase": "bughunt-2026-12-23",
+   "name": "the same answer with an id the call did not send is still named as left behind",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_the_same_answer_with_an_id_the_call_did_not_send_is_still_named_as_left_behind",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_the_values_of_a_body_are_read_at_any_depth_and_a_flag_is_no_value",
+   "phase": "bughunt-2026-12-23",
+   "name": "the values of a body are read at any depth and a flag is no value",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_the_values_of_a_body_are_read_at_any_depth_and_a_flag_is_no_value",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[reply-ru.md-flags0]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[reply-ru.md-flags0]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[mail.html-flags1]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[mail.html-flags1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[customer-reply.md-flags2]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[customer-reply.md-flags2]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[partner-letter.md-flags3]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[partner-letter.md-flags3]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_of_other_words_keeps_its_place_without_as",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file of other words keeps its place without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_of_other_words_keeps_its_place_without_as",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Run `awb status`, and then the board.\\n-Run `awb status` and then the board.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Run `awb status`, and then the board.\\n-Run `awb status` and then the board.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[See [the page](https://example.com/b), and the rest.\\n-See [the page](https://example.com/b) and the rest.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[See [the page](https://example.com/b), and the rest.\\n-See [the page](https://example.com/b) and the rest.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Take `one` , or `two`.\\n-Take `one` or `two`.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Take `one` , or `two`.\\n-Take `one` or `two`.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Fast, cheap, and simple.\\n-Fast, cheap and simple.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Fast, cheap, and simple.\\n-Fast, cheap and simple.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_one_run_reaches_the_fixed_point",
+   "phase": "bughunt-2026-12-23",
+   "name": "one run reaches the fixed point",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_one_run_reaches_the_fixed_point",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_a_pair_of_dashes_before_and_stays_whole_for_the_writer",
+   "phase": "bughunt-2026-12-23",
+   "name": "a pair of dashes before and stays whole for the writer",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_a_pair_of_dashes_before_and_stays_whole_for_the_writer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_a_read_only_file_is_refused_by_name_of_the_cause_and_not_rewritten",
+   "phase": "bughunt-2026-12-23",
+   "name": "a read only file is refused by name of the cause and not rewritten",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_a_read_only_file_is_refused_by_name_of_the_cause_and_not_rewritten",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_a_read_only_folder_names_the_fix_as_the_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "a read only folder names the fix as the cause",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_a_read_only_folder_names_the_fix_as_the_cause",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_reference_1223.py::test_every_action_of_awb_lab_run_has_its_section_in_the_reference",
+   "phase": "bughunt-2026-12-23",
+   "name": "every action of awb lab run has its section in the reference",
+   "run": ".venv/bin/pytest tests/test_lab_reference_1223.py::test_every_action_of_awb_lab_run_has_its_section_in_the_reference",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_import_error_1223.py::test_a_hooks_module_that_misses_a_name_blocks_like_any_other_load_fault",
+   "phase": "bughunt-2026-12-23",
+   "name": "a hooks module that misses a name blocks like any other load fault",
+   "run": ".venv/bin/pytest tests/test_hook_import_error_1223.py::test_a_hooks_module_that_misses_a_name_blocks_like_any_other_load_fault",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_import_error_1223.py::test_another_command_whose_module_is_missing_is_still_not_built",
+   "phase": "bughunt-2026-12-23",
+   "name": "another command whose module is missing is still not built",
+   "run": ".venv/bin/pytest tests/test_hook_import_error_1223.py::test_another_command_whose_module_is_missing_is_still_not_built",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dev_settle_cause_1223.py::test_a_handle_that_names_no_ask_says_so_and_names_the_list",
+   "phase": "bughunt-2026-12-23",
+   "name": "a handle that names no ask says so and names the list",
+   "run": ".venv/bin/pytest tests/test_dev_settle_cause_1223.py::test_a_handle_that_names_no_ask_says_so_and_names_the_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[loose refs]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the release dates of a clone that is not ones own are read from its files",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[loose refs]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[packed refs]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the release dates of a clone that is not ones own are read from its files",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[packed refs]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_the_build_refuses_a_lost_record_also_before_a_clone_that_is_not_its_own",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build refuses a lost record also before a clone that is not its own",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_the_build_refuses_a_lost_record_also_before_a_clone_that_is_not_its_own",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_tags_that_cannot_be_read_at_all_stop_the_build_and_never_read_as_no_release",
+   "phase": "bughunt-2026-12-23",
+   "name": "tags that cannot be read at all stop the build and never read as no release",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_tags_that_cannot_be_read_at_all_stop_the_build_and_never_read_as_no_release",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_no_clone_is_the_state_before_the_first_release",
+   "phase": "bughunt-2026-12-23",
+   "name": "no clone is the state before the first release",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_no_clone_is_the_state_before_the_first_release",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_xchg_cause_1223.py::test_a_put_of_a_file_that_is_not_there_says_so",
+   "phase": "bughunt-2026-12-23",
+   "name": "a put of a file that is not there says so",
+   "run": ".venv/bin/pytest tests/test_xchg_cause_1223.py::test_a_put_of_a_file_that_is_not_there_says_so",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_xchg_cause_1223.py::test_a_put_outside_a_project_says_where_to_run_it",
+   "phase": "bughunt-2026-12-23",
+   "name": "a put outside a project says where to run it",
+   "run": ".venv/bin/pytest tests/test_xchg_cause_1223.py::test_a_put_outside_a_project_says_where_to_run_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_xchg_cause_1223.py::test_a_file_that_is_there_goes_on_to_the_key_service",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file that is there goes on to the key service",
+   "run": ".venv/bin/pytest tests/test_xchg_cause_1223.py::test_a_file_that_is_there_goes_on_to_the_key_service",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_xchg_cause_1223.py::test_the_helper_names_a_missing_file_and_a_closed_one_apart",
+   "phase": "bughunt-2026-12-23",
+   "name": "the helper names a missing file and a closed one apart",
+   "run": ".venv/bin/pytest tests/test_xchg_cause_1223.py::test_the_helper_names_a_missing_file_and_a_closed_one_apart",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a register that is no text is one line with its place and no traceback",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status --json]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a register that is no text is one line with its place and no traceback",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[owner status --json]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[board show]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a register that is no text is one line with its place and no traceback",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_a_register_that_is_no_text_is_one_line_with_its_place_and_no_traceback[board show]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_register_damaged_1223.py::test_the_built_in_command_says_the_same_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "the built in command says the same cause",
+   "run": ".venv/bin/pytest tests/test_register_damaged_1223.py::test_the_built_in_command_says_the_same_cause",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_path_of_the_command_line_is_named_by_its_position_and_never_repeated",
+   "phase": "bughunt-2026-12-23",
+   "name": "a path of the command line is named by its position and never repeated",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_path_of_the_command_line_is_named_by_its_position_and_never_repeated",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_file_of_a_place_is_named_by_the_place_and_never_by_its_own_name",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file of a place is named by the place and never by its own name",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_file_of_a_place_is_named_by_the_place_and_never_by_its_own_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_machine_without_a_vault_says_that",
+   "phase": "bughunt-2026-12-23",
+   "name": "a machine without a vault says that",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_machine_without_a_vault_says_that",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_a_file_of_no_known_place_keeps_its_name_out_and_says_the_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file of no known place keeps its name out and says the cause",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_file_of_no_known_place_keeps_its_name_out_and_says_the_cause",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv0-the path given as word 3 of the command is not there: check the path]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the commands say it as a process",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv0-the path given as word 3 of the command is not there: check the path]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv1-the path given as word 3 of the command is a folder where a file is expected]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the commands say it as a process",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv1-the path given as word 3 of the command is a folder where a file is expected]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv2-the path given as word 4 of the command is not there: check the path]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the commands say it as a process",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv2-the path given as word 4 of the command is not there: check the path]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err0-KBError: entry 2026-10-01-ab12 has no grade]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build says what the knowledge base the register or the gate said",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err0-KBError: entry 2026-10-01-ab12 has no grade]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err1-RegisterError: line 4: three fields expected]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build says what the knowledge base the register or the gate said",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err1-RegisterError: line 4: three fields expected]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err2-GateError: git diff failed]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build says what the knowledge base the register or the gate said",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err2-GateError: git diff failed]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_an_operating_system_error_says_its_cause_and_no_file_name",
+   "phase": "bughunt-2026-12-23",
+   "name": "an operating system error says its cause and no file name",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_an_operating_system_error_says_its_cause_and_no_file_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_another_error_keeps_its_class_only",
+   "phase": "bughunt-2026-12-23",
+   "name": "another error keeps its class only",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_another_error_keeps_its_class_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_hours_on_a_monthly_rate_are_a_problem_and_the_month_is_counted_once",
+   "phase": "bughunt-2026-12-23",
+   "name": "hours on a monthly rate are a problem and the month is counted once",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_hours_on_a_monthly_rate_are_a_problem_and_the_month_is_counted_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_the_same_row_without_hours_is_right",
+   "phase": "bughunt-2026-12-23",
+   "name": "the same row without hours is right",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_the_same_row_without_hours_is_right",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_an_hourly_rate_still_takes_its_hours",
+   "phase": "bughunt-2026-12-23",
+   "name": "an hourly rate still takes its hours",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_an_hourly_rate_still_takes_its_hours",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_an_os_unit_the_flavor_does_not_have_names_the_units_it_has",
+   "phase": "bughunt-2026-12-23",
+   "name": "an os unit the flavor does not have names the units it has",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_an_os_unit_the_flavor_does_not_have_names_the_units_it_has",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_a_flavor_under_another_service_still_names_that_service",
+   "phase": "bughunt-2026-12-23",
+   "name": "a flavor under another service still names that service",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_a_flavor_under_another_service_still_names_that_service",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_start_bucket_record_1223.py::test_an_empty_folder_in_is_said_as_empty_and_the_start_ends_well",
+   "phase": "bughunt-2026-12-23",
+   "name": "an empty folder in is said as empty and the start ends well",
+   "run": ".venv/bin/pytest tests/test_start_bucket_record_1223.py::test_an_empty_folder_in_is_said_as_empty_and_the_start_ends_well",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_start_bucket_record_1223.py::test_the_files_of_the_record_are_imported",
+   "phase": "bughunt-2026-12-23",
+   "name": "the files of the record are imported",
+   "run": ".venv/bin/pytest tests/test_start_bucket_record_1223.py::test_the_files_of_the_record_are_imported",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDECODE]",
+   "phase": "bughunt-2026-12-23",
+   "name": "inside an assistant session nothing is written",
+   "run": ".venv/bin/pytest tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDECODE]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDE_CODE_ENTRYPOINT]",
+   "phase": "bughunt-2026-12-23",
+   "name": "inside an assistant session nothing is written",
+   "run": ".venv/bin/pytest tests/test_reveal_assistant_1223.py::test_inside_an_assistant_session_nothing_is_written[CLAUDE_CODE_ENTRYPOINT]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reveal_assistant_1223.py::test_in_his_own_terminal_it_still_writes",
+   "phase": "bughunt-2026-12-23",
+   "name": "in his own terminal it still writes",
+   "run": ".venv/bin/pytest tests/test_reveal_assistant_1223.py::test_in_his_own_terminal_it_still_writes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_bucket_cause_1223.py::test_a_bucket_that_could_not_be_read_is_said_with_its_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "a bucket that could not be read is said with its cause",
+   "run": ".venv/bin/pytest tests/test_import_bucket_cause_1223.py::test_a_bucket_that_could_not_be_read_is_said_with_its_cause",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_bucket_cause_1223.py::test_the_vault_inbox_is_still_taken_and_the_bucket_is_named",
+   "phase": "bughunt-2026-12-23",
+   "name": "the vault inbox is still taken and the bucket is named",
+   "run": ".venv/bin/pytest tests/test_import_bucket_cause_1223.py::test_the_vault_inbox_is_still_taken_and_the_bucket_is_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_bucket_cause_1223.py::test_a_bucket_that_was_read_and_is_empty_keeps_its_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "a bucket that was read and is empty keeps its line",
+   "run": ".venv/bin/pytest tests/test_import_bucket_cause_1223.py::test_a_bucket_that_was_read_and_is_empty_keeps_its_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_refresh_open_and_lock_1223.py::test_closed_items_are_not_counted_as_open",
+   "phase": "bughunt-2026-12-23",
+   "name": "closed items are not counted as open",
+   "run": ".venv/bin/pytest tests/test_refresh_open_and_lock_1223.py::test_closed_items_are_not_counted_as_open",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_refresh_open_and_lock_1223.py::test_a_second_refresh_says_that_another_one_runs",
+   "phase": "bughunt-2026-12-23",
+   "name": "a second refresh says that another one runs",
+   "run": ".venv/bin/pytest tests/test_refresh_open_and_lock_1223.py::test_a_second_refresh_says_that_another_one_runs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_images_list_and_count_1223.py::test_a_file_with_a_damaged_record_is_listed_as_that",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file with a damaged record is listed as that",
+   "run": ".venv/bin/pytest tests/test_images_list_and_count_1223.py::test_a_file_with_a_damaged_record_is_listed_as_that",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_images_list_and_count_1223.py::test_a_folder_without_a_record_is_no_held_file",
+   "phase": "bughunt-2026-12-23",
+   "name": "a folder without a record is no held file",
+   "run": ".venv/bin/pytest tests/test_images_list_and_count_1223.py::test_a_folder_without_a_record_is_no_held_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_images_list_and_count_1223.py::test_the_owner_log_gets_the_pictures_of_every_file_id",
+   "phase": "bughunt-2026-12-23",
+   "name": "the owner log gets the pictures of every file id",
+   "run": ".venv/bin/pytest tests/test_images_list_and_count_1223.py::test_the_owner_log_gets_the_pictures_of_every_file_id",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_two_closes_leave_one_closed_heading",
+   "phase": "bughunt-2026-12-23",
+   "name": "two closes leave one closed heading",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_two_closes_leave_one_closed_heading",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_a_section_after_the_closed_one_stays_where_it_is",
+   "phase": "bughunt-2026-12-23",
+   "name": "a section after the closed one stays where it is",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_a_section_after_the_closed_one_stays_where_it_is",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_the_helper_makes_the_heading_when_there_is_none",
+   "phase": "bughunt-2026-12-23",
+   "name": "the helper makes the heading when there is none",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_the_helper_makes_the_heading_when_there_is_none",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_a_bump_at_the_end_of_the_numbers_is_refused_and_the_row_stays",
+   "phase": "bughunt-2026-12-23",
+   "name": "a bump at the end of the numbers is refused and the row stays",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_a_bump_at_the_end_of_the_numbers_is_refused_and_the_row_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_events_job_reset_1223.py::test_the_start_of_a_long_run_is_closed_when_the_next_run_has_begun",
+   "phase": "bughunt-2026-12-23",
+   "name": "the start of a long run is closed when the next run has begun",
+   "run": ".venv/bin/pytest tests/test_events_job_reset_1223.py::test_the_start_of_a_long_run_is_closed_when_the_next_run_has_begun",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_events_job_reset_1223.py::test_a_run_whose_end_was_seen_gets_no_second_end",
+   "phase": "bughunt-2026-12-23",
+   "name": "a run whose end was seen gets no second end",
+   "run": ".venv/bin/pytest tests/test_events_job_reset_1223.py::test_a_run_whose_end_was_seen_gets_no_second_end",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_board_write_folder_1223.py::test_an_out_that_is_a_file_is_one_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "an out that is a file is one line",
+   "run": ".venv/bin/pytest tests/test_board_write_folder_1223.py::test_an_out_that_is_a_file_is_one_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_board_write_folder_1223.py::test_a_folder_that_can_be_made_gets_the_board",
+   "phase": "bughunt-2026-12-23",
+   "name": "a folder that can be made gets the board",
+   "run": ".venv/bin/pytest tests/test_board_write_folder_1223.py::test_a_folder_that_can_be_made_gets_the_board",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a paste of bytes that are no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C.UTF-8]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a paste of bytes that are no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C.UTF-8]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_without_its_header_takes_no_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "a calc record without its header takes no line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_without_its_header_takes_no_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc list]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a calc record that is no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc list]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc 1+1]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a calc record that is no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc 1+1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_sound_record_still_takes_its_lines",
+   "phase": "bughunt-2026-12-23",
+   "name": "a sound record still takes its lines",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_sound_record_still_takes_its_lines",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_rename_refused_1223.py::test_a_refused_rename_leaves_no_dropped_line_and_no_change",
+   "phase": "bughunt-2026-12-23",
+   "name": "a refused rename leaves no dropped line and no change",
+   "run": ".venv/bin/pytest tests/test_ledger_rename_refused_1223.py::test_a_refused_rename_leaves_no_dropped_line_and_no_change",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_rename_refused_1223.py::test_a_rename_that_is_done_still_keeps_the_old_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "a rename that is done still keeps the old line",
+   "run": ".venv/bin/pytest tests/test_ledger_rename_refused_1223.py::test_a_rename_that_is_done_still_keeps_the_old_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_a_priced_total_with_a_file_as_evidence_blocks",
+   "phase": "bughunt-2026-12-23",
+   "name": "a priced total with a file as evidence blocks",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_a_priced_total_with_a_file_as_evidence_blocks",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_a_priced_total_with_its_calculation_passes",
+   "phase": "bughunt-2026-12-23",
+   "name": "a priced total with its calculation passes",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_a_priced_total_with_its_calculation_passes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_the_result_at_the_end_of_a_long_row_is_found",
+   "phase": "bughunt-2026-12-23",
+   "name": "the result at the end of a long row is found",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_the_result_at_the_end_of_a_long_row_is_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_a_long_row_with_another_result_still_blocks",
+   "phase": "bughunt-2026-12-23",
+   "name": "a long row with another result still blocks",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_a_long_row_with_another_result_still_blocks",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_html_cell_breaks_1223.py::test_a_break_in_a_cell_parts_its_words",
+   "phase": "bughunt-2026-12-23",
+   "name": "a break in a cell parts its words",
+   "run": ".venv/bin/pytest tests/test_html_cell_breaks_1223.py::test_a_break_in_a_cell_parts_its_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_html_cell_breaks_1223.py::test_an_inline_tag_in_a_cell_still_joins",
+   "phase": "bughunt-2026-12-23",
+   "name": "an inline tag in a cell still joins",
+   "run": ".venv/bin/pytest tests/test_html_cell_breaks_1223.py::test_an_inline_tag_in_a_cell_still_joins",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_html_cell_breaks_1223.py::test_the_pdf_and_the_docx_carry_the_parted_numbers",
+   "phase": "bughunt-2026-12-23",
+   "name": "the pdf and the docx carry the parted numbers",
+   "run": ".venv/bin/pytest tests/test_html_cell_breaks_1223.py::test_the_pdf_and_the_docx_carry_the_parted_numbers",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_board_host_line_1223.py::test_the_page_carries_the_host_line_as_the_markdown_board_does",
+   "phase": "bughunt-2026-12-23",
+   "name": "the page carries the host line as the markdown board does",
+   "run": ".venv/bin/pytest tests/test_board_host_line_1223.py::test_the_page_carries_the_host_line_as_the_markdown_board_does",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_desk_close_no_ask_1223.py::test_a_handle_that_is_no_ask_is_said_as_that",
+   "phase": "bughunt-2026-12-23",
+   "name": "a handle that is no ask is said as that",
+   "run": ".venv/bin/pytest tests/test_desk_close_no_ask_1223.py::test_a_handle_that_is_no_ask_is_said_as_that",
+   "status": "pass"
   }
  ],
- "total_tests": 7318,
+ "total_tests": 7416,
  "checked": "2026-11-22"
 }

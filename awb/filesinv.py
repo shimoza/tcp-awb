@@ -32,6 +32,7 @@ import stat
 import sys
 from pathlib import Path
 
+from awb import oserr
 from awb import bucket_layout, codes, config, inventory, ledger, projects
 
 PROG = "awb files inventory"
@@ -298,7 +299,7 @@ def main(argv: list[str]) -> int:
         print("%s: the object storage refused a listing (HTTP %s)" % (PROG, err.status), file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("%s: %s (operating system error)" % (PROG, type(err).__name__), file=sys.stderr)
+        print("%s: %s" % (PROG, oserr.line(err)), file=sys.stderr)
         return EXIT_ERROR
     what = "file%s could not be read" if kind == "host" else "folder%s not listed (no project)"
     extra = ("; %d " + what) % (left, "" if left == 1 else "s") if left else ""

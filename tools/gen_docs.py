@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from awb import cli, hooks  # noqa: E402
+from awb import cli, hooks, labclient  # noqa: E402
 
 GUIDE = ROOT / "docs" / "commands-guide.md"
 COMMANDS = ROOT / "COMMANDS.md"
@@ -94,8 +94,9 @@ def _parsers() -> list[tuple[str, str, argparse.ArgumentParser]]:
                     found.append((name, helps.get(name, ""), sub))
     for name in cli.DELEGATED:
         extras = {"kb": [[], ["recheck-run"], ["recheck-watch"], ["pattern"], ["dispute"], ["bench", "run"]],
-                  "lab": [[], ["run", "start"], ["run", "keep"], ["run", "end"], ["run", "status"], ["run", "clear"],
-                          ["run", "progress"],
+                  # every action of `awb lab run` by the list its dispatcher reads, and its Terraform part: a list
+                  # of its own here left `answer` and `terraform` out of the reference
+                  "lab": [[]] + [["run", a] for a in labclient.RUN_ACTIONS] + [["run", "terraform"],
                           ["kept", "drop"], ["obs", "put"], ["obs", "get"], ["obs", "status"], ["obs", "abort"],
                           ["obs", "link"], ["obs", "fetch"], ["obs", "hosts"], ["winpass"], ["migrate-veeam"],
                           ["logs", "mask"], ["names", "collect"], ["console"]],

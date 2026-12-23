@@ -100,6 +100,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from awb import oserr
 from awb import codes, config, intake, register
 
 EXIT_OK, EXIT_HELD, EXIT_ERROR = 0, 1, 2
@@ -179,16 +180,25 @@ def ask_forms(p: config.Paths, customer: str, read=None, tty=None, allow_none: b
     return added
 
 
+# why the last `_from_bucket` could not read the bucket folder: one line, or empty
+BUCKET_CAUSE: list[str] = []
+
+
 def _from_bucket(p: config.Paths, code: str) -> dict | None:
     """The result of `bucket.fetch` for the project's in/ folder (the new files downloaded into the vault inbox
     under "files"); None when the bucket cannot be read here (no key, no folder)."""
     from awb import bucket, obs
 
+    BUCKET_CAUSE[:] = []
     try:
         c = bucket.client()
         with bucket.import_door():
             return bucket.fetch(p, c, code)
-    except (bucket.BucketError, obs.OBSError, OSError):
+    except bucket.BucketError as err:
+        BUCKET_CAUSE.append(" ".join(str(err).split()))        # codes, months and counts only, by its own rule
+        return None
+    except (obs.OBSError, OSError) as err:
+        BUCKET_CAUSE.append(type(err).__name__)
         return None
 
 
@@ -562,6 +572,7 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
     mapping = None
     dupes = None
     kept_before: tuple[str, str] | None = None
+    BUCKET_CAUSE[:] = []
     try:
         if redo:
             if files:
@@ -622,9 +633,16 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
                     _say("%s: %d file(s) of the vault inbox came from in/ of %s and stay there: awb import of that "
                          "project takes them" % (code, len(found) - len(files), ", ".join(others)))
         if not files:
-            if not RETRY:
+            if BUCKET_CAUSE:
+                # the bucket could not be read at all (the key service locked or down, no folder): "no new file in
+                # the bucket folder" said the opposite of what happened
+                _say("%s: the bucket folder in/ could not be read (%s), so no new file from it, and none in the "
+                     "vault inbox: nothing was imported" % (code, BUCKET_CAUSE[0]))
+            elif not RETRY:
                 _say("%s: no new file in the bucket folder in/ and none in the vault inbox" % code)
             return EXIT_OK
+        if where == "the vault inbox" and BUCKET_CAUSE:
+            _say("%s: the bucket folder in/ could not be read (%s)" % (code, BUCKET_CAUSE[0]))
         _say("%s: %d file(s) from %s" % (code, len(files), where))
         files = _hold_report_workbooks(p, code, files)
         if not files:
@@ -1150,7 +1168,7 @@ def main(argv: list[str] | None = None) -> int:
         print(text if text.startswith("held: ") else "awb import: %s" % text, file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb import: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb import: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
 
 
@@ -1195,7 +1213,7 @@ def _dry_failed(args) -> int:
         print(str(err), file=sys.stderr)
         return EXIT_ERROR
     except OSError as err:
-        print("awb import: %s (operating system error)" % type(err).__name__, file=sys.stderr)
+        print("awb import: %s" % oserr.line(err), file=sys.stderr)
         return EXIT_ERROR
     return EXIT_OK
 
