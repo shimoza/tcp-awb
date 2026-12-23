@@ -33,23 +33,27 @@ def _clone(home, packed: bool = False):
     return clone
 
 
-def _not_mine_alone(clone) -> None:
-    """What the pinned clone refuses like another owner: a folder that others may write."""
-    os.chmod(clone, 0o777)
+def _not_mine(clone, monkeypatch) -> None:
+    """The clone of the owner before the work user: another uid, written by nobody else. (A clone that others may
+    write is no record at all: test_dataset_clone_pin.py.)"""
+    for folder in (clone, clone / ".git"):
+        os.chmod(folder, 0o755)
+    other = os.geteuid() + 1
+    monkeypatch.setattr(dataset.os, "geteuid", lambda: other)
     with pytest.raises(dataset.DatasetError):
         dataset._pin_clone(clone)
 
 
 @pytest.mark.parametrize("packed", [False, True], ids=["loose refs", "packed refs"])
-def test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files(home, packed):
+def test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files(home, packed, monkeypatch):
     clone = _clone(home, packed)
     assert dataset.release_dates(home, "2026-12-21") == ["2026-12-07", "2026-12-14", "2026-12-21"]
-    _not_mine_alone(clone)
+    _not_mine(clone, monkeypatch)
     assert dataset.release_dates(home, "2026-12-21") == ["2026-12-07", "2026-12-14", "2026-12-21"]
 
 
-def test_the_build_refuses_a_lost_record_also_before_a_clone_that_is_not_its_own(home, facts):
-    _not_mine_alone(_clone(home))
+def test_the_build_refuses_a_lost_record_also_before_a_clone_that_is_not_its_own(home, facts, monkeypatch):
+    _not_mine(_clone(home), monkeypatch)
     with pytest.raises(dataset.DatasetError) as err:
         dataset.build(home, today=DAY)
     assert "%s is missing although 2 release(s) are public (the newest 2026-12-14)" % kbreview.RELEASED \
@@ -58,7 +62,7 @@ def test_the_build_refuses_a_lost_record_also_before_a_clone_that_is_not_its_own
 
 def test_tags_that_cannot_be_read_at_all_stop_the_build_and_never_read_as_no_release(home, facts, monkeypatch):
     clone = _clone(home)
-    _not_mine_alone(clone)
+    _not_mine(clone, monkeypatch)
     assert not dataset.tags_unread(home)
     monkeypatch.setattr(dataset, "_tag_names", lambda clone: None)
     assert dataset.release_dates(home, "2026-12-21") is None            # the README names no count then
@@ -70,3 +74,13 @@ def test_tags_that_cannot_be_read_at_all_stop_the_build_and_never_read_as_no_rel
 def test_no_clone_is_the_state_before_the_first_release(home):
     assert dataset.release_dates(home, "2026-12-21") is None and not dataset.tags_unread(home)
     assert dataset._tag_names(home.shared / "nothing-here") is None
+
+
+def test_a_clone_others_may_write_names_no_release(home):
+    clone = _clone(home)
+    for folder in (clone, clone / ".git"):
+        os.chmod(folder, 0o755)
+    assert dataset._tag_names(clone) == ["2026-12-07", "2026-12-14", "not-a-date"]
+    os.chmod(clone / ".git", 0o775)
+    assert dataset._tag_names(clone) is None and dataset.release_dates(home, "2026-12-21") is None
+    assert dataset.tags_unread(home)                                    # so a build says it and never reads "none"
