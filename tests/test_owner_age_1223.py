@@ -228,6 +228,7 @@ def test_the_monday_mail_has_one_line_and_no_other_day_a_word(world):
     assert subject == "Workbench: 1 item wait on you"
     assert "the week: 1 closed by default, 1 parked, 0 unanswered for more than 7 days, 0 of them important: " \
            "awb owner status --aged\n" in body
+    assert body.splitlines()[1].startswith("the week: ")          # a long mail loses its end, never this line
     tuesday = sent(home, NOW + dt.timedelta(days=1))[0][1]
     assert "the week" not in tuesday and "aged" not in tuesday and "parked" not in tuesday
 

@@ -52184,8 +52184,57 @@
    "name": "a living transient timer is no failure",
    "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_living_transient_timer_is_no_failure",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_a_question_that_is_no_item_holds_the_turn_once",
+   "phase": "owner-age-2026-12-23",
+   "name": "a question that is no item holds the turn once",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_a_question_that_is_no_item_holds_the_turn_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_it_is_silent_when_the_question_is_an_item_or_it_cannot_decide",
+   "phase": "owner-age-2026-12-23",
+   "name": "it is silent when the question is an item or it cannot decide",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_it_is_silent_when_the_question_is_an_item_or_it_cannot_decide",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_question_before_a_closing_line_of_steps_counts",
+   "phase": "owner-age-2026-12-23",
+   "name": "the question before a closing line of steps counts",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_question_before_a_closing_line_of_steps_counts",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_a_russian_question_is_found_by_the_names_in_it",
+   "phase": "owner-age-2026-12-23",
+   "name": "a russian question is found by the names in it",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_a_russian_question_is_found_by_the_names_in_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_list_names_what_has_no_item_and_no_answer",
+   "phase": "owner-age-2026-12-23",
+   "name": "the list names what has no item and no answer",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_list_names_what_has_no_item_and_no_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_command_is_the_owners_and_an_unread_list_is_never_empty",
+   "phase": "owner-age-2026-12-23",
+   "name": "the command is the owners and an unread list is never empty",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_command_is_the_owners_and_an_unread_list_is_never_empty",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_sealed_host_reads_the_sessions_as_the_work_user",
+   "phase": "owner-age-2026-12-23",
+   "name": "the sealed host reads the sessions as the work user",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_sealed_host_reads_the_sessions_as_the_work_user",
+   "status": "pass"
   }
  ],
- "total_tests": 7455,
+ "total_tests": 7462,
  "checked": "2026-11-22"
 }

@@ -984,7 +984,8 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
                 and clock - float(run["last_ts"]) < RUN_USED_HOURS * 3600)
         out.append(Item(str(run.get("project") or "?"), _short(text), WHERE_SESSION,
                         "awb lab run end --tenant %s" % run["tenant"], source=text, quiet=used,
-                        important="resource" if left else ""))
+                        # a failed delete is a failure: it stands in every list and mail, not behind the first three
+                        important="resource" if left and run["why"] == "open" else ""))
     try:
         kept = labruns.kept(p, now)
     except Exception:
@@ -1713,13 +1714,15 @@ def mail(p: config.Paths | None = None, send=None, queue: Path | None = None, ru
 
     items, parked = collect(p, queue, runs, now=now)
     note_lines = notes(p=p, view="decisions")
-    if when.today(now or datetime.datetime.now(datetime.timezone.utc)).weekday() == 0 and week_line(now):
-        note_lines = [week_line(now)] + note_lines
-    if not items and not note_lines:
+    monday = when.today(now or datetime.datetime.now(datetime.timezone.utc)).weekday() == 0
+    week = week_line(now) if monday else ""
+    if not items and not note_lines and not week:
         return "empty"
     if send is None:
         return "not sent: no mail path"      # `awb owner status --mail` (awb/tcp/owner.py) passes the key service's
     lines = render(items, parked, note_lines, parked_items=[], mail=True)
+    if week:
+        lines.insert(1, week)               # near the top: a long mail loses its end (`fit`)
     unclear = sum(1 for it in items if it.unclear)
     if unclear:
         lines.insert(1, "%d unclear item%s, the project rewrites %s" % (

@@ -843,6 +843,12 @@ def main(argv: list[str] | None = None) -> int:
     last.add_argument("code", nargs="?", default=None, metavar="CODE", help="only the runs of this project")
     last.add_argument("-n", type=int, default=10, metavar="N", help="how many runs (default 10)")
     s.add_argument("--word", metavar="TEXT", help="his words for one item")
+    qs = sub.add_parser("questions", help="the questions the project sessions asked in the chat alone: the closing "
+                                          "words of the final messages of the last days that are no item of OPEN.md "
+                                          "and that no message of his followed; project, time and question only, "
+                                          "read only, no model")
+    qs.add_argument("--days", type=int, default=7, metavar="N", help="how many days back (default 7)")
+    qs.add_argument("--read", action="store_true", help=argparse.SUPPRESS)
     try:
         a = ap.parse_args(sys.argv[1:] if argv is None else argv)
     except SystemExit as exc:
@@ -859,6 +865,10 @@ def main(argv: list[str] | None = None) -> int:
         print("awb owner failed: %s, mail %s" % (a.unit, word))
         # "quiet" is the planned third failure of a window (unitfail.REPEAT_HOURS): the handler did its work
         return 0 if word in ("sent", "skipped", "quiet") else 1
+    if a.cmd == "questions":
+        from awb import chatquestions
+
+        return chatquestions.main(max(1, min(a.days, 60)), a.read)
     if a.cmd == "last":
         from awb import ownerrun
 

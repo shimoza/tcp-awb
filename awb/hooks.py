@@ -1989,13 +1989,22 @@ def hook_stop(data: dict) -> int:
         open_msg = None if notified or sidetree or ask else opensweep.reminder(root)
     except (OSError, UnicodeError, opensweep.OpenError):
         pass
+    question_msg = None
+    try:
+        from awb import chatquestions
+        # his word of 2026-12-23: a question that stands in the chat alone scrolls away; once per question
+        question_msg = None if notified or sidetree or ask else chatquestions.due(
+            config.paths(), root, data.get("transcript_path"))
+    except Exception:
+        question_msg = None
     # task GT: the stop hook never asks for a review, a tier or a request check
     said: list[str] = []
     sources: list[str] = []
     shaped = False
     for token, msg, note in (("ledger", draft_msg, True), ("harvest", harvest_msg, True),
                              ("contrib", contrib_msg, True), ("lessons", lessons_msg, True),
-                             ("late", late_msg, True), ("drafts", drafts_msg, False), ("open", open_msg, True)):
+                             ("late", late_msg, True), ("drafts", drafts_msg, False), ("open", open_msg, True),
+                             ("question", question_msg, True)):
         if not msg:
             continue
         sources.append(token)

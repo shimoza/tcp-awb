@@ -220,6 +220,11 @@ the mail shows these three and no other. A project whose paid resources run with
 says that it is not known. A day not reached in the expiry column of RESOURCES.md, "until DATE" in its note or the tag
 awb-expiry leaves a resource out.
 
+A question asked only in the chat scrolls away. When a project session ends its turn with a question to you that is no
+item of OPEN.md, the stop hook asks it once to write the item with its default and to repeat the question as the last
+line (`awb/chatquestions.py`). It stays silent when it cannot decide, and a question is asked about once.
+`awb owner questions` lists the ones of the last seven days that got no item and no answer.
+
 An owner item without a date that waits 21 days or longer since its last touch is parked (his yes U5 of 2026-12-21): it
 leaves the list and its count and shows under "parked: N items older than 21 days" with its age; `waits.tsv` counts
 it in a section `# parked` after the rows, not in the open count and the console shows it in the panel Parked of
