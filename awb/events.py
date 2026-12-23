@@ -533,6 +533,12 @@ def observe_jobs(units: list[dict], seen: dict | None, *, board: Path | None = N
             stamp = _z(begun)
             prev = seen.get(unit) or {}
             if prev.get("start") != stamp:
+                if prev.get("open") and not prev.get("done") and not first:
+                    # the next run began before a tick saw the long one end: its start stayed without an end and
+                    # the job stood under "Running now" for good. Its result is gone with the unit's new state (a
+                    # failed unit reaches the owner by its own mail), so the end is written as ok at the latest
+                    # moment it can have ended, the start of the next run.
+                    end("job", unit, "ok", board=board, now=begun)
                 prev = {"start": stamp, "open": False, "done": False}
             exited = u.get("exit")
             finished = not u.get("active") and isinstance(exited, dt.datetime) and exited >= begun

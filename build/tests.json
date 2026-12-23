@@ -51519,8 +51519,22 @@
    "name": "a bump at the end of the numbers is refused and the row stays",
    "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_a_bump_at_the_end_of_the_numbers_is_refused_and_the_row_stays",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_events_job_reset_1223.py::test_the_start_of_a_long_run_is_closed_when_the_next_run_has_begun",
+   "phase": "bughunt-2026-12-23",
+   "name": "the start of a long run is closed when the next run has begun",
+   "run": ".venv/bin/pytest tests/test_events_job_reset_1223.py::test_the_start_of_a_long_run_is_closed_when_the_next_run_has_begun",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_events_job_reset_1223.py::test_a_run_whose_end_was_seen_gets_no_second_end",
+   "phase": "bughunt-2026-12-23",
+   "name": "a run whose end was seen gets no second end",
+   "run": ".venv/bin/pytest tests/test_events_job_reset_1223.py::test_a_run_whose_end_was_seen_gets_no_second_end",
+   "status": "pass"
   }
  ],
- "total_tests": 7360,
+ "total_tests": 7362,
  "checked": "2026-11-22"
 }
