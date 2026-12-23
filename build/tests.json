@@ -52177,8 +52177,99 @@
    "name": "a fact named by its id is found by its id",
    "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_a_fact_named_by_its_id_is_found_by_its_id",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_refusal_of_the_model_service_is_a_sentence_and_never_a_status",
+   "phase": "console-polish-2026-12-24",
+   "name": "a refusal of the model service is a sentence and never a status",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_refusal_of_the_model_service_is_a_sentence_and_never_a_status",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_only_a_try_that_never_reached_the_service_counts_as_not_answered",
+   "phase": "console-polish-2026-12-24",
+   "name": "only a try that never reached the service counts as not answered",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_only_a_try_that_never_reached_the_service_counts_as_not_answered",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_refused_try_costs_nobody_a_question_or_a_token",
+   "phase": "console-polish-2026-12-24",
+   "name": "a refused try costs nobody a question or a token",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_refused_try_costs_nobody_a_question_or_a_token",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_missing_key_and_too_little_budget_cost_no_question_either",
+   "phase": "console-polish-2026-12-24",
+   "name": "a missing key and too little budget cost no question either",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_missing_key_and_too_little_budget_cost_no_question_either",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_terminal_gives_the_question_back_too",
+   "phase": "console-polish-2026-12-24",
+   "name": "the terminal gives the question back too",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_terminal_gives_the_question_back_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_refund_never_goes_below_zero",
+   "phase": "console-polish-2026-12-24",
+   "name": "a refund never goes below zero",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_refund_never_goes_below_zero",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_mail_goes_along_with_the_question_as_written",
+   "phase": "console-polish-2026-12-24",
+   "name": "a mail goes along with the question as written",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_mail_goes_along_with_the_question_as_written",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_mail_has_a_limit_and_must_be_text",
+   "phase": "console-polish-2026-12-24",
+   "name": "a mail has a limit and must be text",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_mail_has_a_limit_and_must_be_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_ask_page_without_a_script_takes_the_mail_and_says_why",
+   "phase": "console-polish-2026-12-24",
+   "name": "the ask page without a script takes the mail and says why",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_ask_page_without_a_script_takes_the_mail_and_says_why",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_sends_the_mail_and_shows_the_answer_with_its_facts",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page sends the mail and shows the answer with its facts",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_sends_the_mail_and_shows_the_answer_with_its_facts",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_says_why_no_answer_came_and_keeps_the_text",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page says why no answer came and keeps the text",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_says_why_no_answer_came_and_keeps_the_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_waits_its_turn_with_the_same_request",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page waits its turn with the same request",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_waits_its_turn_with_the_same_request",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_and_the_service_have_the_same_limits",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page and the service have the same limits",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_and_the_service_have_the_same_limits",
+   "status": "pass"
   }
  ],
- "total_tests": 7454,
+ "total_tests": 7467,
  "checked": "2026-11-22"
 }

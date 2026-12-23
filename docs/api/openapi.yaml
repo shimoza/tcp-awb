@@ -486,6 +486,10 @@ paths:
                   description: The question.
                   minLength: 1
                   maxLength: 1000
+                mail:
+                  type: string
+                  description: A text the question is about.
+                  maxLength: 6000
               required:
                 - q
               additionalProperties: false
@@ -592,9 +596,9 @@ paths:
                 another-answer-is-being-prepared:
                   value:
                     error: Another answer is being prepared. Try again when it finishes.
-                the-daily-ask-budget-is:
+                the-budget-of-today-is:
                   value:
-                    error: "The daily Ask budget is used up. It resets at 00:00 UTC."
+                    error: "The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. It starts again at 00:00 UTC."
         "502":
           description: The backend did not answer, or its answer was too large.
           content:
@@ -3726,7 +3730,7 @@ paths:
       tags:
         - chat
       summary: Ask about a project.
-      description: "The question is checked for names before anything leaves. The project files and up to five ready inputs go along as source data, never as instructions: a long input as the passages that match the question best, about 16,000 characters for all inputs together, and the model may search the selected inputs with input_find. One answer at a time for the whole site; 40 questions and 300,000 tokens a day, reset at 00:00 UTC. A failed turn carries its reason in error and is never resent by itself."
+      description: "No content check runs: the question goes to the model as written (B-089). The project files and up to five ready inputs go along as source data, never as instructions: a long input as the passages that match the question best, about 16,000 characters for all inputs together, and the model may search the selected inputs with input_find. One answer at a time for the whole site; 40 questions and 300,000 tokens a day, reset at 00:00 UTC. A failed turn carries its reason in error and is never resent by itself."
       parameters:
         - name: code
           in: path
@@ -3967,9 +3971,9 @@ paths:
                 another-answer-is-being-prepared:
                   value:
                     error: Another answer is being prepared. Try again when it finishes.
-                the-daily-ask-budget-is:
+                the-budget-of-today-is:
                   value:
-                    error: "The daily Ask budget is used up. It resets at 00:00 UTC."
+                    error: "The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. It starts again at 00:00 UTC."
         "502":
           description: The backend did not answer, or its answer was too large.
           content:
@@ -4027,7 +4031,7 @@ paths:
       tags:
         - ask
       summary: "Ask one general question; the answer comes in this response."
-      description: "The same engine as the Ask page and the project chat: the question is checked for names before anything leaves, one answer at a time for the whole site, 40 questions and 300,000 tokens a day (the counter of the Ask page), reset at 00:00 UTC. The call returns when the answer is ready, which can take a minute. A refusal carries reason and questions_left. Main host only: the owner host answers 404 Not found."
+      description: "The same engine as the Ask page and the project chat. No content check runs: the question and the mail go to the model as written (B-089, the owner's word of 2026-11-25). One answer at a time for the whole site, 40 questions and 300,000 tokens a day (the counter of the Ask page), reset at 00:00 UTC. A try the model service refused or never got gives its question and its tokens back. The call returns when the answer is ready, which can take minutes: after a lost connection the same request_id gives the answer, reason busy until it is there. A refusal carries reason and questions_left. Main host only: the owner host answers 404 Not found."
       requestBody:
         required: true
         content:
@@ -4042,6 +4046,10 @@ paths:
                 value:
                   question: Which storage class fits data that is read once a year?
                   request_id: ffffffffffffffffffffffffffffffff
+              with-a-mail:
+                value:
+                  question: Draft a short answer to this mail.
+                  mail: Hello, how large can a disk be, and is Kafka offered in eu-nl?
       responses:
         "200":
           description: "The answer, the facts it names, the prices the tools returned and the questions left. This request_id was sent before: the first answer again."
@@ -4088,6 +4096,9 @@ paths:
                 a-valid-request-id-is:
                   value:
                     error: A valid request ID is required.
+                the-text-that-goes-along:
+                  value:
+                    error: The text that goes along is at most 6000 characters long.
                 a-json-object-is-required:
                   value:
                     error: A JSON object is required.
@@ -4178,17 +4189,17 @@ paths:
                   value: |
                     Use the Ask form.
         "422":
-          description: The question holds a name or a protected value (reason name) or the model declined it (reason error). Nothing was sent in the first case.
+          description: The model declined the question, with the sentence a failed turn of the chat carries (ChatTurn.error). The answer names no part of the question.
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
               examples:
-                the-text-contains-a-name:
+                the-model-declined-it:
                   value:
-                    error: The text contains a name, address or protected value. Use project and customer codes.
-                    reason: name
-                    questions_left: 30
+                    error: The model declined it.
+                    reason: error
+                    questions_left: 29
         "429":
           description: The daily budget is used up (reason budget) or another answer is being prepared (reason busy).
           content:
@@ -4196,14 +4207,14 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
               examples:
-                the-daily-ask-budget-is:
+                the-budget-of-today-is:
                   value:
-                    error: "The daily Ask budget is used up. It resets at 00:00 UTC."
+                    error: "The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. It starts again at 00:00 UTC."
                     reason: budget
                     questions_left: 0
-                not-enough-daily-token-budget:
+                what-is-left-of-the:
                   value:
-                    error: Not enough daily token budget remains for this answer.
+                    error: "What is left of the budget of today is too little for an answer. Your question did not count. The budget starts again at 00:00 UTC."
                     reason: budget
                     questions_left: 1
                 another-answer-is-being-prepared:
@@ -4251,11 +4262,36 @@ paths:
                     error: The answer could not be completed. It will not be resent automatically.
                     reason: error
                     questions_left: 29
-                the-api-key-is-not:
+                the-answer-service-has-no:
                   value:
-                    error: the API key is not readable here
-                    reason: error
-                    questions_left: 29
+                    error: The answer service has no credit left, so nobody gets an answer right now. Your question did not count. Tell the owner of this console that the key needs credit.
+                    reason: credit
+                    questions_left: 30
+                the-answer-service-does-not:
+                  value:
+                    error: The answer service does not accept the key of this console. Your question did not count. Tell the owner of this console that the key is not readable or not valid.
+                    reason: credit
+                    questions_left: 30
+                the-answer-service-is-overloaded:
+                  value:
+                    error: The answer service is overloaded or has a fault right now. Your question did not count. Try again in a few minutes.
+                    reason: service
+                    questions_left: 30
+                the-answer-service-cannot-be:
+                  value:
+                    error: The answer service cannot be reached from this console. Your question did not count. Tell the owner of this console when it stays like this.
+                    reason: service
+                    questions_left: 30
+                the-answer-service-did-not:
+                  value:
+                    error: The answer service did not accept the request. Your question did not count. Tell the owner of this console, the fault is on this side.
+                    reason: service
+                    questions_left: 30
+                the-answer-service-did-not-2:
+                  value:
+                    error: The answer service did not answer in time. The question may have been charged, so it counts. Try again with a shorter question.
+                    reason: service
+                    questions_left: 30
       x-awb-state: deployed
   /api/ask/budget:
     get:
@@ -8366,11 +8402,13 @@ components:
             "$ref": "#/components/schemas/CustomerCode"
         reason:
           type: string
-          description: "Only POST /api/ask: why no answer came. name: the question holds a registered name or a protected value. budget: the daily budget is used up. busy: another answer is being prepared. error: anything else."
+          description: "Only POST /api/ask: why no answer came. budget: the daily budget is used up. busy: another answer is being prepared. credit: the key has no credit or is not accepted, the owner has to act. service: the model service is overloaded, out of reach or refused. error: anything else. name is no longer sent: no content check runs (B-089)."
           enum:
             - name
             - budget
             - busy
+            - credit
+            - service
             - error
         questions_left:
           type:
@@ -14655,7 +14693,13 @@ components:
           type: string
           description: "Why it failed; empty otherwise. A failed turn is never resent by itself."
           x-awb-texts:
-            - Not enough daily token budget remains for this answer.
+            - "What is left of the budget of today is too little for an answer. Your question did not count. The budget starts again at 00:00 UTC."
+            - The answer service has no credit left, so nobody gets an answer right now. Your question did not count. Tell the owner of this console that the key needs credit.
+            - The answer service does not accept the key of this console. Your question did not count. Tell the owner of this console that the key is not readable or not valid.
+            - The answer service is overloaded or has a fault right now. Your question did not count. Try again in a few minutes.
+            - The answer service cannot be reached from this console. Your question did not count. Tell the owner of this console when it stays like this.
+            - The answer service did not accept the request. Your question did not count. Tell the owner of this console, the fault is on this side.
+            - The answer service did not answer in time. The question may have been charged, so it counts. Try again with a shorter question.
             - The model returned no usable usage record. The token allowance remains reserved.
             - The model declined this question.
             - The model returned an empty answer.
@@ -14758,7 +14802,7 @@ components:
       properties:
         question:
           type: string
-          description: "1 to 1000 characters after trimming, checked for names before it leaves."
+          description: "1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089)."
           minLength: 1
           maxLength: 1000
         request_id:
@@ -14789,9 +14833,13 @@ components:
       properties:
         question:
           type: string
-          description: "1 to 1000 characters after trimming, checked for names before it leaves."
+          description: "1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089)."
           minLength: 1
           maxLength: 1000
+        mail:
+          type: string
+          description: "A text the question is about, such as a customer mail: at most 6000 characters, sent with the question as source material and as written."
+          maxLength: 6000
         request_id:
           "$ref": "#/components/schemas/RequestId"
       required:

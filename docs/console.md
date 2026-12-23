@@ -175,17 +175,17 @@ counted. The daily budget of 40 questions and 300,000 tokens is counted the same
 fit in the tokens and the token budget now ends the day before the question count does when questions are hard.
 The console reaches the same Ask through a JSON API on the main host: `POST /api/ask` with `{"question": "..."}`
 answers the text, the fact ids it names, the prices it used and the questions left today; `GET /api/ask/budget`
-returns the questions left. It shares the daily budget and the name check with the Ask page. A refusal says why:
-`name` (a registered name: write the code), `budget` (used up until 00:00 UTC), `busy` or `error`. The contract is
-`docs/api/openapi.yaml`. The project chat, the Ask API, the Ask page and `awb ask QUESTION` in the terminal run one
-engine: the same model loop, the same budget (an unreadable usage record refuses) and the same check of the tool
-answers and the answer.
-Every door that sends or shows a text runs the same screen (`check.screen`): the Ask question, the project chat, the
-working copy of an imported material and the owner status. It looks for registered names,
-structured data, secrets, tokens, private keys and home paths, also behind base64 and hex. The owner status refuses
-names and secrets only, the others refuse. The project read API of the console shows the files of a project as
-written (DMZ 4: no content check inside). The table
-"One text screen" in `INTERFACES.md` lists each door.
+returns the questions left. It shares the daily budget with the Ask page. A refusal says why: `budget` (used up until
+00:00 UTC), `busy`, `credit` (the key has no credit or is not accepted: the owner acts), `service` (the model service
+is overloaded or out of reach) or `error`. The contract is `docs/api/openapi.yaml`. The project chat, the Ask API, the Ask page and `awb ask QUESTION` in the terminal run one
+engine: the same model loop and the same budget (an unreadable usage record refuses).
+
+What a person types into Ask or a project chat goes to the model **as written: no content check runs on it**, neither for
+names nor for secrets, and none on the tool answers and the answer (B-089, the owner's word of 2026-11-25). The checks
+stand at the entry (`awb import`) and at the exit, never inside ([dmz.md](dmz.md)); the model is the one the sessions use
+anyway, and Ask is inside. So the page asks the person to leave out names, passwords and keys. The project read API and
+the owner status run no check either. The one door of the console that still refuses is the working copy of an imported
+material, which is the entry. The table "One text screen" in `INTERFACES.md` lists each door.
 
 The console page lives in the repository as `awb/tcp/web/portal.html` and ships with `sudo awb deploy`: when its
 bytes differ from the live page, the deploy publishes it through the same checks and backup as `awb web publish`
@@ -224,6 +224,15 @@ price list of the region (`awb price snapshot`) or a row of `rules/facts-availab
 same rows the dataset gets. Without a proof it reads "Not proven", never yes and never no. The service description
 covers eu-de and eu-nl; for eu-ch2 the page says so and gives no answer. A search takes the name, the short name or an
 everyday word of `rules/kb-synonyms.txt` (kafka, bucket, load balancer).
+
+**Ask** (`#ask`, and `/ask` as a page without a script) takes a question of up to 1000 characters and a mail or another
+text it is about of up to 6000 characters, such as a customer mail with five questions; both together fit one request of
+the gateway. When no answer comes the page says why in a sentence and what to do: no credit or a bad key (tell the
+owner), an overloaded service (try again), the budget of the day. A try the model service refused or never got gives its
+question and its reserved tokens back, so eleven failed tries no longer close Ask for everybody. A call that was sent
+and not answered in time keeps its reservation, since it may have been charged. One answer is prepared at a time: the
+page waits its turn with the same `request_id`, and a lost connection costs neither the answer nor a second question.
+The host log names the HTTP status of a refused call, the page never does.
 
 ## Project requests of readers
 

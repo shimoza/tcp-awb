@@ -78,7 +78,25 @@ CHECK_DOWN = "The data check is unavailable. Nothing was sent."
 USAGE_DOWN = "The usage record is unavailable. No new questions can be sent."
 NAME_FOUND = "The text contains a name, address or protected value. Use project and customer codes."
 BUSY = "Another answer is being prepared. Try again when it finishes."
-BUDGET_SPENT = "The daily Ask budget is used up. It resets at 00:00 UTC."
+BUDGET_SPENT = ("The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. "
+                "It starts again at 00:00 UTC.")
+SHORT_BUDGET = ("What is left of the budget of today is too little for an answer. Your question did not count. The budget "
+                "starts again at 00:00 UTC.")
+NO_ANSWERS = (
+    ("The answer service has no credit left, so nobody gets an answer right now. Your question did not count. Tell the "
+     "owner of this console that the key needs credit.", "credit"),
+    ("The answer service does not accept the key of this console. Your question did not count. Tell the owner of this "
+     "console that the key is not readable or not valid.", "credit"),
+    ("The answer service is overloaded or has a fault right now. Your question did not count. Try again in a few "
+     "minutes.", "service"),
+    ("The answer service cannot be reached from this console. Your question did not count. Tell the owner of this "
+     "console when it stays like this.", "service"),
+    ("The answer service did not accept the request. Your question did not count. Tell the owner of this console, the "
+     "fault is on this side.", "service"),
+    ("The answer service did not answer in time. The question may have been charged, so it counts. Try again with a "
+     "shorter question.", "service"),
+)
+"""The sentences of awb/tcp/ask.py for a call of the model service without an answer, each with its reason."""
 PROJECT_GONE = "This project is unavailable."
 CONTEXT_FAILED = "Project context could not be loaded. Nothing was sent."
 SNAPSHOT_TOO_LARGE = "The project snapshot is too large."
@@ -143,7 +161,7 @@ IMPORT_MESSAGES = [
     "Ready text copy from the project folder.",
 ]
 TURN_FAILURES = [
-    "Not enough daily token budget remains for this answer.",
+    SHORT_BUDGET, *(text for text, _ in NO_ANSWERS),
     "The model returned no usable usage record. The token allowance remains reserved.",
     "The model declined this question.",
     "The model returned an empty answer.",
@@ -747,9 +765,11 @@ def _schemas_error(summary: dict) -> dict:
                                 "request_id."),
             "code": string("The code the stuck submission reserved."),
             "matches": array(ref("CustomerCode"), "Existing customers with the same name."),
-            "reason": string("Only POST /api/ask: why no answer came. name: the question holds a registered name or a "
-                             "protected value. budget: the daily budget is used up. busy: another answer is being "
-                             "prepared. error: anything else.", enum=["name", "budget", "busy", "error"]),
+            "reason": string("Only POST /api/ask: why no answer came. budget: the daily budget is used up. busy: "
+                             "another answer is being prepared. credit: the key has no credit or is not accepted, the "
+                             "owner has to act. service: the model service is overloaded, out of reach or refused. "
+                             "error: anything else. name is no longer sent: no content check runs (B-089).",
+                             enum=["name", "budget", "busy", "credit", "service", "error"]),
             "questions_left": integer("Only POST /api/ask: the questions left today; null when the usage record "
                                       "cannot be read.", nullable=True),
         }, required=["error"], description="A refusal of a backend."),
@@ -2414,7 +2434,7 @@ def _schemas_docs_review_action() -> dict:
             "model": string("The model that answers."),
         }),
         "ChatRequest": obj({
-            "question": string("1 to 1000 characters after trimming, checked for names before it leaves.",
+            "question": string("1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089).",
                                minLength=1, maxLength=1000),
             "request_id": ref("RequestId"),
             "material_ids": array(ref("MaterialId"), "Up to five ready inputs of this project, each once.",
@@ -2422,8 +2442,10 @@ def _schemas_docs_review_action() -> dict:
         }, required=["question", "request_id"], closed=True),
         "ChatAccepted": obj({"turn": ref("ChatTurn"), "budget": ref("Budget")}),
         "AskRequest": obj({
-            "question": string("1 to 1000 characters after trimming, checked for names before it leaves.",
+            "question": string("1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089).",
                                minLength=1, maxLength=1000),
+            "mail": string("A text the question is about, such as a customer mail: at most 6000 characters, sent with "
+                           "the question as source material and as written.", maxLength=6000),
             "request_id": ref("RequestId"),
         }, required=["question"], closed=True,
             description="request_id is optional: the same one with the same question returns the first answer "
@@ -2568,7 +2590,9 @@ def _page_paths() -> dict:
                 "503": refusal("A check or the usage record is unavailable.", CHECK_LOCKED, CHECK_DOWN, USAGE_DOWN,
                                "The question could not be accepted. Check the conversation before trying again."),
                 "502": API_COMMON["502"],
-            }, body=form_body(obj({"q": string("The question.", minLength=1, maxLength=1000)}, closed=True),
+            }, body=form_body(obj({"q": string("The question.", minLength=1, maxLength=1000),
+                               "mail": string("A text the question is about.", maxLength=6000)}, required=["q"],
+                              closed=True),
                               {"question": {"q": "Which flavors does the region eu-de offer for SAP HANA?"}}),
                 api=False, post=True, state="deployed"),
         },
@@ -2951,16 +2975,17 @@ def _ask_api_paths() -> dict:
                               ref("AskAnswer"), {"answered": ASK_ANSWER}),
                 "400": refusal("The question or the request_id cannot be used.",
                                "Write a question of 1 to 1000 characters.", "A valid request ID is required.",
+                               "The text that goes along is at most 6000 characters long.",
                                "A JSON object is required.", "The request could not be read."),
                 "409": refusal("The request_id belongs to another question.",
                                "This request ID belongs to another question."),
-                "422": refusal("The question holds a name or a protected value (reason name) or the model "
-                               "declined it (reason error). Nothing was sent in the first case.",
-                               {"error": NAME_FOUND, "reason": "name", "questions_left": 30}),
+                "422": refusal("The model declined the question, with the sentence a failed turn of the chat carries "
+                               "(ChatTurn.error). The answer names no part of the question.",
+                               {"error": "The model declined it.", "reason": "error", "questions_left": 29}),
                 "429": refusal("The daily budget is used up (reason budget) or another answer is being prepared "
                                "(reason busy).",
                                {"error": BUDGET_SPENT, "reason": "budget", "questions_left": 0},
-                               {"error": "Not enough daily token budget remains for this answer.",
+                               {"error": SHORT_BUDGET,
                                 "reason": "budget", "questions_left": 1},
                                {"error": BUSY, "reason": "busy", "questions_left": 30}),
                 "503": refusal("A check or the usage record is unavailable or the answer failed (reason error). "
@@ -2970,18 +2995,23 @@ def _ask_api_paths() -> dict:
                                {"error": USAGE_DOWN, "reason": "error", "questions_left": None},
                                {"error": "The answer could not be completed. It will not be resent automatically.",
                                 "reason": "error", "questions_left": 29},
-                               {"error": "the API key is not readable here", "reason": "error",
-                                "questions_left": 29}),
+                               *({"error": text, "reason": reason, "questions_left": 30}
+                                 for text, reason in NO_ANSWERS)),
                 "405": gateway("Another method than POST.", "Method not allowed."),
-            }, description="The same engine as the Ask page and the project chat: the question is checked for names "
-                           "before anything leaves, one answer at a time for the whole site, 40 questions and 300,000 "
-                           "tokens a day (the counter of the Ask page), reset at 00:00 UTC. The call returns when the "
-                           "answer is ready, which can take a minute. A refusal carries reason and questions_left. "
+            }, description="The same engine as the Ask page and the project chat. No content check runs: the question "
+                           "and the mail go to the model as written (B-089, the owner's word of 2026-11-25). One answer at a time for the whole site, 40 questions and 300,000 "
+                           "tokens a day (the counter of the Ask page), reset at 00:00 UTC. A try the model service "
+                           "refused or never got gives its question and its tokens back. The call returns when the "
+                           "answer is ready, which can take minutes: after a lost connection the same request_id "
+                           "gives the answer, reason busy until it is there. A refusal carries reason and questions_left. "
                            "Main host only: the owner host answers 404 Not found.",
             parameters=None, body=json_body("AskRequest", {
                 "question": {"question": "Which storage class fits data that is read once a year?"},
                 "with-a-request-id": {"question": "Which storage class fits data that is read once a year?",
-                                      "request_id": REQ}}), post=True, state="deployed")},
+                                      "request_id": REQ},
+                "with-a-mail": {"question": "Draft a short answer to this mail.",
+                                "mail": "Hello, how large can a disk be, and is Kafka offered in eu-nl?"}}),
+            post=True, state="deployed")},
         "/api/ask/budget": {"get": operation(
             "askBudget", "ask", "The questions left today.", {
                 "200": answer("The budget of the Ask page and the chat, one counter.", ref("Budget"),
@@ -3027,7 +3057,7 @@ def _chat_paths() -> dict:
                                CHECK_LOCKED, CHECK_DOWN, CONTEXT_FAILED, PROJECT_GONE, SNAPSHOT_TOO_LARGE,
                                USAGE_DOWN, "The selected input could not be read. Nothing was sent.", INPUT_DOWN,
                                "The local response exceeds the size limit."),
-            }, description="The question is checked for names before anything leaves. The project files and up to "
+            }, description="No content check runs: the question goes to the model as written (B-089). The project files and up to "
                            "five ready inputs go along as source data, never as instructions: a long input as the "
                            "passages that match the question best, about 16,000 characters for all inputs together, "
                            "and the model may search the selected inputs with input_find. One answer at a time "

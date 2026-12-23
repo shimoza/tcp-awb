@@ -35,6 +35,7 @@ FONTS = {'/fonts/InterVariable.woff2': ('InterVariable.woff2', '693b77d4f32ee9b8
 Inter 4.1 of rsms/inter (SIL OFL 1.1, the licence in awb/tcp/web/fonts/). A binary never enters the repository (the
 commit gate calls it opaque), so the owner installs it next to the page; a file with another hash is not served."""
 MAX_BODY = 16_384
+ASK_FORM_BODY = 48 * 1024        # the form of /ask with a mail: awb/tcp/ask.py FORM_BYTES
 MAX_UPLOAD = 25 * 1024 * 1024   # one file of the owner page into a project's in/: bucket_layout.MAX_UPLOAD
 UPLOAD_PATH = re.compile(r'/api/projects/tcp-[a-z2-7]{4}/materials/upload')
 MAX_RESPONSE = 12 * 1024 * 1024
@@ -1695,7 +1696,8 @@ class Gateway(BaseHTTPRequestHandler):
             if self.headers.get('Sec-Fetch-Site') not in {None, 'same-origin', 'none'}:
                 self.reply(403, b'Cross-site requests are not allowed.\n')
                 return
-            body = self.read_body('application/json' if is_chat else 'application/x-www-form-urlencoded')
+            body = (self.read_body('application/json') if is_chat
+                    else self.read_body('application/x-www-form-urlencoded', ASK_FORM_BODY))
             if body is None:
                 return
         else:
