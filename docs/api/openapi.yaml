@@ -2141,7 +2141,7 @@ paths:
       tags:
         - reference
       summary: The checked facts that carry the words searched for.
-      description: "The facts that match the words, best first, with the query and the count withheld: retired entries are left out, every entry passes the name check of today's register and a name registered after its add is counted in withheld and never shown. Reads the knowledge base only."
+      description: "The facts that match the words, best first (an everyday word for the same thing counts too: maximum finds capped, disk finds storage), with the query and the count withheld: retired entries are left out, every entry passes the name check of today's register and a name registered after its add is counted in withheld and never shown. Reads the knowledge base only."
       parameters:
         - name: q
           in: query
@@ -2171,6 +2171,10 @@ paths:
                         checked: "2026-10-04"
                         expires: "2027-04-04"
                         expired: false
+                        lacks: []
+                        source: "https://docs.example.test/obs/storage-classes, read 2026-10-04"
+                        links:
+                          - "https://docs.example.test/obs/storage-classes"
         "400":
           description: No words to search for.
           content:
@@ -8863,6 +8867,19 @@ components:
         expired:
           type: boolean
           description: true when expires is before today.
+        source:
+          type: string
+          description: "Where the fact comes from, as its entry names it: a page, a section, a call or a test."
+        links:
+          type: array
+          description: The web addresses the source names.
+          items:
+            type: string
+        lacks:
+          type: array
+          description: "The words of the question the fact has no word for; empty when it has all."
+          items:
+            type: string
       required:
         - id
         - statement
@@ -8871,6 +8888,9 @@ components:
         - checked
         - expires
         - expired
+        - source
+        - links
+        - lacks
     KbAnswer:
       type: object
       description: The facts that carry the words searched for.

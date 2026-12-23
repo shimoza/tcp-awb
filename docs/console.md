@@ -199,6 +199,16 @@ field `unread` (`awb/tcp/unread.py`): a source that is there and cannot be read,
 limit; a missing file is an empty list. The tile or table then says "not read" in amber and the tile "Not read" on the
 System page lists them all. A new list with a source of its own gets its check there.
 
+## The pages an engineer works with
+
+**Knowledge** searches the checked facts (`GET /api/kb`). Every fact shows its statement, its source with the links it
+names, the day it was checked and how it is known, in words: tested on the platform (`live`), contract, documentation
+(`docs`), told and not proven (`said`), assumption (`assumed`). `Check due` is an expired fact. The search of this
+page (`awb/tcp/web/factsearch.py`) ranks a little differently from `awb kb find`: an everyday word for the same thing
+counts (maximum and capped, disk and storage), a tag that names the service counts and a question for a size prefers a
+fact with an amount. A fact lists the words of the question it does not mention. When every fact lacks one, the page
+says that the answer may not be checked yet: a missing fact is never made up.
+
 ## Project requests of readers
 
 A reader of the portal cannot create a project: creation and the customer list live on the owner host (T9 step 2),

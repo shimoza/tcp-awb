@@ -1497,6 +1497,15 @@ never a value), as is a gate that cannot run. The root path imports neither
 - `recipes/*.json`: the recipes; `recipes/README.md`: the format. `tests/lab_fake.py`: `FakeKeyService` (an
   invented cloud behind the call socket's answer shape) and `Clock`.
 
+## The reader pages of the console (2026-12-24)
+
+- `awb/tcp/web/factsearch.py`: `find(text, where) -> [(score, entry, lacks)]`, the search of the Knowledge page: the
+  mean of `kb.find` and a ranking in which a word of `GROUPS` counts `SAME` of the word itself, a tag of a named
+  service `TAG` more and an amount `AMOUNT` more when the question asks how much room there is; below `WEAK` of the
+  best score nothing is returned. `lacks` are the words of the question the entry has no word for.
+- `reader_api.links(source) -> [url]`: the https addresses of a source.
+- `tests/portalpage.py`: `run(code, answers, hash_)` runs the page's own script under node over a tiny DOM.
+
 ## The Ask API (2026-10-13)
 
 Two routes of the main host for the console, served by `awb/tcp/web/chat_service.py` (the service behind the Ask page

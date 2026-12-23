@@ -22,6 +22,7 @@ NAME_CHECK_DOWN = 'The name check cannot run, so no fact is shown.'
 NO_SERVICE = 'A service name reads like ecs or rds.'
 NO_PRICES = 'The price API gave no usable answer for this service right now.'
 NO_USAGE = 'The usage record is unavailable.'
+_URL = re.compile(r'https://[^\s<>"\']+')
 _UTC = datetime.timezone.utc
 
 
@@ -29,13 +30,21 @@ def _now():
     return datetime.datetime.now(_UTC)
 
 
+def links(source: str) -> list[str]:
+    """The web addresses a source names, in its order, each once."""
+    return list(dict.fromkeys(u.rstrip('.,;:)') for u in _URL.findall(source)))
+
+
 def kb_answer(paths: config.Paths, query: dict):
     from awb import kb
+    from awb.tcp.web import factsearch
 
     text = query.get('q', '')[:MAX_QUERY].strip()
     if not text:
         return 400, {'error': NO_QUERY}
-    hits = [e for _, e in kb.find(text, where=paths) if not e.is_retired][:MAX_HITS]
+    found = factsearch.find(text, where=paths)[:MAX_HITS]
+    lacks = {e.id: missing for _, e, missing in found}
+    hits = [e for _, e, _ in found]
     # every entry passes the name check of today's register first: a name registered after its add is withheld,
     # and without the check nothing is shown
     try:
@@ -46,7 +55,8 @@ def kb_answer(paths: config.Paths, query: dict):
     return 200, {'source': 'AWB knowledge base', 'fetched_at': _now().isoformat(), 'query': text, 'withheld': withheld,
                  'facts': [{'id': e.id, 'statement': e.statement, 'grade': e.grade, 'class': e.cls,
                             'checked': e.checked, 'expires': e.expires if e.timed and e.expires else None,
-                            'expired': e.is_expired(datetime.date.fromisoformat(today))} for e in hits]}
+                            'expired': e.is_expired(datetime.date.fromisoformat(today)), 'source': e.source,
+                            'links': links(e.source), 'lacks': lacks[e.id]} for e in hits]}
 
 
 def price_answer(paths: config.Paths, query: dict):

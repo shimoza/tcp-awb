@@ -572,7 +572,9 @@ KB_ANSWER = {"source": "AWB knowledge base", "fetched_at": "2026-10-16T09:30:00.
              "query": "cold storage", "withheld": 0,
              "facts": [{"id": "KB-Q7M4", "statement": "The cold storage class is billed per GB and month.",
                         "grade": "live", "class": "stable", "checked": "2026-10-04", "expires": "2027-04-04",
-                        "expired": False}]}
+                        "expired": False, "lacks": [],
+                        "source": "https://docs.example.test/obs/storage-classes, read 2026-10-04",
+                        "links": ["https://docs.example.test/obs/storage-classes"]}]}
 PRICE_ANSWER = {"source": "price API, fetched 2026-10-16 09:31 UTC", "service": "ecs", "region": "eu-de",
                 "terms": ["PAYG", "R12", "R36"], "total": 1, "truncated": False,
                 "records": [{"flavor": "s3.large.2", "name": "General computing", "os": "Linux", "unit": "h",
@@ -880,6 +882,9 @@ def _schemas_error(summary: dict) -> dict:
             "expires": string("The date it stops being safe to rely on; null for a fact without a time expiry, which "
                               "holds until a reason for a recheck appears.", nullable=True),
             "expired": boolean("true when expires is before today."),
+            "source": string("Where the fact comes from, as its entry names it: a page, a section, a call or a test."),
+            "links": array(string(), "The web addresses the source names."),
+            "lacks": array(string(), "The words of the question the fact has no word for; empty when it has all."),
         }, description="One fact of the knowledge base."),
         "KbAnswer": obj({
             "source": string(enum=["AWB knowledge base"]),
@@ -2665,7 +2670,8 @@ def _reference_paths() -> dict:
                 "400": refusal("No words to search for.", "Give the words to search for in q."),
                 "503": refusal("The name check cannot run, so no fact is shown.",
                                "The name check cannot run, so no fact is shown.", ANSWER_FAILED),
-            }, description="The facts that match the words, best first, with the query and the count withheld: "
+            }, description="The facts that match the words, best first (an everyday word for the same thing counts "
+                           "too: maximum finds capped, disk finds storage), with the query and the count withheld: "
                            "retired entries are left out, every entry passes the name check of today's register and a name registered after its add is "
                            "counted in withheld and never shown. Reads the knowledge base only.",
                 parameters=[query("q", "The words to search for, cut to 200 characters.", True)],

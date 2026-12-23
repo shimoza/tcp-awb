@@ -52030,8 +52030,50 @@
    "name": "the notice carries codes alone and another project reads nothing",
    "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_obvious_question_finds_the_fact_that_says_it_with_other_words",
+   "phase": "console-polish-2026-12-24",
+   "name": "the obvious question finds the fact that says it with other words",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_obvious_question_finds_the_fact_that_says_it_with_other_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_search_names_the_words_a_fact_lacks_and_leaves_weak_matches_out",
+   "phase": "console-polish-2026-12-24",
+   "name": "the search names the words a fact lacks and leaves weak matches out",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_search_names_the_words_a_fact_lacks_and_leaves_weak_matches_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_answer_carries_the_source_its_links_and_the_check_date",
+   "phase": "console-polish-2026-12-24",
+   "name": "the answer carries the source its links and the check date",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_answer_carries_the_source_its_links_and_the_check_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_a_link_is_a_web_address_and_never_its_punctuation",
+   "phase": "console-polish-2026-12-24",
+   "name": "a link is a web address and never its punctuation",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_a_link_is_a_web_address_and_never_its_punctuation",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_every_fact_on_the_page_shows_source_date_and_words_a_stranger_knows",
+   "phase": "console-polish-2026-12-24",
+   "name": "every fact on the page shows source date and words a stranger knows",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_every_fact_on_the_page_shows_source_date_and_words_a_stranger_knows",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_page_says_so_when_no_fact_answers",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page says so when no fact answers",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_page_says_so_when_no_fact_answers",
+   "status": "pass"
   }
  ],
- "total_tests": 7433,
+ "total_tests": 7439,
  "checked": "2026-11-22"
 }
