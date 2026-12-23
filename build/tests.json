@@ -51491,8 +51491,36 @@
    "name": "the owner log gets the pictures of every file id",
    "run": ".venv/bin/pytest tests/test_images_list_and_count_1223.py::test_the_owner_log_gets_the_pictures_of_every_file_id",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_two_closes_leave_one_closed_heading",
+   "phase": "bughunt-2026-12-23",
+   "name": "two closes leave one closed heading",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_two_closes_leave_one_closed_heading",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_a_section_after_the_closed_one_stays_where_it_is",
+   "phase": "bughunt-2026-12-23",
+   "name": "a section after the closed one stays where it is",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_a_section_after_the_closed_one_stays_where_it_is",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_the_helper_makes_the_heading_when_there_is_none",
+   "phase": "bughunt-2026-12-23",
+   "name": "the helper makes the heading when there is none",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_the_helper_makes_the_heading_when_there_is_none",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_close_heading_and_bump_end_1223.py::test_a_bump_at_the_end_of_the_numbers_is_refused_and_the_row_stays",
+   "phase": "bughunt-2026-12-23",
+   "name": "a bump at the end of the numbers is refused and the row stays",
+   "run": ".venv/bin/pytest tests/test_close_heading_and_bump_end_1223.py::test_a_bump_at_the_end_of_the_numbers_is_refused_and_the_row_stays",
+   "status": "pass"
   }
  ],
- "total_tests": 7356,
+ "total_tests": 7360,
  "checked": "2026-11-22"
 }

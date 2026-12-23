@@ -116,6 +116,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb import CODE` in the owner terminal says when the bucket folder in/ could not be read and why (the key service locked or not running, no folder): it said "no new file in the bucket folder in/ and none in the vault inbox", exit 0, as if it had looked (bug hunt 2026-12-23).
 - `awb refresh`: the projects part counts the open items as the board does (the items under a closed heading are settled; it counted every line that starts with "- "), and a refresh that cannot run says why ("another refresh is still running") where it said "cannot complete the run" alone (bug hunt 2026-12-23).
 - `awb images list` names a file whose record of pictures is damaged, where it left it out without a word, and `awb owner last` shows the pictures of every file id of an `awb images release`, not of the last one (bug hunt 2026-12-23).
+- `awb open close` adds to the "## Closed" section that is there, where every close wrote one more heading, and `awb deliverable bump` at 1.999 is refused with the next step, where it wrote 1.1000 and the row of the deliverable was gone from the list (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

@@ -64,7 +64,13 @@ def parse_version(text) -> tuple[int, int]:
 def bumped(version: str, major: bool = False) -> str:
     """1.3 gives 1.4, with `major` 2.0."""
     a, b = parse_version(version)
-    return "%d.0" % (a + 1) if major else "%d.%d" % (a, b + 1)
+    new = "%d.0" % (a + 1) if major else "%d.%d" % (a, b + 1)
+    if not VERSION_RE.fullmatch(new):
+        # 1.999 gave 1.1000, which the list does not read back: the row of the deliverable was gone after the bump
+        raise DeliverableError("the version %s is at the end of its numbers (999): %s" % (
+            version, "set a version by hand with awb deliverable set NAME VERSION" if major
+            else "awb deliverable bump NAME --major starts the next one"))
+    return new
 
 
 def split_file(name) -> tuple[str, str, str] | None:
