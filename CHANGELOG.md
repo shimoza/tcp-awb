@@ -106,6 +106,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - A blocking hook whose module fails to load with an ImportError (a name one module of a release misses in another) ends with exit 2 and the fixed line, and the session start says that the start is refused: the dispatcher answered it with "the command hook is not built yet" before it reached that branch (bug hunt 2026-12-23).
 - `awb dev settle HANDLE` says that no ask of that handle exists and names `awb dev status --all`, where a mistyped handle got the text of a write failure (bug hunt 2026-12-23).
 - `awb dataset build` refuses a lost `RELEASED.jsonl` also when it runs as the work user: the release tags of a clone that is not the caller's own are read from its files (no git runs there), where the refused git call was read as "no clone" and the build went through without its look back. A clone whose tags cannot be read at all stops the build (bug hunt 2026-12-23).
+- `awb xchg put` names the cause: a path that does not exist is "the file to put is not there: check the path", a command outside a project is "not inside a project (no SCOPE.md that can be read)". Both read "a file in the exchange folder could not be read or written (its mode or owner)", because the helper that pins a folder gave one text to every operating system error and the lines of its callers were never reached (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed
