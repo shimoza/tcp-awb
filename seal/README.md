@@ -212,6 +212,10 @@ that `awb egress status`, `awb seal check` and `awb deploy status` read; never t
    recheck requested for each entry they touch. Its unit needs the network and writes its result to
    `/var/lib/awb-refresh-weekly` (the owner's, 700), which `awb owner status` reads; `verify.sh` proves it enabled
    at Saturday 17:00 UTC with its unit running `awb refresh weekly` as the owner.
+   `awb-mirror-notes.timer` runs `awb mirror rn` as the owner every day 05:00 UTC (a missed run made up at boot), so a
+   new release note is in the mirror within a day; `verify.sh` proves it. The work user sees the notes only when the
+   mirror is mounted for it: `sudo awb deploy --mirrors ~/tcp-mirrors/docs ~/tcp-mirrors/service-description
+   ~/tcp-mirrors/release-notes`.
    `seal/work-jobs/` also holds the one job of the owner, `awb-report-codes` (task R1) and its work side
    `awb-report-codes-work` (task R1b). The owner can read no project folder, so every hour at minute 40 the work
    job runs `awb report --codes --to-shared` as the work user and writes the codes file of his report workbook to

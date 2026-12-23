@@ -12,6 +12,8 @@ Answer from the knowledge base of the Architect Workbench, never from memory.
 2. Every entry has a grade. `live` was checked on the platform with a live call, `contract` comes from the service
    description, `docs` from the documentation. `said` is a statement from the platform team and `assumed` is not
    checked: both are leads, never proof on their own. Say which grade a fact has when it matters.
+   A line `newer release note` under an entry and the block `release notes` at the end come before the entry: open the
+   note, say its date and amend the fact with the link of the note as `--source`. A note is an announcement, no check.
 3. Name the entry of every fact you use: (KB-XXXX). An entry marked EXPIRED is a lead: check it again before you
    state it.
 4. A negative ("this is not possible") needs two recorded attempts. Without them say that it is not confirmed.

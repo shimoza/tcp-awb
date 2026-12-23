@@ -16,7 +16,8 @@
 # enabled and its unit runs awb import --auto as the owner; the weekly read tier fires Saturday 19:00 UTC and
 # awb-dataset-weekly.timer is enabled, fires Monday 06:00 UTC and its unit runs awb dataset weekly as the owner (task KS),
 # awb-refresh-weekly.timer is enabled, fires Saturday 17:00 UTC and its unit runs awb refresh weekly as the owner
-# (fact-check F5); awb-report-codes.timer is enabled, fires every hour and its unit runs awb report --codes
+# (fact-check F5), awb-mirror-notes.timer is enabled, fires every day 05:00 UTC and its unit runs awb mirror rn as the
+# owner; awb-report-codes.timer is enabled, fires every hour and its unit runs awb report --codes
 # --from-shared --put --if-changed as the owner (task R1), awb-report-codes-work.timer is enabled, fires every hour
 # and its unit runs awb report --codes --to-shared as the work user (task R1b). Every awb unit names
 # OnFailure=awb_unit_failed@%n.service, the template that mails the owner (UX fix 2). The egress table of the work user is loaded in the mode of the host file, takes
@@ -56,6 +57,7 @@ RECHECK_WATCH_UNIT=awb-kb-recheck-watch   # seal/setup.sh writes its .service an
 IMPORT_AUTO_UNIT=awb-import-auto          # seal/setup.sh writes its .service and .timer (lc-laptop-clean)
 DATASET_WEEKLY_UNIT=awb-dataset-weekly    # seal/setup.sh writes its .service and .timer (task KS)
 REFRESH_WEEKLY_UNIT=awb-refresh-weekly    # seal/setup.sh writes its .service and .timer
+MIRROR_NOTES_UNIT=awb-mirror-notes        # seal/setup.sh writes its .service and .timer
 seal_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 FORBIDDEN_GROUPS=(ubuntu docker adm sudo lxd)
 
@@ -402,6 +404,12 @@ allowed "the timer $REFRESH_WEEKLY_UNIT.timer is enabled, fires Saturday 17:00 U
     grep -qx "OnCalendar=Sat \*-\*-\* 17:00:00 UTC" "$4"' \
     verify "/etc/systemd/system/$REFRESH_WEEKLY_UNIT.service" "$owner" "$REFRESH_WEEKLY_UNIT" \
     "/etc/systemd/system/$REFRESH_WEEKLY_UNIT.timer"
+allowed "the timer $MIRROR_NOTES_UNIT.timer is enabled, fires every day 05:00 UTC and runs awb mirror rn as the owner" \
+    sh -c 'systemctl is-enabled --quiet "$3.timer" && test "$(stat -c "%U %a" -- "$1")" = "root 644" &&
+    grep -qx "Type=oneshot" "$1" && grep -qx "User=$2" "$1" && grep -qx "ExecStart=/usr/local/bin/awb mirror rn" "$1" &&
+    grep -qx "OnCalendar=\*-\*-\* 05:00:00 UTC" "$4"' \
+    verify "/etc/systemd/system/$MIRROR_NOTES_UNIT.service" "$owner" "$MIRROR_NOTES_UNIT" \
+    "/etc/systemd/system/$MIRROR_NOTES_UNIT.timer"
 # UX review 2026-12-21, fix 2: the drop-ins of the prefix awb- give every awb-* unit the owner's mail template in
 # OnFailure=; systemd itself is asked for each installed unit (a template has no instance to ask). The template's own
 # name starts with awb_, so no drop-in reaches it

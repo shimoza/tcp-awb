@@ -4,6 +4,9 @@
     awb service list             every service of the current revision with its section
     awb service update           rebuild rules/services.tsv from the mirror (owner side, after a new revision)
 
+`check` also names what the release notes end (awb/tcp/relnotes.py): a flavor or a family such as s3.large.8 or "s3 1:8"
+with the kind and the date of its end (exit 1 once it is over), a service with the notes that end it or a part of it.
+
 The service description is the source of truth for "is it offered". `awb mirror sd` keeps it under
 <mirror root>/service-description/<revision>/ (CURRENT names the latest). Its chapter 3 lists the services: 3.1 to 3.9
 by area, 3.11 the optional services, 3.12 the previews. A service that is not there is not offered, whatever the
@@ -242,9 +245,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if exc.code in (0, None) else 2
     if args.command == "check":
         catalog = load()
+        from awb.tcp import relnotes
+
+        rn = relnotes.load()
         verdicts = [check(n, catalog) for n in args.names]
         for v in verdicts:
-            print(v.note)
+            lines, over = relnotes.check_lines(v.name, rn)
+            if over is None or v.services:
+                print(v.note)
+            else:                                  # a flavor a release note ends, no service
+                v.offered = not over
+            for line in lines:
+                print(line)
+        if rn and relnotes.age_line():
+            print("note: " + relnotes.age_line())
         newer = mirror_revision()
         if newer and newer != catalog.revision:
             print("note: the mirror holds the service description of %s, the lists are of %s: the owner runs "

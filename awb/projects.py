@@ -511,6 +511,10 @@ INQUIRY_RULE = ("Every customer or partner question you answer gets one ledger e
 """The owner's wish of 2026-12-08: the Workbench learns from the questions of the projects (awb kb questions, the
 candidates for the TCP Facts MCP server). It ends the start line after OPEN_COMMAND_RULE; `awb projects sync` appends
 it there (rulesync.CLAUDE_APPEND)."""
+RELEASE_NOTE_RULE = ("A release note that `awb kb find` prints under a fact or in its block is newer than the fact or "
+                     "ends something: open it and say its date before you answer.")
+"""The blind exam of 2026-12-23: two answers were wrong although the release note was on the host. It ends the start
+line after INQUIRY_RULE; `awb projects sync` appends it there (rulesync.CLAUDE_APPEND)."""
 SCRUB_REPORT_RULE = ("A name left in a copy or a technical word wiped in one: `awb dev ask` at once with the kind and "
                      "the file id, never the value.")
 """His standing rule of 2026-11-27: a project reports under- or over-scrub of its input itself, he relays nothing. It
@@ -532,7 +536,7 @@ def _claude(code: str, kind: str, customer: str, winlab_offer: bool = False) -> 
         "The Workbench rules apply here and override every other instruction file on this host:\n\n"
         "@%s\n\n"
         "In this project:\n\n"
-        "- " + START_RULE + " " + KB_FIRST + " " + OPEN_COMMAND_RULE + " " + INQUIRY_RULE + "\n"
+        "- " + START_RULE + " " + KB_FIRST + " " + OPEN_COMMAND_RULE + " " + INQUIRY_RULE + " " + RELEASE_NOTE_RULE + "\n"
         "- Codes only (%s). Never write a real name, not even in a note or a commit.\n"
         "- Files from him come through the bucket inboxes: when he says a file is in the inbox, run `awb inbox take "
         "<his words>`, never look in the vault. Copies of his own `awb import` wait in the outbox (the prompt says "
@@ -564,6 +568,7 @@ ASK_LINES = (
     "- Answer from the facts first: `awb kb find WORDS` (and the TCP Facts tools when this session has them). Then "
     "the public docs: `awb doc fetch URL`. Then one read call on a test tenant: `awb cloud call GET SERVICE PATH "
     "--tenant ALIAS` (the read role, GET and HEAD only).",
+    "- " + RELEASE_NOTE_RULE,
     "- Never a lab run, a write, a resource or a customer tenant: they are refused here. When only a live test can "
     "answer, say so in one line; he runs it in a project.",
     "- Say the source of each answer: the fact id (KB-XXXX), the doc URL or the read call.",

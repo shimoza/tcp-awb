@@ -27,7 +27,8 @@ Commands (`awb migrate ...`, inside a project):
 The mapping is code, never a guess. The Azure side of a row comes from the inventory (vCPU and memory) and from
 Microsoft's naming convention of VM sizes (family, vCPU count, constrained vCPUs, see AZURE_SOURCES). The TCP side
 comes from the live price API, which lists vCPU, RAM and the category of every flavor. A price record does not
-prove that a flavor can still be ordered (KB-XELM): every mapping says so until the plan phase checks it.
+prove that a flavor can still be ordered (KB-XELM): every mapping says so until the plan phase checks it. A flavor
+whose end of sale or end of life stands in a release note (awb/tcp/relnotes.py) is named with it in the note column.
 """
 from __future__ import annotations
 
@@ -476,14 +477,29 @@ def flavors_from_records(records) -> dict[str, list[Flavor]]:
     return {c: sorted(f.values(), key=lambda x: (x.vcpu, x.ram, x.name)) for c, f in by_class.items()}
 
 
-def pick(flavors: list[Flavor], vcpu: Decimal, ram: Decimal) -> Flavor | None:
+def pick(flavors: list[Flavor], vcpu: Decimal, ram: Decimal, ends: Callable | None = None) -> Flavor | None:
     """The nearest flavor that is not smaller on vCPU and on memory: the least vCPU, then the least memory, then the
-    lowest open Linux price, then the name."""
+    lowest open Linux price, then the name. With `ends` (relnotes.ends_for) a flavor whose end is over comes last and
+    one whose end is announced gives way to another of the same size."""
     fits = [f for f in flavors if f.vcpu >= vcpu and f.ram >= ram]
     if not fits:
         return None
     big = Decimal("1e9")
-    return min(fits, key=lambda f: (f.vcpu, f.ram, f.linux_payg if f.linux_payg is not None else big, f.name))
+    end = ends or (lambda name: None)
+    return min(fits, key=lambda f: (bool(end(f.name) and end(f.name).over()), f.vcpu, f.ram, bool(end(f.name)),
+                                    f.linux_payg if f.linux_payg is not None else big, f.name))
+
+
+def _end_words(flavors: list[Flavor], vcpu: Decimal, ram: Decimal, chosen: Flavor, ends: Callable | None) -> list[str]:
+    """The end a release note sets for the chosen flavor, or for a nearer one that was passed over for it."""
+    if ends is None:
+        return []
+    if ends(chosen.name):
+        return ["%s: %s" % (chosen.name, ends(chosen.name).words())]
+    near = pick(flavors, vcpu, ram)
+    if near and (near.vcpu, near.ram) != (chosen.vcpu, chosen.ram) and ends(near.name):
+        return ["%s is nearer: %s" % (near.name, ends(near.name).words())]
+    return []
 
 
 MAPPING_FIELDS = ("row", "size", "family", "azure_class", "vcpu", "memory_gib", "count", "tcp_class", "flavor",
@@ -491,7 +507,7 @@ MAPPING_FIELDS = ("row", "size", "family", "azure_class", "vcpu", "memory_gib", 
 OK, FLAG, NEEDS_INPUT, MANUAL, NO_FIT = "ok", "flag", "needs-input", "manual", "no-fit"
 
 
-def map_rows(inv: dict, classes: dict[str, list[Flavor]]) -> list[dict]:
+def map_rows(inv: dict, classes: dict[str, list[Flavor]], ends: Callable | None = None) -> list[dict]:
     out = []
     for r in inv["rows"]:
         fam = r.get("family") or ""
@@ -519,18 +535,20 @@ def map_rows(inv: dict, classes: dict[str, list[Flavor]]) -> list[dict]:
             out.append(row)
             continue
         vcpu, mem = Decimal(r["vcpu"]), Decimal(r["memory_gib"])
-        best = pick(classes.get(tcp_class, []), vcpu, mem)
+        best = pick(classes.get(tcp_class, []), vcpu, mem, ends)
         if best is None:
             row.update(status=NO_FIT, note="; ".join(notes + ["no flavor of the class is as large"]))
             out.append(row)
             continue
         row.update(flavor=best.name, flavor_vcpu=calc.text(best.vcpu), flavor_ram_gib=calc.text(best.ram))
+        ended = _end_words(classes.get(tcp_class, []), vcpu, mem, best, ends)
         alt_class = ALTERNATIVE.get(tcp_class)
         if alt_class:
-            alt = pick(classes.get(alt_class, []), vcpu, mem)
+            alt = pick(classes.get(alt_class, []), vcpu, mem, ends)
             if alt is not None:
                 row["alternative"] = alt.name
-        row.update(status=FLAG if flag or r.get("notes") else OK, note="; ".join(notes))
+                ended += _end_words(classes.get(alt_class, []), vcpu, mem, alt, ends)
+        row.update(status=FLAG if flag or r.get("notes") or ended else OK, note="; ".join(notes + ended))
         out.append(row)
     return out
 
@@ -816,7 +834,7 @@ def main(argv: list[str] | None = None) -> int:
             print("rows that need a word in discover.md: %s" % (", ".join(open_) or "none"))
             return 0
         if args.command == "map":
-            from awb.tcp import price
+            from awb.tcp import price, relnotes
 
             region = price.check_region(args.region)
             inv = load_inventory(project)
@@ -825,7 +843,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("awb migrate: the price API gave no records (%s), nothing mapped" % f.listing.state,
                       file=sys.stderr)
                 return 1
-            rows = map_rows(inv, flavors_from_records(f.records))
+            rows = map_rows(inv, flavors_from_records(f.records), relnotes.ends_for(region))
             write_mapping(project, rows, region, f.source_line())
             counts: dict[str, int] = {}
             for r in rows:

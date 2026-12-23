@@ -52030,8 +52030,141 @@
    "name": "the notice carries codes alone and another project reads nothing",
    "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_find_and_show_name_a_newer_note_on_the_subject_of_the_fact",
+   "phase": "release-notes-2026-12-23",
+   "name": "find and show name a newer note on the subject of the fact",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_find_and_show_name_a_newer_note_on_the_subject_of_the_fact",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_a_fact_checked_after_the_note_says_nothing",
+   "phase": "release-notes-2026-12-23",
+   "name": "a fact checked after the note says nothing",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_a_fact_checked_after_the_note_says_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_a_page_read_again_after_the_note_is_as_old_as_the_state_it_names",
+   "phase": "release-notes-2026-12-23",
+   "name": "a page read again after the note is as old as the state it names",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_a_page_read_again_after_the_note_is_as_old_as_the_state_it_names",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_a_fact_amended_with_the_note_as_source_no_longer_warns",
+   "phase": "release-notes-2026-12-23",
+   "name": "a fact amended with the note as source no longer warns",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_a_fact_amended_with_the_note_as_source_no_longer_warns",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_at_most_three_newest_first_and_a_note_is_written_out_once",
+   "phase": "release-notes-2026-12-23",
+   "name": "at most three newest first and a note is written out once",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_at_most_three_newest_first_and_a_note_is_written_out_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_a_new_version_touches_a_fact_on_the_versions_before_it",
+   "phase": "release-notes-2026-12-23",
+   "name": "a new version touches a fact on the versions before it",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_a_new_version_touches_a_fact_on_the_versions_before_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_a_fact_of_another_scope_and_a_missing_mirror_say_nothing",
+   "phase": "release-notes-2026-12-23",
+   "name": "a fact of another scope and a missing mirror say nothing",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_a_fact_of_another_scope_and_a_missing_mirror_say_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_broken_notes_are_left_out",
+   "phase": "release-notes-2026-12-23",
+   "name": "broken notes are left out",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_broken_notes_are_left_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_find_searches_the_notes_in_a_block_of_their_own",
+   "phase": "release-notes-2026-12-23",
+   "name": "find searches the notes in a block of their own",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_find_searches_the_notes_in_a_block_of_their_own",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_an_end_of_life_comes_first_when_the_question_names_a_flavor_or_the_service",
+   "phase": "release-notes-2026-12-23",
+   "name": "an end of life comes first when the question names a flavor or the service",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_an_end_of_life_comes_first_when_the_question_names_a_flavor_or_the_service",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_the_end_of_a_flavor_comes_from_the_note",
+   "phase": "release-notes-2026-12-23",
+   "name": "the end of a flavor comes from the note",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_the_end_of_a_flavor_comes_from_the_note",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_the_dates_as_the_notes_write_them",
+   "phase": "release-notes-2026-12-23",
+   "name": "the dates as the notes write them",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_the_dates_as_the_notes_write_them",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_service_check_names_the_end_with_its_date",
+   "phase": "release-notes-2026-12-23",
+   "name": "service check names the end with its date",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_service_check_names_the_end_with_its_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_migrate_map_never_proposes_an_ended_flavor_without_the_word",
+   "phase": "release-notes-2026-12-23",
+   "name": "migrate map never proposes an ended flavor without the word",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_migrate_map_never_proposes_an_ended_flavor_without_the_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_add_and_amend_of_a_negative_or_availability_name_the_newer_notes",
+   "phase": "release-notes-2026-12-23",
+   "name": "add and amend of a negative or availability name the newer notes",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_add_and_amend_of_a_negative_or_availability_name_the_newer_notes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_the_skills_and_the_template_tell_to_read_the_notes",
+   "phase": "release-notes-2026-12-23",
+   "name": "the skills and the template tell to read the notes",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_the_skills_and_the_template_tell_to_read_the_notes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_the_sync_brings_the_line_to_an_older_project",
+   "phase": "release-notes-2026-12-23",
+   "name": "the sync brings the line to an older project",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_the_sync_brings_the_line_to_an_older_project",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_the_age_of_the_notes_shows_in_status_and_an_old_mirror_in_find",
+   "phase": "release-notes-2026-12-23",
+   "name": "the age of the notes shows in status and an old mirror in find",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_the_age_of_the_notes_shows_in_status_and_an_old_mirror_in_find",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_release_notes_answers_1223.py::test_the_notes_timer_runs_every_day_as_the_owner",
+   "phase": "release-notes-2026-12-23",
+   "name": "the notes timer runs every day as the owner",
+   "run": ".venv/bin/pytest tests/test_release_notes_answers_1223.py::test_the_notes_timer_runs_every_day_as_the_owner",
+   "status": "pass"
   }
  ],
- "total_tests": 7433,
+ "total_tests": 7452,
  "checked": "2026-11-22"
 }

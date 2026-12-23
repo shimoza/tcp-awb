@@ -42,7 +42,7 @@ from awb.projects import (DELIVERABLE_RULE, FX_AFTER_OLD, FX_HEADING_OLD, FX_PHR
                           LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LAB_RUN_RULE_TEST_HEAD, LEVEL_2,
                           LEVEL_2_OLD, LEVEL_2_RUN,
                           OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, OWN_OUTPUT_RULE_OLD, PROJECT_LINE, PUT_KEY_RULE,
-                          REVIEW_L1, REVIEW_L1_OLD, SCRUB_REPORT_RULE, START_RULE, TIME_RULE)
+                          RELEASE_NOTE_RULE, REVIEW_L1, REVIEW_L1_OLD, SCRUB_REPORT_RULE, START_RULE, TIME_RULE)
 from awb import jsonlimit
 
 CLAUDE_FIXES = (
@@ -129,6 +129,7 @@ CLAUDE_APPEND = (("- Files for him leave with `awb xchg put FILE`", "--kind WORD
                  ("- Files for him leave with `awb xchg put FILE`", "awb deliverable bump", DELIVERABLE_RULE),
                  ("- Files from him come through the bucket inboxes", "awb dev ask", SCRUB_REPORT_RULE),
                  ("- " + START_RULE, "--qtype", INQUIRY_RULE),
+                 ("- " + START_RULE, RELEASE_NOTE_RULE, RELEASE_NOTE_RULE),
                  ("- " + START_RULE, OPEN_COMMAND_RULE, OPEN_COMMAND_RULE))
 """(line start, marker, text): the text goes at the end of the line unless the line carries the marker. Task BK1
 (2026-11-06): the kind word and the language of a put join the put line (the template holds 30 lines at most).

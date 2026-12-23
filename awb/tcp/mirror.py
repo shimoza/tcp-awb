@@ -57,12 +57,11 @@ from typing import Any, Callable
 
 from awb import config, jobs
 from awb.tcp import console_mirror
+from awb.tcp.mirrorpaths import INDEX, RN, ROOT_ENV, SEALED_ROOT, load_rn_index, rn_age, root  # noqa: F401
 
 ORG = "opentelekomcloud-docs"
 ORG_API = "https://api.github.com/orgs/%s/repos?per_page=100&type=public&page=%d"
 SD_PAGE = "https://www.t-cloud-public.com/service-description"
-ROOT_ENV = "AWB_MIRRORS"
-SEALED_ROOT = Path("/srv/tcp-mirrors")
 RN_PAGE = "https://www.t-cloud-public.com/en/support/release-notes"
 RN_PAUSE = 2.0
 RN_MAX_PAGES = 200                  # the pager of a hostile page cannot lead a run past this
@@ -70,8 +69,7 @@ RN_MAX_BYTES = 2 * 1024 * 1024      # one list page
 RN_MAX_SECONDS = 60                 # one list page, the whole read
 RN_MAX_NOTES = 100                  # per list page
 RN_MAX_TITLE, RN_MAX_TEXT, RN_MAX_TAGS, RN_MAX_TAG = 200, 2000, 10, 80
-DOCS, SD, RN = "docs", "service-description", "release-notes"
-INDEX = "INDEX.json"
+DOCS, SD = "docs", "service-description"
 MANIFEST = "MANIFEST.json"
 CURRENT = "CURRENT"
 GIT_TIMEOUT = 600
@@ -82,14 +80,6 @@ _AGENT = "awb-mirror (Architect Workbench)"
 
 class MirrorError(Exception):
     """A mirror cannot be read or brought up to date. The message says why."""
-
-
-def root() -> Path:
-    """The mirrors: the host file's `mirrors` (SEALED_ROOT without one) for the work user, AWB_MIRRORS or
-    ~/tcp-mirrors on the owner side."""
-    if config.is_work_user():
-        return Path(config.host_conf().get("mirrors") or SEALED_ROOT)
-    return Path(os.environ.get(ROOT_ENV) or "~/tcp-mirrors").expanduser()
 
 
 def owner_side() -> None:
@@ -471,14 +461,6 @@ def _fetch_page(url: str) -> str:
     return b"".join(chunks).decode("utf-8", "replace")
 
 
-def load_rn_index(base: Path) -> dict:
-    try:
-        data = json.loads((base / RN / INDEX).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"notes": {}}
-    return data if isinstance(data.get("notes"), dict) else {"notes": {}}
-
-
 def sync_release_notes(base: Path, *, fetch: Callable[[str], str] | None = None, pages: int | None = None,
                        pause: float = RN_PAUSE, sleep: Callable[[float], None] = time.sleep,
                        page: str | None = None) -> dict:
@@ -548,8 +530,10 @@ def status(base: Path) -> list[str]:
     sd = current_sd(base)
     lines.append("service description: %s" % (("revision %s in %s" % (sd.parent.name, sd.parent)) if sd else "none"))
     notes = release_notes(base)
-    lines.append("release notes: %s" % (("%d notes, newest %s, in %s" % (len(notes), notes[0]["date"], base / RN))
-                                        if notes else "none"))
+    days = rn_age(base)
+    read = "" if days is None else ", read today" if days == 0 else ", read %d day%s ago" % (days, "s"[:days != 1])
+    lines.append("release notes: %s" % (("%d notes, newest %s%s, in %s" % (len(notes), notes[0]["date"], read,
+                                                                         base / RN)) if notes else "none"))
     lines.append(console_mirror.status(base))
     return lines
 

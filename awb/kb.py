@@ -96,7 +96,10 @@ removed. The ids go into entries/PURGED with the date and his word, so `add` nev
 written again and the command commits exactly these paths. The pre-commit check lets a deletion of an entry file
 pass only when that list of the same commit names its id.
 
-`find` prints the first FIND_TOP entries (`--top N`, `--all`).
+`find` prints the first FIND_TOP entries (`--top N`, `--all`). Under a fact `find` and `show` name the release notes of
+TCP that are newer than what the fact rests on and touch its subject, and `find` ends with a block of the notes that
+answer the question, which are no checked facts (awb/tcp/relnotes.py). `add` and `amend` of the class availability or
+of a negative name the newer notes on the service. Without a mirror nothing is said.
 
 Nothing here prints, logs or raises with a refused value: messages carry field names, counts, ids and dates. What
 `find`, `show`, `scope`, `expired` and the briefings print is the fact as written; no command needs the register.
@@ -1016,8 +1019,13 @@ def words(text: str) -> set[str]:
 @functools.lru_cache(maxsize=32768)
 def _words(text: str) -> frozenset[str]:
     """`words` behind a cache: a search reads every entry, and the same statements come back on every search."""
+    return plain_words(normalize.normalize(text).text.lower())
+
+
+def plain_words(text: str) -> frozenset[str]:
+    """`words` of a text that is plain and in lower case already: no hidden character is looked for."""
     out: set[str] = set()
-    for tok in _WORD_RE.findall(normalize.normalize(text).text.lower()):
+    for tok in _WORD_RE.findall(text):
         parts = [tok]
         if not _JOINERS.isdisjoint(tok):
             parts += _JOINER_RE.split(tok)
@@ -2965,6 +2973,27 @@ def _warn_aging(command: str, entry: Entry) -> None:
         print("awb kb %s: warning: %s" % (command, line), file=sys.stderr)
 
 
+RELEASE_NOTES = None
+"""Gives the reader of the release notes (awb/tcp/relnotes.py); awb/cli.py sets it, the core never imports the
+platform package. None: nothing is said about notes."""
+
+
+def _notes():
+    """The release notes of the mirror and the module that reads them, (None, None) without a mirror."""
+    relnotes = RELEASE_NOTES() if RELEASE_NOTES else None
+    rn = relnotes.load() if relnotes else None
+    return (rn, relnotes) if rn else (None, None)
+
+
+def _hint_notes(command: str, entry: Entry) -> None:
+    """The newer release notes on the service of a fact on availability or of a negative. A hint, never a refusal."""
+    rn, relnotes = _notes()
+    lines = relnotes.hint(entry, rn) if rn else []
+    if lines:
+        sys.stdout.flush()
+        print("awb kb %s: %s" % (command, "\n".join(lines)), file=sys.stderr)
+
+
 def _cmd_add(args, today: date) -> int:
     reg = register_of()
     try:
@@ -2977,6 +3006,7 @@ def _cmd_add(args, today: date) -> int:
                                                                    entry.expires))
     _history(entry, "added", today)
     _print_similar(_near(entry.statement, load(), entry.scope, skip_id=entry.id), reg, today)
+    _hint_notes("add", entry)
     _warn_aging("add", entry)
     return 0
 
@@ -2993,6 +3023,7 @@ def _cmd_amend(args, today: date) -> int:
     if args.checked:       # a new check date: the check corrected the fact; without one it is a wording fix
         _history(entry, "amended", today)
     _print_similar(_near(entry.statement, load(), entry.scope, skip_id=entry.id), reg, today)
+    _hint_notes("amend", entry)
     _warn_aging("amend", entry)
     return 0
 
@@ -3088,11 +3119,19 @@ def _cmd_find(args, today: date) -> int:
         print(line)
     if not ranked and not lines:
         print("no entry matches")
+    rn, relnotes = _notes() if args.scope in (None, "tcp") and folder_scope() in (None, "tcp") else (None, None)
+    seen: set[str] = set()
     for score, e in shown:
         print(_list_line(e, today, score))
+        for line in relnotes.under(e, rn, seen) if rn else ():
+            print(line)
     if at < len(ranked):
         print("%s more %s: --top N or --all prints them"
               % (len(ranked) - at, "match" if len(ranked) - at == 1 else "matches"))
+    if rn:
+        for line in relnotes.block(" ".join(args.words), rn) + [relnotes.age_line()]:
+            if line:
+                print(line)
     return 0
 
 
@@ -3107,6 +3146,9 @@ def _cmd_show(args, today: date) -> int:
             print("MERGED into %s: awb kb show %s" % (" then ".join(chain[1:]), chain[-1]))
     elif e.is_expired(today):
         print("EXPIRED since %s: check the fact again" % e.expires)
+    rn, relnotes = _notes()
+    for line in relnotes.under(e, rn) if rn else ():
+        print(line.strip())
     return 0
 
 

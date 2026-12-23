@@ -46,7 +46,8 @@
 # deleted once its expiry has passed (fact-check design F5); awb-dataset-weekly.timer, which runs awb dataset weekly as
 # the owner every Monday 06:00 UTC (build, kb review, put --github of the dataset TCP Facts, task KS);
 # awb-refresh-weekly.timer, which runs awb refresh weekly as the owner every Saturday 17:00 UTC, before the read tier
-# of 19:00 takes the rechecks the refresh requested. /etc/awb and its two files go to root:awb (751, paths.conf and blocklist.txt
+# of 19:00 takes the rechecks the refresh requested; awb-mirror-notes.timer, which runs awb mirror rn as the owner every
+# day 05:00 UTC, so a new release note is on the host within a day. /etc/awb and its two files go to root:awb (751, paths.conf and blocklist.txt
 # 640): the build user reads neither, the owner, the work user and the Ask page do.
 #
 # The egress filter of the work user (seal/egress/ALLOW.md) is an nftables table that root loads with `awb egress
@@ -100,6 +101,7 @@ RECHECK_WATCH_UNIT=awb-kb-recheck-watch   # .service and .timer: awb kb recheck-
 IMPORT_AUTO_UNIT=awb-import-auto          # .service and .timer: awb import --auto as the owner every 2 minutes (lc-laptop-clean)
 DATASET_WEEKLY_UNIT=awb-dataset-weekly    # .service and .timer: awb dataset weekly as the owner, Monday 06:00 UTC (task KS)
 REFRESH_WEEKLY_UNIT=awb-refresh-weekly    # .service and .timer: awb refresh weekly as the owner, Saturday 17:00 UTC
+MIRROR_NOTES_UNIT=awb-mirror-notes        # .service and .timer: awb mirror rn as the owner, every day 05:00 UTC
 UNIT_FAILED_UNIT=awb_unit_failed@.service  # OnFailure= of every awb unit: a mail to the owner at once (awb/unitfail.py)
 UNIT_FAILED_DROPIN=10-awb-on-failure.conf  # in awb-.service.d/ and awb-.timer.d/: systemd adds it to every awb-* unit
 BUILD_MODEL_DEFAULT=login             # D-S7 changed: his subscription login; build_model = key in the host file is the fallback
@@ -1182,6 +1184,7 @@ step_units() {
     [ "$units_only" -eq 1 ] || check_learn_unit
     [ "$units_only" -eq 1 ] || dataset_weekly_unit
     [ "$units_only" -eq 1 ] || refresh_weekly_unit
+    [ "$units_only" -eq 1 ] || mirror_notes_unit
     retire_portal_unit
     run systemctl daemon-reload
     [ "$units_only" -eq 0 ] || return 0
@@ -1200,6 +1203,7 @@ step_units() {
     try_run systemctl enable --now "$CHECK_LEARN_UNIT.timer"
     try_run systemctl enable --now "$DATASET_WEEKLY_UNIT.timer"
     try_run systemctl enable --now "$REFRESH_WEEKLY_UNIT.timer"
+    try_run systemctl enable --now "$MIRROR_NOTES_UNIT.timer"
 }
 
 step_egress() {
@@ -2272,6 +2276,60 @@ OnCalendar=Sat *-*-* 17:00:00 UTC
 Persistent=true
 AccuracySec=1min
 Unit=$REFRESH_WEEKLY_UNIT.service
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+
+mirror_notes_unit() {
+    # written by step_units (not in --units-only) like refresh_weekly_unit, its timer enabled at the end of step_units
+    info "$MIRROR_NOTES_UNIT.timer: every day 05:00 UTC awb mirror rn as the owner reads the new release notes, one or"
+    info "two list pages; awb kb find names a note that is newer than a fact, so a new one is there within a day"
+    write_file "$UNITS_DIR/$MIRROR_NOTES_UNIT.service" 644 root:root <<EOF
+# Written by seal/setup.sh. awb mirror rn as the owner: the new notes of the public release notes page into his mirror,
+# which the work user reads under $MIRROR_ROOT. The weekly refresh still takes every note first seen since its last run.
+# A page that does not answer is tried again twice, 15 minutes apart, before the unit counts as failed.
+[Unit]
+Description=Architect Workbench: the new release notes of TCP into the mirror, owner side
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=2h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=$owner
+Group=$WORK_GROUP
+UMask=0022
+Environment=AWB_CONF=$CONF_FILE
+ExecStart=$BIN_LINK mirror rn
+Restart=on-failure
+RestartSec=15min
+TimeoutStartSec=1800
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LimitCORE=0
+EOF
+    write_file "$UNITS_DIR/$MIRROR_NOTES_UNIT.timer" 644 root:root <<EOF
+# Written by seal/setup.sh: $MIRROR_NOTES_UNIT.service every day 05:00 UTC. A missed run is made up at the next boot.
+[Unit]
+Description=Architect Workbench: the release notes of TCP, every day 05:00 UTC
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=$MIRROR_NOTES_UNIT.service
 
 [Install]
 WantedBy=timers.target

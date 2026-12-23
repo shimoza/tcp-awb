@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import importlib
 import io
 import re
@@ -1178,6 +1179,9 @@ def _delegate(name: str, argv: list[str]) -> int:
     if name == "kb" and argv[:1] == ["pattern"]:
         # pattern cards of the solution packages: their own module, the core kb never imports it
         mod, argv = importlib.import_module("awb.kbpattern"), list(argv[1:])
+    if name == "kb" and hasattr(mod, "RELEASE_NOTES"):
+        # the release notes under a fact are the platform's: the core kb takes their reader from here
+        mod.RELEASE_NOTES = functools.partial(importlib.import_module, "awb.tcp.relnotes")
     try:
         return int(mod.main(argv))
     except SystemExit as exc:

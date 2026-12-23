@@ -61,6 +61,7 @@ RHYTHMS = {
     "awb-import-auto": 2, "awb-egress": 5, "awb-check-learn": 24 * 60, "awb-work-update": 24 * 60,
     "awb-kb-commit": 24 * 60, "awb-platform-status": 15, "awb-report-codes": 60, "awb-report-codes-work": 60,
     "awb-kb-recheck": 7 * 24 * 60, "awb-dataset-weekly": 7 * 24 * 60, "awb-refresh-weekly": 7 * 24 * 60,
+    "awb-mirror-notes": 24 * 60,
 }
 """Minutes between two runs of the timer jobs that tell the owner something or feed what he reads (seal/setup.sh,
 seal/*.timer, seal/work-jobs/*.timer)."""
