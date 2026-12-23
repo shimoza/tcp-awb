@@ -247,6 +247,7 @@ German time. `tools/bucket_relayout.py` and `tools/bucket_src_archive.py` move t
 - [docs/architect-guide.md](docs/architect-guide.md): what it does for an architect, the main commands, PDF and Word
 - [docs/tenants.md](docs/tenants.md): test tenants, the key service, lab runs, the helper key of a customer tenant (its IAM policy and pass entries) and Windows lab machines
 - [docs/migrate-veeam-first-run.md](docs/migrate-veeam-first-run.md): the first live run of `awb lab migrate-veeam` on a customer tenant, command by command, with what to watch and the 115-minute limit
+- [docs/migrate-vmware.md](docs/migrate-vmware.md): VMware machines from an RVTools export, what stands in their way, the licences, a worked example
 - [docs/lab-creates.md](docs/lab-creates.md): what a lab run records and ends, the table of every create with its id field and its delete
 - [docs/exchange.md](docs/exchange.md): files in and out of a project
 - [docs/bucket-layout.md](docs/bucket-layout.md): the one layout and naming scheme of both buckets and the move into it

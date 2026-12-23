@@ -63,7 +63,10 @@ check` notes the pool rule on a sheet with a reserved line and warns when the un
 **Migrations in phases.** `awb migrate` takes an Azure inventory (a sanitised copy of the customer's spreadsheet) to
 a reviewed plan: discover, map, estimate, plan, review. Every machine gets the nearest TCP flavor that is not smaller
 on vCPU and memory, from the live price API, with a reason for every row that needs a decision. Each phase is done
-by a worker with only the rights it needs and passes a gate before the next one starts.
+by a worker with only the rights it needs and passes a gate before the next one starts. An RVTools export of VMware
+machines is read the same way: `awb migrate obstacles` lists what stands in the way of each machine and `awb migrate
+licences` what the facts say about Windows Server, SQL Server, Red Hat, SUSE and Oracle licences, each line with its fact
+and the rest as questions ([migrate-vmware.md](migrate-vmware.md), with a worked example).
 
 **Reviewed before it leaves.** `awb review` turns a deliverable into a list of claims, each with its evidence. For an
 important text a review board reads it as an architect of the source platform, an architect of TCP and the partner
