@@ -53178,8 +53178,85 @@
    "name": "a ring of merges ends",
    "run": ".venv/bin/pytest tests/test_facts_mapping_merged_1223.py::test_a_ring_of_merges_ends",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_a_rule_of_a_vendor_is_shown_as_his_rule_with_its_fact",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "a rule of a vendor is shown as his rule with its fact",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_a_rule_of_a_vendor_is_shown_as_his_rule_with_its_fact",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_only_what_nobody_wrote_down_is_asked_of_the_right_one_and_once",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "only what nobody wrote down is asked of the right one and once",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_only_what_nobody_wrote_down_is_asked_of_the_right_one_and_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_a_fact_that_does_not_stand_is_named_and_its_question_comes_back",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "a fact that does not stand is named and its question comes back",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_a_fact_that_does_not_stand_is_named_and_its_question_comes_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_a_merged_fact_answers_through_its_successor",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "a merged fact answers through its successor",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_a_merged_fact_answers_through_its_successor",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_an_expired_rule_of_the_platform_is_open_too",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "an expired rule of the platform is open too",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_an_expired_rule_of_the_platform_is_open_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_no_rule_is_told_without_any_fact",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "no rule is told without any fact",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_no_rule_is_told_without_any_fact",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_the_end_of_support_of_a_version_comes_with_its_date",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "the end of support of a version comes with its date",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_the_end_of_support_of_a_version_comes_with_its_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_a_version_nobody_knows_stays_a_check",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "a version nobody knows stays a check",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_a_version_nobody_knows_stays_a_check",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_an_end_of_support_whose_fact_does_not_stand_is_a_check",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "an end of support whose fact does not stand is a check",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_an_end_of_support_whose_fact_does_not_stand_is_a_check",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_the_edges_of_the_twelve_months",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "the edges of the twelve months",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_the_edges_of_the_twelve_months",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_migrate_licence_facts_1223.py::test_the_boot_test_that_expired_stays_marked",
+   "phase": "migrate-licence-facts-2026-12-23",
+   "name": "the boot test that expired stays marked",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_the_boot_test_that_expired_stays_marked",
+   "status": "pass"
   }
  ],
- "total_tests": 7597,
+ "total_tests": 7608,
  "checked": "2026-11-22"
 }

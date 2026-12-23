@@ -55,6 +55,9 @@ KEEP_WORDS = ["Netzwerkbrücke", "Load Balancer", "Terraform", "PostgreSQL", "St
               "In Use", "Disk Key", "Disk Mode", "Shared Bus", "Raw Comp", "Mac Address", "Tools Version", "Device Node",
               "Device Type", "Eagerly Scrub", "Numa Hotadd Exposed", "Software Assurance", "Red Hat Fedora",
               "Oracle Solaris", "Bring Your Own License",
+              # words of the licence and lifecycle terms (tests/test_migrate_licence_facts_1223.py)
+              "Authorized Outsourcer", "Authorized Cloud Environments", "Extended Security Updates", "Premier Support",
+              "License Included",
               "Im Formular", "Das Feld", "Nachname Pflicht", "Die Frau", "Meine Frau"]
 
 ALL_REGISTERED = CUSTOMER_FORMS + PERSON_FORMS + ORG_FORMS + LAWFIRM_FORMS + PLACE_FORMS

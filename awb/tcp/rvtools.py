@@ -24,6 +24,9 @@ that no longer carries the number turns the line into "check"; no number of a li
 from __future__ import annotations
 
 import re
+from calendar import monthrange
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, DecimalException
 from typing import Callable
 
@@ -292,6 +295,19 @@ class Facts:
         text = " ".join((e.statement,) + (tuple(e.tried) if tried else ()))
         return re.search(pattern, " ".join(text.split()), re.I)
 
+    def problem(self, kb_id: str, pattern: str) -> str:
+        """Why a fact does not carry an answer: missing, retired, expired or changed; empty when it does."""
+        e = self.entry(kb_id)
+        if e is None:
+            try:
+                self._get(kb_id)
+            except (kb.KBError, OSError):
+                return "%s is missing" % kb_id
+            return "%s is retired" % kb_id
+        if e.is_expired():
+            return "%s is expired" % e.id
+        return "" if self.says(kb_id, pattern) else "%s is changed" % e.id
+
     def limit(self, kb_id: str, pattern: str) -> Decimal | None:
         m = self.says(kb_id, pattern)
         return Decimal(m.group(1).replace(",", "")) if m else None
@@ -309,6 +325,7 @@ class Facts:
 # --------------------------------------------------------------------------- what stands in the way
 
 PREPARE, LEAVE_OUT, ASK, CHECK = "prepare", "leave out?", "ask the customer", "check"
+CLEAR = "no obstacle"
 FIELDS = ("row", "kind", "what", "reason", "facts")
 ALL = "all"          # the row of a line that is no single machine's
 
@@ -444,7 +461,128 @@ def _lines(row: dict, facts: Facts) -> list[tuple]:
     return out
 
 
-def obstacles(inv: dict, facts: Facts) -> list[dict]:
+# --------------------------------------------------------------------------- the end of support at the vendor
+
+
+@dataclass(frozen=True)
+class Lifecycle:
+    """Where the end of support of a product stands: how its version is read from the inventory and from the fact."""
+    name: str
+    version: re.Pattern         # group 1 the version, group 2 what sharpens it (R2 or the service pack)
+    fact: str
+    fact_name: str              # how the fact writes the name before a version, where it does
+    support: str
+    second: str = ""            # what the second date of a version is
+
+
+_END = r"(?:\.[\dx]+)*(?![\d/.]|.{0,12}\bor later)"       # vSphere writes "Oracle Linux 4/5/6" and "2016 or later"
+_WINDOWS = Lifecycle("Windows Server", re.compile(r"windows server (\d{4})( r2)?(?!.{0,12}\bor later)", re.I), "KB-72OS",
+                     "Windows Server ", "extended support")
+_SQL = Lifecycle("SQL Server", re.compile(r"\bsql ?server (\d{4})( r2)?", re.I), "KB-5MET", "", "extended support")
+_SLES = Lifecycle("SUSE Linux Enterprise", re.compile(
+    r"(?:suse linux enterprise|\bsles)(?: server)? ?(\d+)(?:(?:[ -]*sp ?|\.)(\d+))?(?![\d/.]|.{0,12}\bor later)", re.I),
+    "KB-P2TE", "SLES ", "general support")
+_SYSTEMS = (
+    _WINDOWS, _SLES,
+    Lifecycle("Red Hat Enterprise Linux", re.compile(r"(?:red hat enterprise linux|\brhel)(?: server)? ?(\d+)" + _END, re.I),
+              "KB-XKLJ", "RHEL ", "maintenance support"),
+    Lifecycle("Ubuntu", re.compile(r"ubuntu[^\d(]{0,12}(\d\d\.\d\d)", re.I), "KB-HBSU", "",
+              "standard security maintenance"),
+    Lifecycle("Debian", re.compile(r"debian[^\d(]{0,12}(\d+)" + _END, re.I), "KB-2JJ6", "Debian ", "vendor support",
+              "long term support"),
+    Lifecycle("Oracle Linux", re.compile(r"oracle (?:enterprise )?linux(?: server)? ?(\d+)" + _END, re.I), "KB-EFYB",
+              "Oracle Linux ", "Premier Support", "Extended Support"),
+)
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+           "December")
+_DAY = r"(\d{4}-\d\d-\d\d|(?:%s) \d{4})" % "|".join(_MONTHS)
+PAST, SOON, LATER, UNKNOWN = "past", "within 12 months", "later", "check"
+_SUPPORT_KIND = {PAST: PREPARE, SOON: CHECK, LATER: CLEAR, UNKNOWN: CHECK}
+
+
+def _last_day(text: str) -> date:
+    """The day a date of a fact means; a month alone runs to its last day."""
+    if text[0].isdigit():
+        return date.fromisoformat(text)
+    month, year = text.split()
+    n = [m.lower() for m in _MONTHS].index(month.lower()) + 1
+    return date(int(year), n, monthrange(int(year), n)[1])
+
+
+def _state(end: date, today: date) -> str:
+    if end < today:
+        return PAST
+    months = (end.year - today.year) * 12 + end.month - today.month
+    return SOON if (months, end.day) <= (12, today.day) else LATER
+
+
+def _support(product: Lifecycle, text: str, facts: Facts, today: date) -> tuple[str, str, str]:
+    """(state, what the line says, the fact) of one version."""
+    m = product.version.search(text)
+    if m is None:
+        return UNKNOWN, "%s: the version is not known" % text, ""
+    extra = (m.group(2) or "").strip() if m.re.groups > 1 else ""
+    pack = extra if product is _SLES else ""
+    version = m.group(1) + (" R2" if extra and not pack else "")
+    name = "%s %s%s" % (product.name, version, " SP" + pack if pack else "")
+    pattern = r"(?<![\w.-])(?:%s)?%s(?: and [\d.]+(?: R2)?)?(?: \(SP(\d+)\))?(?: ended| has it)? (?:on|in|until) %s(?: and %s)?" \
+        % (product.fact_name, re.escape(version), _DAY, _DAY)
+    problem = facts.problem(product.fact, pattern)
+    if problem:
+        said = "%s gives no date for it" % facts.cite(product.fact) if problem.endswith("changed") else problem
+        return UNKNOWN, "%s: %s" % (name, said), product.fact
+    newest, first, second = facts.says(product.fact, pattern).groups()
+    state = _state(_last_day(first), today)
+    if newest and pack and int(pack) > int(newest):
+        return UNKNOWN, "%s: the fact knows SP%s as the newest" % (name, newest), product.fact
+    if newest and state != PAST and pack != newest:
+        older = facts.says(product.fact, r"all earlier service packs of SLES %s are past general support" % version)
+        if pack and older:
+            return PAST, "%s: %s has ended for every service pack before SP%s" % (name, product.support, newest), product.fact
+        return UNKNOWN, "%s: SP%s has %s until %s%s, which service pack runs there?" % (
+            name, newest, product.support, first, ", the earlier ones have none" if older else ""), product.fact
+    if newest and not pack:
+        name += " (SP%s)" % newest
+    if newest and pack and pack != newest:          # the date of the fact is the one of the newest service pack
+        return state, "%s: %s has ended, the newest, SP%s, had it until %s" % (name, product.support, newest, first), \
+            product.fact
+    more = ", %s until %s" % (product.second, second) if second and product.second else ""
+    verb = "ended" if state == PAST else "until"
+    return state, "%s: %s %s %s%s" % (name, product.support, verb, first, more), product.fact
+
+
+def _software(row: dict) -> list[tuple[Lifecycle | None, str]]:
+    """The operating system and the databases of a machine with the lifecycle that covers each."""
+    out: list[tuple[Lifecycle | None, str]] = []
+    os_, software = row["os"], row.get("software") or ""
+    if os_:
+        other = re.search(r"\bsap\b|desktop", os_, re.I)       # their own lifecycle at the vendor
+        out.append((None if other else next((p for p in _SYSTEMS if p.version.search(os_)), None), os_))
+    if re.search(r"\b(ms ?sql|sql ?server)\b", software, re.I):
+        out.append((_SQL, software))
+    if "oracle" in software.lower() and "linux" not in software.lower():
+        out.append((None, software))
+    return out
+
+
+def _support_lines(rows: list[dict], facts: Facts, today: date) -> list[tuple]:
+    """One line per state with every version, its date and its machines."""
+    held: dict[str, dict[str, list[str]]] = {}
+    cited: dict[str, list[str]] = {}
+    for r in rows:
+        for product, text in _software(r):
+            text = " ".join(text.split())
+            state, said, fact = _support(product, text, facts, today) if product else \
+                (UNKNOWN, "%s: the version is not known or no fact covers it" % text, "")
+            ids = held.setdefault(state, {}).setdefault(said, [])
+            ids += [r["row"]] if r["row"] not in ids else []
+            cited.setdefault(state, []).extend([fact] if fact else [])
+    return [(_SUPPORT_KIND[s], "end of support", "%s: %s" % (s, "; ".join(
+        "%s (%s)" % (said, " ".join(ids)) for said, ids in sorted(held[s].items()))), tuple(cited[s]))
+        for s in (PAST, SOON, LATER, UNKNOWN) if s in held]
+
+
+def obstacles(inv: dict, facts: Facts, today: date | None = None) -> list[dict]:
     """What stands in the way of each VMware machine, then the lines that are no single machine's."""
     rows = [r for r in inv["rows"] if r.get("source") == "vmware"]
     out = [dict(zip(FIELDS, (r["row"], kind, what, reason, facts.cite(*ids))))
@@ -461,9 +599,8 @@ def obstacles(inv: dict, facts: Facts) -> list[dict]:
     if other:
         add(CHECK, "operating system in the import list", "the base names the Windows versions only; look up in the IMS "
             "user guide: %s" % "; ".join(other), "KB-2HS3")
-    if systems:
-        add(CHECK, "end of support", "no fact carries the end of support of an operating system at its vendor: %s"
-            % ", ".join(sorted(systems)))
+    for kind, what, reason, ids in _support_lines(rows, facts, today or date.today()):
+        add(kind, what, reason, *ids)
     if rows:
         add(ASK, "passthrough devices", "an RVTools export lists no PCI device or GPU a machine uses directly: is there "
             "one?")
