@@ -12,15 +12,16 @@ do the same from the terminal. `create` spawns the project without a customer as
 the request `created tcp-xxxx`: the code joins the project list of the requesting login, which the gateway reads
 on every request. `decline` marks it declined; a reason goes through the name and secret check first, since the
 reader sees it. `list` shows the open requests (`--all` every one). AWB_WEB_REQUESTS points the commands at
-another file, which needs no sudo (the tests use it).
+another file, which needs no sudo (the tests use it). `list` ends with the forgotten passwords: who asked on the
+sign-in page for a new one, with the command that sets it (`sudo awb web user reset LOGIN`).
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-from awb.tcp.web.gateway import (REQUEST_KINDS, REQUEST_REASON_MAX, REQUESTS_NAME, ProjectRequests,
-                                 RequestRefused, request_text)
+from awb.tcp.web.gateway import (FORGOT_NAME, REQUEST_KINDS, REQUEST_REASON_MAX, REQUESTS_NAME, PasswordRequests,
+                                 ProjectRequests, RequestRefused, request_text)
 
 REQUESTS = Path("/var/lib/awb-web") / REQUESTS_NAME
 
@@ -42,6 +43,23 @@ def _line(row: dict) -> str:
     return "%s  %s  %s  %s  %s: %s%s%s" % (
         row["id"], row.get("created", "?"), row["login"], row.get("kind", "?"), state, text,
         " | notes: " + notes if notes else "", " | reason: " + row["reason"] if row.get("reason") else "")
+
+
+def password_lines(path: Path, environ: dict) -> list[str]:
+    """The forgotten passwords next to the requests file, one line each with the command that ends it."""
+    from types import SimpleNamespace
+
+    from awb.tcp.web import users
+
+    where = users.users_path(environ)
+    try:
+        known = users.load(where)["users"]
+        auth = SimpleNamespace(accounts=lambda: (True, known), users_path=where)
+        rows = PasswordRequests(path.with_name(FORGOT_NAME)).open(auth)
+    except (OSError, ValueError, users.Refused):
+        return ["the forgotten passwords could not be read"]
+    return ["forgotten password: %s asked %s%s. Make sure it is the person, then: sudo awb web user reset %s" % (
+        r["login"], r["last"], " (%d times)" % r["count"] if r["count"] > 1 else "", r["login"]) for r in rows]
 
 
 def _spawn(kind: str, goal: str, tags: list[str]) -> str:
@@ -90,6 +108,8 @@ def main(a, environ: dict, geteuid=os.geteuid, say=print, spawn=None, check=None
                 say("no %srequests" % ("" if a.all else "open "))
             for row in rows:
                 say(_line(row))
+            for line in password_lines(path, environ):
+                say(line)
             return 0
         if not a.id:
             raise Refused("give the request id: awb web requests %s R-xxxxxx" % a.action)

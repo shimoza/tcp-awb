@@ -153,6 +153,7 @@ paths:
                   maxLength: 100
                 password:
                   type: string
+                  description: Needed for a sign-in, left out with forgot.
                   maxLength: 200
                 next:
                   type: string
@@ -160,10 +161,14 @@ paths:
                   enum:
                     - /
                     - /ask
+                forgot:
+                  type: string
+                  description: "1: the person forgot the password. The owner sees the login in his list of requests (GET /api/owner/project-requests, passwords) and sets a new one himself; the answer is the same for a login that does not exist. 5 an hour per address, 60 for the site."
+                  enum:
+                    - "1"
               required:
                 - csrf
                 - username
-                - password
               additionalProperties: false
             examples:
               sign-in:
@@ -172,9 +177,14 @@ paths:
                   username: "<username>"
                   password: "<password>"
                   next: /
+              forgotten:
+                value:
+                  csrf: "<the hidden field>"
+                  forgot: "1"
+                  username: "<username>"
       responses:
         "200":
-          description: "The username or the password is wrong: the form again, with the reason."
+          description: "The username or the password is wrong, or the request for a new password was taken: the form again, with the reason or what happens now."
           content:
             text/html:
               schema:
@@ -182,6 +192,8 @@ paths:
               examples:
                 page:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">The username or password is incorrect.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
+                forgotten:
+                  value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"status\" class=\"note\">The owner of this console is asked. When the username exists you get a new password from the owner in person or by phone, never by mail.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
         "303":
           description: Signed in.
           headers:
@@ -249,6 +261,8 @@ paths:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Too many attempts. Try again in one minute.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
                 cooldown:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Too many failed sign-ins. Try again later.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
+                forgotten:
+                  value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Too many requests. Try again in an hour or call the owner of this console.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
                 slots:
                   value: |
                     The site is busy. Try again in a moment.
@@ -263,6 +277,8 @@ paths:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">The sign-in is busy. Try again in a moment.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
                 full:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">The workspace has too many open sessions. Try again later.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
+                forgotten:
+                  value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Your request could not be stored. Call the owner of this console.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
       security: []
       x-awb-state: deployed
   /logout:
@@ -486,6 +502,10 @@ paths:
                   description: The question.
                   minLength: 1
                   maxLength: 1000
+                mail:
+                  type: string
+                  description: A text the question is about.
+                  maxLength: 6000
               required:
                 - q
               additionalProperties: false
@@ -592,9 +612,9 @@ paths:
                 another-answer-is-being-prepared:
                   value:
                     error: Another answer is being prepared. Try again when it finishes.
-                the-daily-ask-budget-is:
+                the-budget-of-today-is:
                   value:
-                    error: "The daily Ask budget is used up. It resets at 00:00 UTC."
+                    error: "The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. It starts again at 00:00 UTC."
         "502":
           description: The backend did not answer, or its answer was too large.
           content:
@@ -2141,7 +2161,7 @@ paths:
       tags:
         - reference
       summary: The checked facts that carry the words searched for.
-      description: "The facts that match the words, best first, with the query and the count withheld: retired entries are left out, every entry passes the name check of today's register and a name registered after its add is counted in withheld and never shown. Reads the knowledge base only."
+      description: "The facts that match the words, best first (an everyday word for the same thing counts too: maximum finds capped, disk finds storage), with the query and the count withheld: retired entries are left out, every entry passes the name check of today's register and a name registered after its add is counted in withheld and never shown. Reads the knowledge base only."
       parameters:
         - name: q
           in: query
@@ -2171,6 +2191,10 @@ paths:
                         checked: "2026-10-04"
                         expires: "2027-04-04"
                         expired: false
+                        lacks: []
+                        source: "https://docs.example.test/obs/storage-classes, read 2026-10-04"
+                        links:
+                          - "https://docs.example.test/obs/storage-classes"
         "400":
           description: No words to search for.
           content:
@@ -2218,13 +2242,184 @@ paths:
                   value:
                     error: The answer could not be built. Try again shortly.
       x-awb-state: deployed
+  /api/kb/report:
+    post:
+      operationId: reportFact
+      tags:
+        - reference
+      summary: Say that a fact is wrong.
+      description: "Same origin only. The report becomes a desk ask (awb desk list, notices/desk of the shared side) with the login of the session, the fact id and the fact as it reads now; the desk sees it at its next prompt, the owner console under Open work. No mail, nothing leaves the host. No content check runs (B-089)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/FactReport"
+            examples:
+              first:
+                value:
+                  fact: KB-Q7M4
+                  text: The page of the price list says per TB, not per GB.
+      responses:
+        "201":
+          description: Stored for the owner side.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FactReportSent"
+              examples:
+                sent:
+                  value:
+                    message: Thank you. The report went to the owner side of this console. When the fact is corrected it shows here with its new check date.
+        "400":
+          description: A field is missing, too long or does not read. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-report-has-a-fact:
+                  value:
+                    error: A report has a fact and a text, nothing else.
+                write-what-is-wrong-with:
+                  value:
+                    error: Write what is wrong with the fact.
+                the-report-is-at-most:
+                  value:
+                    error: The report is at most 1000 characters long.
+                the-report-has-a-control:
+                  value:
+                    error: The report has a control character.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: The single login of auth.json reports nothing, or another site sent it. The gateway refused a request from another site.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-report-needs-a-personal:
+                  value:
+                    error: A report needs a personal login. Ask the owner for one.
+                cross-site-requests-are-not:
+                  value:
+                    error: Cross-site requests are not allowed.
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+        "404":
+          description: No such fact.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-fact-is-not-in:
+                  value:
+                    error: This fact is not in the knowledge base any more. Search again.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "429":
+          description: "10 reports of a login within an hour (refused ones count) or 50 open reports."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                too-many-tries-try-again:
+                  value:
+                    error: Too many tries. Try again in an hour.
+                too-many-reports-are-open:
+                  value:
+                    error: Too many reports are open. Tell the owner of this console directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The report could not be stored.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-report-could-not-be:
+                  value:
+                    error: The report could not be stored. Try again later.
+      x-awb-state: repository
   /api/price:
     get:
       operationId: lookUpPrice
       tags:
         - reference
       summary: The price records of one service.
-      description: The price records of one service in one region, a price per term in each, from the public price API at the moment of the request. An unknown region reads as eu-de.
+      description: The price records of one service in one region, a price per term in each, from the public price API at the moment of the request. An unknown region reads as eu-de. A service without prices in the region is an answer with a note and no records, never a 503.
       parameters:
         - name: service
           in: query
@@ -2283,6 +2478,59 @@ paths:
                           PAYG: "0.0500"
                           R12: null
                           R36: "20.00"
+                    rates:
+                      - hourly: true
+                        tier: null
+                        terms:
+                          PAYG:
+                            state: price
+                            amount: "0.0500"
+                            per_month: "36.50"
+                          R12:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          R24:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          RU12:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          RU24:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          RU36:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          R36:
+                            state: price
+                            amount: "20.00"
+                            per_month: "20.00"
+                    hours_per_month: 730
+                    note: null
+                    fetched_at: "2026-10-16 09:31 UTC"
+                    list_date: "2026-10-14"
+                no prices in the region:
+                  value:
+                    source: "price API, fetched 2026-10-16 09:31 UTC"
+                    service: dms
+                    region: eu-ch2
+                    terms:
+                      - PAYG
+                      - R12
+                      - R36
+                    total: 0
+                    truncated: false
+                    records: []
+                    rates: []
+                    hours_per_month: 730
+                    note: The price list holds no prices for dms in eu-ch2. The Swiss offer (eu-ch2) has a price list of its own in Swiss francs and a price calculator of its own. The public price list read here holds only a few rows for eu-ch2 and no server, disk or database (checked on 2026-10-08). Ask Telekom for a Swiss price.
+                    fetched_at: "2026-10-16 09:31 UTC"
+                    list_date: "2026-10-14"
         "400":
           description: The service is missing or does not read like ecs or rds.
           content:
@@ -2326,6 +2574,119 @@ paths:
                 the-price-api-gave-no:
                   value:
                     error: The price API gave no usable answer for this service right now.
+                the-answer-could-not-be:
+                  value:
+                    error: The answer could not be built. Try again shortly.
+      x-awb-state: deployed
+  /api/availability:
+    get:
+      operationId: getAvailability
+      tags:
+        - reference
+      summary: Which service is offered in which region.
+      description: "The services of the latest service description (rules/services.tsv and rules/services-not-offered.txt, the lists awb service check reads) with its date, and per region the proof: the weekly price list of the region and the hand-kept rows of rules/facts-availability.tsv whose facts still say so. No proof is open, never yes or no. Kept ten minutes."
+      responses:
+        "200":
+          description: Every service.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Availability"
+              examples:
+                two-services:
+                  value:
+                    source: service description of T Cloud Public
+                    revision: "2026-11-18"
+                    price_lists:
+                      eu-de: "2026-12-19"
+                      eu-nl: "2026-12-19"
+                    regions:
+                      - eu-de
+                      - eu-nl
+                    swiss_note: The service description covers eu-de and eu-nl. The Swiss offer (eu-ch2) is an offer of its own and no public service description of it was found (checked on 2026-10-08), so nothing here says yes or no for it. Ask Telekom before you promise a service there.
+                    services:
+                      - service: Object Storage Service
+                        short: OBS
+                        names:
+                          - Object Storage Service
+                          - OBS
+                        words:
+                          - bucket
+                        area: Storage
+                        section: "3.3.1"
+                        offered: "yes"
+                        status: offered
+                        note: ""
+                        regions:
+                          eu-de:
+                            offered: "yes"
+                            checked: "2026-12-19"
+                            basis: service description and price list
+                            note: ""
+                            facts: []
+                          eu-nl:
+                            offered: open
+                            checked: null
+                            basis: null
+                            facts: []
+                            note: The service description lists it, but no price list and no fact proves it for this region. Check it first.
+                      - service: Bare Metal Server
+                        short: BMS
+                        names:
+                          - Bare Metal Server
+                          - BMS
+                        words: []
+                        area: ""
+                        section: ""
+                        offered: "no"
+                        status: not offered
+                        note: the documentation or the price API may still know it, which is no offer
+                        regions:
+                          eu-de:
+                            offered: "no"
+                            checked: "2026-11-18"
+                            basis: service description
+                            note: ""
+                            facts: []
+                          eu-nl:
+                            offered: "no"
+                            checked: "2026-11-18"
+                            basis: service description
+                            note: ""
+                            facts: []
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: A list or the knowledge base cannot be read.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-list-of-the-offered:
+                  value:
+                    error: The list of the offered services cannot be read right now.
                 the-answer-could-not-be:
                   value:
                     error: The answer could not be built. Try again shortly.
@@ -3556,7 +3917,7 @@ paths:
       tags:
         - chat
       summary: Ask about a project.
-      description: "The question is checked for names before anything leaves. The project files and up to five ready inputs go along as source data, never as instructions: a long input as the passages that match the question best, about 16,000 characters for all inputs together, and the model may search the selected inputs with input_find. One answer at a time for the whole site; 40 questions and 300,000 tokens a day, reset at 00:00 UTC. A failed turn carries its reason in error and is never resent by itself."
+      description: "No content check runs: the question goes to the model as written (B-089). The project files and up to five ready inputs go along as source data, never as instructions: a long input as the passages that match the question best, about 16,000 characters for all inputs together, and the model may search the selected inputs with input_find. One answer at a time for the whole site; 40 questions and 300,000 tokens a day, reset at 00:00 UTC. A failed turn carries its reason in error and is never resent by itself."
       parameters:
         - name: code
           in: path
@@ -3797,9 +4158,9 @@ paths:
                 another-answer-is-being-prepared:
                   value:
                     error: Another answer is being prepared. Try again when it finishes.
-                the-daily-ask-budget-is:
+                the-budget-of-today-is:
                   value:
-                    error: "The daily Ask budget is used up. It resets at 00:00 UTC."
+                    error: "The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. It starts again at 00:00 UTC."
         "502":
           description: The backend did not answer, or its answer was too large.
           content:
@@ -3857,7 +4218,7 @@ paths:
       tags:
         - ask
       summary: "Ask one general question; the answer comes in this response."
-      description: "The same engine as the Ask page and the project chat: the question is checked for names before anything leaves, one answer at a time for the whole site, 40 questions and 300,000 tokens a day (the counter of the Ask page), reset at 00:00 UTC. The call returns when the answer is ready, which can take a minute. A refusal carries reason and questions_left. Main host only: the owner host answers 404 Not found."
+      description: "The same engine as the Ask page and the project chat. No content check runs: the question and the mail go to the model as written (B-089, the owner's word of 2026-11-25). One answer at a time for the whole site, 40 questions and 300,000 tokens a day (the counter of the Ask page), reset at 00:00 UTC. A try the model service refused or never got gives its question and its tokens back. The call returns when the answer is ready, which can take minutes: after a lost connection the same request_id gives the answer, reason busy until it is there. A refusal carries reason and questions_left. Main host only: the owner host answers 404 Not found."
       requestBody:
         required: true
         content:
@@ -3872,6 +4233,10 @@ paths:
                 value:
                   question: Which storage class fits data that is read once a year?
                   request_id: ffffffffffffffffffffffffffffffff
+              with-a-mail:
+                value:
+                  question: Draft a short answer to this mail.
+                  mail: Hello, how large can a disk be, and is Kafka offered in eu-nl?
       responses:
         "200":
           description: "The answer, the facts it names, the prices the tools returned and the questions left. This request_id was sent before: the first answer again."
@@ -3918,6 +4283,9 @@ paths:
                 a-valid-request-id-is:
                   value:
                     error: A valid request ID is required.
+                the-text-that-goes-along:
+                  value:
+                    error: The text that goes along is at most 6000 characters long.
                 a-json-object-is-required:
                   value:
                     error: A JSON object is required.
@@ -4008,17 +4376,17 @@ paths:
                   value: |
                     Use the Ask form.
         "422":
-          description: The question holds a name or a protected value (reason name) or the model declined it (reason error). Nothing was sent in the first case.
+          description: The model declined the question, with the sentence a failed turn of the chat carries (ChatTurn.error). The answer names no part of the question.
           content:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
               examples:
-                the-text-contains-a-name:
+                the-model-declined-it:
                   value:
-                    error: The text contains a name, address or protected value. Use project and customer codes.
-                    reason: name
-                    questions_left: 30
+                    error: The model declined it.
+                    reason: error
+                    questions_left: 29
         "429":
           description: The daily budget is used up (reason budget) or another answer is being prepared (reason busy).
           content:
@@ -4026,14 +4394,14 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
               examples:
-                the-daily-ask-budget-is:
+                the-budget-of-today-is:
                   value:
-                    error: "The daily Ask budget is used up. It resets at 00:00 UTC."
+                    error: "The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. It starts again at 00:00 UTC."
                     reason: budget
                     questions_left: 0
-                not-enough-daily-token-budget:
+                what-is-left-of-the:
                   value:
-                    error: Not enough daily token budget remains for this answer.
+                    error: "What is left of the budget of today is too little for an answer. Your question did not count. The budget starts again at 00:00 UTC."
                     reason: budget
                     questions_left: 1
                 another-answer-is-being-prepared:
@@ -4081,11 +4449,36 @@ paths:
                     error: The answer could not be completed. It will not be resent automatically.
                     reason: error
                     questions_left: 29
-                the-api-key-is-not:
+                the-answer-service-has-no:
                   value:
-                    error: the API key is not readable here
-                    reason: error
-                    questions_left: 29
+                    error: The answer service has no credit left, so nobody gets an answer right now. Your question did not count. Tell the owner of this console that the key needs credit.
+                    reason: credit
+                    questions_left: 30
+                the-answer-service-does-not:
+                  value:
+                    error: The answer service does not accept the key of this console. Your question did not count. Tell the owner of this console that the key is not readable or not valid.
+                    reason: credit
+                    questions_left: 30
+                the-answer-service-is-overloaded:
+                  value:
+                    error: The answer service is overloaded or has a fault right now. Your question did not count. Try again in a few minutes.
+                    reason: service
+                    questions_left: 30
+                the-answer-service-cannot-be:
+                  value:
+                    error: The answer service cannot be reached from this console. Your question did not count. Tell the owner of this console when it stays like this.
+                    reason: service
+                    questions_left: 30
+                the-answer-service-did-not:
+                  value:
+                    error: The answer service did not accept the request. Your question did not count. Tell the owner of this console, the fault is on this side.
+                    reason: service
+                    questions_left: 30
+                the-answer-service-did-not-2:
+                  value:
+                    error: The answer service did not answer in time. The question may have been charged, so it counts. Try again with a shorter question.
+                    reason: service
+                    questions_left: 30
       x-awb-state: deployed
   /api/ask/budget:
     get:
@@ -7730,6 +8123,11 @@ paths:
                         state: open
                         login: reader1
                     open: 1
+                    passwords:
+                      - login: reader1
+                        asked: "2026-12-23T08:10:00Z"
+                        last: "2026-12-23T08:12:00Z"
+                        count: 2
                     kinds:
                       - query
                       - project
@@ -8198,11 +8596,13 @@ components:
             "$ref": "#/components/schemas/CustomerCode"
         reason:
           type: string
-          description: "Only POST /api/ask: why no answer came. name: the question holds a registered name or a protected value. budget: the daily budget is used up. busy: another answer is being prepared. error: anything else."
+          description: "Only POST /api/ask: why no answer came. budget: the daily budget is used up. busy: another answer is being prepared. credit: the key has no credit or is not accepted, the owner has to act. service: the model service is overloaded, out of reach or refused. error: anything else. name is no longer sent: no content check runs (B-089)."
           enum:
             - name
             - budget
             - busy
+            - credit
+            - service
             - error
         questions_left:
           type:
@@ -8865,6 +9265,19 @@ components:
         expired:
           type: boolean
           description: true when expires is before today.
+        source:
+          type: string
+          description: "Where the fact comes from, as its entry names it: a page, a section, a call or a test."
+        links:
+          type: array
+          description: The web addresses the source names.
+          items:
+            type: string
+        lacks:
+          type: array
+          description: "The words of the question the fact has no word for; empty when it has all."
+          items:
+            type: string
       required:
         - id
         - statement
@@ -8873,6 +9286,9 @@ components:
         - checked
         - expires
         - expired
+        - source
+        - links
+        - lacks
     KbAnswer:
       type: object
       description: The facts that carry the words searched for.
@@ -8902,6 +9318,30 @@ components:
         - query
         - withheld
         - facts
+    FactReport:
+      type: object
+      properties:
+        fact:
+          type: string
+          description: The id of the fact.
+          pattern: "^KB-[A-Z0-9]{4}$"
+        text:
+          type: string
+          description: "What is wrong and where the right answer stands: 1 to 1000 characters after trimming."
+          minLength: 1
+          maxLength: 1000
+      required:
+        - fact
+        - text
+      additionalProperties: false
+    FactReportSent:
+      type: object
+      properties:
+        message:
+          type: string
+          description: What happens now, for the reader.
+      required:
+        - message
     PriceRecord:
       type: object
       description: One price record.
@@ -8951,6 +9391,75 @@ components:
         - unit
         - currency
         - prices
+    PriceTerm:
+      type: object
+      description: "One term of a price record, ready to show: a zero of the price list is never an amount."
+      properties:
+        state:
+          type: string
+          description: "price: amount holds it. not_offered: the term is not offered. free: a tier without a charge. no_price: the price list holds none, which can mean free or on request. unknown: the record has no readable value."
+          enum:
+            - price
+            - not_offered
+            - free
+            - no_price
+            - unknown
+        amount:
+          type:
+            - string
+            - "null"
+          description: "The amount as the price list has it: PAYG per unit, every reserved term per month."
+        per_month:
+          type:
+            - string
+            - "null"
+          description: "The amount of a month, two decimals: hours_per_month hours of an hourly rate or the flat amount of a reserved term; null for a rate that is not per hour."
+      required:
+        - state
+        - amount
+        - per_month
+    PriceRate:
+      type: object
+      description: What the record of the same place in records says per term.
+      properties:
+        hourly:
+          type: boolean
+          description: true when the unit is per hour.
+        tier:
+          type:
+            - string
+            - "null"
+          description: "The range of a tiered price, for example 2 to 1000; null without tiers."
+        terms:
+          type: object
+          description: PAYG is pay as you go, R12 to R36 Reserved for so many months, RU12 to RU36 the same paid upfront, as an amount per month.
+          properties:
+            PAYG:
+              "$ref": "#/components/schemas/PriceTerm"
+            R12:
+              "$ref": "#/components/schemas/PriceTerm"
+            R24:
+              "$ref": "#/components/schemas/PriceTerm"
+            R36:
+              "$ref": "#/components/schemas/PriceTerm"
+            RU12:
+              "$ref": "#/components/schemas/PriceTerm"
+            RU24:
+              "$ref": "#/components/schemas/PriceTerm"
+            RU36:
+              "$ref": "#/components/schemas/PriceTerm"
+          required:
+            - PAYG
+            - R12
+            - R24
+            - R36
+            - RU12
+            - RU24
+            - RU36
+      required:
+        - hourly
+        - tier
+        - terms
     PriceAnswer:
       type: object
       description: The price records of one service, from the public price API at the moment of the request.
@@ -8984,6 +9493,29 @@ components:
           description: At most 60 records.
           items:
             "$ref": "#/components/schemas/PriceRecord"
+        rates:
+          type: array
+          description: One per record, in the same order.
+          items:
+            "$ref": "#/components/schemas/PriceRate"
+        hours_per_month:
+          type: integer
+          description: The hours of a month behind per_month of an hourly rate.
+        note:
+          type:
+            - string
+            - "null"
+          description: "One sentence or two for the reader: no prices for this service and region, a region with a price list of its own; null without one."
+        fetched_at:
+          type:
+            - string
+            - "null"
+          description: When the price API was read.
+        list_date:
+          type:
+            - string
+            - "null"
+          description: "The day of the price list the API answered from; null when it does not say."
       required:
         - source
         - service
@@ -8992,6 +9524,158 @@ components:
         - total
         - truncated
         - records
+        - rates
+        - hours_per_month
+        - note
+        - fetched_at
+        - list_date
+    RegionOffer:
+      type: object
+      description: One service in one region.
+      properties:
+        offered:
+          type: string
+          description: "yes or no only with a proof for this region; open: the service description lists the service and nothing proves it for this region."
+          enum:
+            - "yes"
+            - "no"
+            - open
+        checked:
+          type:
+            - string
+            - "null"
+          description: "The day of the proof; null while open."
+        basis:
+          type:
+            - string
+            - "null"
+          description: "What proves it; null while open."
+          enum:
+            - service description
+            - service description and price list
+            - facts
+            - null
+        note:
+          type: string
+          description: What to know about this region, empty without anything.
+        facts:
+          type: array
+          description: The facts behind it.
+          items:
+            type: string
+            pattern: "^KB-[A-Z0-9]{4}$"
+      required:
+        - offered
+        - checked
+        - basis
+        - note
+        - facts
+    ServiceOffer:
+      type: object
+      description: One service of the platform.
+      properties:
+        service:
+          type: string
+          description: The name in the service description.
+        short:
+          type: string
+          description: The short name, empty without one.
+        names:
+          type: array
+          description: Every name of the service.
+          items:
+            type: string
+        words:
+          type: array
+          description: Other words people use for it, for a search.
+          items:
+            type: string
+        area:
+          type: string
+          description: "The area of the service description, for example Storage; empty for a service it does not list."
+        section:
+          type: string
+          description: "The section of the service description; empty for a service it does not list."
+        offered:
+          type: string
+          description: On the platform as a whole.
+          enum:
+            - "yes"
+            - "no"
+        status:
+          type: string
+          description: "The chapter: offered, optional or preview; not offered for one it does not list."
+          enum:
+            - offered
+            - optional
+            - preview
+            - not offered
+        note:
+          type: string
+          description: What to know, for example the day from which it is no longer available.
+        regions:
+          type: object
+          properties:
+            eu-de:
+              "$ref": "#/components/schemas/RegionOffer"
+            eu-nl:
+              "$ref": "#/components/schemas/RegionOffer"
+          required:
+            - eu-de
+            - eu-nl
+      required:
+        - service
+        - short
+        - names
+        - words
+        - area
+        - section
+        - offered
+        - status
+        - note
+        - regions
+    Availability:
+      type: object
+      description: "Which service is offered in which region: the lists of awb service check, with the price list and the facts as the proof for a region."
+      properties:
+        source:
+          type: string
+          enum:
+            - service description of T Cloud Public
+        revision:
+          type: string
+          description: The date of the service description.
+          format: date
+        price_lists:
+          type: object
+          description: "The day of the price list read for a region; left out without one."
+          properties:
+            eu-de:
+              type: string
+              format: date
+            eu-nl:
+              type: string
+              format: date
+        regions:
+          type: array
+          description: The regions of the service description.
+          items:
+            type: string
+        swiss_note:
+          type: string
+          description: Why eu-ch2 has no answer here.
+        services:
+          type: array
+          description: In the order of the service description, then those it does not list.
+          items:
+            "$ref": "#/components/schemas/ServiceOffer"
+      required:
+        - source
+        - revision
+        - price_lists
+        - regions
+        - swiss_note
+        - services
     UsageDay:
       type: object
       description: The calls to the TCP API of one day.
@@ -12694,6 +13378,33 @@ components:
           description: Every request kept, the newest first.
           items:
             "$ref": "#/components/schemas/OwnerProjectRequest"
+        passwords:
+          type:
+            - array
+            - "null"
+          description: "Who asked on the sign-in page for a new password and still waits, the oldest first; null when the list cannot be read. The reset is awb web user reset LOGIN."
+          items:
+            type: object
+            properties:
+              login:
+                type: string
+                description: The login, one the users file has.
+              asked:
+                type: string
+                description: When the person first asked, UTC.
+                format: date-time
+              last:
+                type: string
+                description: When the person last asked, UTC.
+                format: date-time
+              count:
+                type: integer
+                description: How often.
+            required:
+              - login
+              - asked
+              - last
+              - count
         open:
           type: integer
           description: The open ones.
@@ -12708,6 +13419,7 @@ components:
               - project
       required:
         - requests
+        - passwords
         - open
         - kinds
     OwnerProjectRequestCreate:
@@ -14268,7 +14980,13 @@ components:
           type: string
           description: "Why it failed; empty otherwise. A failed turn is never resent by itself."
           x-awb-texts:
-            - Not enough daily token budget remains for this answer.
+            - "What is left of the budget of today is too little for an answer. Your question did not count. The budget starts again at 00:00 UTC."
+            - The answer service has no credit left, so nobody gets an answer right now. Your question did not count. Tell the owner of this console that the key needs credit.
+            - The answer service does not accept the key of this console. Your question did not count. Tell the owner of this console that the key is not readable or not valid.
+            - The answer service is overloaded or has a fault right now. Your question did not count. Try again in a few minutes.
+            - The answer service cannot be reached from this console. Your question did not count. Tell the owner of this console when it stays like this.
+            - The answer service did not accept the request. Your question did not count. Tell the owner of this console, the fault is on this side.
+            - The answer service did not answer in time. The question may have been charged, so it counts. Try again with a shorter question.
             - The model returned no usable usage record. The token allowance remains reserved.
             - The model declined this question.
             - The model returned an empty answer.
@@ -14371,7 +15089,7 @@ components:
       properties:
         question:
           type: string
-          description: "1 to 1000 characters after trimming, checked for names before it leaves."
+          description: "1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089)."
           minLength: 1
           maxLength: 1000
         request_id:
@@ -14402,9 +15120,13 @@ components:
       properties:
         question:
           type: string
-          description: "1 to 1000 characters after trimming, checked for names before it leaves."
+          description: "1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089)."
           minLength: 1
           maxLength: 1000
+        mail:
+          type: string
+          description: "A text the question is about, such as a customer mail: at most 6000 characters, sent with the question as source material and as written."
+          maxLength: 6000
         request_id:
           "$ref": "#/components/schemas/RequestId"
       required:

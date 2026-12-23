@@ -39,6 +39,13 @@ CUSTOMER = re.compile(codes.CUST)
 WEB_REGISTER_OFF = "New customers are registered on the owner's terminal, not in the console."
 TEXT_CHECK = '/internal/text-check'
 """The name and secret check of a reader's project request (gateway.REQUEST_CHECK): the gateway alone calls it."""
+FACT_REPORT = '/api/kb/report'
+"""A reader's report of a wrong fact (gateway.FACT_REPORT): a desk ask (awb/deskask.py). The gateway alone calls it and
+names the login in X-AWB-Login."""
+REPORT_INVALID = 'A report has a fact and a text, nothing else.'
+REPORT_DOWN = 'The report could not be stored. Try again later.'
+REPORT_SENT = ('Thank you. The report went to the owner side of this console. When the fact is corrected it shows here with '
+               'its new check date.')
 TEXT_CHECK_TEXTS = 4
 TEXT_CHECK_MAX = 2000
 
@@ -251,6 +258,24 @@ class ProjectStore:
     def text_check(self, texts):
         return text_check(self.p, texts)
 
+    def fact_report(self, login, data):
+        """The desk ask of a reader's report; a refusal says what is missing."""
+        from awb import deskask, devask
+
+        if not isinstance(data, dict) or set(data) != {'fact', 'text'} or not isinstance(data['fact'], str):
+            raise Problem(400, REPORT_INVALID)
+        try:
+            deskask.report(self.p, login, data['fact'], data['text'])
+        except deskask.NoFact as e:
+            raise Problem(404, str(e)) from None
+        except deskask.TooMany as e:
+            raise Problem(429, str(e)) from None
+        except devask.AskError as e:
+            raise Problem(400, str(e)) from None
+        except OSError:
+            raise Problem(503, REPORT_DOWN) from None
+        return {'message': REPORT_SENT}
+
     def take_default(self, code: str, item: int, handle: str | None = None,
                      digest: str | None = None) -> tuple[int, dict, str]:
         """Answer the open owner item that has both the handle and the digest of the item on the page.
@@ -459,6 +484,21 @@ class Handler(BaseHTTPRequestHandler):
             if uid != self.server.web_uid:
                 raise Problem(403, 'Not allowed.')
             store = self.server.store
+            if self.server.mode == 'projects' and self.path == FACT_REPORT and self.command == 'POST':
+                login = self.headers.get('X-AWB-Login', '')
+                if not login:
+                    raise Problem(403, 'Not allowed.')
+                lengths = self.headers.get_all('Content-Length', [])
+                try:
+                    length = int(lengths[0]) if len(lengths) == 1 and not self.headers.get('Transfer-Encoding') else 0
+                    if not 0 < length <= 16384:
+                        raise ValueError
+                    raw = self.rfile.read(length)
+                    self.drained = True
+                    data = json.loads(raw) if len(raw) == length else None
+                except (ValueError, UnicodeError):
+                    raise Problem(400, REPORT_INVALID) from None
+                return self.reply(201, store.fact_report(login, data))
             if self.server.mode == 'projects' and self.path == TEXT_CHECK and self.command == 'POST':
                 try:
                     lengths = self.headers.get_all('Content-Length', [])

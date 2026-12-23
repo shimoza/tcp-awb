@@ -208,6 +208,11 @@ awb desk close HANDLE --note "both records are in" [--owner-word "TEXT"]
 The note goes into the asking project (`notes/from-dev/`, title `desk answer: TITLE`; `--note -` reads standard
 input) and its next session prompt shows it; only then the ask is marked closed.
 
+A reader of the console who presses "Report a wrong fact" writes a desk ask too: its sender is `tcp-read` (never a
+project), its title reads `wrong fact KB-XXXX, reported by LOGIN in the console` and it carries what the reader wrote
+and the fact as it read then. Check the fact at its source, correct it with `awb kb amend` or keep it, then close the
+ask: there is no project to tell, so the note stays in the ask.
+
 ## Counted frictions
 
 The hooks count frictions into `<shared>/ux/events.tsv` (see "Customer data" in [dmz.md](dmz.md#customer-data)); `awb ux` adds and reads them, for

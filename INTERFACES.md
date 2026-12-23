@@ -1497,6 +1497,29 @@ never a value), as is a gate that cannot run. The root path imports neither
 - `recipes/*.json`: the recipes; `recipes/README.md`: the format. `tests/lab_fake.py`: `FakeKeyService` (an
   invented cloud behind the call socket's answer shape) and `Clock`.
 
+## The reader pages of the console (2026-12-24)
+
+- `awb/tcp/web/factsearch.py`: `find(text, where) -> [(score, entry, lacks)]`, the search of the Knowledge page: the
+  mean of `kb.find` and a ranking in which a word of `GROUPS` counts `SAME` of the word itself, a tag of a named
+  service `TAG` more and an amount `AMOUNT` more when the question asks how much room there is; below `WEAK` of the
+  best score nothing is returned. `lacks` are the words of the question the entry has no word for.
+- `reader_api.links(source) -> [url]`: the https addresses of a source.
+- `reader_api.rate(record, priced_tiers) -> {"hourly", "tier", "terms"}`: what a price record says per term (`state`
+  price, not_offered, free, no_price or unknown, `amount`, `per_month`), the rules of KB-DXYK in one place; `HOURS` is
+  730. `price_answer` gives them as `rates` in the order of `records`, with `note`, `fetched_at` and `list_date`.
+  `price.REFUSED` starts the reason of a listing for a service name the price API does not know.
+- `awb/tcp/web/availability.py`: `build(paths, today=None) -> dict` puts the rows of `factsflavors.build_availability`
+  into one row per service with `regions[region].offered` yes, no or open; `answer(paths, query) -> (status, data)` keeps
+  it `KEEP_SECONDS` (the snapshots are large and change once a week). Route: `reader_api.ROUTES["/api/availability"]`.
+- `deskask.report(p, login, fact, text) -> Path` writes a reader's report as a desk ask of `codes.CONSOLE` (`tcp-read`,
+  which `new_project_code` never gives out); `NoFact`, `TooMany` and `devask.AskError` say why not. `deskask.close` of
+  such an ask keeps the note in the ask. Way: `gateway.FACT_REPORT` (the session's login goes along as `X-AWB-Login`,
+  never the client's) to `create_api.FACT_REPORT` on the project socket.
+- `gateway.PasswordRequests(path)`: `allowed(client)`, `ask(login, auth)`, `done(login)` and `open(auth) -> [{login, asked,
+  last, count}]`; a row is over once `changed` of the users file is not older than it. The owner reads them as
+  `passwords` of `GET /api/owner/project-requests` (null when unreadable).
+- `tests/portalpage.py`: `run(code, answers, hash_)` runs the page's own script under node over a tiny DOM.
+
 ## The Ask API (2026-10-13)
 
 Two routes of the main host for the console, served by `awb/tcp/web/chat_service.py` (the service behind the Ask page
@@ -1504,18 +1527,19 @@ and the project chat) and passed on by the gateway as reader routes: a session a
 Sec-Fetch-Site same-origin or none, one Content-Length of at most 16384 bytes and `application/json`. The owner host
 answers 404 Not found. for both, as it does for the Ask page and the chat. The contract is in `docs/api/openapi.yaml`.
 
-- `POST /api/ask` with `{"question": "...", "request_id": "<32 hex>"}` (`request_id` may be left out). It returns when
+- `POST /api/ask` with `{"question": "...", "mail": "...", "request_id": "<32 hex>"}` (`mail`, at most `ask.MAX_MAIL`
+  characters, and `request_id` may be left out). It returns when
   the answer is ready. 200: `{"request_id", "answer", "facts", "prices", "tools", "questions_left"}`. `facts` are the
   ids the answer names (`KB-XXXX`) among those a lookup returned. `prices` are the records the live price API handed to
   the model for this answer, each with its `source` line (at most 50); the answer text says which it quotes.
-- A refusal is `{"error": "<one sentence>", "reason": "name|budget|busy|error", "questions_left": n|null}`: 422 and
-  `name` (a registered name or protected value, nothing sent), 429 and `budget` (the daily budget is used up), 429 and
-  `busy` (another answer is being prepared), 400 for a question that is empty, too long or not a string, 409 for a
+- A refusal is `{"error": "<one sentence>", "reason": "budget|busy|credit|service|error", "questions_left": n|null}`:
+  429 and `budget` (the daily budget is used up), 429 and `busy` (another answer is being prepared), 503 and `credit`
+  or `service` (the model service gave no answer: `ask.REASONS` by the sentence), 400 for a question that is empty, too long or not a string, 409 for a
   `request_id` of another question, 503 and `error` for a check, the usage record or the model call that failed (a
   model that declined is 422 and `error`).
 - `GET /api/ask/budget` returns `Budget`: `questions_left`, `tokens_left`, `daily_questions`, `daily_tokens`, `resets`.
 - `chat_service.Conversations.ask_json(question, request_id=None) -> (status, body)` is the one entry. It runs
-  `submit("general", ...)`, so the name stop (`screen`), the single flight, the budget counter (`ask.spend`,
+  `submit("general", ...)`, so the single flight, the budget counter (`ask.spend`,
   `ask.budget_left`, `ask.USAGE_FILE`) and the model call (`self.sender`, `ask.post` by default, `tool_runner` for the
   tools) are those of the Ask page. `citations(name, output)` reads the fact ids and price records out of a tool output;
   they are kept in the table `cites` (by request id) beside `turns`, which keeps its columns.
@@ -1527,7 +1551,9 @@ answers 404 Not found. for both, as it does for the Ask page and the chat. The c
   tool answers and the answer pass `chat_service.screen(text, paths, numeric_price, names)`, which only normalises (B-089).
   `names=None` is the check socket only (the chat); `ask.ask` passes `check.checker(p.register)`. `turn`
   (`chat_service.Turn`) collects the tokens, the tools used and the cited facts and prices, also when the loop
-  stops. `reserve_question()` counts one question or refuses with `BUDGET_SPENT`. A stop is a `ChatError` with the
+  stops. `reserve_question()` counts one question, returns its day or refuses with `BUDGET_SPENT`. `ask.NotAnswered`
+  (the service refused or was never reached) gives the reserved tokens and the question back; any other `AskError` of
+  the sender keeps them, since the call may have been charged. A stop is a `ChatError` with the
   chat's sentence (`DECLINED`, `CUT_ANSWER`, `TOOL_LIMIT`, `EMPTY_ANSWER`, ...); `ask.ask` gives it in its own words
   as `AskError` and turns `EMPTY_ANSWER` into "(no answer)". With `usage_required` off (`ask.ask`) a reply without
   a usage record keeps its reservation instead of failing. `ask.py` keeps the settings, the tools, `run_tool`, the

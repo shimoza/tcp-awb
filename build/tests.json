@@ -52520,8 +52520,379 @@
    "name": "the sealed host reads the sessions as the work user",
    "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_sealed_host_reads_the_sessions_as_the_work_user",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_obvious_question_finds_the_fact_that_says_it_with_other_words",
+   "phase": "console-polish-2026-12-24",
+   "name": "the obvious question finds the fact that says it with other words",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_obvious_question_finds_the_fact_that_says_it_with_other_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_search_names_the_words_a_fact_lacks_and_leaves_weak_matches_out",
+   "phase": "console-polish-2026-12-24",
+   "name": "the search names the words a fact lacks and leaves weak matches out",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_search_names_the_words_a_fact_lacks_and_leaves_weak_matches_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_answer_carries_the_source_its_links_and_the_check_date",
+   "phase": "console-polish-2026-12-24",
+   "name": "the answer carries the source its links and the check date",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_answer_carries_the_source_its_links_and_the_check_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_a_link_is_a_web_address_and_never_its_punctuation",
+   "phase": "console-polish-2026-12-24",
+   "name": "a link is a web address and never its punctuation",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_a_link_is_a_web_address_and_never_its_punctuation",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_every_fact_on_the_page_shows_source_date_and_words_a_stranger_knows",
+   "phase": "console-polish-2026-12-24",
+   "name": "every fact on the page shows source date and words a stranger knows",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_every_fact_on_the_page_shows_source_date_and_words_a_stranger_knows",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_knowledge_1224.py::test_the_page_says_so_when_no_fact_answers",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page says so when no fact answers",
+   "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_page_says_so_when_no_fact_answers",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_month_stands_beside_the_hour_and_the_hours_are_stated",
+   "phase": "console-polish-2026-12-24",
+   "name": "a month stands beside the hour and the hours are stated",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_month_stands_beside_the_hour_and_the_hours_are_stated",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_zero_is_never_shown_as_a_price",
+   "phase": "console-polish-2026-12-24",
+   "name": "a zero is never shown as a price",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_zero_is_never_shown_as_a_price",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_age_of_the_price_list_is_a_date",
+   "phase": "console-polish-2026-12-24",
+   "name": "the age of the price list is a date",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_age_of_the_price_list_is_a_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_region_without_prices_gets_a_sentence_and_no_outage",
+   "phase": "console-polish-2026-12-24",
+   "name": "a region without prices gets a sentence and no outage",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_region_without_prices_gets_a_sentence_and_no_outage",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_reason_of_the_price_api_is_the_one_the_page_reads",
+   "phase": "console-polish-2026-12-24",
+   "name": "the reason of the price api is the one the page reads",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_reason_of_the_price_api_is_the_one_the_page_reads",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_filter_that_leaves_nothing_says_where_the_other_machine_types_are",
+   "phase": "console-polish-2026-12-24",
+   "name": "a filter that leaves nothing says where the other machine types are",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_filter_that_leaves_nothing_says_where_the_other_machine_types_are",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_page_shows_words_and_never_a_zero_or_an_internal_label",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page shows words and never a zero or an internal label",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_page_shows_words_and_never_a_zero_or_an_internal_label",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_page_tells_a_region_without_prices_from_an_outage",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page tells a region without prices from an outage",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_page_tells_a_region_without_prices_from_an_outage",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_record_of_a_stand_in_without_the_new_terms_still_reads",
+   "phase": "console-polish-2026-12-24",
+   "name": "a record of a stand in without the new terms still reads",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_record_of_a_stand_in_without_the_new_terms_still_reads",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_every_service_of_the_check_is_there_with_the_date_of_its_source",
+   "phase": "console-polish-2026-12-24",
+   "name": "every service of the check is there with the date of its source",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_every_service_of_the_check_is_there_with_the_date_of_its_source",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_a_region_says_yes_only_with_a_proof_and_open_without_one",
+   "phase": "console-polish-2026-12-24",
+   "name": "a region says yes only with a proof and open without one",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_a_region_says_yes_only_with_a_proof_and_open_without_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_a_host_without_price_lists_and_facts_proves_nothing",
+   "phase": "console-polish-2026-12-24",
+   "name": "a host without price lists and facts proves nothing",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_a_host_without_price_lists_and_facts_proves_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_the_answer_is_an_error_when_a_list_cannot_be_read",
+   "phase": "console-polish-2026-12-24",
+   "name": "the answer is an error when a list cannot be read",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_the_answer_is_an_error_when_a_list_cannot_be_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_the_page_answers_the_question_in_a_sentence_with_its_date",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page answers the question in a sentence with its date",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_the_page_answers_the_question_in_a_sentence_with_its_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_a_fact_named_by_its_id_is_found_by_its_id",
+   "phase": "console-polish-2026-12-24",
+   "name": "a fact named by its id is found by its id",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_a_fact_named_by_its_id_is_found_by_its_id",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_refusal_of_the_model_service_is_a_sentence_and_never_a_status",
+   "phase": "console-polish-2026-12-24",
+   "name": "a refusal of the model service is a sentence and never a status",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_refusal_of_the_model_service_is_a_sentence_and_never_a_status",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_only_a_try_that_never_reached_the_service_counts_as_not_answered",
+   "phase": "console-polish-2026-12-24",
+   "name": "only a try that never reached the service counts as not answered",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_only_a_try_that_never_reached_the_service_counts_as_not_answered",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_refused_try_costs_nobody_a_question_or_a_token",
+   "phase": "console-polish-2026-12-24",
+   "name": "a refused try costs nobody a question or a token",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_refused_try_costs_nobody_a_question_or_a_token",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_missing_key_and_too_little_budget_cost_no_question_either",
+   "phase": "console-polish-2026-12-24",
+   "name": "a missing key and too little budget cost no question either",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_missing_key_and_too_little_budget_cost_no_question_either",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_terminal_gives_the_question_back_too",
+   "phase": "console-polish-2026-12-24",
+   "name": "the terminal gives the question back too",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_terminal_gives_the_question_back_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_refund_never_goes_below_zero",
+   "phase": "console-polish-2026-12-24",
+   "name": "a refund never goes below zero",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_refund_never_goes_below_zero",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_mail_goes_along_with_the_question_as_written",
+   "phase": "console-polish-2026-12-24",
+   "name": "a mail goes along with the question as written",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_mail_goes_along_with_the_question_as_written",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_a_mail_has_a_limit_and_must_be_text",
+   "phase": "console-polish-2026-12-24",
+   "name": "a mail has a limit and must be text",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_a_mail_has_a_limit_and_must_be_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_ask_page_without_a_script_takes_the_mail_and_says_why",
+   "phase": "console-polish-2026-12-24",
+   "name": "the ask page without a script takes the mail and says why",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_ask_page_without_a_script_takes_the_mail_and_says_why",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_sends_the_mail_and_shows_the_answer_with_its_facts",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page sends the mail and shows the answer with its facts",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_sends_the_mail_and_shows_the_answer_with_its_facts",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_says_why_no_answer_came_and_keeps_the_text",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page says why no answer came and keeps the text",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_says_why_no_answer_came_and_keeps_the_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_waits_its_turn_with_the_same_request",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page waits its turn with the same request",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_waits_its_turn_with_the_same_request",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_ask_1224.py::test_the_page_and_the_service_have_the_same_limits",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page and the service have the same limits",
+   "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_and_the_service_have_the_same_limits",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_a_report_is_an_open_desk_ask_with_the_login_the_fact_and_its_text",
+   "phase": "console-polish-2026-12-24",
+   "name": "a report is an open desk ask with the login the fact and its text",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_a_report_is_an_open_desk_ask_with_the_login_the_fact_and_its_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_the_desk_closes_a_report_without_a_project_and_keeps_its_note",
+   "phase": "console-polish-2026-12-24",
+   "name": "the desk closes a report without a project and keeps its note",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_the_desk_closes_a_report_without_a_project_and_keeps_its_note",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_a_report_that_does_not_read_writes_nothing",
+   "phase": "console-polish-2026-12-24",
+   "name": "a report that does not read writes nothing",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_a_report_that_does_not_read_writes_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_open_reports_have_a_ceiling_and_the_code_of_the_console_is_never_a_project",
+   "phase": "console-polish-2026-12-24",
+   "name": "open reports have a ceiling and the code of the console is never a project",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_open_reports_have_a_ceiling_and_the_code_of_the_console_is_never_a_project",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_the_service_takes_the_login_from_the_gateway_alone",
+   "phase": "console-polish-2026-12-24",
+   "name": "the service takes the login from the gateway alone",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_the_service_takes_the_login_from_the_gateway_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_the_gateway_hands_on_the_login_and_limits_the_tries",
+   "phase": "console-polish-2026-12-24",
+   "name": "the gateway hands on the login and limits the tries",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_the_gateway_hands_on_the_login_and_limits_the_tries",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_every_fact_has_the_button_and_the_form_sends_the_id",
+   "phase": "console-polish-2026-12-24",
+   "name": "every fact has the button and the form sends the id",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_every_fact_has_the_button_and_the_form_sends_the_id",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_sign_in_page_says_in_one_line_what_to_do",
+   "phase": "console-polish-2026-12-24",
+   "name": "the sign in page says in one line what to do",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_sign_in_page_says_in_one_line_what_to_do",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_owner_gets_one_row_per_login_and_the_page_never_says_whether_the_login_exists",
+   "phase": "console-polish-2026-12-24",
+   "name": "the owner gets one row per login and the page never says whether the login exists",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_owner_gets_one_row_per_login_and_the_page_never_says_whether_the_login_exists",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_a_reset_a_sign_in_and_two_weeks_take_the_row_off_the_list",
+   "phase": "console-polish-2026-12-24",
+   "name": "a reset a sign in and two weeks take the row off the list",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_a_reset_a_sign_in_and_two_weeks_take_the_row_off_the_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_a_sign_in_with_the_right_password_closes_the_request",
+   "phase": "console-polish-2026-12-24",
+   "name": "a sign in with the right password closes the request",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_a_sign_in_with_the_right_password_closes_the_request",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_one_address_asks_a_few_times_an_hour_only_and_needs_the_form",
+   "phase": "console-polish-2026-12-24",
+   "name": "one address asks a few times an hour only and needs the form",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_one_address_asks_a_few_times_an_hour_only_and_needs_the_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_owner_reads_the_requests_in_his_list_of_requests",
+   "phase": "console-polish-2026-12-24",
+   "name": "the owner reads the requests in his list of requests",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_owner_reads_the_requests_in_his_list_of_requests",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_terminal_lists_them_with_the_command",
+   "phase": "console-polish-2026-12-24",
+   "name": "the terminal lists them with the command",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_terminal_lists_them_with_the_command",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_owner_page_shows_them_with_the_command_and_the_check_of_the_person",
+   "phase": "console-polish-2026-12-24",
+   "name": "the owner page shows them with the command and the check of the person",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_owner_page_shows_them_with_the_command_and_the_check_of_the_person",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_project_and_resource_tables_name_every_column_on_a_phone",
+   "phase": "console-polish-2026-12-24",
+   "name": "the project and resource tables name every column on a phone",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_project_and_resource_tables_name_every_column_on_a_phone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_menu_has_customers_only_where_the_site_serves_them",
+   "phase": "console-polish-2026-12-24",
+   "name": "the menu has customers only where the site serves them",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_menu_has_customers_only_where_the_site_serves_them",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_health_tiles_say_what_they_are",
+   "phase": "console-polish-2026-12-24",
+   "name": "the health tiles say what they are",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_health_tiles_say_what_they_are",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_words_and_phone_1224.py::test_the_sign_out_page_looks_like_the_sign_in_page_and_fits_a_phone",
+   "phase": "console-polish-2026-12-24",
+   "name": "the sign out page looks like the sign in page and fits a phone",
+   "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_sign_out_page_looks_like_the_sign_in_page_and_fits_a_phone",
+   "status": "pass"
   }
  ],
- "total_tests": 7503,
+ "total_tests": 7556,
  "checked": "2026-11-22"
 }

@@ -78,7 +78,25 @@ CHECK_DOWN = "The data check is unavailable. Nothing was sent."
 USAGE_DOWN = "The usage record is unavailable. No new questions can be sent."
 NAME_FOUND = "The text contains a name, address or protected value. Use project and customer codes."
 BUSY = "Another answer is being prepared. Try again when it finishes."
-BUDGET_SPENT = "The daily Ask budget is used up. It resets at 00:00 UTC."
+BUDGET_SPENT = ("The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. "
+                "It starts again at 00:00 UTC.")
+SHORT_BUDGET = ("What is left of the budget of today is too little for an answer. Your question did not count. The budget "
+                "starts again at 00:00 UTC.")
+NO_ANSWERS = (
+    ("The answer service has no credit left, so nobody gets an answer right now. Your question did not count. Tell the "
+     "owner of this console that the key needs credit.", "credit"),
+    ("The answer service does not accept the key of this console. Your question did not count. Tell the owner of this "
+     "console that the key is not readable or not valid.", "credit"),
+    ("The answer service is overloaded or has a fault right now. Your question did not count. Try again in a few "
+     "minutes.", "service"),
+    ("The answer service cannot be reached from this console. Your question did not count. Tell the owner of this "
+     "console when it stays like this.", "service"),
+    ("The answer service did not accept the request. Your question did not count. Tell the owner of this console, the "
+     "fault is on this side.", "service"),
+    ("The answer service did not answer in time. The question may have been charged, so it counts. Try again with a "
+     "shorter question.", "service"),
+)
+"""The sentences of awb/tcp/ask.py for a call of the model service without an answer, each with its reason."""
 PROJECT_GONE = "This project is unavailable."
 CONTEXT_FAILED = "Project context could not be loaded. Nothing was sent."
 SNAPSHOT_TOO_LARGE = "The project snapshot is too large."
@@ -143,7 +161,7 @@ IMPORT_MESSAGES = [
     "Ready text copy from the project folder.",
 ]
 TURN_FAILURES = [
-    "Not enough daily token budget remains for this answer.",
+    SHORT_BUDGET, *(text for text, _ in NO_ANSWERS),
     "The model returned no usable usage record. The token allowance remains reserved.",
     "The model declined this question.",
     "The model returned an empty answer.",
@@ -572,11 +590,43 @@ KB_ANSWER = {"source": "AWB knowledge base", "fetched_at": "2026-10-16T09:30:00.
              "query": "cold storage", "withheld": 0,
              "facts": [{"id": "KB-Q7M4", "statement": "The cold storage class is billed per GB and month.",
                         "grade": "live", "class": "stable", "checked": "2026-10-04", "expires": "2027-04-04",
-                        "expired": False}]}
+                        "expired": False, "lacks": [],
+                        "source": "https://docs.example.test/obs/storage-classes, read 2026-10-04",
+                        "links": ["https://docs.example.test/obs/storage-classes"]}]}
 PRICE_ANSWER = {"source": "price API, fetched 2026-10-16 09:31 UTC", "service": "ecs", "region": "eu-de",
                 "terms": ["PAYG", "R12", "R36"], "total": 1, "truncated": False,
                 "records": [{"flavor": "s3.large.2", "name": "General computing", "os": "Linux", "unit": "h",
-                             "currency": "EUR", "prices": {"PAYG": "0.0500", "R12": None, "R36": "20.00"}}]}
+                             "currency": "EUR", "prices": {"PAYG": "0.0500", "R12": None, "R36": "20.00"}}],
+                "rates": [{"hourly": True, "tier": None, "terms": {
+                    "PAYG": {"state": "price", "amount": "0.0500", "per_month": "36.50"},
+                    **{t: {"state": "not_offered", "amount": None, "per_month": None}
+                       for t in ("R12", "R24", "RU12", "RU24", "RU36")},
+                    "R36": {"state": "price", "amount": "20.00", "per_month": "20.00"}}}],
+                "hours_per_month": 730, "note": None, "fetched_at": "2026-10-16 09:31 UTC", "list_date": "2026-10-14"}
+NO_PRICE_ANSWER = {**PRICE_ANSWER, "service": "dms", "region": "eu-ch2", "total": 0, "records": [], "rates": [],
+                   "note": "The price list holds no prices for dms in eu-ch2. The Swiss offer (eu-ch2) has a price list "
+                           "of its own in Swiss francs and a price calculator of its own. The public price list read "
+                           "here holds only a few rows for eu-ch2 and no server, disk or database (checked on "
+                           "2026-10-08). Ask Telekom for a Swiss price."}
+AVAILABILITY_ANSWER = {
+    "source": "service description of T Cloud Public", "revision": "2026-11-18",
+    "price_lists": {"eu-de": "2026-12-19", "eu-nl": "2026-12-19"}, "regions": ["eu-de", "eu-nl"],
+    "swiss_note": "The service description covers eu-de and eu-nl. The Swiss offer (eu-ch2) is an offer of its own and "
+                  "no public service description of it was found (checked on 2026-10-08), so nothing here says yes or no "
+                  "for it. Ask Telekom before you promise a service there.",
+    "services": [
+        {"service": "Object Storage Service", "short": "OBS", "names": ["Object Storage Service", "OBS"],
+         "words": ["bucket"], "area": "Storage", "section": "3.3.1", "offered": "yes", "status": "offered", "note": "",
+         "regions": {"eu-de": {"offered": "yes", "checked": "2026-12-19", "basis": "service description and price list",
+                               "note": "", "facts": []},
+                     "eu-nl": {"offered": "open", "checked": None, "basis": None, "facts": [],
+                               "note": "The service description lists it, but no price list and no fact proves it for "
+                                       "this region. Check it first."}}},
+        {"service": "Bare Metal Server", "short": "BMS", "names": ["Bare Metal Server", "BMS"], "words": [],
+         "area": "", "section": "", "offered": "no", "status": "not offered",
+         "note": "the documentation or the price API may still know it, which is no offer",
+         "regions": {r: {"offered": "no", "checked": "2026-11-18", "basis": "service description", "note": "",
+                         "facts": []} for r in ("eu-de", "eu-nl")}}]}
 USAGE_ANSWER = {"source": "calls to the TCP API", "recorded": True, "month": "2026-10",
                 "days": [{"day": "2026-10-15", "calls": 41, "throttled": 0, "errors": 1, "waited_seconds": 10.2,
                           "services": [{"service": "ecs", "calls": 30}, {"service": "evs", "calls": 11}]},
@@ -715,9 +765,11 @@ def _schemas_error(summary: dict) -> dict:
                                 "request_id."),
             "code": string("The code the stuck submission reserved."),
             "matches": array(ref("CustomerCode"), "Existing customers with the same name."),
-            "reason": string("Only POST /api/ask: why no answer came. name: the question holds a registered name or a "
-                             "protected value. budget: the daily budget is used up. busy: another answer is being "
-                             "prepared. error: anything else.", enum=["name", "budget", "busy", "error"]),
+            "reason": string("Only POST /api/ask: why no answer came. budget: the daily budget is used up. busy: "
+                             "another answer is being prepared. credit: the key has no credit or is not accepted, the "
+                             "owner has to act. service: the model service is overloaded, out of reach or refused. "
+                             "error: anything else. name is no longer sent: no content check runs (B-089).",
+                             enum=["name", "budget", "busy", "credit", "service", "error"]),
             "questions_left": integer("Only POST /api/ask: the questions left today; null when the usage record "
                                       "cannot be read.", nullable=True),
         }, required=["error"], description="A refusal of a backend."),
@@ -880,6 +932,9 @@ def _schemas_error(summary: dict) -> dict:
             "expires": string("The date it stops being safe to rely on; null for a fact without a time expiry, which "
                               "holds until a reason for a recheck appears.", nullable=True),
             "expired": boolean("true when expires is before today."),
+            "source": string("Where the fact comes from, as its entry names it: a page, a section, a call or a test."),
+            "links": array(string(), "The web addresses the source names."),
+            "lacks": array(string(), "The words of the question the fact has no word for; empty when it has all."),
         }, description="One fact of the knowledge base."),
         "KbAnswer": obj({
             "source": string(enum=["AWB knowledge base"]),
@@ -888,6 +943,12 @@ def _schemas_error(summary: dict) -> dict:
             "withheld": integer("Facts left out because a name registered after their add stands in them."),
             "facts": array(ref("KbFact"), "At most 30 facts that are not retired, best match first."),
         }, description="The facts that carry the words searched for."),
+        "FactReport": obj({
+            "fact": string("The id of the fact.", pattern="^%s$" % codes.KB_WIDE),
+            "text": string("What is wrong and where the right answer stands: 1 to 1000 characters after trimming.",
+                           minLength=1, maxLength=1000),
+        }, closed=True),
+        "FactReportSent": obj({"message": string("What happens now, for the reader.")}),
         "PriceRecord": obj({
             "flavor": string("The flavor, empty for a product without one."),
             "name": string("The product name."),
@@ -906,6 +967,23 @@ def _schemas_error(summary: dict) -> dict:
 def _schemas_price_answer(summary: dict) -> dict:
     """The schemas PriceAnswer to TenantInventory of the contract, in the order of the document."""
     return {
+        "PriceTerm": obj({
+            "state": string("price: amount holds it. not_offered: the term is not offered. free: a tier without a "
+                            "charge. no_price: the price list holds none, which can mean free or on request. unknown: "
+                            "the record has no readable value.",
+                            enum=["price", "not_offered", "free", "no_price", "unknown"]),
+            "amount": string("The amount as the price list has it: PAYG per unit, every reserved term per month.",
+                             nullable=True),
+            "per_month": string("The amount of a month, two decimals: hours_per_month hours of an hourly rate or the "
+                                "flat amount of a reserved term; null for a rate that is not per hour.",
+                                nullable=True),
+        }, description="One term of a price record, ready to show: a zero of the price list is never an amount."),
+        "PriceRate": obj({
+            "hourly": boolean("true when the unit is per hour."),
+            "tier": string("The range of a tiered price, for example 2 to 1000; null without tiers.", nullable=True),
+            "terms": obj({t: ref("PriceTerm") for t in PRICE_TERMS}, description="PAYG is pay as you go, R12 to R36 "
+                         "Reserved for so many months, RU12 to RU36 the same paid upfront, as an amount per month."),
+        }, description="What the record of the same place in records says per term."),
         "PriceAnswer": obj({
             "source": string("Where the prices come from and when they were fetched."),
             "service": string("The service asked for."),
@@ -914,7 +992,48 @@ def _schemas_price_answer(summary: dict) -> dict:
             "total": integer("The records that fit the flavor and the part of the name."),
             "truncated": boolean("true when more than 60 records fit and only the first 60 are returned."),
             "records": array(ref("PriceRecord"), "At most 60 records."),
+            "rates": array(ref("PriceRate"), "One per record, in the same order."),
+            "hours_per_month": integer("The hours of a month behind per_month of an hourly rate."),
+            "note": string("One sentence or two for the reader: no prices for this service and region, a region with a "
+                           "price list of its own; null without one.", nullable=True),
+            "fetched_at": string("When the price API was read.", nullable=True),
+            "list_date": string("The day of the price list the API answered from; null when it does not say.",
+                                nullable=True),
         }, description="The price records of one service, from the public price API at the moment of the request."),
+        "RegionOffer": obj({
+            "offered": string("yes or no only with a proof for this region; open: the service description lists the "
+                              "service and nothing proves it for this region.", enum=["yes", "no", "open"]),
+            "checked": string("The day of the proof; null while open.", nullable=True),
+            "basis": string("What proves it; null while open.", nullable=True,
+                            enum=["service description", "service description and price list", "facts", None]),
+            "note": string("What to know about this region, empty without anything."),
+            "facts": array(string(pattern="^%s$" % codes.KB_WIDE), "The facts behind it."),
+        }, description="One service in one region."),
+        "ServiceOffer": obj({
+            "service": string("The name in the service description."),
+            "short": string("The short name, empty without one."),
+            "names": array(string(), "Every name of the service."),
+            "words": array(string(), "Other words people use for it, for a search."),
+            "area": string("The area of the service description, for example Storage; empty for a service it does "
+                           "not list."),
+            "section": string("The section of the service description; empty for a service it does not list."),
+            "offered": string("On the platform as a whole.", enum=["yes", "no"]),
+            "status": string("The chapter: offered, optional or preview; not offered for one it does not list.",
+                             enum=["offered", "optional", "preview", "not offered"]),
+            "note": string("What to know, for example the day from which it is no longer available."),
+            "regions": obj({"eu-de": ref("RegionOffer"), "eu-nl": ref("RegionOffer")}),
+        }, description="One service of the platform."),
+        "Availability": obj({
+            "source": string(enum=["service description of T Cloud Public"]),
+            "revision": string("The date of the service description.", format="date"),
+            "price_lists": obj({"eu-de": string(format="date"), "eu-nl": string(format="date")}, required=[],
+                               description="The day of the price list read for a region; left out without one."),
+            "regions": array(string(), "The regions of the service description."),
+            "swiss_note": string("Why eu-ch2 has no answer here."),
+            "services": array(ref("ServiceOffer"), "In the order of the service description, then those it does not "
+                                                   "list."),
+        }, description="Which service is offered in which region: the lists of awb service check, with the price "
+                       "list and the facts as the proof for a region."),
         "UsageDay": obj({
             "day": string("The day.", format="date"),
             "calls": integer("Calls to the TCP API."),
@@ -1888,6 +2007,13 @@ def _schemas_owner_running(summary: dict) -> dict:
         }),
         "OwnerProjectRequestList": obj({
             "requests": array(ref("OwnerProjectRequest"), "Every request kept, the newest first."),
+            "passwords": {**array(obj({
+                "login": string("The login, one the users file has."),
+                "asked": string("When the person first asked, UTC.", format="date-time"),
+                "last": string("When the person last asked, UTC.", format="date-time"),
+                "count": integer("How often."),
+            }), "Who asked on the sign-in page for a new password and still waits, the oldest first; null when the "
+                "list cannot be read. The reset is awb web user reset LOGIN."), "type": ["array", "null"]},
             "open": integer("The open ones.", minimum=0),
             "kinds": array(string(enum=["query", "project"]), "The kinds of a request."),
         }),
@@ -2338,7 +2464,7 @@ def _schemas_docs_review_action() -> dict:
             "model": string("The model that answers."),
         }),
         "ChatRequest": obj({
-            "question": string("1 to 1000 characters after trimming, checked for names before it leaves.",
+            "question": string("1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089).",
                                minLength=1, maxLength=1000),
             "request_id": ref("RequestId"),
             "material_ids": array(ref("MaterialId"), "Up to five ready inputs of this project, each once.",
@@ -2346,8 +2472,10 @@ def _schemas_docs_review_action() -> dict:
         }, required=["question", "request_id"], closed=True),
         "ChatAccepted": obj({"turn": ref("ChatTurn"), "budget": ref("Budget")}),
         "AskRequest": obj({
-            "question": string("1 to 1000 characters after trimming, checked for names before it leaves.",
+            "question": string("1 to 1000 characters after trimming. It goes to the model as written, without a content check (B-089).",
                                minLength=1, maxLength=1000),
+            "mail": string("A text the question is about, such as a customer mail: at most 6000 characters, sent with "
+                           "the question as source material and as written.", maxLength=6000),
             "request_id": ref("RequestId"),
         }, required=["question"], closed=True,
             description="request_id is optional: the same one with the same question returns the first answer "
@@ -2383,9 +2511,12 @@ def _session_paths() -> dict:
         "csrf": string("The hidden field of the sign-in page; it must equal the __Host-awb-login cookie, is "
                        "valid for 600 seconds and is taken once."),
         "username": string(maxLength=100),
-        "password": string(maxLength=200),
+        "password": string("Needed for a sign-in, left out with forgot.", maxLength=200),
         "next": string("Where to go after the sign-in.", enum=NEXT_PAGES),
-    }, required=["csrf", "username", "password"], closed=True)
+        "forgot": string("1: the person forgot the password. The owner sees the login in his list of requests (GET "
+                         "/api/owner/project-requests, passwords) and sets a new one himself; the answer is the same "
+                         "for a login that does not exist. 5 an hour per address, 60 for the site.", enum=["1"]),
+    }, required=["csrf", "username"], closed=True)
     return {
         "/login": {
             "get": operation("signInPage", "session", "The sign-in page.", {
@@ -2399,9 +2530,14 @@ def _session_paths() -> dict:
             "post": operation("signIn", "session", "Sign in with the username and the password.", {
                 "303": redirect("Signed in.", "The next page.",
                                 "__Host-awb-session: valid for 8 hours, Secure, HttpOnly, SameSite=Lax."),
-                "200": answer("The username or the password is wrong: the form again, with the reason.", page,
+                "200": answer("The username or the password is wrong, or the request for a new password was taken: the form "
+                              "again, with the reason or what happens now.", page,
                               {"page": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The username "
-                                                       "or password is incorrect.</p><form")}, media="text/html"),
+                                                       "or password is incorrect.</p><form"),
+                               "forgotten": sign_in.replace("<form", "<p role=\"status\" class=\"note\">The owner of "
+                                                            "this console is asked. When the username exists you get a "
+                                                            "new password from the owner in person or by phone, never "
+                                                            "by mail.</p><form")}, media="text/html"),
                 "403": merge(
                     {"403": answer("The form expired or came from another site: the form again, with the reason.",
                                    page, {"page": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The "
@@ -2414,7 +2550,10 @@ def _session_paths() -> dict:
                               {"busy": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The sign-in is "
                                                        "busy. Try again in a moment.</p><form"),
                                "full": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The workspace "
-                                                       "has too many open sessions. Try again later.</p><form")},
+                                                       "has too many open sessions. Try again later.</p><form"),
+                               "forgotten": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">Your request "
+                                                            "could not be stored. Call the owner of this console."
+                                                            "</p><form")},
                               media="text/html"),
                 "429": answer("Eight failed attempts from one address (the /64 of an IPv6 address) within a minute or "
                               "a sign-in of that address still running, or a cooldown: the login "
@@ -2427,13 +2566,18 @@ def _session_paths() -> dict:
                                                        "attempts. Try again in one minute.</p><form"),
                                "cooldown": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">Too many "
                                                            "failed sign-ins. Try again later.</p><form"),
+                               "forgotten": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">Too many "
+                                                            "requests. Try again in an hour or call the owner of this "
+                                                            "console.</p><form", 1),
                                "slots": "The site is busy. Try again in a moment.\n"},
                               media="text/html"),
                 "400": gateway("The form cannot be read.", "A single content length is required.", "Invalid form."),
                 "413": gateway("The form is larger than 16384 bytes.", "Request is too large."),
                 "415": gateway("The body is not a form.", "Use the sign-in form."),
             }, body=form_body(form, {"sign-in": {"csrf": "<the hidden field>", "username": "<username>",
-                                                 "password": "<password>", "next": "/"}}),
+                                                 "password": "<password>", "next": "/"},
+                                     "forgotten": {"csrf": "<the hidden field>", "forgot": "1",
+                                                   "username": "<username>"}}),
                 api=False, security=[], state="deployed"),
         },
         "/logout": {
@@ -2492,7 +2636,9 @@ def _page_paths() -> dict:
                 "503": refusal("A check or the usage record is unavailable.", CHECK_LOCKED, CHECK_DOWN, USAGE_DOWN,
                                "The question could not be accepted. Check the conversation before trying again."),
                 "502": API_COMMON["502"],
-            }, body=form_body(obj({"q": string("The question.", minLength=1, maxLength=1000)}, closed=True),
+            }, body=form_body(obj({"q": string("The question.", minLength=1, maxLength=1000),
+                               "mail": string("A text the question is about.", maxLength=6000)}, required=["q"],
+                              closed=True),
                               {"question": {"q": "Which flavors does the region eu-de offer for SAP HANA?"}}),
                 api=False, post=True, state="deployed"),
         },
@@ -2682,26 +2828,65 @@ def _reference_paths() -> dict:
                 "400": refusal("No words to search for.", "Give the words to search for in q."),
                 "503": refusal("The name check cannot run, so no fact is shown.",
                                "The name check cannot run, so no fact is shown.", ANSWER_FAILED),
-            }, description="The facts that match the words, best first, with the query and the count withheld: "
+            }, description="The facts that match the words, best first (an everyday word for the same thing counts "
+                           "too: maximum finds capped, disk finds storage), with the query and the count withheld: "
                            "retired entries are left out, every entry passes the name check of today's register and a name registered after its add is "
                            "counted in withheld and never shown. Reads the knowledge base only.",
                 parameters=[query("q", "The words to search for, cut to 200 characters.", True)],
                 state="deployed"),
         },
+        "/api/kb/report": {
+            "post": operation("reportFact", "reference", "Say that a fact is wrong.", {
+                "201": answer("Stored for the owner side.", ref("FactReportSent"), {"sent": {
+                    "message": "Thank you. The report went to the owner side of this console. When the fact is "
+                               "corrected it shows here with its new check date."}}),
+                "400": refusal("A field is missing, too long or does not read.",
+                               "A report has a fact and a text, nothing else.", "Write what is wrong with the fact.",
+                               "The report is at most 1000 characters long.", "The report has a control character."),
+                "403": refusal("The single login of auth.json reports nothing, or another site sent it.",
+                               "A report needs a personal login. Ask the owner for one.",
+                               "Cross-site requests are not allowed.", "Not allowed."),
+                "404": refusal("No such fact.", "This fact is not in the knowledge base any more. Search again."),
+                "429": refusal("10 reports of a login within an hour (refused ones count) or 50 open reports.",
+                               "Too many tries. Try again in an hour.",
+                               "Too many reports are open. Tell the owner of this console directly."),
+                "503": refusal("The report could not be stored.", "The report could not be stored. Try again later."),
+            }, description="Same origin only. The report becomes a desk ask (awb desk list, notices/desk of the shared "
+                           "side) with the login of the session, the fact id and the fact as it reads now; the desk sees "
+                           "it at its next prompt, the owner console under Open work. No mail, nothing leaves the host. "
+                           "No content check runs (B-089).",
+                body=json_body("FactReport", {"first": {"fact": "KB-Q7M4", "text": "The page of the price list says "
+                                                                                    "per TB, not per GB."}}),
+                post=True, state="repository"),
+        },
         "/api/price": {
             "get": operation("lookUpPrice", "reference", "The price records of one service.", {
-                "200": answer("The records.", ref("PriceAnswer"), {"one-record": PRICE_ANSWER}),
+                "200": answer("The records.", ref("PriceAnswer"), {"one-record": PRICE_ANSWER,
+                                                                   "no prices in the region": NO_PRICE_ANSWER}),
                 "400": refusal("The service is missing or does not read like ecs or rds.",
                                "A service name reads like ecs or rds."),
                 "503": refusal("The price API gave no usable answer.",
                                "The price API gave no usable answer for this service right now.", ANSWER_FAILED),
             }, description="The price records of one service in one region, a price per term in each, from the "
-                           "public price API at the moment of the request. An unknown region reads as eu-de.",
+                           "public price API at the moment of the request. An unknown region reads as eu-de. A service "
+                           "without prices in the region is an answer with a note and no records, never a 503.",
                 parameters=[query("service", "A service such as ecs, evs, rds or cce.", True),
                             query("flavor", "The flavor, exact, in any case."),
                             query("grep", "A part of the id, the flavor or the name."),
                             query("region", "The region, eu-de when left out or unknown.",
                                   enum=["eu-de", "eu-nl", "eu-ch2"])],
+                state="deployed"),
+        },
+        "/api/availability": {
+            "get": operation("getAvailability", "reference", "Which service is offered in which region.", {
+                "200": answer("Every service.", ref("Availability"), {"two-services": AVAILABILITY_ANSWER}),
+                "503": refusal("A list or the knowledge base cannot be read.",
+                               "The list of the offered services cannot be read right now.", ANSWER_FAILED),
+            }, description="The services of the latest service description (rules/services.tsv and "
+                           "rules/services-not-offered.txt, the lists awb service check reads) with its date, and per "
+                           "region the proof: the weekly price list of the region and the hand-kept rows of "
+                           "rules/facts-availability.tsv whose facts still say so. No proof is open, never yes or no. "
+                           "Kept ten minutes.",
                 state="deployed"),
         },
         "/api/usage": {
@@ -2860,16 +3045,17 @@ def _ask_api_paths() -> dict:
                               ref("AskAnswer"), {"answered": ASK_ANSWER}),
                 "400": refusal("The question or the request_id cannot be used.",
                                "Write a question of 1 to 1000 characters.", "A valid request ID is required.",
+                               "The text that goes along is at most 6000 characters long.",
                                "A JSON object is required.", "The request could not be read."),
                 "409": refusal("The request_id belongs to another question.",
                                "This request ID belongs to another question."),
-                "422": refusal("The question holds a name or a protected value (reason name) or the model "
-                               "declined it (reason error). Nothing was sent in the first case.",
-                               {"error": NAME_FOUND, "reason": "name", "questions_left": 30}),
+                "422": refusal("The model declined the question, with the sentence a failed turn of the chat carries "
+                               "(ChatTurn.error). The answer names no part of the question.",
+                               {"error": "The model declined it.", "reason": "error", "questions_left": 29}),
                 "429": refusal("The daily budget is used up (reason budget) or another answer is being prepared "
                                "(reason busy).",
                                {"error": BUDGET_SPENT, "reason": "budget", "questions_left": 0},
-                               {"error": "Not enough daily token budget remains for this answer.",
+                               {"error": SHORT_BUDGET,
                                 "reason": "budget", "questions_left": 1},
                                {"error": BUSY, "reason": "busy", "questions_left": 30}),
                 "503": refusal("A check or the usage record is unavailable or the answer failed (reason error). "
@@ -2879,18 +3065,23 @@ def _ask_api_paths() -> dict:
                                {"error": USAGE_DOWN, "reason": "error", "questions_left": None},
                                {"error": "The answer could not be completed. It will not be resent automatically.",
                                 "reason": "error", "questions_left": 29},
-                               {"error": "the API key is not readable here", "reason": "error",
-                                "questions_left": 29}),
+                               *({"error": text, "reason": reason, "questions_left": 30}
+                                 for text, reason in NO_ANSWERS)),
                 "405": gateway("Another method than POST.", "Method not allowed."),
-            }, description="The same engine as the Ask page and the project chat: the question is checked for names "
-                           "before anything leaves, one answer at a time for the whole site, 40 questions and 300,000 "
-                           "tokens a day (the counter of the Ask page), reset at 00:00 UTC. The call returns when the "
-                           "answer is ready, which can take a minute. A refusal carries reason and questions_left. "
+            }, description="The same engine as the Ask page and the project chat. No content check runs: the question "
+                           "and the mail go to the model as written (B-089, the owner's word of 2026-11-25). One answer at a time for the whole site, 40 questions and 300,000 "
+                           "tokens a day (the counter of the Ask page), reset at 00:00 UTC. A try the model service "
+                           "refused or never got gives its question and its tokens back. The call returns when the "
+                           "answer is ready, which can take minutes: after a lost connection the same request_id "
+                           "gives the answer, reason busy until it is there. A refusal carries reason and questions_left. "
                            "Main host only: the owner host answers 404 Not found.",
             parameters=None, body=json_body("AskRequest", {
                 "question": {"question": "Which storage class fits data that is read once a year?"},
                 "with-a-request-id": {"question": "Which storage class fits data that is read once a year?",
-                                      "request_id": REQ}}), post=True, state="deployed")},
+                                      "request_id": REQ},
+                "with-a-mail": {"question": "Draft a short answer to this mail.",
+                                "mail": "Hello, how large can a disk be, and is Kafka offered in eu-nl?"}}),
+            post=True, state="deployed")},
         "/api/ask/budget": {"get": operation(
             "askBudget", "ask", "The questions left today.", {
                 "200": answer("The budget of the Ask page and the chat, one counter.", ref("Budget"),
@@ -2936,7 +3127,7 @@ def _chat_paths() -> dict:
                                CHECK_LOCKED, CHECK_DOWN, CONTEXT_FAILED, PROJECT_GONE, SNAPSHOT_TOO_LARGE,
                                USAGE_DOWN, "The selected input could not be read. Nothing was sent.", INPUT_DOWN,
                                "The local response exceeds the size limit."),
-            }, description="The question is checked for names before anything leaves. The project files and up to "
+            }, description="No content check runs: the question goes to the model as written (B-089). The project files and up to "
                            "five ready inputs go along as source data, never as instructions: a long input as the "
                            "passages that match the question best, about 16,000 characters for all inputs together, "
                            "and the model may search the selected inputs with input_find. One answer at a time "
@@ -3534,7 +3725,9 @@ def _request_paths() -> dict:
         "/api/owner/project-requests": {
             "get": operation("listOwnerProjectRequests", "owner", "Every project request of the readers.", {
                 "200": answer("The requests with their logins.", ref("OwnerProjectRequestList"), {
-                    "one": {"requests": [owner], "open": 1, "kinds": ["query", "project"]}}),
+                    "one": {"requests": [owner], "open": 1, "passwords": [{
+                        "login": "reader1", "asked": "2026-12-23T08:10:00Z", "last": "2026-12-23T08:12:00Z",
+                        "count": 2}], "kinds": ["query", "project"]}}),
                 "503": refusal("The request file cannot be read.", "The request list cannot be read right now."),
             }, description=shared, state="deployed"),
         },

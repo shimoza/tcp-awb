@@ -39,8 +39,11 @@ quote. Answer in the language of the user's question. Keep the answer focused on
 
 NAME_FOUND = 'The text contains a name, address or protected value. Use project and customer codes.'
 BUSY = 'Another answer is being prepared. Try again when it finishes.'
-BUDGET_SPENT = 'The daily Ask budget is used up. It resets at 00:00 UTC.'
-SHORT_BUDGET = 'Not enough daily token budget remains for this answer.'
+BUDGET_SPENT = ('The budget of today is used up: all users of this console share 40 questions and 300,000 tokens a day. '
+                'It starts again at 00:00 UTC.')
+SHORT_BUDGET = ('What is left of the budget of today is too little for an answer. Your question did not count. The budget '
+                'starts again at 00:00 UTC.')
+MAIL_LIMIT = f'The text that goes along is at most {ask.MAX_MAIL} characters long.'
 DECLINED = 'The model declined this question.'
 CUT_ANSWER = 'The answer did not fit in the token limit. Ask a narrower question.'
 TOOL_LIMIT = 'The answer reached its tool limit. Ask a narrower question.'
@@ -244,11 +247,14 @@ def budget():
 
 
 def reserve_question():
-    """Count one question before a model request, or refuse when the day has no question or too few tokens left."""
+    """Count one question before a model request, or refuse when the day has no question or too few tokens left.
+    Returns the day it was counted on, for a refund (ask.NotAnswered)."""
+    day = dt.date.today().isoformat()
     left = budget()
     if left['questions_left'] < 1 or left['tokens_left'] < 4096:
         raise ChatError(BUDGET_SPENT, 429)
-    ask.spend(0, questions=1)
+    ask.spend(0, questions=1, today=day)
+    return day
 
 
 class Turn:
@@ -296,7 +302,11 @@ def engine(paths, messages, sender, key, context=None, inputs=None, tool_runner=
         if reserve > ask.budget_left(day)[1]:
             raise ChatError(SHORT_BUDGET, 429)
         ask.spend(reserve, today=day)
-        response = sender(body, key)
+        try:
+            response = sender(body, key)
+        except ask.NotAnswered:
+            ask.spend(-reserve, today=day)      # refused or never reached: nothing was charged
+            raise
         usage = response.get('usage', {})
         if usage_required or (isinstance(usage, dict) and 'input_tokens' in usage and 'output_tokens' in usage):
             actual = sum(int(usage.get(k, 0)) for k in ('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
@@ -409,7 +419,7 @@ class Conversations:
         return {'project': code, 'turns': rows, 'older_turns': max(0, total - len(rows)),
                 'budget': self.budget(), 'model': ask.MODEL}
 
-    def submit(self, code, question, request_id, background=True, material_ids=None):
+    def submit(self, code, question, request_id, background=True, material_ids=None, mail=None):
         material_ids = [] if material_ids is None else material_ids
         if not isinstance(material_ids, list) or len(material_ids) > 5 or any(not isinstance(x, str) or not re.fullmatch(r'M-[A-Z]{24}', x) for x in material_ids) or len(set(material_ids)) != len(material_ids):
             raise ChatError('Select up to five ready inputs.', 400)
@@ -422,6 +432,9 @@ class Conversations:
             raise ChatError(f'Write a question of 1 to {ask.MAX_QUESTION} characters.', 400)
         if code != 'general' and not CODE.fullmatch(code):
             raise ChatError('No such project.', 404)
+        if mail is not None and (not isinstance(mail, str) or len(mail.strip()) > ask.MAX_MAIL):
+            raise ChatError(MAIL_LIMIT, 400)
+        question = ask.with_mail(question.strip(), (mail or '').strip())
         if not self.busy.acquire(blocking=False):
             previous = self.row(request_id)
             if previous and previous['project'] == code and previous['question'] == normalize.normalize(question.strip()).text and json.loads(previous['material_ids']) == material_ids:
@@ -477,22 +490,22 @@ class Conversations:
                 messages.extend([{'role': 'user', 'content': turn['question']}, {'role': 'assistant', 'content': turn['answer']}])
             messages.append({'role': 'user', 'content': question})
             # Reserve the question before returning 202 or starting a model request.
-            reserve_question()
+            day = reserve_question()
             with self.connect() as con:
                 con.execute('INSERT INTO turns(id,project,question,status,created,context_time,material_ids,material_sources) VALUES(?,?,?,?,?,?,?,?)',
                             (request_id, code, question, 'pending', now(), context['fetched_at'] if context else None,
                              json.dumps(material_ids), json.dumps(material_sources)))
             if background:
-                threading.Thread(target=self.run, args=(request_id, context, messages, inputs), daemon=True).start()
+                threading.Thread(target=self.run, args=(request_id, context, messages, inputs, day), daemon=True).start()
             else:
-                self.run(request_id, context, messages, inputs)
+                self.run(request_id, context, messages, inputs, day)
             return self.row(request_id)
         except Exception:
             if self.busy.locked():
                 self.busy.release()
             raise
 
-    def run(self, request_id, context, messages, inputs=None):
+    def run(self, request_id, context, messages, inputs=None, day=None):
         turn = Turn()
         try:
             sender = self.sender or ask.post
@@ -503,6 +516,8 @@ class Conversations:
                 # the facts the answer names and the prices the tools handed over, for the Ask API
                 con.execute('INSERT OR REPLACE INTO cites VALUES(?,?,?)', (request_id, json.dumps(sorted(f for f in turn.facts if f in answer)), json.dumps(turn.prices[:CITED_PRICES])))
         except (ChatError, ask.AskError) as e:
+            if isinstance(e, ask.NotAnswered) or (str(e) == SHORT_BUDGET and not turn.tokens):
+                ask.spend(0, questions=-1, today=day)       # nothing was sent or charged: the try is nobody's loss
             self.fail(request_id, str(e), turn.tokens, turn.used)
         except Exception:
             self.fail(request_id, 'The answer could not be completed. It will not be resent automatically.', turn.tokens, turn.used)
@@ -519,14 +534,15 @@ class Conversations:
         """(status, body) of a refusal of the Ask API: the sentence, why in one word and the questions left."""
         reason = ('name' if status == 422 and message == NAME_FOUND else
                   'budget' if message in (BUDGET_SPENT, SHORT_BUDGET) else
-                  'busy' if message == BUSY else 'error')
+                  'busy' if message == BUSY else ask.REASONS.get(message, 'error'))
         return status, {'error': message, 'reason': reason, 'questions_left': self.left()}
 
-    def ask_json(self, question, request_id=None):
+    def ask_json(self, question, request_id=None, mail=None):
         """(status, body) of POST /api/ask: a general question through `submit`, so the name stop, the one answer at a
         time, the budget counter and the model call are those of the Ask page."""
         try:
-            turn = self.submit('general', question, uuid.uuid4().hex if request_id is None else request_id, background=False)
+            turn = self.submit('general', question, uuid.uuid4().hex if request_id is None else request_id,
+                               background=False, mail=mail)
         except ChatError as e:
             return self.refused(str(e), e.status)
         if turn['status'] == 'complete':
@@ -588,7 +604,7 @@ class Handler(ask.Handler):
             if self.headers.get('Transfer-Encoding') or len(sizes) != 1:
                 raise ChatError('A single content length is required.', 400)
             length = int(sizes[0])
-            if not 0 < length <= 16384:
+            if not 0 < length <= (ask.FORM_BYTES if path == '/ask' else 16384):
                 raise ChatError('The request is too large.', 413)
             expected = 'application/json' if route or api else 'application/x-www-form-urlencoded'
             if self.headers.get('Content-Type', '').split(';')[0] != expected:
@@ -599,7 +615,7 @@ class Handler(ask.Handler):
                 data = json.loads(raw)
                 if not isinstance(data, dict):
                     raise ChatError('A JSON object is required.', 400)
-                self.reply(*self.server.chat.ask_json(data.get('question'), data.get('request_id')))
+                self.reply(*self.server.chat.ask_json(data.get('question'), data.get('request_id'), data.get('mail')))
             elif route:
                 data = json.loads(raw)
                 if not isinstance(data, dict):
@@ -608,10 +624,14 @@ class Handler(ask.Handler):
                 self.reply(202 if result['status'] == 'pending' else 200, {'turn': result, 'budget': self.server.chat.budget()})
             else:
                 form = parse_qs(raw)
-                question = (form.get('q') or [''])[0]
-                result = self.server.chat.submit('general', question, uuid.uuid4().hex, background=False)
+                question, mail = ((form.get(k) or [''])[0] for k in ('q', 'mail'))
+                try:
+                    result = self.server.chat.submit('general', question, uuid.uuid4().hex, background=False, mail=mail)
+                except ChatError as e:
+                    self._send(200, ask.ask_page(None, question, str(e), mail))      # the page keeps what was typed
+                    return
                 answer = {'answer': result['answer'], 'tools': json.loads(result['tools'])} if result['status'] == 'complete' else None
-                self._send(200, ask.ask_page(answer, question, result['error']))
+                self._send(200, ask.ask_page(answer, question, result['error'], mail))
         except ChatError as e:
             self.reply(e.status, {'error': str(e)})
         except (ValueError, UnicodeError, TypeError):

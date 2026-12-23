@@ -80,6 +80,8 @@ CENT = Decimal("0.01")
 SHEET_COLUMNS = ("id", "service", "flavor", "os", "region", "term", "unit_price", "quantity", "hours", "total",
                  "source", "date")
 BAD_VERDICTS = ("differs", "missing", "ambiguous", "invalid")
+REFUSED = "the price API refused the query (HTTP 500)"
+"""How the reason of an unknown listing starts when the API does not know the service name in that region: no outage."""
 NO_RECORD_FOOTER = ("no record matches. That is no proof that the item does not exist: the price API holds a part of "
                     "what the service description lists, and one platform service can sit under several service "
                     "names. Look under the other service names of the region and in the service description.")
@@ -267,8 +269,7 @@ def fetch(service: str | None = None, region: str | None = DEFAULT_REGION, *, ba
         code = jobs.dig(resp, "code")
         if status != 200 or code != "Success":
             if status == 500 and code == "Error":
-                return unknown("the price API refused the query (HTTP 500); it answers this way to a service name "
-                               "it does not know (KB-BVUH, KB-SEDA)")
+                return unknown(REFUSED + "; it answers this way to a service name it does not know (KB-BVUH, KB-SEDA)")
             return unknown("the price API answered HTTP %d with code %s"
                            % (status, code if isinstance(code, str) else "none"))
         if isinstance(jobs.dig(resp, "cachedAt"), str):

@@ -177,17 +177,17 @@ counted. The daily budget of 40 questions and 300,000 tokens is counted the same
 fit in the tokens and the token budget now ends the day before the question count does when questions are hard.
 The console reaches the same Ask through a JSON API on the main host: `POST /api/ask` with `{"question": "..."}`
 answers the text, the fact ids it names, the prices it used and the questions left today; `GET /api/ask/budget`
-returns the questions left. It shares the daily budget and the name check with the Ask page. A refusal says why:
-`name` (a registered name: write the code), `budget` (used up until 00:00 UTC), `busy` or `error`. The contract is
-`docs/api/openapi.yaml`. The project chat, the Ask API, the Ask page and `awb ask QUESTION` in the terminal run one
-engine: the same model loop, the same budget (an unreadable usage record refuses) and the same check of the tool
-answers and the answer.
-Every door that sends or shows a text runs the same screen (`check.screen`): the Ask question, the project chat, the
-working copy of an imported material and the owner status. It looks for registered names,
-structured data, secrets, tokens, private keys and home paths, also behind base64 and hex. The owner status refuses
-names and secrets only, the others refuse. The project read API of the console shows the files of a project as
-written (DMZ 4: no content check inside). The table
-"One text screen" in `INTERFACES.md` lists each door.
+returns the questions left. It shares the daily budget with the Ask page. A refusal says why: `budget` (used up until
+00:00 UTC), `busy`, `credit` (the key has no credit or is not accepted: the owner acts), `service` (the model service
+is overloaded or out of reach) or `error`. The contract is `docs/api/openapi.yaml`. The project chat, the Ask API, the Ask page and `awb ask QUESTION` in the terminal run one
+engine: the same model loop and the same budget (an unreadable usage record refuses).
+
+What a person types into Ask or a project chat goes to the model **as written: no content check runs on it**, neither for
+names nor for secrets, and none on the tool answers and the answer (B-089, the owner's word of 2026-11-25). The checks
+stand at the entry (`awb import`) and at the exit, never inside ([dmz.md](dmz.md)); the model is the one the sessions use
+anyway, and Ask is inside. So the page asks the person to leave out names, passwords and keys. The project read API and
+the owner status run no check either. The one door of the console that still refuses is the working copy of an imported
+material, which is the entry. The table "One text screen" in `INTERFACES.md` lists each door.
 
 The console page lives in the repository as `awb/tcp/web/portal.html` and ships with `sudo awb deploy`: when its
 bytes differ from the live page, the deploy publishes it through the same checks and backup as `awb web publish`
@@ -200,6 +200,61 @@ What the console could not read is never shown as none or in green. The owner's 
 field `unread` (`awb/tcp/unread.py`): a source that is there and cannot be read, has another shape or was cut at its
 limit; a missing file is an empty list. The tile or table then says "not read" in amber and the tile "Not read" on the
 System page lists them all. A new list with a source of its own gets its check there.
+
+## The pages an engineer works with
+
+**Knowledge** searches the checked facts (`GET /api/kb`). Every fact shows its statement, its source with the links it
+names, the day it was checked and how it is known, in words: tested on the platform (`live`), contract, documentation
+(`docs`), told and not proven (`said`), assumption (`assumed`). `Check due` is an expired fact. The search of this
+page (`awb/tcp/web/factsearch.py`) ranks a little differently from `awb kb find`: an everyday word for the same thing
+counts (maximum and capped, disk and storage), a tag that names the service counts and a question for a size prefers a
+fact with an amount. A fact lists the words of the question it does not mention. When every fact lacks one, the page
+says that the answer may not be checked yet: a missing fact is never made up.
+
+"Report a wrong fact" stands at every fact. The report (`POST /api/kb/report`, what is wrong and where the right answer
+stands, at most 1000 characters) becomes a desk ask with the login and the fact id: the desk sees it at its next prompt
+and with `awb desk list`, the owner under Open work of the owner console. No mail and nothing outside the host. Ten
+reports an hour per login and 50 open ones are the limits.
+
+**Prices** reads the public price list at the moment of the lookup (`GET /api/price`). An hourly rate stands beside its
+month of 730 hours, the average month `awb price pool` counts with; Reserved for 12, 24 and 36 months is the amount per
+month and "paid upfront" the total of the term divided by its months (KB-DXYK). A zero of the list is never shown as a
+price: a reserved term of zero is "not offered", a first tier without a charge "free of charge", anything else "no price
+listed", which can mean free or on request. A service without prices in a region is an answer with a sentence and not
+an error; for eu-ch2 the page says that the Swiss offer has a price list of its own. Only a price list that cannot be
+read is an error with "Try again". On a phone every price is a card with the name of each column.
+
+**Availability** answers "is service X offered in region Y" (`GET /api/availability`, `awb/tcp/web/availability.py`). The
+services and yes or no for the platform come from the lists `awb service check` reads: the latest service description,
+with its date. That document has no table by region, so a region says yes only with a proof: a record in the weekly
+price list of the region (`awb price snapshot`) or a row of `rules/facts-availability.tsv` whose facts still say so, the
+same rows the dataset gets. Without a proof it reads "Not proven", never yes and never no. The service description
+covers eu-de and eu-nl; for eu-ch2 the page says so and gives no answer. A search takes the name, the short name or an
+everyday word of `rules/kb-synonyms.txt` (kafka, bucket, load balancer).
+
+**Ask** (`#ask`, and `/ask` as a page without a script) takes a question of up to 1000 characters and a mail or another
+text it is about of up to 6000 characters, such as a customer mail with five questions; both together fit one request of
+the gateway. When no answer comes the page says why in a sentence and what to do: no credit or a bad key (tell the
+owner), an overloaded service (try again), the budget of the day. A try the model service refused or never got gives its
+question and its reserved tokens back, so eleven failed tries no longer close Ask for everybody. A call that was sent
+and not answered in time keeps its reservation, since it may have been charged. One answer is prepared at a time: the
+page waits its turn with the same `request_id`, and a lost connection costs neither the answer nor a second question.
+The host log names the HTTP status of a refused call, the page never does.
+
+On a phone the tables of the prices, the availability, the projects and the resources are cards that name their
+columns, and the board shows its project sections without the table that repeats them. "Customers" stands in the menu
+only where the site serves it (`can_create`). The tiles of the health strip carry names a reader knows; the API keeps
+its own labels.
+
+## A forgotten password
+
+"Forgot your password?" on the sign-in page takes the username and tells the owner; there is no mail and no reset by
+the page. The owner sees who asked, how often and when, with the command, in three places: a line on the first screen
+of the owner console, the panel Forgotten passwords under Projects and the end of `sudo awb web requests list`. He makes
+sure it is the person (anybody can type a username there), sets the password with `sudo awb web user reset LOGIN` and
+hands it over in person or by phone. The row goes with the reset, with a sign-in of that login or after 14 days. The
+page answers the same for a username that does not exist, and such a name is not kept. Limits: 5 requests an hour per
+address, 60 for the site. The file is `forgotten.json` in the gateway's state folder.
 
 ## Project requests of readers
 
