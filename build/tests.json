@@ -52317,8 +52317,64 @@
    "name": "every fact has the button and the form sends the id",
    "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_every_fact_has_the_button_and_the_form_sends_the_id",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_sign_in_page_says_in_one_line_what_to_do",
+   "phase": "console-polish-2026-12-24",
+   "name": "the sign in page says in one line what to do",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_sign_in_page_says_in_one_line_what_to_do",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_owner_gets_one_row_per_login_and_the_page_never_says_whether_the_login_exists",
+   "phase": "console-polish-2026-12-24",
+   "name": "the owner gets one row per login and the page never says whether the login exists",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_owner_gets_one_row_per_login_and_the_page_never_says_whether_the_login_exists",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_a_reset_a_sign_in_and_two_weeks_take_the_row_off_the_list",
+   "phase": "console-polish-2026-12-24",
+   "name": "a reset a sign in and two weeks take the row off the list",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_a_reset_a_sign_in_and_two_weeks_take_the_row_off_the_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_a_sign_in_with_the_right_password_closes_the_request",
+   "phase": "console-polish-2026-12-24",
+   "name": "a sign in with the right password closes the request",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_a_sign_in_with_the_right_password_closes_the_request",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_one_address_asks_a_few_times_an_hour_only_and_needs_the_form",
+   "phase": "console-polish-2026-12-24",
+   "name": "one address asks a few times an hour only and needs the form",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_one_address_asks_a_few_times_an_hour_only_and_needs_the_form",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_owner_reads_the_requests_in_his_list_of_requests",
+   "phase": "console-polish-2026-12-24",
+   "name": "the owner reads the requests in his list of requests",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_owner_reads_the_requests_in_his_list_of_requests",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_terminal_lists_them_with_the_command",
+   "phase": "console-polish-2026-12-24",
+   "name": "the terminal lists them with the command",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_terminal_lists_them_with_the_command",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_forgotten_login_1224.py::test_the_owner_page_shows_them_with_the_command_and_the_check_of_the_person",
+   "phase": "console-polish-2026-12-24",
+   "name": "the owner page shows them with the command and the check of the person",
+   "run": ".venv/bin/pytest tests/test_console_forgotten_login_1224.py::test_the_owner_page_shows_them_with_the_command_and_the_check_of_the_person",
+   "status": "pass"
   }
  ],
- "total_tests": 7474,
+ "total_tests": 7482,
  "checked": "2026-11-22"
 }

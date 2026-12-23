@@ -2007,6 +2007,13 @@ def _schemas_owner_running(summary: dict) -> dict:
         }),
         "OwnerProjectRequestList": obj({
             "requests": array(ref("OwnerProjectRequest"), "Every request kept, the newest first."),
+            "passwords": {**array(obj({
+                "login": string("The login, one the users file has."),
+                "asked": string("When the person first asked, UTC.", format="date-time"),
+                "last": string("When the person last asked, UTC.", format="date-time"),
+                "count": integer("How often."),
+            }), "Who asked on the sign-in page for a new password and still waits, the oldest first; null when the "
+                "list cannot be read. The reset is awb web user reset LOGIN."), "type": ["array", "null"]},
             "open": integer("The open ones.", minimum=0),
             "kinds": array(string(enum=["query", "project"]), "The kinds of a request."),
         }),
@@ -2487,9 +2494,12 @@ def _session_paths() -> dict:
         "csrf": string("The hidden field of the sign-in page; it must equal the __Host-awb-login cookie, is "
                        "valid for 600 seconds and is taken once."),
         "username": string(maxLength=100),
-        "password": string(maxLength=200),
+        "password": string("Needed for a sign-in, left out with forgot.", maxLength=200),
         "next": string("Where to go after the sign-in.", enum=NEXT_PAGES),
-    }, required=["csrf", "username", "password"], closed=True)
+        "forgot": string("1: the person forgot the password. The owner sees the login in his list of requests (GET "
+                         "/api/owner/project-requests, passwords) and sets a new one himself; the answer is the same "
+                         "for a login that does not exist. 5 an hour per address, 60 for the site.", enum=["1"]),
+    }, required=["csrf", "username"], closed=True)
     return {
         "/login": {
             "get": operation("signInPage", "session", "The sign-in page.", {
@@ -2503,9 +2513,14 @@ def _session_paths() -> dict:
             "post": operation("signIn", "session", "Sign in with the username and the password.", {
                 "303": redirect("Signed in.", "The next page.",
                                 "__Host-awb-session: valid for 8 hours, Secure, HttpOnly, SameSite=Lax."),
-                "200": answer("The username or the password is wrong: the form again, with the reason.", page,
+                "200": answer("The username or the password is wrong, or the request for a new password was taken: the form "
+                              "again, with the reason or what happens now.", page,
                               {"page": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The username "
-                                                       "or password is incorrect.</p><form")}, media="text/html"),
+                                                       "or password is incorrect.</p><form"),
+                               "forgotten": sign_in.replace("<form", "<p role=\"status\" class=\"note\">The owner of "
+                                                            "this console is asked. When the username exists you get a "
+                                                            "new password from the owner in person or by phone, never "
+                                                            "by mail.</p><form")}, media="text/html"),
                 "403": merge(
                     {"403": answer("The form expired or came from another site: the form again, with the reason.",
                                    page, {"page": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The "
@@ -2518,7 +2533,10 @@ def _session_paths() -> dict:
                               {"busy": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The sign-in is "
                                                        "busy. Try again in a moment.</p><form"),
                                "full": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">The workspace "
-                                                       "has too many open sessions. Try again later.</p><form")},
+                                                       "has too many open sessions. Try again later.</p><form"),
+                               "forgotten": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">Your request "
+                                                            "could not be stored. Call the owner of this console."
+                                                            "</p><form")},
                               media="text/html"),
                 "429": answer("Eight failed attempts from one address (the /64 of an IPv6 address) within a minute or "
                               "a sign-in of that address still running, or a cooldown: the login "
@@ -2531,13 +2549,18 @@ def _session_paths() -> dict:
                                                        "attempts. Try again in one minute.</p><form"),
                                "cooldown": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">Too many "
                                                            "failed sign-ins. Try again later.</p><form"),
+                               "forgotten": sign_in.replace("<form", "<p role=\"alert\" class=\"error\">Too many "
+                                                            "requests. Try again in an hour or call the owner of this "
+                                                            "console.</p><form", 1),
                                "slots": "The site is busy. Try again in a moment.\n"},
                               media="text/html"),
                 "400": gateway("The form cannot be read.", "A single content length is required.", "Invalid form."),
                 "413": gateway("The form is larger than 16384 bytes.", "Request is too large."),
                 "415": gateway("The body is not a form.", "Use the sign-in form."),
             }, body=form_body(form, {"sign-in": {"csrf": "<the hidden field>", "username": "<username>",
-                                                 "password": "<password>", "next": "/"}}),
+                                                 "password": "<password>", "next": "/"},
+                                     "forgotten": {"csrf": "<the hidden field>", "forgot": "1",
+                                                   "username": "<username>"}}),
                 api=False, security=[], state="deployed"),
         },
         "/logout": {
@@ -3684,7 +3707,9 @@ def _request_paths() -> dict:
         "/api/owner/project-requests": {
             "get": operation("listOwnerProjectRequests", "owner", "Every project request of the readers.", {
                 "200": answer("The requests with their logins.", ref("OwnerProjectRequestList"), {
-                    "one": {"requests": [owner], "open": 1, "kinds": ["query", "project"]}}),
+                    "one": {"requests": [owner], "open": 1, "passwords": [{
+                        "login": "reader1", "asked": "2026-12-23T08:10:00Z", "last": "2026-12-23T08:12:00Z",
+                        "count": 2}], "kinds": ["query", "project"]}}),
                 "503": refusal("The request file cannot be read.", "The request list cannot be read right now."),
             }, description=shared, state="deployed"),
         },

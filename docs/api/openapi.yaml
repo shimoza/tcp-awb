@@ -153,6 +153,7 @@ paths:
                   maxLength: 100
                 password:
                   type: string
+                  description: Needed for a sign-in, left out with forgot.
                   maxLength: 200
                 next:
                   type: string
@@ -160,10 +161,14 @@ paths:
                   enum:
                     - /
                     - /ask
+                forgot:
+                  type: string
+                  description: "1: the person forgot the password. The owner sees the login in his list of requests (GET /api/owner/project-requests, passwords) and sets a new one himself; the answer is the same for a login that does not exist. 5 an hour per address, 60 for the site."
+                  enum:
+                    - "1"
               required:
                 - csrf
                 - username
-                - password
               additionalProperties: false
             examples:
               sign-in:
@@ -172,9 +177,14 @@ paths:
                   username: "<username>"
                   password: "<password>"
                   next: /
+              forgotten:
+                value:
+                  csrf: "<the hidden field>"
+                  forgot: "1"
+                  username: "<username>"
       responses:
         "200":
-          description: "The username or the password is wrong: the form again, with the reason."
+          description: "The username or the password is wrong, or the request for a new password was taken: the form again, with the reason or what happens now."
           content:
             text/html:
               schema:
@@ -182,6 +192,8 @@ paths:
               examples:
                 page:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">The username or password is incorrect.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
+                forgotten:
+                  value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"status\" class=\"note\">The owner of this console is asked. When the username exists you get a new password from the owner in person or by phone, never by mail.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
         "303":
           description: Signed in.
           headers:
@@ -249,6 +261,8 @@ paths:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Too many attempts. Try again in one minute.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
                 cooldown:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Too many failed sign-ins. Try again later.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
+                forgotten:
+                  value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Too many requests. Try again in an hour or call the owner of this console.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
                 slots:
                   value: |
                     The site is busy. Try again in a moment.
@@ -263,6 +277,8 @@ paths:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">The sign-in is busy. Try again in a moment.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
                 full:
                   value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">The workspace has too many open sessions. Try again later.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
+                forgotten:
+                  value: "<!doctype html><html lang=\"en\"><head><title>Sign in · AWB</title></head><body><p role=\"alert\" class=\"error\">Your request could not be stored. Call the owner of this console.</p><form action=\"/login\" method=\"post\">...</form></body></html>"
       security: []
       x-awb-state: deployed
   /logout:
@@ -8105,6 +8121,11 @@ paths:
                         state: open
                         login: reader1
                     open: 1
+                    passwords:
+                      - login: reader1
+                        asked: "2026-12-23T08:10:00Z"
+                        last: "2026-12-23T08:12:00Z"
+                        count: 2
                     kinds:
                       - query
                       - project
@@ -13355,6 +13376,33 @@ components:
           description: Every request kept, the newest first.
           items:
             "$ref": "#/components/schemas/OwnerProjectRequest"
+        passwords:
+          type:
+            - array
+            - "null"
+          description: "Who asked on the sign-in page for a new password and still waits, the oldest first; null when the list cannot be read. The reset is awb web user reset LOGIN."
+          items:
+            type: object
+            properties:
+              login:
+                type: string
+                description: The login, one the users file has.
+              asked:
+                type: string
+                description: When the person first asked, UTC.
+                format: date-time
+              last:
+                type: string
+                description: When the person last asked, UTC.
+                format: date-time
+              count:
+                type: integer
+                description: How often.
+            required:
+              - login
+              - asked
+              - last
+              - count
         open:
           type: integer
           description: The open ones.
@@ -13369,6 +13417,7 @@ components:
               - project
       required:
         - requests
+        - passwords
         - open
         - kinds
     OwnerProjectRequestCreate:

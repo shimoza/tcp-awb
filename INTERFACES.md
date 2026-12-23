@@ -1515,6 +1515,9 @@ never a value), as is a gate that cannot run. The root path imports neither
   which `new_project_code` never gives out); `NoFact`, `TooMany` and `devask.AskError` say why not. `deskask.close` of
   such an ask keeps the note in the ask. Way: `gateway.FACT_REPORT` (the session's login goes along as `X-AWB-Login`,
   never the client's) to `create_api.FACT_REPORT` on the project socket.
+- `gateway.PasswordRequests(path)`: `allowed(client)`, `ask(login, auth)`, `done(login)` and `open(auth) -> [{login, asked,
+  last, count}]`; a row is over once `changed` of the users file is not older than it. The owner reads them as
+  `passwords` of `GET /api/owner/project-requests` (null when unreadable).
 - `tests/portalpage.py`: `run(code, answers, hash_)` runs the page's own script under node over a tiny DOM.
 
 ## The Ask API (2026-10-13)

@@ -239,6 +239,16 @@ and not answered in time keeps its reservation, since it may have been charged. 
 page waits its turn with the same `request_id`, and a lost connection costs neither the answer nor a second question.
 The host log names the HTTP status of a refused call, the page never does.
 
+## A forgotten password
+
+"Forgot your password?" on the sign-in page takes the username and tells the owner; there is no mail and no reset by
+the page. The owner sees who asked, how often and when, with the command, in three places: a line on the first screen
+of the owner console, the panel Forgotten passwords under Projects and the end of `sudo awb web requests list`. He makes
+sure it is the person (anybody can type a username there), sets the password with `sudo awb web user reset LOGIN` and
+hands it over in person or by phone. The row goes with the reset, with a sign-in of that login or after 14 days. The
+page answers the same for a username that does not exist, and such a name is not kept. Limits: 5 requests an hour per
+address, 60 for the site. The file is `forgotten.json` in the gateway's state folder.
+
 ## Project requests of readers
 
 A reader of the portal cannot create a project: creation and the customer list live on the owner host (T9 step 2),

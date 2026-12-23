@@ -214,6 +214,7 @@ body{margin:0}
 
 <section class="view" id="v-home" aria-labelledby="t-home">
 <div class="head"><div><h1 id="t-home" tabindex="-1">Waits on you</h1><p class="sub" id="home-sub">Only what needs your word or your eye. Every tile opens its section.</p></div></div>
+<p class="note" id="home-passwords" role="status" hidden><span id="home-passwords-text"></span> <a href="#projects">Forgotten passwords</a></p>
 <ul class="now-list" id="home-now" aria-label="Failed or running now" hidden></ul>
 <div class="tiles" id="home-tiles"><p class="muted">Loading.</p></div>
 <section class="panel" aria-labelledby="h-home-dec"><header><h2 id="h-home-dec">Decisions</h2><a class="hint" href="#decisions">Answer them</a></header><ul class="wait-grid" id="home-decisions"><li class="muted">Loading.</li></ul></section>
@@ -273,6 +274,9 @@ body{margin:0}
 <section class="panel" aria-labelledby="h-project-requests"><header><h2 id="h-project-requests">Project requests</h2><span class="hint" id="rq-hint"></span></header>
 <p class="note muted">What readers of the portal asked for (a reader cannot create a project). Create fills New project with the goal of the request: choose the customer there and press Create; the requesting login may open the new code at once. Decline takes an optional short reason the reader sees, without names. Same in the terminal: awb web requests list, create ID or decline ID.</p>
 <div class="scroll"><table aria-labelledby="h-project-requests"><thead><tr><th>Id</th><th>Sent</th><th>Login</th><th>Kind</th><th>Goal and notes</th><th>State</th><th>Action</th></tr></thead><tbody id="project-requests"></tbody></table></div><p class="note" id="rq-note" role="status"></p></section>
+<section class="panel" id="passwords-panel" aria-labelledby="h-passwords" hidden><header><h2 id="h-passwords">Forgotten passwords</h2><span class="hint" id="pw-hint"></span></header>
+<p class="note muted">Who asked on the sign-in page of the portal for a new password. Make sure it is the person: anybody can type a username there. Run the command in your own terminal, as root, and hand the password over in person or by phone, never by mail. The row goes once the password is set or the person signs in.</p>
+<div class="scroll"><table aria-labelledby="h-passwords"><thead><tr><th>Login</th><th>Asked</th><th>Command</th></tr></thead><tbody id="passwords"></tbody></table></div></section>
 <section class="panel" aria-labelledby="h-customers"><header><h2 id="h-customers">Customers</h2><span class="hint">New customers are registered in your own terminal.</span></header><div class="scroll"><table><thead><tr><th>Code</th><th>State</th><th>Projects</th></tr></thead><tbody id="customers"></tbody></table></div></section>
 </section>
 
@@ -1019,6 +1023,7 @@ var rqError="";   /* the last failed reading of the list: the next good one take
 var fromRequest=null;   /* {id, login, rid}: New project creates this request's project; the rid stays for a retry */
 function loadRequests(){
   return api("/api/owner/project-requests").then(function(d){
+    showPasswords(d.passwords===undefined?[]:d.passwords);
     var body=el("project-requests");clear(body);el("rq-hint").textContent=d.open+" open";
     if(rqError&&el("rq-note").textContent===rqError){el("rq-note").textContent="";}rqError="";
     SEEN.asked=d.requests.filter(function(r){return r.state==="open";});paintHome();
@@ -1040,6 +1045,18 @@ function loadRequests(){
   }).catch(function(e){
     if(!el("project-requests").firstChild){empty(el("project-requests"),7,"Not available.");}
     rqError="The requests could not be read: "+e.message;el("rq-note").textContent=rqError;
+  });
+}
+/* who forgot his password: the list comes with the project requests, the reset stays the owner's command */
+function showPasswords(rows){
+  var body=el("passwords");clear(body);
+  el("passwords-panel").hidden=!!rows&&!rows.length;el("home-passwords").hidden=!rows||!rows.length;
+  if(!rows){empty(body,3,"The requests could not be read.");el("pw-hint").textContent="not read";return;}
+  el("pw-hint").textContent=rows.length+" waiting";
+  el("home-passwords-text").textContent=rows.map(function(r){return r.login;}).join(", ")+(rows.length===1?" asks":" ask")+" for a new password.";
+  rows.forEach(function(r){
+    var tr=document.createElement("tr");cell(tr,r.login,"mono");cell(tr,when(r.last)+(r.count>1?", "+r.count+" times":""));
+    cell(tr,"awb web user reset "+r.login,"mono");body.appendChild(tr);
   });
 }
 function takeRequest(r){

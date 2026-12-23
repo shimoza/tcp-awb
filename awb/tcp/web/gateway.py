@@ -989,6 +989,119 @@ REPORT_TRIES = 10                       # reports of one login within REQUEST_TR
 OWNER_REQUEST_POSTS = (OWNER_REQUESTS + '/create', OWNER_REQUESTS + '/decline')
 
 
+# --------------------------------------------------------------------------- forgotten passwords (2026-12-24)
+# There is no mail and no reset by the page: the owner alone sets a password (awb web user reset LOGIN) and hands it
+# over himself. The sign-in page only tells him who asked. The file holds known logins alone, so its size is bounded,
+# and the answer of the page is the same for a login that does not exist.
+FORGOT_NAME = 'forgotten.json'
+FORGOT_TRIES = 5                # requests of one address key within FORGOT_WINDOW
+FORGOT_SITE = 60                # of the whole site
+FORGOT_WINDOW = 3600
+FORGOT_DAYS = 14                # an older request left the list
+FORGOT_TEXT = ('The owner of this console is asked. When the username exists you get a new password from the owner in '
+               'person or by phone, never by mail.')
+FORGOT_LIMIT = 'Too many requests. Try again in an hour or call the owner of this console.'
+
+
+class PasswordRequests:
+    """Who asked for a new password: login -> first and last time and count, one row per login. A row is over when the
+    password was changed after it (`changed` of the users file), when the login signed in or after FORGOT_DAYS."""
+
+    def __init__(self, path, clock=time.time):
+        self.path = Path(path) if path else None
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.tries = []             # (time, address key) within FORGOT_WINDOW
+
+    def allowed(self, client):
+        now = self.clock()
+        with self.lock:
+            self.tries = [t for t in self.tries if now - t[0] < FORGOT_WINDOW]
+            if len(self.tries) >= FORGOT_SITE or sum(1 for t in self.tries if t[1] == client) >= FORGOT_TRIES:
+                return False
+            self.tries.append((now, client))
+            return True
+
+    def rows(self):
+        """login -> {asked, last, count}; an unreadable file is an error of the reader, OSError or ValueError."""
+        if self.path is None:
+            return {}
+        try:
+            with open(self.path, 'rb') as fh:
+                data = json.loads(fh.read(REQUESTS_BYTES))
+        except FileNotFoundError:
+            return {}
+        rows = data.get('passwords') if isinstance(data, dict) else None
+        if not isinstance(rows, dict):
+            raise ValueError('no list')
+        return {k: v for k, v in rows.items() if LOGIN_RE.fullmatch(k) and isinstance(v, dict)
+                and type(v.get('count')) is int and stamp_time(v.get('last'))}
+
+    def write(self, rows):
+        tmp = self.path.with_name('.%s.new-%s' % (self.path.name, secrets.token_hex(4)))
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            with os.fdopen(fd, 'w') as fh:
+                json.dump({'version': 1, 'passwords': rows}, fh, indent=1, sort_keys=True)
+            os.replace(tmp, self.path)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+
+    def ask(self, login, auth):
+        """Note the request of a known login. An unknown one writes the same file unchanged, so the time of the answer
+        tells nothing either."""
+        if self.path is None:
+            return
+        with self.lock:
+            try:
+                rows = self.rows()
+            except (OSError, ValueError):
+                rows = {}
+            known = set(auth.accounts()[1])
+            rows = {k: v for k, v in rows.items() if k in known}
+            if login in known:
+                now, old = utc_stamp(self.clock()), rows.get(login)
+                if old and not self.over(old, changed_stamps(auth).get(login)):
+                    rows[login] = {'asked': old.get('asked', now), 'last': now, 'count': min(old['count'] + 1, 999)}
+                else:
+                    rows[login] = {'asked': now, 'last': now, 'count': 1}
+            self.write(rows)
+
+    def done(self, login):
+        """The login signed in: it knows its password."""
+        if self.path is None:
+            return
+        with self.lock:
+            try:
+                rows = self.rows()
+                if rows.pop(login, None) is not None:
+                    self.write(rows)
+            except (OSError, ValueError):
+                pass
+
+    def over(self, row, changed):
+        return (stamp_time(changed) >= stamp_time(row['last'])
+                or self.clock() - stamp_time(row['last']) > FORGOT_DAYS * 86400)
+
+    def open(self, auth):
+        """The requests that wait, the oldest first; a request whose login is gone waits for nobody."""
+        known, changed = auth.accounts()[1], changed_stamps(auth)
+        rows = [dict(row, login=login) for login, row in self.rows().items()
+                if login in known and not self.over(row, changed.get(login))]
+        return sorted(({'login': r['login'], 'asked': r.get('asked', r['last']), 'last': r['last'],
+                        'count': r['count']} for r in rows), key=lambda r: (r['asked'], r['login']))
+
+
+def changed_stamps(auth):
+    """login -> when its password was last set, from the users file; empty without one."""
+    try:
+        data = json.loads(auth.users_path.read_text())['users']
+        return {k: v.get('changed') for k, v in data.items() if isinstance(v, dict)}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
 class RequestRefused(Exception):
     """A request route refused: the HTTP status and a plain reason."""
 
@@ -1439,13 +1552,14 @@ class Gateway(BaseHTTPRequestHandler):
     def safe_next(self, value):
         return value if value in BACKEND_ROUTES | {'/'} else '/'
 
-    def login_page(self, next_path='/', error='', status=200):
+    def login_page(self, next_path='/', error='', status=200, note=''):
         token = self.server.auth.csrf_token()
         next_path = self.safe_next(next_path)
         message = '<p role="alert" class="error">'+html.escape(error)+'</p>' if error else ''
+        message += '<p role="status" class="note">'+html.escape(note)+'</p>' if note else ''
         content = ('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · AWB</title><style>
-@font-face{font-family:"Inter AWB";src:url(/fonts/InterVariable.woff2) format("woff2");font-weight:100 900;font-display:swap}:root{--bg:#0b0c0e;--box:#111315;--line:#2e3237;--ink:#e8e9eb;--muted:#a1a5ab;--field:#15171a;--accent:#f0b167;--on:#1f1407;--hover:#f5c385;--err:#f2555a;--errbg:rgba(242,85,90,.1);color-scheme:dark}:root[data-theme=light]{--bg:#f6f7f9;--box:#fff;--line:#dfe2e8;--ink:#1a1d22;--muted:#5f6772;--field:#fff;--accent:#cf006a;--on:#fff;--hover:#af005b;--err:#a82435;--errbg:#f8e7e5;color-scheme:light}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter AWB",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:grid;place-items:center;padding:24px}.box{width:100%;max-width:380px;background:var(--box);border:1px solid var(--line);border-radius:12px;padding:30px}.brand{display:inline-grid;place-items:center;width:30px;height:30px;background:var(--accent);color:var(--on);border-radius:7px;font-weight:700;font-size:10px}h1{font-size:20px;margin:18px 0 4px;letter-spacing:-.4px;font-weight:650}.muted{color:var(--muted);font-size:13px;margin:0 0 20px}label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:7px;font:inherit;background:var(--field);color:var(--ink)}button{width:100%;padding:11px;border:0;border-radius:7px;background:var(--accent);color:var(--on);font:600 14px inherit;margin-top:22px;cursor:pointer}button:hover{background:var(--hover)}input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.error{color:var(--err);background:var(--errbg);border-radius:7px;padding:10px 12px;font-size:13px}.foot{margin:20px 0 0;color:var(--muted);font-size:11px}a{color:var(--accent)}</style><script>try{if(localStorage.getItem("awb-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script></head><body><main class="box"><div class="brand">AWB</div><h1>Welcome to your workspace</h1><p class="muted">Sign in to Architect Workbench.</p>''' + message +
-            '<form action="/login" method="post"><input type="hidden" name="csrf" value="'+html.escape(token)+'"><input type="hidden" name="next" value="'+html.escape(next_path)+'"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required maxlength="100" autofocus><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200"><button type="submit">Sign in</button></form><p class="foot">Private access · Your session lasts up to 8 hours.</p></main></body></html>').encode()
+@font-face{font-family:"Inter AWB";src:url(/fonts/InterVariable.woff2) format("woff2");font-weight:100 900;font-display:swap}:root{--bg:#0b0c0e;--box:#111315;--line:#2e3237;--ink:#e8e9eb;--muted:#a1a5ab;--field:#15171a;--accent:#f0b167;--on:#1f1407;--hover:#f5c385;--err:#f2555a;--errbg:rgba(242,85,90,.1);color-scheme:dark}:root[data-theme=light]{--bg:#f6f7f9;--box:#fff;--line:#dfe2e8;--ink:#1a1d22;--muted:#5f6772;--field:#fff;--accent:#cf006a;--on:#fff;--hover:#af005b;--err:#a82435;--errbg:#f8e7e5;color-scheme:light}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter AWB",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:grid;place-items:center;padding:24px}.box{width:100%;max-width:380px;background:var(--box);border:1px solid var(--line);border-radius:12px;padding:30px}.brand{display:inline-grid;place-items:center;width:30px;height:30px;background:var(--accent);color:var(--on);border-radius:7px;font-weight:700;font-size:10px}h1{font-size:20px;margin:18px 0 4px;letter-spacing:-.4px;font-weight:650}.muted{color:var(--muted);font-size:13px;margin:0 0 20px}label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:7px;font:inherit;background:var(--field);color:var(--ink)}button{width:100%;padding:11px;border:0;border-radius:7px;background:var(--accent);color:var(--on);font:600 14px inherit;margin-top:22px;cursor:pointer}button:hover{background:var(--hover)}input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.error{color:var(--err);background:var(--errbg);border-radius:7px;padding:10px 12px;font-size:13px}.foot{margin:20px 0 0;color:var(--muted);font-size:12px}.forgot{margin-top:18px;font-size:13px;color:var(--muted)}.forgot summary{cursor:pointer;color:var(--ink);padding:6px 0}.forgot p{margin:6px 0 0}.second{background:transparent;border:1px solid var(--line);color:var(--ink);margin-top:12px}.second:hover{background:var(--field)}.note{background:var(--field);border:1px solid var(--line);border-radius:7px;padding:10px 12px;font-size:13px;margin:0 0 14px}@media(max-width:700px){input,button{font-size:16px!important;min-height:44px}}a{color:var(--accent)}</style><script>try{if(localStorage.getItem("awb-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script></head><body><main class="box"><div class="brand">AWB</div><h1>Welcome to your workspace</h1><p class="muted">Sign in to Architect Workbench.</p>''' + message +
+            '<form action="/login" method="post"><input type="hidden" name="csrf" value="'+html.escape(token)+'"><input type="hidden" name="next" value="'+html.escape(next_path)+'"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required maxlength="100" autofocus><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200"><button type="submit">Sign in</button></form><details class="forgot"><summary>Forgot your password?</summary><p>Type your username and press the button: the owner of this console sees it and gives you a new password.</p><form action="/login" method="post"><input type="hidden" name="csrf" value="'+html.escape(token)+'"><input type="hidden" name="forgot" value="1"><label for="forgot-username">Username</label><input id="forgot-username" name="username" autocomplete="username" autocapitalize="none" required maxlength="100"><button type="submit" class="second">Ask for a new password</button></form></details><p class="foot">Private access · Your session lasts up to 8 hours.</p></main></body></html>').encode()
         self.reply(status, content, {'Content-Security-Policy': document_csp(content), 'Set-Cookie': '__Host-awb-login='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=600'})
 
     def read_form(self, origin=None):
@@ -1624,6 +1738,9 @@ class Gateway(BaseHTTPRequestHandler):
                 self.login_page(error='The sign-in form expired. Please try again.', status=403)
                 return
             username = (form.get('username') or [''])[0]
+            if (form.get('forgot') or [''])[0] == '1':
+                self.forgotten(username.strip().lower(), peer)
+                return
             password = (form.get('password') or [''])[0]
             next_path = self.safe_next((form.get('next') or ['/'])[0])
             result = self.server.auth.sign_in(username, password, peer)
@@ -1639,6 +1756,8 @@ class Gateway(BaseHTTPRequestHandler):
                 self.refusal = 'busy'
                 self.login_page(next_path, 'The workspace has too many open sessions. Try again later.', 503)
                 return
+            if getattr(self.server, 'passwords', None) is not None:
+                self.server.passwords.done(username)
             self.reply(303, headers={'Location': next_path, 'Set-Cookie': '__Host-awb-session='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=28800'})
             return
         if not authenticated:
@@ -1867,6 +1986,29 @@ class Gateway(BaseHTTPRequestHandler):
             self.refusal = 'request'
             self.reply_json(err.status, {'error': err.message})
 
+    def forgotten(self, login, peer):
+        """The request for a new password of the sign-in page. The answer is the same whether the login exists or not."""
+        store = getattr(self.server, 'passwords', None)
+        if store is not None and not store.allowed(address_key(peer)):
+            self.refusal = 'limited'
+            self.login_page(error=FORGOT_LIMIT, status=429)
+            return
+        try:
+            if store is not None:
+                store.ask(login, self.server.auth)
+        except OSError:
+            self.login_page(error='Your request could not be stored. Call the owner of this console.', status=503)
+            return
+        self.login_page(note=FORGOT_TEXT)
+
+    def password_rows(self):
+        """The forgotten passwords for the owner's list; None when they cannot be read, never an empty list then."""
+        store = getattr(self.server, 'passwords', None)
+        try:
+            return store.open(self.server.auth) if store is not None else []
+        except (OSError, ValueError):
+            return None
+
     def fact_report(self):
         """POST: a reader's report of a wrong fact goes on to the project service with his login, which writes the desk
         ask. The gateway counts the tries; the service checks the fact and the text."""
@@ -1900,6 +2042,7 @@ class Gateway(BaseHTTPRequestHandler):
                 rows = list(reversed(store.rows()))
                 self.reply_json(200, {'requests': [request_view(r, owner=True) for r in rows],
                                       'open': sum(1 for r in rows if r.get('state') == 'open'),
+                                      'passwords': self.password_rows(),
                                       'kinds': list(REQUEST_KINDS)})
                 return
             if self.command != 'POST':
@@ -2123,6 +2266,7 @@ def _configure(server, auth, index, ask_port, projects_port, tenants_port, domai
     server.owner_facts_page = owner_page(Path(__file__).with_name('owner-facts.html'))
     # the requests of the readers, next to the sign-in log in the state folder (none without a log: the tests)
     server.requests = ProjectRequests(auth.log_path.parent / REQUESTS_NAME) if auth.log_path else None
+    server.passwords = PasswordRequests(auth.log_path.parent / FORGOT_NAME if auth.log_path else None)
     server.reports = ProjectRequests(None)      # the tries of the fact reports, in memory; the reports are desk asks
     return server
 
