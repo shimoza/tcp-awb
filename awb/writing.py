@@ -2621,9 +2621,11 @@ def _quoted(masked: str) -> list[bool]:
     return out
 
 
-def _fix_places(masked: str) -> list[Fix]:
+def _fix_places(masked: str, plain: str | None = None) -> list[Fix]:
     """Every place of a fixable class in the prose (literals masked, the lines as long as in the text), with the
-    edit of the rule where it applies."""
+    edit of the rule where it applies. `plain` is the text itself: whether a blank stands before a comma is read
+    there, since the mask shows a blank where inline code or a link ends."""
+    plain = masked if plain is None else plain
     quoted = _quoted(masked)
     starts = _line_starts(masked)
     lines = masked.split("\n")
@@ -2638,8 +2640,8 @@ def _fix_places(masked: str) -> list[Fix]:
         gap = masked[comma + 1:word]
         fix.done, fix.start = True, comma
         if not gap:
-            fix.end, fix.new = comma + 1, "" if comma and masked[comma - 1] in " \t" else " "
-        elif comma and masked[comma - 1] in " \t" and gap[0] in " \t":
+            fix.end, fix.new = comma + 1, "" if comma and plain[comma - 1] in " \t" else " "
+        elif comma and plain[comma - 1] in " \t" and gap[0] in " \t":
             fix.end = comma + 2
         else:
             fix.end = comma + 1
@@ -2657,6 +2659,17 @@ def _fix_places(masked: str) -> list[Fix]:
         fix.done = True
         fix.start, fix.end = starts[n - 1] + len(left), starts[n - 1] + len(line) - len(right)
         fix.new = " " if _AND_OR_START_RE.match(right) else ", "
+    # two dashes of one line set words apart ("did not, and will not, pay" in dashes): when one of them stands
+    # before "and" or "or" it would go without a comma and the other would close a clause that never opened, so
+    # the pair stays for the writer
+    by_line: dict[int, list[Fix]] = {}
+    for f in out:
+        if f.cls == "em-dash":
+            by_line.setdefault(f.line, []).append(f)
+    for pair in by_line.values():
+        if len(pair) > 1 and any(f.done and f.new == " " for f in pair):
+            for f in pair:
+                f.done = False
     out.sort(key=lambda f: (f.start if f.done else starts[f.line - 1], f.line))
     last = -1
     for f in out:
@@ -2684,12 +2697,30 @@ def fix_text(text: str, mode: str = "doc", scope: str = "tcp") -> tuple[str, lis
     The proof is `keep`: every number, identifier, negation and code block of the result is that of the text, and
     no other blocking class gains a tell. When the whole set of edits fails the proof, each edit is tried alone
     and one that fails stays as it was (`done` False). Line breaks are kept as they are."""
+    fixed, fixes = _fix_pass(text, mode, scope)
+    first, done = fixes, [f for f in fixes if f.done]
+    for _ in range(3):
+        # an edit can uncover a place of the other rule (a dash, a comma, then "and": the comma goes, then the
+        # dash stands before "and"): the rules run again on the result, so a second run of the command finds
+        # nothing
+        if not any(f.done for f in fixes) or fixed == text:
+            break
+        text = fixed
+        fixed, fixes = _fix_pass(text, mode, scope)
+        done += [f for f in fixes if f.done]
+    if fixes is first:
+        return fixed, fixes
+    return fixed, sorted(done + [f for f in fixes if not f.done], key=lambda f: f.line)
+
+
+def _fix_pass(text: str, mode: str, scope: str) -> tuple[str, list[Fix]]:
+    """One pass of `fix_text` over the text."""
     _check_args(mode, scope)
     seps = re.findall(r"\r\n|\r|\n", text)
     plain = "\n".join(_split_lines(text))
     lines = plain.split("\n")
     masked = "\n".join(m if len(m) == len(o) else _FILL * len(o) for m, o in zip(prose(plain).split("\n"), lines))
-    fixes = _fix_places(masked)
+    fixes = _fix_places(masked, plain)
     if not any(f.done for f in fixes):
         return text, fixes
 
@@ -2773,8 +2804,17 @@ def fix_file(path: Path, mode: str = "doc", scope: str = "tcp") -> list[Fix]:
         raise WritingError("--fix repairs a UTF-8 text file: fix the source of this one") from None
     fixed, fixes = fix_text(text, mode, scope)
     if fixed != text:
+        if not os.access(path, os.W_OK):
+            # the new file replaces the old one, which needs the folder alone: a file the user may not write
+            # was rewritten without a word
+            raise WritingError("--fix writes no file that is read-only for this user: nothing was changed (make it "
+                               "writable or run the check without --fix)")
         mode_bits = path.stat().st_mode & 0o777
-        fd, tmp = tempfile.mkstemp(prefix=".%s." % path.name, suffix=".tmp", dir=path.parent)
+        try:
+            fd, tmp = tempfile.mkstemp(prefix=".%s." % path.name, suffix=".tmp", dir=path.parent)
+        except PermissionError:
+            raise WritingError("--fix could not write the repaired file: its folder is read-only for this user; "
+                               "nothing was changed (run the check without --fix)") from None
         try:
             os.fchmod(fd, mode_bits)
             with os.fdopen(fd, "wb") as fh:

@@ -51106,8 +51106,64 @@
    "name": "a file of other words keeps its place without as",
    "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_of_other_words_keeps_its_place_without_as",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Run `awb status`, and then the board.\\n-Run `awb status` and then the board.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Run `awb status`, and then the board.\\n-Run `awb status` and then the board.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[See [the page](https://example.com/b), and the rest.\\n-See [the page](https://example.com/b) and the rest.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[See [the page](https://example.com/b), and the rest.\\n-See [the page](https://example.com/b) and the rest.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Take `one` , or `two`.\\n-Take `one` or `two`.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Take `one` , or `two`.\\n-Take `one` or `two`.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Fast, cheap, and simple.\\n-Fast, cheap and simple.\\n]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the comma after a literal goes and its blank stays",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_the_comma_after_a_literal_goes_and_its_blank_stays[Fast, cheap, and simple.\\n-Fast, cheap and simple.\\n]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_one_run_reaches_the_fixed_point",
+   "phase": "bughunt-2026-12-23",
+   "name": "one run reaches the fixed point",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_one_run_reaches_the_fixed_point",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_a_pair_of_dashes_before_and_stays_whole_for_the_writer",
+   "phase": "bughunt-2026-12-23",
+   "name": "a pair of dashes before and stays whole for the writer",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_a_pair_of_dashes_before_and_stays_whole_for_the_writer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_a_read_only_file_is_refused_by_name_of_the_cause_and_not_rewritten",
+   "phase": "bughunt-2026-12-23",
+   "name": "a read only file is refused by name of the cause and not rewritten",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_a_read_only_file_is_refused_by_name_of_the_cause_and_not_rewritten",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_fix_edges_1223.py::test_a_read_only_folder_names_the_fix_as_the_cause",
+   "phase": "bughunt-2026-12-23",
+   "name": "a read only folder names the fix as the cause",
+   "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_a_read_only_folder_names_the_fix_as_the_cause",
+   "status": "pass"
   }
  ],
- "total_tests": 7301,
+ "total_tests": 7309,
  "checked": "2026-11-22"
 }
