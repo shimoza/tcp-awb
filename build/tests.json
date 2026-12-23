@@ -51589,8 +51589,22 @@
    "name": "a sound record still takes its lines",
    "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_sound_record_still_takes_its_lines",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_rename_refused_1223.py::test_a_refused_rename_leaves_no_dropped_line_and_no_change",
+   "phase": "bughunt-2026-12-23",
+   "name": "a refused rename leaves no dropped line and no change",
+   "run": ".venv/bin/pytest tests/test_ledger_rename_refused_1223.py::test_a_refused_rename_leaves_no_dropped_line_and_no_change",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_ledger_rename_refused_1223.py::test_a_rename_that_is_done_still_keeps_the_old_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "a rename that is done still keeps the old line",
+   "run": ".venv/bin/pytest tests/test_ledger_rename_refused_1223.py::test_a_rename_that_is_done_still_keeps_the_old_line",
+   "status": "pass"
   }
  ],
- "total_tests": 7370,
+ "total_tests": 7372,
  "checked": "2026-11-22"
 }

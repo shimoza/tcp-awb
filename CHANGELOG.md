@@ -120,6 +120,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - A timer job no longer stays under "Running now" for good: when the next run of a unit has begun before a tick saw the long one end, the observer writes the end of the long run (at the start of the next one) where it forgot the open start (bug hunt 2026-12-23).
 - `awb board write` says in one line that its folder cannot be made (an `--out` that names a file, a tree this user may not write), where it ended in a traceback (bug hunt 2026-12-23).
 - `awb paste` says "standard input is not UTF-8 text" under the C locale too, where it ended in a traceback, and `awb calc` adds no line to a record whose header is damaged (it printed a K id that `awb calc list` could not read) and says in one line that a record is no UTF-8 text, with the way to repair it (bug hunt 2026-12-23).
+- `awb ledger rename` keeps the old line in ledger/dropped/ only when the rename is done: a rename the entry rules refuse (`--set-project` on a request) left the record of a rename that never happened (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

@@ -1187,17 +1187,19 @@ def change(day, match: str, *, new_done=None, inside=None, project=None, reason=
                 if dry_run:
                     return result
                 at_now = stamp(when.now())
-                for _, obj, _ in found:
-                    append_line(path.parent / DROPPED_DIR / path.name,
-                                {"dropped_at": at_now, "action": action, "reason": reason, "entry": obj})
                 drop = {n for n, _, _ in found}
                 if action == "drop":
                     lines = [line for n, line in enumerate(lines) if n not in drop]
                 else:
+                    # the new line is made first: a rename the entry rules refuse left its old line in dropped/
+                    # as a rename that never happened
                     n, obj, _ = found[0]
                     lines[n] = json.dumps(_entry_from(dict(obj, done=new_done or obj["done"],
                                                            project=new_project or obj["project"])).as_dict(),
                                           ensure_ascii=False)
+                for _, obj, _ in found:
+                    append_line(path.parent / DROPPED_DIR / path.name,
+                                {"dropped_at": at_now, "action": action, "reason": reason, "entry": obj})
                 new = "\n".join(lines).encode("utf-8")
                 os.pwrite(fd, new, 0)
                 os.ftruncate(fd, len(new))
