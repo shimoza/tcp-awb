@@ -44,7 +44,8 @@ NOTE_CLASS = "note"
 HOOK_CLASSES = ("held-draft", "held-note", "compaction")
 HELD_CLASSES = ("held-draft", "held-note")
 # the fixed tokens of the messages that hold a stop (B-108); a line of text joins them with "+"
-HELD_TOKENS = ("ledger", "harvest", "contrib", "lessons", "late", "drafts", "open", "next-step")
+HELD_TOKENS = ("ledger", "harvest", "contrib", "lessons", "late", "drafts", "open", "question",
+               "next-step")
 CLASS_RE = re.compile(r"[a-z][a-z-]{0,39}")
 NOTE_CHARS = 300
 MAX_READ = 8 * 1024 * 1024

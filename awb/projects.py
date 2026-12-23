@@ -515,6 +515,18 @@ RELEASE_NOTE_RULE = ("A release note that `awb kb find` prints under a fact or i
                      "ends something: open it and say its date before you answer.")
 """The blind exam of 2026-12-23: two answers were wrong although the release note was on the host. It ends the start
 line after INQUIRY_RULE; `awb projects sync` appends it there (rulesync.CLAUDE_APPEND)."""
+NO_ORIGINAL = "Never open an original or the vault."
+READING_RULE = ("How to read him: what is clear and reversible is done at once, with \"Понял так: ...\" first when it "
+                "could be read wrongly; ask before acting only when it cannot be undone, costs much, goes outside or "
+                "two readings lead to different work. A short or vague question: answer the most likely meaning, then "
+                "one line \"Если ты про ..., скажи.\" Name a ready function that fits his goal in one line. Several "
+                "topics: number them, the state of each at the end.")
+DIALOG_RULE = ("A decision of his: the question dialog (AskUserQuestion), at most four at once, each clear on its own in "
+               "one or two sentences, the recommended option first, the effect in its description; and in OPEN.md with "
+               "its default. Never \"waits for you\" with a label only. No screen (`claude -p`): OPEN.md alone.")
+"""V20 and V23 (his words of 2026-12-23), one line of the template. It took the place of the line NO_ORIGINAL, which
+ends the line of the codes now (MAX_CLAUDE_LINES); `awb projects sync` does the same (rulesync.CLAUDE_FIXES and
+CLAUDE_APPEND)."""
 SCRUB_REPORT_RULE = ("A name left in a copy or a technical word wiped in one: `awb dev ask` at once with the kind and "
                      "the file id, never the value.")
 """His standing rule of 2026-11-27: a project reports under- or over-scrub of its input itself, he relays nothing. It
@@ -537,12 +549,12 @@ def _claude(code: str, kind: str, customer: str, winlab_offer: bool = False) -> 
         "@%s\n\n"
         "In this project:\n\n"
         "- " + START_RULE + " " + KB_FIRST + " " + OPEN_COMMAND_RULE + " " + INQUIRY_RULE + " " + RELEASE_NOTE_RULE + "\n"
-        "- Codes only (%s). Never write a real name, not even in a note or a commit.\n"
+        "- Codes only (%s). Never write a real name, not even in a note or a commit. " + NO_ORIGINAL + "\n"
         "- Files from him come through the bucket inboxes: when he says a file is in the inbox, run `awb inbox take "
         "<his words>`, never look in the vault. Copies of his own `awb import` wait in the outbox (the prompt says "
         "\"new input\" when they come): `awb inbox take --outbox` takes them into input/ with the name check. "
         + SCRUB_REPORT_RULE + "\n"
-        "- Never open an original or the vault.\n"
+        "- " + READING_RULE + " " + DIALOG_RULE + "\n"
         "- Proof goes to evidence/, results to deliverables/, review records to reviews/.\n"
         "- Files for him leave with `awb xchg put FILE` (the lab bucket, folder <YYYY-MM>/%s/, the month the project started). Name every "
         "deliverable by meaning in lowercase words joined by hyphens, -de or -ru for German or Russian, from the "
@@ -569,6 +581,7 @@ ASK_LINES = (
     "the public docs: `awb doc fetch URL`. Then one read call on a test tenant: `awb cloud call GET SERVICE PATH "
     "--tenant ALIAS` (the read role, GET and HEAD only).",
     "- " + RELEASE_NOTE_RULE,
+    "- " + READING_RULE,
     "- Never a lab run, a write, a resource or a customer tenant: they are refused here. When only a live test can "
     "answer, say so in one line; he runs it in a project.",
     "- Say the source of each answer: the fact id (KB-XXXX), the doc URL or the read call.",

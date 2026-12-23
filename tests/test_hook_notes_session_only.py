@@ -33,15 +33,23 @@ def test_the_session_start_no_longer_asks_for_a_notes_footer(project, monkeypatc
     assert 'no "Notes:" line' in text
 
 
-def test_a_stop_with_notes_holds_once_and_a_reply_without_a_notes_line_passes(project, tmp_path, monkeypatch,  # noqa: F811
-                                                                            capsys):
+def test_a_note_reaches_the_session_once_and_never_the_reply(project, tmp_path, monkeypatch, capsys):  # noqa: F811
+    """Replaces test_a_stop_with_notes_holds_once_and_a_reply_without_a_notes_line_passes (2026-12-23: the held stop made
+    the finished answer scroll away). The note still comes once, asks for the commit and stays out of the reply: the
+    client hands it to the session as context and it says that the answer is the last message."""
     lagging(project)
     fake_review(monkeypatch, [])
-    asked = {"cwd": str(project), "transcript_path": transcript(tmp_path, "and the backup?")}
-    code, _, err = run_hook("stop", asked, monkeypatch, capsys)
-    # the held stop is unchanged: the note names the lag and asks for the commit, and it says where the note goes
-    assert code == 2 and err.startswith(hooks.STOP_FOOTER) and "lag behind 1 commit(s)" in err
-    assert "footer" not in err.lower() and 'no "Notes:" line' in err
+    asked = {"cwd": str(project), "session_id": "n1", "transcript_path": transcript(tmp_path, "and the backup?")}
+    assert run_hook("stop", asked, monkeypatch, capsys) == (0, "", "")
+    typed = {"cwd": str(project), "session_id": "n1", "prompt": "go on"}
+    code, out, _ = run_hook("prompt", typed, monkeypatch, capsys)
+    note = context_of(out, "UserPromptSubmit")["hookSpecificOutput"]["additionalContext"]
+    assert code == 0 and "lag behind 1 commit(s)" in note and "then commit." in note
+    assert "your answer stays your last message" in note and "footer" not in note.lower()
+    assert "lag behind" not in run_hook("prompt", typed, monkeypatch, capsys)[1]
+    # a stop that has no finished answer to lose still holds with the rule on where the note goes
+    code, _, err = run_hook("stop", {"cwd": str(project)}, monkeypatch, capsys)
+    assert code == 2 and err.startswith(hooks.STOP_FOOTER) and 'no "Notes:" line' in err
     plain = {"cwd": str(project), "stop_hook_active": True,
              "transcript_path": transcript(tmp_path, "and the backup?", reply="The backup runs nightly at 02:00.")}
     assert run_hook("stop", plain, monkeypatch, capsys) == (0, "", "")

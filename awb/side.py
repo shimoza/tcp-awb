@@ -98,7 +98,7 @@ _DROP_ENV = ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT")
 PREAMBLE = """You are a side session of project {code}, started by its main session for one piece of side work.
 Your folder is a git worktree of the project on the branch side/{name}. Work only inside this folder. The project
 rules in CLAUDE.md apply to you as to the main session. Do not change STATE.md or OPEN.md: they belong to the main
-session. Write your result to {result} in this folder (plain Markdown, codes only, never a name), put any other
+session; a question for the owner goes into your result with its default. Write your result to {result} in this folder (plain Markdown, codes only, never a name), put any other
 file you make under deliverables/ or notes/, commit your own paths with `git commit -- PATH...`, and end with one
 last line that starts with DONE. The files of input/ that the project has not committed yet are read-only copies in
 this folder: read them, never change or commit them. If something blocks you, write it into {result}, commit and

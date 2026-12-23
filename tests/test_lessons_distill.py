@@ -58,22 +58,33 @@ def run_hook(name, payload, monkeypatch, capsys):
 # --------------------------------------------------------------------------- L2
 
 
-def test_a_failure_then_a_success_makes_the_stop_hook_ask_once_per_batch(home, register_path, tmp_path,
-                                                                          monkeypatch, capsys):
+def test_a_failure_then_a_success_is_asked_once_per_batch_with_the_next_prompt_or_the_close(home, register_path, tmp_path,
+                                                                                            monkeypatch, capsys):
+    """Replaces test_a_failure_then_a_success_makes_the_stop_hook_ask_once_per_batch (2026-12-23: the question after a
+    finished answer made the answer scroll away). Still once per batch and never lost: the next prompt of the session
+    carries it, without one the digest of `awb close` reads the same steps."""
     guarded(monkeypatch)
     pr = spawn(home, register_path)
     t = transcript(tmp_path / "t.jsonl", *fail_then_work("a"), say("it works in the other zone"))
     payload = {"cwd": pr.path, "transcript_path": str(t), "session_id": "l2-s1"}
-    code, _, err = run_hook("stop", payload, monkeypatch, capsys)
-    assert code == hooks.BLOCK and "Lessons before you stop" in err and "fail and then work" in err
-    assert "awb kb pattern add --kind lesson" in err and "nothing" in err
-    code, _, err = run_hook("stop", payload, monkeypatch, capsys)
-    assert code == hooks.OK and "Lessons" not in err                # once, never in a loop
+    typed = {"cwd": pr.path, "session_id": "l2-s1", "prompt": "go on"}
+    run_hook("prompt", typed, monkeypatch, capsys)                   # the notice of the rules is told before
+    assert run_hook("stop", payload, monkeypatch, capsys) == (hooks.OK, "", "")      # the answer stays last
+    # he may never write again: the digest at the close reads the steps by marks of its own
+    work = tmp_path / "work-home"
+    own = work / ".claude" / "projects" / lessons.encoded(Path(pr.path))
+    transcript(own / "l2-s1.jsonl", *t.read_text(encoding="utf-8").splitlines())
+    assert any("terraform apply" in e for e in lessons.collect(home, Path(pr.path), work).episodes)
+    assert run_hook("stop", payload, monkeypatch, capsys) == (hooks.OK, "", "")      # a second stop loses nothing
+    code, out, _ = run_hook("prompt", typed, monkeypatch, capsys)
+    assert code == hooks.OK and out.count("Lessons before you stop") == 1 and "fail and then work" in out
+    assert "awb kb pattern add --kind lesson" in out and "nothing" in out
     transcript(t, say("nothing to learn"))
     assert run_hook("stop", payload, monkeypatch, capsys)[0] == hooks.OK
+    assert "Lessons" not in run_hook("prompt", typed, monkeypatch, capsys)[1]        # once, never in a loop
     transcript(t, *fail_then_work("b"))
     code, _, err = run_hook("stop", payload, monkeypatch, capsys)
-    assert code == hooks.BLOCK and "Lessons before you stop" in err  # a new batch asks again
+    assert code == hooks.BLOCK and "Lessons before you stop" in err  # a new batch asks again, no answer to lose yet
 
 
 def test_no_failure_no_question_and_a_lesson_card_answers(home, register_path, tmp_path):

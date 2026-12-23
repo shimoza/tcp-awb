@@ -28108,8 +28108,8 @@
   {
    "id": "U6-2",
    "phase": "T",
-   "name": "U6 hook notes: a stop with notes holds once and a reply without a Notes: line passes",
-   "run": ".venv/bin/pytest tests/test_hook_notes_session_only.py::test_a_stop_with_notes_holds_once_and_a_reply_without_a_notes_line_passes",
+   "name": "U6 hook notes: a note reaches the session once with the next prompt and never the reply (replaces test_a_stop_with_notes_holds_once_and_a_reply_without_a_notes_line_passes)",
+   "run": ".venv/bin/pytest tests/test_hook_notes_session_only.py::test_a_note_reaches_the_session_once_and_never_the_reply",
    "status": "passing"
   },
   {
@@ -28143,8 +28143,8 @@
   {
    "id": "Q05-6",
    "phase": "T",
-   "name": "Q-0005 hook notes: a stop after a notification adds no note and the note comes at the next stop",
-   "run": ".venv/bin/pytest tests/test_hook_notes_footer.py::test_a_stop_after_a_notification_adds_no_note_and_the_note_waits",
+   "name": "Q-0005 hook notes: a notification gets no note and the lag comes with the next typed prompt (replaces test_a_stop_after_a_notification_adds_no_note_and_the_note_waits)",
+   "run": ".venv/bin/pytest tests/test_hook_notes_footer.py::test_a_notification_gets_no_note_and_the_lag_reaches_the_next_typed_prompt",
    "status": "passing"
   },
   {
@@ -52891,8 +52891,176 @@
    "name": "the sign out page looks like the sign in page and fits a phone",
    "run": ".venv/bin/pytest tests/test_console_words_and_phone_1224.py::test_the_sign_out_page_looks_like_the_sign_in_page_and_fits_a_phone",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_finished_answer_is_not_held_for_a_note_and_the_next_prompt_carries_it_once",
+   "phase": "answer-last-2026-12-23",
+   "name": "a finished answer is not held for a note and the next prompt carries it once",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_finished_answer_is_not_held_for_a_note_and_the_next_prompt_carries_it_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_each_note_that_can_wait_waits",
+   "phase": "answer-last-2026-12-23",
+   "name": "each note that can wait waits",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_each_note_that_can_wait_waits",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_refused_ledger_draft_waits_too",
+   "phase": "answer-last-2026-12-23",
+   "name": "a refused ledger draft waits too",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_refused_ledger_draft_waits_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_note_holds_as_before_when_nothing_is_lost_or_it_could_be",
+   "phase": "answer-last-2026-12-23",
+   "name": "a note holds as before when nothing is lost or it could be",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_note_holds_as_before_when_nothing_is_lost_or_it_could_be",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_note_goes_along_when_the_answer_is_held_anyway",
+   "phase": "answer-last-2026-12-23",
+   "name": "a note goes along when the answer is held anyway",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_note_goes_along_when_the_answer_is_held_anyway",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_held_reply_ends_with_the_whole_answer",
+   "phase": "answer-last-2026-12-23",
+   "name": "a held reply ends with the whole answer",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_held_reply_ends_with_the_whole_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_only_what_makes_the_answer_wrong_holds",
+   "phase": "answer-last-2026-12-23",
+   "name": "only what makes the answer wrong holds",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_only_what_makes_the_answer_wrong_holds",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_remark_on_our_own_work_blocks_in_a_text_for_others",
+   "phase": "answer-last-2026-12-23",
+   "name": "a remark on our own work blocks in a text for others",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_remark_on_our_own_work_blocks_in_a_text_for_others",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_statement_about_the_customers_system_stays_free",
+   "phase": "answer-last-2026-12-23",
+   "name": "a statement about the customers system stays free",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_statement_about_the_customers_system_stays_free",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_the_drafting_skill_names_the_rule_in_both_copies",
+   "phase": "answer-last-2026-12-23",
+   "name": "the drafting skill names the rule in both copies",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_the_drafting_skill_names_the_rule_in_both_copies",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_question_asked_in_the_dialog_counts_as_asked",
+   "phase": "answer-last-2026-12-23",
+   "name": "a question asked in the dialog counts as asked",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_question_asked_in_the_dialog_counts_as_asked",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_skipped_dialog_still_needs_its_item",
+   "phase": "answer-last-2026-12-23",
+   "name": "a skipped dialog still needs its item",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_skipped_dialog_still_needs_its_item",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_the_owners_list_leaves_a_dialog_out",
+   "phase": "answer-last-2026-12-23",
+   "name": "the owners list leaves a dialog out",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_the_owners_list_leaves_a_dialog_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_the_dialog_is_open_to_a_project_session",
+   "phase": "answer-last-2026-12-23",
+   "name": "the dialog is open to a project session",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_the_dialog_is_open_to_a_project_session",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_held_question_is_counted_by_its_token",
+   "phase": "answer-last-2026-12-23",
+   "name": "a held question is counted by its token",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_held_question_is_counted_by_its_token",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_the_template_carries_both_rules_once_within_its_lines",
+   "phase": "answer-last-2026-12-23",
+   "name": "the template carries both rules once within its lines",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_the_template_carries_both_rules_once_within_its_lines",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_an_ask_project_is_told_how_to_read_him",
+   "phase": "answer-last-2026-12-23",
+   "name": "an ask project is told how to read him",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_an_ask_project_is_told_how_to_read_him",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_the_sync_brings_both_rules_to_an_older_project_once",
+   "phase": "answer-last-2026-12-23",
+   "name": "the sync brings both rules to an older project once",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_the_sync_brings_both_rules_to_an_older_project_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_yesterdays_template_becomes_todays",
+   "phase": "answer-last-2026-12-23",
+   "name": "yesterdays template becomes todays",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_yesterdays_template_becomes_todays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_the_work_rules_and_the_side_brief_say_the_same",
+   "phase": "answer-last-2026-12-23",
+   "name": "the work rules and the side brief say the same",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_the_work_rules_and_the_side_brief_say_the_same",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_query_without_lab_runs_closes_without_a_word_on_buckets",
+   "phase": "answer-last-2026-12-23",
+   "name": "a query without lab runs closes without a word on buckets",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_query_without_lab_runs_closes_without_a_word_on_buckets",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_without_another_prompt_the_board_and_the_next_start_show_the_lag",
+   "phase": "answer-last-2026-12-23",
+   "name": "without another prompt the board and the next start show the lag",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_without_another_prompt_the_board_and_the_next_start_show_the_lag",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_lag_that_is_gone_is_not_told",
+   "phase": "answer-last-2026-12-23",
+   "name": "a lag that is gone is not told",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_lag_that_is_gone_is_not_told",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_answer_last_1223.py::test_a_resource_name_in_the_status_lines_still_holds",
+   "phase": "answer-last-2026-12-23",
+   "name": "a resource name in the status lines still holds",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_resource_name_in_the_status_lines_still_holds",
+   "status": "pass"
   }
  ],
- "total_tests": 7556,
+ "total_tests": 7580,
  "checked": "2026-11-22"
 }

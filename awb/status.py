@@ -6,8 +6,8 @@ STATE.md opens with two lines under its title, one sentence each, codes only:
     Next: <the next step>
 
 The session updates them, with the rest of STATE.md and OPEN.md, after every step that changes the status, in the
-same commit as the work. The stop hook holds a reply while the project has commits newer than STATE.md or the two
-lines are missing; the console shows them in the project list and on the project page, with the date of STATE.md
+same commit as the work. The stop hook reminds the session while the project has commits newer than STATE.md or the
+two lines are missing: with the next prompt when the answer is finished (awb/stopnotes.py), else at once; the console shows them in the project list and on the project page, with the date of STATE.md
 and the commits that came after it.
 
 Under the two lines STATE.md may keep a pinned block (Q-0006), a `## Pinned` heading with one line per standing fact:
@@ -199,6 +199,16 @@ def resource_names(summary: str | None, next: str | None) -> str | None:
     except labnames.LabNamesError as err:
         return "the Status: and Next: lines are not checked: %s" % err
     return "; ".join(found) or None
+
+
+def leaves_project(root: Path) -> bool:
+    """A resource name in the two lines, or lines that cannot be checked for one: the stop hook holds the reply (V22),
+    the console would show the name until the next prompt."""
+    try:
+        rec = lines((Path(root) / STATE).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError):
+        return False
+    return resource_names(rec.summary, rec.next) is not None
 
 
 def reminder(root: Path) -> str | None:

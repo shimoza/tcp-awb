@@ -37,7 +37,9 @@ Blocking classes:
                      test or lab as the basis of a claim (in our test, in unserem Test); an instruction to the reader
                      ("Test the restore before you go live.") stays free
     sales-tone       praise instead of a fact (game changer, state-of-the-art, perfect fit, peace of mind)
-    draft-history    the history of the draft (previous draft, updated version, based on your feedback)
+    draft-history    the history of the draft (previous draft, updated version, based on your feedback) and a remark
+                     of the session on its own work (the ledger entry was not written, because the command was
+                     denied, the mapping is checked and committed, here is the finished text)
     source-trace     the trace of a source (tcp-bqxi, the owner's word of 2026-12-08): a fact or file id (KB-Q7M4,
                      F-Q7M4, F-Q7M4.1, the shapes of awb/codes.py, capitals only), a facts release or version
                      (tcp-facts-DATE, facts release, fact version, release N of the knowledge base, the stamps
@@ -554,6 +556,23 @@ DRAFT_HISTORY = (
     ("changed", r"I(?:\s+have|['\u2019]ve)?\s+%s\s+(?:the|this|my)\s+%s" % (_CHANGED, _VERSION_WORDS)),
     ("Entwurf", r"(?i:(?:vorherigen|letzten|ersten|neuen|\u00fcberarbeiteten)\s+Entwurf)"),
 )
+# a remark of the session on its own work inside a text for others (V22, the blind exam of 2026-12-23): the ledger
+# entry, a denied command, a commit, the hand-over of the text. The subject is always named: a database that commits a
+# transaction or a customer's ledger stays free. Class draft-history: the making of the text, never its content.
+_OWN_TEXT = (r"(?:mapping|text|draft|slides?|deck|document|table|file|mail|e-mail|letter|answer|reply|offer|sheet|"
+             r"report|summary)")
+WORK_REMARK = (
+    ("ledger entry", r"ledger\s+entry\s+(?:(?:is|was|has)\s+not|could\s+not\s+be)\s+(?:yet\s+)?(?:been\s+)?"
+                     r"(?:written|recorded|added|drafted)"),
+    ("denied", r"because\s+the\s+(?:command|tool\s+call)\s+was\s+(?:denied|refused|blocked)"),
+    ("committed", r"(?:the|this)\s+%ss?\s+(?:is|are|was|were|has\s+been|have\s+been)\s+(?:now\s+)?(?:\w+\s+and\s+)?"
+                  r"committed(?!\s+to\b)" % _OWN_TEXT),
+    ("here is", r"here\s+(?:is|are)\s+the\s+(?:finished|corrected|checked)\s+(?:\w+\s+)?(?:text|draft|wording)"
+                r"(?!\s+of\b)"),
+    ("Ledger", r"Ledger-?Eintrag\s+(?:wurde|ist|konnte)\s+nicht\s+(?:geschrieben|erstellt|angelegt)"),
+    ("hier ist", r"hier\s+ist\s+der\s+(?:fertige|korrigierte|geprüfte)\s+\w*text"),
+)
+_WORK_LABELS = frozenset(lab for lab, _ in WORK_REMARK)
 # the trace of a source: a text for customers and meetings carries the fact, never the id, release or check date of
 # its source; sources stay in reviews/ and STATE.md (tcp-bqxi, the owner's word of 2026-12-08). A date is ISO,
 # dotted (8.12.2026) or written out (8 December 2026, December 8, 2026, 8. Dezember 2026, 8 декабря 2026).
@@ -720,7 +739,7 @@ def _compiled(rules: Rules, rules_dir: Path | None = None) -> _Compiled:
         weakness=_named([(lab, _phrase_source(p)) for lab, p in WEAKNESS] + list(WEAKNESS_STATE), ci),
         own_state=_named(OWN_STATE, ci),
         sales=_named([(_label_word(p), _phrase_source(p)) for p in SALES_TONE], ci),
-        history=_named(DRAFT_HISTORY, ci),
+        history=_named(DRAFT_HISTORY + WORK_REMARK, ci),
         labels=_named(INVENTED_LABEL),
         traces=_named(SOURCE_TRACE),
     )
@@ -964,6 +983,8 @@ def _hint(cls: str, label: str = "") -> str:
         return 'an admission of weakness with "%s": say what is known and what is open, without apology' % label
     if cls == "sales-tone":
         return 'sales tone with "%s": state the fact, not the praise' % label
+    if cls == "draft-history" and label in _WORK_LABELS:
+        return 'a remark on your own work with "%s": the reader gets the text alone, tell him in chat' % label
     if cls == "draft-history":
         return 'a pointer to an earlier version with "%s": write only what holds now' % label
     if cls == "invented-label":

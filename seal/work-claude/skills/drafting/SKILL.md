@@ -50,6 +50,8 @@ I or we in a draft; no check or prompt changes it.
 - Never a line on a test, a check or a proof a step does not have yet. Never the state of an internal run either. The
   text says what to do and what holds; what is open goes to him in chat and into STATE.md. `awb write check`
   blocks such a line.
+- No remark on your own work: no ledger entry, denied command, commit or line that hands the text over. That goes to
+  him in chat. `awb write check` blocks such a line.
 - No invented names for options. Call an option by what it is, for example "CCE with two node pools".
 - No pointer to an earlier mail. Say the point again.
 - A courteous plain register for German readers, with plain verbs such as use, check, send, fix and build and no

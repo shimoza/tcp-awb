@@ -10,6 +10,8 @@ an important decision only in the chat text, which scrolls away"). No model is c
   owner's command asks for them as that user (`--read`, JSON lines); the list shows the project, the time and the
   sentence of the question, never another word of the chat.
 
+A question that was asked in the question dialog (AskUserQuestion) of the same turn and not skipped is asked.
+
 A question counts as an item when an owner item of OPEN.md shares half of its words, a name with a digit (`ecs-3`, a
 fact id) or when the reply names the handle of an item. The chat is often Russian and OPEN.md English: then the names
 decide and an item written in the same turn.
@@ -30,6 +32,8 @@ SHOWN_MAX = 240
 TAIL_BYTES = 8 * 1024 * 1024
 """What is read of a transcript, from its end: a question of the last days with no message of his after it is there."""
 TOLD_MAX = 300
+DIALOG = "AskUserQuestion"
+"""The question dialog of the client: a question asked there is asked (V23), unless he skipped it (an error result)."""
 AWB_BIN = "/usr/local/bin/awb"
 LINE = ("your question to the owner at the end of this reply is no item of OPEN.md: add it under the owner items as "
         "\"- %s owner: QUESTION Default: X.\" and repeat the question as the last line")
@@ -93,6 +97,23 @@ def names(text: str) -> set[str]:
             and not codes.is_project_code(n.casefold()) and not n.startswith("CUST-")}
 
 
+def _same(mine: set[str], called: set[str], text: str) -> bool:
+    """TEXT shares a name with a digit or half of the words of the question (`words`, `names`)."""
+    shared = mine & words(text)
+    return bool(called & names(text)) or (len(shared) >= 2 and 2 * len(shared) >= len(mine))
+
+
+def asked(blocks: list) -> list[tuple[str, str]]:
+    """(tool_use_id, question) of the questions in the calls of the question dialog among the blocks of a message."""
+    out = []
+    for b in blocks:
+        args = b.get("input") if b.get("type") == "tool_use" and b.get("name") == DIALOG else None
+        rows = args.get("questions") if isinstance(args, dict) else None
+        out += [(str(b.get("id", "")), q["question"]) for q in (rows if isinstance(rows, list) else [])
+                if isinstance(q, dict) and isinstance(q.get("question"), str)]
+    return out
+
+
 def is_item(question: str, open_text: str, code: str, reply: str = "") -> bool | None:
     """Whether the question stands in OPEN.md as an owner item; None when that cannot be said."""
     from awb import owneranswer, projects
@@ -103,10 +124,7 @@ def is_item(question: str, open_text: str, code: str, reply: str = "") -> bool |
         return True
     mine, called = words(question), names(question)
     for item in items:
-        if called & names(item):
-            return True
-        shared = mine & words(item)
-        if len(shared) >= 2 and 2 * len(shared) >= len(mine):
+        if _same(mine, called, item):
             return True
     return False if len(mine) >= 2 else None
 
@@ -125,6 +143,9 @@ def due(p, root: Path, transcript, today: dt.date | None = None) -> str | None:
     if any(Path(name).name == "OPEN.md" for _, name in turn.writes) or any("OPEN.md" in cmd or "awb open" in cmd
                                                                           for _, cmd, _ in turn.shell):
         return None                                  # the session has just dealt with its items
+    if any(_same(words(question), names(question), q) for tid, q in turn.asked
+           if not turn.results.get(tid, (False, ""))[0]):
+        return None                                  # asked in the question dialog, which he did not skip
     try:
         text = ownerwait._read_text(root / "OPEN.md")
     except (OSError, ValueError):
@@ -186,16 +207,21 @@ def unanswered(path: Path) -> list[tuple[dt.datetime, str, str]]:
 
     found: list[tuple[dt.datetime, str, str]] = []
     last = None
+    dialog: dict[str, list[str]] = {}
 
     def end():
         if last is not None:
             for question in closing(last[1]):
+                if any(_same(words(question), names(question), q) for qs in dialog.values() for q in qs):
+                    continue
                 if question not in [q for _, q, _ in found]:
                     found.append((last[0], question, last[1]))
 
     for e in _entries(path):
         blocks = [b for b in hooks._blocks(e) if isinstance(b, dict)]
         if e["type"] == "assistant":
+            for tid, q in asked(blocks):
+                dialog.setdefault(tid, []).append(q)
             text = "\n".join(str(b.get("text", "")) for b in blocks if b.get("type") == "text")
             if any(b.get("type") == "tool_use" for b in blocks):
                 last = None
@@ -203,9 +229,13 @@ def unanswered(path: Path) -> list[tuple[dt.datetime, str, str]]:
                 last = (_time(e), text)
             continue
         if any(b.get("type") == "tool_result" for b in blocks):
+            for b in blocks:
+                if b.get("is_error"):
+                    dialog.pop(str(b.get("tool_use_id", "")), None)      # he skipped it
             continue
         end()
         last = None
+        dialog.clear()
         text = "\n".join(str(b.get("text", "")) for b in blocks if b.get("type") == "text")
         if hooks._is_prompt(e) and not e.get("isCompactSummary") and not hooks.is_notification(text):
             found.clear()

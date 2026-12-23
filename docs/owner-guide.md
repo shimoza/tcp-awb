@@ -70,9 +70,9 @@ check runs. The switch to ask is refused for a project with a customer or with a
 5. A text for a customer or a partner goes through the drafting skill and `awb review`. Only the reviewed version
    leaves.
 6. The session writes its ledger entry, commits and harvests by itself: what it learned live on the platform goes
-   into the knowledge base with the grade `live`. When it called the TCP API and added nothing, the stop hook sends
-   it back once to do so. After a step that failed and then worked, a reverted step or a new decision and after a
-   compaction it is asked once for lesson cards. It keeps the two status lines of `STATE.md` current for the board.
+   into the knowledge base with the grade `live`. When it called the TCP API and added nothing, it is told once to do
+   so with your next message, so its finished answer stays the last thing you read (`awb/stopnotes.py`). After a step that failed and then worked, a reverted step or a new decision and after a
+   compaction it is asked once for lesson cards, after a finished answer with your next message. It keeps the two status lines of `STATE.md` current for the board.
    At the end, `awb close` checks that nothing is left running and distills the lessons once more.
 
 ## Requests to development
@@ -228,7 +228,7 @@ does) and the project code of the folder it runs in. `report` prints one row per
 week from `--since` (default: the last four weeks) and the change of the current week against the week before, then
 the counts of the held stops by source and then the notes of the period. A held stop (`held-draft` or `held-note`)
 carries as its text the fixed tokens of the messages that held it, joined by "+" (`ledger`, `harvest`, `contrib`,
-`lessons`, `late`, `drafts`, `open`, `next-step`; a stop held by the late status and the open sweep writes
+`lessons`, `late`, `drafts`, `open`, `question`, `next-step`; a stop held by the late status and the open sweep writes
 `late+open`); the report prints one row "held by TOKEN: N" per token under the table. A token outside the list is
 refused, and a prompt or compaction line keeps "-". On a Monday `awb owner status` and its mail end with five lines on the week that ended
 against the week before. The folder `ux` is 2775 and the file 664, so both sides append to it; each line is one

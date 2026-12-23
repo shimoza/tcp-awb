@@ -73,6 +73,10 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        tool calls of the project and the day (awb/questions.py). Once per batch
                                        of work with a step that failed and then worked, a reverted step or a new
                                        decision in STATE.md it asks for lesson cards (awb/lessons.py, L2).
+                                       After a finished answer a note that can wait (awb/stopnotes.py: a
+                                       refused ledger draft, the harvest, pattern cards, lesson cards, the lag
+                                       of STATE.md, the open sweep) does not hold the stop: the next prompt of
+                                       the session carries it once (V22)
                                        In a development session (a checkout of this repository, no project)
                                        it holds once a reply whose last paragraph names the session's own
                                        next step (`NEXT_STEP_PHRASES`) and names none for him (B-099), a
@@ -249,11 +253,13 @@ FOOTER_RULE = ("Hook notes: the notes the Workbench hooks add (a notice, a relea
                "reason a reply was held) are for this session only. Act on them and keep what is worth keeping (a "
                "lesson, a commit, a guard note) in STATE.md or notes/ of the project. Your reply to the owner carries "
                "no hook notes and no \"%s\" line, also not a reply to an interim agent or background task "
-               "notification." % NOTES_PREFIX.strip())
+               "notification. When a reply was held, your last message is the whole corrected answer."
+               % NOTES_PREFIX.strip())
 """The standing rule a project session gets at its start (and again after a compaction). The notes of the prompt
 hook keep their exact text, so the rule on where they go comes once from here (Q-0005, U6)."""
 STOP_FOOTER = ("For this session only: act on these and keep what is worth keeping in STATE.md or notes/, never in "
-               "your reply to the owner (no \"%s\" line): " % NOTES_PREFIX.strip())
+               "your reply to the owner (no \"%s\" line). Your last message is then the whole answer, corrected where "
+               "needed, without a remark on these: " % NOTES_PREFIX.strip())
 """The start of the first note the stop hook hands back; a draft gate line alone keeps its own text."""
 NOTIFICATION_STARTS = ("<task-notification", "[SYSTEM NOTIFICATION")
 NOTIFICATION_MARK = "<side-sessions-event"
@@ -830,7 +836,7 @@ def _rules_notice(data: dict, extra: str | None = None) -> None:
             _emit(EVENTS["prompt"], extra)
         return
     texts = [t for t in (extra, _rules_text(data), _lean_kb(data, _kb_text(data)), _dev_requests(data),
-                         _desk_requests(data), _handover_notice(data), _lessons_notice(data),
+                         _desk_requests(data), _handover_notice(data), _lessons_notice(data), _later_notice(data),
                          _unclear_notice(data), _docs_rework(data), _budget_notice(data),
                          _lean_context(data)) if t]
     said = "\n".join(texts)
@@ -1544,6 +1550,8 @@ class _Turn:
         self.writes: list[tuple[int, str]] = []        # (position, path as written)
         self.shell: list[tuple[int, str, str]] = []     # (position, command, tool_use_id)
         self.results: dict[str, tuple[bool, str]] = {}  # tool_use_id -> (is_error, text)
+        self.asked: list[tuple[str, str]] = []         # (tool_use_id, question) of the question dialog
+        self.answered = False                          # the last block of the session is text, not a tool call
 
 
 def _blocks(entry: dict) -> list:
@@ -1590,6 +1598,7 @@ def read_turn(transcript) -> _Turn:
         if isinstance(obj, dict) and not obj.get("isSidechain"):
             entries.append(obj)
     start = max((i for i, e in enumerate(entries) if _is_prompt(e)), default=-1)
+    from awb import chatquestions
     turn = _Turn()
     for pos, e in enumerate(entries[start + 1:]):
         for b in _blocks(e):
@@ -1597,7 +1606,10 @@ def read_turn(transcript) -> _Turn:
                 continue
             if e.get("type") == "assistant" and b.get("type") == "text":
                 turn.reply.append(str(b.get("text", "")))
+                turn.answered = turn.answered or bool(turn.reply[-1].strip())
             elif e.get("type") == "assistant" and b.get("type") == "tool_use":
+                turn.answered = False
+                turn.asked += chatquestions.asked([b])
                 args = b.get("input") if isinstance(b.get("input"), dict) else {}
                 if b.get("name") in WRITE_TOOLS:
                     target = args.get("file_path") or args.get("notebook_path")
@@ -1908,6 +1920,20 @@ def _dev_next_step(data: dict) -> int:
     return BLOCK
 
 
+def _answer_given(data: dict) -> bool:
+    """The turn ends with a finished answer: text after the last tool call. False when that cannot be read."""
+    said = data.get("last_assistant_message")
+    if isinstance(said, str) and said.strip():
+        return True
+    transcript = data.get("transcript_path")
+    if not isinstance(transcript, str) or not transcript:
+        return False
+    try:
+        return read_turn(transcript).answered
+    except OSError:
+        return False
+
+
 def hook_stop(data: dict) -> int:
     if _one_answer():
         return OK
@@ -2001,12 +2027,16 @@ def hook_stop(data: dict) -> int:
     said: list[str] = []
     sources: list[str] = []
     shaped = False
-    for token, msg, note in (("ledger", draft_msg, True), ("harvest", harvest_msg, True),
-                             ("contrib", contrib_msg, True), ("lessons", lessons_msg, True),
-                             ("late", late_msg, True), ("drafts", drafts_msg, False), ("open", open_msg, True),
-                             ("question", question_msg, True)):
-        if not msg:
-            continue
+    found = [r for r in (("ledger", draft_msg, True), ("harvest", harvest_msg, True),
+                         ("contrib", contrib_msg, True), ("lessons", lessons_msg, True),
+                         ("late", late_msg, True), ("drafts", drafts_msg, False), ("open", open_msg, True),
+                         ("question", question_msg, True)) if r[1]]
+    from awb import stopnotes
+    if found and all(token in stopnotes.WAITS for token, _, _ in found) and not sidetree and _answer_given(data) \
+            and not (late_msg and _status.leaves_project(root)) \
+            and stopnotes.keep(config.paths(), data.get("session_id"), {token: msg for token, msg, _ in found}):
+        return OK                           # V22: the finished answer stays last, the next prompt carries the notes
+    for token, msg, note in found:
         sources.append(token)
         if note and not shaped:
             # Q-0005, U6: the first note says the notes stay in the session; a draft gate line keeps its own text
@@ -2211,6 +2241,19 @@ def _lessons_notice(data: dict) -> str:
         return ""
 
 
+def _later_notice(data: dict) -> str:
+    """V22: the notes the last stop of this session left for this prompt, once (awb/stopnotes.py)."""
+    try:
+        root = project_root(_session_folder(data))
+        if root is None:
+            return ""
+        from awb import stopnotes
+
+        return stopnotes.take(config.paths(), data.get("session_id"), root)
+    except Exception:
+        return ""
+
+
 def _unclear_notice(data: dict) -> str:
     """C-36: a project session is told once of each owner item of its OPEN.md that his list marks unclear."""
     try:
@@ -2261,6 +2304,10 @@ def _project_notes(p: config.Paths, root: Path, sid, shown: str | None = None) -
         if lines > projects.MAX_STATE_LINES:
             out.append("STATE.md has %d lines, over %d: move the older layers to history/"
                        % (lines, projects.MAX_STATE_LINES))
+        from awb import status
+        late = status.behind(root)
+        if late:
+            out.append("STATE.md is %d commit(s) behind the work: read git log before you trust it, then update it" % late)
     except (OSError, UnicodeDecodeError):
         pass
     return out
