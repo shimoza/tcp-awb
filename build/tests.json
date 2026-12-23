@@ -51365,8 +51365,43 @@
    "name": "another error keeps its class only",
    "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_another_error_keeps_its_class_only",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_hours_on_a_monthly_rate_are_a_problem_and_the_month_is_counted_once",
+   "phase": "bughunt-2026-12-23",
+   "name": "hours on a monthly rate are a problem and the month is counted once",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_hours_on_a_monthly_rate_are_a_problem_and_the_month_is_counted_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_the_same_row_without_hours_is_right",
+   "phase": "bughunt-2026-12-23",
+   "name": "the same row without hours is right",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_the_same_row_without_hours_is_right",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_an_hourly_rate_still_takes_its_hours",
+   "phase": "bughunt-2026-12-23",
+   "name": "an hourly rate still takes its hours",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_an_hourly_rate_still_takes_its_hours",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_an_os_unit_the_flavor_does_not_have_names_the_units_it_has",
+   "phase": "bughunt-2026-12-23",
+   "name": "an os unit the flavor does not have names the units it has",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_an_os_unit_the_flavor_does_not_have_names_the_units_it_has",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_price_check_hours_1223.py::test_a_flavor_under_another_service_still_names_that_service",
+   "phase": "bughunt-2026-12-23",
+   "name": "a flavor under another service still names that service",
+   "run": ".venv/bin/pytest tests/test_price_check_hours_1223.py::test_a_flavor_under_another_service_still_names_that_service",
+   "status": "pass"
   }
  ],
- "total_tests": 7338,
+ "total_tests": 7343,
  "checked": "2026-11-22"
 }
