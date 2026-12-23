@@ -51577,6 +51577,13 @@
    "status": "pass"
   },
   {
+   "id": "tests/test_oserr_1223.py::test_a_text_the_raiser_chose_is_never_printed",
+   "phase": "bughunt-2026-12-23",
+   "name": "a text the raiser chose is never printed",
+   "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_a_text_the_raiser_chose_is_never_printed",
+   "status": "pass"
+  },
+  {
    "id": "tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err0-KBError: entry 2026-10-01-ab12 has no grade]",
    "phase": "bughunt-2026-12-23",
    "name": "the build says what the knowledge base the register or the gate said",
@@ -51913,6 +51920,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 7416,
+ "total_tests": 7417,
  "checked": "2026-11-22"
 }

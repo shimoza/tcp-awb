@@ -2208,6 +2208,9 @@ def _tag_names(clone: Path) -> list[str] | None:
     except OSError:
         return None
     try:
+        # a folder others may write is no record of the releases: whoever wrote it could name any tag
+        if any(st.st_mode & 0o022 for st in (os.stat(clone, follow_symlinks=False), os.fstat(git))):
+            return None
         try:
             fd = os.open("refs/tags", flags | os.O_DIRECTORY, dir_fd=git)
         except OSError:

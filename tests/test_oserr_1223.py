@@ -64,6 +64,13 @@ def test_a_file_of_no_known_place_keeps_its_name_out_and_says_the_cause():
     assert oserr.cause(ValueError("x"), []) == ""
 
 
+def test_a_text_the_raiser_chose_is_never_printed():
+    """Two texts and no number: the second one is what the raiser wrote, here a path (C-731, awb clean)."""
+    assert oserr.line(PermissionError("a word", "/somewhere/a name.txt"), []) == \
+        "PermissionError (operating system error)"
+    assert "a name" not in oserr.line(OSError(errno.ESTALE, "/somewhere/a name.txt"), [])
+
+
 @not_as_build_user
 @pytest.mark.parametrize("argv, cause", [
     (("write", "check", "none.md"), "the path given as word 3 of the command is not there: check the path"),

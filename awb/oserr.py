@@ -123,9 +123,9 @@ def cause(err: BaseException, argv=None) -> str:
     names = [n for n in (err.filename, err.filename2) if isinstance(n, (str, bytes, os.PathLike))]
     names = [os.fsdecode(n) for n in names]
     if what is None:
-        # a number without a line of its own: the words of the system for it, which never hold a path
-        text = err.strerror if isinstance(err.strerror, str) and err.strerror else ""
-        return text[:120]
+        # a number without a line of its own: the words of the system for the number. The text the error carries
+        # itself is never printed: the code that raised it chose it, and it can be a path
+        return os.strerror(number)[:120] if type(number) is int else ""
     step = _STEPS.get(number)
     for name in names:
         typed = _typed(name, argv)
