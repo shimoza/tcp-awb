@@ -51190,8 +51190,43 @@
    "name": "a handle that names no ask says so and names the list",
    "run": ".venv/bin/pytest tests/test_dev_settle_cause_1223.py::test_a_handle_that_names_no_ask_says_so_and_names_the_list",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[loose refs]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the release dates of a clone that is not ones own are read from its files",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[loose refs]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[packed refs]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the release dates of a clone that is not ones own are read from its files",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_the_release_dates_of_a_clone_that_is_not_ones_own_are_read_from_its_files[packed refs]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_the_build_refuses_a_lost_record_also_before_a_clone_that_is_not_its_own",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build refuses a lost record also before a clone that is not its own",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_the_build_refuses_a_lost_record_also_before_a_clone_that_is_not_its_own",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_tags_that_cannot_be_read_at_all_stop_the_build_and_never_read_as_no_release",
+   "phase": "bughunt-2026-12-23",
+   "name": "tags that cannot be read at all stop the build and never read as no release",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_tags_that_cannot_be_read_at_all_stop_the_build_and_never_read_as_no_release",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_tags_not_own_clone_1223.py::test_no_clone_is_the_state_before_the_first_release",
+   "phase": "bughunt-2026-12-23",
+   "name": "no clone is the state before the first release",
+   "run": ".venv/bin/pytest tests/test_dataset_tags_not_own_clone_1223.py::test_no_clone_is_the_state_before_the_first_release",
+   "status": "pass"
   }
  ],
- "total_tests": 7313,
+ "total_tests": 7318,
  "checked": "2026-11-22"
 }
