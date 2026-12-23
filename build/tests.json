@@ -51743,8 +51743,22 @@
    "name": "the lines of a redo that fails say it once",
    "run": ".venv/bin/pytest tests/test_import_retry_keeps_object_1223.py::test_the_lines_of_a_redo_that_fails_say_it_once",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_open_sweep_one_item_1223.py::test_one_receipt_for_a_default_of_several_items_marks_none_and_names_them",
+   "phase": "bughunt-2026-12-23",
+   "name": "one receipt for a default of several items marks none and names them",
+   "run": ".venv/bin/pytest tests/test_open_sweep_one_item_1223.py::test_one_receipt_for_a_default_of_several_items_marks_none_and_names_them",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_sweep_one_item_1223.py::test_without_a_receipt_the_same_default_of_two_items_says_nothing",
+   "phase": "bughunt-2026-12-23",
+   "name": "without a receipt the same default of two items says nothing",
+   "run": ".venv/bin/pytest tests/test_open_sweep_one_item_1223.py::test_without_a_receipt_the_same_default_of_two_items_says_nothing",
+   "status": "pass"
   }
  ],
- "total_tests": 7392,
+ "total_tests": 7394,
  "checked": "2026-11-22"
 }

@@ -3,6 +3,8 @@
 A receipt is a complete `Default taken: X` line in a commit message or a cell in a
 RESOURCES.md row starting with a handle. X must equal the item's default, ignoring
 case, whitespace and its final period. Proposals and keyword overlaps are no proof.
+A receipt whose X is the default of several open items marks none of them: the sweep
+says which items it fits, and the owner closes the one that is meant by its number.
 Only the commit hash or resource handle and row number leave the evidence reader.
 """
 from __future__ import annotations
@@ -222,14 +224,22 @@ def sweep(root: Path) -> str:
     rows = ["%s: %d open owner items" % (code, len(items)),
             "| N | age | text | default | evidence |", "|---|---|---|---|---|"]
     day = today()
+    same: dict[str, list[int]] = {}
+    for n, item in enumerate(items, 1):
+        same.setdefault(_key(item.default), []).append(n)
     for n, item in enumerate(items, 1):
         age = "%dd" % (day - item.day).days if item.day else "unknown"
         text, default = item.text, item.default
         receipt = proof.get(_key(default), "")
+        fits = same[_key(default)]
         # shown as written (DMZ 4): only a control character is withheld, where a table line needs it
         if any(unicodedata.category(c) in ("Cc", "Cf") and c != "\t" for c in text + default):
             text, default, receipt = "[withheld]", "[withheld]", ""
         shown = "taken (%s)" % receipt if receipt else ""
+        if receipt and len(fits) > 1:
+            # one receipt and several items with the same default: it can mean any of them, so it marks none
+            # (it marked every one of them as taken) and the row says which items are meant
+            shown = "not marked: the receipt (%s) fits the items %s" % (receipt, ", ".join(map(str, fits)))
         rows.append("| %d | %s | %s | %s | %s |" % (n, age, _cell(text), _cell(default), shown))
     return "\n".join(rows)
 
