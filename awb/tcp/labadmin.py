@@ -667,6 +667,32 @@ def named_after(last: str, data) -> str | None:
     return None
 
 
+def _sent(body, depth: int = 0) -> set[str]:
+    """Every string and number a request body holds, as text: what the caller knew before the call."""
+    if isinstance(body, bool) or body is None or depth > 6:
+        return set()
+    if isinstance(body, (str, int)):
+        return {str(body)}
+    if isinstance(body, dict):
+        body = list(body.values())
+    if isinstance(body, (list, tuple)):
+        return set().union(*(_sent(v, depth + 1) for v in body[:200])) if body else set()
+    return set()
+
+
+def made_by_the_call(last: str, data, body) -> bool:
+    """True when the answer holds a key named after the collection (named_after) whose value the request did not
+    send. A value the caller sent names a resource that was there: `POST kms .../kms/describe-key {"key_id": X}`
+    answers `{"key_info": {"key_id": X}}` and reads a key, as enable-key and disable-key switch one (bug hunt of
+    2026-12-23: the read was recorded as a create that nothing can delete and the run ended red)."""
+    key = named_after(last, data)
+    if key is None:
+        return False
+    holders = [data] + [v for v in data.values() if isinstance(v, dict)]
+    value = next((h[key] for h in holders if key in h), None)
+    return str(value) not in _sent(body)
+
+
 def creates(method: str, service: str, path: str, query: dict, status: int, data, region: str,
             absent: bool = False, customer: bool = False, headers: dict | None = None, body=None) -> list[dict]:
     """The resources a call of the run made, each with the call that deletes it ([] for none). `path` is the
@@ -896,7 +922,7 @@ def creates(method: str, service: str, path: str, query: dict, status: int, data
         # delete it, the end lists it as left behind
         return [{"label": _label(service, segs, False), "name": base[:128], "state": "unrecorded",
                  "delete": {"method": "POST", "service": service, "path": base, "region": region}}]
-    if named_after(last, data) is not None:
+    if made_by_the_call(last, data, body):
         # the answer holds a key named after the collection (`group_id` of POST .../resource-groups) and no rule
         # reads it: the call made something, so the end names it as left behind instead of saying nothing (record
         # sweep of 2026-12-22). No delete is guessed: a wrong path would answer 404 and read as removed

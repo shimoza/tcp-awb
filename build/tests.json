@@ -51029,8 +51029,50 @@
    "name": "the rule of the wait is one for the client and the key service",
    "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_the_rule_of_the_wait_is_one_for_the_client_and_the_key_service",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[describe-key-answer0]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[describe-key-answer0]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[enable-key-answer1]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[enable-key-answer1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[disable-key-answer2]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[disable-key-answer2]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[cancel-key-deletion-answer3]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a call that names the key it reads or switches makes no record",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_a_call_that_names_the_key_it_reads_or_switches_makes_no_record[cancel-key-deletion-answer3]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_the_same_answer_with_an_id_the_call_did_not_send_is_still_named_as_left_behind",
+   "phase": "bughunt-2026-12-23",
+   "name": "the same answer with an id the call did not send is still named as left behind",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_the_same_answer_with_an_id_the_call_did_not_send_is_still_named_as_left_behind",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_named_key_sent_1223.py::test_the_values_of_a_body_are_read_at_any_depth_and_a_flag_is_no_value",
+   "phase": "bughunt-2026-12-23",
+   "name": "the values of a body are read at any depth and a flag is no value",
+   "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_the_values_of_a_body_are_read_at_any_depth_and_a_flag_is_no_value",
+   "status": "pass"
   }
  ],
- "total_tests": 7290,
+ "total_tests": 7296,
  "checked": "2026-11-22"
 }
