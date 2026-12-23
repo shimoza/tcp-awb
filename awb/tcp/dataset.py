@@ -1463,6 +1463,7 @@ class Left(dict):
     the BSI, which the line "left out" of a build names."""
     bsi: tuple = ()
     held: dict = {}                      # {id: reason} of the facts the exit check withheld
+    merged: dict = {}                    # {old id: the id it was merged into}, for the tables that cite facts
 
 
 def _knowledge(p: config.Paths, today: datetime.date):
@@ -1495,6 +1496,7 @@ def _knowledge(p: config.Paths, today: datetime.date):
         left.bsi = tuple(sorted(e.id for e in entries if not e.is_retired and e.scope == "tcp"
                                 and e.grade in kb.EXPORT_GRADES
                                 and kb.bsi_problems(e.statement, e.source, e.tried, tags=e.tags)))
+        left.merged = {e.id: e.merged_into for e in entries if e.merged_into}
         return records, left, {e.id: e.block for e in entries}
 
 
@@ -1761,7 +1763,8 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
         withdraw=lambda kb_id, text: kb_id in held or names.count(text) > 0 or code_left(text, ours)), encoding="utf-8")
     other_names, names_left = alias_rows(catalog, day)
     (root / ALIASES_FILE).write_text(aliases_text(day, other_names), encoding="utf-8")
-    table_rows, table_lines = _tables(root, p, day, records, snapshots, catalog)
+    table_rows, table_lines = _tables(root, p, day, records, snapshots, catalog,
+                                      getattr(left, "merged", None))
 
     orderable = [s for s in catalog.services if not s.ends or s.ends > day]
     svc = [service_line(s) for s in orderable]
@@ -1876,7 +1879,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
 
 
 def _tables(root: Path, p: config.Paths, day: str, records: list[dict], snapshots: dict,
-            catalog: offered.Catalog) -> tuple[dict[str, int], list[str]]:
+            catalog: offered.Catalog, merged: dict[str, str] | None = None) -> tuple[dict[str, int], list[str]]:
     """flavors.jsonl, availability.jsonl and mapping.jsonl of a build (server 1.5): (file name -> rows, the lines
     of the build report). The tables come from the public facts of this build, the price snapshots (names, sizes
     and the GPU text of a flavor, never a price), the service description check, the newest captured ECS and RDS
@@ -1889,7 +1892,8 @@ def _tables(root: Path, p: config.Paths, day: str, records: list[dict], snapshot
         tables = factsflavors.build_tables(records, snapshots, catalog, day,
                                            captures={r: c for r, c in captures.items() if c}, regions=REGIONS,
                                            rds_captures={r: c for r, c in rds.items() if c})
-        mapping = factsmapping.build_mapping(records, catalog, day, tables.availability, tables.flavors)
+        mapping = factsmapping.build_mapping(records, catalog, day, tables.availability, tables.flavors,
+                                             merged=merged)
     except (factsflavors.TablesError, factsmapping.MappingError) as err:
         raise DatasetError("the tables were not built (%s); the folder was removed" % err) from None
     factsflavors.write_tables(root, tables, day)

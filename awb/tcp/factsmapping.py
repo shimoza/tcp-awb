@@ -117,14 +117,31 @@ def mapping_row_key(cloud: str, service: str) -> str:
     return "M:%s:%s" % (cloud, re.sub(r"[^a-z0-9]+", "-", service.lower()).strip("-"))
 
 
+def _follow(row: dict, merged: dict[str, str]) -> dict:
+    """The seed row with every merged fact id replaced by the id that stays, each named once in `facts`."""
+    def stays(i: str) -> str:
+        seen = {i}
+        while i in merged and merged[i] not in seen:
+            i = merged[i]
+            seen.add(i)
+        return i
+
+    text = {k: _ID_RE.sub(lambda m: stays(m.group(0)), row[k]) for k in ("note", "gap")}
+    return dict(row, facts=list(dict.fromkeys(stays(i) for i in row["facts"])), **text)
+
+
 def build_mapping(records: list[dict], catalog: offered.Catalog, day: str, availability: list[dict],
-                  flavors: list[dict], seed: list[dict] | None = None, *, prove: bool = True) -> Mapping:
+                  flavors: list[dict], seed: list[dict] | None = None, *, prove: bool = True,
+                  merged: dict[str, str] | None = None) -> Mapping:
     """The mapping rows that hold against the facts and the tables. `seed` None reads the file of the repository,
-    `availability` and `flavors` are the rows of awb/tcp/factsflavors.py."""
+    `availability` and `flavors` are the rows of awb/tcp/factsflavors.py. `merged` ({old id: the id it was merged
+    into}): a row that cites a merged fact cites the one that stays (2026-12-23: 10 rows, EKS and IAM among them,
+    left the dataset because a facts audit had merged what they cite)."""
     if prove:
         _prove()
     seed = read_seed() if seed is None else seed
     by_id = {r["id"]: r for r in records}
+    seed = [_follow(s, merged or {}) for s in seed]
     left = {"TCP service unknown or withdrawn": 0, "no fact of the dataset": 0,
             "its text cites a fact the dataset no longer holds": 0}
     notes: list[str] = []

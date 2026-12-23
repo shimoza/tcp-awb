@@ -23,8 +23,8 @@ Application Operations Management	eu-de	yes	KB-I4EH
 Application Operations Management	eu-nl	yes	KB-I4EH	
 Document Database Service	eu-de	yes	KB-C2YH	
 Document Database Service	eu-nl	yes	KB-C2YH	
-Distributed Message Service	eu-de	yes	KB-PBIU	
-Distributed Message Service	eu-nl	yes	KB-PBIU	
+Distributed Message Service	eu-de	yes	KB-UNPY	
+Distributed Message Service	eu-nl	yes	KB-UNPY	
 Elastic Load Balancer	eu-nl	yes	KB-ZABN KB-H34Q	dedicated load balancers only, no shared ones
 NAT Gateway	eu-nl	yes	KB-ZABN	public NAT gateways; private NAT gateways are not available there (KB-5RPQ)
 Direct Connect	eu-de	yes	KB-VQHQ	

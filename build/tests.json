@@ -53157,8 +53157,29 @@
    "name": "the skills and the rules ask for the sources outside the text",
    "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_the_skills_and_the_rules_ask_for_the_sources_outside_the_text",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_facts_mapping_merged_1223.py::test_a_row_that_cites_a_merged_fact_keeps_its_place_and_cites_the_one_that_stays",
+   "phase": "facts-2026-12-23",
+   "name": "a row that cites a merged fact keeps its place and cites the one that stays",
+   "run": ".venv/bin/pytest tests/test_facts_mapping_merged_1223.py::test_a_row_that_cites_a_merged_fact_keeps_its_place_and_cites_the_one_that_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_facts_mapping_merged_1223.py::test_a_fact_that_went_for_good_still_takes_the_row_along",
+   "phase": "facts-2026-12-23",
+   "name": "a fact that went for good still takes the row along",
+   "run": ".venv/bin/pytest tests/test_facts_mapping_merged_1223.py::test_a_fact_that_went_for_good_still_takes_the_row_along",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_facts_mapping_merged_1223.py::test_a_ring_of_merges_ends",
+   "phase": "facts-2026-12-23",
+   "name": "a ring of merges ends",
+   "run": ".venv/bin/pytest tests/test_facts_mapping_merged_1223.py::test_a_ring_of_merges_ends",
+   "status": "pass"
   }
  ],
- "total_tests": 7594,
+ "total_tests": 7597,
  "checked": "2026-11-22"
 }
