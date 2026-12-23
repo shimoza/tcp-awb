@@ -852,7 +852,15 @@ def main(argv: list[str] | None = None) -> int:
         print(markdown(board, steps=True), end="")
         print("\n%s" % hooks.refused_line(p))
         return 0
-    md, page_path = write(board, Path(args.out).expanduser())
+    try:
+        md, page_path = write(board, Path(args.out).expanduser())
+    except OSError as err:
+        # a folder that cannot be made (a file of that name, a tree this user may not write) ended in a traceback
+        from awb import oserr
+
+        print("awb board: the board cannot be written to the folder given with --out: %s" % oserr.line(err),
+              file=sys.stderr)
+        return 2
     s = board["summary"]
     print("awb board: %d active project(s), %d current, %d lagging, %d without a status line%s" % (
         s["projects"], s["current"], s["lagging"], s["without_status"],

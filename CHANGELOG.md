@@ -118,6 +118,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb images list` names a file whose record of pictures is damaged, where it left it out without a word, and `awb owner last` shows the pictures of every file id of an `awb images release`, not of the last one (bug hunt 2026-12-23).
 - `awb open close` adds to the "## Closed" section that is there, where every close wrote one more heading, and `awb deliverable bump` at 1.999 is refused with the next step, where it wrote 1.1000 and the row of the deliverable was gone from the list (bug hunt 2026-12-23).
 - A timer job no longer stays under "Running now" for good: when the next run of a unit has begun before a tick saw the long one end, the observer writes the end of the long run (at the start of the next one) where it forgot the open start (bug hunt 2026-12-23).
+- `awb board write` says in one line that its folder cannot be made (an `--out` that names a file, a tree this user may not write), where it ended in a traceback (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

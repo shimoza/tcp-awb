@@ -51533,8 +51533,22 @@
    "name": "a run whose end was seen gets no second end",
    "run": ".venv/bin/pytest tests/test_events_job_reset_1223.py::test_a_run_whose_end_was_seen_gets_no_second_end",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_board_write_folder_1223.py::test_an_out_that_is_a_file_is_one_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "an out that is a file is one line",
+   "run": ".venv/bin/pytest tests/test_board_write_folder_1223.py::test_an_out_that_is_a_file_is_one_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_board_write_folder_1223.py::test_a_folder_that_can_be_made_gets_the_board",
+   "phase": "bughunt-2026-12-23",
+   "name": "a folder that can be made gets the board",
+   "run": ".venv/bin/pytest tests/test_board_write_folder_1223.py::test_a_folder_that_can_be_made_gets_the_board",
+   "status": "pass"
   }
  ],
- "total_tests": 7362,
+ "total_tests": 7364,
  "checked": "2026-11-22"
 }
