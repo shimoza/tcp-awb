@@ -1298,6 +1298,8 @@ class _Html(HTMLParser):
         if text:
             self.push(Block("caption", runs=[(text, "r", None)]))
 
+    CELL_BREAKS = ("br", "p", "div", "li")
+
     def handle_starttag(self, tag: str, attrs: list) -> None:
         a = {k: (v if v is not None else "") for k, v in attrs}
         if self.svg is not None:
@@ -1310,6 +1312,11 @@ class _Html(HTMLParser):
             return
         if self.skip and not (self.skip == ["head"] and tag == "title"):
             return
+        if self.cell is not None and tag in self.CELL_BREAKS:
+            # a break inside a table cell parts its words: "10<br>20" read "1020" in the PDF and the DOCX
+            self.cell.append(" ")
+            if tag == "br":
+                return
         figure = None
         if tag == "title":
             self.in_title, self.title = True, ""
@@ -1447,6 +1454,8 @@ class _Html(HTMLParser):
         self.push(Block("figure", figure=fig))
 
     def handle_endtag(self, tag: str) -> None:
+        if self.cell is not None and self.svg is None and not self.skip and tag in self.CELL_BREAKS:
+            self.cell.append(" ")
         if self.svg is not None:
             for k in range(len(self.svg) - 1, -1, -1):
                 if self.svg[k].tag == tag:

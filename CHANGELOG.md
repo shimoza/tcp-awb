@@ -122,6 +122,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb paste` says "standard input is not UTF-8 text" under the C locale too, where it ended in a traceback, and `awb calc` adds no line to a record whose header is damaged (it printed a K id that `awb calc list` could not read) and says in one line that a record is no UTF-8 text, with the way to repair it (bug hunt 2026-12-23).
 - `awb ledger rename` keeps the old line in ledger/dropped/ only when the rename is done: a rename the entry rules refuse (`--set-project` on a request) left the record of a rename that never happened (bug hunt 2026-12-23).
 - `awb review l0`: a computed total with a currency needs its calculation as evidence (it is of the kind price alone and passed with a file), and the result of a calculation is looked for in the whole sentence of the deliverable, not in the 200 characters the claims table holds, so a long table row with its total at the end can be satisfied (bug hunt 2026-12-23).
+- `awb pdf` and `awb docx` of an HTML source: a break, a paragraph, a block or a list item inside a table cell parts its words, where `<td>10<br>20</td>` read "1020" in the deliverable (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

@@ -51631,8 +51631,29 @@
    "name": "a long row with another result still blocks",
    "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_a_long_row_with_another_result_still_blocks",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_html_cell_breaks_1223.py::test_a_break_in_a_cell_parts_its_words",
+   "phase": "bughunt-2026-12-23",
+   "name": "a break in a cell parts its words",
+   "run": ".venv/bin/pytest tests/test_html_cell_breaks_1223.py::test_a_break_in_a_cell_parts_its_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_html_cell_breaks_1223.py::test_an_inline_tag_in_a_cell_still_joins",
+   "phase": "bughunt-2026-12-23",
+   "name": "an inline tag in a cell still joins",
+   "run": ".venv/bin/pytest tests/test_html_cell_breaks_1223.py::test_an_inline_tag_in_a_cell_still_joins",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_html_cell_breaks_1223.py::test_the_pdf_and_the_docx_carry_the_parted_numbers",
+   "phase": "bughunt-2026-12-23",
+   "name": "the pdf and the docx carry the parted numbers",
+   "run": ".venv/bin/pytest tests/test_html_cell_breaks_1223.py::test_the_pdf_and_the_docx_carry_the_parted_numbers",
+   "status": "pass"
   }
  ],
- "total_tests": 7376,
+ "total_tests": 7379,
  "checked": "2026-11-22"
 }
