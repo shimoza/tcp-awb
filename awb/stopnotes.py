@@ -5,8 +5,9 @@ recorded" or is printed a second time (17 of 20 sessions of the blind exam of 20
 only when the answer itself is wrong or incomplete. Every other one (WAITS) is kept in
 `<shared>/sessions/later-<session id>.json` and the next prompt of the same session carries it once (`take`).
 
-A note holds as before when the turn has no finished answer yet (it then comes before the answer), when the answer is
-held anyway, in a side session (it gets no next prompt) and when the note cannot be kept.
+A note also waits when another reason holds the answer: the session repairs that one thing and nothing else. A note
+holds as before when the turn has no finished answer yet (it then comes before the answer), in a side session (it gets
+no next prompt) and when the note cannot be kept.
 
 When he sends no other prompt in that session, nothing stays wrong in silence: the board and the console read the lag of
 STATE.md from git ("may be out of date"), the start of the next session names it (hooks._project_notes) and `awb close`

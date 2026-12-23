@@ -841,6 +841,29 @@ def prose(text: str) -> str:
     return "\n".join(out)
 
 
+OWNER_BLOCK = "For you, not part of the text"
+OWNER_BLOCK_LINES = 5
+OWNER_BLOCK_RE = re.compile(r"(?i)^[ \t>*_#]*(?:for you, not part of the (?:text|mail)|f\u00fcr dich, nicht teil "
+                            r"(?:des textes|der mail)|для тебя, не часть (?:текста|письма))\b")
+"""The head of the block below a mail draft with the sources and dates for the owner (2026-12-23)."""
+
+
+def without_owner_block(text: str) -> str:
+    """`text` with the head of such a block and its next OWNER_BLOCK_LINES lines emptied, up to a rule; the line numbers
+    stay. A longer block is read as text again, so nothing much can hide in it."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    left = 0
+    for i, line in enumerate(lines):
+        if OWNER_BLOCK_RE.match(line):
+            left = OWNER_BLOCK_LINES + 1
+        elif _RULE_RE.match(line):
+            left = 0
+        if left and line.strip():
+            lines[i] = ""
+            left -= 1
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------- the checks
 
 
@@ -1596,11 +1619,13 @@ def check_text(text: str, mode: str = "doc", scope: str = "tcp",
                request: str | None = None) -> tuple[list[Tell], dict]:
     """(tells, metrics) of a text. `request` is the text of the request the draft answers: with it a section
     whose heading shares no word with the request is reported as `extra-section`; without it the sections of
-    EXTRA_HEADINGS are. Raises WritingError on an unknown mode or scope or an unreadable rule file."""
+    EXTRA_HEADINGS are. In mode mail the block for the owner below the draft (OWNER_BLOCK) is no part of the text.
+    Raises WritingError on an unknown mode or scope or an unreadable rule file."""
     _check_args(mode, scope)
     rules = load_rules()
     comp = _compiled(rules)
-    masked = prose(text if isinstance(text, str) else "")
+    text = text if isinstance(text, str) else ""
+    masked = prose(without_owner_block(text) if mode == "mail" else text)
     starts = _line_starts(masked)
 
     def line_of(pos: int) -> int:

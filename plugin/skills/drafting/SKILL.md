@@ -44,7 +44,7 @@ I or we in a draft; no check or prompt changes it.
 - Answer in the first line. The result or the ask comes first, the reasons after it.
 - Facts and numbers instead of reassurance: region, flavor, error code, price with its date.
 - No trace of a source in a text for others: no `KB-XXXX` or `F-XXXX` id, no release or version of the facts,
-  no `checked on DATE` note and no `(source: ...)`. The sources stay in reviews/ and STATE.md. `awb write check`
+  no `checked on DATE` note and no `(source: ...)`. The sources stay in reviews/, STATE.md and the block for him (step 7). `awb write check`
   blocks such a line in a mail or a document.
 - No commitment in his name. Say what is true now, not what he will do.
 - Never a line on a test, a check or a proof a step does not have yet. Never the state of an internal run either. The
@@ -90,8 +90,12 @@ I or we in a draft; no check or prompt changes it.
    unlike him.
 6. Cut to the budget as a separate last step. Then run steps 4 and 5 again.
 7. Show him the draft with one line on which checks ran and what is still unverified. The review record stays out
-   of the text. A mail draft goes into a file first. The stop hook holds a reply that shows a draft before
-   `awb write check` of that file ran clean in the same turn.
+   of the text. Below the draft, outside it, a block "For you, not part of the text" of at most five short lines: source
+   and date of each price, limit or date used (page or service description with revision, link, fact id) and what could
+   not be checked. For a one line answer no block, the source in half a sentence. A mail shown in the reply needs no file: the stop hook checks it itself, from its subject or
+   greeting to the closing formula. It holds the reply only for the blocking tells it names. Repair exactly those
+   and give the whole answer once. A file you name is held until `awb write check` of it ran clean in the same turn.
+   A draft for the bucket needs a file (`awb xchg put FILE --mail`).
 
 ## German and Russian
 

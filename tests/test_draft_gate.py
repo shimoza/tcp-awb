@@ -139,12 +139,18 @@ def test_a_mail_draft_needs_the_check_in_mode_mail(project, turn, monkeypatch, c
     assert stop(project, t.reply("The mail is in mail-reply.md."), monkeypatch, capsys) == (0, "", "")
 
 
-def test_a_mail_written_into_the_reply_is_held_unless_it_is_russian(project, turn, monkeypatch, capsys):
-    code, _, err = stop(project, turn.reply("Here is the draft.\n\nSubject: Quota\n\nHello,\n\nI checked the "
-                                            "quota.\n\nBest regards\n"), monkeypatch, capsys)
-    assert code == 2 and "a mail draft in the reply: write it into a file in the project" in err
+def test_a_mail_written_into_the_reply_is_checked_by_the_hook_unless_it_is_russian(project, turn, monkeypatch, capsys):
+    """Replaces test_a_mail_written_into_the_reply_is_held_unless_it_is_russian (2026-12-23: a clean mail was printed
+    twice, once more after the way through a file). The protected use stays: no unchecked mail reaches him, now by the
+    hook's own check of the draft."""
+    mail = "Here is the draft.\n\nSubject: Quota\n\nHello,\n\n%s\n\nBest regards\n"
+    assert stop(project, turn.reply(mail % "I checked the quota."), monkeypatch, capsys) == (0, "", "")
     russian = "Черновик:\n\nТема: квота\n\nЗдравствуйте,\n\nя проверил квоту.\n\nBest regards\n"
     assert stop(project, turn.reply(russian), monkeypatch, capsys) == (0, "", "")
+    code, _, err = stop(project, turn.reply(mail % "The backup is a game changer."), monkeypatch, capsys)
+    assert code == 2 and "the mail draft in the reply has 1 blocking tell" in err and "line 5 (The backup is" in err
+    code, _, err = stop(project, turn.reply("Subject: Quota\n\nI checked the quota.\n"), monkeypatch, capsys)
+    assert code == 2 and "a mail draft in the reply: write it into a file in the project" in err
 
 
 def test_intake_material_is_no_draft(project, turn, monkeypatch, capsys):

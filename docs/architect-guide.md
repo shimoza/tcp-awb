@@ -99,7 +99,8 @@ pass. Customer names never enter: the entry checks are unchanged.
 drafting skill writes mails, offers and PoC documents in that voice, with a check that the voice pass changed no
 fact. It blocks what he struck out most: "we" for "I", jargon, bold leads, admissions of weakness, sales tone,
 the history of the draft and the trace of a source (a fact id, a facts release, a check date), and it names a section the request did not ask for.
-A session shows him a draft only after the check ran clean in the same turn.
+A session shows him a draft only after the check ran clean in the same turn. A mail in the reply itself is checked by
+the stop hook, so a clean one is printed once and needs no file.
 In a correction round the skill takes every fix of a message in one pass, fixes the master first and shows the
 whole Russian reading copy again with no change list; the review runs once at the end and the length does not grow.
 `awb voice learn DRAFT -` learns from the sent text piped in on the owner side: it is wiped like a paste first and

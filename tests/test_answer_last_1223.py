@@ -88,13 +88,16 @@ def test_a_note_holds_as_before_when_nothing_is_lost_or_it_could_be(project, tmp
     assert "Harvest before you stop" in capsys.readouterr().err
 
 
-def test_a_note_goes_along_when_the_answer_is_held_anyway(project, tmp_path, monkeypatch, capsys):
+def test_a_note_waits_when_the_answer_is_held_for_another_reason(project, tmp_path, monkeypatch, capsys):
+    """Replaces test_a_note_goes_along_when_the_answer_is_held_anyway (2026-12-23: the lessons text came along with the
+    hold of a mail). The protected use stays: the note is not lost, the next prompt carries it once."""
     _home, _code, root = project
     monkeypatch.setattr(hooks, "draft_gate", lambda *a: ["show deliverables/offer.md only after a clean check"])
     path = chat(tmp_path / "t.jsonl", user("go"), LIVE, result("b1"), said(ANSWER))
     assert stop(root, path) == hooks.BLOCK
     err = capsys.readouterr().err
-    assert "Harvest before you stop" in err and "show deliverables/offer.md" in err
+    assert err == "show deliverables/offer.md only after a clean check\n"
+    assert prompt(root, capsys).count("Harvest before you stop") == 1
     assert "Harvest before you stop" not in prompt(root, capsys)
 
 

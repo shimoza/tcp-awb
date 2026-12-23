@@ -63,7 +63,9 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        deliverables/ or a mail draft, outside input/, evidence/ and reviews/)
                                        that this turn changed without a clean `awb write check` of it after the
                                        change, or whose own check now blocks; a mail written into the reply
-                                       must go into a file first; a draft in Russian is exempt. This draft gate
+                                       is checked by the hook itself (`_reply_mail_tells`): clean it passes,
+                                       else the tells are named with their lines, and one that cannot be cut
+                                       out must go into a file first; a draft in Russian is exempt. This gate
                                        fails closed: a transcript it cannot read, a missing writing check or
                                        an error of the gate hold the reply (`draft_gate`); exit 0 when
                                        `stop_hook_active` is set (no loop). Before
@@ -75,8 +77,8 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        decision in STATE.md it asks for lesson cards (awb/lessons.py, L2).
                                        After a finished answer a note that can wait (awb/stopnotes.py: a
                                        refused ledger draft, the harvest, pattern cards, lesson cards, the lag
-                                       of STATE.md, the open sweep) does not hold the stop: the next prompt of
-                                       the session carries it once (V22)
+                                       of STATE.md, the open sweep) does not hold the stop and goes along with
+                                       no other hold: the next prompt of the session carries it once (V22)
                                        In a development session (a checkout of this repository, no project)
                                        it holds once a reply whose last paragraph names the session's own
                                        next step (`NEXT_STEP_PHRASES`) and names none for him (B-099), a
@@ -1743,8 +1745,9 @@ def _checked_clean(turn: _Turn, rel: str, after: int, mode: str) -> bool:
 def draft_gate(data: dict, root: Path) -> list[str]:
     """The lines that hold a reply which shows him a draft before `awb write check` of that file ran clean in the
     same turn. A draft is a file under deliverables/ or a mail draft that the reply names; a mail written into the
-    reply itself must go into a file first. A draft in Russian is exempt (his reading copy). Fails closed: a
-    transcript it cannot read, a writing check that is missing or fails hold the reply too."""
+    reply itself is checked here (`_reply_mail_tells`) and goes into a file first only when it cannot be cut out. A
+    draft in Russian is exempt (his reading copy). Fails closed: a transcript it cannot read, a writing check that is
+    missing or fails hold the reply too."""
     transcript = data.get("transcript_path")
     if not isinstance(transcript, str) or not transcript:
         return []
@@ -1789,11 +1792,43 @@ def draft_gate(data: dict, root: Path) -> list[str]:
             lines.append("show %s only after `awb write check %s%s` ran clean in this turn"
                          % (shown, shown, " --mode mail" if mode == "mail" else ""))
     if not shown_mail and _INLINE_MAIL_RE.search(reply):
-        body = _INLINE_MAIL_RE.sub("", reply)
-        if lang is None or lang(body) != "ru":
+        held = _reply_mail_tells(mod, turn.reply, _platform(root))
+        if held:
+            lines.append("the mail draft in the reply has %d blocking tell%s: repair exactly these and give the whole "
+                         "corrected answer once, no file is needed\n%s"
+                         % (len(held), "" if len(held) == 1 else "s", "\n".join(held)))
+        elif held is None and (lang is None or lang(_INLINE_MAIL_RE.sub("", reply)) != "ru"):
             lines.append("a mail draft in the reply: write it into a file in the project and show it after "
                          "`awb write check FILE --mode mail` ran clean")
     return lines
+
+
+def _reply_mail_tells(mod, reply: list[str], scope: str) -> list[str] | None:
+    """The blocking tells of the mail drafts in the texts of a reply, by the check of `awb write check --mode mail` on
+    each draft (awb/replymail.py), [] when all are clean. A tell names the line of the draft and its first words. None
+    when a draft cannot be cut out or the check cannot run: then the draft goes through a file. A draft in Russian is
+    exempt."""
+    try:
+        from awb import replymail
+        found: list[str] = []
+        seen: set[str] = set()                          # the drafts read, a Russian one too
+        for text in reply:
+            drafts = replymail.drafts(text)
+            if drafts is None:
+                return None
+            for _, draft in drafts:
+                known = draft in seen
+                seen.add(draft)
+                if known or mod.language_of(draft) == "ru":
+                    continue
+                rows = draft.split("\n")
+                for t in mod.check_text(draft, mode="mail", scope=scope)[0]:
+                    if t.blocking:
+                        said = " ".join(rows[t.line - 1].split()[:8]) if 0 < t.line <= len(rows) else ""
+                        found.append("%s  line %d (%s)  %s" % (t.cls, t.line, said, t.hint))
+        return found if seen else None
+    except Exception:
+        return None
 
 
 NEXT_STEP_PHRASES = ("следующее по плану", "следующим возьму", "теперь чиню", "теперь беру", "начинаю с",
@@ -2032,10 +2067,12 @@ def hook_stop(data: dict) -> int:
                          ("late", late_msg, True), ("drafts", drafts_msg, False), ("open", open_msg, True),
                          ("question", question_msg, True)) if r[1]]
     from awb import stopnotes
-    if found and all(token in stopnotes.WAITS for token, _, _ in found) and not sidetree and _answer_given(data) \
-            and not (late_msg and _status.leaves_project(root)) \
-            and stopnotes.keep(config.paths(), data.get("session_id"), {token: msg for token, msg, _ in found}):
-        return OK                           # V22: the finished answer stays last, the next prompt carries the notes
+    # V22: the finished answer stays last, the next prompt carries what can wait, also when another reason holds
+    waits = {token: msg for token, msg, _ in found if token in stopnotes.WAITS
+             and not (token == "late" and _status.leaves_project(root))}
+    if waits and not sidetree and _answer_given(data) \
+            and stopnotes.keep(config.paths(), data.get("session_id"), waits):
+        found = [r for r in found if r[0] not in waits]
     for token, msg, note in found:
         sources.append(token)
         if note and not shaped:

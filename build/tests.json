@@ -52921,10 +52921,10 @@
    "status": "pass"
   },
   {
-   "id": "tests/test_answer_last_1223.py::test_a_note_goes_along_when_the_answer_is_held_anyway",
+   "id": "tests/test_answer_last_1223.py::test_a_note_waits_when_the_answer_is_held_for_another_reason",
    "phase": "answer-last-2026-12-23",
-   "name": "a note goes along when the answer is held anyway",
-   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_note_goes_along_when_the_answer_is_held_anyway",
+   "name": "a note waits when the answer is held for another reason",
+   "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_note_waits_when_the_answer_is_held_for_another_reason",
    "status": "pass"
   },
   {
@@ -53059,8 +53059,106 @@
    "name": "a resource name in the status lines still holds",
    "run": ".venv/bin/pytest tests/test_answer_last_1223.py::test_a_resource_name_in_the_status_lines_still_holds",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_a_clean_mail_in_the_reply_passes_without_a_file",
+   "phase": "reply-mail-2026-12-23",
+   "name": "a clean mail in the reply passes without a file",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_a_clean_mail_in_the_reply_passes_without_a_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_the_tells_of_a_mail_are_named_with_their_lines",
+   "phase": "reply-mail-2026-12-23",
+   "name": "the tells of a mail are named with their lines",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_the_tells_of_a_mail_are_named_with_their_lines",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_the_hook_finds_what_the_command_finds",
+   "phase": "reply-mail-2026-12-23",
+   "name": "the hook finds what the command finds",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_the_hook_finds_what_the_command_finds",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_a_dirty_mail_in_a_russian_reply_is_held",
+   "phase": "reply-mail-2026-12-23",
+   "name": "a dirty mail in a russian reply is held",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_a_dirty_mail_in_a_russian_reply_is_held",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_every_mail_of_a_reply_is_checked",
+   "phase": "reply-mail-2026-12-23",
+   "name": "every mail of a reply is checked",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_every_mail_of_a_reply_is_checked",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_a_postscript_belongs_to_the_mail",
+   "phase": "reply-mail-2026-12-23",
+   "name": "a postscript belongs to the mail",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_a_postscript_belongs_to_the_mail",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_what_stands_between_two_rules_is_the_mail",
+   "phase": "reply-mail-2026-12-23",
+   "name": "what stands between two rules is the mail",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_what_stands_between_two_rules_is_the_mail",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_a_mail_that_cannot_be_cut_out_goes_through_a_file",
+   "phase": "reply-mail-2026-12-23",
+   "name": "a mail that cannot be cut out goes through a file",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_a_mail_that_cannot_be_cut_out_goes_through_a_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_a_check_that_cannot_run_holds_as_before",
+   "phase": "reply-mail-2026-12-23",
+   "name": "a check that cannot run holds as before",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_a_check_that_cannot_run_holds_as_before",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_a_file_shown_by_its_name_still_needs_its_check",
+   "phase": "reply-mail-2026-12-23",
+   "name": "a file shown by its name still needs its check",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_a_file_shown_by_its_name_still_needs_its_check",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_the_check_of_a_long_mail_fits_a_hook",
+   "phase": "reply-mail-2026-12-23",
+   "name": "the check of a long mail fits a hook",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_the_check_of_a_long_mail_fits_a_hook",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_the_block_for_him_below_a_mail_is_no_part_of_it",
+   "phase": "reply-mail-2026-12-23",
+   "name": "the block for him below a mail is no part of it",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_the_block_for_him_below_a_mail_is_no_part_of_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_the_command_leaves_the_block_out_of_a_mail_alone_and_no_more_than_five_lines",
+   "phase": "reply-mail-2026-12-23",
+   "name": "the command leaves the block out of a mail alone and no more than five lines",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_the_command_leaves_the_block_out_of_a_mail_alone_and_no_more_than_five_lines",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reply_mail_1223.py::test_the_skills_and_the_rules_ask_for_the_sources_outside_the_text",
+   "phase": "reply-mail-2026-12-23",
+   "name": "the skills and the rules ask for the sources outside the text",
+   "run": ".venv/bin/pytest tests/test_reply_mail_1223.py::test_the_skills_and_the_rules_ask_for_the_sources_outside_the_text",
+   "status": "pass"
   }
  ],
- "total_tests": 7580,
+ "total_tests": 7594,
  "checked": "2026-11-22"
 }

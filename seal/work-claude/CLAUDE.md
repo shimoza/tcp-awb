@@ -24,7 +24,7 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
   in one line what is already known (or that nothing is). Before a live run, check the base for a known result or trap (delays, quotas, same errors)
   and tell him first.
 - Check before you state. Prices come from the live price API (`awb price`), never from memory; a price sheet passes
-  `awb price check` before it leaves. A negative needs a live check or a dated source; an expired entry is a lead.
+  `awb price check` before it leaves. Prices, limits and dates carry source and date: in an answer to him or, for others, below the draft ("For you, not part of the text"). A negative needs a live check or a dated source; an expired entry is a lead.
 - Offered is only what the latest service description lists: `awb service check NAME` before you name an option. A
   console how-to starts from `awb howto draft "TOPIC"`, never from memory: text steps only, screens only in `reviews/<name>/sources.md`.
 - Never compute in a reply, use `awb calc` (R-005). A clean check counts only after it has shown that it can fail. Before a write
@@ -53,7 +53,7 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
 - A text for others says what to do and what holds. Never a line that a step still lacks a test or a proof, never the
   state of the lab runs: that goes into STATE.md and to him in chat (`awb write check` blocks such a line).
 - Every text under his name goes through the drafting skill: facts first, voice second. He sees a draft only after `awb write check`
-  of its file ran clean in the same turn (`--fix` repairs commas and dashes by itself); a mail draft goes into a file. A translation refused on numbers: `awb write translate ... --explain` names the pair.
+  of its file ran clean in the same turn (`--fix` repairs commas and dashes by itself); a mail draft goes into a file only for the bucket, one shown in the reply is checked by the stop hook. A translation refused on numbers: `awb write translate ... --explain` names the pair.
 - You talk to him in Russian always; another language only when he asks for it in this session. The master of a text for others is
   English or German (the checks read it); he reviews only its Russian copy as an md file (`awb write translate FILE --to ru`), never a PDF: his edits go into the master first, then the copy is made again. After every edit of his and on "покажи результирующее письмо на русском" show the whole resulting text in Russian, never a part.
   No PDF and no final German or English file before he says the document is fine; then make them in one step, never by rewriting: `awb write translate FILE --to de --to ru`. Never comment on his English, dictation slips or punctuation. Every time you tell him is German time (Europe/Berlin) with its zone, 15:30 MEZ or in summer 15:30 MESZ, never UTC alone; logs and records keep UTC. The put names (`<code>-doc-en-1619.md`) and the times awb prints are German time already; an import stamp (`--redo 2026-12-02-151628`) is UTC and he types it as printed, so give its German time beside it.

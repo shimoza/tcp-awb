@@ -20,6 +20,8 @@ A price is never taken from memory or from the knowledge base. It comes from the
   K-N; give `calc:K-N` as the evidence of the sentence in the review.
 - Give every price with its unit, its term (pay per use or a reserved term) and the time it was fetched, as the
   command prints it.
+- In an answer to him the price date and the source stand in the answer. For a text to others they go into the block
+  "For you, not part of the text" below the draft.
 - A price record does not prove that the item can still be ordered. Say so when availability matters.
 
 ## Reserved for many machines

@@ -1041,7 +1041,9 @@ Recorded here so that the next builder works against them. Each module keeps `ma
   work user): names go through the check socket. On the work side a customer code counts when an intake issued it
   (its outbox folder). `awb init` leaves an encrypted register alone.
   `draft_gate(data, root) -> list[str]` (in `hook_stop`): one line per draft the reply shows before a clean
-  `awb write check` of it in the same turn; `read_turn(transcript) -> _Turn`.
+  `awb write check` of it in the same turn; `read_turn(transcript) -> _Turn`. A mail in the reply itself is cut out by
+  `replymail.drafts(text) -> [(line, draft)] | None` and checked in process; None (not sure) asks for a file.
+  `writing.without_owner_block(text)` leaves the block "For you, not part of the text" out of a mail.
 
 ## Public names added by the reviews of release 2 (2026-09-22), written down 2026-09-24
 
