@@ -10,12 +10,19 @@
   order, rotate, revoke, a change in a cloud). It needs his word when it matters and its default is never said to be
   taken. In doubt an item is parked.
 
-An important item never ages, whatever its date and its default (`important`): a resource that costs money and still
-lives (the facts of awb/liveres.py first, a word list second), an answer to a customer or partner, a date or a
-deadline, security or rights, the deletion of data. In doubt an item is important.
+An important item never ages, and it is important only by a fact of today (his second word of 2026-12-23), never by a
+word in its text:
+
+- it names a resource that lives and bills now (awb/liveres.py): such items merge into the one money line of the project;
+- it names a day that is today or at most NEAR_DAYS days away (`near_day`);
+- it names an answer to a customer that lies as a file in the project (`names_answer`), while it is not older than
+  ANSWER_DAYS days: one line per project.
+
+What the owner status knows from its own checks (a tenant in write mode, a lapsed login, a failed delete) is no question
+and never ages either. In doubt an item is NOT important: it is parked, and nothing is carried out by that.
 
 The state is derived, nothing is written into an OPEN.md. The age counts from the date the item starts with (for a
-decision: the date in its first characters). It starts again when the item changes or he brings it back
+decision: the date in its first characters), and never from before his list first showed it. It starts again when the item changes or he brings it back
 (`awb owner status --unpark`): the wait history (awb/ownerwaits.py) knows both. An item whose date is not known does
 not age here; the older rule of ownerwaits.PARK_DAYS stays for it. Only questions age: a failed unit, a failed delete
 of a lab run, a login, a tenant in write mode, a held import and a dev ask are items of other kinds.
@@ -27,6 +34,8 @@ import re
 
 DAYS = 14
 """The one setting: an owner item with a date that he has not answered for this many days stops waiting on him."""
+NEAR_DAYS = 14
+ANSWER_DAYS = 30
 DECISIONS_AGE = False
 """Whether an open decision of build/OPEN.md ages as an owner item of a project does. Built and off:
 tests/test_owner_build_decisions_1222.py pins a decision of 18 days in his list, and a test changes on his word only."""
@@ -64,8 +73,7 @@ _ACTS = (r"send(?:s|ing)?\b", r"sent\b", r"put(?:s|ting)?\b", r"publish\w*", r"r
 IRREVERSIBLE = _words(*_DELETE, *_ACTS)
 """An act that cannot be taken back, costs money, leaves the host or changes a cloud or rights."""
 
-_DELETION = _words(*_DELETE)
-_SECURITY = _words(r"secur\w*", r"passwor\w*", r"secrets?\b", r"credential\w*", r"certificat\w*", r"tokens?\b",
+_RIGHTS = _words(r"secur\w*", r"passwor\w*", r"secrets?\b", r"credential\w*", r"certificat\w*", r"tokens?\b",
                    r"(?:access |private |ssh |api )?keys?\b", r"permission\w*", r"rights?\b", r"roles?\b", r"access\b",
                    r"grant\w*", r"revok\w*", r"rotat\w*", r"log[ -]?ins?\b", r"[2m]fa\b", r"firewall\w*", r"leak\w*",
                    r"expos(?:e|es|ed|ure)\b", r"allow ?list\w*", r"sicherheit\w*", r"passw[öo]rt\w*", r"schl[üu]ssel\w*",
@@ -73,33 +81,8 @@ _SECURITY = _words(r"secur\w*", r"passwor\w*", r"secrets?\b", r"credential\w*", 
                    r"парол\w*", r"секрет\w*", r"ключ(?:а|и|ей|ом|у|е)?\b", r"сертификат\w*", r"прав(?:а|о|ам)?\b",
                    r"доступ\w*", r"утеч\w*")
 _OPEN_TO_ALL = re.compile(r"0\.0\.0\.0/0")
-_CUSTOMER = _words(r"customer\w*", r"client(?:'?s)?\b", r"partner\w*", r"kunde\w*", r"auftraggeber\w*", r"клиент\w*",
-                   r"заказчик\w*", r"партн[её]р\w*", r"(?:CUST|PART)-[A-Z0-9]{4}")
-_ANSWER = _words(r"answer\w*", r"repl(?:y|ies|ied)\b", r"e?-?mails?\b", r"send\w*", r"sent\b", r"offer\w*",
-                 r"proposal\w*", r"calls?\b", r"meetings?\b", r"session with\b", r"ask(?:s|ed)?\b", r"letters?\b",
-                 r"invit\w*", r"promis\w*", r"wait\w*", r"stated? to\b", r"put\b", r"antwort\w*", r"angebot\w*", r"termin\w*",
-                 r"schick\w*", r"schreib\w*", r"gespr[äa]ch\w*", r"frag\w*", r"ответ\w*", r"письм\w*", r"отправ\w*",
-                 r"предлож\w*", r"встреч\w*", r"созвон\w*", r"спрос\w*", r"жд[её]\w*")
-_DAY_NAME = (r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|"
-             r"понедельник\w*|вторник\w*|сред[аыу]|четверг\w*|пятниц\w*|january|february|march|april|may|june|july|"
-             r"august|september|october|november|december|januar|februar|märz|mai|juni|juli|oktober|dezember|"
-             r"январ\w*|феврал\w*|март\w*|апрел\w*|ма[яй]|июн\w*|июл\w*|август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*")
-_DEADLINE = _words(r"deadlines?\b", r"due\b", r"expir\w*", r"frist\w*", r"f[äa]e?llig\w*", r"l[äa]uft ab\b", r"срок\w*",
-                   r"дедлайн\w*", r"истека\w*", r"next (?:week|month)\b", r"tomorrow\b", r"n[äa]chste[nr]? (?:woche|monat)\b",
-                   r"morgen\b", r"на следующей неделе", r"завтра\b", r"end of (?:the )?(?:week|month|year)\b",
-                   r"(?:by|until|till|before|bis|vor|до|к)\s+(?:(?:the|zum|den)\s+)?"
-                   r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\.[0-9]{1,2}\.|(?:%s)\b)" % _DAY_NAME)
-RESOURCE = _words(r"servers?\b", r"vms?\b", r"virtual machines?\b", r"machines?\b", r"instances?\b", r"disks?\b",
-                  r"volumes?\b", r"e(?:cs|vs|ip|lb)s?\b", r"(?:elastic|public) ips?\b", r"load ?balancers?\b", r"rds\b",
-                  r"databases?\b", r"buckets?\b", r"stands?\b", r"clusters?\b", r"nat gateways?\b", r"vaults?\b",
-                  r"backups?\b", r"lab runs?\b", r"bills?\b", r"billed\b", r"maschinen?\b", r"(?:fest)?platten?\b",
-                  r"datenbank\w*", r"сервер\w*", r"машин\w*", r"диск\w*", r"бакет\w*", r"баз[аыуе] данных", r"стенд\w*",
-                  r"кластер\w*", r"балансир\w*")
-"""The second way to a resource that costs money: a word beside one of KEEP_OR_STOP, and only while something of the
-project lives. Alone it says nothing: half of the questions of a project with a stand name a server."""
-KEEP_OR_STOP = _words(r"keep\w*", r"kept\b", r"stays?\b", r"stop\w*", r"delet\w*", r"remov\w*", r"bills?\b", r"billed\b",
-                      r"billing\b", r"costs?\b", r"runs\b", r"running\b", r"shut\w*", r"behalt\w*", r"bleib\w*",
-                      r"l[öo]e?sch\w*", r"kost\w*", r"остав\w*", r"останов\w*", r"удал\w*", r"сто[ия]\w*", r"работа\w*")
+_GERMAN_DAY = re.compile(r"(?<![0-9.])([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})(?![0-9])")
+_ANSWER_FILE = re.compile(r"(?<![\w/.-])(?:deliverables|emails|mails?|notes/mails?)/[\w./-]*[\w-]")
 
 
 def body(text: str) -> str:
@@ -117,34 +100,45 @@ def stated_day(text: str) -> dt.date | None:
         return None
 
 
-def important(text: str, today: dt.date, resource: bool = False, lives: bool | None = None) -> str:
-    """Why an item is important, "" when it is not. RESOURCE: the facts say that it names a resource that costs
-    money and lives. LIVES: whether anything of the project does (None: not known, which counts as yes); without a
-    living resource the resource words say nothing."""
-    said = body(text)
-    if resource or (lives is not False and RESOURCE.search(said) and KEEP_OR_STOP.search(said)):
-        return "resource"
-    if _CUSTOMER.search(said) and _ANSWER.search(said):
-        return "customer"
-    if _DELETION.search(said):
-        return "deletion"
-    if _SECURITY.search(said) or _OPEN_TO_ALL.search(said):
-        return "security"
-    if _DEADLINE.search(said) or any(_later(d, today) for d in _ISO.findall(said)):
-        return "deadline"
-    return ""
+def near_day(text: str, today: dt.date) -> dt.date | None:
+    """The first day an item names that is today or at most NEAR_DAYS days away; the date it starts with is its age and
+    no deadline. A date inside a handle (`2026-12-19-tcp-q7m4-1`) is none."""
+    said, days = body(text), []
+    for d in _ISO.findall(said):
+        days.append(d)
+    for d, m, y in _GERMAN_DAY.findall(said):
+        days.append("%s-%02d-%02d" % (y, int(m), int(d)))
+    out = []
+    for d in days:
+        try:
+            day = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        if 0 <= (day - today).days <= NEAR_DAYS:
+            out.append(day)
+    return min(out, default=None)
 
 
-def _later(day: str, today: dt.date) -> bool:
-    try:
-        return dt.date.fromisoformat(day) >= today
-    except ValueError:
-        return False
+def names_answer(text: str, root) -> bool:
+    """Whether an item names an answer that lies in the project folder ROOT: a file or folder under deliverables/ or
+    the mail folders. The caller knows that the project has a customer."""
+    from pathlib import Path
+
+    for name in _ANSWER_FILE.findall(body(text)):
+        path = Path(root) / name.rstrip(".")
+        try:
+            if ".." not in path.parts and not path.is_symlink() and path.exists():
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def state_of(text: str, has_default: bool) -> str:
-    """What an item is once it is old: DEFAULT, or PARKED without a default or with an irreversible act in it."""
-    return DEFAULT if has_default and not IRREVERSIBLE.search(body(text)) else PARKED
+    """What an item is once it is old: DEFAULT, or PARKED without a default, with an irreversible act or with a right,
+    a key or a login in it."""
+    return DEFAULT if has_default and not IRREVERSIBLE.search(body(text)) \
+        and not _RIGHTS.search(body(text)) and not _OPEN_TO_ALL.search(body(text)) else PARKED
 
 
 def since(start: dt.datetime | None, now: dt.datetime) -> dt.date | None:
@@ -187,7 +181,7 @@ def of_project(p, code: str, text: str, now: dt.datetime | None = None) -> dict[
                 continue
             if live is None:
                 live = liveres.World(p, now).of(code)
-            if not important(item, now.date(), bool(liveres.named(item, live or [])), None if live is None else bool(live)):
+            if not near_day(item, now.date()) and not liveres.named(item, live):
                 out[digest] = (state_of(item, owneranswer.default_of(item) is not None), gone)
         return out
     except Exception:

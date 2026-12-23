@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from awb import (config, hooks, hostwatch, liveres, opensweep, owneranswer, ownerage, ownerwait, ownerwaits, projects,
+from awb import (config, hooks, hostwatch, opensweep, owneranswer, ownerage, ownerwait, ownerwaits, projects,
                  reportcodes)
 from awb.tcp import owner
 from awb.tcp.web import contract, open_decisions
@@ -49,8 +49,18 @@ def world(home, monkeypatch, tmp_path):
     return home, proj.code, Path(proj.path)
 
 
-def write(root, *lines, name="OPEN.md"):
-    (root / name).write_text("# Open\n\n## Waiting on the owner\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
+SHOWN = dt.datetime(2025, 12, 1, tzinfo=dt.timezone.utc)
+
+
+def write(root, *lines, shown=True):
+    """The OPEN.md of the project; SHOWN: his list has had these items since long before their date."""
+    (root / "OPEN.md").write_text("# Open\n\n## Waiting on the owner\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    if shown:
+        see(SHOWN)
+
+
+def see(at):
+    ownerwaits.record(ownerwait.waiting(ownerwait.open_items(config.paths())[0]), at)
 
 
 def resources(root, *rows_):
@@ -69,8 +79,8 @@ def sent(home, now=NOW):
 
 def test_an_old_item_with_a_default_leaves_the_list_and_every_count(world):
     home, code, root = world
-    write(root, OLD, YOUNG)
-    ownerwaits.record(ownerwait.waiting(ownerwait.open_items(home)[0]), NOW - dt.timedelta(days=20))
+    write(root, OLD, YOUNG, shown=False)
+    see(NOW - dt.timedelta(days=20))
     items = collect(home, record=True)
     assert [it.text for it in items] == ["2026-12-27 owner: which colour for the chart. Default: blue."]
     assert [(it.aged, it.since) for it in ownerwait.LAST_AGED] == [("default", dt.date(2026, 12, 22))]   # seen 12-08
@@ -123,8 +133,8 @@ def test_words_that_only_look_like_an_act_do_not_park():
 
 def test_an_item_without_a_date_does_not_age(world):
     home, _code, root = world
-    write(root, UNDATED)
-    ownerwaits.record(ownerwait.waiting(ownerwait.open_items(home)[0]), NOW - dt.timedelta(days=20))
+    write(root, UNDATED, shown=False)
+    see(NOW - dt.timedelta(days=20))
     assert len(collect(home)) == 1 and ownerwait.LAST_AGED == []
 
 
@@ -143,9 +153,9 @@ def test_only_questions_age(world, monkeypatch):
 
 def test_a_changed_item_and_one_he_brings_back_start_again(world):
     home, code, root = world
-    write(root, OLD)
-    seen = ownerwait.waiting(ownerwait.open_items(home)[0])
-    ownerwaits.record(seen, NOW - dt.timedelta(days=20))
+    write(root, OLD, shown=False)
+    assert len(collect(home)) == 1                  # his list never showed it: new to him, whatever its date
+    see(NOW - dt.timedelta(days=20))
     assert collect(home, record=True) == []
     handle = ownerwait.LAST_AGED[0].handle
     assert ownerwait.unpark(handle, home, NOW) == 1
@@ -153,7 +163,7 @@ def test_a_changed_item_and_one_he_brings_back_start_again(world):
     assert collect(home, now=NOW + dt.timedelta(days=15), record=True) == []
     # the project rewrites it and keeps the date: a new question, before and after the next record
     later = NOW + dt.timedelta(days=15)
-    write(root, OLD.replace("title", "subtitle"))
+    write(root, OLD.replace("title", "subtitle"), shown=False)
     assert len(collect(home, now=later)) == 1 and len(collect(home, now=later, record=True)) == 1
     assert collect(home, now=later + dt.timedelta(days=14), record=True) == []
     with pytest.raises(ValueError):
@@ -184,9 +194,9 @@ def test_his_answer_to_an_aged_item_works_as_on_a_live_one(world):
 
 def test_a_session_reads_its_defaults_in_force_and_is_never_told_a_default_is_taken(world):
     home, code, root = world
-    write(root, OLD, ACT, YOUNG)
+    write(root, OLD, ACT, YOUNG, shown=False)
     before = (root / "OPEN.md").read_bytes()
-    ownerwaits.record(ownerwait.waiting(ownerwait.open_items(home)[0]), NOW - dt.timedelta(days=20))
+    see(NOW - dt.timedelta(days=20))
     collect(home, record=True)
     text = (root / "OPEN.md").read_text(encoding="utf-8")
     lines = ownerage.session_lines(home, code, text, NOW)
@@ -215,6 +225,7 @@ def test_a_decision_of_the_diary_ages_and_the_console_marks_it(world, tmp_path, 
     monkeypatch.setattr(ownerage, "DECISIONS_AGE", True)
     diary = tmp_path / "diary.md"
     diary.write_text("- 2026-01-02 The heading: shall it be shorter? Default: it stays as it is.\n", encoding="utf-8")
+    ownerwaits.record(ownerwait.decision_items(diary), SHOWN)
     assert collect(home) == [] and ownerwait.LAST_AGED[0].aged == "default"
     d = open_decisions.Decisions(answers=tmp_path / "answers.jsonl", diary=diary).rows()
     assert (d["rows"][0]["aged"], d["rows"][0]["since"]) == ("default", "2026-01-16")
@@ -226,37 +237,48 @@ def test_the_monday_mail_has_one_line_and_no_other_day_a_word(world):
     write(root, OLD.replace("12-06", "12-10"), ACT.replace("12-06", "12-10"), YOUNG)
     subject, body = sent(home)[0]
     assert subject == "Workbench: 1 item wait on you"
-    assert "the week: 1 closed by default, 1 parked, 0 unanswered for more than 7 days, 0 of them important: " \
+    assert "the week: 1 closed by default, 1 parked, 1 unanswered for more than 7 days, 0 of them important: " \
            "awb owner status --aged\n" in body
     assert body.splitlines()[1].startswith("the week: ")          # a long mail loses its end, never this line
     tuesday = sent(home, NOW + dt.timedelta(days=1))[0][1]
     assert "the week" not in tuesday and "aged" not in tuesday and "parked" not in tuesday
 
 
-# --------------------------------------------------------------------------- 9 to 11: what is important
+# --------------------------------------------------------------------------- what is important: facts of today only
 
 
-@pytest.mark.parametrize("said, why", [
-    ("the answer to the customer on the price", "customer"), ("Antwort an den Kunden", "customer"),
-    ("ответ заказчику", "customer"), ("the offer is due on Friday", "deadline"), ("text by 2026-12-30", "deadline"),
-    ("the rights of the group", "security"), ("пароль от стенда", "security"), ("delete the old notes", "deletion"),
-    ("alte Notizen löschen", "deletion"), ("which wording for the title", "")])
-def test_what_makes_an_item_important(said, why):
-    assert ownerage.important("2026-12-06 owner: %s. Default: later." % said, NOW.date(), lives=False) == why
-
-
-def test_an_important_item_stays_whatever_its_date_and_default(world):
+@pytest.mark.parametrize("said", ["the answer to the customer on the price", "the password of the stand",
+                                  "delete the old notes", "the offer is due soon", "the server stays", "by 2027-02-01",
+                                  "the text of 2026-12-20", "the ask 2026-12-30-tcp-q7m4-1"])
+def test_no_word_in_an_item_makes_it_important(world, said):
     home, _code, root = world
-    resources(root, row(expiry="2027-06-01"))
-    write(root, "- 2026-10-06 owner: demo-node-1 for the tests. Default: as it is.",
-          "- 2026-10-06 owner: the answer to the customer. Default: the short one.", OLD)
-    ownerwaits.record(ownerwait.waiting(ownerwait.open_items(home)[0]), NOW - dt.timedelta(days=60))
-    items = collect(home, record=True)
-    assert [it.important for it in items] == ["resource", "customer"]
-    assert ownerwait.LAST_PARKED == [] and len(ownerwait.LAST_AGED) == 1
-    # a resource that is gone makes nothing important
-    resources(root, row(state="deleted 2026-11-01"))
-    assert [it.important for it in collect(home)] == ["customer"]
+    write(root, "- 2026-12-06 owner: %s. Default: later." % said)
+    assert collect(home) == [] and len(ownerwait.LAST_AGED) == 1
+
+
+@pytest.mark.parametrize("said, day", [("the text by 2026-12-30", 30), ("bis 28.12.2026", 28), ("by 2027-01-11", 11)])
+def test_a_day_that_is_near_keeps_an_old_item_on_the_list(world, said, day):
+    home, _code, root = world
+    write(root, "- 2026-10-06 owner: %s. Default: later." % said)
+    assert [it.important for it in collect(home)] == ["deadline"]
+    assert ownerage.near_day("owner: " + said, NOW.date()).day == day
+    assert collect(home, now=NOW + dt.timedelta(days=20)) == []
+
+
+def test_an_answer_to_the_customer_is_a_file_of_the_project_and_counts_for_thirty_days(world):
+    home, code, root = world
+    (root / "deliverables").mkdir(exist_ok=True)
+    (root / "deliverables" / "answer-en.md").write_text("x", encoding="utf-8")
+    one = "- 2026-12-06 owner: deliverables/answer-en.md waits for his reading. Default: later."
+    write(root, one, one.replace("answer-en", "missing-en"))
+    items = collect(home)
+    assert [it.important for it in items] == ["customer"] and len(ownerwait.LAST_AGED) == 1
+    write(root, one, one.replace("his reading", "the owner"))
+    (line,) = collect(home)
+    assert line.kind == "answers" and line.text == "2 answers to the customer wait since 2026-12-06"
+    rows = [r for r in ownerwait.page_items(home) if "parked" not in r]
+    ownerwait._validate_decisions({"decisions": rows})
+    assert collect(home, now=NOW + dt.timedelta(days=9)) == []             # older than 30 days
 
 
 def snapshot(home, items, cost=None, day="2026-12-28"):
@@ -271,73 +293,145 @@ def snapshot(home, items, cost=None, day="2026-12-28"):
                       for h, m in cost.items()]}), encoding="utf-8")
 
 
-def test_a_project_with_living_resources_and_no_question_gets_one(world):
-    home, code, root = world
-    write(root, YOUNG)
-    resources(root, row(), row("sg-1", RID2, "vpc security group demo-sg-1"), row("evs-2", "x", state="removed"))
+def live(home, code="", **kw):
     snapshot(home, [{"handle": "ecs-9", "kind": "ecs", "created": "2026-11-10T08:00:00Z", "project": code},
                     {"handle": "evs-9", "kind": "evs", "created": "2026-11-11T08:00:00Z", "project": "",
-                     "attached": "ecs-9"}], {"ecs-9": 730.0})
-    items = [it for it in collect(home) if it.kind == "resources"]
-    assert [it.text for it in items] == [
-        "2 resources live since 2026-11-10, about 24.00 EUR per day, cost of 1 not known: keep or stop?"]
-    assert items[0].important == "resource" and items[0].per_day == Decimal("24.00")
+                     "attached": "ecs-9"}], **kw)
+
+
+def money(home, now=NOW):
+    return [it.shown for it in collect(home, now=now) if it.kind == "resources"]
+
+
+def test_a_project_has_one_money_line_and_the_questions_about_it_merge_into_it(world):
+    home, code, root = world
+    resources(root, row(), row("evs-1", RID2, "evs data disk"), row("ecs-4", "gone", "ecs demo-node-4"))
+    write(root, "- 2026-10-06 owner: demo-node-1 for the tests. Default: as it is.",
+          "- 2026-12-27 owner: evs-1 is full. Default: later.",
+          "- 2026-12-06 owner: demo-node-4 again. Default: later.")
+    live(home, cost={"ecs-9": 730.0})
+    items = collect(home)
+    assert [(it.kind, it.shown) for it in items] == [("resources", "1 machine and 1 disk live since 2026-11-10, about "
+                                                      "24.00 EUR per day, cost of 1 not known: keep or stop?")]
+    assert items[0].per_day == Decimal("24.00") and "2 open questions name it" in items[0].block
+    assert len(ownerwait.LAST_MERGED) == 2 and len(ownerwait.LAST_AGED) == 1      # what does not live is no fact
     rows = ownerwait.page_items(home)
-    assert rows[0]["item"] is None and rows[0]["per_day"] == 24.0
+    assert rows[0]["item"] is None and rows[0]["per_day"] == 24.0 and sum("parked" in r for r in rows) == 3
     ownerwait._validate_decisions(status_doc(decisions=json.loads(json.dumps(rows)), decisions_built=1))
     data = {"items": rows, "written": "2026-12-28T07:00:00+00:00", "stale": False}
     assert contract.validate(contract.build(), data, contract.ref("OwnerItems")) == []
-    # an old snapshot is no word on what lives and an unknown price is no guess
-    snapshot(home, [], {}, "2026-12-28")
-    assert [it.text for it in collect(home) if it.kind == "resources"] == [
-        "1 resource live, start not known, cost not known: keep or stop?"]
+    # the command still shows every question of the project
+    assert len([it for it in collect(home, view="all", code=code) if it.kind == "owner"]) == 2
 
 
-def test_a_question_about_the_resource_or_a_day_it_is_wanted_until_leaves_it_out(world):
-    home, _code, root = world
-
-    def asked():
-        return [it for it in collect(home) if it.kind == "resources"]
-    resources(root, row())
-    assert len(asked()) == 1
-    for text in ("- 2026-12-27 owner: ecs-1 goes when? Default: later.",
-                 "- 2026-12-27 owner: the server runs and bills. Default: later."):
-        write(root, text)
-        assert asked() == [], text
-    write(root, YOUNG)
-    for wanted in (row(expiry="2026-12-31"), row(note="kept until 2027-01-15 on his word"), row(cost="free")):
-        resources(root, wanted)
-        assert asked() == [], wanted
-    resources(root, row(expiry="2026-12-27"))               # the day is over
-    assert len(asked()) == 1
-    # an unreadable RESOURCES.md says nothing about what lives: a word about a server that stays is important then
-    (root / "RESOURCES.md").unlink()
-    assert liveres.World(home, NOW).of(root.name) is None
-    assert ownerage.important("owner: the server stays. Default: yes.", NOW.date(), lives=None) == "resource"
-
-
-def test_a_parked_project_with_a_machine_is_asked_about_too(world):
+def test_only_what_lives_and_bills_in_the_newest_snapshot_counts(world):
     home, code, root = world
     resources(root, row())
+    assert money(home) == []                                    # RESOURCES.md alone proves nothing
+    live(home, code, cost={"ecs-9": 0, "evs-9": 73.0})           # a stopped server is free, its disk is not
+    assert money(home) == ["1 disk live since 2026-11-11, about 2.40 EUR per day: keep or stop?"]
+    live(home, code, cost={}, day="2026-12-28")
+    assert money(home) == ["1 machine and 1 disk live since 2026-11-10, cost not known: keep or stop?"]
+    assert money(home, NOW + dt.timedelta(days=9)) == []        # an old snapshot is no word on what lives
+    snapshot(home, [])
+    assert money(home) == []
+
+
+def test_a_day_a_resource_is_wanted_until_leaves_it_out_until_a_question_names_it(world):
+    home, _code, root = world
+    live(home, cost={"ecs-9": 730.0, "evs-9": 0})
+    write(root, YOUNG)
+    for wanted in (row(expiry="2026-12-31"), row(note="kept until 2027-01-15 on his word")):
+        resources(root, wanted)
+        assert money(home) == [], wanted
+    write(root, "- 2026-12-27 owner: ecs-1 goes when? Default: later.")
+    assert len(money(home)) == 1
+    write(root, YOUNG)
+    resources(root, row(expiry="2026-12-27"))                    # the day is over
+    assert len(money(home)) == 1
+
+
+def test_a_parked_project_with_a_machine_has_its_line_too(world):
+    home, code, _root = world
+    live(home, code)
     projects.park(home, code, "waits on the customer")
     assert [it.kind for it in collect(home)] == ["resources"]
 
 
-def test_the_list_and_the_mail_open_with_three_important_items(world):
-    home, _code, root = world
-    names = ["ecs-%d" % n for n in range(1, 6)]
-    resources(root, *[row(n, "id-%s" % n, "ecs", expiry="2027-06-01") for n in names])
-    write(root, *["- 2026-12-%02d owner: %s for the tests. Default: as it is." % (20 + i, n)
-                  for i, n in enumerate(names)], YOUNG)
+def test_an_open_lab_run_counts_and_its_own_line_folds_into_the_money_line(world, monkeypatch):
+    home, code, _root = world
+    from awb import labruns
+
+    run = {"id": "run-20261220-100000-abcd", "project": code, "tenant": "test-10491", "state": "open",
+           "started": "2026-12-20T10:00:00Z", "started_ts": NOW.timestamp() - 8 * 86400,
+           "created": [{"label": "ecs cloudservers", "state": "live", "delete": {"path": "/v1/x/" + RID}},
+                       {"label": "vpc vpcs", "state": "live", "delete": {"path": "/v1/x/y"}}]}
+    monkeypatch.setattr(labruns, "load_runs", lambda p: [run])
+    assert money(home) == ["1 machine live since 2026-12-20, cost not known: keep or stop?"]
+
+
+# --------------------------------------------------------------------------- the list he sees
+
+
+def many(world, monkeypatch, tmp_path):
+    """A long list: 25 young questions of the project, 6 decisions, 2 failed ends of lab runs, 3 late answers."""
+    home, code, root = world
+    write(root, *["- 2026-12-27 owner: heading %d, long or short. Default: short." % n for n in range(25)],
+          "- owner: the thing from before")
+    (tmp_path / "diary.md").write_text("".join(
+        "- 2026-12-2%d heading %d: shall it be shorter? Default: no.\n" % (n, n) for n in range(6)), encoding="utf-8")
+    failed = [ownerwait.Item(code, "lab run on t%d ended with 1 failed delete: vpc" % n, ownerwait.WHERE_SESSION,
+                             "awb lab run end --tenant t%d" % n, extra="failed", source="lab %d" % n) for n in (1, 2)]
+    other = [ownerwait.Item("Q-%04d" % n, "a row of the queue", ownerwait.WHERE_STEERING, source="q%d" % n)
+             for n in range(12)]
+    monkeypatch.setattr(ownerwait, "lab_run_items", lambda p: list(failed))
+    monkeypatch.setattr(ownerwait, "build_items", lambda *a: list(other))
+    from awb import devask
+
+    monkeypatch.setattr(devask, "status_items", lambda p, view: [
+        ownerwait.Item("ask-%d" % n, "development is late: ask-%d" % n, "", kind="dev-overdue") for n in range(3)])
+    return home, code
+
+
+def test_a_long_list_folds_into_one_line_per_project_and_kind(world, monkeypatch, tmp_path):
+    home, code = many(world, monkeypatch, tmp_path)
     items = collect(home)
-    assert ownerwait.important_items(items)[0].important == "resource"
     lines = ownerwait.render(items, 0)
-    assert lines[0] == "6 items wait on you" and lines[1] == "important, the costliest and the oldest first:"
-    assert all("(resource, cost not known)" in ln for ln in lines[2:5])
-    assert lines[5] == "2 more important items in the list below" and len(lines) == 9
-    body = sent(home)[0][1]
-    assert body.count("(resource") == 3 and "2 more important items: awb owner status\n" in body
-    assert "which colour for the chart" in body
+    assert lines[0] == "16 items wait on you"
+    said = [ln for ln in lines if not ln.startswith(("    ", "Q-"))]
+    assert any(ln.startswith("%s  25 open questions  [project session]" % code) for ln in said)
+    assert any(ln.startswith("decision  6 open decisions of build/OPEN.md") for ln in said)
+    assert any(ln.startswith("%s  2 lab runs ended with failed deletes" % code) for ln in said)
+    assert "development: 3 answers of development are late: awb dev status" in said
+    assert "    awb lab run end --tenant t2" in lines
+    assert "1 unclear item of OPEN.md wait on their projects, not on you: awb owner status --all" in lines
+    # the command shows them one by one, the console has its buttons
+    assert len([it for it in collect(home, view="all", code=code) if it.kind == "owner"]) == 26
+    assert len([r for r in ownerwait.page_items(home) if "parked" not in r]) == ownerwait.PER_PROJECT
+
+
+def test_the_mail_names_three_important_items_and_counts_the_rest(world, monkeypatch, tmp_path):
+    home, code = many(world, monkeypatch, tmp_path)
+    live(home, code, cost={"ecs-9": 730.0, "evs-9": 73.0})
+    subject, body = sent(home, NOW + dt.timedelta(days=1))[0]
+    assert subject == "Workbench: 17 items wait on you"
+    assert body.splitlines()[1] == "important, the costliest and the oldest first:"
+    assert "1 machine and 1 disk live since 2026-11-10, about 26.40 EUR per day" in body
+    assert "and 16 more: 1 with questions of the projects, 1 with decisions, 14 others: awb owner status\n" in body
+    assert "heading" not in body and "a row of the queue" not in body
+
+
+def test_a_monday_asks_once_per_project_about_its_parked_items(world):
+    home, code, root = world
+    write(root, *[ACT.replace("week", "week %d" % n) for n in range(3)], OLD)
+    line = "%s: 3 old questions parked, still relevant? awb owner status --aged %s" % (code, code)
+    assert line in sent(home)[0][1].splitlines()
+    assert sent(home, NOW + dt.timedelta(days=1)) == []           # nothing waits, no other day has a word
+    collect(home)
+    monkey = [ownerwait.Item("tcp-%s" % c, "x", "", kind="owner", aged="parked", since=NOW.date())
+              for c in ("kx2a", "b3np", "c4rt", "q7m4", "w5dz", "m2hj")]
+    ownerwait.LAST_AGED[:] = monkey
+    assert len(ownerwait.parked_questions(home)) == ownerwait.WEEK_PROJECTS
 
 
 def test_the_costliest_and_the_oldest_come_first():

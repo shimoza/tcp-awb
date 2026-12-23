@@ -319,8 +319,8 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | L-MISC-7 | codex `RUN_TIMEOUT`, ui `TIMEOUT` | 30 min, 2 days | awb/tcp/codex.py:44, awb/tcp/ui.py:53 | Codex and UI queue, dormant since 2026-11-19 (de05fba87, 1632e8487). | Not in use. | right |
 | L-MISC-8 | owner timers | build failed 60 s, owner status mail 300 s, report-codes 15 min, kb-commit 15 min, work-update 15 min | seal/setup.sh:1691, :1774, seal/work-jobs/*.service | Short oneshots (2f1b3ece3, 626643f64). | The unit fails; the next run goes on. | right |
 | L-MISC-9 | service restarts | `Restart=on-failure`, `RestartSec` 3 to 30 s | seal/*.service, seal/web/*.service | Daemons come back. | Restart. | right |
-| L-MISC-10 | ownerage `DAYS`, ownerwaits `PARK_DAYS` | 14, 21 days | awb/ownerage.py:28, awb/ownerwaits.py:55 | His words of 2026-12-23 and 2026-12-21. The second is for owner items without a date alone. | A question leaves his list; an important one never does. | right |
-| L-MISC-11 | liveres `SNAPSHOT_DAYS`, `COST_DAYS` | 7, 31 days | awb/liveres.py:29, :30 | An old snapshot or estimate says nothing of today. | The resource is not counted from it; its cost is not known. | right |
+| L-MISC-10 | ownerage `DAYS`, `NEAR_DAYS`, `ANSWER_DAYS`, ownerwaits `PARK_DAYS`, ownerwait `LIST_MAX`, `MAIL_WHOLE` | 14, 14, 30, 21 days, 20 lines, 8 items | awb/ownerage.py:35, awb/ownerwaits.py:55 | His words of 2026-12-23 and 2026-12-21. The second is for owner items without a date alone. | A question leaves his list; an important one never does. | right |
+| L-MISC-11 | liveres `SNAPSHOT_DAYS`, `COST_DAYS` | 7, 31 days | awb/liveres.py:30, :31 | An old snapshot or estimate says nothing of today. | The resource is not counted from it; its cost is not known. | right |
 
 ## Display and read caps
 

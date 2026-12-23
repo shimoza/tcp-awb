@@ -2214,7 +2214,7 @@ def _schemas_docs_review_action() -> dict:
         "OwnerItem": obj({
             "code": ref("ProjectCode"),
             "item": integer("Original zero-based projects._owner_items index in OPEN.md, before filtering; null on the "
-                            "derived question about the living resources of a project, which stands in no OPEN.md.",
+                            "money line and the answer line of a project, which stand in no OPEN.md.",
                             minimum=0, nullable=True),
             "text": string("The short owner-status text after the name check.", maxLength=110),
             "has_default": boolean("A nonempty Default: on the full checked item, even beyond the short text."),
@@ -2225,7 +2225,8 @@ def _schemas_docs_review_action() -> dict:
             "digest": string("The first 16 signs of the SHA-256 of the whole item text. take-default needs it beside "
                              "the handle: a handle can come back for another text.", pattern=r"^[0-9a-f]{16}$"),
             "parked": integer("Only on an item that waits on him no longer: the hours since its last touch. It is not "
-                              "in the open list and not in its count; it comes back when it is touched. With aged: an "
+                              "in the open list and not in its count; it comes back when it is touched. With important: "
+                              "the item went into the money line or the answer line of its project. With aged: an "
                               "item with a date, 14 days old; without: one without a date, 21 days (504 h) old (his "
                               "yes U5 of 2026-12-21).", minimum=0),
             "aged": string("Beside parked: default, the default is in force and the session goes on with it; parked, it "
@@ -2234,7 +2235,7 @@ def _schemas_docs_review_action() -> dict:
             "since": string("Beside aged: the day the item stopped waiting on him.", format="date"),
             "important": string("Only on an important item, which never ages: what it is about. The rows start with "
                                 "the important ones, the costliest and the oldest first.",
-                                enum=["resource", "customer", "deadline", "security", "deletion"]),
+                                enum=["resource", "customer", "deadline", "security"]),
             "per_day": number("EUR per day of the resources an important item is "
                               "about, from the last cost estimate; absent when it is not known.", minimum=0),
         }, required=["code", "item", "text", "has_default", "app"], closed=True),

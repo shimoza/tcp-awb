@@ -52130,48 +52130,6 @@
    "status": "pass"
   },
   {
-   "id": "tests/test_owner_age_1223.py::test_what_makes_an_item_important",
-   "phase": "owner-age-2026-12-23",
-   "name": "what makes an item important",
-   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_what_makes_an_item_important",
-   "status": "pass"
-  },
-  {
-   "id": "tests/test_owner_age_1223.py::test_an_important_item_stays_whatever_its_date_and_default",
-   "phase": "owner-age-2026-12-23",
-   "name": "an important item stays whatever its date and default",
-   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_important_item_stays_whatever_its_date_and_default",
-   "status": "pass"
-  },
-  {
-   "id": "tests/test_owner_age_1223.py::test_a_project_with_living_resources_and_no_question_gets_one",
-   "phase": "owner-age-2026-12-23",
-   "name": "a project with living resources and no question gets one",
-   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_project_with_living_resources_and_no_question_gets_one",
-   "status": "pass"
-  },
-  {
-   "id": "tests/test_owner_age_1223.py::test_a_question_about_the_resource_or_a_day_it_is_wanted_until_leaves_it_out",
-   "phase": "owner-age-2026-12-23",
-   "name": "a question about the resource or a day it is wanted until leaves it out",
-   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_question_about_the_resource_or_a_day_it_is_wanted_until_leaves_it_out",
-   "status": "pass"
-  },
-  {
-   "id": "tests/test_owner_age_1223.py::test_a_parked_project_with_a_machine_is_asked_about_too",
-   "phase": "owner-age-2026-12-23",
-   "name": "a parked project with a machine is asked about too",
-   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_parked_project_with_a_machine_is_asked_about_too",
-   "status": "pass"
-  },
-  {
-   "id": "tests/test_owner_age_1223.py::test_the_list_and_the_mail_open_with_three_important_items",
-   "phase": "owner-age-2026-12-23",
-   "name": "the list and the mail open with three important items",
-   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_list_and_the_mail_open_with_three_important_items",
-   "status": "pass"
-  },
-  {
    "id": "tests/test_owner_age_1223.py::test_the_costliest_and_the_oldest_come_first",
    "phase": "owner-age-2026-12-23",
    "name": "the costliest and the oldest come first",
@@ -52235,6 +52193,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 7462,
+ "total_tests": 7456,
  "checked": "2026-11-22"
 }

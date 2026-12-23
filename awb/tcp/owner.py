@@ -822,8 +822,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="the closed and open waits of project CODE from the wait history: start, end, hours, where")
     s.add_argument("--record", action="store_true",
                    help="record the items in the wait history and print one line (the owner's hourly timer)")
-    s.add_argument("--aged", action="store_true",
-                   help="list the items he did not answer in 14 days: the defaults in force and the parked ones")
+    s.add_argument("--aged", nargs="?", const="", metavar="CODE",
+                   help="list the items he did not answer in 14 days: the defaults in force and the parked ones, of "
+                        "every project or of project CODE")
     s.add_argument("--unpark", metavar="CODE|HANDLE",
                    help="bring the aged and parked items of project CODE, or the one item of HANDLE, back to the "
                         "list: their days count from now")
@@ -904,11 +905,11 @@ def main(argv: list[str] | None = None) -> int:
 
             print("\n".join(ownerwaits.history_lines(a.history, ownerwaits.load())))
             return 0
-        if a.aged:
+        if a.aged is not None:
             from awb import ownerwait
 
             ownerwait.collect(view="all")
-            print("\n".join(ownerwait.aged_lines()))
+            print("\n".join(ownerwait.aged_lines(code=a.aged or None)))
             return 0
         if a.record:
             from awb import ownerwait

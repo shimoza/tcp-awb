@@ -55,11 +55,14 @@ when it matters" (no default, or an act that cannot be taken back). It comes bac
 `awb owner status --unpark CODE|HANDLE`. An owner item without a date waits ownerwaits.PARK_DAYS (21 days, his yes U5
 of 2026-12-21) and is then listed under "parked". Failures, system items, asks and lab runs never age.
 
-Important items never age and come first (`first_three`, the costliest and the oldest): a resource that costs money
-and lives, a customer answer, a deadline, security or rights, a deletion. A project whose resources run without an open
-question about them gets a derived one ("N resources live since DATE, about X EUR per day: keep or stop?",
-awb/liveres.py), so a machine cannot run on unseen. The 08:00 mail shows three important items and on a Monday one
-line on the week (`week_line`).
+Important items never age and come first (`important_items`, the costliest and the oldest). A fact of today makes an item
+important, no word in it: one money line per project whose resources live and bill (`money_items`, awb/liveres.py: the
+open questions that name them merge into it), a day at most 14 days away, an answer to a customer that lies in the
+project (one line per project, 30 days), a tenant in write mode and a lapsed login. A list of more than LIST_MAX lines
+folds (`fold`): the ordinary questions of a project, the decisions and the failed deletes become one line each.
+The 08:00 mail shows
+three important items and one line with the counts; on a Monday one line on the week (`week_line`) and one question per
+project with parked items (`parked_questions`).
 """
 from __future__ import annotations
 
@@ -125,9 +128,15 @@ DECISION_DATE_WITHIN = 60                        # the date of an entry stands i
 LAST_RECORD = ""              # the word of the last record of the wait history in this process (awb owner status --record)
 LAST_PARKED: list = []        # the items `collect` parked in this process (ownerwaits.PARK_DAYS), oldest first
 LAST_AGED: list = []          # the items `collect` found aged in this process (ownerage.DAYS), oldest first
+LAST_MERGED: list = []        # the owner items that went into a money line or an answer line of their project
+LAST_UNCLEAR = 0              # the unclear owner items a folded list left to their projects
 LAST_WAITING: list = []       # the items that wait on him, before `decide` cuts the list of a project
 FIRST_IMPORTANT = 3           # the important items the list and the mail open with
 WEEK_DAYS = 7
+LIST_MAX = 20                 # a list of more lines folds (`fold`)
+MAIL_WHOLE = 8                # a list of at most this many items goes into the mail as it is
+PARKED_SHOWN = 5              # a longer list of the parked items is a count
+WEEK_PROJECTS = 5             # the projects a Monday asks about their parked items
 RESOURCES_ANSWER = ("answer in the project session: keep until a day (it goes into the expiry column of RESOURCES.md) "
                     "or stop")
 
@@ -151,7 +160,7 @@ class Item:
     waited: float | None = None  # hours since the wait history first saw the item (awb/ownerwaits.py), when recorded
     aged: str = ""        # default or parked (awb/ownerage.py): the item is old and waits on him no longer
     since: datetime.date | None = None  # the day it stopped waiting, for an aged item
-    important: str = ""   # why the item never ages: resource, customer, deadline, security, deletion
+    important: str = ""   # the fact that makes it important: resource, customer, deadline, security
     per_day: Decimal | None = None  # EUR per day of the living resources the item is about, when known
     live_since: datetime.date | None = None  # the oldest of these resources
 
@@ -338,20 +347,20 @@ def page_items(p: config.Paths) -> list[dict]:
     The handle and the digest of the whole text name the item for the button of the page: the index moves."""
     from awb import codes, owneranswer
 
-    items, _ = collect(p)
-    rows = [(it, None) for it in items] + [(it, int(it.waited or 0)) for it in LAST_AGED + LAST_PARKED]
+    items, _ = collect(p, folded=False)
+    rows = [(it, None) for it in items] + [(it, int(it.waited or 0)) for it in LAST_MERGED + LAST_AGED + LAST_PARKED]
     out = [{"code": it.label, "item": it.item, "text": it.text,
             "has_default": it.has_default, "app": it.app,
             **({"handle": it.handle, "digest": owneranswer.item_hash(it.source)} if it.handle else {}),
             **({"parked": hours} if hours is not None else {}),
             **({"aged": it.aged, "since": it.since.isoformat()} if it.aged and it.since else {}),
-            **({"important": it.important} if it.important else {}),
+            **({"important": it.important or "resource"} if it.important or it in LAST_MERGED else {}),
             **({"per_day": float(it.per_day)} if it.important and it.per_day is not None else {})}
-           for it, hours in rows if (it.kind == "owner" and it.item is not None or it.kind == "resources")
+           for it, hours in rows if (it.kind == "owner" and it.item is not None or it.kind in ("resources", "answers"))
            and codes.is_project_code(it.label)]
     lead = [id(it) for it in important_items(items)]
-    order = {(it.label, it.item): lead.index(id(it)) for it in items if id(it) in lead}
-    return sorted(out, key=lambda r: order.get((r["code"], r["item"]), len(lead)) if "important" in r else len(lead))
+    order = {(it.label, it.item, it.important): lead.index(id(it)) for it in items if id(it) in lead}
+    return sorted(out, key=lambda r: order.get((r["code"], r["item"], r.get("important")), len(lead)))
 
 
 def validate_status(status: dict) -> None:
@@ -407,16 +416,16 @@ def _validate_decisions(status: dict) -> None:
         if (not isinstance(row, dict) or set(row) - {"handle", "digest", "parked", "aged", "since", "important",
                                                      "per_day"} != keys or
                 not isinstance(row["code"], str) or not codes.is_project_code(row["code"]) or
-                # the derived question about the resources of a project stands in no OPEN.md: it has no place there
-                (row["item"] is None and (row.get("important") != "resource" or "handle" in row)) or
+                # the money line and the answer line of a project stand in no OPEN.md: they have no place there
+                (row["item"] is None and (row.get("important") not in ("resource", "customer") or "handle" in row)) or
                 (row["item"] is not None and (type(row["item"]) is not int or row["item"] < 0)) or
                 not isinstance(row["has_default"], bool) or
                 not isinstance(row["text"], str) or not 0 < len(row["text"]) <= TEXT_MAX or
                 not row["text"].isprintable() or not isinstance(row["app"], str) or
                 not 0 < len(row["app"]) <= 4096 or not row["app"].isprintable() or
-                (row["code"], row["item"]) in seen):
+                (row["code"], row["item"], row["item"] is None and row["important"]) in seen):
             raise status_shape.StatusError("the status field decisions has an unexpected shape")
-        seen.add((row["code"], row["item"]))
+        seen.add((row["code"], row["item"], row["item"] is None and row["important"]))
 
 
 def _valid_age(row: dict) -> bool:
@@ -428,7 +437,7 @@ def _valid_age(row: dict) -> bool:
             aged not in ownerage.STATES or "parked" not in row or not isinstance(since, str)
             or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", since)):
         return False
-    if "important" in row and row["important"] not in ("resource", "customer", "deadline", "security", "deletion"):
+    if "important" in row and row["important"] not in ("resource", "customer", "deadline", "security"):
         return False
     cost = row.get("per_day", 0)
     return type(cost) in (int, float) and 0 <= cost < 10 ** 6
@@ -984,8 +993,8 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
                 and clock - float(run["last_ts"]) < RUN_USED_HOURS * 3600)
         out.append(Item(str(run.get("project") or "?"), _short(text), WHERE_SESSION,
                         "awb lab run end --tenant %s" % run["tenant"], source=text, quiet=used,
-                        # a failed delete is a failure: it stands in every list and mail, not behind the first three
-                        important="resource" if left and run["why"] == "open" else ""))
+                        extra="open" if run["why"] == "open" and not run.get("held") else "failed" if
+                        run["why"] != "open" else ""))
     try:
         kept = labruns.kept(p, now)
     except Exception:
@@ -1001,7 +1010,7 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
     for k in buckets:
         text = "lab run %s kept %s %s on %s" % (k.get("run"), k.get("kind"), k.get("name"), k.get("tenant"))
         out.append(Item(str(k.get("project") or "?"), _short(text), WHERE_SESSION,
-                        "awb lab kept drop %s" % k.get("name"), source=text, important="resource"))
+                        "awb lab kept drop %s" % k.get("name"), source=text, extra="open"))
     return out
 
 
@@ -1013,7 +1022,8 @@ def tenant_mode_items(path: Path | None = None) -> list[Item]:
     out: list[Item] = []
     for alias, e in sorted(tenantmode.read(path).items()):
         text = "customer tenant in write mode since %s: %s" % (e["since"], e.get("note") or "no note")
-        out.append(Item(alias, _short(text), WHERE_TERMINAL, "awb tenant mode %s readonly" % alias, source=text))
+        out.append(Item(alias, _short(text), WHERE_TERMINAL, "awb tenant mode %s readonly" % alias, source=text,
+                        important="security"))
     return out
 
 
@@ -1277,7 +1287,8 @@ def client_items(path: Path | None = None) -> list[Item]:
 
     try:
         view = clients.read(path)
-        out = [Item("login", text, WHERE_TERMINAL, clients.login_command(role), source="claude login %s" % role)
+        out = [Item("login", text, WHERE_TERMINAL, clients.login_command(role), source="claude login %s" % role,
+                    important="security")
                for role, text in clients.warnings(view)]
         old = clients.old_build(view)
         return out + ([Item("build client", old, "", kind="dev", source="build client old")] if old else [])
@@ -1287,8 +1298,8 @@ def client_items(path: Path | None = None) -> list[Item]:
 
 def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path | None = None,
             view: str = "decisions", code: str | None = None, record: bool = False,
-            now: datetime.datetime | None = None) -> tuple[list[Item], int]:
-    """The items of VIEW (see `decide`) and the count of parked projects. With RECORD the
+            now: datetime.datetime | None = None, folded: bool = True) -> tuple[list[Item], int]:
+    """The items of VIEW (see `decide`; a long list of decisions is folded, see `fold`, unless FOLDED is off) and the count of parked projects. With RECORD the
     items of every view go into the wait history (awb/ownerwaits.py) first and each item carries its hours; a history
     that cannot be written leaves the items without hours."""
     from awb import devask, liveres, projects
@@ -1332,8 +1343,9 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
             steps = statusstep.of("%s: %s" % (it.label, it.text))
             if steps and not statusstep.his(steps):
                 it.kind = "dev"           # a status line whose step is not his: off his list, on the dev view
-    items += resource_items(p, items, world := liveres.World(p, now))
-    global LAST_PARKED, LAST_AGED, LAST_WAITING
+    world = liveres.World(p, now)
+    merged = money_items(p, items, world, now)
+    global LAST_PARKED, LAST_AGED, LAST_WAITING, LAST_MERGED
     if record:
         global LAST_RECORD
         LAST_RECORD = record_waits(p, items, online, now, world)
@@ -1344,25 +1356,37 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
             it.waited = max(it.waited or 0.0, since[id(it)])
     LAST_AGED = sorted((it for it in items if it.aged), key=lambda it: (it.since, it.label, it.handle))
     items, LAST_PARKED = park([it for it in items if not it.aged], now)
+    LAST_MERGED = answer_items(items)
+    lines = [it for it in LAST_MERGED if it.kind == "answers"]
+    LAST_MERGED = [it for it in LAST_MERGED if it.kind != "answers"] + merged
+    if view != "all":
+        items += lines
+        gone = {id(it) for it in LAST_MERGED}
+        items = [it for it in items if id(it) not in gone]
     LAST_WAITING = [it for it in items if it.kind in QUESTIONS and not it.quiet and not it.unclear]
-    return decide(items, view, code), parked
+    global LAST_UNCLEAR
+    LAST_UNCLEAR = 0
+    out = decide(items, view, code)
+    return fold(out, items) if folded and view == "decisions" else out, parked
 
 
-QUESTIONS = ("owner", "decision", "resources")
-"""The kinds that ask him something: an item of an OPEN.md, a decision of build/OPEN.md and the derived question about
+QUESTIONS = ("owner", "decision", "resources", "answers")
+"""The kinds that ask him something: an item of an OPEN.md, a decision of build/OPEN.md and the lines on
 the resources of a project."""
 
 
-def resource_items(p: config.Paths, items: list[Item], world) -> list[Item]:
-    """One derived question per project whose living resources cost money and that no open owner item asks about
-    (liveres.derived). A parked or closed project counts too: a machine does not stop with its project."""
-    from awb import codes, liveres, projects
+def money_items(p: config.Paths, items: list[Item], world, now: datetime.datetime | None = None) -> list[Item]:
+    """Add the money line of each project whose resources live and bill (liveres.line) to ITEMS and return the open
+    questions that name one of them: they merge into that line, whatever their age (a near day keeps its own line).
+    A parked or closed project counts too: a machine does not stop with its project."""
+    from awb import codes, liveres, ownerage, projects
 
-    asked: dict[str, list[str]] = {}
+    today = world.now.date()
+    asked: dict[str, list[Item]] = {}
     for it in items:
-        if it.kind == "owner" and not it.unclear:
-            asked.setdefault(it.label, []).append(it.source)
-    out = []
+        if it.kind == "owner" and not it.unclear and not it.quiet and not ownerage.near_day(it.source, today):
+            asked.setdefault(it.label, []).append(it)
+    merged: list[Item] = []
     try:
         rows = projects.load(p)
     except Exception:
@@ -1370,11 +1394,91 @@ def resource_items(p: config.Paths, items: list[Item], world) -> list[Item]:
     for r in rows:
         if r.state == "deleted" or not codes.is_project_code(r.code) or Path(r.path) != p.projects_root / r.code:
             continue
-        q = liveres.derived(world.of(r.code) or [], asked.get(r.code, []), world.now)
-        if q is not None:
-            out.append(Item(r.code, _short(q.text), WHERE_SESSION, RESOURCES_ANSWER, "resources",
-                            app=project_app(p, r.code, Path(r.path)), source="live resources of %s" % r.code,
-                            important="resource", per_day=q.per_day, live_since=q.since))
+        live = world.of(r.code)
+        hits = [(it, found) for it in asked.get(r.code, []) if (found := liveres.named(it.source, live))]
+        q = liveres.line(live, [x for _, found in hits for x in found], world.now)
+        if q is None:
+            continue
+        for it, _ in hits:
+            it.extra = "money"
+            merged.append(it)
+        n = len(hits)
+        brief = q.text if len(q.text) <= TEXT_MAX else q.text.removesuffix(": keep or stop?")
+        items.append(Item(r.code, _short(brief), WHERE_SESSION, RESOURCES_ANSWER + (
+            "\n%d open question%s it: awb owner status --all %s" % (n, " names" if n == 1 else "s name", r.code)
+            if n else ""), "resources", app=project_app(p, r.code, Path(r.path)),
+            source="live resources of %s" % r.code, shown=q.text, important="resource", per_day=q.per_day, live_since=q.since))
+    return merged
+
+
+def answer_items(items: list[Item]) -> list[Item]:
+    """The answers to a customer as one line per project: a single one stays as it is, of several the items and the
+    one line (kind answers) that stands for them come back."""
+    per: dict[str, list[Item]] = {}
+    for it in items:
+        if it.kind == "owner" and it.important == "customer":
+            per.setdefault(it.label, []).append(it)
+    out: list[Item] = []
+    for code, mine in per.items():
+        if len(mine) < 2:
+            continue
+        first = min(it.live_since for it in mine)
+        out += mine + [Item(code, "%d answers to the customer wait since %s" % (len(mine), first), WHERE_SESSION,
+                            "awb owner status --all %s" % code, "answers", app=mine[0].app, source="answers of %s" % code,
+                            important="customer", live_since=first,
+                            waited=max((it.waited or 0.0 for it in mine), default=None))]
+    return out
+
+
+def fold(shown: list[Item], items: list[Item]) -> list[Item]:
+    """SHOWN, a list of the view "decisions", with at most about LIST_MAX lines: a longer one keeps every important
+    item, every failure and every system item and folds the rest from ITEMS, the list before the cut per project. One
+    line per project for its ordinary questions, one for the decisions of the Workbench, one per project for lab
+    runs with failed deletes and one for the late answers of development; an open lab run or a kept bucket is in the
+    money line of its project. An unclear question waits on its project and is counted by `render` alone."""
+    if len(shown) <= LIST_MAX:
+        return shown
+    global LAST_UNCLEAR
+    LAST_UNCLEAR = sum(1 for it in items if it.unclear and not it.quiet and it.kind == "owner")
+    money = {it.label for it in shown if it.kind == "resources"}
+    groups: dict[tuple, list[Item]] = {}
+    out: list[Item] = []
+    for it in shown:
+        if it.kind in ("more", "owner", "decision") and not it.important:
+            continue
+        if it.extra == "open" and it.label in money:
+            continue
+        if it.extra == "failed" or it.kind == "dev-overdue":
+            key = (it.extra or it.kind, it.label if it.extra else "")
+            if key not in groups:
+                out.append(Item(it.label if it.extra else "development", "", it.where, it.block, it.kind,
+                                source=it.source))
+                groups[key] = [out[-1]]
+            groups[key].append(it)
+            continue
+        out.append(it)
+    for (what, _), (line, *mine) in groups.items():
+        n = len(mine)
+        if n == 1:
+            out[out.index(line)] = mine[0]
+        elif what == "failed":
+            line.text, line.waited = "%d lab runs ended with failed deletes" % n, max(i.waited or 0.0 for i in mine)
+            line.block = "\n".join(dict.fromkeys(i.block for i in mine if i.block))
+        else:
+            line.kind, line.where, line.text = "", "", "%d answers of development are late: awb dev status" % n
+            line.block = None
+    for kind, text in (("owner", "%d open question%s"), ("decision", "%d open decision%s of build/OPEN.md")):
+        per: dict[str, list[Item]] = {}
+        for it in items:
+            if it.kind == kind and not it.unclear and not it.quiet and not it.important:
+                per.setdefault(it.label, []).append(it)
+        for label, mine in per.items():
+            if len(mine) == 1:
+                out.append(mine[0])
+                continue
+            out.append(Item(label, text % (len(mine), "s"), WHERE_SESSION if kind == "owner" else WHERE_STEERING,
+                            "awb owner status --all %s" % label, "folded", item=len(mine),
+                            waited=max((i.waited or 0.0 for i in mine), default=None)))
     return out
 
 
@@ -1382,43 +1486,45 @@ def classify(items: list[Item], entries: list[dict], world, now: datetime.dateti
     """Say of each open question whether it is important, and of each other one that is old what became of it
     (awb/ownerage.py). ENTRIES is the wait history: an owner item waits from its date or from the first sight or the
     last touch of its text when that is later, so an item that changed starts again; a decision from its date, or
-    from the change when another entry of the diary ended as it came. A new text the history has not seen yet is
-    a change of now. An item the history never holds (unclear) counts by its date alone."""
-    from awb import liveres, ownerage, owneranswer, ownerwaits
+    from the change when another entry of the diary ended as it came. A text the history has not seen
+    yet is new to him, whatever its date. An item the history never holds (unclear) counts by its date alone. Important is a day that is
+    near and an answer to the customer that lies in the project; the money line of a project is `money_items`."""
+    from awb import ownerage, owneranswer, ownerwaits, projects
 
     now = now or datetime.datetime.now(datetime.timezone.utc)
     current = {e["key"]: e for e in entries if e["end"] is None}
     ended = {(e["code"], e["end"]) for e in entries if e["end"]}
-    known = {e["code"] == DECISION_LABEL for e in entries}
-    lives: dict[str, list | None] = {}
+    customers = {}
+    try:
+        customers = {r.code: Path(r.path) for r in projects.load(world.p) if r.customer != projects.NO_CUSTOMER} \
+            if world is not None else {}
+    except Exception:
+        pass
     for it in items:
         if it.kind not in ("owner", "decision") or it.quiet or it.kind == "owner" and is_scrub_report(it.source):
             continue                        # a report on the scrub of an import is an ask to development
-        live = []
-        if it.kind == "owner":
-            if it.label not in lives:
-                lives[it.label] = world.of(it.label)
-            live = lives[it.label]
-        hits = liveres.named(it.source, live or [])
-        why = ownerage.important(it.source, now.date(), bool(hits), None if live is None else bool(live))
-        if why and it.unclear:
-            continue                        # it never ages, but the project rewrites it before he can act on it
-        it.important = why
-        if why:
-            it.per_day = liveres.per_day(hits)
-            it.live_since = min((r.since for r in hits if r.since), default=None)
+        if ownerage.near_day(it.source, now.date()) and not it.unclear:
+            it.important = "deadline"
             continue
+        if it.extra == "money":
+            continue                        # merged into the money line of its project
         day = (ownerage.stated_day(it.source) if it.kind == "owner"
                else _decision_day(it.source) if ownerage.DECISIONS_AGE else None)
+        entry = current.get(ownerwaits.item_key(it))
+        root = customers.get(it.label) if it.kind == "owner" and not it.unclear else None
+        if root is not None and ownerage.names_answer(it.source, root):
+            begun = ownerage.midnight(day) if day else ownerwaits.parse(entry["first"]) if entry else now
+            if now - begun < datetime.timedelta(days=ownerage.ANSWER_DAYS):
+                it.important, it.live_since = "customer", begun.date()
+                continue
         if day is None:
             continue
         start = ownerage.midnight(day)
-        entry = current.get(ownerwaits.item_key(it))
         if entry is not None:
             seen = entry.get("touched") or (entry["first"] if it.kind == "owner"
                                             or (entry["code"], entry["first"]) in ended else None)
             start = max(start, ownerwaits.parse(seen)) if seen else start
-        elif not it.unclear and (it.kind == "decision") in known:
+        elif not it.unclear:
             continue
         gone = ownerage.since(start, now)
         if gone is not None:
@@ -1480,14 +1586,15 @@ def _annotate_only(items: list[Item], skip: list[Item] = (), now: datetime.datet
 
 
 def park(items: list[Item], now: datetime.datetime | None = None) -> tuple[list[Item], list[Item]]:
-    """(the items that stay, the parked ones): an owner item of a project that waits ownerwaits.PARK_DAYS or longer
+    """(the items that stay, the parked ones): an owner item of a project without a date that waits ownerwaits.PARK_DAYS or longer
     since it was last touched is parked (his yes U5 of 2026-12-21). An important item, a failure, a lab run, a system
     item or an item without hours never is."""
-    from awb import codes, ownerwaits
+    from awb import codes, ownerage, ownerwaits
 
     stay, parked = [], []
     for it in items:
-        if (it.waited is not None and it.kind == "owner" and not it.important and codes.is_project_code(it.label)
+        if (it.waited is not None and it.kind == "owner" and not it.important and it.extra != "money"
+                and ownerage.stated_day(it.source) is None and codes.is_project_code(it.label)
                 and it.waited >= ownerwaits.PARK_DAYS * 24):
             parked.append(it)
         else:
@@ -1509,7 +1616,7 @@ def record_waits(p: config.Paths, items: list[Item], skip: list[Item] = (),
                  now: datetime.datetime | None = None, world=None) -> str:
     """Record ITEMS in the wait history, give each its hours and its age (`classify`) and write the summary and the
     list of the aged items of the shared side. Returns a word for `awb owner status --record`."""
-    from awb import codes, liveres, owneranswer, ownerwaits
+    from awb import codes, liveres, ownerage, owneranswer, ownerwaits
 
     measured = waiting(items, skip)
     world = world or liveres.World(p, now)
@@ -1524,7 +1631,8 @@ def record_waits(p: config.Paths, items: list[Item], skip: list[Item] = (),
             it = by_key.get(e["key"]) if e["end"] is None else None
             if it is not None and it.aged:
                 e["aged"] = it.aged
-            elif it is not None and (it.kind != "owner" or it.important):
+            elif it is not None and (it.kind != "owner" or it.important or it.extra == "money"
+                                      or ownerage.stated_day(it.source) is not None):
                 e["held"] = True
 
     try:
@@ -1548,19 +1656,21 @@ def count(items: list[Item]) -> int:
 
 def cost_text(it: Item) -> str:
     """`, 12.30 EUR per day` of an important item about resources; an unknown cost is said and never guessed. The
-    derived question names its cost itself."""
+    money line names its cost itself."""
     if it.kind == "resources" or it.important != "resource":
         return ""
     return ", cost not known" if it.per_day is None else ", about %s EUR per day" % it.per_day
 
 
-def aged_lines(aged: list[Item] | None = None, parked_items: list[Item] | None = None) -> list[str]:
+def aged_lines(aged: list[Item] | None = None, parked_items: list[Item] | None = None,
+               code: str | None = None) -> list[str]:
     """`awb owner status --aged`: the defaults in force, the parked items, the undated ones older than
-    ownerwaits.PARK_DAYS, each with its handle, and how one comes back."""
-    from awb import ownerage, owneranswer, ownerwaits, projects
+    ownerwaits.PARK_DAYS, each with its handle, and how one comes back; of project CODE alone
+    when it is given."""
+    from awb import ownerage, ownerwaits
 
-    aged = LAST_AGED if aged is None else aged
-    parked_items = LAST_PARKED if parked_items is None else parked_items
+    aged = [it for it in (LAST_AGED if aged is None else aged) if code in (None, it.label)]
+    parked_items = [it for it in (LAST_PARKED if parked_items is None else parked_items) if code in (None, it.label)]
     if not aged and not parked_items:
         return ["no owner item is aged"]
 
@@ -1586,6 +1696,38 @@ def aged_lines(aged: list[Item] | None = None, parked_items: list[Item] | None =
     out.append("bring one back: awb owner status --unpark HANDLE (or a project code); answer one: "
                "awb owner answer HANDLE --default | --word TEXT, a decision in the steering session")
     return out
+
+
+def counts_line(items: list[Item]) -> str:
+    """`and 14 more: 4 important, 3 with questions of the projects, 1 with decisions, 6 others: awb owner status`."""
+    n = count(items)
+    important = sum(1 for it in items if it.important)
+    asked = sum(1 for it in items if not it.important and (it.kind == "owner" or it.kind == "folded"
+                                                           and it.label != DECISION_LABEL))
+    decided = sum(1 for it in items if not it.important and it.label == DECISION_LABEL and it.kind != "more")
+    said = [text % k for k, text in ((important, "%d important"), (asked, "%d with questions of the projects"),
+                                     (decided, "%d with decisions"), (n - important - asked - decided, "%d others")) if k]
+    return "and %d more: %s: awb owner status" % (n, ", ".join(said) or "none")
+
+
+def parked_questions(p: config.Paths) -> list[str]:
+    """The one question of the week per project with parked items, at most WEEK_PROJECTS of them, the projects with the
+    latest work (their STATE.md) first."""
+    from awb import codes
+
+    per: dict[str, int] = {}
+    for it in LAST_AGED + LAST_PARKED:
+        if it.aged != "default" and codes.is_project_code(it.label):
+            per[it.label] = per.get(it.label, 0) + 1
+
+    def worked(code: str) -> float:
+        try:
+            return (p.projects_root / code / "STATE.md").stat().st_mtime
+        except OSError:
+            return 0.0
+    return ["%s: %d old question%s parked, still relevant? awb owner status --aged %s" % (
+        code, per[code], "" if per[code] == 1 else "s", code)
+        for code in sorted(per, key=lambda c: (-worked(c), c))[:WEEK_PROJECTS]]
 
 
 def _default(it: Item) -> str:
@@ -1619,10 +1761,11 @@ def week_line(now: datetime.datetime | None = None) -> str:
 
 def render(items: list[Item], parked: int, note_lines: list[str] | tuple = (),
            parked_items: list[Item] | None = None, aged: list[Item] | None = None, mail: bool = False) -> list[str]:
-    """The list: the failed units, the first three important items, then one line per item, the block indented under it, the parked items with their age, then the notes. A
-    status line that names no step gets its step lines under it (`statusstep.lines`: whose step it is and the
+    """The list: the failed units, the first three important items, then one line per item, the block
+    indented under it, the parked items (their count alone when they are many), then the notes. A status line that names no step gets its step lines under it (`statusstep.lines`: whose step it is and the
     command). PARKED_ITEMS and AGED None take the ones of the last `collect`; of the aged ones it says the counts. The
-    MAIL shows no other important item than the first three and says nothing of what is parked or aged."""
+    MAIL says nothing of what is parked or aged; one of more than MAIL_WHOLE items shows the failed units, the first
+    three important items and one line with the counts of the rest."""
     from awb import ownerwaits, statusstep
 
     parked_items = LAST_PARKED if parked_items is None else parked_items
@@ -1637,16 +1780,18 @@ def render(items: list[Item], parked: int, note_lines: list[str] | tuple = (),
     first = ranked[:FIRST_IMPORTANT]
     lead = {id(it) for it in first}
     failed = [it for it in items if it.kind == "failed"]
-    rest = [it for it in items if it.kind != "failed" and id(it) not in lead
-            and not (mail and it.important and it.kind != "failed")]
+    rest = [it for it in items if it.kind != "failed" and id(it) not in lead]
     more = len(ranked) - len(first)
+    short = mail and count(items) > MAIL_WHOLE
+    if short:
+        rest = []
     for it in failed + ([None] if first else []) + first + ([True] if more else []) + rest:
         if it is None:
             lines.append("important, the costliest and the oldest first:")
             continue
         if it is True:
-            lines.append("%d more important item%s%s" % (more, "" if more == 1 else "s",
-                                                         ": awb owner status" if mail else " in the list below"))
+            if not short:
+                lines.append("%d more important item%s in the list below" % (more, "" if more == 1 else "s"))
             continue
         if it.kind in ("more", "dev-overdue"):
             lines.append(it.text)
@@ -1668,9 +1813,17 @@ def render(items: list[Item], parked: int, note_lines: list[str] | tuple = (),
             lines.append("    %s" % ln)
         if not it.where:
             lines += statusstep.lines(line)
+    if short:
+        lines.append(counts_line([it for it in items if it.kind != "failed" and id(it) not in lead]))
+    if any(it.kind == "folded" or it.kind == "owner" for it in items) and LAST_UNCLEAR and not mail:
+        lines.append("%d unclear item%s of OPEN.md wait on their projects, not on you: awb owner status --all" % (
+            LAST_UNCLEAR, "" if LAST_UNCLEAR == 1 else "s"))
     if parked:
         lines.append("%d parked project%s not listed" % (parked, "" if parked == 1 else "s"))
-    if parked_items:
+    if len(parked_items) > PARKED_SHOWN:
+        lines.append("parked: %d items without a date, older than %d days: awb owner status --aged" % (
+            len(parked_items), ownerwaits.PARK_DAYS))
+    elif parked_items:
         lines.append("parked: %d item%s older than %d days, back when touched (awb owner status --unpark CODE)" % (
             len(parked_items), "" if len(parked_items) == 1 else "s", ownerwaits.PARK_DAYS))
         for it in parked_items:
@@ -1707,7 +1860,7 @@ def mail(p: config.Paths | None = None, send=None, queue: Path | None = None, ru
          now: datetime.datetime | None = None) -> str:
     """The daily mail (the owner's timer, 08:00 Europe/Berlin): the list through the key service's notify, the way
     `mail_owner_commands` sends. The mail goes to the owner, so it is inside (B-089): the body is sent as written, with
-    no content check; nothing is sent for an empty list. It opens with three important items; what aged or was parked
+    no content check; nothing is sent for an empty list. It names three important items and counts the rest; what aged or was parked
     has one line on a Monday and none on another day. Returns a word: "sent", "empty" or "not sent: why"."""
     p = p or config.paths()
     from awb import when
@@ -1715,14 +1868,14 @@ def mail(p: config.Paths | None = None, send=None, queue: Path | None = None, ru
     items, parked = collect(p, queue, runs, now=now)
     note_lines = notes(p=p, view="decisions")
     monday = when.today(now or datetime.datetime.now(datetime.timezone.utc)).weekday() == 0
-    week = week_line(now) if monday else ""
+    week = [ln for ln in [week_line(now)] + parked_questions(p) if ln] if monday else []
     if not items and not note_lines and not week:
         return "empty"
     if send is None:
         return "not sent: no mail path"      # `awb owner status --mail` (awb/tcp/owner.py) passes the key service's
     lines = render(items, parked, note_lines, parked_items=[], mail=True)
     if week:
-        lines.insert(1, week)               # near the top: a long mail loses its end (`fit`)
+        lines[1:1] = week      # near the top: a long mail loses its end (`fit`)
     unclear = sum(1 for it in items if it.unclear)
     if unclear:
         lines.insert(1, "%d unclear item%s, the project rewrites %s" % (

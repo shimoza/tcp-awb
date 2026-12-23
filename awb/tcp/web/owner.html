@@ -874,7 +874,7 @@ function loadDecisions(){
     var pb=el("parked");clear(pb);
     el("parked-hint").textContent=parked.length?parked.length+" parked":"none";
     if(!parked.length){empty(pb,3,"No parked item.");}
-    parked.forEach(function(item){var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);cell(tr,(item.aged==="default"?"default in force since "+item.since+", ":item.aged==="parked"?"needs your word when it matters, since "+item.since+", ":"")+(item.parked>=48?Math.floor(item.parked/24)+" days":item.parked+" h"));pb.appendChild(tr);});
+    parked.forEach(function(item){var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);cell(tr,(item.important?"in the "+(item.important==="customer"?"answer":"money")+" line of its project, ":item.aged==="default"?"default in force since "+item.since+", ":item.aged==="parked"?"needs your word when it matters, since "+item.since+", ":"")+(item.parked>=48?Math.floor(item.parked/24)+" days":item.parked+" h"));pb.appendChild(tr);});
     var body=el("decisions");clear(body);
     el("decisions-note").textContent=d.stale?"The decisions are older than five minutes ("+when(d.written)+"). Reload for the latest status.":"";
     if(!d.items.length){empty(body,3,"No decisions.");return true;}

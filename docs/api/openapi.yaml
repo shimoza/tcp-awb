@@ -13967,7 +13967,7 @@ components:
           type:
             - integer
             - "null"
-          description: "Original zero-based projects._owner_items index in OPEN.md, before filtering; null on the derived question about the living resources of a project, which stands in no OPEN.md."
+          description: "Original zero-based projects._owner_items index in OPEN.md, before filtering; null on the money line and the answer line of a project, which stand in no OPEN.md."
           minimum: 0
         text:
           type: string
@@ -13989,7 +13989,7 @@ components:
           pattern: "^[0-9a-f]{16}$"
         parked:
           type: integer
-          description: "Only on an item that waits on him no longer: the hours since its last touch. It is not in the open list and not in its count; it comes back when it is touched. With aged: an item with a date, 14 days old; without: one without a date, 21 days (504 h) old (his yes U5 of 2026-12-21)."
+          description: "Only on an item that waits on him no longer: the hours since its last touch. It is not in the open list and not in its count; it comes back when it is touched. With important: the item went into the money line or the answer line of its project. With aged: an item with a date, 14 days old; without: one without a date, 21 days (504 h) old (his yes U5 of 2026-12-21)."
           minimum: 0
         aged:
           type: string
@@ -14009,7 +14009,6 @@ components:
             - customer
             - deadline
             - security
-            - deletion
         per_day:
           type: number
           description: "EUR per day of the resources an important item is about, from the last cost estimate; absent when it is not known."
