@@ -1623,8 +1623,14 @@ def build(p: config.Paths, *, out: Path | None = None, today: datetime.date | No
         raise
     except labnames.LabNamesError as err:
         raise DatasetError("the dataset build failed: %s; no replacement was published" % err) from None
-    except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError, kb.KBError,
-            price.PriceError, register.RegisterError, gate.GateError) as err:
+    except (kb.KBError, register.RegisterError, gate.GateError) as err:
+        # the text of these three carries no value by their own rule (ids, classes, counts, lines): the class
+        # alone, "(KBError)", left the reader with no cause and nothing to do next
+        raise DatasetError("the dataset build failed (%s: %s); no replacement was published" % (
+            type(err).__name__, " ".join(str(err).split())[:300])) from None
+    except OSError as err:
+        raise DatasetError("the dataset build failed (%s); no replacement was published" % oserr.line(err)) from None
+    except (ValueError, TypeError, KeyError, RecursionError, OverflowError, price.PriceError) as err:
         raise DatasetError("the dataset build failed (%s); no replacement was published" % type(err).__name__) from None
 
 

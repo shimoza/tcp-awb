@@ -51330,8 +51330,43 @@
    "name": "the commands say it as a process",
    "run": ".venv/bin/pytest tests/test_oserr_1223.py::test_the_commands_say_it_as_a_process[argv2-the path given as word 4 of the command is not there: check the path]",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err0-KBError: entry 2026-10-01-ab12 has no grade]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build says what the knowledge base the register or the gate said",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err0-KBError: entry 2026-10-01-ab12 has no grade]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err1-RegisterError: line 4: three fields expected]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build says what the knowledge base the register or the gate said",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err1-RegisterError: line 4: three fields expected]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err2-GateError: git diff failed]",
+   "phase": "bughunt-2026-12-23",
+   "name": "the build says what the knowledge base the register or the gate said",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_the_build_says_what_the_knowledge_base_the_register_or_the_gate_said[err2-GateError: git diff failed]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_an_operating_system_error_says_its_cause_and_no_file_name",
+   "phase": "bughunt-2026-12-23",
+   "name": "an operating system error says its cause and no file name",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_an_operating_system_error_says_its_cause_and_no_file_name",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_dataset_build_cause_1223.py::test_another_error_keeps_its_class_only",
+   "phase": "bughunt-2026-12-23",
+   "name": "another error keeps its class only",
+   "run": ".venv/bin/pytest tests/test_dataset_build_cause_1223.py::test_another_error_keeps_its_class_only",
+   "status": "pass"
   }
  ],
- "total_tests": 7333,
+ "total_tests": 7338,
  "checked": "2026-11-22"
 }
