@@ -1511,6 +1511,10 @@ never a value), as is a gate that cannot run. The root path imports neither
 - `awb/tcp/web/availability.py`: `build(paths, today=None) -> dict` puts the rows of `factsflavors.build_availability`
   into one row per service with `regions[region].offered` yes, no or open; `answer(paths, query) -> (status, data)` keeps
   it `KEEP_SECONDS` (the snapshots are large and change once a week). Route: `reader_api.ROUTES["/api/availability"]`.
+- `deskask.report(p, login, fact, text) -> Path` writes a reader's report as a desk ask of `codes.CONSOLE` (`tcp-read`,
+  which `new_project_code` never gives out); `NoFact`, `TooMany` and `devask.AskError` say why not. `deskask.close` of
+  such an ask keeps the note in the ask. Way: `gateway.FACT_REPORT` (the session's login goes along as `X-AWB-Login`,
+  never the client's) to `create_api.FACT_REPORT` on the project socket.
 - `tests/portalpage.py`: `run(code, answers, hash_)` runs the page's own script under node over a tiny DOM.
 
 ## The Ask API (2026-10-13)

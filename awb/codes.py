@@ -47,6 +47,10 @@ OWN_ID_RE = re.compile(r"(?<![\w-])(?:%s|%s)(?![\w-])" % (KB, FILE_ID))
 """an id the Workbench gives itself and that is never a name: a fact id (KB-Q7M4) or a file id (F-Q7M4.1); the
 commit gate and the short text rules do not read one as a name (Q-0010)"""
 
+CONSOLE = "tcp-read"
+"""the sender of a desk ask that no project wrote: a reader of the console who reports a wrong fact (awb/deskask.py). It
+has the shape of a project code, so every list of the asks shows it, and is never given to a project"""
+
 PROJECT_RE = re.compile(r"\b%s\b" % PROJECT)
 CUST_RE = re.compile(r"\b%s\b" % CUST)
 KB_RE = re.compile(r"\b%s\b" % KB)
@@ -98,7 +102,7 @@ def new_project_code(platform: str, existing: set[str] | frozenset[str] = frozen
         raise ValueError("unknown platform: %s" % platform)
     for _ in range(1000):
         c = "%s-%s" % (platform, _id().lower())
-        if c not in existing:
+        if c not in existing and c != CONSOLE:
             return c
     raise RuntimeError("could not find a free project code")
 

@@ -209,6 +209,11 @@ counts (maximum and capped, disk and storage), a tag that names the service coun
 fact with an amount. A fact lists the words of the question it does not mention. When every fact lacks one, the page
 says that the answer may not be checked yet: a missing fact is never made up.
 
+"Report a wrong fact" stands at every fact. The report (`POST /api/kb/report`, what is wrong and where the right answer
+stands, at most 1000 characters) becomes a desk ask with the login and the fact id: the desk sees it at its next prompt
+and with `awb desk list`, the owner under Open work of the owner console. No mail and nothing outside the host. Ten
+reports an hour per login and 50 open ones are the limits.
+
 **Prices** reads the public price list at the moment of the lookup (`GET /api/price`). An hourly rate stands beside its
 month of 730 hours, the average month `awb price pool` counts with; Reserved for 12, 24 and 36 months is the amount per
 month and "paid upfront" the total of the term divided by its months (KB-DXYK). A zero of the list is never shown as a

@@ -52268,8 +52268,57 @@
    "name": "the page and the service have the same limits",
    "run": ".venv/bin/pytest tests/test_console_ask_1224.py::test_the_page_and_the_service_have_the_same_limits",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_a_report_is_an_open_desk_ask_with_the_login_the_fact_and_its_text",
+   "phase": "console-polish-2026-12-24",
+   "name": "a report is an open desk ask with the login the fact and its text",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_a_report_is_an_open_desk_ask_with_the_login_the_fact_and_its_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_the_desk_closes_a_report_without_a_project_and_keeps_its_note",
+   "phase": "console-polish-2026-12-24",
+   "name": "the desk closes a report without a project and keeps its note",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_the_desk_closes_a_report_without_a_project_and_keeps_its_note",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_a_report_that_does_not_read_writes_nothing",
+   "phase": "console-polish-2026-12-24",
+   "name": "a report that does not read writes nothing",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_a_report_that_does_not_read_writes_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_open_reports_have_a_ceiling_and_the_code_of_the_console_is_never_a_project",
+   "phase": "console-polish-2026-12-24",
+   "name": "open reports have a ceiling and the code of the console is never a project",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_open_reports_have_a_ceiling_and_the_code_of_the_console_is_never_a_project",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_the_service_takes_the_login_from_the_gateway_alone",
+   "phase": "console-polish-2026-12-24",
+   "name": "the service takes the login from the gateway alone",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_the_service_takes_the_login_from_the_gateway_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_the_gateway_hands_on_the_login_and_limits_the_tries",
+   "phase": "console-polish-2026-12-24",
+   "name": "the gateway hands on the login and limits the tries",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_the_gateway_hands_on_the_login_and_limits_the_tries",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_fact_report_1224.py::test_every_fact_has_the_button_and_the_form_sends_the_id",
+   "phase": "console-polish-2026-12-24",
+   "name": "every fact has the button and the form sends the id",
+   "run": ".venv/bin/pytest tests/test_console_fact_report_1224.py::test_every_fact_has_the_button_and_the_form_sends_the_id",
+   "status": "pass"
   }
  ],
- "total_tests": 7467,
+ "total_tests": 7474,
  "checked": "2026-11-22"
 }

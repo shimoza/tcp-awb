@@ -943,6 +943,12 @@ def _schemas_error(summary: dict) -> dict:
             "withheld": integer("Facts left out because a name registered after their add stands in them."),
             "facts": array(ref("KbFact"), "At most 30 facts that are not retired, best match first."),
         }, description="The facts that carry the words searched for."),
+        "FactReport": obj({
+            "fact": string("The id of the fact.", pattern="^%s$" % codes.KB_WIDE),
+            "text": string("What is wrong and where the right answer stands: 1 to 1000 characters after trimming.",
+                           minLength=1, maxLength=1000),
+        }, closed=True),
+        "FactReportSent": obj({"message": string("What happens now, for the reader.")}),
         "PriceRecord": obj({
             "flavor": string("The flavor, empty for a product without one."),
             "name": string("The product name."),
@@ -2788,6 +2794,30 @@ def _reference_paths() -> dict:
                            "counted in withheld and never shown. Reads the knowledge base only.",
                 parameters=[query("q", "The words to search for, cut to 200 characters.", True)],
                 state="deployed"),
+        },
+        "/api/kb/report": {
+            "post": operation("reportFact", "reference", "Say that a fact is wrong.", {
+                "201": answer("Stored for the owner side.", ref("FactReportSent"), {"sent": {
+                    "message": "Thank you. The report went to the owner side of this console. When the fact is "
+                               "corrected it shows here with its new check date."}}),
+                "400": refusal("A field is missing, too long or does not read.",
+                               "A report has a fact and a text, nothing else.", "Write what is wrong with the fact.",
+                               "The report is at most 1000 characters long.", "The report has a control character."),
+                "403": refusal("The single login of auth.json reports nothing, or another site sent it.",
+                               "A report needs a personal login. Ask the owner for one.",
+                               "Cross-site requests are not allowed.", "Not allowed."),
+                "404": refusal("No such fact.", "This fact is not in the knowledge base any more. Search again."),
+                "429": refusal("10 reports of a login within an hour (refused ones count) or 50 open reports.",
+                               "Too many tries. Try again in an hour.",
+                               "Too many reports are open. Tell the owner of this console directly."),
+                "503": refusal("The report could not be stored.", "The report could not be stored. Try again later."),
+            }, description="Same origin only. The report becomes a desk ask (awb desk list, notices/desk of the shared "
+                           "side) with the login of the session, the fact id and the fact as it reads now; the desk sees "
+                           "it at its next prompt, the owner console under Open work. No mail, nothing leaves the host. "
+                           "No content check runs (B-089).",
+                body=json_body("FactReport", {"first": {"fact": "KB-Q7M4", "text": "The page of the price list says "
+                                                                                    "per TB, not per GB."}}),
+                post=True, state="repository"),
         },
         "/api/price": {
             "get": operation("lookUpPrice", "reference", "The price records of one service.", {

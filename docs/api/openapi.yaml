@@ -2226,6 +2226,177 @@ paths:
                   value:
                     error: The answer could not be built. Try again shortly.
       x-awb-state: deployed
+  /api/kb/report:
+    post:
+      operationId: reportFact
+      tags:
+        - reference
+      summary: Say that a fact is wrong.
+      description: "Same origin only. The report becomes a desk ask (awb desk list, notices/desk of the shared side) with the login of the session, the fact id and the fact as it reads now; the desk sees it at its next prompt, the owner console under Open work. No mail, nothing leaves the host. No content check runs (B-089)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/FactReport"
+            examples:
+              first:
+                value:
+                  fact: KB-Q7M4
+                  text: The page of the price list says per TB, not per GB.
+      responses:
+        "201":
+          description: Stored for the owner side.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FactReportSent"
+              examples:
+                sent:
+                  value:
+                    message: Thank you. The report went to the owner side of this console. When the fact is corrected it shows here with its new check date.
+        "400":
+          description: A field is missing, too long or does not read. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-report-has-a-fact:
+                  value:
+                    error: A report has a fact and a text, nothing else.
+                write-what-is-wrong-with:
+                  value:
+                    error: Write what is wrong with the fact.
+                the-report-is-at-most:
+                  value:
+                    error: The report is at most 1000 characters long.
+                the-report-has-a-control:
+                  value:
+                    error: The report has a control character.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: The single login of auth.json reports nothing, or another site sent it. The gateway refused a request from another site.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-report-needs-a-personal:
+                  value:
+                    error: A report needs a personal login. Ask the owner for one.
+                cross-site-requests-are-not:
+                  value:
+                    error: Cross-site requests are not allowed.
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+        "404":
+          description: No such fact.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-fact-is-not-in:
+                  value:
+                    error: This fact is not in the knowledge base any more. Search again.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "429":
+          description: "10 reports of a login within an hour (refused ones count) or 50 open reports."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                too-many-tries-try-again:
+                  value:
+                    error: Too many tries. Try again in an hour.
+                too-many-reports-are-open:
+                  value:
+                    error: Too many reports are open. Tell the owner of this console directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The report could not be stored.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-report-could-not-be:
+                  value:
+                    error: The report could not be stored. Try again later.
+      x-awb-state: repository
   /api/price:
     get:
       operationId: lookUpPrice
@@ -9124,6 +9295,30 @@ components:
         - query
         - withheld
         - facts
+    FactReport:
+      type: object
+      properties:
+        fact:
+          type: string
+          description: The id of the fact.
+          pattern: "^KB-[A-Z0-9]{4}$"
+        text:
+          type: string
+          description: "What is wrong and where the right answer stands: 1 to 1000 characters after trimming."
+          minLength: 1
+          maxLength: 1000
+      required:
+        - fact
+        - text
+      additionalProperties: false
+    FactReportSent:
+      type: object
+      properties:
+        message:
+          type: string
+          description: What happens now, for the reader.
+      required:
+        - message
     PriceRecord:
       type: object
       description: One price record.

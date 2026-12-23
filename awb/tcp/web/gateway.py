@@ -984,6 +984,8 @@ REQUEST_CHECK_DOWN = 'The name check cannot run right now, so nothing was saved.
 REQUEST_LIST_DOWN = 'The request list cannot be read right now.'
 REQUEST_PATH = '/api/project-requests'
 OWNER_REQUESTS = '/api/owner/project-requests'
+FACT_REPORT = '/api/kb/report'          # a reader says that a fact is wrong: create_api.FACT_REPORT, a desk ask
+REPORT_TRIES = 10                       # reports of one login within REQUEST_TRIES_WINDOW, refused ones counted
 OWNER_REQUEST_POSTS = (OWNER_REQUESTS + '/create', OWNER_REQUESTS + '/decline')
 
 
@@ -1132,13 +1134,13 @@ class ProjectRequests:
         except OSError:
             pass
 
-    def attempt(self, login):
-        """Count one submission of `login`; a refusal past REQUEST_TRIES within the window (refused ones count, so
+    def attempt(self, login, limit=REQUEST_TRIES):
+        """Count one submission of `login`; a refusal past `limit` within the window (refused ones count, so
         the check cannot be probed without end)."""
         now = self.clock()
         with self.lock:
             times = [t for t in self.tries.get(login, []) if now - t < REQUEST_TRIES_WINDOW]
-            if len(times) >= REQUEST_TRIES:
+            if len(times) >= limit:
                 self.tries[login] = times
                 raise RequestRefused(429, 'Too many tries. Try again in an hour.')
             self.tries[login] = times + [now]
@@ -1669,6 +1671,9 @@ class Gateway(BaseHTTPRequestHandler):
             # a reader asks for a project; the owner creates it on the owner host (2026-12-09)
             self.reader_requests()
             return
+        if path == FACT_REPORT:
+            self.fact_report()
+            return
         # G10: a reader with a project list opens the listed codes alone; a route of another project is not there.
         # A project created from a request of the login joins its list.
         allowed = self.server.auth.projects_of(self.user[0])
@@ -1749,6 +1754,8 @@ class Gateway(BaseHTTPRequestHandler):
         only = getattr(self, 'only', None)
         forwarded = {'Host': self.server.domain, 'X-Forwarded-Proto': 'https', 'X-AWB-Level': self.level,
                      'X-AWB-Request': secrets.token_hex(16)}
+        if getattr(self, 'tell_login', None):
+            forwarded['X-AWB-Login'] = self.tell_login      # set by a route of the gateway, never from the client
         if self.command == 'POST':
             forwarded.update({'Origin': 'https://' + self.server.domain,
                               'Content-Type': self.headers.get('Content-Type', '').split(';')[0].lower()})
@@ -1859,6 +1866,28 @@ class Gateway(BaseHTTPRequestHandler):
         except RequestRefused as err:
             self.refusal = 'request'
             self.reply_json(err.status, {'error': err.message})
+
+    def fact_report(self):
+        """POST: a reader's report of a wrong fact goes on to the project service with his login, which writes the desk
+        ask. The gateway counts the tries; the service checks the fact and the text."""
+        try:
+            if self.command != 'POST':
+                raise RequestRefused(405, 'Method not allowed.')
+            if self.headers.get('Origin') != 'https://' + self.server.domain or \
+                    self.headers.get('Sec-Fetch-Site') not in {None, 'same-origin', 'none'}:
+                raise RequestRefused(403, 'Cross-site requests are not allowed.')
+            if not self.user[0]:
+                raise RequestRefused(403, 'A report needs a personal login. Ask the owner for one.')
+            body = self.read_body('application/json')
+            if body is None:
+                return
+            self.server.reports.attempt(self.user[0], REPORT_TRIES)
+        except RequestRefused as err:
+            self.refusal = 'request'
+            self.reply_json(err.status, {'error': err.message})
+            return
+        self.tell_login = self.user[0]
+        self.forward(('unix', self.server.project_socket), FACT_REPORT, body)
 
     def owner_requests(self, path, body):
         """The owner's list of the requests, Create (the same creation as New project, the goal of the request) and
@@ -2094,6 +2123,7 @@ def _configure(server, auth, index, ask_port, projects_port, tenants_port, domai
     server.owner_facts_page = owner_page(Path(__file__).with_name('owner-facts.html'))
     # the requests of the readers, next to the sign-in log in the state folder (none without a log: the tests)
     server.requests = ProjectRequests(auth.log_path.parent / REQUESTS_NAME) if auth.log_path else None
+    server.reports = ProjectRequests(None)      # the tries of the fact reports, in memory; the reports are desk asks
     return server
 
 
