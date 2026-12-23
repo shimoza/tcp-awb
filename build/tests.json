@@ -51456,8 +51456,22 @@
    "name": "a bucket that was read and is empty keeps its line",
    "run": ".venv/bin/pytest tests/test_import_bucket_cause_1223.py::test_a_bucket_that_was_read_and_is_empty_keeps_its_line",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_refresh_open_and_lock_1223.py::test_closed_items_are_not_counted_as_open",
+   "phase": "bughunt-2026-12-23",
+   "name": "closed items are not counted as open",
+   "run": ".venv/bin/pytest tests/test_refresh_open_and_lock_1223.py::test_closed_items_are_not_counted_as_open",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_refresh_open_and_lock_1223.py::test_a_second_refresh_says_that_another_one_runs",
+   "phase": "bughunt-2026-12-23",
+   "name": "a second refresh says that another one runs",
+   "run": ".venv/bin/pytest tests/test_refresh_open_and_lock_1223.py::test_a_second_refresh_says_that_another_one_runs",
+   "status": "pass"
   }
  ],
- "total_tests": 7351,
+ "total_tests": 7353,
  "checked": "2026-11-22"
 }

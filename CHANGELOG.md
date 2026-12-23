@@ -114,6 +114,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - `awb start` without `--from` ends well again where the bucket folder can be read: its import step took the record the fetch answers with for the list of files, so an empty folder in/ ended every start with "file 1 of 11 is not a readable regular file" after the spawn, and files that were there stayed in the vault inbox (bug hunt 2026-12-23).
 - `awb reveal` is refused inside an assistant session, as `awb fetch`, `awb vault show`, `awb bucket put --reveal` and `awb report --reveal` are: it ran there under the owner user and wrote the named text where that session reads it (bug hunt 2026-12-23).
 - `awb import CODE` in the owner terminal says when the bucket folder in/ could not be read and why (the key service locked or not running, no folder): it said "no new file in the bucket folder in/ and none in the vault inbox", exit 0, as if it had looked (bug hunt 2026-12-23).
+- `awb refresh`: the projects part counts the open items as the board does (the items under a closed heading are settled; it counted every line that starts with "- "), and a refresh that cannot run says why ("another refresh is still running") where it said "cannot complete the run" alone (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

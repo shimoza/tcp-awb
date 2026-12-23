@@ -80,7 +80,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import awb
-from awb import codes, config, jobs, kb, offered, projects, safefile
+from awb import codes, config, jobs, kb, offered, oserr, projects, safefile
 from awb.tcp import board, dataset, mirror, price, recheck
 from awb import jsonlimit
 
@@ -999,7 +999,9 @@ def part_projects(p: config.Paths, *, today: datetime.date, max_age: int) -> Par
             part.overdue += 1
             continue
         try:
-            items = sum(1 for line in _read(opened).splitlines() if line.startswith("- "))
+            # the items under a closed heading are settled (awb open close moves them there): the board counts
+            # the same way, and this line counted them as open
+            items = len(projects.open_bullets(_read(opened)))
         except (OSError, UnicodeError, kb.KBError):
             part.lines.append("%s: OPEN.md cannot be read" % r.code)
             part.overdue += 1
@@ -1448,8 +1450,12 @@ def weekly(p: config.Paths, **kwargs) -> int:
     try:
         with _locked(p.shared / "refresh", ".weekly.lock"):
             return _weekly(p, **kwargs)
-    except (kb.KBError, OSError):
-        print("awb refresh weekly: cannot complete the run", file=sys.stderr)
+    except kb.KBError as err:
+        # its text carries no value by its own rule; "another refresh is still running" was hidden behind one line
+        print("awb refresh weekly: cannot complete the run (%s)" % err, file=sys.stderr)
+        return 1
+    except OSError as err:
+        print("awb refresh weekly: cannot complete the run: %s" % oserr.line(err), file=sys.stderr)
         return 1
 
 
@@ -1547,7 +1553,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         parts, report = run(config.paths(), parts=tuple(args.part) or PARTS, update=not args.no_update,
                             max_state_age=args.max_state_age, job=job, show_all=args.show_all)
-    except (kb.KBError, OSError, ValueError):
+    except kb.KBError as err:
+        print("awb refresh: cannot complete the run (%s)" % err, file=sys.stderr)
+        return 2
+    except OSError as err:
+        print("awb refresh: cannot complete the run: %s" % oserr.line(err), file=sys.stderr)
+        return 2
+    except ValueError:
         print("awb refresh: cannot complete the run", file=sys.stderr)
         return 2
     for part in parts:
