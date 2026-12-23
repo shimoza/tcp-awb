@@ -840,6 +840,28 @@ def code_view(text: str, spans: list[Span]) -> list[Span]:
             and (s.cls != "bic" or code_bic_kept(text, s.start))]
 
 
+def text_cache(small: int = 4096, large: int = 64, cut: int = 2048):
+    """`functools.lru_cache` for a function of one text whose answer depends on the text alone, in two parts: texts
+    of up to `cut` characters and longer ones. A code file sends hundreds of short literal pieces through the same
+    functions between two reads of its whole text; in one small cache they pushed the whole text out and it was
+    scanned again each time (dev ask of 2026-12-10, a source package of 1500 members)."""
+    def wrap(function):
+        short = functools.lru_cache(maxsize=small)(function)
+        long = functools.lru_cache(maxsize=large)(function)
+
+        @functools.wraps(function)
+        def call(text):
+            return (short if len(text) <= cut else long)(text)
+
+        def cache_clear() -> None:
+            short.cache_clear()
+            long.cache_clear()
+
+        call.cache_clear = cache_clear
+        return call
+    return wrap
+
+
 def find_structured(text: str, code: bool = False) -> list[Span]:
     """All structured-data spans in `text`, sorted by position, never overlapping. A value that is broken by
     markup (a comment or an empty tag pair inside it) or spread out letter by letter is found through a view
@@ -848,7 +870,7 @@ def find_structured(text: str, code: bool = False) -> list[Span]:
     return code_view(text, spans) if code else spans
 
 
-@functools.lru_cache(maxsize=256)
+@text_cache(large=256)
 def _find_structured_cached(text: str) -> tuple[tuple[int, int, str], ...]:
     """The same text is searched many times in one intake (detection, learning, sanitising, the final checks); the
     answer depends on the text alone, so the last texts are remembered as plain tuples (a Span can be changed)."""

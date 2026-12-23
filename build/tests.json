@@ -43681,6 +43681,76 @@
    "status": "pass"
   },
   {
+   "id": "tests/test_intake_speed_1223.py::test_every_term_and_every_label_is_found_as_the_plain_pattern_finds_it",
+   "phase": "intake-speed-2026-12-23",
+   "name": "every term and every label is found as the plain pattern finds it",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_every_term_and_every_label_is_found_as_the_plain_pattern_finds_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_a_random_mix_of_terms_labels_and_signs_gives_the_matches_of_the_plain_patterns",
+   "phase": "intake-speed-2026-12-23",
+   "name": "a random mix of terms labels and signs gives the matches of the plain patterns",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_a_random_mix_of_terms_labels_and_signs_gives_the_matches_of_the_plain_patterns",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_a_letter_that_only_the_folding_of_re_joins_to_a_term_is_no_gap",
+   "phase": "intake-speed-2026-12-23",
+   "name": "a letter that only the folding of re joins to a term is no gap",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_a_letter_that_only_the_folding_of_re_joins_to_a_term_is_no_gap",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_every_first_character_reaches_its_own_words_or_the_whole_list",
+   "phase": "intake-speed-2026-12-23",
+   "name": "every first character reaches its own words or the whole list",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_every_first_character_reaches_its_own_words_or_the_whole_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_the_first_word_of_the_list_wins_and_an_empty_list_finds_nothing",
+   "phase": "intake-speed-2026-12-23",
+   "name": "the first word of the list wins and an empty list finds nothing",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_the_first_word_of_the_list_wins_and_an_empty_list_finds_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_the_look_back_of_the_label_rule_is_the_search_over_the_line",
+   "phase": "intake-speed-2026-12-23",
+   "name": "the look back of the label rule is the search over the line",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_the_look_back_of_the_label_rule_is_the_search_over_the_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_a_name_after_a_label_on_a_long_minified_line_is_found",
+   "phase": "intake-speed-2026-12-23",
+   "name": "a name after a label on a long minified line is found",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_a_name_after_a_label_on_a_long_minified_line_is_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_the_label_rule_and_the_term_list_read_a_minified_line_of_200_kb_in_seconds",
+   "phase": "intake-speed-2026-12-23",
+   "name": "the label rule and the term list read a minified line of 200 kb in seconds",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_the_label_rule_and_the_term_list_read_a_minified_line_of_200_kb_in_seconds",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_short_texts_never_push_a_long_one_out_of_the_cache",
+   "phase": "intake-speed-2026-12-23",
+   "name": "short texts never push a long one out of the cache",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_short_texts_never_push_a_long_one_out_of_the_cache",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_intake_speed_1223.py::test_the_scans_of_a_text_keep_the_whole_text_beside_its_pieces",
+   "phase": "intake-speed-2026-12-23",
+   "name": "the scans of a text keep the whole text beside its pieces",
+   "run": ".venv/bin/pytest tests/test_intake_speed_1223.py::test_the_scans_of_a_text_keep_the_whole_text_beside_its_pieces",
+   "status": "pass"
+  },
+  {
    "id": "tests/test_clean_talk.py::test_a_talk_is_told_from_a_document",
    "phase": "clean-llm-2026-12-14",
    "name": "a talk is told from a document",
@@ -49687,6 +49757,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 7098,
+ "total_tests": 7108,
  "checked": "2026-11-22"
 }

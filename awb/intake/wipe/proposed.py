@@ -17,7 +17,7 @@ from awb.intake.wipe.basic import (_ABBREVIATIONS, _ADJECTIVE_ENDINGS, _COMPANY_
                                    _SPACED_RE, _STOP_SINGLES, _TOKEN_RE, _WORD_RE, _company_candidates,
                                    _initial_candidates, _inverted_candidates, _label_candidates, _particle_candidates,
                                    _opening, _run_candidates, _spaced_candidates, _title_candidates)
-from awb.intake.wipe.lexicon import _quantity_abbreviation
+from awb.intake.wipe.lexicon import WordAlternation, _quantity_abbreviation
 from awb.intake.wipe.lexicon import _PRODUCT_FIRST_NAMES, _section_number_before
 from awb.intake.wipe.lexicon import _GERMAN_ADJ, _GERMAN_KNOWN, _NAME_WORDS, _ORG_WORDS, _VENDOR_WORDS
 from awb.intake.wipe.lexicon import (_FIRST_NAMES, _GENERIC_ADDRESSEES, _GENERIC_COMPANY_WORDS, _GERMAN_FUNCTION,
@@ -634,10 +634,9 @@ _PLACE_LABELS = ("site", "sites", "datacenter", "data center", "rechenzentrum", 
                  "sitz der gesellschaft", "registergericht", "amtsgericht", "handelsregister", "firmensitz",
                  "hauptsitz", "niederlassung", "büro", "office", "lieferadresse", "rechnungsadresse", "postanschrift",
                  "город", "адрес", "место", "юридический адрес")
-# (?=\w): every label starts with a letter, and a position on a blank fails before the labels are tried (B-141)
-_LABEL_VALUE_RE = re.compile(
-    r"(?im)(?<![A-Za-zÀ-ÿА-Яа-я-])(?=\w)_*(?P<label>%s)_*[\"']?[ \t]*[:=][ \t]*(?P<q>[\"']?)(?P<v>[^\n|\"]{1,160})" % "|".join(
-        re.escape(l) for l in sorted(_PERSON_LABELS + _COMPANY_LABELS + _PLACE_LABELS, key=len, reverse=True)))
+_LABEL_VALUE_RE = WordAlternation(
+    sorted(_PERSON_LABELS + _COMPANY_LABELS + _PLACE_LABELS, key=len, reverse=True), r"(?<![A-Za-zÀ-ÿА-Яа-я-])", "_*",
+    "(?P<label>%s)", r"_*[\"']?[ \t]*[:=][ \t]*(?P<q>[\"']?)(?P<v>[^\n|\"]{1,160})", re.I | re.M)
 _ITEM_SPLIT_RE = re.compile(r"[ \t]*(?:;|,|/|&| und | and | и |\+)[ \t]*")
 
 
@@ -788,6 +787,18 @@ def _dialogue_labels(text: str) -> set[str]:
     return {k for k, n in counts.items() if n >= 3}
 
 
+_LETTER_RE = re.compile(r"[^\W\d_]")
+
+
+def _after_word(text: str, i: int) -> bool:
+    """Whether a letter and blanks stand right before position i on its line ("service name: x"). Looks back from i
+    only, so a label on a long one-line file (minified JSON) costs no scan of the line."""
+    j = i
+    while j > 0 and text[j - 1] in " \t":
+        j -= 1
+    return 0 < j < i and _LETTER_RE.match(text, j - 1) is not None
+
+
 def _label_value_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     out = []
     dialogue = _dialogue_labels(text)
@@ -802,7 +813,7 @@ def _label_value_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
         b = m.start("v") + (nxt.start() if nxt else len(value))
         # a login label is a field only where a field stands: "the form of a service name: lower case, plural"
         # is a sentence, and its lower-case words are no logins (the sweep of 2026-12-05, a docstring)
-        field = re.search(r"[^\W\d_][ \t]+$", text[text.rfind("\n", 0, m.start()) + 1:m.start()]) is None
+        field = not _after_word(text, m.start())
         login = label in _LOGIN_LABELS and field
         out.extend(_classed_items(text, m.start("v"), b, cls, blocked, weak=label in _WEAK_PERSON_LABELS,
                                   quoted=bool(m.group("q")) and login, login_ok=login))

@@ -220,7 +220,7 @@ def _stop_spans(text: str) -> list[Span]:
     return [Span(a, b, "stop") for a, b in _stop_ranges(text)]
 
 
-@functools.lru_cache(maxsize=64)
+@patterns.text_cache()
 def _stop_ranges(text: str) -> tuple[tuple[int, int], ...]:
     if _STOP_FIRST_RE is None:
         return ()
@@ -302,7 +302,7 @@ def _runs(text: str) -> list[list[tuple[int, int, str]]]:
     return [list(run) for run in _runs_cached(text)]
 
 
-@functools.lru_cache(maxsize=64)
+@patterns.text_cache()
 def _runs_cached(text: str) -> tuple[tuple[tuple[int, int, str], ...], ...]:
     runs: list[list[tuple[int, int, str]]] = []
     current: list[tuple[int, int, str]] = []

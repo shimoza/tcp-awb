@@ -323,9 +323,47 @@ _TECH_FORMS = _TECH_SINGLE | _TECH_MULTI | frozenset(t.replace(" ", "-") for t i
 _TECH_MARKED = sorted((t for t in _TECH_CANON if not t.isalpha() or t != t.lower()), key=len, reverse=True)
 """The terms that are marked in a text: those written with a capital, a digit or a sign (KVM, Hyper-V, Credential
 Guard). A plain lower-case tool name (grep, curl) is known but never marked: it gives no candidate by itself."""
-# (?=\S): no term starts with a blank, and a position on a blank fails before the alternatives are tried (B-141)
-_TECH_RE = re.compile(r"(?<![\w-])(?=\S)(?:%s)(?![\w-])" %"|".join(re.escape(t).replace(r"\ ", "[ \\t-]") for t in _TECH_MARKED)
-                      if _TECH_MARKED else r"(?!)", re.I)
+
+
+class WordAlternation:
+    """A pattern `before lead WRAP(t1|t2|...) tail` of many words, matched exactly as `re` matches it, only faster.
+
+    `re` tries every alternative at every position where the lookbehind `before` holds: a list of six hundred terms
+    cost 3 to 9 microseconds per character of text (dev ask of 2026-12-10). Here a small search finds the next place
+    where `before` holds and the first character of a term follows `lead`; there only the terms that start with that
+    character are tried, in the order of the list. The first match at the leftmost place wins, as in `re`. A
+    character that only IGNORECASE joins to the first one of a term (the long s) tries the whole list. No term is
+    empty. `finditer` and `search` give `re.Match` objects of the text with the groups of `wrap` and `tail`."""
+
+    def __init__(self, terms, before: str, lead: str, wrap: str, tail: str, flags: int = 0, piece=re.escape):
+        terms = list(terms)
+        groups: dict[str, list[str]] = {}
+        for t in terms:
+            groups.setdefault(t[0].lower(), []).append(piece(t))
+        self._full = re.compile(lead + wrap % ("|".join(piece(t) for t in terms) or "(?!)") + tail, flags)
+        self._sub = {k: re.compile(lead + wrap % "|".join(v) + tail, flags) for k, v in groups.items()}
+        firsts = "".join(sorted(groups))
+        self._starts = re.compile(before + lead + "(?P<first>[%s])" % re.escape(firsts), flags) if firsts else None
+
+    def search(self, text: str, pos: int = 0):
+        if self._starts is None:
+            return None
+        while (m := self._starts.search(text, pos)) is not None:
+            found = self._sub.get(m.group("first").lower(), self._full).match(text, m.start())
+            if found is not None:
+                return found
+            pos = m.start() + 1
+        return None
+
+    def finditer(self, text: str):
+        pos = 0
+        while (m := self.search(text, pos)) is not None:
+            yield m
+            pos = m.end()
+
+
+_TECH_RE = WordAlternation(_TECH_MARKED, r"(?<![\w-])", "", "(?:%s)", r"(?![\w-])", re.I,
+                           piece=lambda t: re.escape(t).replace(r"\ ", "[ \\t-]"))
 
 _CODE_BACKTICK_RE = re.compile(r"`[^`\n]{1,400}`")
 _CODE_FENCE_RE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?(?:^[ \t]*\1[^\n]*$|\Z)", re.S | re.M)
@@ -347,7 +385,7 @@ def _code_spans(text: str) -> list[Span]:
     return [Span(a, b, "code") for a, b in _code_ranges(text)]
 
 
-@functools.lru_cache(maxsize=64)
+@patterns.text_cache()
 def _code_ranges(text: str) -> tuple[tuple[int, int], ...]:
     out = [(m.start(), m.end()) for m in _CODE_FENCE_RE.finditer(text)]
     out += [(m.start(), m.end()) for m in _CODE_BACKTICK_RE.finditer(text)]
@@ -362,7 +400,7 @@ def _tech_spans(text: str) -> list[Span]:
     return [Span(a, b, "tech") for a, b in _tech_ranges(text)] if text else []
 
 
-@functools.lru_cache(maxsize=64)
+@patterns.text_cache()
 def _tech_ranges(text: str) -> tuple[tuple[int, int], ...]:
     # the same text comes back many times in one intake and the answer depends on the text alone
     return tuple((m.start(), m.end()) for m in _TECH_RE.finditer(text))
@@ -405,7 +443,7 @@ def _near_part(word: str, part: str) -> bool:
     return prev[-1] <= limit
 
 
-@functools.lru_cache(maxsize=64)
+@patterns.text_cache()
 def _platform_ranges(text: str) -> tuple[tuple[int, int], ...]:
     """The stretches of a text that are a compound product name of the platform (`_platform_parts`), every part as
     written or one of them as a speech to text heard it (Open Telecom Cloud, T Cloud Publik, Elastic Cloud Serwer;
@@ -831,7 +869,7 @@ _GERMAN_MIN_WORDS = 30
 _GERMAN_SHARE = 0.08
 
 
-@functools.lru_cache(maxsize=64)
+@patterns.text_cache()
 def _german_text(text: str) -> bool:
     """The language of a text is German: it has a document's length (30 words) and its small German words are 8 in 100
     of its words and twice as many as its small English words. A snippet of a few words says nothing of its language.
