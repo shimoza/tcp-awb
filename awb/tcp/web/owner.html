@@ -79,7 +79,7 @@ body{margin:0}
 .cc .hint{font-size:12px;color:var(--ink-faint)}
 .cc .scroll{overflow-x:auto}
 .cc table{border-collapse:collapse;width:100%}
-.cc .scroll table{min-width:640px}
+.cc .scroll table{min-width:640px}.cc .pair .scroll table{min-width:0}
 .cc th,.cc td{text-align:left;padding:9px 16px;border-bottom:1px solid var(--line-soft);vertical-align:top;overflow-wrap:break-word}
 .cc th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;background:var(--surface-sunk)}
 .cc tbody tr:last-child td{border-bottom:0}
@@ -90,6 +90,7 @@ body{margin:0}
 .cc .note{padding:0 16px;margin:10px 0;font-size:13px;color:var(--ink-soft)}
 .cc .note:empty{display:none}
 .cc .note.muted{color:var(--ink-faint);font-size:12.5px}
+.cc .note.bad{color:var(--crit)}.cc .note.ok{color:var(--ok)}
 .cc ul.note{padding-left:32px}
 .cc table.heat{min-width:0;width:auto}
 .cc table.heat th,.cc table.heat td{padding:3px 4px;text-align:center;font-variant-numeric:tabular-nums;font-size:11.5px;border-bottom:0}
@@ -124,16 +125,38 @@ body{margin:0}
 .cc .wait-grid a:hover{background:var(--surface-sunk);color:var(--ink)}
 .cc .wait-grid .rowid{font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:500;white-space:nowrap}
 .cc .wait-grid b{font-family:var(--display);font-size:16px;color:var(--ink);margin-left:auto}
+/* what is red or runs now, above the tiles: a failed unit, a lab run with its step */
+.cc .now-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.cc .now-list a{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:10px 14px;border:1px solid var(--line-soft);border-left:4px solid var(--ok);border-radius:var(--radius);background:var(--surface);text-decoration:none;color:var(--ink)}
+.cc .now-list a:hover{border-top-color:var(--line);border-right-color:var(--line);border-bottom-color:var(--line)}
+.cc .now-list a.crit{border-left-color:var(--crit);background:var(--crit-wash)}.cc .now-list a.warn{border-left-color:var(--warn)}
+.cc .now-list b{font-weight:600}.cc .now-list .crit b{color:var(--crit)}
+.cc .now-list span{color:var(--ink-soft);overflow-wrap:anywhere;min-width:0}
+/* the open decisions of the Workbench: one card each, question, effect, default */
+.cc .dec{list-style:none;padding:0;margin:0}
+.cc .dec>li{padding:16px;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere}
+.cc .dec>li:last-child{border-bottom:0}
+.cc .dec .meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--ink-faint)}
+.cc .dec .meta .rowid{font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:500}
+.cc .dec h3{border:0;padding:4px 0 8px;font-size:15px;line-height:1.4;max-width:80ch}
+.cc .dec dl{margin:0 0 12px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 12px;max-width:90ch}
+.cc .dec dt{font-size:12px;color:var(--ink-faint);line-height:21px}.cc .dec dd{margin:0}
+.cc .dec .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cc .dec .acts .note{padding:0;margin:0}
+.cc td input[type="text"]{font:inherit;color:var(--ink);padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:100%}
 @media (max-width:1400px){.cc .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:1180px){.cc .pair{grid-template-columns:minmax(0,1fr)}}
 /* phone: the rail turns into a bar on top with the sections in one row that scrolls inside itself */
 @media (max-width:820px){
 .cc .shell{grid-template-columns:minmax(0,1fr)}
-.cc .rail{position:sticky;top:0;z-index:5;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 10px 8px;gap:8px}
+.cc .rail{position:sticky;top:0;z-index:5;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 10px 8px;gap:8px;display:grid;grid-template-columns:auto minmax(0,1fr)}
+.cc .rail nav{grid-row:2;grid-column:1/-1;min-width:0}
 .cc .rail h3{display:none}
 .cc .rail .items{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:2px}
 .cc .rail .item{width:auto}
-.cc .rail-foot{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0}
+.cc .rail-foot{flex-direction:row;align-items:center;justify-content:flex-end;gap:8px;margin:0;padding:0}
+.cc .brand{align-self:center}.cc .theme button{padding:8px}.cc .signout button{padding:10px 4px;white-space:nowrap}
+.cc .rail .item{padding:10px}.cc .view{gap:14px}.cc h1{font-size:21px}
 .cc .brand span{display:none}
 .cc .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cc a.count-tile{padding:10px 12px}.cc .count-tile .v{font-size:22px}
@@ -141,6 +164,26 @@ body{margin:0}
 .cc .wait-grid{grid-template-columns:minmax(0,1fr)}
 .cc .content{padding:16px 12px 32px}
 .cc th,.cc td{padding:8px 10px}
+/* a table is a list of cards: every cell under the name of its column (data-th, set by the script), nothing to the
+   side of the screen; the heat map alone keeps its grid */
+.cc .scroll table:not(.heat){min-width:0;display:block}
+.cc table:not(.heat) thead{display:none}
+.cc table:not(.heat) tbody{display:block}
+.cc table:not(.heat) tr{display:block;padding:10px 16px;border-bottom:1px solid var(--line-soft)}
+.cc table:not(.heat) tr:has(+tr.sub){border-bottom:0;padding-bottom:0}.cc table:not(.heat) tr.sub{padding-top:2px}
+.cc table:not(.heat) tr:last-child{border-bottom:0}
+.cc table:not(.heat) td{display:block;padding:2px 0;border:0;overflow-wrap:anywhere}
+.cc table:not(.heat) td.mono{white-space:normal}
+.cc table:not(.heat) td[data-th]{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 10px}
+.cc table:not(.heat) td[data-th]::before{content:attr(data-th);grid-row:1/span 9;font:12px/21px var(--body);color:var(--ink-faint)}
+.cc table:not(.heat) td[data-th]>*{grid-column:2;justify-self:start}
+.cc table:not(.heat) td .note{padding:0;margin:4px 0}
+.cc .btn,.cc td button,.cc .panel form button,.cc td input[type="text"]{min-height:44px;justify-content:center}
+.cc td button{padding:7px 13px;font-size:14px;margin:4px 0}
+.cc td input[type="checkbox"]{width:24px!important;height:24px;margin:2px 0}
+.cc .btn{white-space:normal}
+.cc .wait-list a.hint,.cc .panel>header a.hint,.cc td a{display:inline-flex;align-items:center;min-height:40px}
+.cc .panel form input,.cc .panel form select,.cc .panel form textarea,.cc td input[type="text"]{font-size:16px}
 }
 </style>
 </head>
@@ -171,17 +214,19 @@ body{margin:0}
 
 <section class="view" id="v-home" aria-labelledby="t-home">
 <div class="head"><div><h1 id="t-home" tabindex="-1">Waits on you</h1><p class="sub" id="home-sub">Only what needs your word or your eye. Every tile opens its section.</p></div></div>
+<ul class="now-list" id="home-now" aria-label="Failed or running now" hidden></ul>
 <div class="tiles" id="home-tiles"><p class="muted">Loading.</p></div>
+<section class="panel" aria-labelledby="h-home-dec"><header><h2 id="h-home-dec">Decisions</h2><a class="hint" href="#decisions">Answer them</a></header><ul class="wait-grid" id="home-decisions"><li class="muted">Loading.</li></ul></section>
 <div class="pair">
 <section class="panel" aria-labelledby="h-home-docs"><header><h2 id="h-home-docs">Documentation drafts</h2><a class="btn primary" href="/docs">Open the review</a></header><ul class="wait-list" id="home-docs"><li class="muted">Loading.</li></ul></section>
 <section class="panel" aria-labelledby="h-home-asks"><header><h2 id="h-home-asks">Asks that block and project requests</h2><a class="hint" href="#work">All open work</a></header><ul class="wait-list" id="home-asks"><li class="muted">Loading.</li></ul></section>
 </div>
-<section class="panel" aria-labelledby="h-home-dec"><header><h2 id="h-home-dec">Decisions per project</h2><a class="hint" href="#decisions">Answer them</a></header><ul class="wait-grid" id="home-decisions"><li class="muted">Loading.</li></ul></section>
 </section>
 
 <section class="view" id="v-decisions" aria-labelledby="t-decisions" hidden>
-<div class="head"><div><h1 id="t-decisions" tabindex="-1">Decisions</h1><p class="sub">The open decisions of the projects. Take the default here or answer several at once at the desk.</p></div></div>
-<section class="panel" aria-labelledby="h-decisions"><header><h2 id="h-decisions">Open decisions</h2><span class="hint" id="decisions-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
+<div class="head"><div><h1 id="t-decisions" tabindex="-1">Decisions</h1><p class="sub">What the Workbench and the projects ask you. Take the default here; for any other answer each list says where it goes.</p></div></div>
+<section class="panel" aria-labelledby="h-open"><header><h2 id="h-open">Of the Workbench</h2><span class="hint" id="open-hint"></span></header><ul class="dec" id="open-decisions"><li class="muted">Loading.</li></ul><p class="note bad" id="open-note" role="status"></p><p class="note muted">For another answer tell the steering session the handle and your words, for example "open-417 yes".</p></section>
+<section class="panel" aria-labelledby="h-decisions"><header><h2 id="h-decisions">Of the projects</h2><span class="hint" id="decisions-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
 <section class="panel" aria-labelledby="h-parked"><header><h2 id="h-parked">Parked</h2><span class="hint" id="parked-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Waits</th></tr></thead><tbody id="parked"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note">An item that waits 21 days or longer is parked: it leaves the open list and its count. It comes back when it is touched: its text changes, you answer it or awb owner status --unpark CODE.</p></section>
 </section>
 
@@ -233,6 +278,7 @@ body{margin:0}
 
 <section class="view" id="v-system" aria-labelledby="t-system" hidden>
 <div class="head"><div><h1 id="t-system" tabindex="-1">System</h1><p class="sub">The health of the host and its services, what runs now and what ended today.</p></div></div>
+<ul class="now-list" id="system-now" aria-label="Failed units" hidden></ul>
 <section class="panel" aria-labelledby="h-health"><header><h2 id="h-health">Health</h2><span class="hint" id="health-note" role="status"></span></header><div class="stiles" id="health"><p class="muted">Loading.</p></div>
 <h3 id="h-now">Now</h3><div class="scroll"><table aria-labelledby="h-now"><thead><tr><th>Kind</th><th>Id</th><th>State</th><th>Start or end</th></tr></thead><tbody id="now"></tbody></table></div></section>
 <section class="panel" aria-labelledby="h-running"><header><h2 id="h-running">Running now</h2></header><div class="scroll"><table aria-labelledby="h-running"><thead><tr><th>Kind</th><th>Id</th><th>Project</th><th>Since</th><th>ETA</th></tr></thead><tbody id="running"></tbody></table></div>
@@ -251,7 +297,7 @@ body{margin:0}
 
 <section class="view" id="v-lab" aria-labelledby="t-lab" hidden>
 <div class="head"><div><h1 id="t-lab" tabindex="-1">Lab and grants</h1><p class="sub">Grants you gave, what a lab run kept, the open lab runs and what went to the lab machines.</p></div></div>
-<section class="panel" aria-labelledby="h-grants"><header><h2 id="h-grants">Grants and kept</h2></header><div class="scroll"><table aria-labelledby="h-grants"><thead><tr><th>Kind</th><th>Tenant or host</th><th>Bucket</th><th>Project</th><th>Day</th><th>His word, reason or run</th></tr></thead><tbody id="grants"></tbody></table></div><p class="note" id="grants-note" role="status"></p><p class="note muted">Read only. A bucket grant and a kept bucket block the close of their project until the grant is revoked and the bucket dropped.</p>
+<section class="panel" aria-labelledby="h-grants"><header><h2 id="h-grants">Grants and kept</h2></header><div class="scroll"><table aria-labelledby="h-grants"><thead><tr><th>Kind</th><th>Tenant or host</th><th>Bucket</th><th>Project</th><th>Day</th><th>Your word, reason or run</th></tr></thead><tbody id="grants"></tbody></table></div><p class="note" id="grants-note" role="status"></p><p class="note muted">Read only. A bucket grant and a kept bucket block the close of their project until the grant is revoked and the bucket dropped.</p>
 <h3 id="h-labruns">Lab runs</h3><div class="scroll"><table aria-labelledby="h-labruns"><thead><tr><th>Project</th><th>Run</th><th>Tenant</th><th>Started</th><th>Last call</th><th>Calls</th><th>Live creates</th><th>Kept</th></tr></thead><tbody id="labruns"></tbody></table></div></section>
 <section class="panel" aria-labelledby="h-sent"><header><h2 id="h-sent">Lab sends</h2></header><div class="scroll"><table aria-labelledby="h-sent"><thead><tr><th>Machine</th><th>Project</th><th>Commands</th><th>Puts</th><th>Sent</th><th>Not read</th><th>Refused</th><th>Last</th></tr></thead><tbody id="sent"></tbody></table></div>
 <h3 id="h-sent-rules">Egress rule of the lab account</h3><div class="scroll"><table aria-labelledby="h-sent-rules"><thead><tr><th>Machine</th><th>Rule</th><th>Read</th></tr></thead><tbody id="sent-rules"></tbody></table></div>
@@ -277,6 +323,17 @@ var csrf="";
 function el(id){return document.getElementById(id);}
 function cell(row,text,cls){var td=document.createElement("td");td.textContent=text==null?"-":String(text);if(cls){td.className=cls;}row.appendChild(td);return td;}
 function clear(node){while(node.firstChild){node.removeChild(node.firstChild);}}
+/* on a phone a row is a card: each cell carries the name of its column (the style sheet shows it) */
+function nameCells(body){
+  var table=body.parentNode,heads=table.querySelectorAll("thead th");
+  Array.prototype.forEach.call(body.children,function(tr){Array.prototype.forEach.call(tr.children,function(td,i){
+    if(td.colSpan>1||!heads[i]){td.removeAttribute("data-th");}else if(td.getAttribute("data-th")!==heads[i].textContent){td.setAttribute("data-th",heads[i].textContent);}
+  });});
+}
+function watchTables(){
+  if(typeof MutationObserver==="undefined"){return;}
+  Array.prototype.forEach.call(document.querySelectorAll(".scroll table:not(.heat) tbody"),function(b){new MutationObserver(function(){nameCells(b);}).observe(b,{childList:true,subtree:true});});
+}
 function empty(body,cols,text){clear(body);var tr=document.createElement("tr");var td=cell(tr,text,"muted");td.colSpan=cols;body.appendChild(tr);}
 function rid(){var b=new Uint8Array(16);crypto.getRandomValues(b);return Array.prototype.map.call(b,function(x){return ("0"+x.toString(16)).slice(-2);}).join("");}
 var ZONE={CET:"MEZ",CEST:"MESZ"};
@@ -332,7 +389,15 @@ function showDemand(d){var tb=el("demand-tiles"),hd=el("demand-head"),body=el("d
     r.cells.forEach(function(n,i){var td=document.createElement("td"),k=n?1+Math.min(3,Math.floor(4*Math.log(n)/Math.log(max+1))):0;td.className="cell c"+k;td.textContent=n?String(n):"\u00b7";td.title=r.service+" "+weeks[i]+": "+n;row.appendChild(td);});
     var t=document.createElement("td");t.textContent=String(r.total);row.appendChild(t);
     var m=document.createElement("td"),sp=document.createElement("span");sp.className="mark "+cls[r["class"]];sp.textContent=r["class"];m.appendChild(sp);row.appendChild(m);body.appendChild(row);});}
-function tile(parent,label,value,cls){var d=document.createElement("div");d.className="tile";var b=document.createElement("b");b.textContent=label;var s=document.createElement("span");s.textContent=value;if(cls){s.className=cls;}d.appendChild(b);d.appendChild(s);parent.appendChild(d);}
+function tile(parent,label,value,cls){var d=document.createElement("div");d.className="tile";var b=document.createElement("b");b.textContent=label;var s=document.createElement("span");s.textContent=value;if(cls){s.className=cls;}if(cls==="bad"){d.className="tile t-bad";}d.appendChild(b);d.appendChild(s);parent.appendChild(d);}
+/* what the owner's timer could not read, or not in full (awb/tcp/unread.py): never shown as none, never green */
+var UNREAD_NAMES={lab_runs:"lab runs",kept:"kept buckets",import_failed:"failed imports",import_held:"held imports",import_redone:"rebuilt copies",running:"what runs",ended:"what ended",dev_asks:"asks to development",desk_asks:"asks to the desk",intake:"intake counts",wipe_learn:"name review",channels:"alert channels",winlab_rules:"lab machines",imports:"imports",host:"host check",clients:"Claude logins"};
+function unread(s){var u=(s||{}).unread||[];for(var i=1;i<arguments.length;i++){if(u.indexOf(arguments[i])>=0){return true;}}return false;}
+function readTile(s,field,box,label,value,cls){
+  /* a tile of a field that was not read: what is known stays, a green or a grey one turns amber */
+  if(!unread(s,field)){tile(box,label,value,cls);return;}
+  tile(box,label,/^(warn|bad)$/.test(cls||"")?value+"; not read in full":"not read",cls==="bad"?"bad":"warn");
+}
 function runProgress(g){
   /* step 3 of 7, next check 14:20 MEZ: the time alone when it is today, German time */
   var t=g.next||g.at,w=when(t),hm=w.slice(0,10)===when(new Date().toISOString()).slice(0,10)?w.slice(11):w;
@@ -370,7 +435,7 @@ function themeInit(){
   setTheme(now);
 }
 /* ----- the counters of the rail and the first screen, from the answers the sections already fetch ----- */
-var SEEN={state:null,items:null,health:null,tenants:null,projects:null,cross:null,asked:[],error:""};
+var SEEN={state:null,items:null,open:null,openError:"",health:null,tenants:null,projects:null,cross:null,asked:[],error:""};
 var DOC_WAITS={draft:"waits for your yes",approved:"approved, not posted",publishing:"post outcome not known"};
 function railCount(name,n,dot){
   var c=el("n-"+name),d=el("dot-"+name);
@@ -392,10 +457,37 @@ function waitRow(list,id,text,link,linkText){
   list.appendChild(li);return li;
 }
 function waitEmpty(list,text){clear(list);var li=document.createElement("li");li.className="muted";li.textContent=text;list.appendChild(li);}
+function nowRow(list,href,cls,head,text){
+  var li=document.createElement("li"),a=document.createElement("a"),b=document.createElement("b"),t=document.createElement("span");
+  a.href=href;a.className=cls;b.textContent=head;t.textContent=text;a.appendChild(b);a.appendChild(t);li.appendChild(a);list.appendChild(li);
+}
+var NOW_MAX=3;   /* the tiles stay on the first screen of a phone */
+function paintNow(s){
+  /* the failed units first, red; then every open lab run with its step and its next check */
+  var home=el("home-now"),sys=el("system-now"),units=(s.host||{}).units||[],runs=s.lab_runs||[];
+  clear(home);clear(sys);
+  units.forEach(function(u,i){
+    var name=u.unit.replace(/\.service$/,"");
+    if(i<NOW_MAX){nowRow(home,"#system","crit",name+" FAILED","since "+when(u.since));}
+    nowRow(sys,"#system","crit",name+" FAILED","since "+when(u.since)+" ("+u.result+"). Read why, as ubuntu in your terminal: journalctl -u "+u.unit+" -n 50");
+  });
+  if(units.length>NOW_MAX){nowRow(home,"#system","crit","and "+(units.length-NOW_MAX)+" more FAILED","all in System");}
+  var late=function(r){return !!r.progress&&!!r.progress.next&&Date.parse(r.progress.next)<Date.now();};
+  runs.filter(late).concat(runs.filter(function(r){return !late(r);})).slice(0,NOW_MAX).forEach(function(r){
+    var g=r.progress&&r.progress.step?r.progress:null;
+    nowRow(home,"#lab",late(r)?"warn":"","Lab run of "+r.project,g?runProgress(g):"runs "+age(r.started)+", no step reported");
+  });
+  if(runs.length>NOW_MAX){nowRow(home,"#lab","","and "+(runs.length-NOW_MAX)+" more lab runs","all in Lab and grants");}
+  if(unread(s,"lab_runs")){nowRow(home,"#lab","warn","Lab runs","not read in full");}
+  home.hidden=!home.firstChild;sys.hidden=!units.length;
+}
 function paintHome(){
   try{
     var s=SEEN.state,d=SEEN.items,h=SEEN.health;
     var items=d?d.items:[],withDefault=items.filter(function(i){return i.has_default;}).length;
+    /* the open decisions of the Workbench itself count with those of the projects; every one has a default */
+    var own=(SEEN.open||[]).filter(function(x){return !x.answered&&!OPEN_SENT[x.digest];}).length,total=items.length+own,ownLine=SEEN.openError?", the Workbench not read":"";
+    if(s){paintNow(s);}
     var docs=s?((s.docs_reports||{}).rows||[]):[],docsWait=docs.filter(function(x){return DOC_WAITS[x.state];});
     var asks=s?(s.dev_asks||[]).map(function(a){return {kind:"dev",a:a};}).concat((s.desk_asks||[]).map(function(a){return {kind:"desk",a:a};})):[];
     var blocking=asks.filter(function(x){return x.a.blocks;});
@@ -413,32 +505,33 @@ function paintHome(){
       var logins=((s.clients||{}).rows||[]).filter(function(r){return r.user!=="build"&&/^(soon|over|silent)$/.test(r.state);});
       if(logins.some(function(r){return r.state!=="soon";})){bad+=1;}else if(logins.length){warn+=1;}
       if((s.import_failed||[]).length){warn+=1;}
+      if((s.unread||[]).length){warn+=1;}
     }
     var runs=s?(s.lab_runs||[]):[],live=runs.filter(function(r){return r.live_creates;}).length;
     var g=s?(s.grants||{bucket:[],egress:[]}):{bucket:[],egress:[]},grantCount=(g.bucket||[]).length+(g.egress||[]).length+(s?(s.kept||[]).length:0);
     var req=s?((s.requests||{}).rows||[]):[];
     /* the rail */
-    if(d){railCount("decisions",items.length,items.length?"warn":"ok");}
+    if(d){railCount("decisions",total,total||ownLine?"warn":"ok");}
     if(s){
       railCount("docsrep",docsWait.length,docsWait.length?"warn":"ok");
-      railCount("work",asks.length+(q.rows||[]).length,blocking.length?"crit":!q.readable||qStale?"warn":"ok");
-      railCount("names",namesWait,namesWait?"warn":"ok");
+      railCount("work",asks.length+(q.rows||[]).length,blocking.length?"crit":!q.readable||qStale||unread(s,"dev_asks","desk_asks")?"warn":"ok");
+      railCount("names",namesWait,namesWait||unread(s,"wipe_learn","intake")?"warn":"ok");
       railCount("budget",bWarn+bAsk||"",!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
-      railCount("lab",runs.length+grantCount,live?"warn":"idle");
+      railCount("lab",runs.length+grantCount,live||unread(s,"lab_runs","kept","winlab_rules")?"warn":"idle");
       railCount("requests",req.length,"idle");
     }
     if(h||s){railCount("system",bad+warn||"",bad?"crit":warn?"warn":s&&h?"ok":"");}
     if(SEEN.tenants){railCount("tenants",SEEN.tenants.length,"idle");}
     if(SEEN.projects){railCount("projects",SEEN.projects.length,"idle");}
-    var waiting=(d?items.length:0)+docsWait.length+blocking.length+bAsk+SEEN.asked.length;
-    railCount("home",waiting,waiting?"warn":s&&d?"ok":"");
+    var waiting=(d?total:0)+docsWait.length+blocking.length+bAsk+SEEN.asked.length;
+    railCount("home",waiting,s&&((s.host||{}).units||[]).length?"crit":waiting?"warn":s&&d?"ok":"");
     /* the counter tiles */
     var box=el("home-tiles");clear(box);
     var parkedN=d?(d.parked||[]).length:0,parkedLine=parkedN?", "+parkedN+" parked":"";
-    countTile(box,"decisions","Decisions",d?String(items.length):"-",d?(items.length?withDefault+" with a default"+parkedLine:"none open"+parkedLine):"not read yet",!d?"":items.length?"warn":"ok");
+    countTile(box,"decisions","Decisions",d?String(total):"-",d?(total?withDefault+own+" with a default"+parkedLine:"none open"+parkedLine)+ownLine:"not read yet",!d?"":total||ownLine?"warn":"ok");
     countTile(box,"docsrep","Documentation drafts",s?String(docsWait.length):"-",s?(docs.length?docsWait.length+" of "+docs.length+" wait for you":"no draft"):"not read yet",!s?"":docsWait.length?"warn":"ok");
-    countTile(box,"work","Asks that block",s?String(blocking.length):"-",s?asks.length+" open asks, "+(q.readable?(q.rows||[]).length+" queue rows":"queue not readable"):"not read yet",!s?"":blocking.length?"crit":!q.readable?"warn":"ok");
-    countTile(box,"names","Name review",s?String(namesWait):"-",s?wipeWait+" wipe, "+xc+" cross-check; "+(wl.learned||0)+" learned, "+(wl.refused||0)+" refused":"not read yet",!s?"":namesWait?"warn":"ok");
+    countTile(box,"work","Asks that block",s?String(blocking.length):"-",s?asks.length+" open asks"+(unread(s,"dev_asks","desk_asks")?" (not read in full)":"")+", "+(q.readable?(q.rows||[]).length+" queue rows":"queue not readable"):"not read yet",!s?"":blocking.length?"crit":!q.readable||unread(s,"dev_asks","desk_asks")?"warn":"ok");
+    countTile(box,"names","Name review",s?String(namesWait):"-",s?wipeWait+" wipe, "+xc+" cross-check; "+(wl.learned||0)+" learned, "+(wl.refused||0)+" refused"+(unread(s,"wipe_learn")?"; not read":""):"not read yet",!s?"":namesWait||unread(s,"wipe_learn")?"warn":"ok");
     countTile(box,"budget","Budget",s?String(bWarn+bAsk):"-",!s?"not read yet":!b.readable?"not known":bWarn+" warnings, "+bAsk+" wait on you",!s||!b.readable?"warn":bWarn?"crit":bAsk?"warn":"ok");
     /* UX review 2026-12-21, fix 2: a failed awb unit is named first on the System tile, red */
     var failedUnits=s&&s.host?(s.host.units||[]):[];
@@ -453,7 +546,7 @@ function paintHome(){
       if(!docsWait.length){waitEmpty(list,docs.length?"No draft waits for you.":"No draft.");}
       docsWait.forEach(function(x){waitRow(list,x.id,x.title+" · "+DOC_WAITS[x.state],"/docs#"+x.id,"Open");});
       list=el("home-asks");clear(list);
-      if(!blocking.length){waitEmpty(list,asks.length?"No ask blocks a project. "+asks.length+" open asks in Open work.":"No open ask.");}
+      if(!blocking.length){waitEmpty(list,asks.length?"No ask blocks a project. "+asks.length+" open asks in Open work.":unread(s,"dev_asks","desk_asks")?"The asks could not be read.":"No open ask.");}
       if(SEEN.asked.length&&!blocking.length){clear(list);}
       SEEN.asked.forEach(function(r){waitRow(list,r.id,"project request of "+r.login+", "+age(r.created),"#projects","Answer");});
       blocking.forEach(function(x){waitRow(list,x.a.code,(x.a.title!=null?x.a.title:"withheld by the name check ("+x.a.withheld+")")+" · "+x.kind+", "+age(x.a.created));});
@@ -461,8 +554,10 @@ function paintHome(){
     if(d){
       var per={},order=[];list=el("home-decisions");clear(list);
       items.forEach(function(i){if(!per[i.code]){per[i.code]={n:0,def:0};order.push(i.code);}per[i.code].n+=1;if(i.has_default){per[i.code].def+=1;}});
-      if(!order.length){waitEmpty(list,"No open decision.");}
+      if(own){per["Workbench"]={n:own,def:own};}
+      if(!order.length&&!own){waitEmpty(list,ownLine?"The decisions of the Workbench could not be read.":"No open decision.");}
       order.sort(function(x,y){return per[y].n-per[x].n||(x<y?-1:1);});
+      if(own){order.unshift("Workbench");}
       order.forEach(function(c){
         var li=document.createElement("li"),a=document.createElement("a");a.href="#decisions";
         var i=document.createElement("span");i.className="rowid";i.textContent=c;
@@ -499,8 +594,9 @@ function showAsks(s){
     var body=el("asks");clear(body);
     var asks=(s.dev_asks||[]).map(function(a){return {kind:"dev",a:a};}).concat((s.desk_asks||[]).map(function(a){return {kind:"desk",a:a};}));
     asks.sort(function(x,y){return x.a.created<y.a.created?-1:x.a.created>y.a.created?1:0;});
-    el("asks-note").textContent=s.stale?"The list is older than five minutes ("+when(s.written)+").":"";
-    if(!asks.length){empty(body,5,"No open ask.");return;}
+    var part=unread(s,"dev_asks","desk_asks");
+    el("asks-note").textContent=(part?"Not every ask could be read. ":"")+(s.stale?"The list is older than five minutes ("+when(s.written)+").":"");
+    if(!asks.length){empty(body,5,part?"Not read.":"No open ask.");return;}
     asks.forEach(function(x){
       var a=x.a,tr=document.createElement("tr");cell(tr,x.kind);cell(tr,a.code,"mono");
       var title=cell(tr,(a.title!=null?a.title:"withheld by the name check ("+a.withheld+")")+(a.reopened?" ":""),a.title!=null?"":"muted");
@@ -533,7 +629,7 @@ function showRunning(s){
      per kind and id of what ended in the last 24 hours, every end that is not ok and the newest five ok ones */
   try{
     var body=el("running");clear(body);var rows=s.running||[];
-    if(!rows.length){empty(body,5,"Nothing runs.");}
+    if(!rows.length){empty(body,5,unread(s,"running")?"Not read.":"Nothing runs.");}
     rows.forEach(function(i){
       var tr=document.createElement("tr");cell(tr,KIND[i.kind]||i.kind);cell(tr,i.id,"mono");cell(tr,i.project,"mono");
       cell(tr,when(i.since)+" ("+age(i.since)+")");
@@ -545,7 +641,7 @@ function showRunning(s){
     var list=Object.keys(last).map(function(k){return last[k];}).sort(function(a,b){return a.end<b.end?1:a.end>b.end?-1:0;});
     var ok=0,shown=list.filter(function(i){if(i.outcome!=="ok"){return true;}ok+=1;return ok<=ENDED_OK_MAX;});
     el("ended-note").textContent=ok>ENDED_OK_MAX?"and "+(ok-ENDED_OK_MAX)+" more ended ok":"";
-    if(!shown.length){empty(body,5,"Nothing ended.");}
+    if(!shown.length){empty(body,5,unread(s,"ended")?"Not read.":"Nothing ended.");}
     shown.forEach(function(i){
       var tr=document.createElement("tr");cell(tr,KIND[i.kind]||i.kind);cell(tr,i.id,"mono");cell(tr,i.project,"mono");
       cell(tr,when(i.end)+(i.start?" (started "+when(i.start)+")":""));
@@ -594,6 +690,11 @@ function showBudget(s){
     if(ac.usage_credits){var uc=ac.usage_credits;row("Usage credits (claude.ai)",uc.balance.toFixed(2)+" "+cu,"-",(uc.on===true?"on":uc.on===false?"off":"on/off unknown")+(uc.cap!=null?", monthly cap "+uc.cap.toFixed(2)+" "+cu:"")+(uc.auto_reload===false?", auto-reload off":uc.auto_reload===true?", auto-reload on":"")+(ac.read_at?"; read "+when(ac.read_at):""));}
     if(ac.fable_resets){row("Free Fable resets",String(ac.fable_resets.count),ac.fable_resets.expires?when(ac.fable_resets.expires):"-","only you use one");}
     row("Cloud session credit",ac.cloud_credit?ac.cloud_credit.balance.toFixed(2)+" "+cu:"-",ac.cloud_credit&&ac.cloud_credit.expires?when(ac.cloud_credit.expires):"-",ac.cloud_credit?"":"no reading");
+    /* lean mode (awb context lean): the switch of the host file and what each automatic job used this week */
+    var ln=s.lean||{readable:false};
+    if(ln.readable){tile(box,"Lean mode",ln.on?"on, sessions start on "+(ln.start_model||"-"):"off",ln.on&&ln.settings!=="installed"?"warn":"ok");
+      if(ln.on){(ln.jobs||[]).forEach(function(j){row("Lean cap: "+j.job,j.used+" / "+j.cap+" "+j.unit,"week "+ln.week,j.used>=j.cap?"at its cap: it does not start until the week ends or you raise lean_cap_"+j.job:"");});
+        if(ln.settings!=="installed"){var ll=document.createElement("li");ll.className="bad";ll.textContent="Warning: the client settings of lean mode are "+ln.settings+": awb context lean shows what to do";notes.appendChild(ll);}}}
     (b.warnings||[]).forEach(function(w){var li=document.createElement("li");li.className="bad";li.textContent="Warning: "+w;notes.appendChild(li);});
     (b.proposals||[]).forEach(function(w){var li=document.createElement("li");li.textContent="Waits on you: "+w;notes.appendChild(li);});
   }catch(e){empty(el("budget-pots"),4,"Budget unavailable.");}
@@ -628,6 +729,7 @@ function showGrants(s){
       var day=cell(tr,"until "+r.until+(r.active?"":" "));if(!r.active){mark(day,"expired","warn");}
       cell(tr,r.why!=null?r.why:r.withheld?"withheld by the name check ("+r.withheld+")":"-",r.why!=null?"":"muted");body.appendChild(tr);
     });
+    if(unread(s,"kept")){el("grants-note").textContent+=" The kept buckets could not be read in full.";}
     var m=s.migration||{readable:true,kit:[],targets:[]};
     if(!m.readable){el("grants-note").textContent+=" The kit and target list could not be read: it may be incomplete.";}
     (m.kit||[]).forEach(function(r){
@@ -640,14 +742,14 @@ function showGrants(s){
       var tr=document.createElement("tr");cell(tr,"kept bucket");cell(tr,r.tenant+(r.region?" "+r.region:""),"mono");cell(tr,r.bucket,"mono");cell(tr,r.project,"mono");cell(tr,r.date);cell(tr,r.run,"mono");body.appendChild(tr);
     });
     body=el("labruns");clear(body);var runs=s.lab_runs||[];
-    if(!runs.length){empty(body,8,"No open lab run.");}
+    if(!runs.length||unread(s,"lab_runs")){empty(body,8,unread(s,"lab_runs")?"Not every lab run could be read.":"No open lab run.");}
     runs.forEach(function(r){
       var tr=document.createElement("tr");cell(tr,r.project,"mono");cell(tr,r.id,"mono");cell(tr,r.tenant,"mono");
       cell(tr,when(r.started)+" ("+age(r.started)+")");cell(tr,r.last_call?when(r.last_call)+" ("+age(r.last_call)+")":"-");
       cell(tr,r.calls);cell(tr,r.live_creates,r.live_creates?"warn":"");
       cell(tr,r.for_answer===true?r.kept+", run kept for an answer: its end waits until you checked the answer":r.kept,r.for_answer===true?"warn":"");body.appendChild(tr);
       /* UX review 2026-12-21, fix 4: where the run stands, as its session reported it (awb lab run progress) */
-      if(r.progress&&r.progress.step){var pr=document.createElement("tr"),late=!!r.progress.next&&Date.parse(r.progress.next)<Date.now();cell(pr,runProgress(r.progress),late?"warn":"").setAttribute("colspan","8");body.appendChild(pr);}
+      if(r.progress&&r.progress.step){var pr=document.createElement("tr"),late=!!r.progress.next&&Date.parse(r.progress.next)<Date.now();cell(pr,runProgress(r.progress),late?"warn":"").setAttribute("colspan","8");pr.className="sub";body.appendChild(pr);}
     });
   }catch(e){empty(el("grants"),6,"Grants unavailable.");empty(el("labruns"),8,"Not available.");}
 }
@@ -658,7 +760,7 @@ function showSent(s){
     var body=el("sent"),ref=el("sent-refused");clear(body);clear(ref);
     var d=s.winlab_sent||{readable:true,rows:[],refused:[],rules:[]};
     var rules=el("sent-rules");clear(rules);var rl=d.rules||[];
-    if(!rl.length){empty(rules,3,"No lab machine registered.");}
+    if(!rl.length){empty(rules,3,unread(s,"winlab_rules")?"The lab machines could not be read.":"No lab machine registered.");}
     rl.forEach(function(r){
       // F5 variant C1: the block rule that takes the internet from the lab account; missing or changed is a warning
       var tr=document.createElement("tr");cell(tr,r.machine,"mono");var c=cell(tr,"");var m=document.createElement("span");
@@ -703,7 +805,7 @@ function loadState(){
     tile(box,"Browser for projects",br.set?"named":"not named, set browser_device in paths.conf",br.set?"ok":"warn");
     /* the learning loop of the wipe (awb wipe-learn): learned, waiting for review, refused */
     var wl=s.wipe_learn||{};
-    tile(box,"Wipe learning",(wl.learned||0)+" learned, "+(wl.waiting||0)+" waiting, "+(wl.refused||0)+" refused",wl.waiting?"warn":wl.learned?"ok":"muted");
+    readTile(s,"wipe_learn",box,"Wipe learning",(wl.learned||0)+" learned, "+(wl.waiting||0)+" waiting, "+(wl.refused||0)+" refused",wl.waiting?"warn":wl.learned?"ok":"muted");
     /* awb/checktier.py: heuristic findings a project silenced by fingerprint (awb check ignore, the baseline) */
     var ci=s.check_ignores||[];
     tile(box,"Check ignores",ci.length?ci.map(function(r){return r.project+" "+r.count;}).join(", "):"none","muted");
@@ -713,20 +815,23 @@ function loadState(){
     /* awb/importfail.py held_line: failed files a redo does not bring (no reader, empty, the same failure again): development */
     var held=s.import_held||[],hs={};
     held.forEach(function(r){hs[r.state]=(hs[r.state]||0)+1;});
-    tile(box,"Imports held",held.length?held.length+" file(s) a redo does not bring ("+Object.keys(hs).map(function(k){return k+" "+hs[k];}).join(", ")+"), for development":"none",held.length?"muted":"ok");
+    readTile(s,"import_held",box,"Imports held",held.length?held.length+" file(s) a redo does not bring ("+Object.keys(hs).map(function(k){return k+" "+hs[k];}).join(", ")+"), for development":"none",held.length?"muted":"ok");
     /* awb/redoauto.py (U1): copies the import unit rebuilt by itself after an intake fix, or left with the reason */
     var rd=s.import_redone||[],rdn=rd.filter(function(r){return r.result==="redone";});
-    tile(box,"Copies rebuilt",rd.length?rd.slice(0,6).map(function(r){return r.project+" "+r.file+(r.result==="redone"?" rebuilt, release "+r.release:" left: "+r.why);}).join("; "):"none",rd.length&&rdn.length<rd.length?"warn":rd.length?"ok":"muted");
-    tile(box,"Failed imports",bad.length?bad.length+" file(s), no copy: "+redos.map(function(k){return "awb import "+k+" ("+redo[k].join(", ")+")";}).join("; "):"none",bad.length?"warn":"ok");
+    readTile(s,"import_redone",box,"Copies rebuilt",rd.length?rd.slice(0,6).map(function(r){return r.project+" "+r.file+(r.result==="redone"?" rebuilt, release "+r.release:" left: "+r.why);}).join("; "):"none",rd.length&&rdn.length<rd.length?"warn":rd.length?"ok":"muted");
+    readTile(s,"import_failed",box,"Failed imports",bad.length?bad.length+" file(s), no copy: "+redos.map(function(k){return "awb import "+k+" ("+redo[k].join(", ")+")";}).join("; "):"none",bad.length?"warn":"ok");
     /* the regular check of the host (awb host watch): awb units whose last run failed, files of the seal that differ from the release */
     var h=s.host||{state:"off"},hu=h.units||[],hd=h.drift||[],ha=h.access||[],hn=h.unchecked||[];
     if(h.state!=="off"){tile(box,"Host check",h.state==="ok"?"ok, "+when(h.written):h.state==="missing"?"never ran":h.state==="stale"?"not run since "+when(h.written):hu.length+" unit"+(hu.length===1?"":"s")+" failed, "+hd.length+" file"+(hd.length===1?"":"s")+" differ"+(ha.length?", "+ha.length+" place"+(ha.length===1?"":"s")+" closed to the other side":"")+(hn.length?", not checked: "+hn.join(", "):""),h.state==="ok"?"ok":"bad");}
     /* awb watch channels */
     var cb=((s.channels||{}).rows||[]).filter(function(r){return /^(silent|failing)$/.test(r.state);});
-    if(s.channels){tile(box,"Alert channels",cb.map(function(r){return r.channel+" "+r.state;}).join(", ")||"alive",cb.length?"bad":"ok");}
+    /* C1: alive only when a channel says so; no row or only unknown ones are no answer */
+    var known=((s.channels||{}).rows||[]).some(function(r){return r.state==="ok";});
+    if(s.channels){readTile(s,"channels",box,"Alert channels",cb.map(function(r){return r.channel+" "+r.state;}).join(", ")||(known?"alive":"not known"),cb.length?"bad":known?"ok":"warn");}
     /* awb host clients: the Claude command lines of the host and the end of each login */
     var cl=(s.clients||{}).rows||[],clw=cl.filter(function(r){return r.user!=="build"&&/^(soon|over|silent)$/.test(r.state);});
     if(cl.length){tile(box,"Claude logins",cl.map(function(r){return r.user+" "+(r.version||"?")+(r.state==="ok"||r.state==="soon"?", ends "+(r.until||r.from):r.state==="over"?", login ended":r.state==="off"?", no login":r.state==="unknown"?", end not named":", no answer");}).join("; "),clw.some(function(r){return r.state!=="soon";})?"bad":clw.length?"warn":"ok");}
+    if((s.unread||[]).length){tile(box,"Not read",s.unread.map(function(n){return UNREAD_NAMES[n]||n.replace(/_/g," ");}).join(", ")+". Development looks at the sources","warn");}
     if(s.stale){tile(box,"Owner status","not written since "+when(s.written),"bad");}
     var note=[];
     hu.forEach(function(u){note.push(u.unit+" failed ("+u.result+") since "+when(u.since)+": journalctl -u "+u.unit+" -n 50 as ubuntu in your terminal.");});
@@ -744,14 +849,14 @@ function loadState(){
 function loadIntake(){
   return api("/api/owner/intake").then(function(d){
     var body=el("intake");clear(body);
-    if(!d.customers.length){empty(body,3,"No intake yet.");return;}
+    if(!d.customers.length||d.unread){empty(body,3,d.unread?"The intake counts could not be read.":"No intake yet.");}
     d.customers.forEach(function(c){
       var tr=document.createElement("tr");cell(tr,c.customer);cell(tr,c.waiting,c.waiting?"warn":"ok");cell(tr,when(c.time));body.appendChild(tr);
       /* console gap 8: the imports awb import CODE --redo takes, number and stamp as --redo-list prints them */
       if(c.imports&&c.imports.length){
         var more=document.createElement("tr");
         var td=cell(more,"imports: "+c.imports.map(function(i){return i.n+" "+i.stamp+" ("+i.files+" file"+(i.files===1?"":"s")+(i.folder?", folder":"")+(i.redo_tokens?", redo tokens "+i.redo_tokens.before+" → "+i.redo_tokens.after:"")+")";}).join(" · "),"muted mono");
-        td.colSpan=3;body.appendChild(more);
+        td.colSpan=3;more.className="sub";body.appendChild(more);
       }
     });
   }).catch(function(){empty(el("intake"),3,"Not available.");});
@@ -795,7 +900,7 @@ function loadDecisions(){
         if(SENT[key]){button.disabled=true;note.textContent="sent to the session";note.className="note ok";}
         else if(GONE[key]){button.disabled=true;note.textContent="settled or rewritten since; the list follows within 15 minutes";}
         action.appendChild(button);action.appendChild(note);
-      }else{action.textContent=item.app;}
+      }else{action.textContent="Answer it in the session of the project. "+item.app;}
       body.appendChild(tr);
     });
     return true;
@@ -803,6 +908,51 @@ function loadDecisions(){
     /* a list that was read before stays on screen: one failed reading of the minute does not empty it */
     if(!SEEN.items){empty(el("decisions"),3,"Decisions unavailable.");waitEmpty(el("home-decisions"),"Not read.");}
     el("decisions-note").textContent=(SEEN.items?"The list could not be read again: ":"")+e.message;return false;
+  });
+}
+/* the open decisions of the Workbench itself (awb/tcp/web/open_decisions.py): question, effect, default. The button
+   asks once more before it sends: a default can be one that cannot be undone. */
+var OPEN_SENT={};
+function showOpen(){
+  var list=el("open-decisions"),rows=SEEN.open||[];clear(list);
+  var open=rows.filter(function(x){return !x.answered&&!OPEN_SENT[x.digest];}).length,done=rows.length-open;
+  el("open-hint").textContent=open+" open"+(done?", "+done+" answered":"");
+  if(!rows.length){waitEmpty(list,"No open decision.");list.firstChild.className="empty";return;}
+  rows.forEach(function(x){
+    var li=document.createElement("li"),meta=document.createElement("div");meta.className="meta";
+    [[x.handle,"rowid"],[x.topic,""],[x.waits==null?"":"waits "+(x.waits>=48?Math.floor(x.waits/24)+" days":x.waits+" h"),""]].forEach(function(m){if(!m[0]){return;}var sp=document.createElement("span");sp.className=m[1];sp.textContent=m[0];meta.appendChild(sp);});
+    var h=document.createElement("h3");h.textContent=x.question;
+    var dl=document.createElement("dl");
+    [["Effect",x.effect||"The entry names none."],["Default",x["default"]]].forEach(function(p){var dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=p[0];dd.textContent=p[1];if(p[0]==="Effect"&&!x.effect){dd.className="muted";}dl.appendChild(dt);dl.appendChild(dd);});
+    var acts=document.createElement("div"),note=document.createElement("p");acts.className="acts";note.className="note";note.setAttribute("role","status");
+    if(x.answered||OPEN_SENT[x.digest]){note.className="note ok";note.textContent="You took the default. The steering session applies it.";}
+    else{
+      var b=document.createElement("button"),c=document.createElement("button"),armed=false;
+      b.type="button";b.className="btn";b.textContent="Take the default";c.type="button";c.className="btn";c.textContent="Cancel";c.hidden=true;
+      c.addEventListener("click",function(){armed=false;c.hidden=true;b.className="btn";b.textContent="Take the default";});
+      b.addEventListener("click",function(){
+        if(b.disabled){return;}
+        if(!armed){armed=true;c.hidden=false;b.className="btn primary";b.textContent="Yes, take it";return;}
+        b.disabled=true;c.hidden=true;note.textContent="Sending.";
+        api("/api/owner/open-decisions/take-default",{method:"POST",body:{handle:x.handle,digest:x.digest}})
+        .then(function(){OPEN_SENT[x.digest]=true;el("open-note").textContent="";showOpen();paintHome();})
+        .catch(function(e){
+          note.className="note bad";note.textContent=e.message;b.disabled=false;armed=false;b.className="btn";b.textContent="Take the default";
+          if(/^The list changed/.test(e.message)){return loadOpen().then(function(){el("open-note").textContent=x.handle+": "+e.message;});}
+        });
+      });
+      acts.appendChild(b);acts.appendChild(c);
+    }
+    acts.appendChild(note);li.appendChild(meta);li.appendChild(h);li.appendChild(dl);li.appendChild(acts);list.appendChild(li);
+  });
+}
+function loadOpen(){
+  return api("/api/owner/open-decisions").then(function(d){
+    SEEN.open=d.rows||[];SEEN.openError="";el("open-note").textContent="";showOpen();paintHome();
+  }).catch(function(e){
+    /* never an empty list for one that was not read */
+    SEEN.openError=e.message;if(!SEEN.open){waitEmpty(el("open-decisions"),"Not read.");el("open-decisions").firstChild.className="empty";}
+    el("open-note").textContent=(SEEN.open?"The list could not be read again: ":"")+e.message;paintHome();
   });
 }
 function loadCustomers(){
@@ -1031,11 +1181,12 @@ el("m-project").addEventListener("change",loadHistory);
 try{themeInit();}catch(e){}
 route(false);
 if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",function(){route(true);});}
-loadState().then(function(){loadHealth();loadDecisions();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadRequests();loadTenants();});
+watchTables();
+loadState().then(function(){loadHealth();loadDecisions();loadOpen();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadRequests();loadTenants();});
 setInterval(function(){
   /* the lists with buttons are read again only while their section is off screen: nothing moves under his finger */
   var here=viewOf(location.hash);loadState();loadHealth();
-  if(here!=="decisions"){loadDecisions();}if(here!=="projects"){loadRequests();}
+  if(here!=="decisions"){loadDecisions();loadOpen();}if(here!=="projects"){loadRequests();}
 },60000);
 })();
 </script>

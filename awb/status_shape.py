@@ -108,12 +108,16 @@ DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FIELD_OF = re.compile(r"^the status field ([a-z_]{1,30}) has an unexpected shape$")
 OPTIONAL_FIELDS = ("dev_asks", "desk_asks", "queue", "running", "ended", "career_feed", "de_words", "browser",
                    "wipe_learn", "imports", "grants", "kept", "lab_runs", "winlab_sent", "migration", "host", "import_failed", "import_held",
-                   "import_redone", "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions", "check_ignores", "clients")
+                   "import_redone", "requests", "docs_reports", "budget", "facts", "channels", "demand", "questions", "check_ignores", "clients", "unread",
+                   "lean")
 """The fields owner-actions reads with a default (awb/tcp/web/owner_actions.py answer): a status without one of
 them is valid, so the writer leaves out a field whose shape it refuses and writes the rest (awb/tcp/owner.py)."""
 EXTRA_FIELDS = ("career_feed", "de_words", "browser", "imports", "grants", "kept", "lab_runs", "wipe_learn", "host",
                 "import_failed", "import_held", "import_redone", "requests", "docs_reports", "budget", "facts", "channels", "demand",
-                "questions", "check_ignores", "clients")
+                "questions", "check_ignores", "clients", "unread",
+                "lean")
+UNREAD_FIELDS = OPTIONAL_FIELDS + ("intake", "winlab_rules")
+"""The names the status field `unread` may carry: the fields that could not be read, or not in full (awb/tcp/unread.py)."""
 FACTS_KEYS = {"readable", "date", "facts", "by_grade", "untimed", "expired", "checks", "outcomes", "not_run", "rates",
               "wasted", "wasted_count", "wasted_minutes", "left_queue", "weekly", "queue"}
 FACTS_OPTIONAL = {"no_source"}
@@ -411,7 +415,7 @@ def host_ok(view) -> bool:
                 or not HOST_AREA_RE.match(a["area"]) or type(a["count"]) is not int or not 1 <= a["count"] <= 10 ** 7):
             return False
     return all(word(w) for w in view["unchecked"])
-TENANT_RE = re.compile(r"^(?:%s|%s)$" % (codes.TENANT, codes.TENANT_OLD))
+TENANT_RE = re.compile("^" + codes.NOT_A_PROJECT + r"[a-z][a-z0-9-]{1,30}$")     # every alias of the tenant register (C4)
 BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")    # awb.egressgrant
 REGION_RE = re.compile(r"^[a-z]{2}-[a-z]{2,12}(?:-[0-9a-z]{1,4})?$")
@@ -449,6 +453,11 @@ def check_ignores_ok(view) -> bool:
 def validate_extras(status: dict) -> None:
     def bad(field):
         raise StatusError("the status field %s has an unexpected shape" % field)
+
+    names = status.get("unread", [])
+    if (not isinstance(names, list) or len(names) > len(UNREAD_FIELDS) or len(set(map(str, names))) != len(names)
+            or not all(isinstance(n, str) and n in UNREAD_FIELDS for n in names)):
+        bad("unread")
 
     if "career_feed" in status:
         feed = status["career_feed"]
@@ -561,6 +570,11 @@ def validate_extras(status: dict) -> None:
 
         if not clients.view_ok(status["clients"]):
             bad("clients")
+    if "lean" in status:
+        from awb import contextlean
+
+        if not contextlean.view_ok(status["lean"]):
+            bad("lean")
     if "channels" in status:
         from awb import channels
 

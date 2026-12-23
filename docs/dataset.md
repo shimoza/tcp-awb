@@ -276,7 +276,10 @@ and the same word anywhere else still withholds the entry. The intake and the ex
 
 A fact with the name of a resource of a tenant (a server, a VPC, a bucket, a key pair) stays too, counted as
 `resource name`: the names come from the lab run logs (`awb lab names collect`, `awb/labnames.py`), and what TCP itself names (flavors,
-public images, regions) stands in `rules/platform-names.txt`. A project code inside a longer token withholds the fact,
+public images, regions) stands in `rules/platform-names.txt`. A recorded name with a part no word list knows is found
+also with another dash, with its parts written together, with another number at its end, as the host beside it
+(`web01` recorded, `web02` written) and as the first parts of the name up to a part of five letters or more that no
+word list knows; a part of three or four letters alone opens no such series, since it would hold hundreds of facts that name no resource. A project code inside a longer token withholds the fact,
 and in a source line the alias of a customer key is written as "a customer tenant".
 
 Before each build the last release is read again (`RELEASED.jsonl` and `RELEASED-CHANGES.jsonl`) with the register of

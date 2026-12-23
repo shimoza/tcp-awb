@@ -1052,7 +1052,7 @@ DELEGATED = {
     "check": ("check", "check files for names and structured data: what blocks, what warns, ignore, baseline"),
     "gate": ("gate", "the commit gate"),
     "vault": ("vault", "the vault: serve, unlock, lock, status, encrypt"),
-    "kb": ("kb", "the knowledge base: add, amend, merge, how, bench, bench run|compare, recheck, renew, retire, find, show, scope, "
+    "kb": ("kb", "the knowledge base: add, amend, merge, how, bench, bench run|compare, recheck, renew, reclass, retag, retire, find, show, scope, "
            "expired, export, import, review, index, verify, recheck-run, recheck-watch, pattern, purge, dispute, "
            "stats, history, log-check, migrate-expiry, demand, questions, conflict"),
     "ledger": ("ledger", "the activity ledger: add, list"),

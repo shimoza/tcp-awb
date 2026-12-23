@@ -19,6 +19,8 @@ UMask=0027
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
+# waits.tsv, holds.json: what the project pages show, written for the web users beside the shared side
+ReadWritePaths=-@SHARED@/owner-waits
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
@@ -29,5 +31,5 @@ LockPersonality=yes
 RestrictAddressFamilies=AF_UNIX
 CapabilityBoundingSet=
 LimitCORE=0
-# the run waits on the name check, whose budget it shares: 35 s on a quiet host, over 50 beside a push of many commits
+# a first run after a deploy reads every import report once (17 s on a quiet host); a busy host needs a margin
 TimeoutStartSec=170

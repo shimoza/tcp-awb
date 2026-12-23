@@ -16,7 +16,8 @@ def _topic() -> bool:
     return bool(xchg.read_settings().get("notify_topic"))
 
 
-channels.PLATFORM.update(request=keys.request, send=keys.send_mail, admin=keys.admin_socket, topic=_topic)
+channels.PLATFORM.update(request=keys.request, send=keys.send_mail, admin=keys.admin_socket, topic=_topic,
+                         error=keys.KeysError)
 
 
 def main(argv: list[str] | None = None) -> int:

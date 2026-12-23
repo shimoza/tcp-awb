@@ -122,9 +122,21 @@ FACTS_NONE = {"readable": False}
 CHANNELS_NONE = {"rows": [], "bad": 0}
 """`channels` of a status file without it: no channel check is known."""
 CLIENTS_NONE = {"written": None, "rows": []}
+LEAN_NONE = {"readable": False}
 """`clients` of a status file without it: no check of the Claude clients is known."""
 HOST_OFF = {"state": "off", "written": None, "units": [], "drift": [], "access": [], "unchecked": []}
 """`host` of a status file without it: no regular check of the host is known."""
+
+
+def unread_of(status: dict) -> list[str]:
+    """The fields the page must not show as empty or green: what the owner's timer could not read (`unread`) and what
+    it left out because the shape was refused (C15: such a field had the default of an empty list that was read). A
+    status written before the field `unread` names nothing."""
+    from awb import status_shape
+
+    if "unread" not in status:
+        return []
+    return sorted(set(status["unread"]) | {f for f in status_shape.OPTIONAL_FIELDS if f not in status})
 
 
 def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
@@ -158,7 +170,8 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
                      "questions": status.get("questions", {"readable": False}),
                      "check_ignores": status.get("check_ignores", []),
                      "channels": status.get("channels", CHANNELS_NONE),
-                     "clients": status.get("clients", CLIENTS_NONE), **meta}
+                     "clients": status.get("clients", CLIENTS_NONE), "unread": unread_of(status),
+                     "lean": status.get("lean", LEAN_NONE), **meta}
     if route == "/api/owner/ui-runs":
         return 200, {"runs": [{k: r[k] for k in OWNER_RUN_KEYS} for r in status["ui_runs"]], **meta}
     if route == "/api/ui-runs":
@@ -166,7 +179,7 @@ def answer(route: str, status: dict | None, now: float) -> tuple[int, dict]:
     if route == "/api/owner/items":
         return 200, {"items": status.get("decisions", []), **meta}
     imports = status.get("imports", {})
-    return 200, {"customers": [dict(row, imports=imports[row["customer"]]) if row["customer"] in imports else row
+    return 200, {"unread": "intake" in unread_of(status), "customers": [dict(row, imports=imports[row["customer"]]) if row["customer"] in imports else row
                                for row in status["intake"]], **meta}
 
 

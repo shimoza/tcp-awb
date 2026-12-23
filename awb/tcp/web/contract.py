@@ -366,7 +366,8 @@ PAGE_SIGNED_OUT = {"303": redirect("No valid session.", "/login?next=<the page, 
 
 def operation(op_id: str, tag: str, summary: str, responses: dict, *, description: str = "",
               parameters: list | None = None, body: dict | None = None, api: bool = True, post: bool = False,
-              security: list | None = None, state: str = "deployed") -> dict:
+              security: list | None = None, state: str | None = None) -> dict:
+    """One operation. A route without a state gets none and `check` names it (C16: it counted as deployed)."""
     op: dict = {"operationId": op_id, "tags": [tag], "summary": summary}
     if description:
         op["description"] = description
@@ -378,7 +379,8 @@ def operation(op_id: str, tag: str, summary: str, responses: dict, *, descriptio
     op["responses"] = dict(sorted(resp.items()))
     if security is not None:
         op["security"] = security
-    op["x-awb-state"] = state
+    if state is not None:
+        op["x-awb-state"] = state
     return op
 
 
@@ -575,7 +577,7 @@ PRICE_ANSWER = {"source": "price API, fetched 2026-10-16 09:31 UTC", "service": 
                 "terms": ["PAYG", "R12", "R36"], "total": 1, "truncated": False,
                 "records": [{"flavor": "s3.large.2", "name": "General computing", "os": "Linux", "unit": "h",
                              "currency": "EUR", "prices": {"PAYG": "0.0500", "R12": None, "R36": "20.00"}}]}
-USAGE_ANSWER = {"source": "calls to the TCP API", "month": "2026-10",
+USAGE_ANSWER = {"source": "calls to the TCP API", "recorded": True, "month": "2026-10",
                 "days": [{"day": "2026-10-15", "calls": 41, "throttled": 0, "errors": 1, "waited_seconds": 10.2,
                           "services": [{"service": "ecs", "calls": 30}, {"service": "evs", "calls": 11}]},
                          {"day": "2026-10-16", "calls": 12, "throttled": 2, "errors": 0, "waited_seconds": 3.1,
@@ -640,6 +642,7 @@ EVENT_ID_TEXT = ("The task or check id, the short commit of a deploy, the lab ma
                  "machine and process id of a transfer (lab-1@4242).")
 HEALTH_ANSWER = {
     "generated_at": "2026-11-20T09:30:00Z",
+    "now_readable": True,
     "health": [
         {"id": "vault", "label": "Vault", "state": "ok", "value": "unlocked", "detail": None},
         {"id": "keys", "label": "Key service", "state": "bad", "value": "locked", "detail": "no tenant key is loaded"},
@@ -660,6 +663,7 @@ HEALTH_ANSWER = {
          "note": "2 commits on main, live 1111111"}]}
 HEALTH_HELD = {
     "generated_at": "2026-11-20T09:30:00Z",
+    "now_readable": True,
     "health": [dict(t, state="warn", detail="on the API key until 12:30 MEZ") if t["id"] == "runner" else t
                for t in HEALTH_ANSWER["health"]],
     "now": [
@@ -676,9 +680,9 @@ def _schemas() -> dict:
         "customer": ref("CustomerOrNone"),
         "state": string("Deleted projects are not listed.", enum=["active", "parked", "closed"]),
         "created": string("The day the project was created.", format="date"),
-        "goal": string("The goal line of SCOPE.md after the data check. A withheld part reads [withheld]; a goal "
-                       "the check still refuses reads [Content withheld by the data check.]"),
-        "goal_redacted": boolean("true when the data check withheld a part of the goal."),
+        "goal": string("The goal line of SCOPE.md as written (the console runs no "
+                       "content check on the files of a project)."),
+        "goal_redacted": boolean("Always false: the console runs no content check on the files of a project. Kept for the shape."),
         "open_items": integer("Lines of OPEN.md that start with a dash; null when OPEN.md cannot be read.",
                               nullable=True),
         "live_resources": integer("Rows of RESOURCES.md whose state is not deleted, kept or not created; null when "
@@ -734,15 +738,15 @@ def _schemas_error(summary: dict) -> dict:
             "x-awb-reads-as": dict(READS_AS),
         },
         "ProjectStatus": obj({
-            "summary": string("The Status: line of STATE.md after the data check, one sentence; null when STATE.md "
+            "summary": string("The Status: line of STATE.md as written, one sentence; null when STATE.md "
                               "has none yet.", nullable=True),
-            "next": string("The Next: line of STATE.md after the data check, one sentence; null when STATE.md has "
+            "next": string("The Next: line of STATE.md as written, one sentence; null when STATE.md has "
                            "none yet.", nullable=True),
             "updated": string("When STATE.md last changed; null when it cannot be read.", nullable=True,
                               format="date-time"),
             "behind": integer("Commits of the project newer than STATE.md. More than 0: the recorded status lags "
                               "behind the work. null when the history cannot be read.", nullable=True),
-            "redacted": boolean("true when the data check withheld a part of a line."),
+            "redacted": boolean("Always false: the console runs no content check on the files of a project. Kept for the shape."),
         }, description="The recorded status of a project: the two lines STATE.md opens with. The working session "
                        "updates them after every step that changes the status; its stop hook holds a reply while "
                        "commits are newer than STATE.md."),
@@ -793,19 +797,19 @@ def _schemas_error(summary: dict) -> dict:
             "projects": array(ref("ProjectSummary"), "Latest change first."),
         }),
         "ProjectDocument": obj({
-            "text": string("The file after the data check; empty when it is missing or cannot be read."),
+            "text": string("The file as written; empty when it is missing or cannot be read."),
             "status": string(enum=["available", "missing", "unavailable"]),
-            "redacted": boolean("true when the data check withheld a part."),
+            "redacted": boolean("Always false: the console runs no content check on the files of a project. Kept for the shape."),
             "modified": string(nullable=True, format="date-time"),
         }),
         "Deliverables": obj({
             "status": string("unavailable when the folders cannot be read safely.",
                              enum=["available", "unavailable"]),
             "items": array(obj({
-                "file": string("deliverables/<name> after the data check."),
+                "file": string("deliverables/<name>."),
                 "state": string(enum=["valid", "stale", "missing", "unreadable"]),
                 "tier": integer("The tier of the review record; null without a record.", nullable=True),
-                "redacted": boolean(),
+                "redacted": boolean("Always false: the console runs no content check on the files of a project. Kept for the shape."),
             }), "At most 300."),
             "truncated": boolean("true when there were more than 300. Absent when status is unavailable."),
         }, required=["status", "items"]),
@@ -838,7 +842,7 @@ def _schemas_error(summary: dict) -> dict:
         }, description="The side tasks done inside this project's session; absent from an older data service."),
         "WaitingItems": obj({
             "items": array(obj({
-                "text": string("The waiting item after the data check."),
+                "text": string("The waiting item as written."),
                 "where": string("Uses the command recognizer of awb owner status. Explicit tooling or "
                                 "development labels select development; here selects here. Otherwise project "
                                 "session. A wholly withheld item selects here.",
@@ -847,7 +851,7 @@ def _schemas_error(summary: dict) -> dict:
             "total": integer("The number of waiting items before the display limit."),
         }),
         "BoardItems": obj({
-            "items": array(string(), "At most five, after the data check, in the order of the file."),
+            "items": array(string(), "At most five, as written, in the order of the file."),
             "total": integer("How many there are in the file."),
         }),
         "BoardProject": obj(dict(summary, **{
@@ -862,7 +866,7 @@ def _schemas_error(summary: dict) -> dict:
                               required=[], description="Deliverables per review state; a state with none is left "
                                                        "out."),
             }),
-            "board_redacted": boolean("true when the data check withheld a part of a waiting-on or open item."),
+            "board_redacted": boolean("Always false: the console runs no content check on the files of a project. Kept for the shape."),
             "wait_hours": number("Hours the oldest open item of the project has waited on the owner, from the wait "
                                  "history of his timer; null when it is not recorded.", nullable=True),
         }), required=list(summary) + ["waiting", "waiting_on", "open", "deliverables", "board_redacted"],
@@ -923,6 +927,7 @@ def _schemas_price_answer(summary: dict) -> dict:
         "UsageAnswer": obj({
             "source": string(enum=["calls to the TCP API"]),
             "month": string("The month, the current one.", pattern="^[0-9]{4}-[0-9]{2}$"),
+            "recorded": boolean("false when the month has no record of calls: the zeros are then no measurement."),
             "days": array(ref("UsageDay"), "Days with a call, oldest first. Empty when none was recorded."),
             "total": obj({
                 "calls": integer("Calls of the month."),
@@ -942,12 +947,17 @@ def _schemas_price_answer(summary: dict) -> dict:
             "projects": array(ref("BoardProject"), "Active projects, latest change first."),
             "parked": array(obj({
                 "code": string(), "kind": string(), "customer": string(),
-                "reason": string("After the data check; empty without one."),
+                "reason": string("As written; empty without one."),
                 "since": string("The day the project was parked; null when not recorded.", nullable=True),
                 "board_redacted": boolean(),
             }), "Parked projects (awb projects park) by code: their OPEN.md items are in no count."),
             "build": string("The build line of the self-build from <shared>/build/state.tsv: the tasks, live, main and "
                             "how many are not deployed. Ids, state words, short hashes and times only."),
+            "limited": boolean("Present and true for a reader limited to some projects: only what is of his "
+                               "projects, no build line."),
+            "view": string("Present and reader for a login of the reader level: the items that wait on the owner, "
+                           "the owner's decisions, wait_hours and the steps of the owner's terminal are left out.",
+                           enum=["reader"]),
             "steps": array(obj({
                 "about": string("`build` for the build line, else the project code whose deliverables the step is for."),
                 "who": string("Whose step it is.", enum=["development", "desk", "project session", "your terminal"]),
@@ -1062,7 +1072,8 @@ def _schemas_price_answer(summary: dict) -> dict:
             "domain_digits": string("The digits that end the IAM domain name (its account number); null without "
                                     "them.", nullable=True),
             "domain_status": string(enum=["available", "unavailable"]),
-            "scope": string(enum=["accessible"]),
+            "scope": string("projects for a reader limited to some projects: his resources alone.",
+                            enum=["accessible", "projects"]),
             "scope_label": string(),
             "ownership_verified": boolean("Always false: the counts are not filtered by creator."),
             "collected_at": string(nullable=True, format="date-time"),
@@ -1080,6 +1091,8 @@ def _schemas_price_answer(summary: dict) -> dict:
         }, required=["alias", "regions", "domain_status", "scope", "scope_label",
                      "ownership_verified", "collected_at", "coverage", "resources", "errors", "counts", "status"]),
         "TenantInventory": obj({
+            "limited": boolean("Present and true for a reader limited to some projects: only the tenants that carry a "
+                               "resource of his projects, these resources and their counts alone and no cost."),
             "tenants": array(ref("Tenant"), "Only the tenants that are still registered."),
             "collected_at": string(nullable=True, format="date-time"),
             "timestamp": number("Seconds since 1970 of the snapshot; absent before the first one."),
@@ -1312,6 +1325,7 @@ def _schemas_tenant_cost() -> dict:
             "facts": ref("OwnerFacts"),
             "channels": ref("OwnerChannels"),
             "clients": ref("OwnerClients"),
+            "lean": ref("OwnerLean"),
             "demand": ref("OwnerDemand"),
             "questions": ref("OwnerQuestions"),
             "check_ignores": array(obj({
@@ -1321,6 +1335,10 @@ def _schemas_tenant_cost() -> dict:
             }, required=["project", "count"]),
                 "The live projects with check fingerprints (B-122), by code, at most 1000; never a reason or a value. "
                 "Empty for a status file without them."),
+            "unread": array(string(), "The fields the owner's timer could not read, or not in full, and those it left "
+                                      "out for their shape: names only (UNREAD_FIELDS of awb/status_shape.py). The "
+                                      "page never shows such a field as none or in green. Empty when all was read or "
+                                      "for a status file without it."),
         }, required=["vault", "keys", "deployed", "page", "written", "stale", "csrf", "shared_password_active"]),
     }
 
@@ -1574,6 +1592,23 @@ def _schemas_owner_docs_reports() -> dict:
                        "minutes) as the owner's timer read it into the status file; off for a status file without it. "
                        "While the owner's timer itself fails the page shows the stale status as a red tile and "
                        "awb board show still reads the check's own file."),
+        "OwnerLean": obj({
+            "readable": boolean("false when the owner's timer could not read the switch; then nothing else."),
+            "on": boolean("true when the host file says lean = on."),
+            "week": string("The ISO week (UTC) the counts are of."),
+            "settings": string("The client settings file of lean mode against the switch: installed, missing or "
+                               "differs.", enum=["installed", "missing", "differs"]),
+            "start_model": string("The model a new session starts with while the switch is on.", nullable=True),
+            "jobs": array(obj({
+                "job": string("The job: side, lessons or crosscheck."),
+                "used": integer("What it used this week."),
+                "cap": integer("Its cap per week (lean_cap_JOB of the host file, else the default)."),
+                "unit": string("starts or tokens.", enum=["starts", "tokens"]),
+            }), "The jobs that use the login by themselves, at most 10."),
+        }, required=["readable"], description="Lean mode (awb context lean): small models, a weekly cap per "
+                                              "automatic job and short hook texts for a small subscription. Read "
+                                              "only: the owner switches it with sudo awb context lean on|off. "
+                                              "Missing in a status written before 2026-12-23."),
         "OwnerClients": obj({
             "written": string("When the check last wrote.", nullable=True),
             "rows": array(obj({
@@ -1994,6 +2029,25 @@ def _schemas_wipe_review() -> dict:
                                   "outcome": string("The outcome as awb anon crosscheck confirm|refuse prints it: "
                                                     "codes and fixed words.")})),
         }),
+        "OpenDecision": obj({
+            "handle": string("The handle awb owner status prints after the word decision.",
+                             pattern=r"^open-[1-9][0-9]{2,4}$"),
+            "digest": string("The first 16 signs of the SHA-256 of the whole entry; take-default needs it beside the "
+                             "handle.", pattern=r"^[0-9a-f]{16}$"),
+            "waits": integer("Hours since the date of the entry; null when it names none.", nullable=True, minimum=0),
+            "topic": string("What the entry is about, may be empty."),
+            "question": string("The sentence of the entry that asks."),
+            "effect": string("The other sentences before the default; empty when the entry has none."),
+            "default": string("What holds when he takes the default, in full."),
+            "answered": string("The line of his word when he answered here and the steering session has not settled "
+                               "the entry yet, else null.", nullable=True),
+        }),
+        "OpenDecisions": obj({"readable": boolean("Always true; what cannot be read is a 503."),
+                              "rows": array(ref("OpenDecision"), "In the order of the diary.")}),
+        "OpenDecisionTake": obj({"handle": string(pattern=r"^open-[1-9][0-9]{2,4}$"),
+                                 "digest": string(pattern=r"^[0-9a-f]{16}$")}, closed=True),
+        "OpenDecisionTaken": obj({"handle": string(), "word": string("The line of his word as it is kept."),
+                                  "taken": boolean("false when it was answered before: nothing was written.")}),
         "DocsReviewGithub": obj({
             "helper": boolean("true when the GitHub helper of the host answers (awb/tcp/docsgithub.py)."),
             "post": boolean("true when that helper may post; false on a host where it only reads."),
@@ -2151,6 +2205,7 @@ def _schemas_docs_review_action() -> dict:
             "confirm": string("The word of the action prepare."),
         }, closed=True),
         "OwnerIntake": obj({"customers": array(ref("IntakeCount"), "Ordered by code."),
+                            "unread": boolean("true when the counts could not be read: an empty list is no answer."),
                             "written": string(format="date-time"), "stale": boolean()}),
         "OwnerItem": obj({
             "code": ref("ProjectCode"),
@@ -2228,6 +2283,8 @@ def _schemas_docs_review_action() -> dict:
             "health": array(ref("HealthTile"), "The six tiles in a fixed order."),
             "now": array(ref("NowItem"), "Running first, then by start; the lab windows by end; the transfers; the "
                                          "deploys last."),
+            "now_readable": boolean("false when the events or the state of the runner could not be read: an empty "
+                                    "list is then no answer."),
         }, description="The health strip and the Now block of both console pages (Q-0026)."),
         "ChatTurn": obj({
             "id": ref("RequestId"),
@@ -2321,7 +2378,7 @@ def _session_paths() -> dict:
                 "400": gateway("The query cannot be read.", "Invalid query."),
             }, parameters=[{"name": "next", "in": "query", "required": False,
                             "description": "A page to open after the sign-in. Anything else becomes /.",
-                            "schema": {"type": "string"}}], api=False, security=[]),
+                            "schema": {"type": "string"}}], api=False, security=[], state="deployed"),
             "post": operation("signIn", "session", "Sign in with the username and the password.", {
                 "303": redirect("Signed in.", "The next page.",
                                 "__Host-awb-session: valid for 8 hours, Secure, HttpOnly, SameSite=Lax."),
@@ -2360,7 +2417,7 @@ def _session_paths() -> dict:
                 "415": gateway("The body is not a form.", "Use the sign-in form."),
             }, body=form_body(form, {"sign-in": {"csrf": "<the hidden field>", "username": "<username>",
                                                  "password": "<password>", "next": "/"}}),
-                api=False, security=[]),
+                api=False, security=[], state="deployed"),
         },
         "/logout": {
             "get": operation("signOutPage", "session", "A page that asks before signing out.", {
@@ -2369,7 +2426,7 @@ def _session_paths() -> dict:
                                        "</h1><form method=\"post\" action=\"/logout\"><button>Sign out</button>"
                                        "</form></body></html>"}, media="text/html"),
                 **PAGE_SIGNED_OUT,
-            }, api=False),
+            }, api=False, state="deployed"),
             "post": operation("signOut", "session", "End the session.", {
                 "303": redirect("Signed out.", "/login", "__Host-awb-session cleared."),
                 "403": gateway("Not sent from the site, or no session.", "Open this form on the AWB site.",
@@ -2377,7 +2434,7 @@ def _session_paths() -> dict:
                 "400": gateway("The form cannot be read.", "A single content length is required.", "Invalid form."),
                 "413": gateway("The form is larger than 16384 bytes.", "Request is too large."),
                 "415": gateway("The body is not a form.", "Use the sign-in form."),
-            }, body=form_body(obj({}, closed=True), {"empty": {}}), api=False),
+            }, body=form_body(obj({}, closed=True), {"empty": {}}), api=False, state="deployed"),
         },
     }
 
@@ -2394,7 +2451,7 @@ def _page_paths() -> dict:
                           {"page": console}, media="text/html"),
             "503": gateway("The page cannot be read.", "The workspace is temporarily unavailable."),
             **PAGE_SIGNED_OUT,
-        }, api=False)
+        }, api=False, state="deployed")
 
     return {
         "/": {"get": console_op("getConsole")},
@@ -2405,7 +2462,7 @@ def _page_paths() -> dict:
                                  "200": answer("The page.", page, {"page": ask_page}, media="text/html"),
                                  "502": API_COMMON["502"],
                                  **PAGE_SIGNED_OUT,
-                             }, api=False),
+                             }, api=False, state="deployed"),
             "post": operation("askGeneral", "pages", "Send one general question from the Ask page.", {
                 "200": answer("The page with the answer and its sources, or with the reason it failed.", page,
                               {"page": ask_page}, media="text/html"),
@@ -2420,7 +2477,7 @@ def _page_paths() -> dict:
                 "502": API_COMMON["502"],
             }, body=form_body(obj({"q": string("The question.", minLength=1, maxLength=1000)}, closed=True),
                               {"question": {"q": "Which flavors does the region eu-de offer for SAP HANA?"}}),
-                api=False, post=True),
+                api=False, post=True, state="deployed"),
         },
     }
 
@@ -2436,7 +2493,7 @@ def _project_paths() -> dict:
                     "source": "AWB project register", "fetched_at": "2026-10-04T09:30:00.120034+00:00",
                     "projects": [P_QUERY, dict(P_LAB, holds=P_HOLDS), P_CUSTOMER]}}),
                 "503": read_failed,
-            }),
+            }, state="deployed"),
             "post": operation("createProject", "projects", "Create a project.", {
                 "201": answer("Created, or the result of the first submission with this request_id.",
                               ref("CreationResult"), {
@@ -2475,14 +2532,14 @@ def _project_paths() -> dict:
                     "customer-work": {"request_id": REQ, "kind": "engagement",
                                       "goal": "Plan the move of the customer's file servers to TCP",
                                       "customer": "CUST-Q7M4", "tags": []},
-                }), post=True),
+                }), post=True, state="deployed"),
         },
         "/api/projects/{code}": {
             "get": operation("getProject", "projects", "One project with its files and deliverables.", {
                 "200": answer("The project.", ref("ProjectDetail"), {"query": P_DETAIL}),
                 "404": refusal("No such project.", "This project is not registered or has been deleted."),
                 "503": read_failed,
-            }, parameters=[CODE]),
+            }, parameters=[CODE], state="deployed"),
         },
         "/api/board": {
             "get": operation("getBoard", "projects", "The status of every active project for management.", {
@@ -2496,7 +2553,9 @@ def _project_paths() -> dict:
                            "Waiting on items of STATE.md), the first items of OPEN.md, the deliverables by review "
                            "state and the live resources. Codes only. `awb board` writes the same as a dated "
                            "Markdown and HTML file on the owner side. The field `platform` lists the open incidents "
-                           "and the planned maintenances of the platform with the time of the last pull.",
+                           "and the planned maintenances of the platform with the time of the last pull. A login "
+                           "of the reader level gets no item that waits on the owner and no decision of the owner, "
+                           "here, in the list and on one project (its STATE.md, OPEN.md and SCOPE.md).",
                            state="repository"),
         },
         "/api/project-options": {
@@ -2506,7 +2565,7 @@ def _project_paths() -> dict:
                     "repository": {"kinds": list(REPOSITORY_KINDS), "tags": list(TAGS)},
                 }),
                 "503": refusal("The creation service could not answer.", NOT_FINISHED),
-            }),
+            }, state="deployed"),
         },
         "/api/project-operations/{request_id}": {
             "get": operation("getProjectOperation", "projects", "The state of a project submission, for a retry "
@@ -2517,7 +2576,7 @@ def _project_paths() -> dict:
                                      "complete": {"status": "complete", "code": "tcp-k2wd", "created": True},
                                  }),
                                  "503": refusal("The creation service could not answer.", NOT_FINISHED),
-                             }, parameters=[REQUEST]),
+                             }, parameters=[REQUEST], state="deployed"),
         },
     }
 
@@ -2570,7 +2629,7 @@ def _customer_paths() -> dict:
                                  }),
                                  "503": refusal("The register is unavailable.", LOCKED_REGISTER, BUSY_REGISTER,
                                                 NOT_FINISHED),
-                             }, parameters=[REQUEST]),
+                             }, parameters=[REQUEST], state="deployed"),
         },
     }
 
@@ -2589,7 +2648,7 @@ def _tenant_paths() -> dict:
                            "monthly estimate the owner's awb tenant cost keeps (B-048), null before the first one.",
                 parameters=[{"name": "refresh", "in": "query", "required": False,
                              "description": "1 starts a refresh in the background, at most every 30 seconds.",
-                             "schema": {"type": "string", "enum": ["1"]}}]),
+                             "schema": {"type": "string", "enum": ["1"]}}], state="deployed"),
         },
     }
 
@@ -2667,7 +2726,7 @@ def _material_paths() -> dict:
                            "the exchange): ready, version 1, source customer in a project with a customer and brief "
                            "in one without, with a stable id. Both kinds can be read and used in the chat. The copies "
                            "of the project folder come with the repository version.",
-                parameters=[CODE]),
+                parameters=[CODE], state="deployed"),
         },
         "/api/projects/{code}/materials/sources": {
             "get": operation("listMaterialSources", "materials", "The files of one source, with their versions.", {
@@ -2695,7 +2754,7 @@ def _material_paths() -> dict:
                            "holds no key; its two refusals about the key service come with that version.",
                 parameters=[CODE, {"name": "source", "in": "query", "required": True,
                                    "description": "brief or customer.",
-                                   "schema": {"type": "string", "enum": ["brief", "customer"]}}]),
+                                   "schema": {"type": "string", "enum": ["brief", "customer"]}}], state="deployed"),
         },
         "/api/projects/{code}/materials/imports": {
             "post": operation("importMaterials", "materials", "Import chosen files into the project.", {
@@ -2719,7 +2778,7 @@ def _material_paths() -> dict:
                 parameters=[CODE],
                 body=json_body("ImportRequest", {"one-file": {"request_id": REQ, "files": [{"id": SOURCE,
                                                                                          "etag": ETAG}]}}),
-                post=True),
+                post=True, state="deployed"),
         },
         "/api/projects/{code}/materials/upload": {
             "post": operation("uploadMaterial", "materials", "Put one file into the project's folder in/.", {
@@ -2746,7 +2805,7 @@ def _material_paths() -> dict:
                 body={"required": True, "content": {"application/octet-stream": {
                     "schema": {"type": "string", "format": "binary"},
                     "examples": _examples({"a-pdf": "<the bytes of the file>"})}}},
-                post=True),
+                post=True, state="deployed"),
         },
         "/api/projects/{code}/materials/{material_id}": {
             "get": operation("getMaterial", "materials", "The working copy of a ready import.", {
@@ -2759,7 +2818,7 @@ def _material_paths() -> dict:
                                CUSTOMER_RETIRED),
                 "422": refusal("The working copy no longer passes its checks.", *COPY_FAILED),
                 "503": refusal("The input service cannot answer.", INPUT_DOWN),
-            }, parameters=[CODE, MATERIAL]),
+            }, parameters=[CODE, MATERIAL], state="deployed"),
         },
     }
 
@@ -2814,13 +2873,13 @@ def _ask_api_paths() -> dict:
             parameters=None, body=json_body("AskRequest", {
                 "question": {"question": "Which storage class fits data that is read once a year?"},
                 "with-a-request-id": {"question": "Which storage class fits data that is read once a year?",
-                                      "request_id": REQ}}), post=True)},
+                                      "request_id": REQ}}), post=True, state="deployed")},
         "/api/ask/budget": {"get": operation(
             "askBudget", "ask", "The questions left today.", {
                 "200": answer("The budget of the Ask page and the chat, one counter.", ref("Budget"),
                               {"budget": dict(BUDGET)}),
                 "503": refusal("The usage record is unavailable.", USAGE_DOWN),
-            }, description="Read this to show the questions left before the first question is sent. Main host only.")},
+            }, description="Read this to show the questions left before the first question is sent. Main host only.", state="deployed")},
     }
 
 
@@ -2835,7 +2894,7 @@ def _chat_paths() -> dict:
                 "503": refusal("The project, a check or the usage record is unavailable.", PROJECT_GONE,
                                CONTEXT_FAILED, SNAPSHOT_TOO_LARGE, CHECK_LOCKED, CHECK_DOWN, USAGE_DOWN,
                                "Conversation history is unavailable."),
-            }, parameters=[CODE]),
+            }, parameters=[CODE], state="deployed"),
             "post": operation("askProject", "chat", "Ask about a project.", {
                 "202": answer("Accepted. The answer is prepared in the background: read GET "
                               "/api/projects/{code}/chat until the turn is complete or failed.",
@@ -2872,7 +2931,7 @@ def _chat_paths() -> dict:
                                  "request_id": REQ},
                     "with-an-input": {"question": "Which requirements in this document affect the network design?",
                                       "request_id": REQ, "material_ids": [MAT]},
-                }), post=True),
+                }), post=True, state="deployed"),
         },
     }
 
@@ -2943,7 +3002,7 @@ def _owner_op(op_id, summary, schema, example, description):
         "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
         "503": refusal("The owner's timer has not written its status yet, or it cannot be read.",
                        OWNER_UNAVAILABLE),
-    }, description=description)
+    }, description=description, state="deployed")
 
 
 def _owner_paths() -> dict:
@@ -3015,6 +3074,11 @@ def _owner_paths_state() -> dict:
                            "models": {"judgment": {"id": "claude-fable-5-2", "pot": "key"},
                                       "build": {"id": "claude-opus-5-5", "pot": "login"}},
                            "sync": {"at": "2026-12-05T11:00:00Z", "ok": True}, "proposals": [], "warnings": []},
+                "lean": {"readable": True, "on": True, "week": "2026-W52", "settings": "installed",
+                         "start_model": "sonnet",
+                         "jobs": [{"job": "side", "used": 2, "cap": 6, "unit": "starts"},
+                                  {"job": "lessons", "used": 0, "cap": 3, "unit": "starts"},
+                                  {"job": "crosscheck", "used": 193684, "cap": 400000, "unit": "tokens"}]},
                 "facts": {"readable": True, "date": "2026-12-05", "facts": 2860,
                           "by_grade": {"live": 1814, "docs": 836, "contract": 172}, "untimed": 288, "expired": 101,
                           "checks": 3, "outcomes": {"confirmed": 2, "refuted": 1}, "not_run": {},
@@ -3042,7 +3106,7 @@ def _owner_paths_state() -> dict:
                                         "services": ["rds"], "gap": "no fact on a backup of one database to a bucket"}],
                               "miss_services": [{"service": "rds", "count": 2}, {"service": "none", "count": 1}],
                               "candidates": [{"kind": "service", "key": "rds", "gaps": 2, "misses": 2}]},
-                "check_ignores": [{"project": "tcp-q7m4", "count": 3}]},
+                "check_ignores": [{"project": "tcp-q7m4", "count": 3}], "unread": ["lab_runs"]},
             "Codes and states only. When the vault is locked the page says so; it is unlocked in the owner's "
             "terminal, never here. csrf and shared_password_active come from the gateway, the rest from the status "
             "file owner-actions reads. dev_asks and queue (Q-0025): the owner's timer reads <shared>/notices/dev/ "
@@ -3081,10 +3145,10 @@ def _owner_paths_state() -> dict:
             }, description="On the owner host. The main host answers 403 Owner only to a signed-in session. The "
                            "owner's timer reads queue.sqlite3 read only and the summary of each run's result.json "
                            "through the name check; a summary with a finding is withheld with its class only. No "
-                           "file name and no other text of the queue crosses.")},
+                           "file name and no other text of the queue crosses.", state="deployed")},
         "/api/owner/intake": {"get": _owner_op(
             "listOwnerIntake", "Per customer code the candidates that wait for a review.", "OwnerIntake",
-            {"customers": [{"customer": "CUST-Q7M4", "waiting": 3, "time": "2026-10-08T09:12:40Z", "imports": [
+            {"unread": False, "customers": [{"customer": "CUST-Q7M4", "waiting": 3, "time": "2026-10-08T09:12:40Z", "imports": [
                 {"n": 1, "stamp": "2026-11-27-101500", "files": 3, "folder": True},
                 {"n": 2, "stamp": "2026-11-20-083000", "files": 1, "folder": False}]}]},
             "From <vault>/intake-counts.json through the status file; no report is opened to count. imports: the "
@@ -3110,11 +3174,13 @@ def _owner_paths_items() -> dict:
                                                                "running": False, "results": [
                                   {"id": "WL-0003", "kind": "refused-owner", "text": "refused"}]}}),
                 "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "503": refusal("The queue or the list of learned terms cannot be read: never an empty queue.",
+                               "The review queue cannot be read."),
             }, description="Owner host only: an account of the owner level (the admin); a reader (user1, user2, ...) "
                            "has no session there, and on the main host every /api/owner/ route answers 404. The "
                            "gateway routes to the materials service (/run/awb-materials.sock, the owner user). "
                            "The answer carries no value; the page fetches the value of each row from "
-                           "/api/owner/wipe-review/value when it shows the list.")},
+                           "/api/owner/wipe-review/value when it shows the list.", state="deployed")},
         "/api/owner/wipe-review/value": {"get": operation(
             "getWipeReviewValue", "owner", "The value of one waiting review row and the line of the original "
             "around it.", {
@@ -3128,7 +3194,7 @@ def _owner_paths_items() -> dict:
                            "the page asks with cache no-store and keeps the value in the page alone, and the service "
                            "writes it to no file, log, ledger or status. It never stands in /api/owner/state.",
             parameters=[{"name": "id", "in": "query", "required": True, "description": "The review row, WL-NNNN.",
-                         "schema": {"type": "string", "pattern": r"^WL-[0-9]{4,6}$"}}])},
+                         "schema": {"type": "string", "pattern": r"^WL-[0-9]{4,6}$"}}], state="deployed")},
         "/api/owner/wipe-review/decide": {"post": operation(
             "decideWipeReview", "owner", "Refuse the marked rows and learn every other listed row.", {
                 "202": answer("The decision runs in the service; GET /api/owner/wipe-review shows running and then "
@@ -3146,7 +3212,7 @@ def _owner_paths_items() -> dict:
                            "queue and never touches the register. No timer accepts anything. Uses the owner "
                            "session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish.",
             body=json_body("WipeReviewDecision", {"marked": {"refuse": ["WL-0003"],
-                                                             "accept": ["WL-0004", "WL-0005"]}}), post=True)},
+                                                             "accept": ["WL-0004", "WL-0005"]}}), post=True, state="deployed")},
         "/api/owner/crosscheck": {"get": operation(
             "listCrosscheckReview", "owner", "The open candidates of the cross-check of the anonymisation.", {
                 "200": answer("From the log of awb anon crosscheck, codes and numbers only.", ref("CrosscheckReview"),
@@ -3156,7 +3222,7 @@ def _owner_paths_items() -> dict:
                 "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
                 "503": refusal("The log cannot be read.", "The cross-check log cannot be read."),
             }, description="Owner host only, through the materials service (the owner user). The answer carries no "
-                           "words; the page fetches the line of each row from /api/owner/crosscheck/line.")},
+                           "words; the page fetches the line of each row from /api/owner/crosscheck/line.", state="deployed")},
         "/api/owner/crosscheck/line": {"get": operation(
             "getCrosscheckLine", "owner", "The line of the anonymised copy of one open candidate, the flagged words "
             "apart.", {
@@ -3171,7 +3237,7 @@ def _owner_paths_items() -> dict:
             }, description="Owner host only. The line is never cached: Cache-Control no-store, the page asks with "
                            "cache no-store. The service writes it to no file, log, ledger or status.",
             parameters=[{"name": "id", "in": "query", "required": True, "description": "The finding, XC-NNNN.",
-                         "schema": {"type": "string", "pattern": r"^XC-[0-9]{4,6}$"}}])},
+                         "schema": {"type": "string", "pattern": r"^XC-[0-9]{4,6}$"}}], state="deployed")},
         "/api/owner/crosscheck/apply": {"post": operation(
             "applyCrosscheckReview", "owner", "Confirm the rows ticked live customer data, refuse every other "
             "listed row.", {
@@ -3191,7 +3257,40 @@ def _owner_paths_items() -> dict:
                            "exception (a digest, never the words) that the next run drops. Uses the owner session, "
                            "exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish.",
             body=json_body("CrosscheckDecision", {"marked": {"confirm": ["XC-0001"],
-                                                             "refuse": ["XC-0002", "XC-0003"]}}), post=True)},
+                                                             "refuse": ["XC-0002", "XC-0003"]}}), post=True, state="deployed")},
+        "/api/owner/open-decisions": {"get": operation(
+            "listOpenDecisions", "owner", "The open decisions of the Workbench itself, from its build diary.", {
+                "200": answer("Read from build/OPEN.md for this answer.", ref("OpenDecisions"), {"sample": {
+                    "readable": True, "rows": [{
+                        "handle": "open-417", "digest": "0123456789abcdef", "waits": 96, "topic": "UX review D2",
+                        "question": "May owner items older than 21 days be parked on their own?",
+                        "effect": "12 of 40 items are older.", "default": "They stay.", "answered": None}]}}),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "503": refusal("The diary or the answers cannot be read: never an empty list.",
+                               "The decisions cannot be read.", "The answers cannot be read."),
+            }, description="Owner host only, through the materials service (the owner user). The entries are the "
+                           "items `decision open-NNN` of awb owner status (awb/ownerwait.py), texts as written. "
+                           "The main host answers 404: a reader never sees them.", state="deployed")},
+        "/api/owner/open-decisions/take-default": {"post": operation(
+            "takeOpenDecisionDefault", "owner", "Take the default of one open decision of the Workbench.", {
+                "200": answer("His word is kept once; a repeat writes nothing.", ref("OpenDecisionTaken"), {
+                    "taken": {"handle": "open-417", "word": 'owner\'s word: "default", 2026-12-23T10:40Z',
+                              "taken": True}}),
+                "400": refusal("Not exactly a handle and a digest.", "Invalid take-default request.",
+                               "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "409": refusal("No open decision has this handle and this digest.",
+                               "The list changed. Nothing was sent. The decision was settled or rewritten since you "
+                               "read it."),
+                "503": refusal("The diary cannot be read or the answer cannot be written.",
+                               "The decisions cannot be read.",
+                               "The answer could not be written. Nothing was sent."),
+            }, description="Uses the owner session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of "
+                           "publish. The answer is one line of decision-answers.jsonl in the state folder of the "
+                           "materials service (awb/decisionanswers.py); no text of the request is kept. The steering "
+                           "session applies it and settles the entry in build/OPEN.md.",
+            body=json_body("OpenDecisionTake", {"first": {"handle": "open-417", "digest": "0123456789abcdef"}}),
+            post=True, state="deployed")},
         "/api/owner/docs-reports": {"get": operation(
             "listDocsReview", "owner", "The drafts of issues for the TCP documentation, each with what it is and "
             "its state.", {
@@ -3322,7 +3421,7 @@ def _owner_paths_docs_reports() -> dict:
                            "across concurrent requests and service restarts. At its next prompt the session reads "
                            "the note, acts on the default and closes the item under UX6.",
             body=json_body("TakeDefaultRequest", {"first": {
-                "code": "tcp-q7m4", "item": 0, "handle": "q7m4-417", "digest": "0123456789abcdef"}}), post=True)},
+                "code": "tcp-q7m4", "item": 0, "handle": "q7m4-417", "digest": "0123456789abcdef"}}), post=True, state="deployed")},
         "/api/owner/publish": {"post": operation(
             "publishOwnerRun", "owner", "Publish the newest PASS run of the UI queue.", {
                 "200": answer("Published; the page before is kept as a backup and the newest 10 backups stay.",
@@ -3344,7 +3443,7 @@ def _owner_paths_docs_reports() -> dict:
                            "the run id alone to a root unit that runs the checked publish code with --newest. A "
                            "rollback stays a command of the owner's terminal.",
             body=json_body("PublishRequest", {"newest": {"run_id": "ui-20261008-001", "code": "123456"}}),
-            post=True)},
+            post=True, state="deployed")},
         "/api/owner/tenants": {"get": operation(
             "getOwnerTenants", "owner", "The test tenants with the IAM domain names.", {
                 "200": answer("The snapshot.", ref("TenantInventory"), {"one-tenant": dict(INVENTORY, tenants=[
@@ -3353,7 +3452,7 @@ def _owner_paths_docs_reports() -> dict:
             }, description="As GET /api/tenants, with domain_name (RT-17).",
             parameters=[{"name": "refresh", "in": "query", "required": False,
                          "description": "1 starts a refresh in the background, at most every 30 seconds.",
-                         "schema": {"type": "string", "enum": ["1"]}}])},
+                         "schema": {"type": "string", "enum": ["1"]}}], state="deployed")},
     }
 
 
@@ -3419,7 +3518,7 @@ def _request_paths() -> dict:
                 "200": answer("The requests with their logins.", ref("OwnerProjectRequestList"), {
                     "one": {"requests": [owner], "open": 1, "kinds": ["query", "project"]}}),
                 "503": refusal("The request file cannot be read.", "The request list cannot be read right now."),
-            }, description=shared),
+            }, description=shared, state="deployed"),
         },
         "/api/owner/project-requests/create": {
             "post": operation("createRequestedProject", "owner", "Create the project of an open request.", {
@@ -3441,7 +3540,7 @@ def _request_paths() -> dict:
             }, description="The same creation as POST /api/projects (the project creation socket, its journal by "
                            "request_id), with the goal of the request. " + shared,
                 body=json_body("OwnerProjectRequestCreate", {"first": {"id": "R-abcdef", "request_id": "f" * 32,
-                                                                        "customer": "CUST-Q7M4"}}), post=True),
+                                                                        "customer": "CUST-Q7M4"}}), post=True, state="deployed"),
         },
         "/api/owner/project-requests/decline": {
             "post": operation("declineProjectRequest", "owner", "Decline an open request.", {
@@ -3461,7 +3560,7 @@ def _request_paths() -> dict:
             }, description=shared,
                 body=json_body("OwnerProjectRequestDecline", {"first": {"id": "R-abcdef",
                                                                          "reason": "Covered by tcp-q7m4."}}),
-                post=True),
+                post=True, state="deployed"),
         },
     }
 
@@ -3562,6 +3661,20 @@ def _is(value, kind: str) -> bool:
                               "null": type(None)}.get(kind, ()))
 
 
+def _format_ok(value: str, name: str | None) -> bool:
+    """Whether a text has the format its schema names: date and date-time (with a zone), the two the contract uses."""
+    import datetime
+
+    try:
+        if name == "date":
+            return datetime.date.fromisoformat(value).isoformat() == value
+        if name == "date-time":
+            return "T" in value and datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo is not None
+    except ValueError:
+        return False
+    return True
+
+
 def validate(doc: dict, value, schema: dict, where: str = "$") -> list[str]:
     """What is wrong with `value` against `schema`. Strict: a property the schema does not list is a finding even
     in an open object, because an example shows only documented fields. Findings name paths, never values."""
@@ -3582,6 +3695,11 @@ def validate(doc: dict, value, schema: dict, where: str = "$") -> list[str]:
             out.append("%s: does not match the pattern" % where)
         if len(value) < schema.get("minLength", 0) or len(value) > schema.get("maxLength", len(value)):
             out.append("%s: length out of range" % where)
+        if not _format_ok(value, schema.get("format")):
+            out.append("%s: not a %s" % (where, schema["format"]))
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if value < schema.get("minimum", value) or value > schema.get("maximum", value):
+            out.append("%s: out of range" % where)
     if isinstance(value, list):
         if len(value) < schema.get("minItems", 0) or len(value) > schema.get("maxItems", len(value)):
             out.append("%s: number of items out of range" % where)

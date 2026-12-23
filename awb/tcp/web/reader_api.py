@@ -7,6 +7,7 @@ record.
 """
 import datetime
 import re
+from pathlib import Path
 
 from awb import config
 
@@ -84,7 +85,9 @@ def usage_answer(paths: config.Paths, query: dict):
     rows = [{'day': day, 'calls': d['calls'], 'throttled': d['429'], 'errors': d['errors'],
              'waited_seconds': round(d['waited'], 1), 'services': [{'service': k, 'calls': v} for k, v in sorted(d['services'].items())]}
             for day, d in sorted(days.items())]
-    return 200, {'source': 'calls to the TCP API', 'month': month, 'days': rows,
+    # C13: no record of the month is no measurement of 0 calls
+    recorded = bool(rows) or (Path(paths.shared) / 'tenants' / (throttle.CALLS % month)).is_file()
+    return 200, {'source': 'calls to the TCP API', 'recorded': recorded, 'month': month, 'days': rows,
                  'total': {'calls': sum(r['calls'] for r in rows), 'throttled': sum(r['throttled'] for r in rows),
                            'errors': sum(r['errors'] for r in rows)}}
 

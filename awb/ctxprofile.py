@@ -1,6 +1,7 @@
 """What a session loads at its start, by source (the context profile, 2026-12-06).
 
     awb context profile [--kind project|side|runner] [--json]
+    awb context lean [status|week|on|off]     lean mode for a small subscription (awb/contextlean.py)
 
 Three kinds of session:
 
@@ -325,6 +326,9 @@ def as_json(prof: Profile) -> dict:
 def main(argv: list[str] | None = None) -> int:
     from awb.cli import SafeParser
 
+    from awb import contextlean
+
+    argv = sys.argv[1:] if argv is None else list(argv)
     ap = SafeParser(prog="awb context", description="What a session loads at its start, by source.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("profile", help="the bytes and estimated tokens each source adds to the start of a session")
@@ -332,10 +336,13 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--project", metavar="CODE", default=None,
                    help="with --kind project: measure this project's own CLAUDE.md and memory (the work user)")
     s.add_argument("--json", action="store_true", help="one JSON object per kind")
+    contextlean.add_parser(sub)
     try:
         args = ap.parse_args(argv)
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else 2
+    if args.cmd == "lean":
+        return contextlean.run(args.word, args.json)
     folder = None
     if args.project:
         from awb import codes, config

@@ -494,9 +494,22 @@ def decision_parts(entry: str) -> tuple[str, str] | None:
     return (question or plain), default
 
 
-def decision_items(path: Path | None = None, now: datetime.datetime | None = None) -> list[Item]:
+def console_answers() -> dict[str, dict]:
+    """His answers given on the owner console (awb/decisionanswers.py), {digest: row}. A file that is missing or
+    cannot be read or trusted answers nothing, so every decision stays on his list."""
+    from awb import decisionanswers
+
+    try:
+        return decisionanswers.load()
+    except Exception:
+        return {}
+
+
+def decision_items(path: Path | None = None, now: datetime.datetime | None = None,
+                   answers: dict[str, dict] | None = None) -> list[Item]:
     """The open decisions of the build diary as items of his list, oldest first as the file has them and the
-    answered ones as items of the dev view. No file, no items."""
+    answered ones as items of the dev view: with his word in the entry, or in ANSWERS (`console_answers`) under the
+    digest of the entry as it stands now. The console gives no ANSWERS, it shows them itself. No file, no items."""
     from awb import owneranswer
 
     try:
@@ -512,6 +525,12 @@ def decision_items(path: Path | None = None, now: datetime.datetime | None = Non
         if _DECISION_ANSWERED.search(entry):
             out.append(Item(DECISION_LABEL, "answered, apply it and settle the entry of build/OPEN.md: %s"
                             % _short(question), WHERE_STEERING, kind="dev", source=entry, handle=name))
+            continue
+        answer = (answers or {}).get(owneranswer.item_hash(entry))
+        if answer is not None:
+            out.append(Item(DECISION_LABEL, "answered on the console, apply it and settle the entry of build/OPEN.md: "
+                            "%s %s" % (_short(question), answer["word"]), WHERE_STEERING, kind="dev", source=entry,
+                            handle=name))
             continue
         it = Item(DECISION_LABEL, _short(question), WHERE_STEERING,
                   "Default: %s" % (default if len(default) <= DEFAULT_MAX else default[:DEFAULT_MAX - 3].rstrip() + "..."),
@@ -1229,7 +1248,7 @@ def collect(p: config.Paths | None = None, queue: Path | None = None, runs: Path
     owner, parked = open_items(p)
     items += owner
     items += queue_items(queue)
-    decisions = decision_items(build_open_file(queue), now)
+    decisions = decision_items(build_open_file(queue), now, console_answers())
     since = {id(it): it.waited for it in decisions}
     items += decisions
     items += export_items(p, queue)

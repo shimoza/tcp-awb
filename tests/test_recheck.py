@@ -187,7 +187,10 @@ def test_an_event_is_amended_with_the_state_of_the_day(project, home):
     got = kb.get(e.id)
     assert got.checked == TODAY.isoformat() and not got.is_expired()
     assert got.statement.startswith(e.statement)
-    assert got.statement.endswith("\nOn %s the state is: %s." % (TODAY.isoformat(), got.block["confirms"]))
+    # facts audit of 2026-12-22, pattern P2: the line says in words what the run read, never the test syntax
+    assert got.statement.endswith("\nOn %s the state is: %s." % (TODAY.isoformat(),
+                                                                 recheck.test_words(got.block, got.block["confirms"])))
+    assert got.block["confirms"] not in got.statement
     assert got.grade == e.grade and got.source == e.source
     assert "amended with the state of %s" % TODAY.isoformat() in (run_dir(project) / "RESULT.md").read_text()
 

@@ -75,8 +75,7 @@ exits 2 with "name check unavailable: ..." and reports nothing: it never calls a
 could not check.
 
 Limits, kept on purpose: a submodule's content (its gitlink is left out, .gitmodules is scanned), Git LFS
-content (the commit carries the pointer text only), the path of an older pushed commit whose blob comes back
-in a newer pushed commit (content is scanned once per blob, that older path is not), a key body without any
+content (the commit carries the pointer text only), a key body without any
 armour line, an armour line in lower case or wrapped over two lines, a key id and its secret three or more
 lines apart, a placeholder word inside a real value, an assignment nested more than 32 levels inside a value, a
 JWT or a Discord token glued to a dash before it.
@@ -87,16 +86,22 @@ string where a literal would match), so the gate can check its own source.
 from __future__ import annotations
 
 import bisect
+import contextlib
+import hashlib
+import json
 import math
 import os
 import re
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
-from collections import Counter
+import zlib
+from collections import Counter, deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
@@ -104,6 +109,7 @@ from typing import Callable, Iterable, Iterator
 from awb import check, codes, normalize, register, safefile
 from awb.extract import text as extract_text
 from awb.matcher import Matcher, Span
+from awb.matcher import _MARKUP_RE as markup_re
 from awb import pathcheck
 
 CLASSES = ("name", "secret", "private-key", "token", "homepath", "blocklist", "identifier", "opaque", "attribution", "owner-date",
@@ -885,13 +891,18 @@ def console_token_spans(text: str) -> list[tuple[int, int]]:
     return [m.span("value") for m in CONSOLE_TOKEN_RE.finditer(text)]
 
 
-def _detect_secret(text: str) -> list[int]:
+def _detect_secret(text: str, find: Callable[[str], list[int]] | None = None) -> list[int]:
     spans = console_token_spans(text) if "vnc" in text.lower() else []
-    hits = _detect_secret_all(text)
+    hits = (find or _detect_secret_all)(text)
     return [h for h in hits if not any(a <= h < b for a, b in spans)] if spans else hits
 
 
 def _detect_secret_all(text: str) -> list[int]:
+    return sorted({*_detect_secret_near(text), *_detect_table_secrets(text)})
+
+
+def _detect_secret_near(text: str) -> list[int]:
+    """Every secret but the ones of a table: each rule reads its own line and at most _NEXT_LINES lines beside it."""
     out: set[int] = set()
     for key, value, start, quoted in _assignments(text):
         if not quoted and _PROSE_PS_CALL_RE.fullmatch(value):
@@ -910,7 +921,6 @@ def _detect_secret_all(text: str) -> list[int]:
     out.update(m.start("value") for m in _HASH_LINE_RE.finditer(text))
     out.update(start for start, _ in prose_password_spans(text))
     out.update(_detect_xml_secrets(text))
-    out.update(_detect_table_secrets(text))
     out.update(_detect_keypair(text))
     return sorted(out)
 
@@ -1136,12 +1146,252 @@ def _detect_names(text: str, matcher) -> list[int]:
     """Offsets in `text` of every registered form, found in the normalised text and mapped back. A form that lies
     wholly inside a fact id or a file id of the Workbench (codes.OWN_ID_RE: KB-Q7M4, F-Q7M4.1) is no name: four
     random characters of an id spelled a registered acronym (Q-0010). A form that reaches out of the id still is."""
-    n = _normalized(text)
-    found = [normalize.original_span(n, s.start, s.end) for s in _name_spans(text, n, matcher)]
+    if isinstance(matcher, PieceMemo):
+        found = matcher.original(text)
+    else:
+        n = _normalized(text)
+        found = [normalize.original_span(n, s.start, s.end) for s in _name_spans(text, n, matcher)]
     if found and ("KB-" in text or "F-" in text):
         own = [m.span() for m in codes.OWN_ID_RE.finditer(text)]
         found = [f for f in found if not any(a <= f[0] and f[1] <= b for a, b in own)]
     return [start for start, _ in found]
+
+
+NAME_PIECE = 12 * 1024
+"""Characters from which a text is cut for the name check of a push."""
+NAME_OVERLAP = 4096
+"""Characters a piece reads past its own end. Only what counts for a name counts: blanks, table borders and markup, which
+the matcher passes over without a limit, come on top (`_overlap_end`). A form written spread out has at most
+matcher.MAX_GAP other characters between two letters, so one of 450 letters still fits."""
+_CUT_AFTER = frozenset(".,:\"'`)]}|([{")
+_CUT_SPACING = 4096
+
+
+_MARKUP_OF: list = [None, [], []]
+
+
+def _in_markup(text: str, pos: int) -> bool:
+    """`pos` lies inside a comment or a tag over several lines: the name check takes one out as a whole, so a name
+    written around it is found only in a piece that has all of it. The spans are kept for the next call with this text."""
+    if _MARKUP_OF[0] is not text:
+        spans = [m.span() for m in markup_re.finditer(text) if "\n" in m.group(0)] if "<" in text else []
+        _MARKUP_OF[:] = [text, [a for a, _ in spans], [b for _, b in spans]]
+    i = bisect.bisect_left(_MARKUP_OF[1], pos) - 1
+    return i >= 0 and pos < _MARKUP_OF[2][i]
+
+
+def _cut_ok(text: str, start: int, end: int) -> bool:
+    """True when the text may be cut behind the line text[start:end] and its line end: nothing the normalising joins,
+    decodes or composes reaches across, and no markup the name check takes out."""
+    if end <= start or text[end - 1] not in _CUT_AFTER or not text[end + 1:end + 2].isascii():
+        return False
+    return text.find("\\", start, end) < 0 and text.find("\x1b", start, end) < 0 and not _in_markup(text, end + 1)
+
+
+def _cut_after(text: str, pos: int) -> int:
+    """The first cut at or behind the line `pos` stands in, the end of the text when there is none."""
+    start = text.rfind("\n", 0, pos) + 1
+    while (end := text.find("\n", start)) >= 0:
+        if _cut_ok(text, start, end):
+            return end + 1
+        start = end + 1
+    return len(text)
+
+
+def _cut_before(text: str, pos: int) -> int:
+    """The last cut before `pos`, 0 when there is none."""
+    end = text.rfind("\n", 0, max(0, pos))
+    while end > 0:
+        start = text.rfind("\n", 0, end) + 1
+        if _cut_ok(text, start, end):
+            return end + 1
+        end = start - 1
+    return 0
+
+
+_PASSED_OVER_RE = re.compile(r"[\s|:-]+")
+
+
+def _overlap_end(text: str, pos: int) -> int:
+    """The cut behind `pos` with NAME_OVERLAP characters that count between the two."""
+    end = pos + NAME_OVERLAP
+    while end < len(text):
+        end = _cut_after(text, end)
+        missing = NAME_OVERLAP - len(_PASSED_OVER_RE.sub("", markup_re.sub("", text[pos:end])))
+        if missing <= 0:
+            break
+        end += missing
+    return min(end, len(text))
+
+
+def _name_cuts(text: str) -> list[int]:
+    """Where `text` may be cut for the name check: line starts chosen by the content of the line before, so two
+    versions of one file are cut at the same lines and most of their pieces are equal. Only a line start where
+    normalising the parts gives the parts of the normalised whole is a cut (no hyphenation, soft break, escape or
+    combining mark across it); a text with none is one piece."""
+    if len(text) <= NAME_PIECE + NAME_OVERLAP or "\u202e" in text or "\u202d" in text:
+        return []
+    if normalize._QP_RE.search(text) and normalize._QP_SOFT_BREAK_RE.search(text):
+        return []           # one quoted printable escape anywhere lets every soft break of the text join its lines
+    cuts: list[int] = []
+    last = start = 0
+    while True:
+        end = text.find("\n", start)
+        if end < 0 or end + 1 >= len(text):
+            return cuts
+        after = end + 1
+        if after - last >= NAME_PIECE and _cut_ok(text, start, end) and zlib.crc32(
+                text[start:end].encode("utf-8", "surrogatepass")) % max(1, _CUT_SPACING // (end - start)) == 0:
+            cuts.append(after)
+            last = after
+        start = after
+
+
+CONTEXT = 2048
+CONTEXT_LINES = 8
+"""Characters and lines a piece of the pattern check reads at least on each side of its own part: more than any rule
+of `_NEAR` looks away from the place it reports."""
+
+
+def _lines_away(text: str, pos: int, step: int) -> int:
+    """The place CONTEXT characters and CONTEXT_LINES lines before (step -1) or behind (step 1) `pos`."""
+    at = pos
+    for _ in range(CONTEXT_LINES):
+        at = text.rfind("\n", 0, max(0, at)) if step < 0 else text.find("\n", at + 1)
+        if at < 0:
+            return 0 if step < 0 else len(text)
+    return max(0, min(at, pos - CONTEXT)) if step < 0 else min(len(text), max(at, pos + CONTEXT))
+
+
+NAME_SHARE = (12 * 1024 * 1024, 400)
+"""Bytes and requests a push asks the vault daemon in a minute: three quarters and two thirds of the budget of this
+user (vault.RATE_BYTES, RATE_LIMIT), so a hook or an import beside a push is still answered."""
+
+
+class PieceMemo:
+    """The name and pattern checks of one push. The versions of a file a push carries are nearly the same text, so
+    each is read in pieces (`_name_cuts`) and an equal piece is read once in the run. Every character of every text is
+    in a piece that was checked in this run, with what stands beside it: a name piece reads NAME_OVERLAP characters
+    into the next one, a pattern piece CONTEXT characters and CONTEXT_LINES lines on both sides, and a hit counts in
+    the piece that owns its place. A rule that looks at the whole text (`_FAR`: a table under its header, a JWK, an encoded
+    block) reads the whole text of every version. 49 commits of 2026-12-23 carry 137 MB, 106 MB of it 76 versions of
+    two files; sent whole they used up the daemon's 16 MB a minute for every other caller."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self._names: dict[bytes, list[tuple[int, int]]] = {}
+        self._near: dict[bytes, list[tuple[str, int]]] = {}
+        self._normal: dict[bytes, str] = {}
+        self._sent: deque[tuple[float, int]] = deque()
+
+    @staticmethod
+    def _key(piece: str) -> bytes:
+        return hashlib.sha256(piece.encode("utf-8", "surrogatepass")).digest()
+
+    def _pace(self, size: int) -> None:
+        """Wait until `size` more bytes fit into NAME_SHARE of the last minute."""
+        while True:
+            now = time.monotonic()
+            while self._sent and now - self._sent[0][0] >= 60:
+                self._sent.popleft()
+            if not self._sent or (len(self._sent) < NAME_SHARE[1]
+                                  and sum(n for _, n in self._sent) + size <= NAME_SHARE[0]):
+                self._sent.append((now, size))
+                return
+            time.sleep(min(1.0, max(0.05, 60 - (now - self._sent[0][0]))))
+
+    def name_spans(self, text: str) -> list[Span]:
+        return _name_spans(text, normalize.normalize(text), self.inner)
+
+    def _piece_names(self, piece: str) -> list[tuple[int, int]]:
+        key = self._key(piece)
+        found = self._names.get(key)
+        if found is None:
+            if isinstance(self.inner, check.RemoteCheck):
+                self._pace(len(piece.encode("utf-8", "surrogatepass")))
+            n = normalize.normalize(piece) if isinstance(self.inner, Matcher) else None
+            spans = _name_spans(piece, n, self.inner)
+            if spans and n is None:
+                n = normalize.normalize(piece)
+            found = self._names[key] = [normalize.original_span(n, x.start, x.end) for x in spans]
+        return found
+
+    @staticmethod
+    def _name_pieces(text: str, starts: list[int]) -> Iterator[tuple[int, int, str]]:
+        """(start, end of the part it owns, piece) of every piece of the name check."""
+        for i, start in enumerate(starts):
+            own = starts[i + 1] if i + 1 < len(starts) else len(text) + 1
+            yield start, own, text[start:_overlap_end(text, own) if own < len(text) else len(text)]
+
+    def original(self, text: str, starts: list[int] | None = None) -> list[tuple[int, int]]:
+        """(start, end) in `text` of every registered form."""
+        return [(start + a, start + b) for start, own, piece in self._name_pieces(text, starts or [0, *_name_cuts(text)])
+                for a, b in self._piece_names(piece) if start + a < own]
+
+    @staticmethod
+    def _near_pieces(text: str, starts: list[int]) -> Iterator[tuple[int, int, int, str]]:
+        """(start and end of the part it owns, start of the piece, piece) of every piece of the pattern check."""
+        for i, start in enumerate(starts):
+            own = starts[i + 1] if i + 1 < len(starts) else len(text) + 1
+            base = _cut_before(text, _lines_away(text, start, -1))
+            yield start, own, base, text[base:_cut_after(text, _lines_away(text, own, 1)) if own < len(text)
+                                         else len(text)]
+
+    def near(self, text: str, starts: list[int]) -> list[tuple[str, int]]:
+        """(class, offset in `text`) of the _NEAR rules over the text, its normalised form and its lookalike form."""
+        out: list[tuple[str, int]] = []
+        for start, own, base, piece in self._near_pieces(text, starts):
+            key = self._key(piece)
+            if key not in self._near:
+                self._near[key] = _near_hits(piece)
+            out.extend((cls, base + off) for cls, off in self._near[key] if start <= base + off < own)
+        return out
+
+    def normal_text(self, text: str, starts: list[int]) -> str:
+        """`normalize(text).text`, put together from its parts: a cut stands only where that is the same."""
+        parts = []
+        for start, end in zip(starts, [*starts[1:], len(text)]):
+            part = text[start:end]
+            key = self._key(part)
+            if key not in self._normal:
+                self._normal[key] = normalize.normalize(part).text
+            parts.append(self._normal[key])
+        return "".join(parts)
+
+    def read(self, texts: Iterable[str], run: Callable[[list[str], list[str]], Callable]) -> None:
+        """Read every piece of `texts` once. `run(near pieces, parts to normalise)` starts the pattern work beside
+        this process, which asks the names meanwhile, and gives the function that waits for the two result lists."""
+        names: dict[bytes, str] = {}
+        near: dict[bytes, str] = {}
+        parts: dict[bytes, str] = {}
+        for text in texts:
+            starts = [0, *_name_cuts(text)]
+            skeleton = _skeleton(text)
+            for one, cuts in ((text, starts), (skeleton, [0, *_name_cuts(skeleton)] if skeleton != text else [])):
+                for _, _, piece in self._name_pieces(one, cuts):
+                    names.setdefault(self._key(piece), piece)
+            if len(starts) > 1:
+                for *_, piece in self._near_pieces(text, starts):
+                    near.setdefault(self._key(piece), piece)
+                for start, end in zip(starts, [*starts[1:], len(text)]):
+                    parts.setdefault(self._key(text[start:end]), text[start:end])
+        wait = run(list(near.values()), list(parts.values()))
+        for piece in names.values():
+            self._piece_names(piece)
+        hits, normal = wait()
+        self._near.update(zip(near, hits))
+        self._normal.update(zip(parts, normal))
+
+    def detect(self, text: str) -> list[tuple[str, int]] | None:
+        """What `_detect_all` finds in `text`, None for a text that is one piece."""
+        starts = [0, *_name_cuts(text)]
+        if len(starts) == 1:
+            return None
+        out = [("name", a) for a, _ in self.original(text, starts)]
+        skeleton = _skeleton(text)
+        if skeleton != text:
+            out.extend(("name", a) for a, _ in self.original(skeleton))
+        return out + self.near(text, starts) + _pattern_hits(text, _FAR, self.normal_text(text, starts), skeleton)
 
 
 _LOOKALIKES = dict(zip(
@@ -1172,15 +1422,55 @@ def _skeleton(text: str) -> str:
     return "".join(out)
 
 
+_NEAR: dict[str, Callable[[str], list[int]]] = {
+    "secret": lambda text: _detect_secret(text, _detect_secret_near),
+    "token": _detect_token,
+    "homepath": _detect_homepath,
+    "blocklist": _detect_blocklist,
+    "identifier": _detect_identifier,
+}
+_FAR: dict[str, Callable[[str], list[int]]] = {
+    "secret": lambda text: _detect_secret(text, _detect_table_secrets),
+    "private-key": _detect_private_key,
+}
+"""DETECTORS split by how far a rule looks from the place it reports: _NEAR within its line and _NEXT_LINES beside it,
+_FAR over the whole text. A new detector goes into one of them (tests/test_push_gate_memory_1223.py)."""
+
+
+def _pattern_hits(text: str, detectors: dict[str, Callable[[str], list[int]]], normal: str,
+                  skeleton: str | None = None) -> list[tuple[str, int]]:
+    """(class, offset in `text`) of `detectors` over the text, its normalised form `normal` and its lookalike form."""
+    skeleton = _skeleton(text) if skeleton is None else skeleton
+    out: list[tuple[str, int]] = []
+    for cls, detect in detectors.items():
+        out.extend((cls, off) for off in detect(text))
+        if normal != text:
+            found = detect(normal)
+            if found:
+                n = _normalized(text)
+                out.extend((cls, normalize.original_span(n, off, off + 1)[0]) for off in found)
+        if skeleton != text:
+            out.extend((cls, off) for off in detect(skeleton))
+    return out
+
+
+def _near_hits(piece: str) -> list[tuple[str, int]]:
+    return _pattern_hits(piece, _NEAR, _normalized(piece).text)
+
+
 def _detect_all(text: str, matcher, path: Path | str | None = None,
                 classes: frozenset | None = None) -> list[tuple[str, int]]:
     """(class, offset in `text`) of every hit: the name class over the normalised text, every pattern detector
     over the text as given and, when it differs, over the normalised text with the offsets mapped back. `path`
     is the file on disk the text comes from, for the allowance of the identifier class. `classes` keeps only
     those pattern detectors (own output, OWN_OUTPUT_CLASSES)."""
+    homes = _allowed_homes(path)
+    if isinstance(matcher, PieceMemo) and classes is None and not homes and not resources_file(path):
+        found = matcher.detect(text)
+        if found is not None:
+            return found
     out: list[tuple[str, int]] = []
     detectors = [(c, d) for c, d in DETECTORS.items() if classes is None or c in classes]
-    homes = _allowed_homes(path)
     if homes:
         detectors = [(c, (lambda t, _h=homes: _detect_homepath(t, _h)) if d is _detect_homepath else d)
                      for c, d in detectors]
@@ -2069,12 +2359,14 @@ def _owner_identity(top: Path) -> set[str]:
 
 
 def _scan_pushed(repo: Path, updates: list[tuple[str, str, str, str]], matcher: Matcher | None,
-                 remote: str | None = None) -> list[Finding]:
+                 remote: str | None = None, memory: "CleanMemory | None" = None) -> list[Finding]:
     """Scan what a push carries: every file of every pushed commit, as that commit has it (a secret that one
     commit adds and a later one removes is still in the history that the push publishes), the author, the
     committer and the message of every pushed commit ("commit <id>", line 0), the name of every pushed ref and,
     for an annotated tag, its tagger and message ("ref <name>", line 0)."""
     top = _toplevel(Path(repo))
+    if matcher is not None:
+        matcher = PieceMemo(matcher)
     out: list[Finding] = []
     seen_refs: set[str] = set()
     tag_candidates: dict[str, str] = {}
@@ -2091,7 +2383,7 @@ def _scan_pushed(repo: Path, updates: list[tuple[str, str, str, str]], matcher: 
     for object_id, data in tags.items():
         label = "ref " + tag_candidates[object_id]
         out.extend(sorted({Finding(label, 0, f.cls) for f in _scan_decoded(label, data, matcher)}, key=_order))
-    out.extend(scan_commits(top, pushed_commits(top, updates, remote), matcher))
+    out.extend(scan_commits(top, pushed_commits(top, updates, remote), matcher, memory=memory))
     return out
 
 
@@ -2103,44 +2395,269 @@ def range_commits(repo: Path, old: str | None, new: str) -> list[str]:
     return os.fsdecode(out).split()
 
 
-def scan_commits(repo: Path, commits: list[str], matcher: Matcher | None, inside: bool = False) -> list[Finding]:
+class CleanMemory:
+    """What a push found clean, kept for the push of the same commits to the next remote.
+
+    A key is the SHA-256 of the content and of everything about its path the scan reads (`_content_key`), never a
+    git object id. Only a result without a finding is kept: a text with a finding is scanned again every time. All
+    keys stand under one mark (`memory_mark`); under another mark the file counts as empty. It holds hashes alone
+    and is used only when it and its folder belong to this user and nobody else can write or read them."""
+
+    LIMIT = 50_000
+
+    def __init__(self, path: Path, mark: str):
+        self.path = Path(path)
+        self.mark = mark
+        self.new: set[str] = set()
+        self.known = self._read()
+
+    def _read(self) -> set[str]:
+        if not self.mark:
+            return set()
+        try:
+            folder = os.lstat(self.path.parent)
+            if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != os.getuid() or folder.st_mode & 0o077:
+                return set()
+            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+            with os.fdopen(fd, "rb") as fh:
+                st = os.fstat(fh.fileno())
+                if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077 or st.st_nlink != 1:
+                    return set()
+                data = json.loads(fh.read(self.LIMIT * 100))
+            if data["mark"] != self.mark:
+                return set()
+            return {k for k in data["clean"] if isinstance(k, str)}
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            return set()
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.known
+
+    def add(self, key: str, findings: Iterable[Finding]) -> None:
+        if not any(f.cls not in EXIT_FREE for f in findings):
+            self.new.add(key)
+
+    def save(self, mark: str) -> None:
+        """Keep the clean results when `mark`, read after the scan, is still the one from before it."""
+        if not self.mark or mark != self.mark or not self.new:
+            return
+        keys = self._read() | self.new
+        if len(keys) > self.LIMIT:
+            keys = self.new
+        if len(keys) > self.LIMIT:
+            return
+        try:
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            safefile.write_atomic(self.path, json.dumps({"mark": self.mark, "clean": sorted(keys)}), mode=0o600)
+        except OSError:
+            pass                    # without the memory the next push scans everything
+
+
+def memory_file() -> Path:
+    return Path(os.environ.get("XDG_STATE_HOME") or "~/.local/state").expanduser() / "awb-gate" / "pushed-clean.json"
+
+
+def memory_mark(matcher, register_path: Path | None) -> str:
+    """What a kept result depends on besides the content: the register (the daemon's revision, which also changes
+    with the learned allow list and with every start of the daemon, or the bytes of the register read here), every
+    source file of awb, every rule file, the blocklists, Python and the PDF reader. "" keeps nothing."""
+    from awb import config, patterns, vault_client
+
+    h = hashlib.sha256()
+
+    def put(*parts) -> None:
+        for part in parts:
+            raw = part if isinstance(part, bytes) else str(part).encode("utf-8", "surrogateescape")
+            h.update(b"%d:" % len(raw) + raw)
+
+    try:
+        if matcher is None:
+            put("no register")
+        elif isinstance(matcher, check.RemoteCheck):
+            revision = vault_client.register_revision(matcher.sock)
+            if not revision:
+                return ""
+            put("daemon", revision)
+        elif register_path is not None:
+            put("register", Path(register_path).read_bytes())
+        else:
+            return ""
+        package = Path(__file__).resolve().parent
+        for root in (package, Path(patterns.RULES_DIR)):
+            for f in sorted(root.rglob("*")):
+                if "__pycache__" not in f.parts and f.is_file():
+                    put(f, f.read_bytes())
+        for f in blocklist_files():
+            put(f, f.read_bytes() if f.exists() else "none")
+        put(sys.version, unicodedata.unidata_version, config.work_user() or "")
+        reader = shutil.which("pdftotext")
+        if reader:
+            st = os.stat(reader)
+            put(reader, st.st_size, st.st_mtime_ns)
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
+def _content_key(rel: str, data: bytes, path: Path) -> str:
+    """The key of a file's content: its bytes and what `_scan_bytes` reads from its name and its place."""
+    about = (Path(rel).name in LOCAL_LICENCE_NAMES, bool(OWN_OUTPUT.search(rel.replace("\\", "/"))),
+             Path(rel).suffix.lower(), sorted(_allowed_homes(path)), resources_file(path))
+    return hashlib.sha256(b"file\0" + repr(about).encode("utf-8", "surrogateescape") + b"\0" + data).hexdigest()
+
+
+def _text_key(kind: str, text: str) -> str:
+    return hashlib.sha256(("%s\0%s" % (kind, text)).encode("utf-8", "surrogatepass")).hexdigest()
+
+
+POOL_BYTES = 1024 * 1024
+"""Bytes of changed files from which a push is scanned in up to PARALLEL_MAX processes."""
+_BLOB_JOB: tuple = ()
+
+
+def _blob_worker() -> None:
+    global PARALLEL_MAX, NAME_SHARE
+    PARALLEL_MAX = 1                # a worker starts no workers of its own
+    NAME_SHARE = tuple(n // 4 for n in NAME_SHARE)          # each process counts what it sends itself
+
+
+def _scan_blob(index: int) -> list[Finding]:
+    items, matcher = _BLOB_JOB
+    rel, data, path = items[index]
+    return _scan_bytes(rel, data, matcher, path)
+
+
+def _near_job(index: int) -> list[tuple[str, int]]:
+    return _near_hits(_BLOB_JOB[0][index])
+
+
+def _normal_job(index: int) -> str:
+    return normalize.normalize(_BLOB_JOB[1][index]).text
+
+
+@contextlib.contextmanager
+def _forked(job: tuple, workers: int):
+    """A pool of processes that were forked with `job` in _BLOB_JOB, so nothing but the results is sent."""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    global _BLOB_JOB
+    _BLOB_JOB = job
+    try:
+        with ProcessPoolExecutor(workers, multiprocessing.get_context("fork"), _blob_worker) as pool:
+            yield pool
+    finally:
+        _BLOB_JOB = ()
+
+
+def _read_pieces(items: list[tuple[str, bytes, Path]], matcher: PieceMemo, workers: int) -> None:
+    """Read the pieces of the plain texts before the files are scanned: apart, the processes would read the pieces
+    the versions share once each. What is not read here (a workbook, an encoded block) the scan of its file reads."""
+    texts = [text for rel, data, _ in items
+             if not (_local_licensed(rel, data) or _is_opaque(rel, data) or len(data) > PIECE_FROM
+                     or OWN_OUTPUT.search(rel.replace("\\", "/"))) for text in _decodings(data)]
+    with contextlib.ExitStack() as stack:
+        def run(near: list[str], parts: list[str]) -> Callable:
+            pool = stack.enter_context(_forked((near, parts), workers))
+            hits = pool.map(_near_job, range(len(near)))
+            normal = pool.map(_normal_job, range(len(parts)))
+            return lambda: (list(hits), list(normal))
+
+        matcher.read(texts, run)
+
+
+def _scan_blobs(items: list[tuple[str, bytes, Path]], matcher) -> list[list[Finding]]:
+    """`_scan_bytes` of every (name, content, path), in worker processes when there is much to read."""
+    import threading
+    from concurrent.futures.process import BrokenProcessPool
+
+    workers = min(PARALLEL_MAX, os.cpu_count() or 1, len(items))
+    if workers > 1 and sum(len(d) for _, d, _ in items) >= POOL_BYTES and threading.active_count() == 1:
+        try:
+            if isinstance(matcher, PieceMemo):
+                _read_pieces(items, matcher, workers)
+            with _forked((items, matcher), workers) as pool:
+                largest = sorted(range(len(items)), key=lambda i: -len(items[i][1]))
+                jobs = {i: pool.submit(_scan_blob, i) for i in largest}
+                return [jobs[i].result() for i in range(len(items))]
+        except (OSError, BrokenProcessPool):
+            pass                    # no process left or one was killed: everything is scanned here
+    return [_scan_bytes(rel, data, matcher, path) for rel, data, path in items]
+
+
+def scan_commits(repo: Path, commits: list[str], matcher: Matcher | None, inside: bool = False,
+                 memory: CleanMemory | None = None) -> list[Finding]:
     """Scan a list of commits as a push is scanned: every file of every commit, as that commit has it, and the
     author, the committer and the message of each ("commit <id>", line 0): the exit check of a public repository
-    (`main` leaves the identifier class out of what it prints). With `inside` (the deploy over deployed..target)
-    no content is checked: the attribution and the size limit of a text stay (B-087)."""
+    (`main` leaves the identifier class out of what it prints). A content is read once however many commits and
+    paths carry it, and every path is checked. `memory` holds what an earlier push found clean under the same
+    register, rules and code. With `inside` (the deploy over deployed..target) no content is checked: the
+    attribution and the size limit of a text stay (B-087)."""
     top = _toplevel(Path(repo))
+    if matcher is not None and not inside and not isinstance(matcher, PieceMemo):
+        matcher = PieceMemo(matcher)
     out: list[Finding] = []
     owner = _owner_identity(top)
+
+    def text_classes(kind: str, text: str) -> set[str]:
+        key = _text_key(kind, text)
+        if memory is not None and key in memory:
+            return set()
+        found = _scan_text(kind, text, matcher)
+        if memory is not None:
+            memory.add(key, found)
+        return {f.cls for f in found}
+
     for commit, text in _commit_texts(top, commits).items():
         label = "commit " + commit[:10]
         lines = text.split("\n")
+        attribution = {f.cls for f in _attribution(label, text)}
         if inside:
-            out.extend(sorted({Finding(label, 0, f.cls) for f in _attribution(label, text)}, key=_order))
+            out.extend(sorted((Finding(label, 0, c) for c in attribution), key=_order))
             continue
         # author name and mail, committer name and mail: the owner's own identity passes, the message never does
         scanned = "\n".join([x for x in lines[:4] if x not in owner] + lines[4:]) if owner else text
-        out.extend(sorted({Finding(label, 0, f.cls) for f in _scan_text(label, scanned, matcher) + _attribution(label, text)},
-                          key=_order))
+        out.extend(sorted((Finding(label, 0, c) for c in text_classes("message", scanned) | attribution), key=_order))
     entries: list[tuple[str, str, str]] = []
-    seen: set[str] = set()
+    seen: set = set()
     for commit in commits:
         for rel, mode, blob_id in _commit_entries(top, commit):
-            if mode == "160000" or blob_id in seen:
+            key = blob_id if inside else (blob_id, rel)
+            if mode == "160000" or key in seen:
                 continue
-            seen.add(blob_id)
+            seen.add(key)
             entries.append((rel, blob_id, commit[:10]))
     blobs = _read_blobs(top, [blob_id for _, blob_id, _ in entries])
-    for rel, blob_id, commit in entries:
-        label = "%s:%s" % (commit, rel)
+    if inside:
+        for rel, blob_id, commit in entries:
+            data = blobs.get(blob_id)
+            out.extend(_inside_bytes("%s:%s" % (commit, rel), data) if data is not None else [])
+        return out
+    keys: list[str | None] = []
+    todo: dict[str, tuple[str, bytes, Path]] = {}
+    for rel, blob_id, _ in entries:
         data = blobs.get(blob_id)
-        if inside:
-            out.extend(_inside_bytes(label, data) if data is not None else [])
-            continue
-        found = {Finding(label, 0, f.cls) for f in _scan_text(rel, rel, matcher)}
-        if data is None:
+        key = None if data is None else _content_key(rel, data, top / rel)
+        if key in todo or (key is not None and memory is not None and key in memory):
+            key = ""                # read under an earlier path of this push, or found clean before
+        elif key is not None:
+            todo[key] = (rel, data, top / rel)
+        keys.append(key)
+    scanned_blobs = dict(zip(todo, _scan_blobs(list(todo.values()), matcher)))
+    if memory is not None:
+        for key, findings in scanned_blobs.items():
+            memory.add(key, findings)
+    paths: dict[str, set[str]] = {}
+    for (rel, _, commit), key in zip(entries, keys):
+        label = "%s:%s" % (commit, rel)
+        found: set[Finding] = set()
+        if rel not in paths:
+            paths[rel] = text_classes("path", rel)
+        found.update(Finding(label, 0, c) for c in paths[rel])
+        if key is None:
             found.add(Finding(label, 0, "opaque"))
-        else:
-            found.update(Finding(label, f.line, f.cls) for f in _scan_bytes(rel, data, matcher, top / rel))
+        elif key:
+            found.update(Finding(label, f.line, f.cls) for f in scanned_blobs[key])
         out.extend(sorted(found, key=_order))
     return out
 
@@ -2524,7 +3041,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.staged:
             findings.extend(_scan_staged(here, matcher, inside))
         if args.pushed:
-            findings.extend(_scan_pushed(here, updates, matcher, args.remote or None))
+            memory = CleanMemory(memory_file(), memory_mark(matcher, register_path))
+            findings.extend(_scan_pushed(here, updates, matcher, args.remote or None, memory))
+            memory.save(memory_mark(matcher, register_path))
         if args.message:
             if args.strip_attribution:
                 stripped = strip_attribution(args.message)

@@ -339,7 +339,6 @@ Account = namedtuple('Account', 'salt hash rounds level totp generation projects
 LEVELS = ('reader', 'owner')
 PROJECT_CODE = re.compile(r'tcp-[a-z0-9]{4}')
 PROJECT_PATH = re.compile(r'/api/projects/(tcp-[a-z0-9]{4})(?:/|$)')     # every route of one project
-PROJECT_LISTS = ('/api/projects', '/api/board')                           # the routes that list projects by code
 HEALTH_PATHS = ('/api/health',)       # Q-0026: the health strip and Now of both pages, from the console data service
 SLOT_WAIT = 3.0             # a sign-in waits this long for a free pbkdf2 slot, then answers busy (never counted)
 UNAUTHENTICATED = 64        # requests without a session at once
@@ -935,6 +934,9 @@ OWNER_ROUTES = (
     ('GET', '/api/owner/crosscheck', 'materials_socket', False),
     ('GET', '/api/owner/crosscheck/line', 'materials_socket', True),
     ('POST', '/api/owner/crosscheck/apply', 'materials_socket', False),
+    # the open decisions of the build diary (awb/tcp/web/open_decisions.py): the materials service too
+    ('GET', '/api/owner/open-decisions', 'materials_socket', False),
+    ('POST', '/api/owner/open-decisions/take-default', 'materials_socket', False),
     # the review of the drafts of awb docs report (awb/tcp/web/docs_review.py): the materials service too; one draft
     # is named in the query string
     ('GET', '/api/owner/docs-reports', 'materials_socket', False),
@@ -1219,14 +1221,100 @@ def request_view(row, owner=False):
     return {k: row[k] for k in keys if k in row}
 
 
-def restrict(answer, only):
-    """The JSON answer as bytes, its `projects` rows cut to the codes in `only` when `only` is given. A row without
-    a code of the list is dropped, so a reader with a list never sees another code."""
+# ---------------------------------------------------------------- a reader limited to some projects (G10, C2)
+# What is not of his projects is cut from a list, by an allow list of keys at every level that is not a project of his
+# own: a new key of an answer is hidden from him until someone allows it here (security review 2026-12-22, C2).
+
+LIST_KEYS = ("source", "fetched_at")
+BOARD_KEYS = ("source", "generated_at", "view", "platform")
+TENANTS_KEYS = ("collected_at", "timestamp", "refreshing", "stale", "error", "refresh_interval_seconds")
+TENANT_KEYS = ("alias", "name", "old_alias", "domain_digits", "domain_status", "regions", "collected_at", "status",
+               "project_grants")
+RESOURCE_KEYS = ("handle", "kind", "region", "state", "size", "amount", "project", "project_source", "expiry",
+                 "created")
+COVERAGE_KEYS = ("region", "kind", "status", "error")
+PARKED_KEYS = ("code", "kind", "customer", "reason", "since", "board_redacted")
+STEP_KEYS = ("about", "who", "what")
+SCOPE_NOTE = "Only the resources of your projects. Everything else of the tenant is not counted here."
+COVERAGE_NOTE = "Coverage: ECS servers, EVS disks, elastic IPs, VPCs and private images."
+
+
+def limited_pick(row: dict, keys) -> dict:
+    return {k: row[k] for k in keys if k in row}
+
+
+def limited_rows(answer: dict, key: str) -> list[dict]:
+    rows = answer.get(key)
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError("no rows")
+    return rows
+
+
+def limited_projects(answer: dict, codes: frozenset) -> dict:
+    return {**limited_pick(answer, LIST_KEYS), "projects": [r for r in limited_rows(answer, "projects") if r.get("code") in codes]}
+
+
+def limited_board(answer: dict, codes: frozenset) -> dict:
+    """The board of his projects: the summary counts them alone. No build line: it is about no project."""
+    rows = [r for r in limited_rows(answer, "projects") if r.get("code") in codes]
+    status = [r.get("status") if isinstance(r.get("status"), dict) else {} for r in rows]
+    out = {**limited_pick(answer, BOARD_KEYS), "limited": True, "build": "", "projects": rows,
+           "summary": {"projects": len(rows),
+                       "current": sum(1 for s in status if s.get("summary") and s.get("behind") == 0),
+                       "lagging": sum(1 for s in status if s.get("behind")),
+                       "without_status": sum(1 for s in status if not s.get("summary"))}}
+    for key, name, keys in (("parked", "code", PARKED_KEYS), ("steps", "about", STEP_KEYS)):
+        if key in answer:
+            out[key] = [limited_pick(r, keys) for r in limited_rows(answer, key) if r.get(name) in codes]
+    return out
+
+
+def limited_counts(resources: list[dict], coverage: list[dict]) -> dict:
+    """The counts of awb/tcp/web/tenant_api.py over his resources; null where a listing is not complete."""
+    def count(kind, test=lambda r: True):
+        listed = [c for c in coverage if c.get("kind") == kind]
+        if not listed or any(c.get("status") != "complete" for c in listed):
+            return None
+        return sum(1 for r in resources if r.get("kind") == kind and test(r))
+
+    def state(r):
+        return str(r.get("state") or "").upper()
+
+    out = {kind: count(kind) for kind in dict.fromkeys(c.get("kind") for c in coverage)}
+    out.update(running=count("ecs", lambda r: state(r) == "ACTIVE"), stopped=count("ecs", lambda r: state(r) == "SHUTOFF"),
+               attached_disks=count("evs", lambda r: state(r) == "IN-USE"))
+    sizes = [r.get("amount") for r in resources if r.get("kind") == "evs"]
+    out["disk_gib"] = sum(sizes) if out.get("evs") is not None and None not in sizes else None
+    return out
+
+
+def limited_tenants(answer: dict, codes: frozenset) -> dict:
+    """The tenants that carry a resource of his projects, with these resources alone. No cost: the estimate names
+    every project."""
+    out = []
+    for t in limited_rows(answer, "tenants"):
+        mine = [limited_pick(r, RESOURCE_KEYS) for r in limited_rows(t, "resources") if r.get("project") in codes]
+        if not mine:
+            continue
+        coverage = [{**limited_pick(c, COVERAGE_KEYS),
+                     "count": sum(1 for r in mine if (r.get("kind"), r.get("region")) == (c.get("kind"), c.get("region")))
+                     if c.get("status") == "complete" else None} for c in limited_rows(t, "coverage")]
+        out.append({**limited_pick(t, TENANT_KEYS), "scope": "projects", "scope_label": SCOPE_NOTE,
+                    "ownership_verified": False, "coverage": coverage, "resources": mine, "errors": [], "shared": [],
+                    "counts": limited_counts(mine, coverage)})
+    return {**limited_pick(answer, TENANTS_KEYS), "limited": True, "tenants": out, "registered_count": len(out),
+            "scope_note": SCOPE_NOTE, "coverage_note": COVERAGE_NOTE, "cost": None}
+
+
+LIMITED_VIEWS = {"/api/projects": limited_projects, "/api/board": limited_board, "/api/tenants": limited_tenants}
+PROJECT_LISTS = tuple(LIMITED_VIEWS)     # the lists the gateway cuts for him
+
+
+def restrict(answer, only, path):
+    """The JSON answer of `path` as bytes for a reader limited to the codes in `only`: LIMITED_VIEWS cuts it by an
+    allow list of keys. As it is when `only` is empty."""
     if only:
-        rows = answer.get('projects')
-        if not isinstance(rows, list):
-            raise ValueError('no project rows')
-        answer = {**answer, 'projects': [r for r in rows if isinstance(r, dict) and r.get('code') in only]}
+        answer = LIMITED_VIEWS[path](answer, frozenset(only))
     return json.dumps(answer).encode()
 
 
@@ -1677,7 +1765,7 @@ class Gateway(BaseHTTPRequestHandler):
                 return
             if (extra or only) and response.status == 200:
                 try:
-                    data = restrict({**json.loads(data), **(extra or {})}, only)
+                    data = restrict({**json.loads(data), **(extra or {})}, only, urlsplit(target).path)
                 except (ValueError, TypeError, AttributeError):
                     self.reply(502, b'The AWB service is temporarily unavailable.\n')
                     return

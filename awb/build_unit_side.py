@@ -568,14 +568,14 @@ def first_files(tree: Path, files: list[str], changed: list[str]) -> list[str]:
     return [f for f in files if f in keep]
 
 
-def first_verdict(files: list[str], rows: list[tuple[str, int, Path]], seconds: float) -> dict:
+def first_verdict(files: list[str], rows: list[tuple], seconds: float) -> dict:
     """What FIRST_FILE says once the changed tests ran: the files, the count per outcome, the red files and the
     failed nodes (RERUN_MAX at most)."""
-    got = outcomes(merge_junit(rows, seconds)) or {}
+    got = outcomes(merge_junit(rows, seconds)) or {}       # rows: (file, exit code, junit file, its files)
     c = {"passed": 0, "failed": 0, "error": 0, "skipped": 0}
     for o in got.values():
         c[o] += 1
-    return dict(c, files=len(files), seconds=round(seconds), red=sorted({rel for rel, rc, _ in rows if rc not in (0, 5)}),
+    return dict(c, files=len(files), seconds=round(seconds), red=sorted({row[0] for row in rows if row[1] not in (0, 5)}),
                 nodes=sorted(i for i, o in got.items() if o in ("failed", "error"))[:RERUN_MAX])
 
 
@@ -587,12 +587,40 @@ def _missing_case(rel: str, rc: int) -> ET.Element:
     return case
 
 
-def merge_junit(parts: list[tuple[str, int, Path]], seconds: float) -> bytes:
+def _foreign_case(rel: str) -> ET.Element:
+    """A run that reported a test of a file it did not run as passed or skipped: one error case under its own name
+    in place of that claim."""
+    case = ET.Element("testcase", classname=rel[:-3].replace("/", "."), name="(a report for another file)", file=rel)
+    ET.SubElement(case, "error", message="the run of this file reported a test of another file")
+    return case
+
+
+def _own_case(case: ET.Element, files: tuple[str, ...]) -> bool:
+    """True when a testcase of a junit part may stand in the merged report: a failure or an error always (it can
+    only make the suite red), a passed or skipped one only for a test of the files that run was started for."""
+    if {child.tag for child in case} & {"failure", "error"}:
+        return True
+    file = case.get("file")
+    if file is not None:
+        return file in files
+    return not case.get("classname") and case.get("name") in {f[:-3].replace("/", ".") for f in files}
+
+
+def job_files(rel: str, args: list[str]) -> tuple[str, ...]:
+    """The test files one pytest run was started for: its file and every file among its arguments."""
+    return tuple(dict.fromkeys([rel] + [a.split("::")[0] for a in args if a.split("::")[0].endswith(".py")]))
+
+
+def merge_junit(parts: list[tuple, ...], seconds: float) -> bytes:
     """One junit file of the xunit1 family from the junit file per test file: every testcase in the order of the
-    files; a file without a readable report adds _missing_case."""
+    files; a file without a readable report adds _missing_case. A part is (file, exit code, junit file) or, for a
+    run of several files, (file, exit code, junit file, its files). A part speaks for its own files only: a passed
+    or skipped case of another file is left out and adds _foreign_case, so one run cannot turn the result of
+    another (security review 2026-12-22, B1)."""
     suite = ET.Element("testsuite", name="pytest")
     n = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
-    for rel, rc, junit in parts:
+    for rel, rc, junit, *more in parts:
+        own = tuple(more[0]) if more else (rel,)
         data = None
         with contextlib.suppress(OSError):
             if junit.is_file() and junit.stat().st_size <= LOG_MAX:
@@ -603,6 +631,8 @@ def merge_junit(parts: list[tuple[str, int, Path]], seconds: float) -> bytes:
                 cases = list(ET.fromstring(data).iter("testcase"))
         if cases is None:
             cases = [_missing_case(rel, rc)]
+        elif not all(_own_case(case, own) for case in cases):
+            cases = [case for case in cases if _own_case(case, own)] + [_foreign_case(rel)]
         for case in cases:
             kinds = {child.tag for child in case}
             n["tests"] += 1
@@ -664,7 +694,8 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
 
     def say_first() -> dict:
         # how the changed tests ended so far: at their first red file and again when all of them ran
-        verdict = first_verdict(first, [done[i][:3] for i in sorted(first_ids) if i in done], time.monotonic() - t0)
+        verdict = first_verdict(first, [done[i][:3] + (job_files(done[i][0], jobs[i][1]),)
+                                        for i in sorted(first_ids) if i in done], time.monotonic() - t0)
         if first_path is not None:
             with contextlib.suppress(OSError):
                 part = first_path.with_name(".%s.part" % first_path.name)
@@ -737,7 +768,8 @@ def _suite_parallel(python: str, tree: Path, tmp: Path, env: dict[str, str], log
         for path in wtmp.values():
             shutil.rmtree(path, ignore_errors=True)
     rows = [done[i] for i in sorted(done)]
-    junit.write_bytes(merge_junit([(rel, rc, x) for rel, rc, x, _, _, _ in rows], time.monotonic() - t0))
+    junit.write_bytes(merge_junit([done[i][:3] + (job_files(done[i][0], jobs[i][1]),) for i in sorted(done)],
+                                  time.monotonic() - t0))
     bad = [r for r in rows if r[1] not in (0, 5)]
     with open(log_path, "wb") as log:
         for _, rc, _, part, took, label in [r for r in rows if r[1] in (0, 5)] + bad:
@@ -770,14 +802,16 @@ def unit_suite(root: str, tid: str, n: str, mode: str, python: str, tokens: list
     suite (mode `suite`, never the baseline or the task's own check) has failures, the failed nodes alone run once
     more in this unit on the same tree, into out/rerun.xml and out/rerun.log; the exit code stays the first run's.
     Tokens of the form CHANGED_ARG + PATH are no pytest arguments: in mode `suite` they name the changed paths whose
-    tests run first (out/FIRST_FILE), in the other modes they are dropped."""
+    tests run first (out/FIRST_FILE), in the other modes they are dropped. Mode `frozen` is the suite once more on
+    the export the runner made with the start commit's suite configuration (build_checks.check_frozen), with the
+    same one rerun."""
     r, clone, out, home = _helper_places(root, tid, n)
-    if mode not in ("base", "suite", "check"):
+    if mode not in ("base", "suite", "check", "frozen"):
         return 2
     out.mkdir(exist_ok=True)
     changed = [t[len(CHANGED_ARG):] for t in tokens if t.startswith(CHANGED_ARG)]
     tokens = [t for t in tokens if not t.startswith(CHANGED_ARG)]
-    for name in ("rerun.xml", "rerun.log", FIRST_FILE):
+    for name in ("rerun.xml", "rerun.log") + ((FIRST_FILE,) if mode != "frozen" else ()):
         with contextlib.suppress(FileNotFoundError):
             os.unlink(out / name)
     tmp = Path(tempfile.mkdtemp(prefix="awb-suite-"))
@@ -802,14 +836,29 @@ def unit_suite(root: str, tid: str, n: str, mode: str, python: str, tokens: list
                                  changed=changed if mode == "suite" else None, first_path=out / FIRST_FILE)
         if xml.is_file():
             shutil.copyfile(xml, out / ("%s.xml" % mode))
-        if mode == "suite" and rc not in (0, 124) and xml.is_file():
+        if mode in ("suite", "frozen") and rc not in (0, 124) and xml.is_file():
             nodes = failed_nodes(outcomes(xml.read_bytes()))
-            left = None if seconds is None else seconds - (time.monotonic() - t0)
-            if nodes and (left is None or left > 1):
-                again = tmp / "rerun.xml"
-                pytest("rerun", again, nodes, left)
-                if again.is_file():
-                    shutil.copyfile(again, out / "rerun.xml")
+            # one pytest per test file: the nodes of one file never share a process with those of another, and
+            # each run speaks for its own file (merge_junit)
+            by_file: dict[str, list[str]] = {}
+            for node in nodes:
+                by_file.setdefault(node.split("::")[0], []).append(node)
+            parts, logs = [], []
+            for k, (rel, group) in enumerate(sorted(by_file.items())):
+                left = None if seconds is None else seconds - (time.monotonic() - t0)
+                if left is not None and left <= 1:
+                    break
+                again = tmp / ("rerun-%d.xml" % k)
+                code = pytest("rerun-%d" % k, again, group, left)
+                parts.append((rel, code, again))
+                logs.append(out / ("rerun-%d.log" % k))
+            if parts:
+                (out / "rerun.xml").write_bytes(merge_junit(parts, time.monotonic() - t0))
+                with open(out / "rerun.log", "wb") as log:
+                    for path in logs:
+                        with contextlib.suppress(OSError):
+                            log.write(path.read_bytes())
+                            os.unlink(path)
         return rc
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

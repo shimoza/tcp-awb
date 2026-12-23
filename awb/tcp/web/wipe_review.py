@@ -25,6 +25,7 @@ import re
 import threading
 
 from awb import config, projects, wipelearn, wipelearn_show
+from awb.tcp import unread
 
 ROWS = "/api/owner/wipe-review"
 VALUE = "/api/owner/wipe-review/value"
@@ -37,6 +38,9 @@ KINDS = ("learned", "refused-pack", "refused-owner", "waiting", "none")
 row or decided before."""
 BUSY = "A decision runs already. Wait for its result."
 NO_ROW = "No such waiting row."
+
+
+UNREADABLE = "The review queue cannot be read."
 
 
 class Refused(Exception):
@@ -82,6 +86,10 @@ class Review:
         # one that calls it ended and still lists its rows as waiting
         with self.lock:
             running, results = self.running, list(self.results)
+        try:
+            unread._wipe_learn(self.p, {})
+        except Exception:  # noqa: BLE001 - C10: a queue that cannot be read is never an empty one
+            raise Refused(503, UNREADABLE) from None
         waiting = [r for r in wipelearn._read_rows(wipelearn.review_file(self.p), wipelearn._RW)
                    if r[1] == wipelearn.WAITING]
         owners = _projects_of(self.p) if waiting else {}

@@ -429,8 +429,12 @@ def weekly(request=None, send=None, now: dt.datetime | None = None, path: Path |
             words.append("check: %d confirmed, cts %s" % (answer.get("confirmed", 0), answer.get("cts", "unknown")))
     except OSError:
         words.append("check: the key service is not reachable")
-    except Exception:
-        words.append("check: failed")
+    except Exception as err:
+        # the client of the key service names the cause in its own error (not running, this user refused, no
+        # answer); any other failure is said by its class alone
+        known = PLATFORM.get("error")
+        words.append("check: %s" % err if known is not None and isinstance(err, known)
+                     else "check: failed (%s)" % type(err).__name__)
     state = load(path)
     now = _now(now)
     ok, test = _t(state.get("last_ok")), _t(state.get("last_test"))

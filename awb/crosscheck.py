@@ -27,6 +27,11 @@ characters / 3 plus the answer limit), so a call that would pass the cap is neve
 the run once the cost the client reports reaches it. A run that stops on a cap ends with exit 3 and leaves the rest
 for the next night: a copy counts as checked only when every part of it was read (`checked.tsv`, by its sha256).
 
+In lean mode (`lean = on` in the host file, awb/contextlean.py) the runs of one ISO week on the pot login share a
+token cap (`lean_cap_crosscheck`, 400000 without the line): a run takes what the week has left as its token cap,
+and with less than LEAN_MIN_TOKENS left it does not start, says so and ends with exit 3. The model is not changed:
+the copies wait for the next week or for a run of the owner by hand, and `awb owner status` shows the job at its cap.
+
 `confirm` is the owner's (never the work user, never inside an assistant session): it reads the words at the
 logged columns from the copy, which must be unchanged since the finding, and registers them as a form through the
 review path of the intake (`candidates.apply`, the same write as a marked line of `awb register review`): a person
@@ -88,6 +93,10 @@ FORM_KINDS = {"person": "p", "company": "o", "place": "s"}
 CLASS = "mechanical"
 """The task class of the model budget this command runs in: the cheapest one."""
 CAP_TOKENS = 200_000
+LEAN_JOB = "crosscheck"
+LEAN_MIN_TOKENS = 20_000
+"""In lean mode a run on the login starts only while this much of the week's token cap is left (awb/contextlean.py):
+less does not carry the control lines and one part of a copy."""
 CAP_USD = 1.0
 MAX_OUT = 2000
 """The answer limit of one call in tokens: findings are short lines."""
@@ -341,17 +350,25 @@ def model_of(override: str | None = None) -> tuple[str, str]:
 
 
 def _client_cwd(p: config.Paths, code: str) -> Path:
-    """The folder of a project of this code (the hooks of a sealed host refuse a call outside a project), else the
-    shared side."""
+    """The folder the client is started in: the hooks of a sealed host refuse a call outside a project. The folder of
+    a project of this code; for a copy whose code has no project folder (a customer registered before its first
+    project, a project that was deleted) the folder of the first active project of the register, since the folder
+    only admits the call and the copy is the same text wherever it is sent from. The shared side only when the
+    register holds no project folder at all."""
+    spare = None
     try:
         from awb import projects
 
-        for pr in projects.load(p):
-            if code in (pr.code, pr.customer) and pr.path and Path(pr.path).is_dir():
+        for pr in sorted(projects.load(p), key=lambda r: r.code):
+            if not (pr.path and Path(pr.path).is_dir()):
+                continue
+            if code in (pr.code, pr.customer):
                 return Path(pr.path)
+            if spare is None and pr.state == "active":
+                spare = Path(pr.path)
     except Exception:
         pass
-    return p.shared
+    return spare or p.shared
 
 
 class Client:
@@ -852,8 +869,19 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_OK if all(o.startswith(("confirmed", "refused")) for _, o in got) else EXIT_REFUSED
         if args.max_tokens <= 0 or args.max_usd <= 0:
             raise CrossError("a cap is a number above zero")
+        from awb import contextlean
+
+        # lean mode (awb/contextlean.py): the runs of one week on the login share a token cap; the model stays
+        lean_left = contextlean.room(LEAN_JOB) if model_of(args.model)[1] == "login" else None
+        if lean_left is not None:
+            if lean_left < LEAN_MIN_TOKENS:
+                print("awb anon crosscheck: %s" % contextlean.check(LEAN_JOB, LEAN_MIN_TOKENS), file=sys.stderr)
+                return EXIT_STOPPED
+            args.max_tokens = min(args.max_tokens, lean_left)
         res = run(p, _since(args.since, args.all), args.model, args.max_tokens, args.max_usd,
                   progress=lambda line: print(line, file=sys.stderr, flush=True), canary=True)
+        if lean_left is not None:
+            contextlean.spend(LEAN_JOB, res.tokens, res.model)
         print(run_line(res))
         if res.new:
             print("awb anon crosscheck log shows them; the owner confirms or refuses each")

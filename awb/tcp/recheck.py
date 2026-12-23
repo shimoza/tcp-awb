@@ -43,7 +43,11 @@ The steps, each a line of the run's RESULT.md:
    grade, never a higher one, the evidence path as the source, for a negative the calls and the control as the tried
    texts of the new check);
    confirmed or refuted with an event is `kb.amend` with one more line "On DATE the state is: ..." (the confirms or
-   the refutes line) and the run's date as the check date, the oldest such line dropped when there are three already;
+   the refutes line in words, `test_words`: the call and what its answer held, never the test syntax) and the run's
+   date as the check date, the oldest such line dropped when there are three already; a confirmed entry without an
+   event whose statement names a date more than kb.STALE_DAYS older than the run gets the same words as the line
+   "Checked again on DATE: ..." (`kb.recheck` with `proved`), so the new check date never stands over a dated reading
+   the run did not make again (facts audit of 2026-12-22, pattern P2);
    refuted or undecided without an event writes nothing: the entry stays expired and the result lists it (D2).
    A refuted entry also gets a line `ID<TAB>DATE` in `<shared>/recheck/refuted.tsv`: `awb dataset build` leaves an
    entry out whose refute is not older than its check date (task KS: a fact leaves the dataset only when something
@@ -651,6 +655,26 @@ def evidence_dir(folder: Path, day: datetime.date) -> Path:
     return out
 
 
+_OP_WORDS = {"is": "%(path)s equal to %(value)s", "is not": "%(path)s other than %(value)s",
+             "has": "%(value)s in %(path)s", "lacks": "%(path)s without %(value)s"}
+
+
+def test_words(block: dict, line: str) -> str:
+    """A test line of a check block as a sentence part a reader of the fact understands: the call and what its
+    answer held, in place of the test syntax `N:PATH OP VALUE` (facts audit of 2026-12-22, pattern P2: five statements
+    ended in raw check syntax). A line that is no test (the prose of a write tier) comes back as it is."""
+    test = kb._read_test(line)
+    if test is None:
+        return line.strip()
+    n, path, op, value = test
+    calls = [c.strip() for c in str(block.get("calls", "")).split(";") if c.strip()]
+    call = calls[n - 1] if 0 < n <= len(calls) else "call %d" % n
+    if path == "status":
+        return "%s answered with %s" % (call, "status %s" % value if op in ("is", "has")
+                                        else "another status than %s" % value)
+    return "%s answered with %s" % (call, _OP_WORDS[op] % {"path": path, "value": value})
+
+
 def state_sentence(statement: str, day: datetime.date, line: str) -> str:
     """The statement with one more line "On DATE the state is: LINE.", the oldest such line dropped while there would
     be more than three."""
@@ -799,7 +823,7 @@ class Recheck:
         e, b = o.entry, o.entry.block
         try:
             if b.get("event") and o.verdict in ("confirmed", "refuted"):
-                line = b["confirms"] if o.verdict == "confirmed" else b["refutes"]
+                line = test_words(b, b["confirms"] if o.verdict == "confirmed" else b["refutes"])
                 kb.amend(e.id, state_sentence(e.statement, self.today, line), checked=self.today, where=self.where,
                          today=self.today)
                 o.written = "amended with the state of %s" % self.today.isoformat()
@@ -808,9 +832,18 @@ class Recheck:
                 if kb.is_negative(e.statement):
                     tried = ("check calls %s" % b["calls"].replace(";", ","),
                              "check control %s" % b["control"].replace(";", ","))
+                # a statement that names an older date gets a sentence on what this run read: the new check date
+                # must not stand over a dated reading the run did not make again (pattern P2 of the facts audit)
+                proved = None
+                if kb.stale_date(e.statement, self.today.isoformat()):
+                    proved = test_words(b, b["confirms"])
+                    if b.get("tier") == "write":
+                        proved = "the lab recipe of this fact passed every check (%s)" % proved.rstrip(".")
                 kb.recheck(e.id, grade=e.grade, source="recheck run, %s/%s.md" % (run_dir, e.id), tried=tried,
-                           checked=self.today, where=self.where, today=self.today)
+                           checked=self.today, proved=proved, where=self.where, today=self.today)
                 o.written = "rechecked, grade %s kept" % e.grade
+                if proved:
+                    o.written += ", the statement says what the run read"
             else:
                 o.written = "stays expired"
             if o.verdict == "refuted":

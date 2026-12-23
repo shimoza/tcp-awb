@@ -26,10 +26,11 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
-from awb import bucket_layout, codes, config, handover, projects, register, intake, check, extract
+from awb import bucket_layout, codes, config, decisionanswers, handover, projects, register, intake, check, extract
 from awb.tcp import keys
 from awb.tcp.web import crosscheck_review
 from awb.tcp.web import docs_review
+from awb.tcp.web import open_decisions
 from awb.tcp.web import wipe_review
 
 SOCKET='/run/awb-materials.sock'
@@ -430,6 +431,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in wipe_review.PATHS:return self.wipe(url)
             if url.path in docs_review.PATHS:return self.docs(url)
             if url.path in crosscheck_review.PATHS:return self.cross(url)
+            if url.path in open_decisions.PATHS:return self.decisions(url)
             if not route:raise Problem(404,'Not found.')
             code,action=route.groups()
             if self.command=='GET':
@@ -512,6 +514,22 @@ class Handler(BaseHTTPRequestHandler):
                 data=json.loads(raw)
                 return self.reply(200,review.act(data) if url.path==docs_review.ACT else review.publish(data))
         except docs_review.Refused as e:raise Problem(e.status,str(e)) from None
+        raise Problem(405,'Method not allowed.')
+    def decisions(self,url):
+        """The open decisions of the build diary (awb/tcp/web/open_decisions.py), owner level only."""
+        if self.headers.get('X-AWB-Level')!='owner':raise Problem(403,'Not allowed.')
+        decisions=open_decisions.Decisions(Path(self.server.store.root)/decisionanswers.FILE.name)
+        try:
+            if self.command=='GET' and url.path==open_decisions.ROWS:return self.reply(200,decisions.rows())
+            if self.command=='POST' and url.path==open_decisions.TAKE:
+                lengths=self.headers.get_all('Content-Length',[])
+                if len(lengths)!=1 or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type','').split(';')[0]!='application/json':raise Problem(400,'Invalid request.')
+                n=int(lengths[0])
+                if not 0<n<=open_decisions.BODY_MAX:raise Problem(413,'Request is too large.')
+                raw=self.rfile.read(n)
+                if len(raw)!=n:raise Problem(400,'Incomplete request.')
+                return self.reply(200,decisions.take_default(json.loads(raw)))
+        except open_decisions.Refused as e:raise Problem(e.status,str(e)) from None
         raise Problem(405,'Method not allowed.')
     def received(self):
         """The bytes of an upload into a private file of the service: (extension, path). The browser sends the

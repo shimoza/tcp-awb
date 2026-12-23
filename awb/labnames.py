@@ -51,7 +51,7 @@ MAX_BYTES = 64 * 1024 * 1024
 WORD_LISTS = ("common-words.txt", "known-words.txt", "known-words-de.txt", "tech-terms.txt", "stop-words.txt",
               "talk-words.txt")
 
-NAME_KEYS = ("name", "bucket", "hostname", "server_name", "cluster_name")
+NAME_KEYS = ("name", "bucket", "hostname", "server_name", "cluster_name", "key_name", "key_alias")
 CATALOGUES = frozenset("""
     flavors resize_flavors cloudimages images roles policy-definitions available-zones availability-zones
     os-availability-zone types instance-types system-security-policies datastores storage-type addontemplates tokens
@@ -136,8 +136,26 @@ def parts_of(name: str) -> tuple[str, ...]:
     return tuple(_PART_RE.findall(unicodedata.normalize("NFKC", name).casefold()))
 
 
+_STEM_RE = re.compile(r"([^\W\d_]+)\d+")
+_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"), "-")
+STEM_MIN = 4
+"""A letter stem this long that no word list knows is found in front of any number (the host beside a recorded one)."""
+SERIES_MIN = 5
+"""An unknown part this long makes the first parts of its name, up to itself, a series of names."""
+
+
+def _stem(part: str) -> str:
+    """The unknown letters in front of the digits of a part of letters and digits, "" when there are none."""
+    m = _STEM_RE.fullmatch(part)
+    return m.group(1) if m and len(m.group(1)) >= 3 and not _known(m.group(1)) else ""
+
+
 def _unknown_part(parts: Iterable[str]) -> bool:
-    return any(p.isalpha() and len(p) >= 2 and not _known(p) for p in parts)
+    return any((p.isalpha() and len(p) >= 2 and not _known(p)) or _stem(p) for p in parts)
+
+
+def _numberless(part: str) -> str:
+    return part.rstrip("0123456789")
 
 
 def is_resource_name(name) -> bool:
@@ -166,30 +184,79 @@ class Names:
                 parts = parts_of(name)
                 self._by_parts[parts] = _unknown_part(parts)
         self._lengths = sorted({len(p) for p in self._by_parts}, reverse=True)
+        # the other ways to write a name that holds a part no word list knows (counted on the knowledge base first,
+        # security review of 2026-12-22, I6): its parts written together, the same name with another number at its
+        # end, a host beside a recorded one and the first parts of a name up to a long unknown part
+        self._glued: set[str] = set()
+        self._stems: set[str] = set()
+        self._numbered: dict[tuple[tuple[str, ...], str], set[str]] = {}
+        self._series: set[tuple[str, ...]] = set()
+        for parts, wide in self._by_parts.items():
+            if not wide:
+                continue
+            for part in parts:
+                stem = part if part.isalpha() and not _known(part) else _stem(part)
+                if len(stem) >= STEM_MIN:
+                    self._stems.add(stem)
+            if len(parts) < 2:
+                continue
+            self._glued.add("".join(parts))
+            self._numbered.setdefault((parts[:-1], _numberless(parts[-1])), set()).add(parts[-1])
+            for i, part in enumerate(parts[:-1]):
+                if part.isalpha() and not _known(part):
+                    if len(part) >= SERIES_MIN:
+                        self._series.add(parts[:max(2, i + 1)])
+                    break
+        self._series_lengths = sorted({len(p) for p in self._series}, reverse=True)
 
     def __len__(self) -> int:
         return len(self._by_parts)
 
     def count(self, text: str) -> int:
-        """The places of `text` that hold one of the names."""
+        """The places of `text` that hold one of the names or another way to write one."""
         if not self._by_parts or not text:
             return 0
         text = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf")
+        text = text.translate(_DASHES)
         found = [(m.start(), m.end(), m.group().casefold()) for m in _PART_RE.finditer(text)]
         n = i = 0
         while i < len(found):
-            for size in self._lengths:
-                run = found[i:i + size]
-                if len(run) < size:
-                    continue
-                wide = self._by_parts.get(tuple(w for _, _, w in run))
-                if wide is not None and self._stands(text, run, wide):
-                    n += 1
-                    i += size
-                    break
-            else:
-                i += 1
+            size = self._whole(text, found, i) or self._variant(text, found, i)
+            n += 1 if size else 0
+            i += size or 1
         return n
+
+    def _whole(self, text: str, found: list, i: int) -> int:
+        for size in self._lengths:
+            run = found[i:i + size]
+            if len(run) < size:
+                continue
+            wide = self._by_parts.get(tuple(w for _, _, w in run))
+            if wide is not None and self._stands(text, run, wide):
+                return size
+        return 0
+
+    def _variant(self, text: str, found: list, i: int) -> int:
+        """The number of parts from `i` on that are a recorded name written another way, 0 when they are none."""
+        word = found[i][2]
+        m = _STEM_RE.fullmatch(word)
+        if word in self._glued or (m and (m.group(1) in self._stems or m.group(1) in self._glued)):
+            return 1
+        for size in self._lengths:
+            run = found[i:i + size]
+            if size < 2 or len(run) < size:
+                continue
+            words = tuple(w for _, _, w in run)
+            last = self._numbered.get((words[:-1], _numberless(words[-1])))
+            # the same name with another number at its end, or with or without one
+            if last and words[-1] not in last and (words[-1][-1:].isdigit() or any(w[-1:].isdigit() for w in last)) \
+                    and self._stands(text, run, True):
+                return size
+        for size in self._series_lengths:
+            run = found[i:i + size]
+            if len(run) == size and tuple(w for _, _, w in run) in self._series and self._stands(text, run, True):
+                return size
+        return 0
 
     @staticmethod
     def _stands(text: str, run: list, wide: bool) -> bool:

@@ -1135,7 +1135,7 @@ paths:
       tags:
         - projects
       summary: The status of every active project for management.
-      description: "Read on every request from the project files, like the list: the recorded status with the time of STATE.md and the commits newer than it, what the project waits on (the ## Waiting on items of STATE.md), the first items of OPEN.md, the deliverables by review state and the live resources. Codes only. `awb board` writes the same as a dated Markdown and HTML file on the owner side. The field `platform` lists the open incidents and the planned maintenances of the platform with the time of the last pull."
+      description: "Read on every request from the project files, like the list: the recorded status with the time of STATE.md and the commits newer than it, what the project waits on (the ## Waiting on items of STATE.md), the first items of OPEN.md, the deliverables by review state and the live resources. Codes only. `awb board` writes the same as a dated Markdown and HTML file on the owner side. The field `platform` lists the open incidents and the planned maintenances of the platform with the time of the last pull. A login of the reader level gets no item that waits on the owner and no decision of the owner, here, in the list and on one project (its STATE.md, OPEN.md and SCOPE.md)."
       responses:
         "200":
           description: The board.
@@ -2348,6 +2348,7 @@ paths:
                 two-days:
                   value:
                     source: calls to the TCP API
+                    recorded: true
                     month: "2026-10"
                     days:
                       - day: "2026-10-15"
@@ -2427,6 +2428,7 @@ paths:
                 sample:
                   value:
                     generated_at: "2026-11-20T09:30:00Z"
+                    now_readable: true
                     health:
                       - id: vault
                         label: Vault
@@ -2486,6 +2488,7 @@ paths:
                 a transfer holds the deploy, the build on the API key:
                   value:
                     generated_at: "2026-11-20T09:30:00Z"
+                    now_readable: true
                     health:
                       - id: vault
                         label: Vault
@@ -4448,6 +4451,25 @@ paths:
                         ok: true
                       proposals: []
                       warnings: []
+                    lean:
+                      readable: true
+                      "on": true
+                      week: "2026-W52"
+                      settings: installed
+                      start_model: sonnet
+                      jobs:
+                        - job: side
+                          used: 2
+                          cap: 6
+                          unit: starts
+                        - job: lessons
+                          used: 0
+                          cap: 3
+                          unit: starts
+                        - job: crosscheck
+                          used: 193684
+                          cap: 400000
+                          unit: tokens
                     facts:
                       readable: true
                       date: "2026-12-05"
@@ -4567,6 +4589,8 @@ paths:
                     check_ignores:
                       - project: tcp-q7m4
                         count: 3
+                    unread:
+                      - lab_runs
                     written: "2026-10-08T12:00:00Z"
                     stale: false
         "401":
@@ -4841,6 +4865,7 @@ paths:
               examples:
                 sample:
                   value:
+                    unread: false
                     customers:
                       - customer: CUST-Q7M4
                         waiting: 3
@@ -5080,6 +5105,16 @@ paths:
                 the-response-was-too-large:
                   value: |
                     The response was too large.
+        "503":
+          description: "The queue or the list of learned terms cannot be read: never an empty queue."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-review-queue-cannot-be:
+                  value:
+                    error: The review queue cannot be read.
       x-awb-state: repository
       security:
         - owner: []
@@ -5697,6 +5732,260 @@ paths:
                 the-response-was-too-large:
                   value: |
                     The response was too large.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/open-decisions:
+    get:
+      operationId: listOpenDecisions
+      tags:
+        - owner
+      summary: The open decisions of the Workbench itself, from its build diary.
+      description: "Owner host only, through the materials service (the owner user). The entries are the items `decision open-NNN` of awb owner status (awb/ownerwait.py), texts as written. The main host answers 404: a reader never sees them."
+      responses:
+        "200":
+          description: Read from build/OPEN.md for this answer.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OpenDecisions"
+              examples:
+                sample:
+                  value:
+                    readable: true
+                    rows:
+                      - handle: open-417
+                        digest: "0123456789abcdef"
+                        waits: 96
+                        topic: UX review D2
+                        question: May owner items older than 21 days be parked on their own?
+                        effect: "12 of 40 items are older."
+                        default: They stay.
+                        answered: null
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The diary or the answers cannot be read: never an empty list."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-decisions-cannot-be-read:
+                  value:
+                    error: The decisions cannot be read.
+                the-answers-cannot-be-read:
+                  value:
+                    error: The answers cannot be read.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/open-decisions/take-default:
+    post:
+      operationId: takeOpenDecisionDefault
+      tags:
+        - owner
+      summary: Take the default of one open decision of the Workbench.
+      description: "Uses the owner session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish. The answer is one line of decision-answers.jsonl in the state folder of the materials service (awb/decisionanswers.py); no text of the request is kept. The steering session applies it and settles the entry in build/OPEN.md."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/OpenDecisionTake"
+            examples:
+              first:
+                value:
+                  handle: open-417
+                  digest: "0123456789abcdef"
+      responses:
+        "200":
+          description: "His word is kept once; a repeat writes nothing."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OpenDecisionTaken"
+              examples:
+                taken:
+                  value:
+                    handle: open-417
+                    word: "owner's word: \"default\", 2026-12-23T10:40Z"
+                    taken: true
+        "400":
+          description: Not exactly a handle and a digest. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-take-default-request:
+                  value:
+                    error: Invalid take-default request.
+                invalid-request:
+                  value:
+                    error: Invalid request.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: No open decision has this handle and this digest.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-list-changed-nothing-was:
+                  value:
+                    error: The list changed. Nothing was sent. The decision was settled or rewritten since you read it.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The diary cannot be read or the answer cannot be written.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-decisions-cannot-be-read:
+                  value:
+                    error: The decisions cannot be read.
+                the-answer-could-not-be:
+                  value:
+                    error: The answer could not be written. Nothing was sent.
       x-awb-state: repository
       security:
         - owner: []
@@ -7963,12 +8252,12 @@ components:
           type:
             - string
             - "null"
-          description: "The Status: line of STATE.md after the data check, one sentence; null when STATE.md has none yet."
+          description: "The Status: line of STATE.md as written, one sentence; null when STATE.md has none yet."
         next:
           type:
             - string
             - "null"
-          description: "The Next: line of STATE.md after the data check, one sentence; null when STATE.md has none yet."
+          description: "The Next: line of STATE.md as written, one sentence; null when STATE.md has none yet."
         updated:
           type:
             - string
@@ -7982,7 +8271,7 @@ components:
           description: "Commits of the project newer than STATE.md. More than 0: the recorded status lags behind the work. null when the history cannot be read."
         redacted:
           type: boolean
-          description: true when the data check withheld a part of a line.
+          description: "Always false: the console runs no content check on the files of a project. Kept for the shape."
       required:
         - summary
         - next
@@ -8120,10 +8409,10 @@ components:
           format: date
         goal:
           type: string
-          description: "The goal line of SCOPE.md after the data check. A withheld part reads [withheld]; a goal the check still refuses reads [Content withheld by the data check.]"
+          description: The goal line of SCOPE.md as written (the console runs no content check on the files of a project).
         goal_redacted:
           type: boolean
-          description: true when the data check withheld a part of the goal.
+          description: "Always false: the console runs no content check on the files of a project. Kept for the shape."
         open_items:
           type:
             - integer
@@ -8182,7 +8471,7 @@ components:
       properties:
         text:
           type: string
-          description: "The file after the data check; empty when it is missing or cannot be read."
+          description: "The file as written; empty when it is missing or cannot be read."
         status:
           type: string
           enum:
@@ -8191,7 +8480,7 @@ components:
             - unavailable
         redacted:
           type: boolean
-          description: true when the data check withheld a part.
+          description: "Always false: the console runs no content check on the files of a project. Kept for the shape."
         modified:
           type:
             - string
@@ -8219,7 +8508,7 @@ components:
             properties:
               file:
                 type: string
-                description: deliverables/<name> after the data check.
+                description: deliverables/<name>.
               state:
                 type: string
                 enum:
@@ -8234,6 +8523,7 @@ components:
                 description: "The tier of the review record; null without a record."
               redacted:
                 type: boolean
+                description: "Always false: the console runs no content check on the files of a project. Kept for the shape."
             required:
               - file
               - state
@@ -8268,10 +8558,10 @@ components:
           format: date
         goal:
           type: string
-          description: "The goal line of SCOPE.md after the data check. A withheld part reads [withheld]; a goal the check still refuses reads [Content withheld by the data check.]"
+          description: The goal line of SCOPE.md as written (the console runs no content check on the files of a project).
         goal_redacted:
           type: boolean
-          description: true when the data check withheld a part of the goal.
+          description: "Always false: the console runs no content check on the files of a project. Kept for the shape."
         open_items:
           type:
             - integer
@@ -8404,7 +8694,7 @@ components:
             properties:
               text:
                 type: string
-                description: The waiting item after the data check.
+                description: The waiting item as written.
               where:
                 type: string
                 description: "Uses the command recognizer of awb owner status. Explicit tooling or development labels select development; here selects here. Otherwise project session. A wholly withheld item selects here."
@@ -8427,7 +8717,7 @@ components:
       properties:
         items:
           type: array
-          description: At most five, after the data check, in the order of the file.
+          description: At most five, as written, in the order of the file.
           items:
             type: string
         total:
@@ -8459,10 +8749,10 @@ components:
           format: date
         goal:
           type: string
-          description: "The goal line of SCOPE.md after the data check. A withheld part reads [withheld]; a goal the check still refuses reads [Content withheld by the data check.]"
+          description: The goal line of SCOPE.md as written (the console runs no content check on the files of a project).
         goal_redacted:
           type: boolean
-          description: true when the data check withheld a part of the goal.
+          description: "Always false: the console runs no content check on the files of a project. Kept for the shape."
         open_items:
           type:
             - integer
@@ -8515,7 +8805,7 @@ components:
             - counts
         board_redacted:
           type: boolean
-          description: true when the data check withheld a part of a waiting-on or open item.
+          description: "Always false: the console runs no content check on the files of a project. Kept for the shape."
         wait_hours:
           type:
             - number
@@ -8754,6 +9044,9 @@ components:
           type: string
           description: The month, the current one.
           pattern: "^[0-9]{4}-[0-9]{2}$"
+        recorded:
+          type: boolean
+          description: "false when the month has no record of calls: the zeros are then no measurement."
         days:
           type: array
           description: Days with a call, oldest first. Empty when none was recorded.
@@ -8778,6 +9071,7 @@ components:
       required:
         - source
         - month
+        - recorded
         - days
         - total
     Board:
@@ -8831,7 +9125,7 @@ components:
                 type: string
               reason:
                 type: string
-                description: "After the data check; empty without one."
+                description: "As written; empty without one."
               since:
                 type:
                   - string
@@ -8849,6 +9143,14 @@ components:
         build:
           type: string
           description: "The build line of the self-build from <shared>/build/state.tsv: the tasks, live, main and how many are not deployed. Ids, state words, short hashes and times only."
+        limited:
+          type: boolean
+          description: "Present and true for a reader limited to some projects: only what is of his projects, no build line."
+        view:
+          type: string
+          description: "Present and reader for a login of the reader level: the items that wait on the owner, the owner's decisions, wait_hours and the steps of the owner's terminal are left out."
+          enum:
+            - reader
         steps:
           type: array
           description: "Whose step a line of the board is and its command: a red check of the build line (awb build wait C-NNN), the deliverables of a project without a review record. Empty when no line needs a step."
@@ -9296,8 +9598,10 @@ components:
             - unavailable
         scope:
           type: string
+          description: "projects for a reader limited to some projects: his resources alone."
           enum:
             - accessible
+            - projects
         scope_label:
           type: string
         ownership_verified:
@@ -9368,6 +9672,9 @@ components:
     TenantInventory:
       type: object
       properties:
+        limited:
+          type: boolean
+          description: "Present and true for a reader limited to some projects: only the tenants that carry a resource of his projects, these resources and their counts alone and no cost."
         tenants:
           type: array
           description: Only the tenants that are still registered.
@@ -10236,6 +10543,8 @@ components:
           "$ref": "#/components/schemas/OwnerChannels"
         clients:
           "$ref": "#/components/schemas/OwnerClients"
+        lean:
+          "$ref": "#/components/schemas/OwnerLean"
         demand:
           "$ref": "#/components/schemas/OwnerDemand"
         questions:
@@ -10255,6 +10564,11 @@ components:
             required:
               - project
               - count
+        unread:
+          type: array
+          description: "The fields the owner's timer could not read, or not in full, and those it left out for their shape: names only (UNREAD_FIELDS of awb/status_shape.py). The page never shows such a field as none or in green. Empty when all was read or for a status file without it."
+          items:
+            type: string
       required:
         - vault
         - keys
@@ -11311,6 +11625,59 @@ components:
         - drift
         - access
         - unchecked
+    OwnerLean:
+      type: object
+      description: "Lean mode (awb context lean): small models, a weekly cap per automatic job and short hook texts for a small subscription. Read only: the owner switches it with sudo awb context lean on|off. Missing in a status written before 2026-12-23."
+      properties:
+        readable:
+          type: boolean
+          description: "false when the owner's timer could not read the switch; then nothing else."
+        "on":
+          type: boolean
+          description: true when the host file says lean = on.
+        week:
+          type: string
+          description: The ISO week (UTC) the counts are of.
+        settings:
+          type: string
+          description: "The client settings file of lean mode against the switch: installed, missing or differs."
+          enum:
+            - installed
+            - missing
+            - differs
+        start_model:
+          type:
+            - string
+            - "null"
+          description: The model a new session starts with while the switch is on.
+        jobs:
+          type: array
+          description: The jobs that use the login by themselves, at most 10.
+          items:
+            type: object
+            properties:
+              job:
+                type: string
+                description: "The job: side, lessons or crosscheck."
+              used:
+                type: integer
+                description: What it used this week.
+              cap:
+                type: integer
+                description: Its cap per week (lean_cap_JOB of the host file, else the default).
+              unit:
+                type: string
+                description: starts or tokens.
+                enum:
+                  - starts
+                  - tokens
+            required:
+              - job
+              - used
+              - cap
+              - unit
+      required:
+        - readable
     OwnerClients:
       type: object
       description: "The Claude Code command lines of the host, their version and the end of their login (awb host clients), checked twice a day with the host check; no account data. No rows for a status file without it."
@@ -12812,6 +13179,91 @@ components:
         - refused
         - held
         - results
+    OpenDecision:
+      type: object
+      properties:
+        handle:
+          type: string
+          description: The handle awb owner status prints after the word decision.
+          pattern: "^open-[1-9][0-9]{2,4}$"
+        digest:
+          type: string
+          description: "The first 16 signs of the SHA-256 of the whole entry; take-default needs it beside the handle."
+          pattern: "^[0-9a-f]{16}$"
+        waits:
+          type:
+            - integer
+            - "null"
+          description: "Hours since the date of the entry; null when it names none."
+          minimum: 0
+        topic:
+          type: string
+          description: What the entry is about, may be empty.
+        question:
+          type: string
+          description: The sentence of the entry that asks.
+        effect:
+          type: string
+          description: "The other sentences before the default; empty when the entry has none."
+        default:
+          type: string
+          description: What holds when he takes the default, in full.
+        answered:
+          type:
+            - string
+            - "null"
+          description: The line of his word when he answered here and the steering session has not settled the entry yet, else null.
+      required:
+        - handle
+        - digest
+        - waits
+        - topic
+        - question
+        - effect
+        - default
+        - answered
+    OpenDecisions:
+      type: object
+      properties:
+        readable:
+          type: boolean
+          description: "Always true; what cannot be read is a 503."
+        rows:
+          type: array
+          description: In the order of the diary.
+          items:
+            "$ref": "#/components/schemas/OpenDecision"
+      required:
+        - readable
+        - rows
+    OpenDecisionTake:
+      type: object
+      properties:
+        handle:
+          type: string
+          pattern: "^open-[1-9][0-9]{2,4}$"
+        digest:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+      required:
+        - handle
+        - digest
+      additionalProperties: false
+    OpenDecisionTaken:
+      type: object
+      properties:
+        handle:
+          type: string
+        word:
+          type: string
+          description: The line of his word as it is kept.
+        taken:
+          type: boolean
+          description: "false when it was answered before: nothing was written."
+      required:
+        - handle
+        - word
+        - taken
     DocsReviewGithub:
       type: object
       description: What the host can do on GitHub. Without the helper the owner opens the filled form of the repository in his browser and records the address of his issue.
@@ -13474,6 +13926,9 @@ components:
           description: Ordered by code.
           items:
             "$ref": "#/components/schemas/IntakeCount"
+        unread:
+          type: boolean
+          description: "true when the counts could not be read: an empty list is no answer."
         written:
           type: string
           format: date-time
@@ -13481,6 +13936,7 @@ components:
           type: boolean
       required:
         - customers
+        - unread
         - written
         - stale
     OwnerItem:
@@ -13738,10 +14194,14 @@ components:
           description: "Running first, then by start; the lab windows by end; the transfers; the deploys last."
           items:
             "$ref": "#/components/schemas/NowItem"
+        now_readable:
+          type: boolean
+          description: "false when the events or the state of the runner could not be read: an empty list is then no answer."
       required:
         - generated_at
         - health
         - now
+        - now_readable
     ChatTurn:
       type: object
       properties:

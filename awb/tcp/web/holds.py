@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import pwd
 import re
 import stat
 from pathlib import Path
@@ -24,7 +25,12 @@ HOLDS_STALE_HOURS = 3
 """A summary older than this is not a measurement: the project answer then carries no `holds`."""
 NAMES_MAX = 20
 RUN_KEYS = {"id", "tenant", "started", "last_call", "calls", "live_creates", "kept"}
-_TENANT_RE = re.compile(r"(?:%s|%s)" % (codes.TENANT, codes.TENANT_OLD))
+_TENANT_RE = re.compile(codes.NOT_A_PROJECT + r"[a-z][a-z0-9-]{1,30}")
+"""Every tenant alias as the tenant register takes it (awb/tcp/tenants.py): the two forms of a test tenant alone left
+a run on a customer tenant out of every list (C4 of the security review of 2026-12-22)."""
+_TEST_TENANT_RE = re.compile(r"(?:%s|%s)" % (codes.TENANT, codes.TENANT_OLD))
+CUSTOMER_TENANT = "customer-tenant"
+"""What the project pages say for a tenant that is no test tenant: readers see them, the alias is the owner's."""
 _BUCKET_RE = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")
 _PROJECT_RE = re.compile(codes.TCP_PROJECT_WIDE)
 _DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -68,16 +74,31 @@ def hold_ok(h) -> bool:
                                          for k in ("calls", "live_creates", "kept")))))
 
 
+def written_by_work(uid: int) -> bool:
+    """True for a file of the work user on a sealed host (S13): the folder belongs to that user, so a session could
+    put its own summary in the place of the one of the owner's timer. Without a work user nothing is refused."""
+    from awb import config
+
+    name = config.work_user()
+    if not name:
+        return False
+    try:
+        return uid == pwd.getpwnam(name).pw_uid
+    except KeyError:
+        return False
+
+
 def read(p, now: dt.datetime | None = None) -> dict | None:
     """{code: hold} of a summary younger than HOLDS_STALE_HOURS, every entry checked against its form (one that
-    fails is left out); None when the summary is missing, a link, older, of another shape or written without the
+    fails is left out); None when the summary is missing, a link, a file of the work user, older, of another shape or written without the
     grants (`grants_readable` is not true): not measured."""
     try:
         fd = os.open(path(p), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     except OSError:
         return None
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or written_by_work(st.st_uid):
             return None
         raw = os.read(fd, HOLDS_MAX + 1)
     except OSError:

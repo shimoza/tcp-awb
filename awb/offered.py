@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 
 from awb import patterns
 
@@ -56,6 +57,7 @@ def norm(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
 
 
+@lru_cache(maxsize=16384)
 def key(text: str) -> str:
     """The comparing form of a name: no filler words, endings such as -s, -er and -ing taken off, the words joined,
     so that "Elastic Load Balancing" meets "Elastic Load Balancer" and "Function Graph" meets "FunctionGraph"."""

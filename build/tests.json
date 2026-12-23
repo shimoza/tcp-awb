@@ -49776,8 +49776,1212 @@
    "name": "an answer that is read has no cause",
    "run": ".venv/bin/pytest tests/test_clean_measure_causes_1223.py::test_an_answer_that_is_read_has_no_cause",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_images_cause_1223.py::test_a_machine_without_a_vault_says_where_the_command_runs",
+   "phase": "asks-2026-12-23",
+   "name": "a machine without a vault says where the command runs",
+   "run": ".venv/bin/pytest tests/test_images_cause_1223.py::test_a_machine_without_a_vault_says_where_the_command_runs",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_images_cause_1223.py::test_each_cause_has_its_own_line_with_the_file_id_and_no_path",
+   "phase": "asks-2026-12-23",
+   "name": "each cause has its own line with the file id and no path",
+   "run": ".venv/bin/pytest tests/test_images_cause_1223.py::test_each_cause_has_its_own_line_with_the_file_id_and_no_path",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_the_newest_date_of_a_statement_and_when_it_is_stale",
+   "phase": "facts-audit-2026-12-23",
+   "name": "the newest date of a statement and when it is stale",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_the_newest_date_of_a_statement_and_when_it_is_stale",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_recheck_is_refused_over_a_statement_with_an_older_date",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a recheck is refused over a statement with an older date",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_a_recheck_is_refused_over_a_statement_with_an_older_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_recheck_with_proved_says_in_the_statement_what_was_read",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a recheck with proved says in the statement what was read",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_a_recheck_with_proved_says_in_the_statement_what_was_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_the_proved_text_passes_the_checks_of_a_statement",
+   "phase": "facts-audit-2026-12-23",
+   "name": "the proved text passes the checks of a statement",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_the_proved_text_passes_the_checks_of_a_statement",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_at_most_three_check_notes_stay_and_the_old_form_counts",
+   "phase": "facts-audit-2026-12-23",
+   "name": "at most three check notes stay and the old form counts",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_at_most_three_check_notes_stay_and_the_old_form_counts",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_renewal_follows_the_same_rule",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a renewal follows the same rule",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_a_renewal_follows_the_same_rule",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_the_command_takes_proved",
+   "phase": "facts-audit-2026-12-23",
+   "name": "the command takes proved",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_the_command_takes_proved",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_test_line_is_told_in_words",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a test line is told in words",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_a_test_line_is_told_in_words",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_run_writes_what_it_read_into_a_dated_statement_and_no_test_syntax",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a run writes what it read into a dated statement and no test syntax",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_a_run_writes_what_it_read_into_a_dated_statement_and_no_test_syntax",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_confirmed_row_of_the_refresh_notes_a_dated_statement",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a confirmed row of the refresh notes a dated statement",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_a_confirmed_row_of_the_refresh_notes_a_dated_statement",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[bug]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "add warns on a fact without expiry that ages and still writes it[bug]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[bug]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[timing]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "add warns on a fact without expiry that ages and still writes it[timing]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[timing]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[version number]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "add warns on a fact without expiry that ages and still writes it[version number]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[version number]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[workaround]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "add warns on a fact without expiry that ages and still writes it[workaround]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_add_warns_on_a_fact_without_expiry_that_ages_and_still_writes_it[workaround]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_amend_warns_too_and_a_timed_or_plain_fact_gets_no_warning",
+   "phase": "facts-audit-2026-12-23",
+   "name": "amend warns too and a timed or plain fact gets no warning",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_amend_warns_too_and_a_timed_or_plain_fact_gets_no_warning",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_reclass_moves_the_class_and_the_expiry_follows_the_check_date",
+   "phase": "facts-audit-2026-12-23",
+   "name": "reclass moves the class and the expiry follows the check date",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_reclass_moves_the_class_and_the_expiry_follows_the_check_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_reclass_refuses_the_same_class_a_retired_entry_and_an_unknown_class",
+   "phase": "facts-audit-2026-12-23",
+   "name": "reclass refuses the same class a retired entry and an unknown class",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_reclass_refuses_the_same_class_a_retired_entry_and_an_unknown_class",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_retag_adds_and_removes_and_keeps_one_tag",
+   "phase": "facts-audit-2026-12-23",
+   "name": "retag adds and removes and keeps one tag",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_retag_adds_and_removes_and_keeps_one_tag",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_tag_of_a_short_kind_brings_the_timer",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a tag of a short kind brings the timer",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_a_tag_of_a_short_kind_brings_the_timer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_the_no_record_footer_cites_no_fact",
+   "phase": "facts-audit-2026-12-23",
+   "name": "the no record footer cites no fact",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_the_no_record_footer_cites_no_fact",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_place_in_a_document_is_no_price[service description of 18.11.2026, price table of section 6.5.5, read 2026-12-22]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a place in a document is no price[service description of 18.11.2026, price table of section 6.5.5, read 2026-12-22]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_place_in_a_document_is_no_price[service description of 18.11.2026, price table of section 6.5.5, read 2026-12-22]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_place_in_a_document_is_no_price[service description, revision 18.11.2026, price table 6.9.2]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a place in a document is no price[service description, revision 18.11.2026, price table 6.9.2]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_place_in_a_document_is_no_price[service description, revision 18.11.2026, price table 6.9.2]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_place_in_a_document_is_no_price[the prices of revision 18.11.2026 and the fees of chapter 6]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a place in a document is no price[the prices of revision 18.11.2026 and the fees of chapter 6]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_place_in_a_document_is_no_price[the prices of revision 18.11.2026 and the fees of chapter 6]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[The price table says 12 per month]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a price next to a document word is still a price[The price table says 12 per month]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[The price table says 12 per month]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[The flavor is billed at 0,12 per hour]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a price next to a document word is still a price[The flavor is billed at 0,12 per hour]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[The flavor is billed at 0,12 per hour]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[the price table 12 EUR]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a price next to a document word is still a price[the price table 12 EUR]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[the price table 12 EUR]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[the fee table 7 costs 12]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a price next to a document word is still a price[the fee table 7 costs 12]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[the fee table 7 costs 12]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[prices in section 3 are 5 EUR]",
+   "phase": "facts-audit-2026-12-23",
+   "name": "a price next to a document word is still a price[prices in section 3 are 5 EUR]",
+   "run": ".venv/bin/pytest 'tests/test_kb_audit_1223.py::test_a_price_next_to_a_document_word_is_still_a_price[prices in section 3 are 5 EUR]'",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_audit_1223.py::test_an_amendment_of_the_source_alone_is_no_new_wording",
+   "phase": "facts-audit-2026-12-23",
+   "name": "an amendment of the source alone is no new wording",
+   "run": ".venv/bin/pytest tests/test_kb_audit_1223.py::test_an_amendment_of_the_source_alone_is_no_new_wording",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_cause_1223.py::test_a_mail_without_a_key_service_is_a_word_with_the_cause_never_an_exception",
+   "phase": "bughunt-2026-12-23",
+   "name": "a mail without a key service is a word with the cause never an exception",
+   "run": ".venv/bin/pytest tests/test_mail_cause_1223.py::test_a_mail_without_a_key_service_is_a_word_with_the_cause_never_an_exception",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_cause_1223.py::test_a_key_service_that_closes_without_an_answer_is_named",
+   "phase": "bughunt-2026-12-23",
+   "name": "a key service that closes without an answer is named",
+   "run": ".venv/bin/pytest tests/test_mail_cause_1223.py::test_a_key_service_that_closes_without_an_answer_is_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_cause_1223.py::test_the_daily_channel_check_names_the_key_service_that_does_not_run",
+   "phase": "bughunt-2026-12-23",
+   "name": "the daily channel check names the key service that does not run",
+   "run": ".venv/bin/pytest tests/test_mail_cause_1223.py::test_the_daily_channel_check_names_the_key_service_that_does_not_run",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_cause_1223.py::test_a_failure_of_another_kind_is_said_by_its_class_and_no_text_of_it",
+   "phase": "bughunt-2026-12-23",
+   "name": "a failure of another kind is said by its class and no text of it",
+   "run": ".venv/bin/pytest tests/test_mail_cause_1223.py::test_a_failure_of_another_kind_is_said_by_its_class_and_no_text_of_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_failed_quiet_1223.py::test_the_planned_silence_of_a_third_failure_ends_the_handler_with_success",
+   "phase": "bughunt-2026-12-23",
+   "name": "the planned silence of a third failure ends the handler with success",
+   "run": ".venv/bin/pytest tests/test_owner_failed_quiet_1223.py::test_the_planned_silence_of_a_third_failure_ends_the_handler_with_success",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_failed_quiet_1223.py::test_a_planned_restart_ends_with_success_and_a_mail_that_did_not_go_out_does_not",
+   "phase": "bughunt-2026-12-23",
+   "name": "a planned restart ends with success and a mail that did not go out does not",
+   "run": ".venv/bin/pytest tests/test_owner_failed_quiet_1223.py::test_a_planned_restart_ends_with_success_and_a_mail_that_did_not_go_out_does_not",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_no_project_1223.py::test_a_copy_without_a_project_is_sent_from_an_active_project_and_the_run_goes_on",
+   "phase": "bughunt-2026-12-23",
+   "name": "a copy without a project is sent from an active project and the run goes on",
+   "run": ".venv/bin/pytest tests/test_crosscheck_no_project_1223.py::test_a_copy_without_a_project_is_sent_from_an_active_project_and_the_run_goes_on",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_crosscheck_no_project_1223.py::test_the_folder_of_the_own_project_wins_and_a_closed_project_lends_none",
+   "phase": "bughunt-2026-12-23",
+   "name": "the folder of the own project wins and a closed project lends none",
+   "run": ".venv/bin/pytest tests/test_crosscheck_no_project_1223.py::test_the_folder_of_the_own_project_wins_and_a_closed_project_lends_none",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_test_that_is_green_only_with_the_tips_own_configuration_is_red",
+   "phase": "security-2026-12-22",
+   "name": "a test that is green only with the tips own configuration is red",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_test_that_is_green_only_with_the_tips_own_configuration_is_red",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_new_test_that_needs_the_new_configuration_is_named_and_decides_nothing",
+   "phase": "security-2026-12-22",
+   "name": "a new test that needs the new configuration is named and decides nothing",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_new_test_that_needs_the_new_configuration_is_named_and_decides_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_changed_configuration_that_changes_no_outcome_says_so",
+   "phase": "security-2026-12-22",
+   "name": "a changed configuration that changes no outcome says so",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_changed_configuration_that_changes_no_outcome_says_so",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_test_that_passes_the_one_rerun_of_the_second_run_is_no_difference",
+   "phase": "security-2026-12-22",
+   "name": "a test that passes the one rerun of the second run is no difference",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_test_that_passes_the_one_rerun_of_the_second_run_is_no_difference",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_second_run_that_left_no_verdict_is_never_ok[end0-None-red: suite]",
+   "phase": "security-2026-12-22",
+   "name": "a second run that left no verdict is never ok [end0-None-red: suite]",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_second_run_that_left_no_verdict_is_never_ok[end0-None-red: suite]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_second_run_that_left_no_verdict_is_never_ok[end1-x-hung: suite]",
+   "phase": "security-2026-12-22",
+   "name": "a second run that left no verdict is never ok [end1-x-hung: suite]",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_second_run_that_left_no_verdict_is_never_ok[end1-x-hung: suite]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_second_run_that_left_no_verdict_is_never_ok[end2-x-held: unit start]",
+   "phase": "security-2026-12-22",
+   "name": "a second run that left no verdict is never ok [end2-x-held: unit start]",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_second_run_that_left_no_verdict_is_never_ok[end2-x-held: unit start]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_an_export_that_cannot_be_made_with_the_start_commits_files_is_red",
+   "phase": "security-2026-12-22",
+   "name": "an export that cannot be made with the start commits files is red",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_an_export_that_cannot_be_made_with_the_start_commits_files_is_red",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_tip_that_leaves_the_configuration_alone_runs_the_suite_once",
+   "phase": "security-2026-12-22",
+   "name": "a tip that leaves the configuration alone runs the suite once",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_tip_that_leaves_the_configuration_alone_runs_the_suite_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_the_second_export_holds_the_suite_files_of_the_start_commit",
+   "phase": "security-2026-12-22",
+   "name": "the second export holds the suite files of the start commit",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_the_second_export_holds_the_suite_files_of_the_start_commit",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_junit_part_speaks_for_its_own_file_only",
+   "phase": "security-2026-12-22",
+   "name": "a junit part speaks for its own file only",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_junit_part_speaks_for_its_own_file_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_a_run_of_several_files_speaks_for_all_of_them_and_a_skipped_module_stays",
+   "phase": "security-2026-12-22",
+   "name": "a run of several files speaks for all of them and a skipped module stays",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_a_run_of_several_files_speaks_for_all_of_them_and_a_skipped_module_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_the_rerun_of_one_file_does_not_decide_the_nodes_of_another",
+   "phase": "security-2026-12-22",
+   "name": "the rerun of one file does not decide the nodes of another",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_the_rerun_of_one_file_does_not_decide_the_nodes_of_another",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_build_frozen_suite.py::test_the_frozen_mode_is_a_mode_of_the_suite_unit_with_its_own_report",
+   "phase": "security-2026-12-22",
+   "name": "the frozen mode is a mode of the suite unit with its own report",
+   "run": ".venv/bin/pytest tests/test_build_frozen_suite.py::test_the_frozen_mode_is_a_mode_of_the_suite_unit_with_its_own_report",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_the_invented_names_are_what_the_rules_need",
+   "phase": "security-2026-12-22",
+   "name": "the invented names are what the rules need",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_the_invented_names_are_what_the_rules_need",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_as_it_was_recorded_is_found_as_before[the name QVB-Summit-Test answered 200]",
+   "phase": "security-2026-12-22",
+   "name": "a name as it was recorded is found as before [the name QVB-Summit-Test answered 200]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_as_it_was_recorded_is_found_as_before[the name QVB-Summit-Test answered 200]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_as_it_was_recorded_is_found_as_before[the name QVB Summit Test answered 200]",
+   "phase": "security-2026-12-22",
+   "name": "a name as it was recorded is found as before [the name QVB Summit Test answered 200]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_as_it_was_recorded_is_found_as_before[the name QVB Summit Test answered 200]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_as_it_was_recorded_is_found_as_before[host qvbweb01 answered]",
+   "phase": "security-2026-12-22",
+   "name": "a name as it was recorded is found as before [host qvbweb01 answered]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_as_it_was_recorded_is_found_as_before[host qvbweb01 answered]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2010]",
+   "phase": "security-2026-12-22",
+   "name": "a name with another dash as its hyphen is found [\\u2010]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2010]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2011]",
+   "phase": "security-2026-12-22",
+   "name": "a name with another dash as its hyphen is found [\\u2011]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2011]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2012]",
+   "phase": "security-2026-12-22",
+   "name": "a name with another dash as its hyphen is found [\\u2012]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2012]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2013]",
+   "phase": "security-2026-12-22",
+   "name": "a name with another dash as its hyphen is found [\\u2013]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2013]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2014]",
+   "phase": "security-2026-12-22",
+   "name": "a name with another dash as its hyphen is found [\\u2014]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2014]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2015]",
+   "phase": "security-2026-12-22",
+   "name": "a name with another dash as its hyphen is found [\\u2015]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2015]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2212]",
+   "phase": "security-2026-12-22",
+   "name": "a name with another dash as its hyphen is found [\\u2212]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_another_dash_as_its_hyphen_is_found[\\u2212]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_with_its_parts_written_together_is_found",
+   "phase": "security-2026-12-22",
+   "name": "a name with its parts written together is found",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_with_its_parts_written_together_is_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_the_same_name_with_another_number_at_its_end_is_found[the name QVB-Summit-Test2 answered 200]",
+   "phase": "security-2026-12-22",
+   "name": "the same name with another number at its end is found [the name QVB-Summit-Test2 answered 200]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_the_same_name_with_another_number_at_its_end_is_found[the name QVB-Summit-Test2 answered 200]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_the_same_name_with_another_number_at_its_end_is_found[the name QVB-Summit-02 answered and Qvelbrook-Edge-7 too]",
+   "phase": "security-2026-12-22",
+   "name": "the same name with another number at its end is found [the name QVB-Summit-02 answered and Qvelbrook-Edge-7 too]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_the_same_name_with_another_number_at_its_end_is_found[the name QVB-Summit-02 answered and Qvelbrook-Edge-7 too]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_the_same_name_with_another_number_at_its_end_is_found[the names Qvelbrook-Edge-Front1 and Qvelbrook-Edge-Front2]",
+   "phase": "security-2026-12-22",
+   "name": "the same name with another number at its end is found [the names Qvelbrook-Edge-Front1 and Qvelbrook-Edge-Front2]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_the_same_name_with_another_number_at_its_end_is_found[the names Qvelbrook-Edge-Front1 and Qvelbrook-Edge-Front2]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_name_recorded_with_a_number_is_found_without_it",
+   "phase": "security-2026-12-22",
+   "name": "a name recorded with a number is found without it",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_name_recorded_with_a_number_is_found_without_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host qvbweb02 answered]",
+   "phase": "security-2026-12-22",
+   "name": "a host beside a recorded one and a host with its domain are found [host qvbweb02 answered]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host qvbweb02 answered]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host qvbweb117 answered]",
+   "phase": "security-2026-12-22",
+   "name": "a host beside a recorded one and a host with its domain are found [host qvbweb117 answered]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host qvbweb117 answered]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host QVBWEB01.example.internal answered]",
+   "phase": "security-2026-12-22",
+   "name": "a host beside a recorded one and a host with its domain are found [host QVBWEB01.example.internal answered]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host QVBWEB01.example.internal answered]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host qvbweb01.example.internal answered]",
+   "phase": "security-2026-12-22",
+   "name": "a host beside a recorded one and a host with its domain are found [host qvbweb01.example.internal answered]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_host_beside_a_recorded_one_and_a_host_with_its_domain_are_found[host qvbweb01.example.internal answered]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_the_first_parts_of_a_name_up_to_its_long_unknown_part_are_a_series[servers named Qvelbrook-Edge-* are listed]",
+   "phase": "security-2026-12-22",
+   "name": "the first parts of a name up to its long unknown part are a series [servers named Qvelbrook-Edge-* are listed]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_the_first_parts_of_a_name_up_to_its_long_unknown_part_are_a_series[servers named Qvelbrook-Edge-* are listed]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_the_first_parts_of_a_name_up_to_its_long_unknown_part_are_a_series[the servers Qvelbrook-Edge-01 and Qvelbrook-Edge-02]",
+   "phase": "security-2026-12-22",
+   "name": "the first parts of a name up to its long unknown part are a series [the servers Qvelbrook-Edge-01 and Qvelbrook-Edge-02]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_the_first_parts_of_a_name_up_to_its_long_unknown_part_are_a_series[the servers Qvelbrook-Edge-01 and Qvelbrook-Edge-02]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_the_first_parts_of_a_name_up_to_its_long_unknown_part_are_a_series[the qvelbrook edge servers]",
+   "phase": "security-2026-12-22",
+   "name": "the first parts of a name up to its long unknown part are a series [the qvelbrook edge servers]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_the_first_parts_of_a_name_up_to_its_long_unknown_part_are_a_series[the qvelbrook edge servers]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_known_words_stay_free[we deny all in the group]",
+   "phase": "security-2026-12-22",
+   "name": "known words stay free [we deny all in the group]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_known_words_stay_free[we deny all in the group]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_known_words_stay_free[the policy deny-all-in-2 is not ours]",
+   "phase": "security-2026-12-22",
+   "name": "known words stay free [the policy deny-all-in-2 is not ours]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_known_words_stay_free[the policy deny-all-in-2 is not ours]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_known_words_stay_free[a test of the edge front]",
+   "phase": "security-2026-12-22",
+   "name": "known words stay free [a test of the edge front]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_known_words_stay_free[a test of the edge front]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_known_words_stay_free[web01 and web02 answered, node-1 and node-2 did not]",
+   "phase": "security-2026-12-22",
+   "name": "known words stay free [web01 and web02 answered, node-1 and node-2 did not]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_known_words_stay_free[web01 and web02 answered, node-1 and node-2 did not]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_known_words_stay_free[the flavor s3.large.2 and the image Standard_Ubuntu_24.04_amd64_bios_latest]",
+   "phase": "security-2026-12-22",
+   "name": "known words stay free [the flavor s3.large.2 and the image Standard_Ubuntu_24.04_amd64_bios_latest]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_known_words_stay_free[the flavor s3.large.2 and the image Standard_Ubuntu_24.04_amd64_bios_latest]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_known_words_stay_free[the test2 run and the summit-test of the week]",
+   "phase": "security-2026-12-22",
+   "name": "known words stay free [the test2 run and the summit-test of the week]",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_known_words_stay_free[the test2 run and the summit-test of the week]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_short_unknown_part_opens_no_series",
+   "phase": "security-2026-12-22",
+   "name": "a short unknown part opens no series",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_short_unknown_part_opens_no_series",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_kb_resource_name_variants.py::test_a_key_pair_and_a_key_alias_of_a_call_are_recorded",
+   "phase": "security-2026-12-22",
+   "name": "a key pair and a key alias of a call are recorded",
+   "run": ".venv/bin/pytest tests/test_kb_resource_name_variants.py::test_a_key_pair_and_a_key_alias_of_a_call_are_recorded",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_the_versions_of_a_large_file_are_asked_once_but_for_what_changed",
+   "phase": "speed-2026-12-23",
+   "name": "the versions of a large file are asked once but for what changed",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_the_versions_of_a_large_file_are_asked_once_but_for_what_changed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_the_pieces_find_what_the_whole_text_finds",
+   "phase": "speed-2026-12-23",
+   "name": "the pieces find what the whole text finds",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_the_pieces_find_what_the_whole_text_finds",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_no_cut_after_a_line_the_normalising_may_join",
+   "phase": "speed-2026-12-23",
+   "name": "no cut after a line the normalising may join",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_no_cut_after_a_line_the_normalising_may_join",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_the_planted_push_has_the_same_findings_in_processes_here_and_a_second_time",
+   "phase": "speed-2026-12-23",
+   "name": "the planted push has the same findings in processes here and a second time",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_the_planted_push_has_the_same_findings_in_processes_here_and_a_second_time",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_path_with_a_name_is_found_although_its_content_was_read_under_another_path",
+   "phase": "speed-2026-12-23",
+   "name": "a path with a name is found although its content was read under another path",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_path_with_a_name_is_found_although_its_content_was_read_under_another_path",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_the_second_push_of_clean_commits_reads_no_file_again",
+   "phase": "speed-2026-12-23",
+   "name": "the second push of clean commits reads no file again",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_the_second_push_of_clean_commits_reads_no_file_again",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_name_registered_between_two_pushes_stops_the_second",
+   "phase": "speed-2026-12-23",
+   "name": "a name registered between two pushes stops the second",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_name_registered_between_two_pushes_stops_the_second",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_new_blocklist_line_stops_the_second_push",
+   "phase": "speed-2026-12-23",
+   "name": "a new blocklist line stops the second push",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_new_blocklist_line_stops_the_second_push",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_changed_rule_file_or_source_file_voids_the_memory",
+   "phase": "speed-2026-12-23",
+   "name": "a changed rule file or source file voids the memory",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_changed_rule_file_or_source_file_voids_the_memory",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_the_mark_follows_the_revision_of_the_daemon_and_none_keeps_nothing",
+   "phase": "speed-2026-12-23",
+   "name": "the mark follows the revision of the daemon and none keeps nothing",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_the_mark_follows_the_revision_of_the_daemon_and_none_keeps_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_register_that_changes_during_the_push_keeps_nothing",
+   "phase": "speed-2026-12-23",
+   "name": "a register that changes during the push keeps nothing",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_register_that_changes_during_the_push_keeps_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_result_with_a_finding_is_never_kept_and_an_id_alone_is",
+   "phase": "speed-2026-12-23",
+   "name": "a result with a finding is never kept and an id alone is",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_result_with_a_finding_is_never_kept_and_an_id_alone_is",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_memory_others_can_reach_is_not_used",
+   "phase": "speed-2026-12-23",
+   "name": "a memory others can reach is not used",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_memory_others_can_reach_is_not_used",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_the_same_bytes_under_another_kind_of_name_have_another_key",
+   "phase": "speed-2026-12-23",
+   "name": "the same bytes under another kind of name have another key",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_the_same_bytes_under_another_kind_of_name_have_another_key",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_the_second_run_reads_no_report_and_says_the_same",
+   "phase": "speed-2026-12-23",
+   "name": "the second run reads no report and says the same",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_the_second_run_reads_no_report_and_says_the_same",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_a_new_and_a_changed_report_are_read",
+   "phase": "speed-2026-12-23",
+   "name": "a new and a changed report are read",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_a_new_and_a_changed_report_are_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_other_code_or_a_file_others_can_read_voids_the_counts",
+   "phase": "speed-2026-12-23",
+   "name": "other code or a file others can read voids the counts",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_other_code_or_a_file_others_can_read_voids_the_counts",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_a_broken_memory_file_is_read_as_empty",
+   "phase": "speed-2026-12-23",
+   "name": "a broken memory file is read as empty",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_a_broken_memory_file_is_read_as_empty",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_a_report_that_cannot_be_read_gives_no_import_of_that_customer",
+   "phase": "speed-2026-12-23",
+   "name": "a report that cannot be read gives no import of that customer",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_a_report_that_cannot_be_read_gives_no_import_of_that_customer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_every_other_caller_reads_the_reports",
+   "phase": "speed-2026-12-23",
+   "name": "every other caller reads the reports",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_every_other_caller_reads_the_reports",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_the_comparing_form_of_a_name_is_made_once",
+   "phase": "speed-2026-12-23",
+   "name": "the comparing form of a name is made once",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_the_comparing_form_of_a_name_is_made_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_imports_memory_1223.py::test_a_word_is_measured_once_per_pdf_and_no_text_is_kept_after_it",
+   "phase": "speed-2026-12-23",
+   "name": "a word is measured once per pdf and no text is kept after it",
+   "run": ".venv/bin/pytest tests/test_owner_imports_memory_1223.py::test_a_word_is_measured_once_per_pdf_and_no_text_is_kept_after_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_every_detector_is_in_the_near_or_the_far_part",
+   "phase": "speed-2026-12-23",
+   "name": "every detector is in the near or the far part",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_every_detector_is_in_the_near_or_the_far_part",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_the_patterns_find_in_pieces_what_they_find_in_the_whole_file",
+   "phase": "speed-2026-12-23",
+   "name": "the patterns find in pieces what they find in the whole file",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_the_patterns_find_in_pieces_what_they_find_in_the_whole_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_an_entry_shows_its_question_its_effect_and_its_default",
+   "phase": "console-2026-12-23",
+   "name": "an entry shows its question its effect and its default",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_an_entry_shows_its_question_its_effect_and_its_default",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_take_the_default_writes_his_word_once_and_nothing_into_the_diary",
+   "phase": "console-2026-12-23",
+   "name": "take the default writes his word once and nothing into the diary",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_take_the_default_writes_his_word_once_and_nothing_into_the_diary",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_a_rewritten_entry_a_foreign_body_and_a_reader_send_nothing",
+   "phase": "console-2026-12-23",
+   "name": "a rewritten entry a foreign body and a reader send nothing",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_a_rewritten_entry_a_foreign_body_and_a_reader_send_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_what_cannot_be_read_is_never_an_empty_list",
+   "phase": "console-2026-12-23",
+   "name": "what cannot be read is never an empty list",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_what_cannot_be_read_is_never_an_empty_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_the_gateway_holds_the_checks_of_every_owner_post",
+   "phase": "console-2026-12-23",
+   "name": "the gateway holds the checks of every owner post",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_the_gateway_holds_the_checks_of_every_owner_post",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_the_page_shows_the_decision_and_sends_only_after_the_second_tap",
+   "phase": "console-2026-12-23",
+   "name": "the page shows the decision and sends only after the second tap",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_the_page_shows_the_decision_and_sends_only_after_the_second_tap",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_a_refusal_and_an_unread_list_are_said",
+   "phase": "console-2026-12-23",
+   "name": "a refusal and an unread list are said",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_a_refusal_and_an_unread_list_are_said",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_the_first_screen_names_a_failed_unit_red_and_a_lab_run_with_its_step",
+   "phase": "console-2026-12-23",
+   "name": "the first screen names a failed unit red and a lab run with its step",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_the_first_screen_names_a_failed_unit_red_and_a_lab_run_with_its_step",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_decisions_console.py::test_a_table_on_a_phone_is_a_list_of_cards_with_its_column_names",
+   "phase": "console-2026-12-23",
+   "name": "a table on a phone is a list of cards with its column names",
+   "run": ".venv/bin/pytest tests/test_open_decisions_console.py::test_a_table_on_a_phone_is_a_list_of_cards_with_its_column_names",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reader_no_owner_items.py::test_no_answer_to_a_reader_carries_an_owner_item_or_a_decision",
+   "phase": "console-2026-12-23",
+   "name": "no answer to a reader carries an owner item or a decision",
+   "run": ".venv/bin/pytest tests/test_reader_no_owner_items.py::test_no_answer_to_a_reader_carries_an_owner_item_or_a_decision",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reader_no_owner_items.py::test_the_owner_still_gets_them",
+   "phase": "console-2026-12-23",
+   "name": "the owner still gets them",
+   "run": ".venv/bin/pytest tests/test_reader_no_owner_items.py::test_the_owner_still_gets_them",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reader_no_owner_items.py::test_the_step_of_the_owners_terminal_is_not_for_a_reader",
+   "phase": "console-2026-12-23",
+   "name": "the step of the owners terminal is not for a reader",
+   "run": ".venv/bin/pytest tests/test_reader_no_owner_items.py::test_the_step_of_the_owners_terminal_is_not_for_a_reader",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reader_no_owner_items.py::test_every_owner_route_refuses_a_reader_before_any_backend",
+   "phase": "console-2026-12-23",
+   "name": "every owner route refuses a reader before any backend",
+   "run": ".venv/bin/pytest tests/test_reader_no_owner_items.py::test_every_owner_route_refuses_a_reader_before_any_backend",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_reader_no_owner_items.py::test_the_page_says_waiting_on_you_to_the_owner_alone",
+   "phase": "console-2026-12-23",
+   "name": "the page says waiting on you to the owner alone",
+   "run": ".venv/bin/pytest tests/test_reader_no_owner_items.py::test_the_page_says_waiting_on_you_to_the_owner_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_web_limited_reader.py::test_the_board_of_a_limited_reader_is_about_his_projects_alone",
+   "phase": "console-2026-12-23",
+   "name": "the board of a limited reader is about his projects alone",
+   "run": ".venv/bin/pytest tests/test_web_limited_reader.py::test_the_board_of_a_limited_reader_is_about_his_projects_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_web_limited_reader.py::test_the_tenants_of_a_limited_reader_carry_his_resources_alone",
+   "phase": "console-2026-12-23",
+   "name": "the tenants of a limited reader carry his resources alone",
+   "run": ".venv/bin/pytest tests/test_web_limited_reader.py::test_the_tenants_of_a_limited_reader_carry_his_resources_alone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_web_limited_reader.py::test_a_reader_without_a_list_keeps_the_whole_answer",
+   "phase": "console-2026-12-23",
+   "name": "a reader without a list keeps the whole answer",
+   "run": ".venv/bin/pytest tests/test_web_limited_reader.py::test_a_reader_without_a_list_keeps_the_whole_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_web_limited_reader.py::test_an_answer_of_another_shape_is_refused_and_never_sent_whole",
+   "phase": "console-2026-12-23",
+   "name": "an answer of another shape is refused and never sent whole",
+   "run": ".venv/bin/pytest tests/test_web_limited_reader.py::test_an_answer_of_another_shape_is_refused_and_never_sent_whole",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_web_limited_reader.py::test_a_lab_run_on_a_customer_tenant_is_listed_and_the_project_page_names_no_alias",
+   "phase": "console-2026-12-23",
+   "name": "a lab run on a customer tenant is listed and the project page names no alias",
+   "run": ".venv/bin/pytest tests/test_web_limited_reader.py::test_a_lab_run_on_a_customer_tenant_is_listed_and_the_project_page_names_no_alias",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_a_missing_file_is_an_empty_list_that_was_read",
+   "phase": "console-2026-12-23",
+   "name": "a missing file is an empty list that was read",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_a_missing_file_is_an_empty_list_that_was_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_what_cannot_be_read_is_named",
+   "phase": "console-2026-12-23",
+   "name": "what cannot be read is named",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_what_cannot_be_read_is_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_a_channel_check_that_raises_or_knows_nothing_is_not_read",
+   "phase": "console-2026-12-23",
+   "name": "a channel check that raises or knows nothing is not read",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_a_channel_check_that_raises_or_knows_nothing_is_not_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_a_lab_registry_that_cannot_be_read_is_named",
+   "phase": "console-2026-12-23",
+   "name": "a lab registry that cannot be read is named",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_a_lab_registry_that_cannot_be_read_is_named",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_oldest_asks_stay_when_the_list_is_cut",
+   "phase": "console-2026-12-23",
+   "name": "the oldest asks stay when the list is cut",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_oldest_asks_stay_when_the_list_is_cut",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_summary_of_the_project_pages_is_no_measurement_when_a_record_was_not_read",
+   "phase": "console-2026-12-23",
+   "name": "the summary of the project pages is no measurement when a record was not read",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_summary_of_the_project_pages_is_no_measurement_when_a_record_was_not_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_a_summary_written_by_the_work_user_is_refused",
+   "phase": "console-2026-12-23",
+   "name": "a summary written by the work user is refused",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_a_summary_written_by_the_work_user_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_owner_state_names_the_unread_and_the_left_out_fields",
+   "phase": "console-2026-12-23",
+   "name": "the owner state names the unread and the left out fields",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_owner_state_names_the_unread_and_the_left_out_fields",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_unread_field_takes_known_names_only",
+   "phase": "console-2026-12-23",
+   "name": "the unread field takes known names only",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_unread_field_takes_known_names_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_no_record_of_calls_is_no_measurement",
+   "phase": "console-2026-12-23",
+   "name": "no record of calls is no measurement",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_no_record_of_calls_is_no_measurement",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_health_says_when_the_events_cannot_be_read",
+   "phase": "console-2026-12-23",
+   "name": "the health says when the events cannot be read",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_health_says_when_the_events_cannot_be_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_a_review_queue_that_cannot_be_read_is_a_503",
+   "phase": "console-2026-12-23",
+   "name": "a review queue that cannot be read is a 503",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_a_review_queue_that_cannot_be_read_is_a_503",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_contract_check_reads_the_bounds_the_formats_and_the_state",
+   "phase": "console-2026-12-23",
+   "name": "the contract check reads the bounds the formats and the state",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_contract_check_reads_the_bounds_the_formats_and_the_state",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_alert_channels_are_alive_only_when_one_says_so",
+   "phase": "console-2026-12-23",
+   "name": "the alert channels are alive only when one says so",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_alert_channels_are_alive_only_when_one_says_so",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_an_unread_list_is_never_none_nor_green",
+   "phase": "console-2026-12-23",
+   "name": "an unread list is never none nor green",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_an_unread_list_is_never_none_nor_green",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_the_platform_is_green_only_after_a_fresh_pull",
+   "phase": "console-2026-12-23",
+   "name": "the platform is green only after a fresh pull",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_the_platform_is_green_only_after_a_fresh_pull",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_unread.py::test_an_unknown_count_of_a_project_is_said",
+   "phase": "console-2026-12-23",
+   "name": "an unknown count of a project is said",
+   "run": ".venv/bin/pytest tests/test_console_unread.py::test_an_unknown_count_of_a_project_is_said",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_status_unit_1223.py::test_the_unit_of_the_owner_status_may_write_the_summary_of_the_project_pages",
+   "phase": "console-2026-12-23",
+   "name": "the unit of the owner status may write the summary of the project pages",
+   "run": ".venv/bin/pytest tests/test_owner_status_unit_1223.py::test_the_unit_of_the_owner_status_may_write_the_summary_of_the_project_pages",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_answers_leave_the_list_1223.py::test_an_answered_decision_leaves_the_list_and_the_mail_and_shows_with_his_word_on_dev",
+   "phase": "speed-2026-12-23",
+   "name": "an answered decision leaves the list and the mail and shows with his word on dev",
+   "run": ".venv/bin/pytest tests/test_console_answers_leave_the_list_1223.py::test_an_answered_decision_leaves_the_list_and_the_mail_and_shows_with_his_word_on_dev",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_answers_leave_the_list_1223.py::test_an_entry_rewritten_after_his_answer_asks_again",
+   "phase": "speed-2026-12-23",
+   "name": "an entry rewritten after his answer asks again",
+   "run": ".venv/bin/pytest tests/test_console_answers_leave_the_list_1223.py::test_an_entry_rewritten_after_his_answer_asks_again",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_answers_leave_the_list_1223.py::test_a_file_that_cannot_be_trusted_hides_no_decision",
+   "phase": "speed-2026-12-23",
+   "name": "a file that cannot be trusted hides no decision",
+   "run": ".venv/bin/pytest tests/test_console_answers_leave_the_list_1223.py::test_a_file_that_cannot_be_trusted_hides_no_decision",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_answers_leave_the_list_1223.py::test_the_console_still_lists_the_answered_decision",
+   "phase": "speed-2026-12-23",
+   "name": "the console still lists the answered decision",
+   "run": ".venv/bin/pytest tests/test_console_answers_leave_the_list_1223.py::test_the_console_still_lists_the_answered_decision",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_no_cut_inside_a_comment_so_a_name_around_it_is_found",
+   "phase": "speed-2026-12-23",
+   "name": "no cut inside a comment so a name around it is found",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_no_cut_inside_a_comment_so_a_name_around_it_is_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_push_gate_memory_1223.py::test_a_push_leaves_a_part_of_the_minutes_budget_to_the_others",
+   "phase": "speed-2026-12-23",
+   "name": "a push leaves a part of the minutes budget to the others",
+   "run": ".venv/bin/pytest tests/test_push_gate_memory_1223.py::test_a_push_leaves_a_part_of_the_minutes_budget_to_the_others",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_lean_mode_is_off_until_the_host_file_says_on",
+   "phase": "lean-2026-12-23",
+   "name": "lean mode is off until the host file says on",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_lean_mode_is_off_until_the_host_file_says_on",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_off_changes_nothing_a_job_asks",
+   "phase": "lean-2026-12-23",
+   "name": "off changes nothing a job asks",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_off_changes_nothing_a_job_asks",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_switch_writes_the_host_file_and_the_client_settings",
+   "phase": "lean-2026-12-23",
+   "name": "the switch writes the host file and the client settings",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_switch_writes_the_host_file_and_the_client_settings",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_real_host_file_is_switched_by_root_only_and_never_through_a_link",
+   "phase": "lean-2026-12-23",
+   "name": "the real host file is switched by root only and never through a link",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_real_host_file_is_switched_by_root_only_and_never_through_a_link",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_a_job_counts_per_iso_week_and_stops_at_its_cap",
+   "phase": "lean-2026-12-23",
+   "name": "a job counts per iso week and stops at its cap",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_a_job_counts_per_iso_week_and_stops_at_its_cap",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_counts_file_holds_numbers_and_one_fixed_word",
+   "phase": "lean-2026-12-23",
+   "name": "the counts file holds numbers and one fixed word",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_counts_file_holds_numbers_and_one_fixed_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_a_link_in_place_of_the_counts_is_never_followed",
+   "phase": "lean-2026-12-23",
+   "name": "a link in place of the counts is never followed",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_a_link_in_place_of_the_counts_is_never_followed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_a_side_session_starts_no_heavy_model_without_the_owners_word",
+   "phase": "lean-2026-12-23",
+   "name": "a side session starts no heavy model without the owners word",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_a_side_session_starts_no_heavy_model_without_the_owners_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_a_week_takes_a_capped_number_of_side_starts_and_lessons_count_apart",
+   "phase": "lean-2026-12-23",
+   "name": "a week takes a capped number of side starts and lessons count apart",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_a_week_takes_a_capped_number_of_side_starts_and_lessons_count_apart",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_command_line_passes_heavy_and_says_the_refusal",
+   "phase": "lean-2026-12-23",
+   "name": "the command line passes heavy and says the refusal",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_command_line_passes_heavy_and_says_the_refusal",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_without_lean_mode_a_side_session_starts_as_before",
+   "phase": "lean-2026-12-23",
+   "name": "without lean mode a side session starts as before",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_without_lean_mode_a_side_session_starts_as_before",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_cross_check_shares_a_weekly_token_cap_on_the_login",
+   "phase": "lean-2026-12-23",
+   "name": "the cross check shares a weekly token cap on the login",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_cross_check_shares_a_weekly_token_cap_on_the_login",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_cross_check_keeps_its_model_and_the_key_pot_has_no_lean_cap",
+   "phase": "lean-2026-12-23",
+   "name": "the cross check keeps its model and the key pot has no lean cap",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_cross_check_keeps_its_model_and_the_key_pot_has_no_lean_cap",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_without_lean_mode_the_cross_check_runs_with_its_own_cap",
+   "phase": "lean-2026-12-23",
+   "name": "without lean mode the cross check runs with its own cap",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_without_lean_mode_the_cross_check_runs_with_its_own_cap",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_a_fact_the_session_saw_goes_out_as_its_id_only",
+   "phase": "lean-2026-12-23",
+   "name": "a fact the session saw goes out as its id only",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_a_fact_the_session_saw_goes_out_as_its_id_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_prompt_hook_folds_a_repeated_fact_in_lean_mode_only",
+   "phase": "lean-2026-12-23",
+   "name": "the prompt hook folds a repeated fact in lean mode only",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_prompt_hook_folds_a_repeated_fact_in_lean_mode_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_a_session_is_told_once_per_step_how_large_its_context_is",
+   "phase": "lean-2026-12-23",
+   "name": "a session is told once per step how large its context is",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_a_session_is_told_once_per_step_how_large_its_context_is",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_prompt_hook_carries_the_context_line_in_lean_mode_only",
+   "phase": "lean-2026-12-23",
+   "name": "the prompt hook carries the context line in lean mode only",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_prompt_hook_carries_the_context_line_in_lean_mode_only",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_the_owner_status_and_the_console_show_the_switch_and_the_week",
+   "phase": "lean-2026-12-23",
+   "name": "the owner status and the console show the switch and the week",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_the_owner_status_and_the_console_show_the_switch_and_the_week",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_off_is_one_plain_line",
+   "phase": "lean-2026-12-23",
+   "name": "off is one plain line",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_off_is_one_plain_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lean_mode.py::test_awb_context_lean_prints_the_status",
+   "phase": "lean-2026-12-23",
+   "name": "awb context lean prints the status",
+   "run": ".venv/bin/pytest tests/test_lean_mode.py::test_awb_context_lean_prints_the_status",
+   "status": "pass"
   }
  ],
- "total_tests": 7111,
+ "total_tests": 7283,
  "checked": "2026-11-22"
 }

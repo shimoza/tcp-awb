@@ -1,7 +1,7 @@
 """Side sessions of a project (SS, 2026-11-13): side work (a report, research, an analysis) runs in a session of
 its own next to the main session, so it does not fill the main session's context.
 
-    awb side start NAME --brief FILE [--model MODEL] [--effort LEVEL]
+    awb side start NAME --brief FILE [--model MODEL] [--effort LEVEL] [--heavy]
     awb side status
     awb side take NAME [--merge]
     awb side stop NAME
@@ -42,7 +42,9 @@ the client's answer or its newest transcript, else `claude --continue`). It mark
 the owner talks to it and the main session leaves the name alone until he is done.
 
 The model and the effort are the main session's choice per task (for example fable at effort high for an
-analysis, sonnet for a report). AWB_SIDE_CLIENT names another client binary (tests).
+analysis, sonnet for a report). In lean mode (`lean = on` in the host file, awb/contextlean.py) opus and fable
+start only with `--heavy`, which a session passes on the owner's word, and a week takes a capped number of starts.
+AWB_SIDE_CLIENT names another client binary (tests).
 """
 from __future__ import annotations
 
@@ -403,11 +405,26 @@ finally:
 """
 
 
+def _lean_job(name: str) -> str:
+    """The job of lean mode a side session counts under: the lesson cards apart from every other one."""
+    return "lessons" if name == "lessons" else "side"
+
+
 @_command
-def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
-          cwd: Path | None = None) -> str:
+def start(name: str, brief: str, model: str | None = DEFAULT_MODEL, effort: str = DEFAULT_EFFORT,
+          cwd: Path | None = None, heavy: bool = False) -> str:
     root = project_root(cwd)
     name = _name(name)
+    from awb import contextlean
+
+    # lean mode (awb/contextlean.py): no heavy model without the owner's word, and a weekly cap of starts
+    try:
+        model = contextlean.side_model(model, heavy, DEFAULT_MODEL)
+    except contextlean.LeanError as err:
+        raise SideError(str(err)) from None
+    over = contextlean.check(_lean_job(name))
+    if over:
+        raise SideError(over)
     if not isinstance(model, str) or not _MODEL_RE.fullmatch(model):
         raise SideError("MODEL is a model alias or id such as sonnet, opus or fable")
     if effort not in EFFORTS:
@@ -467,6 +484,7 @@ def start(name: str, brief: str, model: str = DEFAULT_MODEL, effort: str = DEFAU
                                            "pid": proc.pid, "birth": _birth(proc.pid),
                                            "brief": bpath.relative_to(root).as_posix(), "base": base,
                                            "tfstates": tfstates}) + "\n")
+        contextlean.spend(_lean_job(name), 1, model)
     except Exception:
         if proc is not None:
             try:
@@ -1252,7 +1270,10 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("start", help="start a side session in a worktree with a brief file of the project")
     s.add_argument("name", metavar="NAME")
     s.add_argument("--brief", required=True, metavar="FILE")
-    s.add_argument("--model", default=DEFAULT_MODEL, metavar="MODEL")
+    s.add_argument("--model", default=None, metavar="MODEL",
+                   help="%s without it" % DEFAULT_MODEL)
+    s.add_argument("--heavy", action="store_true",
+                   help="in lean mode: start opus or fable, on the owner's word only")
     s.add_argument("--effort", default=DEFAULT_EFFORT, metavar="LEVEL")
     sub.add_parser("status", help="one line per side session: state, model, commits, result")
     t = sub.add_parser("take", help="copy the result to notes/side-NAME.md; --merge merges the branch and removes it")
@@ -1274,7 +1295,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "wait":
             return wait(args.names, args.timeout, args.every, out=lambda line: print(line, flush=True))
         if args.command == "start":
-            print(start(args.name, args.brief, args.model, args.effort))
+            print(start(args.name, args.brief, args.model, args.effort, heavy=args.heavy))
         elif args.command == "status":
             print("\n".join(status_lines()))
         elif args.command == "take":

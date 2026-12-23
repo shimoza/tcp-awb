@@ -66,6 +66,23 @@ KEEP. `renew ID --source URL` records that a standing entry still holds where it
 the new source, the grade kept. `expired --days N` adds the entries that expire in the next N days. All three run
 the checks of `amend`. The dataset build leaves a merged entry out like every retired one.
 
+The date in a statement (facts audit of 2026-12-22, pattern P2): `recheck` and `renew` refuse an entry whose
+statement names a newest ISO date more than STALE_DAYS (30) before the new check, unless `--proved TEXT` says in one
+sentence what the new check read; that sentence is added to the statement as "Checked again on DATE: TEXT." (at most
+MAX_CHECK_NOTES such lines, the oldest dropped). So a fresh check date never stands over a dated reading that nobody
+made again. The recheck run gives the sentence itself, in words (awb/tcp/recheck.py). The other way is `amend
+--checked` with the statement of today.
+
+The timer warning (pattern P3 of the same audit): `add` and `amend` warn on standard error when the entry they wrote
+has no time expiry and its statement names a version number, a bug, a workaround or a measured time (AGING_KINDS),
+and propose the class availability with the command. It is a warning, never a refusal. `reclass --why TEXT ID CLASS`
+gives a standing entry another class; its expiry follows from the check date it has. `retag` adds tags of
+rules/tags.txt to a standing entry or takes tags from it; one tag stays.
+
+The price check (`price_hits`) leaves out a price word whose number is a place in a document: "price table of section
+6.5.5", "price table 12", "prices of revision 18.11.2026". `amend` with the statement as it stands (a new source,
+tried text or check date only) skips the similarity check: the wording is not new.
+
 `conflict --kind KIND A B` links two standing facts of one scope that say different things (B-120, candidate S1 of
 the questions of 2026-12-08): the documentation against a live test (docs-vs-live), a price page against the
 service description (price-vs-sd), an old fact against a newer test (old-vs-new). Both entries get the header line
@@ -106,12 +123,14 @@ page as a source and what they recommend pass.
     awb kb add --scope S --tag T... --grade G --class C --source TEXT [--tried TEXT]... [--checked D]
                [--force-new] STATEMENT|-
     awb kb amend [--checked D] [--tried TEXT]... [--force-new] ID STATEMENT|-
-    awb kb recheck --grade G --source TEXT [--tried TEXT]... [--checked D] ID
+    awb kb recheck --grade G --source TEXT [--tried TEXT]... [--checked D] [--proved TEXT] ID
     awb kb bench [--top N] FILE
     awb kb retire --why TEXT ID
     awb kb merge [--why TEXT] [--source TEXT] KEEP DROP
     awb kb purge --owner-word TEXT ID...     retired entries of another scope than tcp, removed and committed
-    awb kb renew --source URL [--checked D] ID
+    awb kb renew --source URL [--checked D] [--proved TEXT] ID
+    awb kb reclass --why TEXT ID CLASS       another class, the expiry follows from the check date of the entry
+    awb kb retag [--add TAG]... [--remove TAG]... ID
     awb kb conflict --kind docs-vs-live|price-vs-sd|old-vs-new ID ID
     awb kb conflict --clear ID ID
     awb kb find [--scope S] [--top N | --all] WORDS...
@@ -133,7 +152,7 @@ page as a source and what they recommend pass.
                                                release, with source and grade; writes the mark `awb dataset put`
                                                needs (awb/kbreview.py, G6 of the threat model)
 
-Exit codes: 0 ok, 1 refused (add, amend, retire, merge, renew, purge, conflict) or expired entries found (expired), 2 usage or error.
+Exit codes: 0 ok, 1 refused (add, amend, recheck, retire, merge, renew, reclass, retag, purge, conflict) or expired entries found (expired), 2 usage or error.
 """
 from __future__ import annotations
 
@@ -288,6 +307,36 @@ _PRICE_RE = re.compile(
     # a price word with a number at most three words after it: "billed at 4200 per month", "the fee is 12"
     r"|\b" + _PRICE_WORD + r"\b(?:\s+[^\W\d]+){0,3}\s+" + _NUMBER
 )
+
+_PRICE_WORD_RE = re.compile(
+    # the last alternative of _PRICE_RE with the gap and the number named, so the gap can be read
+    r"(?i)\b" + _PRICE_WORD + r"\b(?P<gap>(?:\s+[^\W\d]+){0,3})\s+(?P<number>" + _NUMBER + r")"
+)
+_REFERENCE_WORD_RE = re.compile(r"(?i)(?:sections?|chapters?|tables?|pages?|footnotes?|rows?|columns?|items?"
+                                r"|revisions?|rev|paragraphs?|annex|appendix)\Z")
+"""A word that makes the number after it a place in a document: "price table of section 6.5.5", "price table 12",
+"prices of revision 18.11.2026" name where a price stands and carry none (facts audit of 2026-12-22, section 9.5)."""
+
+
+def price_hits(text: str) -> list[str]:
+    """The prices in `text`: every hit of _PRICE_RE but a price word whose number is a place in a document (the word
+    right before the number is one of _REFERENCE_WORD_RE, or the price word itself is followed at once by such a
+    word and the number). A currency or a rate per hour next to the number is a price whatever stands before it."""
+    out: list[str] = []
+    at = 0
+    while True:
+        m = _PRICE_RE.search(text, at)
+        if m is None:
+            return out
+        w = _PRICE_WORD_RE.match(text, m.start())
+        if w is not None and w.end() == m.end():
+            gap = w.group("gap").split()
+            if gap and _REFERENCE_WORD_RE.match(gap[-1]):
+                at = m.start() + 1        # a place in a document; a real price may still start inside the match
+                continue
+        out.append(m.group(0))
+        at = m.end()
+
 
 _GATE_CLASSES = ("homepath", "secret", "token", "private-key", "blocklist")
 """What the exit of the facts checks besides a registered name (B-089): the identifier class is never a finding."""
@@ -667,6 +716,83 @@ def expiry(checked: str, cls: str, tags: Sequence[str] = (), statement: str = ""
     return NEVER if untimed(grade, cls, tags, statement, tried) else when
 
 
+AGING_KINDS = (
+    ("version number", re.compile(r"(?i)(?:\bv|\bversions?\s+|\bbuild\s+|\brelease\s+|\bdriver\s+)\d+\.\d+(?:\.\d+)*"
+                                  r"|\b\d+\.\d+\.\d+(?:[.-]\w+)*\b")),
+    ("bug", re.compile(r"(?i)\bbugs?\b|\bdefects?\b|\bknown issue\b|\bregression\b")),
+    ("workaround", re.compile(r"(?i)\bwork-?arounds?\b|\bway around\b|\buntil (?:it is|this is) fixed\b")),
+    ("timing", re.compile(r"(?i)\b(?:took|takes|within|after|in|about|around|measured)\s+(?:about\s+|around\s+)?"
+                          r"\d+(?:[.,]\d+)?(?:\s+(?:to|or)\s+\d+(?:[.,]\d+)?)?\s*(?:ms|s|seconds?|minutes?|min)\b")),
+)
+"""What makes a live fact age by itself although no docs page changes (facts audit of 2026-12-22, pattern P3: 179
+facts without a time expiry named a version, a bug, a workaround or a measured time). `add` and `amend` warn and
+propose the class; they never refuse for it."""
+_ISO_IN_TEXT_RE = re.compile(r"(?<![0-9])(20[0-9]{2}-[0-9]{2}-[0-9]{2})(?![0-9])")
+
+
+def aging_kind(statement: str) -> str:
+    """The first of AGING_KINDS the statement shows, "" for none. A date is no version number."""
+    text = _ISO_IN_TEXT_RE.sub(" ", statement or "")
+    for kind, rx in AGING_KINDS:
+        if rx.search(text):
+            return kind
+    return ""
+
+
+def aging_warning(e: "Entry") -> str:
+    """The warning of `add` and `amend` for an entry without a time expiry whose statement ages by itself, "" for
+    every other one. It proposes the class and the command; the entry is written either way."""
+    kind = "" if e.timed else aging_kind(e.statement)
+    if not kind:
+        return ""
+    return ("%s has no time expiry, but its statement names a %s, which ages by itself: the class availability "
+            "gives it a recheck after %d days (awb kb reclass %s availability --why TEXT)"
+            % (e.id, kind, CLASSES["availability"], e.id))
+
+
+STALE_DAYS = 30
+"""A check date more than this many days after the newest date the statement itself names is a stale date: the
+reader sees a fresh check on a reading that was not made again (facts audit of 2026-12-22, pattern P2: 78 facts)."""
+MAX_CHECK_NOTES = 3
+_CHECK_NOTE_RE = re.compile(r"^(?:Checked again on|On) \d{4}-\d{2}-\d{2}(?::| the state is:) ")
+
+
+def statement_date(statement: str) -> str:
+    """The newest ISO date the statement names, "" when it names none. A date that is no calendar day is skipped."""
+    days = [d for d in _ISO_IN_TEXT_RE.findall(statement or "") if _valid_date(d)]
+    return max(days) if days else ""
+
+
+def stale_date(statement: str, checked: str) -> str:
+    """The newest date of the statement when a check on `checked` would be more than STALE_DAYS younger than it,
+    else "". A statement without a date, or with a date in the future of the check, is never stale."""
+    newest = statement_date(statement)
+    if not newest or not _valid_date(checked):
+        return ""
+    return newest if (date.fromisoformat(checked) - date.fromisoformat(newest)).days > STALE_DAYS else ""
+
+
+def with_check_note(statement: str, day: str, proved: str) -> str:
+    """The statement with one more line "Checked again on DAY: PROVED.", the oldest such line (and the older form
+    "On DAY the state is: ...") dropped while there would be more than MAX_CHECK_NOTES."""
+    lines = statement.split("\n")
+    notes = [i for i, x in enumerate(lines) if _CHECK_NOTE_RE.match(x)]
+    while len(notes) >= MAX_CHECK_NOTES:
+        del lines[notes[0]]
+        notes = [i for i, x in enumerate(lines) if _CHECK_NOTE_RE.match(x)]
+    lines.append("Checked again on %s: %s." % (day, " ".join(proved.split()).rstrip(".")))
+    return "\n".join(lines)
+
+
+def _stale_problems(statement: str, when: str) -> list[str]:
+    newest = stale_date(statement, when)
+    if not newest:
+        return []
+    return ["the statement names %s as its newest date, more than %d days before this check: say in one sentence "
+            "what the new check read with --proved TEXT (it is added to the statement with the date), or write the "
+            "statement of today with awb kb amend --checked" % (newest, STALE_DAYS)]
+
+
 # --------------------------------------------------------------------------- text checks
 
 
@@ -847,7 +973,7 @@ def text_problems(label: str, text: str, register_path: Path, *, language: bool 
         german, total = german_share(norm)
         if german >= MIN_GERMAN and german / total > GERMAN_LIMIT:
             out.append("%s is not in English (%d of %d words are German function words)" % (label, german, total))
-    n_price = _count(text, norm, _PRICE_RE)
+    n_price = _count(text, norm, price_hits)
     if n_price:
         out.append("%s carries a price (%d); prices come from the live price API (awb price), never from the "
                    "knowledge base" % (label, n_price))
@@ -1579,7 +1705,10 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
                                               old.tried if new_tried is None else new_tried)
         reasons += customer_id_problems(statement, old.source if source is None else source,
                                         old.tried if new_tried is None else new_tried)
-        reasons += _duplicate_problems(near, force_new)
+        if statement != old.statement:
+            # a new source, tried text or check date with the statement as it stands is no new wording: the entry
+            # passed the similarity check when it was written (facts audit of 2026-12-22, KB-6RL5)
+            reasons += _duplicate_problems(near, force_new)
         if reasons:
             raise Refused(reasons, near)
         at = when or old.checked
@@ -1591,12 +1720,37 @@ def amend(kb_id: str, statement: str, *, checked: str | date | None = None, forc
                      today, reg)
 
 
+def _proved_field(proved: str | None) -> str | None:
+    if proved is None:
+        return None
+    proved = _one_line_field(proved, "the proved text")
+    if any(line.strip() in (SEPARATOR, CHECK_SEPARATOR) for line in proved.split("\n")):
+        raise KBError("the proved text must not carry a line --- or --- check")
+    return proved
+
+
+def _noted(statement: str, when: str, proved: str | None) -> str:
+    """The statement a recheck or a renewal writes: as it stands, or with the note of the new check."""
+    if proved is None:
+        return statement
+    noted = with_check_note(statement, when, proved)
+    if len(noted) > MAX_STATEMENT:
+        raise KBError("the statement with the proved text is longer than %d characters; write the statement of "
+                      "today with awb kb amend --checked" % MAX_STATEMENT)
+    return noted
+
+
 def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), checked: str | date | None = None,
-            where=None, register_path: Path | None = None, today: date | None = None) -> Entry:
+            proved: str | None = None, where=None, register_path: Path | None = None,
+            today: date | None = None) -> Entry:
     """Record a fresh check of an entry whose statement still holds. The statement, scope, tags and class stay;
     the grade, the source and the check date become those of the new check, `expires` follows. A negative needs
     two tried texts of the new check, because the old ones proved it on another day. `checked` defaults to today:
-    a recheck is a check. Raises Refused or KBError. Nothing is written unless every check passed."""
+    a recheck is a check. A statement whose own newest date is more than STALE_DAYS older than the new check is
+    refused without `proved` (`stale_date`: the new date would stand over a reading nobody made again); `proved`, one
+    sentence on what the new check read, is added to the statement as "Checked again on DATE: ..." (`with_check_note`)
+    and goes through the text checks of a statement. Raises Refused or KBError. Nothing is written unless every
+    check passed."""
     today = today or date.today()
     folder = root(where)
     get(kb_id, folder)
@@ -1612,10 +1766,13 @@ def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), c
     for i, t in enumerate(tried, start=1):
         if ";" in t:
             raise KBError("tried %d must not carry a semicolon (it separates the tried texts)" % i)
+    proved = _proved_field(proved)
     reg = register_of(register_path)
     problems = text_problems("the source", source, reg, language=False)
     for i, t in enumerate(tried, start=1):
         problems += text_problems("tried %d" % i, t, reg)
+    if proved is not None:
+        problems += text_problems("the proved text", proved, reg)
     with _locked(folder):
         entries = load(folder)
         old = _pick(entries, kb_id)
@@ -1624,14 +1781,19 @@ def recheck(kb_id: str, *, grade: str, source: str, tried: Sequence[str] = (), c
             reasons.append("%s is retired (retired %s); add the fact again as a new entry" % (kb_id, old.retired))
         reasons += problems
         reasons += _negative_problems(old.statement, tried, "--tried of the new check")
+        if proved is None:
+            reasons += _stale_problems(old.statement, when)
+        statement = _noted(old.statement, when, proved)
         if old.scope == "tcp":
-            reasons += bsi_problems(old.statement, source, tried if tried else old.tried, tags=old.tags)
-        reasons += customer_id_problems(old.statement, source, tried if tried else old.tried)
+            reasons += bsi_problems(statement, source, tried if tried else old.tried, tags=old.tags)
+            if proved is not None:
+                reasons += resource_name_problems(statement, source, tried if tried else old.tried)
+        reasons += customer_id_problems(statement, source, tried if tried else old.tried)
         if reasons:
             raise Refused(reasons)
-        return _save(folder, entries, _replace(old, grade=grade, source=source,
+        return _save(folder, entries, _replace(old, grade=grade, source=source, statement=statement,
                                                tried=tuple(tried) if tried else old.tried, checked=when,
-                                               expires=expiry(when, old.cls, old.tags, old.statement, grade,
+                                               expires=expiry(when, old.cls, old.tags, statement, grade,
                                                               tuple(tried) if tried else old.tried)),
                      today, reg)
 
@@ -1849,13 +2011,14 @@ def merge(keep_id: str, drop_id: str, *, why: str | None = None, source: str | N
         return new_keep, new_drop
 
 
-def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=None,
+def renew(kb_id: str, *, source: str, checked: str | date | None = None, proved: str | None = None, where=None,
           register_path: Path | None = None, today: date | None = None) -> Entry:
     """Record that an expired (or any standing) entry still holds, seen again at `source`, a web address: the check
     date becomes `checked` (today by default) and the source becomes `source`; the statement, grade, class, tags and
     tried texts stay. A `recheck` without a new grade, for a project that read the fact again where it stands. The
     checks of `amend`: the entry stands, the source goes through the text checks of `add`, a negative keeps the
-    tried texts it carries. Raises Refused or KBError. Nothing is written unless every check passed."""
+    tried texts it carries. A statement with a stale date needs `proved`, as in `recheck`. Raises Refused or KBError.
+    Nothing is written unless every check passed."""
     today = today or date.today()
     folder = root(where)
     get(kb_id, folder)
@@ -1865,8 +2028,11 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
     source = _one_line_field(source, "the source")
     if not re.match(r"https?://\S", source):
         raise KBError("the source of a renewal is the web address where the fact was read again (http or https)")
+    proved = _proved_field(proved)
     reg = register_of(register_path)
     problems = text_problems("the source", source, reg, language=False)
+    if proved is not None:
+        problems += text_problems("the proved text", proved, reg)
     with _locked(folder):
         entries = load(folder)
         old = _pick(entries, kb_id)
@@ -1875,14 +2041,78 @@ def renew(kb_id: str, *, source: str, checked: str | date | None = None, where=N
             reasons.append("%s is retired (retired %s); add the fact again as a new entry" % (kb_id, old.retired))
         reasons += problems
         reasons += _negative_problems(old.statement, old.tried, "tried texts of the entry")
+        if proved is None:
+            reasons += _stale_problems(old.statement, when)
+        statement = _noted(old.statement, when, proved)
         if old.scope == "tcp":
-            reasons += bsi_problems(old.statement, source, old.tried, tags=old.tags)
-        reasons += customer_id_problems(old.statement, source, old.tried)
+            reasons += bsi_problems(statement, source, old.tried, tags=old.tags)
+            if proved is not None:
+                reasons += resource_name_problems(statement, source, old.tried)
+        reasons += customer_id_problems(statement, source, old.tried)
         if reasons:
             raise Refused(reasons)
-        return _save(folder, entries, _replace(old, source=source, checked=when,
-                                               expires=expiry(when, old.cls, old.tags, old.statement, old.grade,
+        return _save(folder, entries, _replace(old, source=source, checked=when, statement=statement,
+                                               expires=expiry(when, old.cls, old.tags, statement, old.grade,
                                                               old.tried)),
+                     today, reg)
+
+
+def reclass(kb_id: str, cls: str, *, where=None, register_path: Path | None = None,
+            today: date | None = None) -> Entry:
+    """Give a standing entry another class: the statement, the grade, the source and the check date stay, `expires`
+    follows the new class from the check date the entry has (`expiry`). So a fact that ages by itself and moves to
+    availability is due as soon as its check is older than the days of that class, and one that moves to stable
+    or api loses its timer only when `untimed` says so. Nothing else is checked: no text changes. Raises Refused
+    (retired, or the class it has already) or KBError."""
+    today = today or date.today()
+    folder = root(where)
+    get(kb_id, folder)
+    if cls not in CLASSES:
+        raise KBError("class must be one of: %s" % ", ".join(CLASSES))
+    reg = register_of(register_path)
+    with _locked(folder):
+        entries = load(folder)
+        old = _pick(entries, kb_id)
+        if old.is_retired:
+            raise Refused(["%s is retired (retired %s)" % (kb_id, old.retired)])
+        if old.cls == cls:
+            raise Refused(["%s has the class %s already" % (kb_id, cls)])
+        return _save(folder, entries, _replace(old, cls=cls, expires=expiry(old.checked, cls, old.tags, old.statement,
+                                                                             old.grade, old.tried)), today, reg)
+
+
+def retag(kb_id: str, *, add: Sequence[str] = (), remove: Sequence[str] = (), where=None,
+          register_path: Path | None = None, today: date | None = None) -> Entry:
+    """Add tags to a standing entry and take tags from it: a new tag is one of rules/tags.txt, a tag to remove is
+    one the entry carries, and at least one tag stays. `expires` follows, because a tag can make a fact short-lived
+    (SHORT_TAGS). A fact of the scope tcp must not come to name the BSI by a tag. Raises Refused or KBError."""
+    today = today or date.today()
+    folder = root(where)
+    get(kb_id, folder)
+    more, reasons = _clean_tags(list(add)) if add else ([], [])
+    less = list(dict.fromkeys(p.strip().lower() for t in remove for p in t.split(",") if p.strip()))
+    if not more and not less:
+        raise KBError("give at least one --add or --remove")
+    reg = register_of(register_path)
+    with _locked(folder):
+        entries = load(folder)
+        old = _pick(entries, kb_id)
+        if old.is_retired:
+            reasons.append("%s is retired (retired %s)" % (kb_id, old.retired))
+        for i, t in enumerate(less, start=1):
+            if t not in old.tags:
+                reasons.append("the entry does not carry the tag to remove %d" % i)
+        tags = tuple(t for t in old.tags if t not in less) + tuple(t for t in more if t not in old.tags)
+        if not tags:
+            reasons.append("an entry keeps at least one tag")
+        elif tags == old.tags:
+            reasons.append("%s carries these tags already" % kb_id)
+        if old.scope == "tcp" and not reasons:
+            reasons += bsi_problems(old.statement, old.source, old.tried, tags=tags)
+        if reasons:
+            raise Refused(reasons)
+        return _save(folder, entries, _replace(old, tags=tags, expires=expiry(old.checked, old.cls, tags,
+                                                                              old.statement, old.grade, old.tried)),
                      today, reg)
 
 
@@ -2727,6 +2957,14 @@ def _history(entry: Entry, outcome: str, today: date) -> None:
     factstats.record_quietly([factstats.Check(entry.id, today.isoformat(), outcome, entry.grade)])
 
 
+def _warn_aging(command: str, entry: Entry) -> None:
+    """The timer warning of `add` and `amend`, after everything else so it is the last thing said. Never a refusal."""
+    line = aging_warning(entry)
+    if line:
+        sys.stdout.flush()
+        print("awb kb %s: warning: %s" % (command, line), file=sys.stderr)
+
+
 def _cmd_add(args, today: date) -> int:
     reg = register_of()
     try:
@@ -2739,6 +2977,7 @@ def _cmd_add(args, today: date) -> int:
                                                                    entry.expires))
     _history(entry, "added", today)
     _print_similar(_near(entry.statement, load(), entry.scope, skip_id=entry.id), reg, today)
+    _warn_aging("add", entry)
     return 0
 
 
@@ -2754,6 +2993,7 @@ def _cmd_amend(args, today: date) -> int:
     if args.checked:       # a new check date: the check corrected the fact; without one it is a wording fix
         _history(entry, "amended", today)
     _print_similar(_near(entry.statement, load(), entry.scope, skip_id=entry.id), reg, today)
+    _warn_aging("amend", entry)
     return 0
 
 
@@ -2761,7 +3001,7 @@ def _cmd_recheck(args, today: date) -> int:
     reg = register_of()
     try:
         entry = recheck(args.id, grade=args.grade, source=args.source, tried=args.tried, checked=args.checked,
-                        today=today)
+                        proved=args.proved, today=today)
     except Refused as ref:
         return _refused("recheck", ref, reg, today)
     print("rechecked %s: grade %s, checked %s, expires %s" % (entry.id, entry.grade, entry.checked, entry.expires))
@@ -2951,12 +3191,35 @@ def _cmd_merge(args, today: date) -> int:
 def _cmd_renew(args, today: date) -> int:
     reg = register_of()
     try:
-        entry = renew(args.id, source=args.source, checked=args.checked, today=today)
+        entry = renew(args.id, source=args.source, checked=args.checked, proved=args.proved, today=today)
     except Refused as ref:
         return _refused("renew", ref, reg, today)
     print("renewed %s: checked %s, expires %s, grade %s kept" % (entry.id, entry.checked, entry.expires,
                                                                   entry.grade))
     _history(entry, "confirmed", today)
+    return 0
+
+
+def _cmd_reclass(args, today: date) -> int:
+    reg = register_of()
+    why = _one_line_field(args.why, "the reason")
+    try:
+        before = get(args.id)
+        entry = reclass(args.id, args.cls, today=today)
+    except Refused as ref:
+        return _refused("reclass", ref, reg, today)
+    print("reclassed %s: class %s to %s, expires %s to %s (%s)" % (entry.id, before.cls, entry.cls, before.expires,
+                                                                 entry.expires, why))
+    return 0
+
+
+def _cmd_retag(args, today: date) -> int:
+    reg = register_of()
+    try:
+        entry = retag(args.id, add=args.add, remove=args.remove, today=today)
+    except Refused as ref:
+        return _refused("retag", ref, reg, today)
+    print("retagged %s: tags %s, expires %s" % (entry.id, ", ".join(entry.tags), entry.expires))
     return 0
 
 
@@ -3052,6 +3315,9 @@ def _parser():
     s.add_argument("--source", required=True, help="where the new check comes from, one line")
     s.add_argument("--tried", action="append", default=[], help="what the new check tried, for a negative (twice)")
     s.add_argument("--checked", default=None, help="ISO date of the check (default: today)")
+    s.add_argument("--proved", default=None, metavar="TEXT",
+                   help="one sentence on what the new check read; needed when the newest date in the statement is "
+                        "more than %d days older than the check, and added to the statement" % STALE_DAYS)
     s.add_argument("id")
     s.set_defaults(func=_cmd_recheck)
 
@@ -3076,8 +3342,23 @@ def _parser():
     s = sub.add_parser("renew", help="an entry still holds, read again at a web address: checked today, grade kept")
     s.add_argument("--source", required=True, help="the web address where the fact was read again")
     s.add_argument("--checked", default=None, help="ISO date it was read (default: today)")
+    s.add_argument("--proved", default=None, metavar="TEXT",
+                   help="one sentence on what was read again; needed when the newest date in the statement is more "
+                        "than %d days older than the check, and added to the statement" % STALE_DAYS)
     s.add_argument("id")
     s.set_defaults(func=_cmd_renew)
+
+    s = sub.add_parser("reclass", help="give an entry another class; the expiry follows from its check date")
+    s.add_argument("--why", required=True, help="why the class changes, one line (printed, not stored)")
+    s.add_argument("id")
+    s.add_argument("cls", metavar="CLASS", help="availability, api, stable")
+    s.set_defaults(func=_cmd_reclass)
+
+    s = sub.add_parser("retag", help="add tags of rules/tags.txt to an entry or take tags from it")
+    s.add_argument("--add", action="append", default=[], metavar="TAG", help="a tag to add (repeat or comma list)")
+    s.add_argument("--remove", action="append", default=[], metavar="TAG", help="a tag to take away")
+    s.add_argument("id")
+    s.set_defaults(func=_cmd_retag)
 
     s = sub.add_parser("conflict", help="link two facts that say different things, on both entries or clear the link")
     group = s.add_mutually_exclusive_group(required=True)

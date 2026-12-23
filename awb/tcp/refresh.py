@@ -1358,6 +1358,10 @@ def _history(rows: list[dict], applied: list[Applied], today: datetime.date) -> 
     factstats.record_quietly(checks)
 
 
+CONFIRMED_NOTE = "the whole statement was read against its source again and still holds"
+"""What a confirmed row adds to a statement that names an older date (kb.recheck, `proved`)."""
+
+
 def _apply(rows: list[dict], *, plants: dict[str, str] | None = None, where=None,
           today: datetime.date | None = None) -> tuple[list[Applied], list[str]]:
     today = today or datetime.date.today()
@@ -1382,14 +1386,18 @@ def _apply(rows: list[dict], *, plants: dict[str, str] | None = None, where=None
             if verdict == "unchecked":
                 out.append(Applied(rid, verdict, "left as it is: %s" % " ".join(_public(r.get("why") or "no reason given").splitlines()), True))
             elif verdict == "confirmed":
+                # the reader held the whole statement against its source: a statement with an older date says so
+                stale = kb.stale_date(kb.get(rid, where).statement, checked or today.isoformat())
                 e = kb.recheck(rid, grade=r.get("grade", ""), source=r.get("source", ""), tried=tried,
-                               checked=checked, where=where, today=today)
+                               checked=checked, proved=CONFIRMED_NOTE if stale else None, where=where, today=today)
                 out.append(Applied(rid, verdict, "rechecked, grade %s, expires %s" % (e.grade, e.expires), True))
             elif verdict == "changed":
                 kb.amend(rid, r.get("statement", ""), tried=tried or None, where=where, today=today)
                 try:
+                    stale = kb.stale_date(kb.get(rid, where).statement, checked or today.isoformat())
                     e = kb.recheck(rid, grade=r.get("grade", ""), source=r.get("source", ""), tried=tried,
-                                   checked=checked, where=where, today=today)
+                                   checked=checked, proved=CONFIRMED_NOTE if stale else None, where=where,
+                                   today=today)
                 except (kb.Refused, kb.KBError) as err:
                     out.append(Applied(rid, verdict, "amended, but the recheck was refused: %s"
                                        % _reasons(err), False))

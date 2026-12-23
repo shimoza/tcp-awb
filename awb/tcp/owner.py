@@ -194,14 +194,18 @@ def intake(p: config.Paths) -> list[dict]:
 
 def imports(p: config.Paths) -> dict:
     """Per customer code of the intake rows the first lines of `awb import CODE --redo-list` (console gap 8); a
-    customer without an import that wrote copies is left out."""
+    customer without an import that wrote copies is left out. `--write` keeps the counts of the reports it read beside
+    the status file (ownerextra.ReportCounts)."""
     from awb.tcp import ownerextra
 
+    counts = ownerextra.ReportCounts(REUSE.parent / ownerextra.MEMORY_FILE) if REUSE is not None else None
     out = {}
     for code in sorted(read_counts(p)):
-        rows = ownerextra.imports_of(p, code)
+        rows = ownerextra.imports_of(p, code, counts)
         if rows:
             out[code] = rows
+    if counts is not None:
+        counts.save()
     return out
 
 
@@ -307,6 +311,17 @@ def budget() -> dict:
         return model_budget.view()
     except Exception:
         return dict(BUDGET_NONE)
+
+
+def lean() -> dict:
+    """Lean mode (awb/contextlean.py view): the switch of the host file, the state of its client settings and the
+    week's counts per job; never stops the status."""
+    try:
+        from awb import contextlean
+
+        return contextlean.view()
+    except Exception:
+        return {"readable": False}
 
 
 FACTS_NONE = {"readable": False}
@@ -536,7 +551,8 @@ def write_holds(p: config.Paths, status: dict) -> bool:
 
     try:
         return ownerextra.write_holds(p, ownerextra.holds(status.get("grants", {}), status.get("kept", []),
-                                                          status.get("lab_runs", [])))
+                                                          status.get("lab_runs", []),
+                                                          readable=not {"kept", "lab_runs"} & set(status.get("unread", []))))
     except Exception:
         return False
 
@@ -550,7 +566,7 @@ def collect(p: config.Paths | None = None) -> dict:
     p = p or config.paths()
     decisions, built = _decisions(p, REUSE)
     asks, queue, lists_built = _lists(p, REUSE)
-    return {"version": 1, "written": now_text(), **daemons(), "deployed": deployed(), "page": page(),
+    status = {"version": 1, "written": now_text(), **daemons(), "deployed": deployed(), "page": page(),
             "ui_runs": ui_runs(screen=summary_screen()), "intake": intake(p), "decisions": decisions,
             "decisions_built": built, "dev_asks": asks, "desk_asks": _desk_asks(p, REUSE, lists_built), "queue": queue,
             "lists_built": lists_built,
@@ -560,7 +576,10 @@ def collect(p: config.Paths | None = None) -> dict:
             **_extras(p, REUSE, lists_built),
             "winlab_sent": winlab_sent(), "migration": migration(p), "host": host(), "requests": requests(p),
             "docs_reports": docs_reports(), "budget": budget(), "facts": facts(p), "channels": channels(),
-            "demand": demand(p), "questions": questions(p), "check_ignores": check_ignores(p), "clients": clients()}
+            "lean": lean(), "demand": demand(p), "questions": questions(p), "check_ignores": check_ignores(p), "clients": clients()}
+    from awb.tcp import unread
+
+    return dict(status, unread=unread.unread(p, status))
 
 
 def check_ignores(p: config.Paths) -> list[dict]:
@@ -575,7 +594,8 @@ def check_ignores(p: config.Paths) -> list[dict]:
 
 
 def channels() -> dict:
-    """The liveness of the owner's alert channels (awb/channels.py view); never stops the status."""
+    """The liveness of the owner's alert channels (awb/channels.py view); never stops the status. No row at all is
+    no answer: awb/tcp/unread.py names the field then and the tile is not green (C1)."""
     from awb import channels as ch
     from awb.tcp import channelwatch  # noqa: F401  (fills ch.PLATFORM)
 
@@ -834,7 +854,8 @@ def main(argv: list[str] | None = None) -> int:
             print("awb owner failed: %s" % err, file=sys.stderr)
             return 2
         print("awb owner failed: %s, mail %s" % (a.unit, word))
-        return 0 if word in ("sent", "skipped") else 1
+        # "quiet" is the planned third failure of a window (unitfail.REPEAT_HOURS): the handler did its work
+        return 0 if word in ("sent", "skipped", "quiet") else 1
     if a.cmd == "last":
         from awb import ownerrun
 
@@ -891,10 +912,11 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if word in ("sent", "empty") else 1
             view = "all" if a.all is not None else "dev" if a.dev else "decisions"
             items, parked = ownerwait.collect(view=view, code=a.all or None, record=True)
-            from awb import buildbudget, checktier
+            from awb import buildbudget, checktier, contextlean
 
             ignores = checktier.status_line(config.paths())
-            print("\n".join(events.status_lines(events.folder()) + [buildbudget.host_line()]
+            print("\n".join(events.status_lines(events.folder()) + [buildbudget.host_line(),
+                                                                     contextlean.status_line()]
                             + ([ignores] if ignores else []) + [""]
                             + ownerwait.render(items, parked, ownerwait.notes_for(view))))
             return 0

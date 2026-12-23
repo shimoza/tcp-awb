@@ -273,11 +273,23 @@ def _save_manifest(where: Path, manifest: dict) -> None:
     os.replace(tmp, where / MANIFEST)
 
 
+NO_VAULT = ("this machine holds no vault, the pictures are held on the Workbench host: run the command there as its "
+            "owner (SSH name awb), not on a laptop")
+
+
 def load_manifest(where: Path) -> dict:
+    """The manifest of one file. A refusal names the file id and the cause, never a path."""
     try:
         data = json.loads((where / MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise ImageError("the manifest of the held pictures cannot be read") from None
+    except (FileNotFoundError, NotADirectoryError):
+        raise ImageError("no picture of %s is held under this customer code" % where.name) from None
+    except PermissionError:
+        raise ImageError("the manifest of the pictures of %s is not readable for this user" % where.name) from None
+    except OSError as err:
+        raise ImageError("the manifest of the pictures of %s cannot be read (%s)"
+                         % (where.name, type(err).__name__)) from None
+    except ValueError:
+        raise ImageError("the manifest of the pictures of %s is damaged (no valid JSON)" % where.name) from None
     if not isinstance(data, dict) or not isinstance(data.get("images"), list):
         raise ImageError("the manifest of the held pictures has no list of images")
     return data
@@ -914,6 +926,10 @@ def main(argv: list[str] | None = None) -> int:
         print("awb images: the pictures are held on the vault side, the owner lists and releases them", file=sys.stderr)
         return 1
     p = config.paths()
+    if not pathcheck.is_dir(p.vault):
+        # the owner typed the release on his laptop, where awb clean is on the PATH too (ask 2026-12-23-tcp-x7k2-1)
+        print("awb images: %s" % NO_VAULT, file=sys.stderr)
+        return 1
     try:
         if args.command == "release":
             numbers = [int(x) for x in args.numbers if x.isdigit()]

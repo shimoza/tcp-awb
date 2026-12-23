@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 from awb import codes, config, projects, review
 from awb import status as recorded
-from awb.tcp.web import reader_api
+from awb.tcp.web import reader_api, readerview
 
 FILES = ('SCOPE.md', 'STATE.md', 'OPEN.md', 'RESOURCES.md')
 LIMIT = 256 * 1024
@@ -79,9 +79,12 @@ def entries(paths):
     return [r for r in projects.load(paths) if r.platform=='tcp' and r.state!='deleted' and CODE.fullmatch(r.code)]
 
 
-def base_record(record,paths):
+def base_record(record,paths,reader=False):
     root=folder_for(record,paths)
     source={name:read_text(root,name) for name in FILES}
+    if reader:
+        # before anything is counted or listed: no owner item and no decision for a reader (readerview.py)
+        source={name:dict(f,text=readerview.text_of(name,f['text'])) if f['status']=='available' else f for name,f in source.items()}
     scope=source['SCOPE.md']['text']
     goal=next((' '.join(line[7:].split()) for line in scope.splitlines() if line.startswith('- goal:')),'')
     goal,redacted=checked(goal,paths)
@@ -134,10 +137,10 @@ def status_of(state,root,paths):
     return {'summary':summary,'next':nxt,'updated':state['modified'],'behind':recorded.behind(root),'redacted':red_summary or red_next}
 
 
-def project_list(paths):
+def project_list(paths,reader=False):
     result=[]
     for record in entries(paths):
-        try:row,_,_=base_record(record,paths)
+        try:row,_,_=base_record(record,paths,reader)
         except Unavailable:
             raise
         result.append(row)
@@ -231,18 +234,19 @@ def checked_items(texts,paths):
     return (parts if len(parts)==len(texts) else [WITHHELD]*len(texts)),redacted
 
 
-def board(paths):
+def board(paths,reader=False):
     """Every active project for management: the recorded status with its time and lag, what the project waits on,
     its first open items, its deliverables by review state and its live resources. Codes only; the texts of one
     project are shown as written (no content check inside, DMZ 4). The open items leave out the sections of OPEN.md under a heading with
     closed, done, erledigt or abgeschlossen in it (projects.open_bullets). A parked project (awb projects park) is
-    not in `projects` and in no count: it has its own short list `parked` (code, customer, kind, reason, since)."""
+    not in `projects` and in no count: it has its own short list `parked` (code, customer, kind, reason, since). With `reader` the owner items, the decisions,
+    the wait hours and the steps of the owner's terminal are left out and `view` says so."""
     rows=[];parked=[]
     from awb import ownerwaits
     try:
         # UX review 2026-12-18: how long the oldest open item of a project has waited on the owner, from the wait
         # history of the owner's timer (None when the summary is missing or stale)
-        wait_hours=ownerwaits.read_summary(paths).get('hours') or {}
+        wait_hours={} if reader else ownerwaits.read_summary(paths).get('hours') or {}
     except Exception:
         wait_hours={}
     for record in entries(paths):
@@ -254,7 +258,7 @@ def board(paths):
             continue
         if record.state!='active':
             continue
-        row,source,root=base_record(record,paths)
+        row,source,root=base_record(record,paths,reader)
         state=source['STATE.md']['text'] if source['STATE.md']['status']=='available' else ''
         opened=source['OPEN.md']['text'] if source['OPEN.md']['status']=='available' else ''
         waiting,items=bullets(state,'Waiting on'),open_items(opened)
@@ -278,9 +282,11 @@ def board(paths):
              'without_status':sum(1 for r in rows if not r['status']['summary'])}
     from awb.tcp import board as board_file
     build=board_file.build_line(paths)
-    return {'source':'AWB project register','generated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            'summary':summary,'projects':rows,'parked':sorted(parked,key=lambda r:r['code']),'build':build,
-            'steps':board_steps(build,rows),'platform':platform(paths)}
+    steps=board_steps(build,rows)
+    data={'source':'AWB project register','generated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),
+          'summary':summary,'projects':rows,'parked':sorted(parked,key=lambda r:r['code']),'build':build,
+          'steps':readerview.steps_of(steps) if reader else steps,'platform':platform(paths)}
+    return dict(data,view='reader') if reader else data
 
 
 def board_steps(build,rows):
@@ -324,13 +330,13 @@ def requests_inside(code,paths,today=None):
     return {'status':'available','items':items,'minutes':sum(e.minutes for e in found)}
 
 
-def project_detail(code,paths):
+def project_detail(code,paths,reader=False):
     if not CODE.fullmatch(code):
         return None
     record=next((r for r in entries(paths) if r.code==code),None)
     if record is None:
         return None
-    result,source,root=base_record(record,paths)
+    result,source,root=base_record(record,paths,reader)
     documents={}
     for name,f in source.items():
         text,redacted=checked(f['text'],paths) if f['status']=='available' else ('',False)
@@ -372,9 +378,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404,{'error':'No such project endpoint.'});return
         try:
             paths=config.paths()
-            if path=='/api/projects':data=project_list(paths)
-            elif path=='/api/board':data=board(paths)
-            else:data=project_detail(path.rsplit('/',1)[1],paths)
+            # the gateway sets the level of the session; whoever names none (the chat of the portal) gets the reader's view
+            reader=self.headers.get('X-AWB-Level')!='owner'
+            if path=='/api/projects':data=project_list(paths,reader)
+            elif path=='/api/board':data=board(paths,reader)
+            else:data=project_detail(path.rsplit('/',1)[1],paths,reader)
             self.reply(200,data) if data is not None else self.reply(404,{'error':'This project is not registered or has been deleted.'})
         except Unavailable as e:self.reply(503,{'error':str(e)})
         except Exception:self.reply(503,{'error':'Project data could not be read. Try again shortly.'})

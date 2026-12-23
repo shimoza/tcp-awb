@@ -143,7 +143,13 @@ first failure, as `red: gate name` or `red: tests lost`) and the check lines, ex
 `seal/`, `plugin/hooks/`, `rules/`, `.claude/`, `CLAUDE.md` or `CLAUDE.local.md`, or a file that shapes the run of
 the suite (a `conftest.py`, `pyproject.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`, `setup.py`, a `.pth` file,
 `tests/__init__.py`), is `red: protected path` before any code runs, with a line that names the paths: read their diff, then `awb build check REF --allow-protected` lets
-them through and the check line names them. A branch that replaced a test on purpose names it with
+them through and the check line names them. A tip that changes such a file (a task whose `paths` name it, a
+branch with `--allow-protected`) gets its suite twice: once as it is and once with those files as the start commit
+has them. The check lines name the files, how many tests end differently and the first of them (`suite config:
+...`); a test that passed at the start commit and passes only with the tip's own files is `red: suite`, a new test
+that needs the new files is named and decides nothing. In the suite unit one pytest run speaks for its own test
+files only (a report for another file is an error of the file that wrote it) and the one rerun of the failed
+nodes is one pytest per test file. A branch that replaced a test on purpose names it with
 `--tests-replaced TEST[,TEST...]`, an id of build/tests.json or a test node id as the `tests_replaced` field of a
 task takes them: the check writes them to `tests-replaced` in its run folder, check 10 lets their loss pass and the
 check lines name each waived node (`- waived: NODE`, at most 20) and their count. The waiver is exact: an id

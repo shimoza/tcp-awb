@@ -95,7 +95,7 @@ def test_a_reader_with_a_list_opens_the_listed_project_alone(site):
     status, body = call(server, "/api/projects", token)
     assert status == 200 and codes_of(body) == [MINE] and json.loads(body)["source"] == "register"
     status, body = call(server, "/api/board", token)
-    assert status == 200 and codes_of(body) == [MINE] and json.loads(body)["summary"] == {"projects": 2}
+    assert status == 200 and codes_of(body) == [MINE] and json.loads(body)["summary"]["projects"] == 1  # C2: his alone
 
 
 def test_a_reader_without_a_list_sees_every_project_as_before(site):

@@ -24,12 +24,14 @@ page (`awb.tcp.web.holds.read`): it cannot read the vault side, where the grants
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import importlib
+import json
 import os
 import re
 from pathlib import Path
 
-from awb import codes
+from awb import codes, jsonlimit, safefile
 from awb.tcp.web import holds as _holds
 from awb.tcp.web.holds import (NAMES_MAX, _BUCKET_RE, _DAY_RE, _PROJECT_RE, _REGION_RE, _RUN_RE, _TENANT_RE,
                                _TIME_RE, _full)
@@ -99,21 +101,113 @@ def _import_module():
     return importlib.import_module("awb.importcmd")
 
 
-def imports_of(p, customer: str) -> list[dict]:
+MEMORY_FILE = "imports-read.json"
+MEMORY_MAX = 4 * 1024 * 1024
+_READERS = ("candidates.py", "codes.py", "importcmd.py", "intake.py", "report.py", "tcp/ownerextra.py")
+
+
+class ReportCounts:
+    """What the private import reports said, two numbers per report, kept between the runs of the minute timer: each
+    sealed report is a decryption in the vault daemon and 115 of them took 36 of the 45 seconds of a run
+    (2026-12-23). A report counts as read only while its device, inode, size and both times are the ones of the read
+    and the code that reads it (`_READERS`) is the same. The file holds hashes of the report paths and counts, no code
+    and no text, readable by the owner alone. The register has no part in a count, so its change voids none."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.used: dict[str, list] = {}
+        self.known = self._read()
+        self.before = dict(self.known)
+
+    @staticmethod
+    def _mark() -> str:
+        root = Path(__file__).resolve().parent.parent
+        h = hashlib.sha256()
+        for name in _READERS:
+            h.update(hashlib.sha256((root / name).read_bytes()).digest())
+        return h.hexdigest()
+
+    def _read(self) -> dict[str, list]:
+        self.mark = ""
+        try:
+            self.mark = self._mark()
+            fd = safefile.open_regular(self.path, own=True, single_link=True)
+            with os.fdopen(fd, "rb") as fh:
+                if os.fstat(fh.fileno()).st_mode & 0o077:
+                    return {}
+                data = jsonlimit.loads(safefile.read_fd(fh.fileno(), MEMORY_MAX))
+            if data["mark"] != self.mark:
+                return {}
+            return {k: v for k, v in data["reports"].items() if self._valid(v)}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            return {}
+
+    @staticmethod
+    def _valid(v) -> bool:
+        return isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and (
+            v[1] is None or isinstance(v[1], list) and len(v[1]) == 2 and type(v[1][0]) is int
+            and type(v[1][1]) is bool)
+
+    @staticmethod
+    def _state(report: Path) -> str:
+        st = os.stat(report)
+        return "%d:%d:%d:%d:%d" % (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+    def imports(self, p, customer: str) -> list[tuple[str, int, bool]]:
+        """(stamp, files, folder import) of the newest IMPORTS_MAX imports of the customer that wrote copies, newest
+        first. A report is read only when this file does not know it and no newer ones fill the list."""
+        from awb import candidates
+
+        out: list[tuple[str, int, bool]] = []
+
+        def read(report: Path) -> str:
+            # called for every report, the newest first; what it returns gives no import, `out` has them
+            if len(out) == IMPORTS_MAX:
+                return ""
+            key, state = hashlib.sha256(os.fsencode(report)).hexdigest(), self._state(report)
+            entry = self.known.get(key)
+            if entry is None or entry[0] != state:
+                text = candidates.read_report(report)
+                found = next(candidates.import_rows(p, customer, lambda r: text if r == report else ""), None)
+                entry = [state, None if found is None else [len(found[1]), bool(found[2])]]
+            self.used[key] = entry
+            if entry[1] is not None:
+                out.append((report.name.split(".", 1)[0], *entry[1]))
+            return ""
+
+        _import_module()._imports(p, customer, read)
+        return out
+
+    def save(self) -> None:
+        """Keep what this run used; a report that is gone goes from the file too."""
+        if not self.mark or self.used == self.before:
+            return
+        try:
+            safefile.write_atomic(self.path, json.dumps({"mark": self.mark, "reports": self.used}, sort_keys=True))
+        except OSError:
+            pass                    # the next run reads the reports again
+
+
+def imports_of(p, customer: str, counts: ReportCounts | None = None) -> list[dict]:
     """The newest IMPORTS_MAX imports of the customer that wrote copies, as `awb import CODE --redo-list` numbers
     them: {"n", "stamp", "files", "folder"} and on the import of the last redo "redo_tokens" {before, after} (the
-    total tokens of `awb compare` of the earlier against the redo's report); [] when there is none or the reports cannot be read."""
+    total tokens of `awb compare` of the earlier against the redo's report); [] when there is none or a report that
+    is needed cannot be read. `counts` keeps what the reports said for the next run."""
     try:
         importcmd = _import_module()
-        found = importcmd._imports(p, customer)
+        if counts is not None:
+            found = counts.imports(p, customer)
+        else:
+            found = [(stamp, len(rows), bool(paths)) for stamp, rows, paths in
+                     importcmd._imports(p, customer)[:IMPORTS_MAX]]
         last = importcmd.redo_compare(p, customer)
     except Exception:
         return []
     out = []
-    for n, (stamp, rows, paths) in enumerate(found[:IMPORTS_MAX], 1):
+    for n, (stamp, files, folder) in enumerate(found, 1):
         if not importcmd.STAMP_RE.fullmatch(stamp):
             continue
-        row = {"n": n, "stamp": stamp, "files": len(rows), "folder": bool(paths)}
+        row = {"n": n, "stamp": stamp, "files": files, "folder": folder}
         if last and last.get("stamp") == stamp:
             row["redo_tokens"] = {"before": last["before"], "after": last["after"]}
         out.append(row)
@@ -219,20 +313,29 @@ def migration(p) -> dict:
             "targets": sorted(targets, key=lambda r: (r["project"], r["run"], r["name"]))[:ROWS_MAX]}
 
 
+def kept_row(r: dict) -> dict | None:
+    """The row of a kept bucket from its record, None for a record of another shape."""
+    row = {"project": r.get("project"), "tenant": r.get("tenant"), "region": r.get("region"),
+           "bucket": r.get("name"), "run": r.get("run"), "date": r.get("date")}
+    ok = (_full(_PROJECT_RE, row["project"]) and _full(_TENANT_RE, row["tenant"]) and _full(_BUCKET_RE, row["bucket"])
+          and (row["region"] is None or _full(_REGION_RE, row["region"]))
+          and (row["run"] is None or _full(_RUN_RE, row["run"]))
+          and (row["date"] is None or _full(_DAY_RE, row["date"])))
+    return row if ok else None
+
+
+def run_ok(run: dict) -> bool:
+    """Whether the list shows this run record: its id, project, tenant and start in their shape."""
+    return (_full(_RUN_RE, run.get("id")) and _full(_PROJECT_RE, run.get("project"))
+            and _full(_TENANT_RE, run.get("tenant")) and _full(_TIME_RE, run.get("started")))
+
+
 def kept(p) -> list[dict]:
     """The buckets `awb lab run end --keep` left (B-083): project, tenant, region, bucket, run, date; a record of
     another shape is left out."""
     from awb import labruns
 
-    out = []
-    for r in labruns.load_kept(p):
-        row = {"project": r.get("project"), "tenant": r.get("tenant"), "region": r.get("region"),
-               "bucket": r.get("name"), "run": r.get("run"), "date": r.get("date")}
-        if (_full(_PROJECT_RE, row["project"]) and _full(_TENANT_RE, row["tenant"]) and _full(_BUCKET_RE, row["bucket"])
-                and (row["region"] is None or _full(_REGION_RE, row["region"]))
-                and (row["run"] is None or _full(_RUN_RE, row["run"]))
-                and (row["date"] is None or _full(_DAY_RE, row["date"]))):
-            out.append(row)
+    out = [row for row in (kept_row(r) for r in labruns.load_kept(p)) if row is not None]
     return sorted(out, key=lambda r: (r["project"], r["bucket"]))[:ROWS_MAX]
 
 
@@ -248,8 +351,7 @@ def lab_runs(p, kept_rows: list[dict] | None = None) -> list[dict]:
     kept_rows = kept(p) if kept_rows is None else kept_rows
     out = []
     for run in labruns.load_runs(p):
-        if run.get("state") != "open" or not _full(_RUN_RE, run.get("id")) or not _full(_PROJECT_RE, run.get("project")) \
-                or not _full(_TENANT_RE, run.get("tenant")) or not _full(_TIME_RE, run.get("started")):
+        if run.get("state") != "open" or not run_ok(run):
             continue
         try:
             last = _z(dt.datetime.fromtimestamp(os.stat(labruns.runs_dir(p) / ("%s.json" % run["id"])).st_mtime,
@@ -288,17 +390,23 @@ def _held_for_answer(p, run: dict) -> bool:
     return bool(cited) and labruns.held_for_answer(dict(run, answers=cited))
 
 
-def holds(grant_data: dict, kept_rows: list[dict], runs: list[dict], now: dt.datetime | None = None) -> dict:
+def holds(grant_data: dict, kept_rows: list[dict], runs: list[dict], now: dt.datetime | None = None,
+          readable: bool = True) -> dict:
     """The summary for the project pages, per project code: the bucket grants it holds (tenant, bucket), its kept
-    buckets (names) and its open lab run. The console data service reads it (it cannot read the vault side)."""
+    buckets (names) and its open lab run. With `readable` False (a kept list or a run record was not read) the
+    summary is no measurement, as with grants that cannot be read. The console data service reads it (it cannot read the vault side)."""
     projects: dict[str, dict] = {}
+
+    def shown(alias):
+        return alias if _full(_holds._TEST_TENANT_RE, alias) else _holds.CUSTOMER_TENANT
 
     def of(code):
         return projects.setdefault(code, {"bucket_grants": [], "kept_buckets": [], "lab_run": None})
 
     for g in grant_data.get("bucket", []):
         if len(of(g["project"])["bucket_grants"]) < NAMES_MAX:
-            of(g["project"])["bucket_grants"].append({"tenant": g["tenant"], "bucket": g["bucket"]})
+            of(g["project"])["bucket_grants"].append({"tenant": shown(g["tenant"]),
+                                                               "bucket": g["bucket"]})
     for k in kept_rows:
         if len(of(k["project"])["kept_buckets"]) < NAMES_MAX:
             of(k["project"])["kept_buckets"].append(k["bucket"])
@@ -307,7 +415,8 @@ def holds(grant_data: dict, kept_rows: list[dict], runs: list[dict], now: dt.dat
             of(r["project"])["lab_run"] = {k: r[k] for k in ("id", "tenant", "started", "last_call", "calls",
                                                              "live_creates", "kept", "for_answer", "progress")
                                            if k in r}
-    return {"version": 1, "written": _z(now or _utc_now()), "grants_readable": bool(grant_data.get("readable")),
+            of(r["project"])["lab_run"]["tenant"] = shown(r["tenant"])
+    return {"version": 1, "written": _z(now or _utc_now()), "grants_readable": bool(grant_data.get("readable")) and readable,
             "projects": projects}
 
 

@@ -850,6 +850,9 @@ def check_suite(host: Host, ctx: Ctx) -> dict[str, str]:
     if (ended.code != 0 and not flaky) or got is None:
         ctx.tail = _tail(log.decode("utf-8", "replace"))
         raise _fail(ctx, 9, "red: suite")
+    shaped = [(path, old, new) for path, old, new in ctx.entries if build.suite_config(path)]
+    if shaped:
+        check_frozen(host, ctx, got, shaped)
     _ok(ctx, 9, "%(passed)d passed, %(failed)d failed, %(skipped)d skipped" % ctx.suite +
         ("; %d passed on the one rerun" % len(flaky) if flaky else ""))
     if flaky:
@@ -860,6 +863,98 @@ def check_suite(host: Host, ctx: Ctx) -> dict[str, str]:
         build._mkdir(host.runs / ".baseline")
         _write(host.runs / ".baseline" / ("%s.json" % ctx.tip), json.dumps(got, sort_keys=True))
     return got
+
+
+FROZEN_SHOWN = 10
+"""How many paths and nodes a line of check_frozen names."""
+
+
+def frozen_export(host: Host, ctx: Ctx, tar: Path, shaped: list[tuple[str, str, str]], name: str) -> Path:
+    """The export of the tip with every file that shapes the suite (`shaped`: path, old mode, new mode of
+    build.suite_config files that differ) as the start commit has it: its text there, or no file when the tip added
+    it. Raises GitFailed or OSError when it cannot be made; the suite then has no second run and the check is red."""
+    import io
+    import tarfile
+
+    path = ctx.folder / name
+    drop = {p for p, _, _ in shaped}
+    with tarfile.open(tar, "r:") as src, tarfile.open(path, "w:", format=tarfile.PAX_FORMAT) as dst:
+        for member in src:
+            if member.name in drop or member.name.lstrip("./") in drop:
+                continue
+            dst.addfile(member, src.extractfile(member) if member.isreg() else None)
+        for p, old, _ in shaped:
+            if old == "000000":
+                continue                    # the tip added it: the start commit has no such file
+            if old not in ("100644", "100755"):
+                raise OSError("a suite file of the start commit is no plain file")
+            data = git(host, "cat-file", "blob", "%s:%s" % (ctx.start, p)).stdout
+            info = tarfile.TarInfo(p)
+            info.size, info.mode = len(data), 0o755 if old == "100755" else 0o644
+            dst.addfile(info, io.BytesIO(data))
+    return path
+
+
+def check_frozen(host: Host, ctx: Ctx, got: dict[str, str], shaped: list[tuple[str, str, str]]) -> None:
+    """The second half of B1 (security review 2026-12-22). A tip that changes a file which shapes the suite (a
+    conftest.py, pyproject.toml, pytest.ini, a .pth file, tests/__init__.py: build.suite_config) had its suite run
+    by its own configuration. The suite runs once more on the same tip with those files as the start commit has
+    them, and checks.log names every difference: the files, how many tests end differently and the first of them.
+    A test that passed at the start commit and passes only with the tip's own configuration is `red: suite`: the
+    change of the configuration is what keeps it green. A new test may need the new configuration, so a difference
+    there is named and decides nothing. A second run that did not start, hung or left no report is red as well."""
+    paths = sorted(p for p, _, _ in shaped)
+    ctx.lines.append("suite config: %d file(s) differ from the start commit (%s); the suite runs once more with "
+                     "the start commit's" % (len(paths), ", ".join(paths[:FROZEN_SHOWN]) +
+                                             (" and %d more" % (len(paths) - FROZEN_SHOWN)
+                                              if len(paths) > FROZEN_SHOWN else "")))
+    tar = export(host, ctx, ctx.tip, "export.tar")
+    frozen = None
+    try:
+        try:
+            frozen = frozen_export(host, ctx, tar, shaped, "frozen.tar")
+        except (GitFailed, OSError, ValueError, EOFError) as err:
+            ctx.lines.append("suite config: the export with the start commit's files could not be made (%s)"
+                             % type(err).__name__)
+            raise _fail(ctx, 9, "red: suite") from None
+        ended, minutes = run_suite(host, ctx, "frozen", frozen)
+    finally:
+        for path in (tar, frozen):
+            if path is not None:
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(path)
+    if ctx.suite_minutes is not None:
+        ctx.suite_minutes += minutes
+    if ended.result == "start-failed":
+        raise _fail(ctx, 9, UNSTARTED)
+    out = host.out(ctx.tid, ctx.n)
+    log = _take(out / "frozen.log", host.uid(), LOG_MAX) or b""
+    _write(ctx.folder / "frozen.log", log)
+    other = outcomes(_take(out / "frozen.xml", host.uid(), LOG_MAX))
+    if ended.result == "timeout":
+        raise _fail(ctx, 9, "hung: suite")
+    if other is None:
+        ctx.lines.append("suite config: the run with the start commit's files left no report")
+        ctx.tail = _tail(log.decode("utf-8", "replace"))
+        raise _fail(ctx, 9, "red: suite")
+    nodes = failed_nodes(other) if ended.code != 0 else []
+    again = outcomes(_take(out / "rerun.xml", host.uid(), LOG_MAX)) if nodes else None
+    if again is not None:
+        other = dict(other, **{i: "passed" for i in nodes if again.get(i) == "passed"})
+    differ = sorted(i for i in set(got) | set(other) if got.get(i) != other.get(i))
+    before = baseline(host, ctx) or {}
+    kept = [i for i in differ if got.get(i) == "passed" and before.get(i) == "passed"]
+    if not differ:
+        ctx.lines.append("suite config: every test ends the same with the start commit's files")
+        return
+    shown = kept or differ
+    ctx.lines.append("suite config: %d test(s) end differently with the start commit's files, %d of them passed at "
+                     "the start commit and pass only with the tip's own: %s%s"
+                     % (len(differ), len(kept), " ".join(_node_shown(i) for i in shown[:FROZEN_SHOWN]),
+                        " and %d more" % (len(shown) - FROZEN_SHOWN) if len(shown) > FROZEN_SHOWN else ""))
+    if kept:
+        ctx.tail = _tail(log.decode("utf-8", "replace"))
+        raise _fail(ctx, 9, "red: suite")
 
 
 def _node_shown(node: str) -> str:

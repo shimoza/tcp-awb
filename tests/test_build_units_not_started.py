@@ -177,11 +177,15 @@ def test_a_clean_that_did_not_start_says_so_once(stale):
 
 @pytest.mark.parametrize("changed, cached", [("tests/test_x.py", True), ("tests/conftest.py", False),
                                              ("pyproject.toml", False)])
-def test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks(stale, changed, cached):
+def test_a_tip_that_changed_the_suite_configuration_is_no_baseline_for_later_tasks(stale, changed, cached,
+                                                                                   monkeypatch):
     host, ctx = stale
     host.units.start = lambda spec: SimpleNamespace(poll=lambda: Ended("success", 0))
     out = host.out("B-902", ctx.run.n)
     (out / "suite.xml").write_bytes(_junit([("test_a", False)]))
+    # such a tip gets a second run with the start commit's files (tests/test_build_frozen_suite.py): its stand-ins
+    monkeypatch.setattr(build_checks, "frozen_export", lambda h, c, tar, shaped, name: c.folder / name)
+    (out / "frozen.xml").write_bytes(_junit([("test_a", False)]))
     ctx.entries = [(changed, "100644", "100644")]
     assert build_checks.check_suite(host, ctx) == {"tests/test_x.py::test_a": "passed"}
     assert (host.runs / ".baseline" / ("b" * 40 + ".json")).exists() is cached

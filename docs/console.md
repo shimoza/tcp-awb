@@ -87,13 +87,31 @@ rows of the name review (the wipe review and the open cross-check candidates), b
 then the drafts that wait (each opens its draft on `/docs`), the asks that block with the open project requests and
 the decisions per project. What could not be read is said there and its tile has no colour. The state and the health
 are read every 60 seconds; the decisions and the project requests too, but only while their section is off screen, so
-no button moves under a finger. `Take the default` sends the handle and the digest of the item (docs/owner-guide.md).
+no button moves under a finger. Above the tiles stand the failed units, red with their time, and the open lab runs with
+their step and next check (a late one first and amber), three of each at most; System names the journalctl line of a
+failed unit. On a phone every table is a list of cards. Decisions has two panels. "Of the Workbench" shows the open
+decisions of the build diary `build/OPEN.md` with the question, its effect and its default
+(`awb/tcp/web/open_decisions.py`, `GET /api/owner/open-decisions` of the materials service, which runs as the owner
+with the repository read only); `Take the default` asks once more and then writes `owner's word: "default", TIME` with the
+handle and the digest of the entry as one line of `/var/lib/awb-materials/decision-answers.jsonl` (mode 600,
+appended only). An entry answered before or rewritten since writes nothing; the steering session applies the answer
+and settles the entry. `awb owner status` and the 08:00 mail do not ask an answered entry again. A diary or an answer file that cannot be read says so and is never an empty list. "Of the
+projects" lists the owner items of the projects; there `Take the default` sends the handle and the digest of the item (docs/owner-guide.md).
 Light, dark or the system theme is chosen in the rail for the visit; the page keeps nothing in a store of the
 browser. The cross-check review in Name review lists the open candidates of `awb anon crosscheck` with codes, each
 with its line of the anonymised copy and the flagged words marked (fetched per row through the owner API, never in
 the owner status); the owner ticks "live customer data" and Apply confirms the ticked rows and refuses the rest as
 standing exceptions, then shows "n confirmed, m exceptions" (docs/pii-crosscheck.md). The UI runs of the dormant UI queue are no longer on the page; `GET /api/owner/ui-runs`, `GET
 /api/ui-runs` and `POST /api/owner/publish` stay for the day the queue comes back.
+
+The portal shows a login of the reader level nothing that waits on the owner and none of the owner's decisions
+(`awb/tcp/web/readerview.py`): the read API cuts the sections that name the owner, the dash items of OPEN.md and of
+"## Waiting on" that name the owner and every item with `Owner:` in front or with the owner's word out of the files
+before it counts or lists them, on the board, in the project list, on the project page and in the context of the
+project chat. The Status: and Next: lines stay as written. A login limited to some projects (`awb web user
+projects LOGIN CODE...`) gets the lists cut by an allow list of keys in the gateway (`LIMITED_VIEWS`): the board and
+its counts for his projects alone, the tenants that carry their resources with these alone, no build line and no
+cost. Every `/api/owner/` route answers 404 on that host.
 
 The console is the web side of the same work, behind a sign-in. Before the sign-in a request holds one of 64 slots
 (at most 4 per address) and has 5 seconds for its headers and its body; a signed-in request has 20 seconds for its
@@ -175,6 +193,11 @@ bytes differ from the live page, the deploy publishes it through the same checks
 `docs/api/openapi.yaml` and every field of `/api/board` is shown by the page or named in the test with a reason, so a
 new board field the page does not show is a red test. `sudo awb web publish FILE` (a page of your own) and `sudo awb
 web publish --rollback [NAME]` (back to a backup) stay for you; the next deploy that changes the page replaces either.
+
+What the console could not read is never shown as none or in green. The owner's timer names such a list in the status
+field `unread` (`awb/tcp/unread.py`): a source that is there and cannot be read, has another shape or was cut at its
+limit; a missing file is an empty list. The tile or table then says "not read" in amber and the tile "Not read" on the
+System page lists them all. A new list with a source of its own gets its check there.
 
 ## Project requests of readers
 

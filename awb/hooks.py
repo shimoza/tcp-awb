@@ -5,6 +5,9 @@ Each hook reads the hook JSON of the client from standard input and answers the 
     prompt          UserPromptSubmit   once per change: the notice that the rules the session loaded changed
                                        (awb/rulesync.py), as additional context of a clean prompt; once per
                                        task the closest facts of the knowledge base (awb/kbfirst.py, KF);
+                                       in lean mode (awb/contextlean.py) a fact line the session saw before
+                                       goes out as its id only, and a session whose context passed 100
+                                       thousand tokens is told so once per 50 thousand more;
                                        once after a compaction the question for lesson cards (awb/lessons.py, L3);
                                        a pasted block that names a registered bucket gets its token as
                                        context (awb/handles.py, BUCKET_LINE; typed text is never read for it);
@@ -826,15 +829,39 @@ def _rules_notice(data: dict, extra: str | None = None) -> None:
         if extra:
             _emit(EVENTS["prompt"], extra)
         return
-    texts = [t for t in (extra, _rules_text(data), _kb_text(data), _dev_requests(data),
+    texts = [t for t in (extra, _rules_text(data), _lean_kb(data, _kb_text(data)), _dev_requests(data),
                          _desk_requests(data), _handover_notice(data), _lessons_notice(data),
-                         _unclear_notice(data), _docs_rework(data), _budget_notice(data)) if t]
+                         _unclear_notice(data), _docs_rework(data), _budget_notice(data),
+                         _lean_context(data)) if t]
     said = "\n".join(texts)
     if said:
         # over the inline limit the knowledge block (a lead) goes last and a long list of notes is folded
         first = [_fold_notes(t) for t in texts if not _is_kb(t)]
         brief = "\n".join(first + [t for t in texts if _is_kb(t)])
         _emit(EVENTS["prompt"], said, root=project_root(_session_folder(data)), brief=brief)
+
+
+def _lean_kb(data: dict, block: str | None) -> str | None:
+    """The block of the knowledge base in lean mode (awb/contextlean.py): a fact line this session saw before is
+    named by its id only. Without lean mode, and on any error, the block as it is."""
+    if not block:
+        return block
+    try:
+        from awb import contextlean
+
+        return contextlean.fold_repeats(config.paths(), data.get("session_id"), block)
+    except Exception:
+        return block
+
+
+def _lean_context(data: dict) -> str:
+    """In lean mode the line that tells a session how large its context has grown, once per step; else ""."""
+    try:
+        from awb import contextlean
+
+        return contextlean.context_line(config.paths(), data)
+    except Exception:
+        return ""
 
 
 def _is_kb(text: str) -> bool:
@@ -2534,8 +2561,8 @@ def _owner_hook(name: str) -> int:
             raw = sys.stdin.read() if sys.stdin is not None else ""
             data = json.loads(raw) if raw.strip() else {}
             _ux_event("prompt", data)
-            said = "\n".join(t for t in (_dev_requests(data), _desk_requests(data), _handover_notice(data))
-                                if t) \
+            said = "\n".join(t for t in (_dev_requests(data), _desk_requests(data), _handover_notice(data),
+                                         _lean_context(data)) if t) \
                 if isinstance(data, dict) else ""
             if said:
                 _emit(EVENTS["prompt"], said)

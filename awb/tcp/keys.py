@@ -3295,6 +3295,9 @@ def send_mail(subject: str, message: str) -> str:
     processes: awb ui watch and the build runner (F1 step 7)."""
     try:
         answer = request(admin_socket(), {"op": "notify", "subject": subject, "message": message}, timeout=60)
+    except KeysError as err:
+        # `request` names the cause itself (not running, this user refused, no answer); it never carries a secret
+        return "not sent: %s" % err
     except OSError:
         return "not sent: the key service is not reachable"
     if not answer.get("ok"):

@@ -80,6 +80,11 @@ CENT = Decimal("0.01")
 SHEET_COLUMNS = ("id", "service", "flavor", "os", "region", "term", "unit_price", "quantity", "hours", "total",
                  "source", "date")
 BAD_VERDICTS = ("differs", "missing", "ambiguous", "invalid")
+NO_RECORD_FOOTER = ("no record matches. That is no proof that the item does not exist: the price API holds a part of "
+                    "what the service description lists, and one platform service can sit under several service "
+                    "names. Look under the other service names of the region and in the service description.")
+"""The last line of `awb price find` without a hit. It cites no fact id: it stood on one fact that was false as
+written (facts audit of 2026-12-22, pattern P11), and what it says holds whatever happens to a single entry."""
 
 # A comma is read as a thousands separator only next to a decimal point: "1,085" alone could be 1085 or 1.085.
 _AMOUNT_RE = re.compile(r"^(-?(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)\.\d+) ([A-Z]{3})$")
@@ -980,8 +985,7 @@ def _cmd_find(args, job) -> int:
         print("not under sn=%s, but under %s (one platform service can sit under several names, KB-3KHR):"
               % (args.service, ", ".join(sorted({"sn=" + r.service for r in rows}))))
     if not rows:
-        print("no record matches. That is no proof that the item does not exist: the API covers part of the "
-              "catalog (KB-AI2E, KB-RMW2).")
+        print(NO_RECORD_FOOTER)
         return 1
     for line in table(rows):
         print(line)

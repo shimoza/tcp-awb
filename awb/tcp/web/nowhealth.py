@@ -464,7 +464,13 @@ def health(paths, *, opt: Path = OPT, proc: Path = PROC, disk: Path = DISK, now:
         budget, transfers = None, []
     tiles = [vault_tile(vault_ping), keys_tile(keys_ping), runner_tile(build, written, budget, now),
              release_tile(live, journal, build, written, now), disk_tile(disk), web_tile(journal, live, proc)]
-    return {"generated_at": _z(now), "health": tiles,
+    from awb.tcp import unread
+
+    readable = unread.events_readable(paths) and build is not None
+    if not readable and tiles[2]["state"] == "ok":
+        # C7: the budget warning and the transfers come from the events file; without it the tile is not green
+        tiles[2] = dict(tiles[2], state="unknown", detail="the events of the runner cannot be read")
+    return {"generated_at": _z(now), "health": tiles, "now_readable": readable,
             "now": now_items(build, journal, live, paths.shared / "notices", now, transfers)}
 
 
@@ -525,7 +531,7 @@ def ask_rows(p, screen, kind: str = "dev") -> list[dict]:
             continue
         found.append((name, data, created))
     found.sort(key=lambda x: (x[2], x[0]))
-    found = found[-200:]
+    found = found[:200]             # the oldest wait longest; a cut list is named in `unread` (awb/tcp/unread.py)
     shown = screen_all([_line(d["title"], 120) for _, d, _ in found], screen)
     rows = [{"code": d["project"], "file": n, "title": title or None, "withheld": withheld, "created": _z(c),
              "blocks": d["blocks"]} for (n, d, c), (title, withheld) in zip(found, shown)]

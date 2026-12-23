@@ -75,6 +75,7 @@ import secrets
 import stat
 import sys
 from dataclasses import dataclass, field
+from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -221,17 +222,24 @@ def _shown(text: str) -> str:
     return "".join(ch if _showable(ch) else "?" for ch in text)
 
 
-def _width(text: str, font: str, size: float) -> float:
-    fonts = _EMBEDDED.get()
+@lru_cache(maxsize=65536)
+def _units(fonts, font: str, text: str):
+    """The advance of `text` in 1/1000 em, in the embedded `fonts` or, without them, a proportional standard font.
+    The layout measures the same words again and again; `render` empties the cache, so no text outlives its PDF."""
     if fonts is not None:
-        return fonts.width(font, _shown(text)) * size / 1000.0
-    if font == "c":
-        return 0.6 * size * len(text)
+        return fonts.width(font, _shown(text))
     table = _BOLD if font == "b" else _HELVETICA
     total = 0
     for b in _encode(text):
         total += table[b - 32] if 32 <= b <= 126 else _WIDE.get(b, 667)
-    return total * size / 1000.0
+    return total
+
+
+def _width(text: str, font: str, size: float) -> float:
+    fonts = _EMBEDDED.get()
+    if fonts is None and font == "c":
+        return 0.6 * size * len(text)
+    return _units(fonts, font, text) * size / 1000.0
 
 
 def _string(data: bytes) -> bytes:
@@ -832,6 +840,7 @@ def render(blocks: list[Block], title: str, author: str | None = AUTHOR, unicode
         return _render(blocks, title, default_author() if author is None else author, h1_page)
     finally:
         _EMBEDDED.reset(token)
+        _units.cache_clear()
 
 
 def _image_object(add, img: pdffig.Image, extra: bytes) -> int:

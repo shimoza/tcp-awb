@@ -274,6 +274,11 @@ PRODUCT_FIRST_NAMES = ("Julia", "Pascal")
 LAB_ACRONYM = "QVB"
 LAB_SERVER = "-".join((LAB_ACRONYM, "Summit", "Test"))
 LAB_SERVER_BLANKS = LAB_SERVER.replace("-", " ")
+# security review 2026-12-22, I6 (tests/test_kb_resource_name_variants.py): a host named after the same partner, and
+# an invented word of nine letters that no word list knows with a server of a series named after it
+LAB_HOST = LAB_ACRONYM.lower() + "web01"
+LAB_SERIES_WORD = "Qvelbrook"
+LAB_SERIES_SERVER = "-".join((LAB_SERIES_WORD, "Edge", "Front"))
 
 # UX review 2026-12-18, fix 6 (calibration/redteam/wipe/cases_speech.py, tests/test_wipe_speech_1222.py): the shapes a
 # speech to text gives a name. Four of the meeting people as a Russian speaker writes them (the first names and the
