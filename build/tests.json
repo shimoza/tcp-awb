@@ -51659,8 +51659,15 @@
    "name": "the page carries the host line as the markdown board does",
    "run": ".venv/bin/pytest tests/test_board_host_line_1223.py::test_the_page_carries_the_host_line_as_the_markdown_board_does",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_desk_close_no_ask_1223.py::test_a_handle_that_is_no_ask_is_said_as_that",
+   "phase": "bughunt-2026-12-23",
+   "name": "a handle that is no ask is said as that",
+   "run": ".venv/bin/pytest tests/test_desk_close_no_ask_1223.py::test_a_handle_that_is_no_ask_is_said_as_that",
+   "status": "pass"
   }
  ],
- "total_tests": 7380,
+ "total_tests": 7381,
  "checked": "2026-11-22"
 }
