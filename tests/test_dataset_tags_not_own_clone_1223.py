@@ -16,8 +16,8 @@ from awb.tcp import dataset
 from tests.test_dataset import S_OBS, facts, live, new  # noqa: F401
 
 DAY = date(2026, 12, 21)
-ENV = dict(os.environ, GIT_AUTHOR_NAME="Box Owner", GIT_AUTHOR_EMAIL="box@example.invalid",
-           GIT_COMMITTER_NAME="Box Owner", GIT_COMMITTER_EMAIL="box@example.invalid",
+ENV = dict(os.environ, GIT_AUTHOR_NAME="box", GIT_AUTHOR_EMAIL="box@example.invalid",
+           GIT_COMMITTER_NAME="box", GIT_COMMITTER_EMAIL="box@example.invalid",
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
 
 
