@@ -578,7 +578,18 @@ KB_ANSWER = {"source": "AWB knowledge base", "fetched_at": "2026-10-16T09:30:00.
 PRICE_ANSWER = {"source": "price API, fetched 2026-10-16 09:31 UTC", "service": "ecs", "region": "eu-de",
                 "terms": ["PAYG", "R12", "R36"], "total": 1, "truncated": False,
                 "records": [{"flavor": "s3.large.2", "name": "General computing", "os": "Linux", "unit": "h",
-                             "currency": "EUR", "prices": {"PAYG": "0.0500", "R12": None, "R36": "20.00"}}]}
+                             "currency": "EUR", "prices": {"PAYG": "0.0500", "R12": None, "R36": "20.00"}}],
+                "rates": [{"hourly": True, "tier": None, "terms": {
+                    "PAYG": {"state": "price", "amount": "0.0500", "per_month": "36.50"},
+                    **{t: {"state": "not_offered", "amount": None, "per_month": None}
+                       for t in ("R12", "R24", "RU12", "RU24", "RU36")},
+                    "R36": {"state": "price", "amount": "20.00", "per_month": "20.00"}}}],
+                "hours_per_month": 730, "note": None, "fetched_at": "2026-10-16 09:31 UTC", "list_date": "2026-10-14"}
+NO_PRICE_ANSWER = {**PRICE_ANSWER, "service": "dms", "region": "eu-ch2", "total": 0, "records": [], "rates": [],
+                   "note": "The price list holds no prices for dms in eu-ch2. The Swiss offer (eu-ch2) has a price list "
+                           "of its own in Swiss francs and a price calculator of its own. The public price list read "
+                           "here holds only a few rows for eu-ch2 and no server, disk or database (checked on "
+                           "2026-10-08). Ask Telekom for a Swiss price."}
 USAGE_ANSWER = {"source": "calls to the TCP API", "recorded": True, "month": "2026-10",
                 "days": [{"day": "2026-10-15", "calls": 41, "throttled": 0, "errors": 1, "waited_seconds": 10.2,
                           "services": [{"service": "ecs", "calls": 30}, {"service": "evs", "calls": 11}]},
@@ -911,6 +922,23 @@ def _schemas_error(summary: dict) -> dict:
 def _schemas_price_answer(summary: dict) -> dict:
     """The schemas PriceAnswer to TenantInventory of the contract, in the order of the document."""
     return {
+        "PriceTerm": obj({
+            "state": string("price: amount holds it. not_offered: the term is not offered. free: a tier without a "
+                            "charge. no_price: the price list holds none, which can mean free or on request. unknown: "
+                            "the record has no readable value.",
+                            enum=["price", "not_offered", "free", "no_price", "unknown"]),
+            "amount": string("The amount as the price list has it: PAYG per unit, every reserved term per month.",
+                             nullable=True),
+            "per_month": string("The amount of a month, two decimals: hours_per_month hours of an hourly rate or the "
+                                "flat amount of a reserved term; null for a rate that is not per hour.",
+                                nullable=True),
+        }, description="One term of a price record, ready to show: a zero of the price list is never an amount."),
+        "PriceRate": obj({
+            "hourly": boolean("true when the unit is per hour."),
+            "tier": string("The range of a tiered price, for example 2 to 1000; null without tiers.", nullable=True),
+            "terms": obj({t: ref("PriceTerm") for t in PRICE_TERMS}, description="PAYG is pay as you go, R12 to R36 "
+                         "Reserved for so many months, RU12 to RU36 the same paid upfront, as an amount per month."),
+        }, description="What the record of the same place in records says per term."),
         "PriceAnswer": obj({
             "source": string("Where the prices come from and when they were fetched."),
             "service": string("The service asked for."),
@@ -919,6 +947,13 @@ def _schemas_price_answer(summary: dict) -> dict:
             "total": integer("The records that fit the flavor and the part of the name."),
             "truncated": boolean("true when more than 60 records fit and only the first 60 are returned."),
             "records": array(ref("PriceRecord"), "At most 60 records."),
+            "rates": array(ref("PriceRate"), "One per record, in the same order."),
+            "hours_per_month": integer("The hours of a month behind per_month of an hourly rate."),
+            "note": string("One sentence or two for the reader: no prices for this service and region, a region with a "
+                           "price list of its own; null without one.", nullable=True),
+            "fetched_at": string("When the price API was read.", nullable=True),
+            "list_date": string("The day of the price list the API answered from; null when it does not say.",
+                                nullable=True),
         }, description="The price records of one service, from the public price API at the moment of the request."),
         "UsageDay": obj({
             "day": string("The day.", format="date"),
@@ -2679,13 +2714,15 @@ def _reference_paths() -> dict:
         },
         "/api/price": {
             "get": operation("lookUpPrice", "reference", "The price records of one service.", {
-                "200": answer("The records.", ref("PriceAnswer"), {"one-record": PRICE_ANSWER}),
+                "200": answer("The records.", ref("PriceAnswer"), {"one-record": PRICE_ANSWER,
+                                                                   "no prices in the region": NO_PRICE_ANSWER}),
                 "400": refusal("The service is missing or does not read like ecs or rds.",
                                "A service name reads like ecs or rds."),
                 "503": refusal("The price API gave no usable answer.",
                                "The price API gave no usable answer for this service right now.", ANSWER_FAILED),
             }, description="The price records of one service in one region, a price per term in each, from the "
-                           "public price API at the moment of the request. An unknown region reads as eu-de.",
+                           "public price API at the moment of the request. An unknown region reads as eu-de. A service "
+                           "without prices in the region is an answer with a note and no records, never a 503.",
                 parameters=[query("service", "A service such as ecs, evs, rds or cce.", True),
                             query("flavor", "The flavor, exact, in any case."),
                             query("grep", "A part of the id, the flavor or the name."),

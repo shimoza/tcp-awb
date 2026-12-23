@@ -209,6 +209,14 @@ counts (maximum and capped, disk and storage), a tag that names the service coun
 fact with an amount. A fact lists the words of the question it does not mention. When every fact lacks one, the page
 says that the answer may not be checked yet: a missing fact is never made up.
 
+**Prices** reads the public price list at the moment of the lookup (`GET /api/price`). An hourly rate stands beside its
+month of 730 hours, the average month `awb price pool` counts with; Reserved for 12, 24 and 36 months is the amount per
+month and "paid upfront" the total of the term divided by its months (KB-DXYK). A zero of the list is never shown as a
+price: a reserved term of zero is "not offered", a first tier without a charge "free of charge", anything else "no price
+listed", which can mean free or on request. A service without prices in a region is an answer with a sentence and not
+an error; for eu-ch2 the page says that the Swiss offer has a price list of its own. Only a price list that cannot be
+read is an error with "Try again". On a phone every price is a card with the name of each column.
+
 ## Project requests of readers
 
 A reader of the portal cannot create a project: creation and the customer list live on the owner host (T9 step 2),

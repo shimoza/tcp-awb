@@ -1504,6 +1504,10 @@ never a value), as is a gate that cannot run. The root path imports neither
   service `TAG` more and an amount `AMOUNT` more when the question asks how much room there is; below `WEAK` of the
   best score nothing is returned. `lacks` are the words of the question the entry has no word for.
 - `reader_api.links(source) -> [url]`: the https addresses of a source.
+- `reader_api.rate(record, priced_tiers) -> {"hourly", "tier", "terms"}`: what a price record says per term (`state`
+  price, not_offered, free, no_price or unknown, `amount`, `per_month`), the rules of KB-DXYK in one place; `HOURS` is
+  730. `price_answer` gives them as `rates` in the order of `records`, with `note`, `fetched_at` and `list_date`.
+  `price.REFUSED` starts the reason of a listing for a service name the price API does not know.
 - `tests/portalpage.py`: `run(code, answers, hash_)` runs the page's own script under node over a tiny DOM.
 
 ## The Ask API (2026-10-13)

@@ -52072,8 +52072,71 @@
    "name": "the page says so when no fact answers",
    "run": ".venv/bin/pytest tests/test_console_knowledge_1224.py::test_the_page_says_so_when_no_fact_answers",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_month_stands_beside_the_hour_and_the_hours_are_stated",
+   "phase": "console-polish-2026-12-24",
+   "name": "a month stands beside the hour and the hours are stated",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_month_stands_beside_the_hour_and_the_hours_are_stated",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_zero_is_never_shown_as_a_price",
+   "phase": "console-polish-2026-12-24",
+   "name": "a zero is never shown as a price",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_zero_is_never_shown_as_a_price",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_age_of_the_price_list_is_a_date",
+   "phase": "console-polish-2026-12-24",
+   "name": "the age of the price list is a date",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_age_of_the_price_list_is_a_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_region_without_prices_gets_a_sentence_and_no_outage",
+   "phase": "console-polish-2026-12-24",
+   "name": "a region without prices gets a sentence and no outage",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_region_without_prices_gets_a_sentence_and_no_outage",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_reason_of_the_price_api_is_the_one_the_page_reads",
+   "phase": "console-polish-2026-12-24",
+   "name": "the reason of the price api is the one the page reads",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_reason_of_the_price_api_is_the_one_the_page_reads",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_filter_that_leaves_nothing_says_where_the_other_machine_types_are",
+   "phase": "console-polish-2026-12-24",
+   "name": "a filter that leaves nothing says where the other machine types are",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_filter_that_leaves_nothing_says_where_the_other_machine_types_are",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_page_shows_words_and_never_a_zero_or_an_internal_label",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page shows words and never a zero or an internal label",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_page_shows_words_and_never_a_zero_or_an_internal_label",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_the_page_tells_a_region_without_prices_from_an_outage",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page tells a region without prices from an outage",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_the_page_tells_a_region_without_prices_from_an_outage",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_prices_1224.py::test_a_record_of_a_stand_in_without_the_new_terms_still_reads",
+   "phase": "console-polish-2026-12-24",
+   "name": "a record of a stand in without the new terms still reads",
+   "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_record_of_a_stand_in_without_the_new_terms_still_reads",
+   "status": "pass"
   }
  ],
- "total_tests": 7439,
+ "total_tests": 7448,
  "checked": "2026-11-22"
 }

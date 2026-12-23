@@ -21,6 +21,15 @@ NO_QUERY = 'Give the words to search for in q.'
 NAME_CHECK_DOWN = 'The name check cannot run, so no fact is shown.'
 NO_SERVICE = 'A service name reads like ecs or rds.'
 NO_PRICES = 'The price API gave no usable answer for this service right now.'
+HOURS = 730
+"""The hours of a month a price per hour is multiplied by: the average month, as `awb price pool` counts."""
+SWISS_NOTE = ('The Swiss offer (eu-ch2) has a price list of its own in Swiss francs and a price calculator of its own. '
+              'The public price list read here holds only a few rows for eu-ch2 and no server, disk or database '
+              '(checked on 2026-10-08). Ask Telekom for a Swiss price.')
+NO_ROWS = 'The price list holds no prices for %s in %s.'
+NO_ROWS_HINT = ('Check the short name of the service, for example ecs, evs or rds. A missing price does not say that the '
+                'service is not offered: look under Availability.')
+ECS_HINT = 'More machine types stand under the names ecsflex, ecsnoc, memo, lms, gpu and dins: choose one as service.'
 NO_USAGE = 'The usage record is unavailable.'
 _URL = re.compile(r'https://[^\s<>"\']+')
 _UTC = datetime.timezone.utc
@@ -59,6 +68,45 @@ def kb_answer(paths: config.Paths, query: dict):
                             'links': links(e.source), 'lacks': lacks[e.id]} for e in hits]}
 
 
+def rate(record, priced_tiers: set) -> dict:
+    """What one record says per term, in a form a page can show without knowing the rules (KB-DXYK): PAYG is per unit,
+    Reserved and Reserved upfront are amounts per month, a reserved term of zero is not offered. Zero for pay as you
+    go is free of charge only in a tier whose other tiers have a price; anywhere else the list just holds no price."""
+    from awb.tcp import price
+
+    hourly = price.is_hourly(record.unit)
+    reserved = any(record.prices.get(t) for t in price.RESERVED)
+    group = getattr(record, 'tier_group', '')
+    terms = {}
+    for term in price.TERMS:
+        value = record.prices.get(term)
+        if value:
+            month = value if term != 'PAYG' else value * HOURS if hourly else None
+            terms[term] = {'state': 'price', 'amount': str(value),
+                           'per_month': None if month is None else str(month.quantize(price.CENT, price.ROUND_HALF_UP))}
+            continue
+        state = ('unknown' if value is None else 'not_offered' if term != 'PAYG' or reserved else
+                 'free' if group and group in priced_tiers else 'no_price')
+        terms[term] = {'state': state, 'amount': None, 'per_month': None}
+    low, high = getattr(record, 'tier_from', None), getattr(record, 'tier_up_to', None)
+    tier = None
+    if group and low is not None and high is not None:
+        tier = '%s to %s' % (low, high) if str(high).strip('9') else 'from %s' % low
+    return {'hourly': hourly, 'tier': tier, 'terms': terms}
+
+
+def price_note(service: str, region: str, total: int, narrowed: bool) -> str | None:
+    """The sentence above the rows: the Swiss region, nothing listed or a filter that left nothing."""
+    parts = []
+    if not total and not narrowed:
+        parts.append(NO_ROWS % (service, region))
+    if region == 'eu-ch2':
+        parts.append(SWISS_NOTE)
+    elif not total:
+        parts.append(ECS_HINT if narrowed and service == 'ecs' else '' if narrowed else NO_ROWS_HINT)
+    return ' '.join(p for p in parts if p) or None
+
+
 def price_answer(paths: config.Paths, query: dict):
     from awb.tcp import price
 
@@ -71,7 +119,8 @@ def price_answer(paths: config.Paths, query: dict):
         return 400, {'error': NO_SERVICE}
     try:
         got = price.fetch(service, region)
-        if got.listing.state != 'list':
+        nothing = got.listing.state == 'empty' or str(getattr(got.listing, 'reason', '')).startswith(price.REFUSED)
+        if got.listing.state != 'list' and not nothing:
             return 503, {'error': NO_PRICES}
         records = price.select(got.records, flavor=flavor or None, grep=grep or None)
         source = got.source_line()
@@ -80,8 +129,13 @@ def price_answer(paths: config.Paths, query: dict):
     rows = [{'flavor': r.flavor, 'name': r.name, 'os': r.os, 'unit': r.unit, 'currency': r.currency,
              'prices': {t: None if r.prices.get(t) is None else str(r.prices[t]) for t in PRICE_TERMS}}
             for r in records[:MAX_PRICE_ROWS]]
+    priced = {r.tier_group for r in got.records if getattr(r, 'tier_group', '') and r.prices.get('PAYG')}
     return 200, {'source': source, 'service': service, 'region': region, 'terms': list(PRICE_TERMS),
-                 'total': len(records), 'truncated': len(records) > len(rows), 'records': rows}
+                 'total': len(records), 'truncated': len(records) > len(rows), 'records': rows,
+                 'rates': [rate(r, priced) for r in records[:MAX_PRICE_ROWS]], 'hours_per_month': HOURS,
+                 'note': price_note(service, region, len(records), bool(got.records)),
+                 'fetched_at': getattr(got, 'fetched_at', None),
+                 'list_date': (getattr(got, 'cached_at', None) or '')[:10] or None}
 
 
 def usage_answer(paths: config.Paths, query: dict):

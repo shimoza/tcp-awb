@@ -2228,7 +2228,7 @@ paths:
       tags:
         - reference
       summary: The price records of one service.
-      description: The price records of one service in one region, a price per term in each, from the public price API at the moment of the request. An unknown region reads as eu-de.
+      description: The price records of one service in one region, a price per term in each, from the public price API at the moment of the request. An unknown region reads as eu-de. A service without prices in the region is an answer with a note and no records, never a 503.
       parameters:
         - name: service
           in: query
@@ -2287,6 +2287,59 @@ paths:
                           PAYG: "0.0500"
                           R12: null
                           R36: "20.00"
+                    rates:
+                      - hourly: true
+                        tier: null
+                        terms:
+                          PAYG:
+                            state: price
+                            amount: "0.0500"
+                            per_month: "36.50"
+                          R12:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          R24:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          RU12:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          RU24:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          RU36:
+                            state: not_offered
+                            amount: null
+                            per_month: null
+                          R36:
+                            state: price
+                            amount: "20.00"
+                            per_month: "20.00"
+                    hours_per_month: 730
+                    note: null
+                    fetched_at: "2026-10-16 09:31 UTC"
+                    list_date: "2026-10-14"
+                no prices in the region:
+                  value:
+                    source: "price API, fetched 2026-10-16 09:31 UTC"
+                    service: dms
+                    region: eu-ch2
+                    terms:
+                      - PAYG
+                      - R12
+                      - R36
+                    total: 0
+                    truncated: false
+                    records: []
+                    rates: []
+                    hours_per_month: 730
+                    note: The price list holds no prices for dms in eu-ch2. The Swiss offer (eu-ch2) has a price list of its own in Swiss francs and a price calculator of its own. The public price list read here holds only a few rows for eu-ch2 and no server, disk or database (checked on 2026-10-08). Ask Telekom for a Swiss price.
+                    fetched_at: "2026-10-16 09:31 UTC"
+                    list_date: "2026-10-14"
         "400":
           description: The service is missing or does not read like ecs or rds.
           content:
@@ -8969,6 +9022,75 @@ components:
         - unit
         - currency
         - prices
+    PriceTerm:
+      type: object
+      description: "One term of a price record, ready to show: a zero of the price list is never an amount."
+      properties:
+        state:
+          type: string
+          description: "price: amount holds it. not_offered: the term is not offered. free: a tier without a charge. no_price: the price list holds none, which can mean free or on request. unknown: the record has no readable value."
+          enum:
+            - price
+            - not_offered
+            - free
+            - no_price
+            - unknown
+        amount:
+          type:
+            - string
+            - "null"
+          description: "The amount as the price list has it: PAYG per unit, every reserved term per month."
+        per_month:
+          type:
+            - string
+            - "null"
+          description: "The amount of a month, two decimals: hours_per_month hours of an hourly rate or the flat amount of a reserved term; null for a rate that is not per hour."
+      required:
+        - state
+        - amount
+        - per_month
+    PriceRate:
+      type: object
+      description: What the record of the same place in records says per term.
+      properties:
+        hourly:
+          type: boolean
+          description: true when the unit is per hour.
+        tier:
+          type:
+            - string
+            - "null"
+          description: "The range of a tiered price, for example 2 to 1000; null without tiers."
+        terms:
+          type: object
+          description: PAYG is pay as you go, R12 to R36 Reserved for so many months, RU12 to RU36 the same paid upfront, as an amount per month.
+          properties:
+            PAYG:
+              "$ref": "#/components/schemas/PriceTerm"
+            R12:
+              "$ref": "#/components/schemas/PriceTerm"
+            R24:
+              "$ref": "#/components/schemas/PriceTerm"
+            R36:
+              "$ref": "#/components/schemas/PriceTerm"
+            RU12:
+              "$ref": "#/components/schemas/PriceTerm"
+            RU24:
+              "$ref": "#/components/schemas/PriceTerm"
+            RU36:
+              "$ref": "#/components/schemas/PriceTerm"
+          required:
+            - PAYG
+            - R12
+            - R24
+            - R36
+            - RU12
+            - RU24
+            - RU36
+      required:
+        - hourly
+        - tier
+        - terms
     PriceAnswer:
       type: object
       description: The price records of one service, from the public price API at the moment of the request.
@@ -9002,6 +9124,29 @@ components:
           description: At most 60 records.
           items:
             "$ref": "#/components/schemas/PriceRecord"
+        rates:
+          type: array
+          description: One per record, in the same order.
+          items:
+            "$ref": "#/components/schemas/PriceRate"
+        hours_per_month:
+          type: integer
+          description: The hours of a month behind per_month of an hourly rate.
+        note:
+          type:
+            - string
+            - "null"
+          description: "One sentence or two for the reader: no prices for this service and region, a region with a price list of its own; null without one."
+        fetched_at:
+          type:
+            - string
+            - "null"
+          description: When the price API was read.
+        list_date:
+          type:
+            - string
+            - "null"
+          description: "The day of the price list the API answered from; null when it does not say."
       required:
         - source
         - service
@@ -9010,6 +9155,11 @@ components:
         - total
         - truncated
         - records
+        - rates
+        - hours_per_month
+        - note
+        - fetched_at
+        - list_date
     UsageDay:
       type: object
       description: The calls to the TCP API of one day.
