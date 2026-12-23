@@ -563,7 +563,11 @@ def put_key_parts(ctx: Context, req: dict, body_path: Path) -> tuple[str, str, s
     # what he sends or opens at the top, Markdown, Russian copies and evidence in src/ (2026-12-09); --front or
     # --src of the session overrides the rule for the rare case
     place = req.get("place") or bucket_layout.place_of(words + ext, lang)
-    if place != bucket_layout.MAIL and bucket_layout.is_mail(words, req.get("kind")):
+    own = req.get("name")
+    own = name_stem(own) if isinstance(own, str) and valid_name(own) else ""
+    if place != bucket_layout.MAIL and (bucket_layout.is_mail(words, req.get("kind")) or bucket_layout.is_mail(own)):
+        # the name of the file itself counts too: without --as the words of the key are the kind (doc), and
+        # `awb xchg put reply-ru.md` lay in src/ as doc-ru.md (bug hunt of 2026-12-23)
         # the owner's word of 2026-12-21: a mail and its copies lie in emails/ and nowhere else
         place = bucket_layout.MAIL
         notes.append(MAIL_PLACED)

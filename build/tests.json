@@ -51071,8 +51071,43 @@
    "name": "the values of a body are read at any depth and a flag is no value",
    "run": ".venv/bin/pytest tests/test_lab_named_key_sent_1223.py::test_the_values_of_a_body_are_read_at_any_depth_and_a_flag_is_no_value",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[reply-ru.md-flags0]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[reply-ru.md-flags0]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[mail.html-flags1]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[mail.html-flags1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[customer-reply.md-flags2]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[customer-reply.md-flags2]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[partner-letter.md-flags3]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file whose own name says mail goes into emails without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_whose_own_name_says_mail_goes_into_emails_without_as[partner-letter.md-flags3]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_mail_place_own_name_1223.py::test_a_file_of_other_words_keeps_its_place_without_as",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file of other words keeps its place without as",
+   "run": ".venv/bin/pytest tests/test_mail_place_own_name_1223.py::test_a_file_of_other_words_keeps_its_place_without_as",
+   "status": "pass"
   }
  ],
- "total_tests": 7296,
+ "total_tests": 7301,
  "checked": "2026-11-22"
 }
