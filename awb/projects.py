@@ -1700,8 +1700,8 @@ def _owner_items(text: str) -> list[str]:
 
 def waiting(p: _config.Paths) -> list[dict]:
     """Every active project in register order with the Next: line of STATE.md and the owner items of OPEN.md (P4 of
-    F3), as written."""
-    from awb import status
+    F3), as written, without the aged items (awb/ownerage.py)."""
+    from awb import ownerage, owneranswer, status
 
     rows = []
     for r in load(p):
@@ -1713,7 +1713,9 @@ def waiting(p: _config.Paths) -> list[dict]:
         except (OSError, UnicodeDecodeError):
             nxt = None
         try:
-            items = _owner_items((folder / "OPEN.md").read_text(encoding="utf-8"))
+            text = (folder / "OPEN.md").read_text(encoding="utf-8")
+            aged = ownerage.of_project(p, r.code, text)      # what waits on him no longer
+            items = [i for i in _owner_items(text) if owneranswer.item_hash(i) not in aged]
         except (OSError, UnicodeDecodeError):
             items = []
         rows.append({"code": r.code, "kind": r.kind, "customer": r.customer, "next": nxt,

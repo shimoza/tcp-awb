@@ -5768,6 +5768,8 @@ paths:
                         effect: "12 of 40 items are older."
                         default: They stay.
                         answered: null
+                        aged: null
+                        since: null
         "401":
           description: No valid session. Sign in first.
           content:
@@ -13213,6 +13215,21 @@ components:
             - string
             - "null"
           description: The line of his word when he answered here and the steering session has not settled the entry yet, else null.
+        aged:
+          type:
+            - string
+            - "null"
+          description: "default (in force since the day of since) or parked (needs his word when it matters) on an entry he has not answered in 14 days: it waits on him no longer. Null on a live one."
+          enum:
+            - default
+            - parked
+            - null
+        since:
+          type:
+            - string
+            - "null"
+          description: "The day it stopped waiting on him; null on a live one."
+          format: date
       required:
         - handle
         - digest
@@ -13222,6 +13239,8 @@ components:
         - effect
         - default
         - answered
+        - aged
+        - since
     OpenDecisions:
       type: object
       properties:
@@ -13945,8 +13964,10 @@ components:
         code:
           "$ref": "#/components/schemas/ProjectCode"
         item:
-          type: integer
-          description: Original zero-based projects._owner_items index in OPEN.md, before filtering.
+          type:
+            - integer
+            - "null"
+          description: "Original zero-based projects._owner_items index in OPEN.md, before filtering; null on the derived question about the living resources of a project, which stands in no OPEN.md."
           minimum: 0
         text:
           type: string
@@ -13968,7 +13989,30 @@ components:
           pattern: "^[0-9a-f]{16}$"
         parked:
           type: integer
-          description: "Only on a parked item: the hours it waits since its last touch, 504 (21 days) or more. A parked item is not in the open list and not in its count; it comes back when it is touched (his yes U5 of 2026-12-21)."
+          description: "Only on an item that waits on him no longer: the hours since its last touch. It is not in the open list and not in its count; it comes back when it is touched. With aged: an item with a date, 14 days old; without: one without a date, 21 days (504 h) old (his yes U5 of 2026-12-21)."
+          minimum: 0
+        aged:
+          type: string
+          description: "Beside parked: default, the default is in force and the session goes on with it; parked, it needs his word when it matters and no default is taken (awb/ownerage.py)."
+          enum:
+            - default
+            - parked
+        since:
+          type: string
+          description: "Beside aged: the day the item stopped waiting on him."
+          format: date
+        important:
+          type: string
+          description: "Only on an important item, which never ages: what it is about. The rows start with the important ones, the costliest and the oldest first."
+          enum:
+            - resource
+            - customer
+            - deadline
+            - security
+            - deletion
+        per_day:
+          type: number
+          description: "EUR per day of the resources an important item is about, from the last cost estimate; absent when it is not known."
           minimum: 0
       required:
         - code

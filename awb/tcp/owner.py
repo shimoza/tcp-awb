@@ -822,9 +822,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="the closed and open waits of project CODE from the wait history: start, end, hours, where")
     s.add_argument("--record", action="store_true",
                    help="record the items in the wait history and print one line (the owner's hourly timer)")
-    s.add_argument("--unpark", metavar="CODE",
-                   help="bring the parked items of project CODE back to the list: their wait counts from now "
-                        "(an item that waits 21 days is parked)")
+    s.add_argument("--aged", action="store_true",
+                   help="list the items he did not answer in 14 days: the defaults in force and the parked ones")
+    s.add_argument("--unpark", metavar="CODE|HANDLE",
+                   help="bring the aged and parked items of project CODE, or the one item of HANDLE, back to the "
+                        "list: their days count from now")
     s.add_argument("--out", help=argparse.SUPPRESS)
     s = sub.add_parser("answer", help="his answer to owner items by their handles (q7m4-417, printed by owner status): "
                                       "one note with his word per item into its project, shown at its next prompt; "
@@ -878,18 +880,25 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         if a.unpark is not None:
-            from awb import codes, ownerwaits
+            from awb import ownerwait
 
-            if not codes.is_project_code(a.unpark):
-                print("awb owner: --unpark takes a project code, tcp-xxxx", file=sys.stderr)
+            try:
+                n = ownerwait.unpark(a.unpark)
+            except ValueError as err:
+                print("awb owner: %s" % err, file=sys.stderr)
                 return 2
-            n = ownerwaits.touch(a.unpark)
             print("awb owner: %d open wait%s of %s touched, back on the list" % (n, "" if n == 1 else "s", a.unpark))
             return 0
         if a.history is not None:
             from awb import ownerwaits
 
             print("\n".join(ownerwaits.history_lines(a.history, ownerwaits.load())))
+            return 0
+        if a.aged:
+            from awb import ownerwait
+
+            ownerwait.collect(view="all")
+            print("\n".join(ownerwait.aged_lines()))
             return 0
         if a.record:
             from awb import ownerwait

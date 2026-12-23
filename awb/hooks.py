@@ -2215,6 +2215,17 @@ def _unclear_notice(data: dict) -> str:
         return ""
 
 
+def _aged_notes(p: config.Paths, root: Path) -> list[str]:
+    """The owner items of this project that he did not answer in ownerage.DAYS days: the defaults in force and the
+    parked ones (awb/ownerage.py), so that the session goes on and does not ask him again."""
+    try:
+        from awb import ownerage
+
+        return ownerage.session_lines(p, root.name, _project_text(root, "OPEN.md") or "")
+    except Exception:
+        return []
+
+
 def _project_notes(p: config.Paths, root: Path, sid, shown: str | None = None) -> list[str]:
     """The claim of the project for this session (T-62), an idle project (T-24) and a STATE.md over its size
     (T-22). Never fails the hook. `shown` is the name of the project as the context may show it."""
@@ -2349,6 +2360,7 @@ def hook_session_start(data: dict) -> int:
         parts.append(_section(root, "STATE.md", STATE_LINES, notes))
         parts.append(_section(root, "OPEN.md", None, notes))
         notes += _project_notes(p, root, data.get("session_id"), shown)
+        notes += _aged_notes(p, root)
         notes += _pin_notes(root)
         access = _preflight_notes(p, root, data.get("session_id"))
         notes += access

@@ -52030,8 +52030,162 @@
    "name": "the notice carries codes alone and another project reads nothing",
    "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_old_item_with_a_default_leaves_the_list_and_every_count",
+   "phase": "owner-age-2026-12-23",
+   "name": "an old item with a default leaves the list and every count",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_old_item_with_a_default_leaves_the_list_and_every_count",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_days_are_one_setting",
+   "phase": "owner-age-2026-12-23",
+   "name": "the days are one setting",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_days_are_one_setting",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_act_or_no_default_is_parked_and_its_default_is_never_said_to_be_taken",
+   "phase": "owner-age-2026-12-23",
+   "name": "an act or no default is parked and its default is never said to be taken",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_act_or_no_default_is_parked_and_its_default_is_never_said_to_be_taken",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_irreversible_act_in_any_of_the_three_languages_parks",
+   "phase": "owner-age-2026-12-23",
+   "name": "an irreversible act in any of the three languages parks",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_irreversible_act_in_any_of_the_three_languages_parks",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_words_that_only_look_like_an_act_do_not_park",
+   "phase": "owner-age-2026-12-23",
+   "name": "words that only look like an act do not park",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_words_that_only_look_like_an_act_do_not_park",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_item_without_a_date_does_not_age",
+   "phase": "owner-age-2026-12-23",
+   "name": "an item without a date does not age",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_item_without_a_date_does_not_age",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_only_questions_age",
+   "phase": "owner-age-2026-12-23",
+   "name": "only questions age",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_only_questions_age",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_changed_item_and_one_he_brings_back_start_again",
+   "phase": "owner-age-2026-12-23",
+   "name": "a changed item and one he brings back start again",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_changed_item_and_one_he_brings_back_start_again",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_command_lists_them_and_brings_one_back",
+   "phase": "owner-age-2026-12-23",
+   "name": "the command lists them and brings one back",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_command_lists_them_and_brings_one_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_his_answer_to_an_aged_item_works_as_on_a_live_one",
+   "phase": "owner-age-2026-12-23",
+   "name": "his answer to an aged item works as on a live one",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_his_answer_to_an_aged_item_works_as_on_a_live_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_session_reads_its_defaults_in_force_and_is_never_told_a_default_is_taken",
+   "phase": "owner-age-2026-12-23",
+   "name": "a session reads its defaults in force and is never told a default is taken",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_session_reads_its_defaults_in_force_and_is_never_told_a_default_is_taken",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_session_start_and_the_sweep_carry_it",
+   "phase": "owner-age-2026-12-23",
+   "name": "the session start and the sweep carry it",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_session_start_and_the_sweep_carry_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_decision_of_the_diary_ages_and_the_console_marks_it",
+   "phase": "owner-age-2026-12-23",
+   "name": "a decision of the diary ages and the console marks it",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_decision_of_the_diary_ages_and_the_console_marks_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_monday_mail_has_one_line_and_no_other_day_a_word",
+   "phase": "owner-age-2026-12-23",
+   "name": "the monday mail has one line and no other day a word",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_monday_mail_has_one_line_and_no_other_day_a_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_what_makes_an_item_important",
+   "phase": "owner-age-2026-12-23",
+   "name": "what makes an item important",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_what_makes_an_item_important",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_important_item_stays_whatever_its_date_and_default",
+   "phase": "owner-age-2026-12-23",
+   "name": "an important item stays whatever its date and default",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_important_item_stays_whatever_its_date_and_default",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_project_with_living_resources_and_no_question_gets_one",
+   "phase": "owner-age-2026-12-23",
+   "name": "a project with living resources and no question gets one",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_project_with_living_resources_and_no_question_gets_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_question_about_the_resource_or_a_day_it_is_wanted_until_leaves_it_out",
+   "phase": "owner-age-2026-12-23",
+   "name": "a question about the resource or a day it is wanted until leaves it out",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_question_about_the_resource_or_a_day_it_is_wanted_until_leaves_it_out",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_parked_project_with_a_machine_is_asked_about_too",
+   "phase": "owner-age-2026-12-23",
+   "name": "a parked project with a machine is asked about too",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_parked_project_with_a_machine_is_asked_about_too",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_list_and_the_mail_open_with_three_important_items",
+   "phase": "owner-age-2026-12-23",
+   "name": "the list and the mail open with three important items",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_list_and_the_mail_open_with_three_important_items",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_costliest_and_the_oldest_come_first",
+   "phase": "owner-age-2026-12-23",
+   "name": "the costliest and the oldest come first",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_costliest_and_the_oldest_come_first",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_living_transient_timer_is_no_failure",
+   "phase": "owner-age-2026-12-23",
+   "name": "a living transient timer is no failure",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_living_transient_timer_is_no_failure",
+   "status": "pass"
   }
  ],
- "total_tests": 7433,
+ "total_tests": 7455,
  "checked": "2026-11-22"
 }

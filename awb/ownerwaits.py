@@ -22,6 +22,13 @@ it is listed under "parked" with its age and counted in the column parked. It co
 text changes (a new key opens a new entry), he answers it (the answered item is quiet, its entry closes) or
 `awb owner status --unpark CODE` gives every open entry of CODE the time of now as its touch.
 
+Ageing (his word of 2026-12-23, awb/ownerage.py): an entry of an item that turned old carries `aged` (default or
+parked) and one that never turns old by its age (important, a failure, a system item) carries `held`: `record` takes
+both from its caller. An aged wait is in no count of the summary and a held one is never parked. The items of the
+projects that are aged go to `owner-waits/aged.tsv` beside the summary, one row per item: project code, the digest of
+its text, the state and the day it stopped waiting; a session of the project reads there which of its defaults are
+in force.
+
 The labels passed the name check of `collect` before they get here (a label with a hit is "?").
 """
 from __future__ import annotations
@@ -46,7 +53,10 @@ MAX_BYTES = 4 * 1024 * 1024
 SUMMARY_MAX = 64 * 1024
 STALE_HOURS = 3
 PARK_DAYS = 21
-"""An item of a project that waits this long since its last touch is parked (his yes U5 of 2026-12-21)."""
+"""An owner item WITHOUT a date of its own that waits this long since its last touch is parked (his yes U5 of
+2026-12-21). An item with a date follows ownerage.DAYS."""
+AGED = "aged.tsv"
+AGED_HEADER = "code\tdigest\tstate\tsince"
 """A summary older than this is not a measurement any more: the board says so instead of showing hours."""
 HEADER = "code\topen\tsince"
 PARKED_HEADER = "# parked"
@@ -161,8 +171,9 @@ def _write_json(path: Path, entries: list[dict]) -> None:
         raise
 
 
-def record(items, now: dt.datetime | None = None, path: Path | None = None) -> list[dict]:
-    """Record the items of one collection and return the history. Raises OSError when the state folder cannot be
+def record(items, now: dt.datetime | None = None, path: Path | None = None, marks=None) -> list[dict]:
+    """Record the items of one collection and return the history. MARKS(entries) may mark the entries (`aged`, `held`)
+    before they are written. Raises OSError when the state folder cannot be
     written (its caller decides whether that matters)."""
     now = _now(now)
     path = Path(path or history_path())
@@ -173,6 +184,8 @@ def record(items, now: dt.datetime | None = None, path: Path | None = None) -> l
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
         entries = update(load(path), seen, now)
+        if marks is not None:
+            marks(entries)
         _write_json(path, entries)
     finally:
         os.close(lock_fd)
@@ -196,7 +209,7 @@ def since(e: dict) -> str:
 def is_parked(e: dict, now: dt.datetime) -> bool:
     from awb import codes
 
-    return (e["end"] is None and codes.is_project_code(e["code"])
+    return (e["end"] is None and not e.get("held") and not e.get("aged") and codes.is_project_code(e["code"])
             and hours(since(e), now) >= PARK_DAYS * 24)
 
 
@@ -206,9 +219,9 @@ def open_waits(entries: list[dict], now: dt.datetime | None = None) -> dict[str,
     return {e["key"]: hours(since(e), now) for e in entries if e["end"] is None}
 
 
-def touch(code: str, now: dt.datetime | None = None, path: Path | None = None) -> int:
-    """`awb owner status --unpark CODE`: every open entry of CODE gets NOW as its touch, so its parked items come
-    back to the list. Returns how many entries were touched. Raises OSError when the history cannot be written."""
+def touch(code: str, now: dt.datetime | None = None, path: Path | None = None, only: str | None = None) -> int:
+    """`awb owner status --unpark CODE`: every open entry of CODE gets NOW as its touch, so its parked and aged items
+    come back to the list; with ONLY the one entry of that key. Returns how many entries were touched. Raises OSError when the history cannot be written."""
     now = _now(now)
     path = Path(path or history_path())
     if path.parent.is_symlink() or not path.parent.is_dir():
@@ -219,8 +232,9 @@ def touch(code: str, now: dt.datetime | None = None, path: Path | None = None) -
         entries = load(path)
         n = 0
         for e in entries:
-            if e["end"] is None and e["code"] == code:
+            if e["end"] is None and e["code"] == code and only in (None, e["key"]):
                 e["touched"] = stamp(now)
+                e.pop("aged", None)
                 n += 1
         if n:
             _write_json(path, entries)
@@ -250,6 +264,8 @@ def summary_rows(entries: list[dict], now: dt.datetime | None = None) -> list[tu
     out: dict[str, list] = {}
     for e in entries:
         if e["end"] is None and codes.is_project_code(e["code"]):
+            if e.get("aged"):
+                continue
             row = out.setdefault(e["code"], [0, None, 0])
             if is_parked(e, now):
                 row[2] += 1
@@ -274,11 +290,15 @@ def summary_path(p) -> Path:
 
 
 def write_summary(p, entries: list[dict], now: dt.datetime | None = None) -> bool:
-    """Write the summary into the folder of the shared side that seal/setup.sh made; False when it is not there or
+    """Write the summary (`_write_shared`)."""
+    now = _now(now)
+    return _write_shared(summary_path(p), summary_text(entries, now))
+
+
+def _write_shared(path: Path, text: str) -> bool:
+    """Write one file into the folder of the shared side that seal/setup.sh made; False when it is not there or
     cannot be written (a link, another user's file in the folder). The folder is never made here: only the
     seal gives it its group and modes."""
-    now = _now(now)
-    path = summary_path(p)
     folder = path.parent
     try:
         st = os.lstat(folder)
@@ -292,7 +312,7 @@ def write_summary(p, entries: list[dict], now: dt.datetime | None = None) -> boo
         return False
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(summary_text(entries, now))
+            fh.write(text)
         os.chmod(tmp, 0o640)
         os.replace(tmp, path)
     except OSError:
@@ -300,6 +320,47 @@ def write_summary(p, entries: list[dict], now: dt.datetime | None = None) -> boo
             os.unlink(tmp)
         return False
     return True
+
+
+def aged_path(p) -> Path:
+    return Path(p.shared) / SHARED_DIR / AGED
+
+
+def write_aged(p, rows: list[tuple[str, str, str, dt.date]], now: dt.datetime | None = None) -> bool:
+    """Write the aged items of the projects: (code, digest of the item, state, day). Codes, digests, words and days,
+    never a text."""
+    lines = ["# aged owner items, written %s" % stamp(_now(now)), AGED_HEADER]
+    lines += ["%s\t%s\t%s\t%s" % (c, d, s, day.isoformat()) for c, d, s, day in sorted(set(rows))]
+    return _write_shared(aged_path(p), "\n".join(lines) + "\n")
+
+
+def read_aged(p, now: dt.datetime | None = None) -> dict[str, dict[str, tuple[str, dt.date]]] | None:
+    """{code: {digest: (state, day)}}. None when no list was ever written here; {} when it is older than STALE_HOURS or
+    damaged: then nothing is said to be in force. A row of another form is left out."""
+    from awb import codes, ownerage
+
+    if not aged_path(p).exists():
+        return None
+    lines = (_read_small(aged_path(p), MAX_BYTES) or "").splitlines()
+    m = re.fullmatch(r"# aged owner items, written (\S+)", lines[0]) if lines else None
+    try:
+        written = parse(m.group(1)) if m else None
+    except ValueError:
+        written = None
+    if written is None or len(lines) < 2 or lines[1] != AGED_HEADER \
+            or _now(now) - written > dt.timedelta(hours=STALE_HOURS):
+        return {}
+    out: dict[str, dict[str, tuple[str, dt.date]]] = {}
+    for line in lines[2:]:
+        cells = line.split("\t")
+        if len(cells) != 4 or not codes.is_project_code(cells[0]) or not _KEY_RE.fullmatch(cells[1]) \
+                or cells[2] not in ownerage.STATES:
+            continue
+        try:
+            out.setdefault(cells[0], {})[cells[1]] = (cells[2], dt.date.fromisoformat(cells[3]))
+        except ValueError:
+            continue
+    return out
 
 
 def _read_small(path, cap: int) -> str | None:
@@ -387,7 +448,8 @@ def history_lines(code: str, entries: list[dict], now: dt.datetime | None = None
              "start                 end                   hours  where"]
     for e in mine:
         end = parse(e["end"]) if e["end"] else now
-        state = "open, parked" if is_parked(e, now) else "open"
+        state = {"default": "open, default", "parked": "open, parked"}.get(
+            e.get("aged"), "open, parked" if is_parked(e, now) else "open")
         lines.append("%-20s  %-20s  %5s  %s" % (_show(e["first"]), _show(e["end"]) if e["end"] else state,
                                                hours_text(hours(e["first"], end)), e["where"] or "-"))
     return lines

@@ -21,7 +21,8 @@ runs before the deploy's later steps.
 
 Units. Every awb-*.service but the build task units (the build line of the board has those) whose last run failed
 is a row {"unit", "result", "since"}; a unit that is starting again stays on the list until a run of it succeeds.
-Every awb-*.timer that is not enabled or not active is a row with the word of its state.
+Every awb-*.timer that is not enabled or not active is a row with the word of its state. A transient timer
+(systemd-run --on-calendar) has no unit file to enable: while it is active it is no finding.
 
 Access. The owner writes into the tree of the work user: the shared side, the outbox, the input and the deliverables
 of a project. A file or folder he wrote there that the work user cannot read (another group, or no group read bit:
@@ -284,7 +285,7 @@ def units(run=subprocess.run, earlier: list[dict] = (), installed: bool | None =
         if name not in files:
             continue
         if name.endswith(".timer"):
-            word = ("failed" if active == "failed" else "disabled" if files[name] not in ("enabled", "static")
+            word = ("failed" if active == "failed" else "disabled" if files[name] not in ("enabled", "static", "transient")
                     else "inactive" if active != "active" else "")
             if word:
                 rows.append({"unit": name, "result": word})

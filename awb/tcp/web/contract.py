@@ -2041,6 +2041,10 @@ def _schemas_wipe_review() -> dict:
             "default": string("What holds when he takes the default, in full."),
             "answered": string("The line of his word when he answered here and the steering session has not settled "
                                "the entry yet, else null.", nullable=True),
+            "aged": string("default (in force since the day of since) or parked (needs his word when it matters) on an "
+                           "entry he has not answered in 14 days: it waits on him no longer. Null on a live one.",
+                           enum=["default", "parked", None], nullable=True),
+            "since": string("The day it stopped waiting on him; null on a live one.", format="date", nullable=True),
         }),
         "OpenDecisions": obj({"readable": boolean("Always true; what cannot be read is a 503."),
                               "rows": array(ref("OpenDecision"), "In the order of the diary.")}),
@@ -2209,7 +2213,9 @@ def _schemas_docs_review_action() -> dict:
                             "written": string(format="date-time"), "stale": boolean()}),
         "OwnerItem": obj({
             "code": ref("ProjectCode"),
-            "item": integer("Original zero-based projects._owner_items index in OPEN.md, before filtering.", minimum=0),
+            "item": integer("Original zero-based projects._owner_items index in OPEN.md, before filtering; null on the "
+                            "derived question about the living resources of a project, which stands in no OPEN.md.",
+                            minimum=0, nullable=True),
             "text": string("The short owner-status text after the name check.", maxLength=110),
             "has_default": boolean("A nonempty Default: on the full checked item, even beyond the short text."),
             "app": string("The checked UX18 app line from paths.conf, or a fixed unavailable/withheld line."),
@@ -2218,9 +2224,19 @@ def _schemas_docs_review_action() -> dict:
                              pattern=r"^[a-z0-9]{4}-([1-9][0-9]{2}|[1-9][0-9]{4})$"),
             "digest": string("The first 16 signs of the SHA-256 of the whole item text. take-default needs it beside "
                              "the handle: a handle can come back for another text.", pattern=r"^[0-9a-f]{16}$"),
-            "parked": integer("Only on a parked item: the hours it waits since its last touch, 504 (21 days) or "
-                              "more. A parked item is not in the open list and not in its count; it comes back when "
-                              "it is touched (his yes U5 of 2026-12-21).", minimum=0),
+            "parked": integer("Only on an item that waits on him no longer: the hours since its last touch. It is not "
+                              "in the open list and not in its count; it comes back when it is touched. With aged: an "
+                              "item with a date, 14 days old; without: one without a date, 21 days (504 h) old (his "
+                              "yes U5 of 2026-12-21).", minimum=0),
+            "aged": string("Beside parked: default, the default is in force and the session goes on with it; parked, it "
+                           "needs his word when it matters and no default is taken (awb/ownerage.py).",
+                           enum=["default", "parked"]),
+            "since": string("Beside aged: the day the item stopped waiting on him.", format="date"),
+            "important": string("Only on an important item, which never ages: what it is about. The rows start with "
+                                "the important ones, the costliest and the oldest first.",
+                                enum=["resource", "customer", "deadline", "security", "deletion"]),
+            "per_day": number("EUR per day of the resources an important item is "
+                              "about, from the last cost estimate; absent when it is not known.", minimum=0),
         }, required=["code", "item", "text", "has_default", "app"], closed=True),
         "OwnerItems": obj({"items": array(ref("OwnerItem"), "Project decisions in owner status order and limits."),
                            "written": string(format="date-time"), "stale": boolean()}),
@@ -3264,7 +3280,8 @@ def _owner_paths_items() -> dict:
                     "readable": True, "rows": [{
                         "handle": "open-417", "digest": "0123456789abcdef", "waits": 96, "topic": "UX review D2",
                         "question": "May owner items older than 21 days be parked on their own?",
-                        "effect": "12 of 40 items are older.", "default": "They stay.", "answered": None}]}}),
+                        "effect": "12 of 40 items are older.", "default": "They stay.", "answered": None,
+                        "aged": None, "since": None}]}}),
                 "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
                 "503": refusal("The diary or the answers cannot be read: never an empty list.",
                                "The decisions cannot be read.", "The answers cannot be read."),
