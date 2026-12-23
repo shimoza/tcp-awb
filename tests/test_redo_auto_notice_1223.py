@@ -37,7 +37,7 @@ def test_a_redo_in_the_sealed_unit_tells_the_sessions_by_a_notice(home, project,
 def test_the_notice_carries_codes_alone_and_another_project_reads_nothing(home, project, tmp_path):  # noqa: F811
     import pytest
 
-    for bad in (dict(file="F-ABCD; rm"), dict(release="main"), dict(ask="An Ask"), dict(stamp="2026-12-23")):
+    for bad in (dict(file="F-ABCD; rm"), dict(release="main"), dict(ask="an ask"), dict(stamp="2026-12-23")):
         args = dict(file="F-ABCD", release="c" * 7, ask="2026-12-23-%s-1" % project.code, stamp="2026-12-23-101500")
         args.update(bad)
         with pytest.raises(devnote.NoteError):
