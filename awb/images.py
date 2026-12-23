@@ -390,6 +390,11 @@ def held(p: config.Paths, customer: str | None = None) -> list[dict]:
             try:
                 m = load_manifest(fdir)
             except ImageError:
+                if not os.path.lexists(fdir / MANIFEST):
+                    continue                    # a folder that holds no record at all is no held file
+                # a file whose record is damaged was left out without a word, so the list read as complete
+                out.append({"customer": cust, "file": fdir.name, "kind": "", "held": 0, "released": 0,
+                            "left_out": 0, "path": str(fdir), "damaged": True})
                 continue
             images = m["images"]
             out.append({"customer": cust, "file": fdir.name, "kind": m.get("kind", ""),
@@ -946,12 +951,14 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             from awb import ownerrun
 
+            total = 0
             for fid in dict.fromkeys([args.file] + more):
                 out = release(p, args.customer, fid, None if args.all else numbers, project=args.project)
                 proj = _project_of(out[0], fid) if out else None
                 where = ("input/%s-img/ of the project %s" % (fid, proj) if proj
                          else "the outbox of %s" % args.customer)
-                ownerrun.note(proj, released=len(out))
+                total += len(out)
+                ownerrun.note(proj, released=total)       # of every file id of the command, not of the last one
                 for line in WARNINGS:
                     print("awb images: %s" % line, file=sys.stderr)
                 # his look is the name check of a picture (ask 2026-12-17-tcp-bqxi-4): no reader takes text out of
@@ -960,10 +967,16 @@ def main(argv: list[str] | None = None) -> int:
                       "reads text out of a picture" % (len(out), fid, where))
             return 0
         rows = held(p, args.customer)
+        broken = [r for r in rows if r.get("damaged")]
+        rows = [r for r in rows if not r.get("damaged")]
         for r in rows:
             print("%s  %s  %s  held %d  released %d  left out %d  %s"
                   % (r["customer"], r["file"], r["kind"], r["held"], r["released"], r["left_out"], r["path"]))
-        print("awb images: %d file(s) with pictures" % len(rows))
+        for r in broken:
+            print("%s  %s  the record of its pictures (manifest.json) is damaged: awb import CODE --redo "
+                  "of its import writes it again  %s" % (r["customer"], r["file"], r["path"]))
+        print("awb images: %d file(s) with pictures%s" % (len(rows), ", %d with a damaged record" % len(broken)
+                                                          if broken else ""))
         return 0
     except (ImageError, checktier.TierError) as err:
         print("awb images: %s" % err, file=sys.stderr)

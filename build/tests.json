@@ -51470,8 +51470,29 @@
    "name": "a second refresh says that another one runs",
    "run": ".venv/bin/pytest tests/test_refresh_open_and_lock_1223.py::test_a_second_refresh_says_that_another_one_runs",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_images_list_and_count_1223.py::test_a_file_with_a_damaged_record_is_listed_as_that",
+   "phase": "bughunt-2026-12-23",
+   "name": "a file with a damaged record is listed as that",
+   "run": ".venv/bin/pytest tests/test_images_list_and_count_1223.py::test_a_file_with_a_damaged_record_is_listed_as_that",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_images_list_and_count_1223.py::test_a_folder_without_a_record_is_no_held_file",
+   "phase": "bughunt-2026-12-23",
+   "name": "a folder without a record is no held file",
+   "run": ".venv/bin/pytest tests/test_images_list_and_count_1223.py::test_a_folder_without_a_record_is_no_held_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_images_list_and_count_1223.py::test_the_owner_log_gets_the_pictures_of_every_file_id",
+   "phase": "bughunt-2026-12-23",
+   "name": "the owner log gets the pictures of every file id",
+   "run": ".venv/bin/pytest tests/test_images_list_and_count_1223.py::test_the_owner_log_gets_the_pictures_of_every_file_id",
+   "status": "pass"
   }
  ],
- "total_tests": 7353,
+ "total_tests": 7356,
  "checked": "2026-11-22"
 }
