@@ -103,6 +103,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - A mail goes into `emails/` by the name of the file itself too: `awb xchg put reply-ru.md` without `--as` lay in `src/` as `doc-ru.md`, because only an `--as` name or the kind was read (bug hunt 2026-12-23).
 - `awb write check FILE --fix`: the comma after inline code or a link goes without the blank behind it ("`awb status`and then" was the result), a file that is read-only for the user is refused and not rewritten, a read-only folder names the fix as the cause, one run reaches the fixed point for a dash followed by a comma before "and", and a pair of dashes around words that start with "and" or "or" stays for the writer (bug hunt 2026-12-23).
 - COMMANDS.md has a section for `awb lab run answer` and `awb lab run terraform`: the generator builds the actions of `awb lab run` from the list the dispatcher reads (bug hunt 2026-12-23).
+- A blocking hook whose module fails to load with an ImportError (a name one module of a release misses in another) ends with exit 2 and the fixed line, and the session start says that the start is refused: the dispatcher answered it with "the command hook is not built yet" before it reached that branch (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

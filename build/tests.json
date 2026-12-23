@@ -51169,8 +51169,22 @@
    "name": "every action of awb lab run has its section in the reference",
    "run": ".venv/bin/pytest tests/test_lab_reference_1223.py::test_every_action_of_awb_lab_run_has_its_section_in_the_reference",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_import_error_1223.py::test_a_hooks_module_that_misses_a_name_blocks_like_any_other_load_fault",
+   "phase": "bughunt-2026-12-23",
+   "name": "a hooks module that misses a name blocks like any other load fault",
+   "run": ".venv/bin/pytest tests/test_hook_import_error_1223.py::test_a_hooks_module_that_misses_a_name_blocks_like_any_other_load_fault",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_hook_import_error_1223.py::test_another_command_whose_module_is_missing_is_still_not_built",
+   "phase": "bughunt-2026-12-23",
+   "name": "another command whose module is missing is still not built",
+   "run": ".venv/bin/pytest tests/test_hook_import_error_1223.py::test_another_command_whose_module_is_missing_is_still_not_built",
+   "status": "pass"
   }
  ],
- "total_tests": 7310,
+ "total_tests": 7312,
  "checked": "2026-11-22"
 }

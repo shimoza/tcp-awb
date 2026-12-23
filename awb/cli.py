@@ -1142,17 +1142,19 @@ def _delegate(name: str, argv: list[str]) -> int:
     module, _ = DELEGATED[name]
     try:
         mod = importlib.import_module("awb.%s" % module)
-    except ImportError:
-        return _err("the command %s is not built yet" % name)
-    except Exception:
+    except Exception as err:
         # a hook that cannot be loaded never lets a prompt, a write or a tool call of a guarded user pass (exit 2,
-        # awb/__main__.py); every other command fails as before
+        # awb/__main__.py); every other command fails as before. A name that one module of a release misses in
+        # another is an ImportError, the most likely fault of all: it takes the same way, before the line for a
+        # command that is not built
         from awb.__main__ import hook_did_not_run
 
         code = hook_did_not_run(argv[0]) if name == "hook" and argv else None
-        if code is None:
-            raise
-        return code
+        if code is not None:
+            return code
+        if isinstance(err, ImportError):
+            return _err("the command %s is not built yet" % name)
+        raise
     if name in ("report", "voice"):
         argv = [name] + list(argv)
     if name == "kb" and argv[:1] == ["recheck-run"]:
