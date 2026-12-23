@@ -51162,8 +51162,15 @@
    "name": "a read only folder names the fix as the cause",
    "run": ".venv/bin/pytest tests/test_write_fix_edges_1223.py::test_a_read_only_folder_names_the_fix_as_the_cause",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_reference_1223.py::test_every_action_of_awb_lab_run_has_its_section_in_the_reference",
+   "phase": "bughunt-2026-12-23",
+   "name": "every action of awb lab run has its section in the reference",
+   "run": ".venv/bin/pytest tests/test_lab_reference_1223.py::test_every_action_of_awb_lab_run_has_its_section_in_the_reference",
+   "status": "pass"
   }
  ],
- "total_tests": 7309,
+ "total_tests": 7310,
  "checked": "2026-11-22"
 }

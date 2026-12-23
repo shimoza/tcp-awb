@@ -102,6 +102,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - The record of a lab run no longer takes a call that reads or switches a resource the caller named for a create: a 2xx `POST` whose answer repeats an id the request sent (`kms/describe-key`, `enable-key`, `disable-key` with a `key_id`) makes no row. Such a read was recorded as "not recorded", the end of the run was red and mailed "1 left" (bug hunt 2026-12-23).
 - A mail goes into `emails/` by the name of the file itself too: `awb xchg put reply-ru.md` without `--as` lay in `src/` as `doc-ru.md`, because only an `--as` name or the kind was read (bug hunt 2026-12-23).
 - `awb write check FILE --fix`: the comma after inline code or a link goes without the blank behind it ("`awb status`and then" was the result), a file that is read-only for the user is refused and not rewritten, a read-only folder names the fix as the cause, one run reaches the fixed point for a dash followed by a comma before "and", and a pair of dashes around words that start with "and" or "or" stays for the writer (bug hunt 2026-12-23).
+- COMMANDS.md has a section for `awb lab run answer` and `awb lab run terraform`: the generator builds the actions of `awb lab run` from the list the dispatcher reads (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed

@@ -2783,6 +2783,24 @@ keep one recorded create of the open run past its end (a change to a stand the p
 - `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
 
+### `awb lab run answer PATH [--run RUN_ID] [--tenant TENANT] [--project PROJECT]`
+
+the open run backs this answer: its end waits until the owner has checked the answer
+- `PATH`: the answer under deliverables/ or reviews/, relative to the project folder
+- `--run RUN_ID`: the open run to link (default: the open run of the tenant)
+- `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
+- `--project PROJECT`: default: the code of this folder's project
+
+### `awb lab run progress STEP OF [--next MINUTES] [--run RUN_ID] [--tenant TENANT] [--project PROJECT]`
+
+say where the open run stands: step STEP of OF and, with --next, in how many minutes the next check comes. The owner reads it in awb owner status and on the console (German time) and gets one mail with the verdict when the run ends; nothing is written into STATE.md
+- `STEP`: the step the run is at, from 1
+- `OF`: how many steps the run has, at most 99
+- `--next MINUTES`: the run waits now and looks again in this many minutes (1 to 1440)
+- `--run RUN_ID`: default: the open run of the tenant
+- `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
+- `--project PROJECT`: default: the code of this folder's project
+
 ### `awb lab run end [--keep NAME[,NAME...]] [--owner-word TEXT] [--tenant TENANT] [--project PROJECT]`
 
 delete what the run made, newest first, report created, removed and failed, close the run
@@ -2805,15 +2823,14 @@ name a "not recorded" create of a run by the id its answer gave or a Terraform r
 - `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
 - `--project PROJECT`: default: the code of this folder's project
 
-### `awb lab run progress STEP OF [--next MINUTES] [--run RUN_ID] [--tenant TENANT] [--project PROJECT]`
+### `awb lab run terraform ACTION DIR [ADDRESS] [ID] [--tenant TENANT]`
 
-say where the open run stands: step STEP of OF and, with --next, in how many minutes the next check comes. The owner reads it in awb owner status and on the console (German time) and gets one mail with the verdict when the run ends; nothing is written into STATE.md
-- `STEP`: the step the run is at, from 1
-- `OF`: how many steps the run has, at most 99
-- `--next MINUTES`: the run waits now and looks again in this many minutes (1 to 1440)
-- `--run RUN_ID`: default: the open run of the tenant
-- `--tenant TENANT`: tcp-10001, tcp-10002, tcp-10003 or a granted customer tenant in write mode (end: default the one open run)
-- `--project PROJECT`: default: the code of this folder's project
+Terraform in the open lab run: the run's credential (a security token of the tenant, at most 1 h) goes to the Terraform process only; a plan without the tags awb-project and awb-expiry is never applied; the run records what the state holds and awb lab run end destroys it and proves it gone. Exit 0 done, 2 refused, 4 failed
+- `ACTION`: (one of check, init, plan, apply, destroy, output, record, state-rm, import)
+- `DIR`: the Terraform folder inside the project (terraform init, or terraform init -backend=false with a backend block, ran there)
+- `[ADDRESS]`: state-rm and import only: the address of a managed resource
+- `[ID]`: import only: the id (a bucket: its name) of a live create of the run
+- `--tenant TENANT`: the tenant of the open run (default: the one open run)
 
 ### `awb lab kept drop NAME [--project PROJECT]`
 
