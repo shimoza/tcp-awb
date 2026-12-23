@@ -147,6 +147,41 @@ def post(p: config.Paths, code: str, name: str, title: str) -> Path:
     return path
 
 
+_REDO_RE = re.compile(r"redo-[0-9TZ]+-[0-9a-f]{8}\.json")
+_REDO_SHAPE = {"file": r"F-[A-Z2-7]{4}", "release": r"[0-9a-f]{7,40}", "ask": r"[0-9a-z-]{1,40}",
+               "stamp": r"\d{4}-\d{2}-\d{2}-\d{6}"}
+REDO_LINE = ("note from development: the copy %s was rebuilt after release %s (your development ask %s, import %s). "
+             "It is in the outbox, awb inbox take --outbox takes it into input/: check it before you use it again")
+
+
+def post_redo(p: config.Paths, code: str, file: str, release: str, ask: str, stamp: str) -> Path:
+    """The notice of a copy the owner's import unit rebuilt after an intake fix, for the sessions of the project:
+    codes alone, no text. The unit of the sealed host can write neither into a project folder (read-only for it)
+    nor as the work user (no new privileges), so its note never arrived; the shared side it can write. Each session
+    of the project reads REDO_LINE once."""
+    from awb import codes, rulesync
+
+    data = {"project": code, "file": file, "release": release, "ask": ask, "stamp": stamp}
+    if not codes.is_project_code(code) or not all(isinstance(data[k], str) and re.fullmatch(v, data[k])
+                                                   for k, v in _REDO_SHAPE.items()):
+        raise NoteError("a redo notice carries a project code, a file id, a release, an ask and an import stamp")
+    folder = config.make_dir(rulesync.notices_dir(p), 0o750, shared=True)
+    now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    path = folder / ("redo-%s-%s.json" % (now, secrets.token_hex(4)))
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o640)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        os.fchmod(fd, 0o640)
+        fh.write(json.dumps(data) + "\n")
+    return path
+
+
+def _redo_line(data: dict, code: str) -> str | None:
+    if data.get("project") != code or not all(isinstance(data.get(k), str) and re.fullmatch(v, data[k])
+                                              for k, v in _REDO_SHAPE.items()):
+        return None
+    return REDO_LINE % (data["file"], data["release"][:7], data["ask"], data["stamp"])
+
+
 def notices(p: config.Paths, session_id: str | None, root: Path | None) -> list[str]:
     """The lines of the notes of this session's project it has not been told yet, each once per session, while
     the note is still in the project."""
@@ -156,7 +191,8 @@ def notices(p: config.Paths, session_id: str | None, root: Path | None) -> list[
         return []
     code = Path(root).name
     try:
-        names = sorted(f.name for f in rulesync.notices_dir(p).iterdir() if _NOTE_RE.fullmatch(f.name))
+        names = sorted(f.name for f in rulesync.notices_dir(p).iterdir()
+                       if _NOTE_RE.fullmatch(f.name) or _REDO_RE.fullmatch(f.name))
     except OSError:
         return []
     mark_path = rulesync._mark(p, session_id)
@@ -170,6 +206,12 @@ def notices(p: config.Paths, session_id: str | None, root: Path | None) -> list[
         if f.is_symlink():
             continue
         data = rulesync._read_mark(f)
+        if _REDO_RE.fullmatch(name):
+            told = _redo_line(data, code)
+            if told:
+                out.append(told)
+                seen.append(name)
+            continue
         file, title = data.get("file"), data.get("title")
         if data.get("project") != code or not isinstance(file, str) or not _FILE_RE.fullmatch(file):
             continue

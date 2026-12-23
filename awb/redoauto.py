@@ -235,16 +235,28 @@ def _note(p: config.Paths, code: str, r: dict, short: str, log) -> None:
     from awb import devnote
 
     title, text = NOTE_TITLE % (r["file"], short), NOTE_TEXT % (short, r["ask"], r["file"], r["stamp"])
+
+    def lost(why: str) -> None:
+        # neither the note nor the work user's way: the sessions are told by a notice of codes in the shared side,
+        # which the unit of the sealed host can write (its note never arrived: the project folders are read-only
+        # for it and it gains no privilege)
+        try:
+            devnote.post_redo(p, code, r["file"], short, r["ask"], r["stamp"])
+            log("%s %s: the sessions are told by a notice, the note is not in the project (%s)"
+                % (code, r["file"], why))
+        except Exception:  # noqa: BLE001  the copy stands; the project sees the notice new input
+            log("%s %s: note to the project not written (%s)" % (code, r["file"], why))
+
     try:
         devnote.write(p, code, title, text)
         return
     except devnote.NoteError as err:
         work = config.work_user()
         if not work or "work user" not in str(err):
-            log("%s %s: note to the project not written (%s)" % (code, r["file"], type(err).__name__))
+            lost(type(err).__name__)
             return
     except Exception as err:  # noqa: BLE001  the copy stands; the project sees the notice new input
-        log("%s %s: note to the project not written (%s)" % (code, r["file"], type(err).__name__))
+        lost(type(err).__name__)
         return
     awb_bin = "/usr/local/bin/awb" if os.path.exists("/usr/local/bin/awb") else "awb"
     try:
@@ -254,4 +266,4 @@ def _note(p: config.Paths, code: str, r: dict, short: str, log) -> None:
     except (OSError, subprocess.SubprocessError):
         ok = False
     if not ok:
-        log("%s %s: note to the project not written (the work user did not take it)" % (code, r["file"]))
+        lost("the work user did not take it")

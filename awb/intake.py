@@ -1185,6 +1185,24 @@ def _review_stop(files: list[Path], customer: str, p: config.Paths) -> tuple[str
     return cust, written, len(rec.candidates)
 
 
+def free_stamp(p: config.Paths, cust: str, now: datetime) -> str:
+    """The stamp of an import that begins at `now`: its second, or the next second no report of the customer has
+    yet. Two imports of one second (the two groups of `awb import --auto`) got STAMP.md and STAMP-2.md, and the log,
+    the kept report and `--redo` knew the plain STAMP only: one stamp now names one import everywhere."""
+    from datetime import timedelta
+
+    folder = p.private_reports / cust
+    for step in range(3600):
+        stamp = (now + timedelta(seconds=step)).strftime("%Y-%m-%d-%H%M%S")
+        try:
+            taken = any(folder.glob(stamp + "*"))
+        except OSError:
+            taken = False
+        if not taken:
+            return stamp
+    return now.strftime("%Y-%m-%d-%H%M%S")
+
+
 def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0,
          redo: dict | None = None, trusted: bool = False, progress=None, paths: dict | None = None,
          learn: bool = False, project: str | None = None) -> IntakeResult:
@@ -1195,7 +1213,7 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
     cust, engine, rec, extractions, now, sources = _detect_all(files, customer, p, redo, trusted, paths, progress,
                                                                project=project)
     rec.reviewed = reviewed
-    stamp = now.strftime("%Y-%m-%d-%H%M%S")
+    stamp = free_stamp(p, cust, now)
     private_path = p.private_reports / cust / ("%s.md" % stamp)
     public_path = p.outbox / cust / _report.PUBLIC_NAME
     owner = _stuck(public_path)

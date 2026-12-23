@@ -166,6 +166,19 @@ def failed(row: dict | None) -> bool:
     return row is not None and importfail.is_failure(row["state"], row["copy"], row["original"])
 
 
+def held_pictures(p: config.Paths, cust: str) -> set[str]:
+    """The file ids of `cust` that are a picture of their own, held on the vault side (awb/images.py): no copy is
+    due for them, so the row "unreadable, no copy" of such a file is no failed import. The same picture put again
+    "ran again from the vault" and replaced the public report by one of that file alone, and every redo of another
+    import named it as missing (2026-12-23)."""
+    from awb import images
+
+    try:
+        return {r["file"] for r in images.held(p, cust) if r.get("kind") == "image" and r.get("held")}
+    except (OSError, ValueError, KeyError, images.ImageError):
+        return set()
+
+
 def log_row(fid: str, row: dict | None) -> tuple[str, str, str, str, str]:
     """The intake log row of a duplicate of `fid`: its kind, copy and original as the newest row of `fid` says (a
     duplicate never makes a failed file look imported), the state `duplicate`."""

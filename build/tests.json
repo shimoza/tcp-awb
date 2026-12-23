@@ -51918,8 +51918,113 @@
    "name": "a handle that is no ask is said as that",
    "run": ".venv/bin/pytest tests/test_desk_close_no_ask_1223.py::test_a_handle_that_is_no_ask_is_said_as_that",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_import_stamp_unique_1223.py::test_two_imports_of_one_second_get_two_stamps_shared_by_report_log_and_redo",
+   "phase": "bughunt-2026-12-23",
+   "name": "two imports of one second get two stamps shared by report log and redo",
+   "run": ".venv/bin/pytest tests/test_import_stamp_unique_1223.py::test_two_imports_of_one_second_get_two_stamps_shared_by_report_log_and_redo",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_stamp_unique_1223.py::test_a_report_named_with_a_number_by_an_older_release_can_still_be_redone",
+   "phase": "bughunt-2026-12-23",
+   "name": "a report named with a number by an older release can still be redone",
+   "run": ".venv/bin/pytest tests/test_import_stamp_unique_1223.py::test_a_report_named_with_a_number_by_an_older_release_can_still_be_redone",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_exit_and_retry_1223.py::test_the_command_returns_3_when_a_file_failed_and_run_keeps_its_result",
+   "phase": "bughunt-2026-12-23",
+   "name": "the command returns 3 when a file failed and run keeps its result",
+   "run": ".venv/bin/pytest tests/test_import_exit_and_retry_1223.py::test_the_command_returns_3_when_a_file_failed_and_run_keeps_its_result",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_exit_and_retry_1223.py::test_the_command_returns_0_when_every_file_came",
+   "phase": "bughunt-2026-12-23",
+   "name": "the command returns 0 when every file came",
+   "run": ".venv/bin/pytest tests/test_import_exit_and_retry_1223.py::test_the_command_returns_0_when_every_file_came",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_exit_and_retry_1223.py::test_a_retry_of_file_ids_the_import_does_not_hold_is_a_failure",
+   "phase": "bughunt-2026-12-23",
+   "name": "a retry of file ids the import does not hold is a failure",
+   "run": ".venv/bin/pytest tests/test_import_exit_and_retry_1223.py::test_a_retry_of_file_ids_the_import_does_not_hold_is_a_failure",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_exit_and_retry_1223.py::test_a_retry_over_two_stamps_keeps_the_failed_files_of_both",
+   "phase": "bughunt-2026-12-23",
+   "name": "a retry over two stamps keeps the failed files of both",
+   "run": ".venv/bin/pytest tests/test_import_exit_and_retry_1223.py::test_a_retry_over_two_stamps_keeps_the_failed_files_of_both",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_picture_held_1223.py::test_a_held_picture_is_never_missing_for_the_redo_of_another_import",
+   "phase": "bughunt-2026-12-23",
+   "name": "a held picture is never missing for the redo of another import",
+   "run": ".venv/bin/pytest tests/test_import_picture_held_1223.py::test_a_held_picture_is_never_missing_for_the_redo_of_another_import",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_picture_held_1223.py::test_the_same_picture_again_is_known_and_runs_nothing",
+   "phase": "bughunt-2026-12-23",
+   "name": "the same picture again is known and runs nothing",
+   "run": ".venv/bin/pytest tests/test_import_picture_held_1223.py::test_the_same_picture_again_is_known_and_runs_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_retry_keeps_object_1223.py::test_a_retry_that_finds_no_row_is_a_failure_and_the_object_stays",
+   "phase": "bughunt-2026-12-23",
+   "name": "a retry that finds no row is a failure and the object stays",
+   "run": ".venv/bin/pytest tests/test_import_retry_keeps_object_1223.py::test_a_retry_that_finds_no_row_is_a_failure_and_the_object_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_retry_keeps_object_1223.py::test_a_redo_is_compared_with_the_report_of_its_own_import",
+   "phase": "bughunt-2026-12-23",
+   "name": "a redo is compared with the report of its own import",
+   "run": ".venv/bin/pytest tests/test_import_retry_keeps_object_1223.py::test_a_redo_is_compared_with_the_report_of_its_own_import",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_import_retry_keeps_object_1223.py::test_the_lines_of_a_redo_that_fails_say_it_once",
+   "phase": "bughunt-2026-12-23",
+   "name": "the lines of a redo that fails say it once",
+   "run": ".venv/bin/pytest tests/test_import_retry_keeps_object_1223.py::test_the_lines_of_a_redo_that_fails_say_it_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_sweep_one_item_1223.py::test_one_receipt_for_a_default_of_several_items_marks_none_and_names_them",
+   "phase": "bughunt-2026-12-23",
+   "name": "one receipt for a default of several items marks none and names them",
+   "run": ".venv/bin/pytest tests/test_open_sweep_one_item_1223.py::test_one_receipt_for_a_default_of_several_items_marks_none_and_names_them",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_open_sweep_one_item_1223.py::test_without_a_receipt_the_same_default_of_two_items_says_nothing",
+   "phase": "bughunt-2026-12-23",
+   "name": "without a receipt the same default of two items says nothing",
+   "run": ".venv/bin/pytest tests/test_open_sweep_one_item_1223.py::test_without_a_receipt_the_same_default_of_two_items_says_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto_notice_1223.py::test_a_redo_in_the_sealed_unit_tells_the_sessions_by_a_notice",
+   "phase": "bughunt-2026-12-23",
+   "name": "a redo in the sealed unit tells the sessions by a notice",
+   "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_a_redo_in_the_sealed_unit_tells_the_sessions_by_a_notice",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
+   "phase": "bughunt-2026-12-23",
+   "name": "the notice carries codes alone and another project reads nothing",
+   "run": ".venv/bin/pytest tests/test_redo_auto_notice_1223.py::test_the_notice_carries_codes_alone_and_another_project_reads_nothing",
+   "status": "pass"
   }
  ],
- "total_tests": 7417,
+ "total_tests": 7432,
  "checked": "2026-11-22"
 }
