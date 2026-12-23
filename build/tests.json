@@ -51001,8 +51001,36 @@
    "name": "the plan of a deploy asks with the deployed commit",
    "run": ".venv/bin/pytest tests/test_deploy_asks_range_1223.py::test_the_plan_of_a_deploy_asks_with_the_deployed_commit",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_a_run_with_a_cluster_that_ends_clean_after_the_wait_mails_no_red_verdict",
+   "phase": "bughunt-2026-12-23",
+   "name": "a run with a cluster that ends clean after the wait mails no red verdict",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_a_run_with_a_cluster_that_ends_clean_after_the_wait_mails_no_red_verdict",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_a_run_that_is_still_left_after_the_wait_mails_its_red_verdict_once",
+   "phase": "bughunt-2026-12-23",
+   "name": "a run that is still left after the wait mails its red verdict once",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_a_run_that_is_still_left_after_the_wait_mails_its_red_verdict_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_a_first_end_that_leaves_something_else_mails_at_once",
+   "phase": "bughunt-2026-12-23",
+   "name": "a first end that leaves something else mails at once",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_a_first_end_that_leaves_something_else_mails_at_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_verdict_cce_wait_1223.py::test_the_rule_of_the_wait_is_one_for_the_client_and_the_key_service",
+   "phase": "bughunt-2026-12-23",
+   "name": "the rule of the wait is one for the client and the key service",
+   "run": ".venv/bin/pytest tests/test_lab_verdict_cce_wait_1223.py::test_the_rule_of_the_wait_is_one_for_the_client_and_the_key_service",
+   "status": "pass"
   }
  ],
- "total_tests": 7286,
+ "total_tests": 7290,
  "checked": "2026-11-22"
 }

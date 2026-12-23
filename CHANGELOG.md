@@ -98,6 +98,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Customers and 
 - The project pages show grants, kept buckets and the open lab run again: the unit of the owner status may write `owner-waits/`
 - The push gate checks the path of every file: a file whose content an earlier path of the same push already had was skipped with its name, so a name in that file name passed
 - A deploy closes only the development asks that a commit of its own release names (deployed..target, the range the gate reads): it read the messages of the whole history, so any later deploy closed an ask that was opened again with `awb dev reopen` and closed the follow-up of a settled ask "with its chain" (bug hunt 2026-12-23).
+- The verdict mail of a lab run waits while everything that is left only waits on the deletes of CCE (the rule by which `awb lab run end` sends its end again for up to 40 minutes): a run with a cluster mailed "ended red, 3 left" at its first end although the same command ended clean a minute later. The mail goes with the end that settles the run, with the first end that leaves something else or after the 40 minutes; a session that dies inside the wait leaves the run in `awb owner status` (bug hunt 2026-12-23).
 
 ## Week 51, 2026-12-14 to 2026-12-20
 ### Changed
