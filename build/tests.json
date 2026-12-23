@@ -51547,8 +51547,50 @@
    "name": "a folder that can be made gets the board",
    "run": ".venv/bin/pytest tests/test_board_write_folder_1223.py::test_a_folder_that_can_be_made_gets_the_board",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a paste of bytes that are no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C.UTF-8]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a paste of bytes that are no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_paste_of_bytes_that_are_no_utf8_is_one_line[C.UTF-8]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_without_its_header_takes_no_line",
+   "phase": "bughunt-2026-12-23",
+   "name": "a calc record without its header takes no line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_without_its_header_takes_no_line",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc list]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a calc record that is no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc list]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc 1+1]",
+   "phase": "bughunt-2026-12-23",
+   "name": "a calc record that is no utf8 is one line",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_calc_record_that_is_no_utf8_is_one_line[calc 1+1]",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_paste_bytes_and_calc_record_1223.py::test_a_sound_record_still_takes_its_lines",
+   "phase": "bughunt-2026-12-23",
+   "name": "a sound record still takes its lines",
+   "run": ".venv/bin/pytest tests/test_paste_bytes_and_calc_record_1223.py::test_a_sound_record_still_takes_its_lines",
+   "status": "pass"
   }
  ],
- "total_tests": 7364,
+ "total_tests": 7370,
  "checked": "2026-11-22"
 }

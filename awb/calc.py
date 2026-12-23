@@ -241,6 +241,10 @@ def _clean(value: str) -> str:
     return " ".join(str(value).replace("\t", " ").split())
 
 
+FILE_HINT = "calc/calc.tsv of the project"
+REPAIR = "restore the file from git (git checkout calc/calc.tsv) or move it away to start a new record"
+
+
 def load(project: Path) -> list[Record]:
     path = path_of(project)
     try:
@@ -249,10 +253,13 @@ def load(project: Path) -> list[Record]:
         return []
     except OSError:
         raise CalcError("the calculation record cannot be read") from None
-    with os.fdopen(fd, "r", encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
+    try:
+        with os.fdopen(fd, "r", encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+    except UnicodeDecodeError:
+        raise CalcError("the calculation record is no UTF-8 text (%s): %s" % (FILE_HINT, REPAIR)) from None
     if not lines or tuple(lines[0].split("\t")) != HEADER:
-        raise CalcError("the calculation record has no valid header")
+        raise CalcError("the calculation record has no valid header (%s): %s" % (FILE_HINT, REPAIR))
     out = []
     for n, line in enumerate(lines[1:], start=2):
         parts = line.split("\t")
@@ -279,10 +286,17 @@ def record(project: Path, expression: str, lets: list[str], result: str, label: 
     with os.fdopen(fd, "r+", encoding="utf-8") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
         fh.seek(0)
-        body = fh.read()
+        try:
+            body = fh.read()
+        except UnicodeDecodeError:
+            raise CalcError("the calculation record is no UTF-8 text (%s): %s" % (FILE_HINT, REPAIR)) from None
         if not body:
             fh.write("\t".join(HEADER) + "\n")
             body = "\n"
+        elif tuple(body.split("\n", 1)[0].split("\t")) != HEADER:
+            # a line was added to a record no command reads back: the K id it printed could never be used
+            raise CalcError("the calculation record has no valid header (%s): %s; nothing was recorded"
+                            % (FILE_HINT, REPAIR))
         elif not body.endswith("\n"):
             raise CalcError("the calculation record does not end with a line break")
         last = 0

@@ -428,8 +428,12 @@ def main(argv: list[str] | None = None) -> int:
             text = source.read_text(encoding="utf-8")
             name = name or kept_name(source)
         else:
-            text = sys.stdin.read()
-    except UnicodeDecodeError:
+            # the bytes, read strictly: under the C locale the text stream takes a wrong byte in as a surrogate, the
+            # line below was never said and the command ended in a traceback where the text is written
+            raw = getattr(sys.stdin, "buffer", None)
+            text = raw.read().decode("utf-8") if raw is not None else sys.stdin.read()
+            text.encode("utf-8")
+    except (UnicodeDecodeError, UnicodeEncodeError):
         print("awb paste: standard input is not UTF-8 text", file=sys.stderr)
         return 2
     try:
