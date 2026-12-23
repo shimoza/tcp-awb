@@ -51603,8 +51603,36 @@
    "name": "a rename that is done still keeps the old line",
    "run": ".venv/bin/pytest tests/test_ledger_rename_refused_1223.py::test_a_rename_that_is_done_still_keeps_the_old_line",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_a_priced_total_with_a_file_as_evidence_blocks",
+   "phase": "bughunt-2026-12-23",
+   "name": "a priced total with a file as evidence blocks",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_a_priced_total_with_a_file_as_evidence_blocks",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_a_priced_total_with_its_calculation_passes",
+   "phase": "bughunt-2026-12-23",
+   "name": "a priced total with its calculation passes",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_a_priced_total_with_its_calculation_passes",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_the_result_at_the_end_of_a_long_row_is_found",
+   "phase": "bughunt-2026-12-23",
+   "name": "the result at the end of a long row is found",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_the_result_at_the_end_of_a_long_row_is_found",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_review_priced_total_1223.py::test_a_long_row_with_another_result_still_blocks",
+   "phase": "bughunt-2026-12-23",
+   "name": "a long row with another result still blocks",
+   "run": ".venv/bin/pytest tests/test_review_priced_total_1223.py::test_a_long_row_with_another_result_still_blocks",
+   "status": "pass"
   }
  ],
- "total_tests": 7372,
+ "total_tests": 7376,
  "checked": "2026-11-22"
 }

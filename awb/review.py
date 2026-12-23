@@ -603,6 +603,9 @@ class Claim:
     verdict: str = ""
     data: bool = field(default=False, compare=False, repr=False)
     """A line of a code block or a raw JSON body (task T7): its numbers are data, never a computed claim."""
+    full: str = field(default="", compare=False, repr=False)
+    """The whole sentence of the deliverable; `sentence` is its first MAX_SENTENCE characters, as the table holds
+    it. The result of a calculation is looked for here: in a long table row it stands at the end."""
 
     def kinds(self) -> list[str]:
         return [k for k in self.kind.split(",") if k]
@@ -849,7 +852,7 @@ def find_claims(text: str) -> list[Claim]:
         if total and (data or not _scan(_without_data(sentence))[1]):
             total = False       # T7: "total" and its number inside a quoted raw answer are data, not a total
         out.append(Claim(id="C-%d" % (len(out) + 1), line=line, kind=",".join(kinds), risk=_risk(kinds, total),
-                         sentence=_sentence_cell(sentence), data=data))
+                         sentence=_sentence_cell(sentence), data=data, full=_cell(sentence)))
     return out
 
 
@@ -1250,16 +1253,18 @@ def _claim_problems(c: Claim, row: Claim, project: Path, deliverable: Path, tier
     if row.grade and row.grade not in GRADES:
         out.append("%s: the grade must be live, contract, docs, said or assumed" % where)
     if c.risk == "high":
-        problem = _evidence_problem(project, row.evidence, deliverable, True, kb_where, sentence=c.sentence)
+        problem = _evidence_problem(project, row.evidence, deliverable, True, kb_where, sentence=c.full or c.sentence)
         if problem:
             out.append("%s: %s" % (where, problem))
-        elif "number" in c.kinds() and not c.data and _ARITH_RE.search(_without_data(c.sentence)) \
+        elif ("number" in c.kinds() or "price" in c.kinds()) and not c.data \
+                and _ARITH_RE.search(_without_data(c.full or c.sentence)) \
                 and not _CALC_EVIDENCE_RE.search(row.evidence):
+            # a total with a currency is of the kind price alone: it passed without its calculation
             out.append("%s: a computed number needs its calculation as evidence (awb calc, then calc:K-N)" % where)
         if not row.verdict:
             out.append("%s: no verdict" % where)
     elif row.evidence:
-        problem = _evidence_problem(project, row.evidence, deliverable, False, kb_where, sentence=c.sentence)
+        problem = _evidence_problem(project, row.evidence, deliverable, False, kb_where, sentence=c.full or c.sentence)
         if problem:
             out.append("%s: %s" % (where, problem))
     if row.verdict == "contradicted":
