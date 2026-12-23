@@ -486,7 +486,7 @@ function paintHome(){
     var s=SEEN.state,d=SEEN.items,h=SEEN.health;
     var items=d?d.items:[],withDefault=items.filter(function(i){return i.has_default;}).length;
     /* the open decisions of the Workbench itself count with those of the projects; every one has a default */
-    var own=(SEEN.open||[]).filter(function(x){return !x.answered&&!OPEN_SENT[x.digest];}).length,total=items.length+own,ownLine=SEEN.openError?", the Workbench not read":"";
+    var own=(SEEN.open||[]).filter(function(x){return !x.answered&&!x.aged&&!OPEN_SENT[x.digest];}).length,total=items.length+own,ownLine=SEEN.openError?", the Workbench not read":"";
     if(s){paintNow(s);}
     var docs=s?((s.docs_reports||{}).rows||[]):[],docsWait=docs.filter(function(x){return DOC_WAITS[x.state];});
     var asks=s?(s.dev_asks||[]).map(function(a){return {kind:"dev",a:a};}).concat((s.desk_asks||[]).map(function(a){return {kind:"desk",a:a};})):[];
@@ -874,12 +874,12 @@ function loadDecisions(){
     var pb=el("parked");clear(pb);
     el("parked-hint").textContent=parked.length?parked.length+" parked":"none";
     if(!parked.length){empty(pb,3,"No parked item.");}
-    parked.forEach(function(item){var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);cell(tr,item.parked>=48?Math.floor(item.parked/24)+" days":item.parked+" h");pb.appendChild(tr);});
+    parked.forEach(function(item){var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);cell(tr,(item.important?"in the "+(item.important==="customer"?"answer":"money")+" line of its project, ":item.aged==="default"?"default in force since "+item.since+", ":item.aged==="parked"?"needs your word when it matters, since "+item.since+", ":"")+(item.parked>=48?Math.floor(item.parked/24)+" days":item.parked+" h"));pb.appendChild(tr);});
     var body=el("decisions");clear(body);
     el("decisions-note").textContent=d.stale?"The decisions are older than five minutes ("+when(d.written)+"). Reload for the latest status.":"";
     if(!d.items.length){empty(body,3,"No decisions.");return true;}
     d.items.forEach(function(item){
-      var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text);
+      var tr=document.createElement("tr");cell(tr,handle(item)?item.code+" "+handle(item):item.code,"mono");cell(tr,item.text+(item.important?" · "+item.important+(item.per_day!=null&&item.item!=null?", about "+item.per_day.toFixed(2)+" EUR per day":""):""),item.important?"warn":"");
       var action=cell(tr,"");
       if(item.has_default){
         var key=itemKey(item),button=document.createElement("button");button.type="button";button.textContent="Take the default";
@@ -915,12 +915,12 @@ function loadDecisions(){
 var OPEN_SENT={};
 function showOpen(){
   var list=el("open-decisions"),rows=SEEN.open||[];clear(list);
-  var open=rows.filter(function(x){return !x.answered&&!OPEN_SENT[x.digest];}).length,done=rows.length-open;
-  el("open-hint").textContent=open+" open"+(done?", "+done+" answered":"");
+  var open=rows.filter(function(x){return !x.answered&&!x.aged&&!OPEN_SENT[x.digest];}).length,old=rows.filter(function(x){return !x.answered&&x.aged&&!OPEN_SENT[x.digest];}).length,done=rows.length-open-old;
+  el("open-hint").textContent=open+" open"+(old?", "+old+" aged":"")+(done?", "+done+" answered":"");
   if(!rows.length){waitEmpty(list,"No open decision.");list.firstChild.className="empty";return;}
   rows.forEach(function(x){
     var li=document.createElement("li"),meta=document.createElement("div");meta.className="meta";
-    [[x.handle,"rowid"],[x.topic,""],[x.waits==null?"":"waits "+(x.waits>=48?Math.floor(x.waits/24)+" days":x.waits+" h"),""]].forEach(function(m){if(!m[0]){return;}var sp=document.createElement("span");sp.className=m[1];sp.textContent=m[0];meta.appendChild(sp);});
+    [[x.handle,"rowid"],[x.topic,""],[x.waits==null?"":"waits "+(x.waits>=48?Math.floor(x.waits/24)+" days":x.waits+" h"),""],[x.aged==="default"?"default in force since "+x.since:x.aged==="parked"?"parked since "+x.since+", needs your word when it matters":"",""]].forEach(function(m){if(!m[0]){return;}var sp=document.createElement("span");sp.className=m[1];sp.textContent=m[0];meta.appendChild(sp);});
     var h=document.createElement("h3");h.textContent=x.question;
     var dl=document.createElement("dl");
     [["Effect",x.effect||"The entry names none."],["Default",x["default"]]].forEach(function(p){var dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=p[0];dd.textContent=p[1];if(p[0]==="Effect"&&!x.effect){dd.className="muted";}dl.appendChild(dt);dl.appendChild(dd);});

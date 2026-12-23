@@ -61,7 +61,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from awb import oserr
-from awb import bucket_layout, codes, config, ledger, ownerwait, projects, status
+from awb import bucket_layout, codes, config, ledger, ownerage, owneranswer, ownerwait, projects, status
 from awb.projectfacts import git_dates, mtime_date
 from awb import pathcheck
 
@@ -128,11 +128,11 @@ def last_change(folder: Path | None, created: str) -> _dt.date | None:
         return None
 
 
-def whose_move(state: str, open_text: str) -> str:
-    """The fixed word of MOVES for one project."""
+def whose_move(state: str, open_text: str, aged=frozenset()) -> str:
+    """The fixed word of MOVES for one project. AGED: the digests of the owner items that wait on him no longer."""
     if state == "closed":
         return "closed"
-    if projects._owner_items(open_text):
+    if any(owneranswer.item_hash(i) not in aged for i in projects._owner_items(open_text)):
         return "owner"
     if state == "parked":
         return "customer"
@@ -172,8 +172,9 @@ def gather(p: config.Paths, today: _dt.date | None = None) -> list[Row]:
             continue
         goal = projects._plain(projects.goal_of(folder)) if usable else ""
         nxt = status.lines(_read(folder / status.STATE)).next if usable else None
+        opened = _read(folder / "OPEN.md") if usable else ""
         out.append(Row(r.code, r.customer or projects.NO_CUSTOMER, goal, projects._plain(nxt or ""),
-                       whose_move(r.state, _read(folder / "OPEN.md") if usable else ""),
+                       whose_move(r.state, opened, ownerage.of_project(p, r.code, opened)),
                        changed.isoformat() if changed else ""))
     if unreadable:
         raise CodesError("%d project folder%s cannot be read by this user; on a sealed host the work side reads them "

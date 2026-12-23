@@ -95,8 +95,10 @@ decisions of the build diary `build/OPEN.md` with the question, its effect and i
 with the repository read only); `Take the default` asks once more and then writes `owner's word: "default", TIME` with the
 handle and the digest of the entry as one line of `/var/lib/awb-materials/decision-answers.jsonl` (mode 600,
 appended only). An entry answered before or rewritten since writes nothing; the steering session applies the answer
-and settles the entry. `awb owner status` and the 08:00 mail do not ask an answered entry again. A diary or an answer file that cannot be read says so and is never an empty list. "Of the
-projects" lists the owner items of the projects; there `Take the default` sends the handle and the digest of the item (docs/owner-guide.md).
+and settles the entry. `awb owner status` and the 08:00 mail do not ask an answered entry again. A diary or an answer file that cannot be read says so and is never an empty list. With `ownerage.DECISIONS_AGE` on, an entry
+not answered in 14 days is marked "default in force since" or "parked since" and is in no count. "Of the
+projects" lists the important items first with what they are about and their cost per day; what aged is in the panel
+Parked. It lists the owner items of the projects; there `Take the default` sends the handle and the digest of the item (docs/owner-guide.md).
 Light, dark or the system theme is chosen in the rail for the visit; the page keeps nothing in a store of the
 browser. The cross-check review in Name review lists the open candidates of `awb anon crosscheck` with codes, each
 with its line of the anonymised copy and the flagged words marked (fetched per row through the owner API, never in

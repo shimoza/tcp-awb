@@ -5,7 +5,8 @@ ones on the console, taken apart into the question, its effect and its default. 
 the owner user, the repository read only) behind the gateway's owner host:
 
     GET  /api/owner/open-decisions               {"readable", "rows"}: handle, digest, waits (hours or null), topic,
-                                                 question, effect, default, answered (the word line or null)
+                                                 question, effect, default, answered (the word line or null),
+                                                 aged (default, parked or null) and since (awb/ownerage.py)
     POST /api/owner/open-decisions/take-default  {"handle", "digest"}: his word "default" for the entry that has both
 
 The gateway holds the session, the exact origin, the same-origin fetch and the token of the page, as for every owner
@@ -17,7 +18,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from awb import decisionanswers, owneranswer, ownerwait
+from awb import decisionanswers, owneranswer, ownerwait, ownerwaits
 
 ROWS = "/api/owner/open-decisions"
 TAKE = ROWS + "/take-default"
@@ -76,7 +77,9 @@ class Decisions:
             ownerwait._read_text(path)
         except (OSError, ValueError):
             raise Refused(503, "The decisions cannot be read.") from None
-        return [it for it in ownerwait.decision_items(path) if it.kind == "decision"]
+        items = [it for it in ownerwait.decision_items(path) if it.kind == "decision"]
+        ownerwait.classify(items, ownerwaits.load(), None)
+        return items
 
     def rows(self) -> dict:
         items = self._open()
@@ -91,7 +94,8 @@ class Decisions:
             digest = owneranswer.item_hash(it.source)
             out.append({"handle": it.handle, "digest": digest, "waits": None if it.waited is None else int(it.waited),
                         "topic": topic, "question": asks, "effect": effect, "default": _upper(_to_him(default)),
-                        "answered": answered[digest]["word"] if digest in answered else None})
+                        "answered": answered[digest]["word"] if digest in answered else None,
+                        "aged": it.aged or None, "since": it.since.isoformat() if it.since else None})
         return {"readable": True, "rows": out}
 
     def take_default(self, data) -> dict:

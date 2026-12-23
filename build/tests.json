@@ -52359,8 +52359,169 @@
    "name": "the command prints the answers and an azure list has them too",
    "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_the_command_prints_the_answers_and_an_azure_list_has_them_too",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_old_item_with_a_default_leaves_the_list_and_every_count",
+   "phase": "owner-age-2026-12-23",
+   "name": "an old item with a default leaves the list and every count",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_old_item_with_a_default_leaves_the_list_and_every_count",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_days_are_one_setting",
+   "phase": "owner-age-2026-12-23",
+   "name": "the days are one setting",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_days_are_one_setting",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_act_or_no_default_is_parked_and_its_default_is_never_said_to_be_taken",
+   "phase": "owner-age-2026-12-23",
+   "name": "an act or no default is parked and its default is never said to be taken",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_act_or_no_default_is_parked_and_its_default_is_never_said_to_be_taken",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_irreversible_act_in_any_of_the_three_languages_parks",
+   "phase": "owner-age-2026-12-23",
+   "name": "an irreversible act in any of the three languages parks",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_irreversible_act_in_any_of_the_three_languages_parks",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_words_that_only_look_like_an_act_do_not_park",
+   "phase": "owner-age-2026-12-23",
+   "name": "words that only look like an act do not park",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_words_that_only_look_like_an_act_do_not_park",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_an_item_without_a_date_does_not_age",
+   "phase": "owner-age-2026-12-23",
+   "name": "an item without a date does not age",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_an_item_without_a_date_does_not_age",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_only_questions_age",
+   "phase": "owner-age-2026-12-23",
+   "name": "only questions age",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_only_questions_age",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_changed_item_and_one_he_brings_back_start_again",
+   "phase": "owner-age-2026-12-23",
+   "name": "a changed item and one he brings back start again",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_changed_item_and_one_he_brings_back_start_again",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_command_lists_them_and_brings_one_back",
+   "phase": "owner-age-2026-12-23",
+   "name": "the command lists them and brings one back",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_command_lists_them_and_brings_one_back",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_his_answer_to_an_aged_item_works_as_on_a_live_one",
+   "phase": "owner-age-2026-12-23",
+   "name": "his answer to an aged item works as on a live one",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_his_answer_to_an_aged_item_works_as_on_a_live_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_session_reads_its_defaults_in_force_and_is_never_told_a_default_is_taken",
+   "phase": "owner-age-2026-12-23",
+   "name": "a session reads its defaults in force and is never told a default is taken",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_session_reads_its_defaults_in_force_and_is_never_told_a_default_is_taken",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_session_start_and_the_sweep_carry_it",
+   "phase": "owner-age-2026-12-23",
+   "name": "the session start and the sweep carry it",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_session_start_and_the_sweep_carry_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_decision_of_the_diary_ages_and_the_console_marks_it",
+   "phase": "owner-age-2026-12-23",
+   "name": "a decision of the diary ages and the console marks it",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_decision_of_the_diary_ages_and_the_console_marks_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_monday_mail_has_one_line_and_no_other_day_a_word",
+   "phase": "owner-age-2026-12-23",
+   "name": "the monday mail has one line and no other day a word",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_monday_mail_has_one_line_and_no_other_day_a_word",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_the_costliest_and_the_oldest_come_first",
+   "phase": "owner-age-2026-12-23",
+   "name": "the costliest and the oldest come first",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_the_costliest_and_the_oldest_come_first",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_owner_age_1223.py::test_a_living_transient_timer_is_no_failure",
+   "phase": "owner-age-2026-12-23",
+   "name": "a living transient timer is no failure",
+   "run": ".venv/bin/pytest tests/test_owner_age_1223.py::test_a_living_transient_timer_is_no_failure",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_a_question_that_is_no_item_holds_the_turn_once",
+   "phase": "owner-age-2026-12-23",
+   "name": "a question that is no item holds the turn once",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_a_question_that_is_no_item_holds_the_turn_once",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_it_is_silent_when_the_question_is_an_item_or_it_cannot_decide",
+   "phase": "owner-age-2026-12-23",
+   "name": "it is silent when the question is an item or it cannot decide",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_it_is_silent_when_the_question_is_an_item_or_it_cannot_decide",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_question_before_a_closing_line_of_steps_counts",
+   "phase": "owner-age-2026-12-23",
+   "name": "the question before a closing line of steps counts",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_question_before_a_closing_line_of_steps_counts",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_a_russian_question_is_found_by_the_names_in_it",
+   "phase": "owner-age-2026-12-23",
+   "name": "a russian question is found by the names in it",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_a_russian_question_is_found_by_the_names_in_it",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_list_names_what_has_no_item_and_no_answer",
+   "phase": "owner-age-2026-12-23",
+   "name": "the list names what has no item and no answer",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_list_names_what_has_no_item_and_no_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_command_is_the_owners_and_an_unread_list_is_never_empty",
+   "phase": "owner-age-2026-12-23",
+   "name": "the command is the owners and an unread list is never empty",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_command_is_the_owners_and_an_unread_list_is_never_empty",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_chat_questions_1223.py::test_the_sealed_host_reads_the_sessions_as_the_work_user",
+   "phase": "owner-age-2026-12-23",
+   "name": "the sealed host reads the sessions as the work user",
+   "run": ".venv/bin/pytest tests/test_chat_questions_1223.py::test_the_sealed_host_reads_the_sessions_as_the_work_user",
+   "status": "pass"
   }
  ],
- "total_tests": 7480,
+ "total_tests": 7503,
  "checked": "2026-11-22"
 }

@@ -198,10 +198,51 @@ CODE` lists the waits of one project, closed and open: start, end, hours, where.
 codes-only summary `tcp-shared/owner-waits/waits.tsv` (code, open count, first seen of the oldest) for the column
 "Waits on you" of `awb board show`.
 
-An item of a project that waits 21 days or longer since its last touch is parked (his yes U5 of 2026-12-21): it
+A question you have not answered in 14 days stops waiting on you (your word of 2026-12-23, `awb/ownerage.py`, one
+setting `DAYS`). It leaves the list and every count: the owner status, the 08:00 mail, the board, the console, the
+sweep and the list of `awb projects open`. `awb owner status --aged` lists it as one of two:
+
+- "default in force since DATE": the item names a default and nothing in it speaks of an act that cannot be taken
+  back. The session of the project goes on with it and reads so at its start. Nothing is carried out because of the age;
+- "parked, needs his word when it matters": the item has no default or speaks of such an act (send, put, publish,
+  release, pay, order, rotate, revoke, a change in a cloud, a right, a key, in English, German or Russian). No default
+  is taken.
+
+The days count from the date the item starts with, and never from before your list first showed it; an item without a date follows the 21 days below. They start
+again when the text changes or with `awb owner status --unpark HANDLE` (or a project code). OPEN.md is never rewritten.
+The open decisions of `build/OPEN.md` do not age: `ownerage.DECISIONS_AGE` is off, since
+`tests/test_owner_build_decisions_1222.py` lists a decision of 18 days (it checks the reading, but an aged one would be
+missing from its list and its count). They are one line in a long list.
+The hourly record leaves the aged items for the sessions in `tcp-shared/owner-waits/aged.tsv`: code, digest, state and
+day, no text. Failed units, failed deletes, logins, tenants in write mode, held imports and dev asks never age.
+
+Only a fact of today makes an item important, never a word in it. In doubt it is parked, and parked carries nothing out.
+- Money: one line per project, `2 machines and 5 disks live since DATE, about X EUR per day: keep or stop?`
+  (`awb/liveres.py`). It counts what lives in the newest tenant snapshot or in an open lab run and bills; a stopped server
+  is free, its disks are not; RESOURCES.md alone proves nothing. The open questions that name one of these resources merge
+  into the line. The cost comes from the last `awb tenant cost`, else the line says that it is not known. A day not
+  reached in the expiry column of RESOURCES.md, "until DATE" in its note or the tag awb-expiry leaves a resource out.
+- A day in the item that is today or at most 14 days away.
+- An answer to the customer that lies in the project (the item names a file under deliverables/ or a mail folder), for 30
+  days, one line per project.
+- A customer tenant in write mode and a lapsed login, as the checks of the owner status know them.
+
+The list opens with the three costliest and oldest of them. A list of more than 20 lines folds: one line per project for
+its other questions, one for the decisions, one per project for failed ends of lab runs; `awb owner status --all CODE`
+shows them one by one, unclear items are a count, and the console lists the questions one by one for their buttons.
+The 08:00 mail names the three important items and one line with the counts of the rest; a list of at most 8 items goes
+out whole. On a Monday it has one line on the week and one question per project with parked items ("7 old questions
+parked, still relevant?"), at most five projects, the latest work first.
+
+A question asked only in the chat scrolls away. When a project session ends its turn with a question to you that is no
+item of OPEN.md, the stop hook asks it once to write the item with its default and to repeat the question as the last
+line (`awb/chatquestions.py`). It stays silent when it cannot decide, and a question is asked about once.
+`awb owner questions` lists the ones of the last seven days that got no item and no answer.
+
+An owner item without a date that waits 21 days or longer since its last touch is parked (his yes U5 of 2026-12-21): it
 leaves the list and its count and shows under "parked: N items older than 21 days" with its age; `waits.tsv` counts
 it in a section `# parked` after the rows, not in the open count and the console shows it in the panel Parked of
-Decisions. It comes back when it is touched: its text changes, you answer it or `awb owner status --unpark CODE`.
+Decisions. It comes back when it is touched: its text changes, you answer it or `awb owner status --unpark CODE`. An important one stays.
 
 A failed awb unit is the first line of `awb owner status` (`unit: awb-NAME.service FAILED (exit-code) at ...`) and
 was mailed to you when it failed (`awb owner failed`, the template `awb_unit_failed@` every awb-* unit names in

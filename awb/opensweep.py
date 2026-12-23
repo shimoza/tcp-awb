@@ -241,7 +241,23 @@ def sweep(root: Path) -> str:
             # (it marked every one of them as taken) and the row says which items are meant
             shown = "not marked: the receipt (%s) fits the items %s" % (receipt, ", ".join(map(str, fits)))
         rows.append("| %d | %s | %s | %s | %s |" % (n, age, _cell(text), _cell(default), shown))
+    aged = _aged(root, code, items)
+    for state, said in (("default", "default in force, go on with it and do not ask him again"),
+                        ("parked", "parked, needs his word when it matters, no default is in force")):
+        hit = [str(n) for n, item in enumerate(items, 1) if aged.get(item.raw, ("",))[0] == state]
+        if hit:
+            rows += [""] * (not rows[-1].startswith("aged")) + ["aged, item %s: %s" % (", ".join(hit), said)]
     return "\n".join(rows)
+
+
+def _aged(root: Path, code: str, items: list[Item], p: config.Paths | None = None) -> dict[str, tuple]:
+    """{raw line: (state, since)} of the items that wait on him no longer (awb/ownerage.py)."""
+    from awb import ownerage, owneranswer, projects
+
+    text = "\n".join(["## owner", *(item.raw for item in items)])
+    aged = ownerage.of_project(p or config.paths(), code, text)
+    digest = {item.raw: owneranswer.item_hash(projects._plain(item.raw[2:])) for item in items}
+    return {raw: aged[d] for raw, d in digest.items() if d in aged}
 
 
 def _with_closed(text: str, settled: list[str]) -> str:
@@ -292,7 +308,9 @@ def reminder(root: Path, p: config.Paths | None = None) -> str | None:
     """Claim today's reminder under a lock shared by this project's sessions."""
     code = _code(root)
     try:
-        count = len(parse(_read_file(root / "OPEN.md")))
+        items = parse(_read_file(root / "OPEN.md"))
+        aged = _aged(root, code, items, p)
+        count = sum(1 for item in items if item.raw not in aged)
     except FileNotFoundError:
         return None
     if count <= 20:

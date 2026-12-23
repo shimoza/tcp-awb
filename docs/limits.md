@@ -304,7 +304,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | L-WEB-6 | owner-status unit, owner_actions `STALE` | 50 s every 1 min, 300 s | seal/web/awb-owner-status.service:32, awb/tcp/web/owner_actions.py:74 | The owner host (5f25ac264). | "not available yet". | right |
 | L-WEB-7 | web-publish unit, `MAX_PAGE` | 150 s, 4 MB | seal/web/awb-web-publish.service:30, awb/tcp/web/publish.py:72 | T6 (2a723ecda, 407e11996). | Publish fails or refuses. | right |
 | L-WEB-8 | web units `MemoryMax`, `TasksMax`, `LimitNOFILE` | 128M to 768M, 16 to 128, 1024 | seal/web/*.service | Hardening of the web side. | OOM kill or no new thread. | right |
-| L-WEB-9 | `HOLDS_STALE_HOURS`, ownerwaits `STALE_HOURS`, reportcodes `STALE_HOURS` | 3 h each | awb/tcp/web/holds.py:22, awb/ownerwaits.py:41, awb/reportcodes.py:76 | Hourly writers (9a8f71c42, 9d49ae0c5, 6a689684d). | No value shown; the codes file is refused. | right |
+| L-WEB-9 | `HOLDS_STALE_HOURS`, ownerwaits `STALE_HOURS`, reportcodes `STALE_HOURS` | 3 h each | awb/tcp/web/holds.py:22, awb/ownerwaits.py:54, awb/reportcodes.py:76 | Hourly writers (9a8f71c42, 9d49ae0c5, 6a689684d). | No value shown; the codes file is refused. | right |
 
 ## MISC
 
@@ -314,11 +314,13 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | L-MISC-2 | ledger `MAX_MINUTES` | 6000 min | awb/ledger.py:70 | One request at most (bce40a913). | Refused. | right |
 | L-MISC-3 | devask `NEW_HOURS`, `LATE_DAYS` | 24 h, 3 days | awb/devask.py:24-25 | Q-0007 (f78629328, 9a8f71c42). | Shown, then "development is late". | right |
 | L-MISC-4 | projects `IDLE_DAYS` | 30 days | awb/projects.py:84 | Idle project note in the hooks (c0b8a7b49). | A line. | right |
-| L-MISC-5 | paste `KEEP_DAYS`, ownerwaits `KEEP_DAYS`, reportcodes `CLOSED_DAYS` | 7, 60, 30 days | awb/paste.py:44, awb/ownerwaits.py:37, awb/reportcodes.py:69 | Retention (64bf432d9, 9d49ae0c5, 2f1b3ece3). | Removal. | right |
+| L-MISC-5 | paste `KEEP_DAYS`, ownerwaits `KEEP_DAYS`, reportcodes `CLOSED_DAYS` | 7, 60, 30 days | awb/paste.py:44, awb/ownerwaits.py:50, awb/reportcodes.py:69 | Retention (64bf432d9, 9d49ae0c5, 2f1b3ece3). | Removal. | right |
 | L-MISC-6 | ownerwait `IN_USE_HOURS`, `RUN_USED_HOURS`, `BILLED_PULL_HOURS` | 1 h, 24 h, 3 h | awb/ownerwait.py:66-67, :963 | Items of his list (9a8f71c42, 03f738706). | An item appears. | right |
 | L-MISC-7 | codex `RUN_TIMEOUT`, ui `TIMEOUT` | 30 min, 2 days | awb/tcp/codex.py:44, awb/tcp/ui.py:53 | Codex and UI queue, dormant since 2026-11-19 (de05fba87, 1632e8487). | Not in use. | right |
 | L-MISC-8 | owner timers | build failed 60 s, owner status mail 300 s, report-codes 15 min, kb-commit 15 min, work-update 15 min | seal/setup.sh:1691, :1774, seal/work-jobs/*.service | Short oneshots (2f1b3ece3, 626643f64). | The unit fails; the next run goes on. | right |
 | L-MISC-9 | service restarts | `Restart=on-failure`, `RestartSec` 3 to 30 s | seal/*.service, seal/web/*.service | Daemons come back. | Restart. | right |
+| L-MISC-10 | ownerage `DAYS`, `NEAR_DAYS`, `ANSWER_DAYS`, ownerwaits `PARK_DAYS`, ownerwait `LIST_MAX`, `MAIL_WHOLE` | 14, 14, 30, 21 days, 20 lines, 8 items | awb/ownerage.py:35, awb/ownerwaits.py:55 | His words of 2026-12-23 and 2026-12-21. The second is for owner items without a date alone. | A question leaves his list; an important one never does. | right |
+| L-MISC-11 | liveres `SNAPSHOT_DAYS`, `COST_DAYS` | 7, 31 days | awb/liveres.py:30, :31 | An old snapshot or estimate says nothing of today. | The resource is not counted from it; its cost is not known. | right |
 
 ## Display and read caps
 
