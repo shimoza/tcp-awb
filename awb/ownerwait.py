@@ -1797,7 +1797,7 @@ def render(items: list[Item], parked: int, note_lines: list[str] | tuple = (),
             lines.append(it.text)
             continue
         text = "%s  %s" % (it.shown or it.text, UNCLEAR_MARK) if it.unclear else it.shown or it.text
-        if it.important:
+        if it.important and it.important != "security":   # a security line says itself what it is
             text += "  (%s%s)" % (it.important, cost_text(it))
         if it.kind == "export":
             line = "%s: %s  [%s]" % (it.label, text, it.where)
