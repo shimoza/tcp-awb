@@ -34,6 +34,7 @@ logs or raises with a value.
 """
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import os
@@ -42,6 +43,7 @@ import shutil
 import socket
 import sys
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -134,6 +136,7 @@ class Model:
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         self.sent = 0
         self.missed = 0
+        self.causes: Counter = Counter()        # why an ask gave no spans: fixed words and counts, never a text
 
     def ask(self, piece: str) -> list[dict] | None:
         """The spans the model proposes for one piece; None when it did not answer, timed out or gave no valid
@@ -151,11 +154,32 @@ class Model:
                 raise ValueError("answer too large")
             content = json.loads(data.decode("utf-8"))["choices"][0]["message"]["content"]
             spans = parse_spans(content)
-        except Exception:  # noqa: BLE001 - a model that fails costs the piece, never the run
-            spans = None
+            cause = "empty answer" if not str(content or "").strip() else "answer without JSON"
+        except Exception as err:  # noqa: BLE001 - a model that fails costs the piece, never the run
+            spans, cause = None, _cause(err)
         if spans is None:
             self.missed += 1
+            self.causes[cause] += 1
         return spans
+
+
+def _cause(err: Exception) -> str:
+    """One fixed word for an ask that failed; never the text of the error."""
+    if isinstance(err, urllib.error.HTTPError):
+        return "HTTP %d" % err.code
+    reason = getattr(err, "reason", err)
+    if isinstance(reason, TimeoutError):
+        return "timeout"
+    if isinstance(err, (OSError, http.client.HTTPException)):
+        return "no connection"
+    return "answer not read"
+
+
+def causes_text(model) -> str:
+    """` (asks without a list: answer without JSON 30, timeout 11)` or nothing. An ask is repeated in halves, so the
+    counts can be higher than the missed pieces."""
+    causes = getattr(model, "causes", None)
+    return " (asks without a list: %s)" % ", ".join("%s %d" % kv for kv in causes.most_common()) if causes else ""
 
 
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.I)
@@ -599,7 +623,10 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
     except ImportError:
         raise LLMError(MISSING_PACK) from None
     modules = _modules(pack, only)
-    from awb.intake.wipe import lexicon  # noqa: F401  read the word lists before the laptop home is a throw-away one
+    # read the word lists before the laptop home is a throw-away one: the German ones at the import, the Russian
+    # dictionary on its first use (the laptop's measure of 2026-12-23 ran without it and showed a leak of its own)
+    from awb.intake.wipe import lexicon, talk  # noqa: F401
+    talk._russian_words()
     saved = os.environ.get(laptop.HOME_ENV)
     work = Path(tempfile.mkdtemp(prefix="awb-measure-"))
     say("measure: the wipe pack through awb clean (docs), invented cases only; leaks, losses and errors count cases")
@@ -645,7 +672,7 @@ def measure(url: str | None = None, *, use_model: bool = False, only=None, pack:
             say(_measure_line(name, row))
         say(_measure_line("all", {"cases": result["cases"], "rules": result["rules"], "model": result["model"]}))
         if model:
-            say("model: %d pieces sent, %d missed" % (model.sent, model.missed))
+            say("model: %d pieces sent, %d missed%s" % (model.sent, model.missed, causes_text(model)))
         for line in named:
             say("  " + line)
         result["errors"] = result["rules"]["error"] + (result["model"]["error"] if model else 0)

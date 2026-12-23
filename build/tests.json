@@ -49755,8 +49755,29 @@
    "name": "the control lines go from the project of the first copy",
    "run": ".venv/bin/pytest tests/test_unitfail_quiet_1222.py::test_the_control_lines_go_from_the_project_of_the_first_copy",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_causes_1223.py::test_the_measure_reads_the_russian_dictionary_of_the_laptop_not_of_its_throw_away_home",
+   "phase": "laptop-2026-12-23",
+   "name": "the measure reads the russian dictionary of the laptop not of its throw away home",
+   "run": ".venv/bin/pytest tests/test_clean_measure_causes_1223.py::test_the_measure_reads_the_russian_dictionary_of_the_laptop_not_of_its_throw_away_home",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_causes_1223.py::test_a_missed_piece_names_its_cause_and_never_the_answer",
+   "phase": "laptop-2026-12-23",
+   "name": "a missed piece names its cause and never the answer",
+   "run": ".venv/bin/pytest tests/test_clean_measure_causes_1223.py::test_a_missed_piece_names_its_cause_and_never_the_answer",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_clean_measure_causes_1223.py::test_an_answer_that_is_read_has_no_cause",
+   "phase": "laptop-2026-12-23",
+   "name": "an answer that is read has no cause",
+   "run": ".venv/bin/pytest tests/test_clean_measure_causes_1223.py::test_an_answer_that_is_read_has_no_cause",
+   "status": "pass"
   }
  ],
- "total_tests": 7108,
+ "total_tests": 7111,
  "checked": "2026-11-22"
 }
