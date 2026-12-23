@@ -14,7 +14,7 @@ yes or no from the vault and a signed call from the key service, never a name an
 | the key service | holds the keys and secrets of the test tenants in memory and signs the calls a session sends; since week 42 it is also the owner's one door to the bucket (`awb bucket`, `awb import`, `awb fetch`, `awb dataset put`), so no bucket key lives in the environment |
 | the project sessions | Claude Code as the work user, one folder per project, seven hooks, a tool guard, an egress filter that refuses every host outside the list |
 | the knowledge base | checked facts with a grade and an expiry; the fact-check service checks an expired fact again on a test tenant (a check block per fact, a weekly read run, a monthly write run, a watchdog) |
-| the console | the web side behind a sign-in: the projects, the board, the tenants, the project chat and Ask; its page reads the knowledge base, the price lookup and the usage from the reader service (`/api/kb`, `/api/price`, `/api/usage`); the old read-only portal is gone |
+| the console | the web side behind a sign-in: the projects, the board, the tenants, the project chat and Ask; its page reads the knowledge base, the price lookup and the usage from the reader service (`/api/kb`, `/api/price`, `/api/availability`, `/api/usage`); the old read-only portal is gone |
 | the build runner and `awb pr take` | the Workbench builds itself: a task runs as the build user in sandboxed units, a pull request of a cloud session is checked in the same sandbox and taken in with one command, `sudo awb deploy` brings a release live |
 
 ```mermaid
@@ -34,7 +34,7 @@ flowchart LR
   subgraph WEB [" 🌐 Web side, one uid per service "]
     direction TB
     Gateway("🚪 Gateway<br/>sign-in")
-    Reader("📖 Reader service<br/>/api/kb, /api/price, /api/usage")
+    Reader("📖 Reader service<br/>/api/kb, /api/price, /api/availability, /api/usage")
     Ask("💬 Ask and project chat")
     Console("🖥️ Console page")
   end

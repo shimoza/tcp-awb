@@ -52135,8 +52135,50 @@
    "name": "a record of a stand in without the new terms still reads",
    "run": ".venv/bin/pytest tests/test_console_prices_1224.py::test_a_record_of_a_stand_in_without_the_new_terms_still_reads",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_every_service_of_the_check_is_there_with_the_date_of_its_source",
+   "phase": "console-polish-2026-12-24",
+   "name": "every service of the check is there with the date of its source",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_every_service_of_the_check_is_there_with_the_date_of_its_source",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_a_region_says_yes_only_with_a_proof_and_open_without_one",
+   "phase": "console-polish-2026-12-24",
+   "name": "a region says yes only with a proof and open without one",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_a_region_says_yes_only_with_a_proof_and_open_without_one",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_a_host_without_price_lists_and_facts_proves_nothing",
+   "phase": "console-polish-2026-12-24",
+   "name": "a host without price lists and facts proves nothing",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_a_host_without_price_lists_and_facts_proves_nothing",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_the_answer_is_an_error_when_a_list_cannot_be_read",
+   "phase": "console-polish-2026-12-24",
+   "name": "the answer is an error when a list cannot be read",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_the_answer_is_an_error_when_a_list_cannot_be_read",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_the_page_answers_the_question_in_a_sentence_with_its_date",
+   "phase": "console-polish-2026-12-24",
+   "name": "the page answers the question in a sentence with its date",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_the_page_answers_the_question_in_a_sentence_with_its_date",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_console_availability_1224.py::test_a_fact_named_by_its_id_is_found_by_its_id",
+   "phase": "console-polish-2026-12-24",
+   "name": "a fact named by its id is found by its id",
+   "run": ".venv/bin/pytest tests/test_console_availability_1224.py::test_a_fact_named_by_its_id_is_found_by_its_id",
+   "status": "pass"
   }
  ],
- "total_tests": 7448,
+ "total_tests": 7454,
  "checked": "2026-11-22"
 }

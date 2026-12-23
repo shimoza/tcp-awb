@@ -217,6 +217,14 @@ listed", which can mean free or on request. A service without prices in a region
 an error; for eu-ch2 the page says that the Swiss offer has a price list of its own. Only a price list that cannot be
 read is an error with "Try again". On a phone every price is a card with the name of each column.
 
+**Availability** answers "is service X offered in region Y" (`GET /api/availability`, `awb/tcp/web/availability.py`). The
+services and yes or no for the platform come from the lists `awb service check` reads: the latest service description,
+with its date. That document has no table by region, so a region says yes only with a proof: a record in the weekly
+price list of the region (`awb price snapshot`) or a row of `rules/facts-availability.tsv` whose facts still say so, the
+same rows the dataset gets. Without a proof it reads "Not proven", never yes and never no. The service description
+covers eu-de and eu-nl; for eu-ch2 the page says so and gives no answer. A search takes the name, the short name or an
+everyday word of `rules/kb-synonyms.txt` (kafka, bucket, load balancer).
+
 ## Project requests of readers
 
 A reader of the portal cannot create a project: creation and the customer list live on the owner host (T9 step 2),

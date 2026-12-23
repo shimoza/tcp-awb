@@ -1,4 +1,4 @@
-"""The knowledge base, the price lookup and the API usage of the reader service as JSON (step 10 of the F1 plan).
+"""The knowledge base, the price lookup, the offered services and the API usage of the reader service as JSON (step 10 of the F1 plan).
 
 The answers the old portal pages gave (awb/tcp/portal.py, removed on 2026-10-17): the same limits, the same name
 check on every fact, the same price records and the same day counts. Codes, counts and the checked text of a fact;
@@ -30,6 +30,7 @@ NO_ROWS = 'The price list holds no prices for %s in %s.'
 NO_ROWS_HINT = ('Check the short name of the service, for example ecs, evs or rds. A missing price does not say that the '
                 'service is not offered: look under Availability.')
 ECS_HINT = 'More machine types stand under the names ecsflex, ecsnoc, memo, lms, gpu and dins: choose one as service.'
+NO_AVAILABILITY = 'The list of the offered services cannot be read right now.'
 NO_USAGE = 'The usage record is unavailable.'
 _URL = re.compile(r'https://[^\s<>"\']+')
 _UTC = datetime.timezone.utc
@@ -138,6 +139,17 @@ def price_answer(paths: config.Paths, query: dict):
                  'list_date': (getattr(got, 'cached_at', None) or '')[:10] or None}
 
 
+def availability_answer(paths: config.Paths, query: dict):
+    from awb import kb
+    from awb.tcp import factsflavors
+    from awb.tcp.web import availability
+
+    try:
+        return availability.answer(paths, query)
+    except (OSError, ValueError, kb.KBError, factsflavors.TablesError):
+        return 503, {'error': NO_AVAILABILITY}
+
+
 def usage_answer(paths: config.Paths, query: dict):
     from awb.tcp import throttle
 
@@ -156,4 +168,5 @@ def usage_answer(paths: config.Paths, query: dict):
                            'errors': sum(r['errors'] for r in rows)}}
 
 
-ROUTES = {'/api/kb': kb_answer, '/api/price': price_answer, '/api/usage': usage_answer}
+ROUTES = {'/api/kb': kb_answer, '/api/price': price_answer, '/api/availability': availability_answer,
+          '/api/usage': usage_answer}

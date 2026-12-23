@@ -12,6 +12,8 @@ import math
 import re
 from pathlib import Path
 
+from awb import codes
+
 LIMITS, ROOM = 0, 2
 GROUPS = (
     ("maximum", "max", "maximal", "biggest", "largest", "highest", "limit", "limited", "cap", "capped", "quota"),
@@ -32,6 +34,7 @@ TAG = 0.15                      # a tag of the fact names a service the question
 WEAK = 0.45                     # a fact below this share of the best score is left out: it only shares a word
 AMOUNT = 0.5                    # the question asks how much room there is and the fact gives an amount of it
 _AMOUNT_RE = re.compile(r"(?<![\w.])\d[\d,.]*\s?(?:GiB|GB|TiB|TB|PiB|PB)(?![\w/])")
+_ID_RE = re.compile(r"(?i)\b%s\b" % codes.KB_WIDE)
 _FILLER = frozenset("""what which how why who when where much many can could may do does did is are be an am my our your
     we you they there i it its have has get use please big long between""".split())
 """Words of a question that say nothing about the fact it looks for ("how big can", "is there")."""
@@ -48,6 +51,9 @@ def find(text: str, where: Path | None = None) -> list[tuple[float, object, list
     left out. A retired entry never comes."""
     from awb import kb
 
+    ids = {i.upper() for i in _ID_RE.findall(text)}
+    if ids:                                      # an id is a name: the entry itself and nothing that looks like it
+        return [(1.0, e, []) for e in kb.load(where) if e.id in ids and not e.is_retired]
     how_much = bool(re.search(r"(?i)\bhow (?:big|large|much|many)\b", text))
     asked = re.sub(r"[A-Za-z]+(?![\w.-])", lambda m: " " if m.group(0).lower() in _FILLER else m.group(0), text)
     if how_much:

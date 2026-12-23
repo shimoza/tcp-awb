@@ -2387,6 +2387,119 @@ paths:
                   value:
                     error: The answer could not be built. Try again shortly.
       x-awb-state: deployed
+  /api/availability:
+    get:
+      operationId: getAvailability
+      tags:
+        - reference
+      summary: Which service is offered in which region.
+      description: "The services of the latest service description (rules/services.tsv and rules/services-not-offered.txt, the lists awb service check reads) with its date, and per region the proof: the weekly price list of the region and the hand-kept rows of rules/facts-availability.tsv whose facts still say so. No proof is open, never yes or no. Kept ten minutes."
+      responses:
+        "200":
+          description: Every service.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Availability"
+              examples:
+                two-services:
+                  value:
+                    source: service description of T Cloud Public
+                    revision: "2026-11-18"
+                    price_lists:
+                      eu-de: "2026-12-19"
+                      eu-nl: "2026-12-19"
+                    regions:
+                      - eu-de
+                      - eu-nl
+                    swiss_note: The service description covers eu-de and eu-nl. The Swiss offer (eu-ch2) is an offer of its own and no public service description of it was found (checked on 2026-10-08), so nothing here says yes or no for it. Ask Telekom before you promise a service there.
+                    services:
+                      - service: Object Storage Service
+                        short: OBS
+                        names:
+                          - Object Storage Service
+                          - OBS
+                        words:
+                          - bucket
+                        area: Storage
+                        section: "3.3.1"
+                        offered: "yes"
+                        status: offered
+                        note: ""
+                        regions:
+                          eu-de:
+                            offered: "yes"
+                            checked: "2026-12-19"
+                            basis: service description and price list
+                            note: ""
+                            facts: []
+                          eu-nl:
+                            offered: open
+                            checked: null
+                            basis: null
+                            facts: []
+                            note: The service description lists it, but no price list and no fact proves it for this region. Check it first.
+                      - service: Bare Metal Server
+                        short: BMS
+                        names:
+                          - Bare Metal Server
+                          - BMS
+                        words: []
+                        area: ""
+                        section: ""
+                        offered: "no"
+                        status: not offered
+                        note: the documentation or the price API may still know it, which is no offer
+                        regions:
+                          eu-de:
+                            offered: "no"
+                            checked: "2026-11-18"
+                            basis: service description
+                            note: ""
+                            facts: []
+                          eu-nl:
+                            offered: "no"
+                            checked: "2026-11-18"
+                            basis: service description
+                            note: ""
+                            facts: []
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: A list or the knowledge base cannot be read.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-list-of-the-offered:
+                  value:
+                    error: The list of the offered services cannot be read right now.
+                the-answer-could-not-be:
+                  value:
+                    error: The answer could not be built. Try again shortly.
+      x-awb-state: deployed
   /api/usage:
     get:
       operationId: getApiUsage
@@ -9160,6 +9273,153 @@ components:
         - note
         - fetched_at
         - list_date
+    RegionOffer:
+      type: object
+      description: One service in one region.
+      properties:
+        offered:
+          type: string
+          description: "yes or no only with a proof for this region; open: the service description lists the service and nothing proves it for this region."
+          enum:
+            - "yes"
+            - "no"
+            - open
+        checked:
+          type:
+            - string
+            - "null"
+          description: "The day of the proof; null while open."
+        basis:
+          type:
+            - string
+            - "null"
+          description: "What proves it; null while open."
+          enum:
+            - service description
+            - service description and price list
+            - facts
+            - null
+        note:
+          type: string
+          description: What to know about this region, empty without anything.
+        facts:
+          type: array
+          description: The facts behind it.
+          items:
+            type: string
+            pattern: "^KB-[A-Z0-9]{4}$"
+      required:
+        - offered
+        - checked
+        - basis
+        - note
+        - facts
+    ServiceOffer:
+      type: object
+      description: One service of the platform.
+      properties:
+        service:
+          type: string
+          description: The name in the service description.
+        short:
+          type: string
+          description: The short name, empty without one.
+        names:
+          type: array
+          description: Every name of the service.
+          items:
+            type: string
+        words:
+          type: array
+          description: Other words people use for it, for a search.
+          items:
+            type: string
+        area:
+          type: string
+          description: "The area of the service description, for example Storage; empty for a service it does not list."
+        section:
+          type: string
+          description: "The section of the service description; empty for a service it does not list."
+        offered:
+          type: string
+          description: On the platform as a whole.
+          enum:
+            - "yes"
+            - "no"
+        status:
+          type: string
+          description: "The chapter: offered, optional or preview; not offered for one it does not list."
+          enum:
+            - offered
+            - optional
+            - preview
+            - not offered
+        note:
+          type: string
+          description: What to know, for example the day from which it is no longer available.
+        regions:
+          type: object
+          properties:
+            eu-de:
+              "$ref": "#/components/schemas/RegionOffer"
+            eu-nl:
+              "$ref": "#/components/schemas/RegionOffer"
+          required:
+            - eu-de
+            - eu-nl
+      required:
+        - service
+        - short
+        - names
+        - words
+        - area
+        - section
+        - offered
+        - status
+        - note
+        - regions
+    Availability:
+      type: object
+      description: "Which service is offered in which region: the lists of awb service check, with the price list and the facts as the proof for a region."
+      properties:
+        source:
+          type: string
+          enum:
+            - service description of T Cloud Public
+        revision:
+          type: string
+          description: The date of the service description.
+          format: date
+        price_lists:
+          type: object
+          description: "The day of the price list read for a region; left out without one."
+          properties:
+            eu-de:
+              type: string
+              format: date
+            eu-nl:
+              type: string
+              format: date
+        regions:
+          type: array
+          description: The regions of the service description.
+          items:
+            type: string
+        swiss_note:
+          type: string
+          description: Why eu-ch2 has no answer here.
+        services:
+          type: array
+          description: In the order of the service description, then those it does not list.
+          items:
+            "$ref": "#/components/schemas/ServiceOffer"
+      required:
+        - source
+        - revision
+        - price_lists
+        - regions
+        - swiss_note
+        - services
     UsageDay:
       type: object
       description: The calls to the TCP API of one day.

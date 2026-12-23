@@ -1508,6 +1508,9 @@ never a value), as is a gate that cannot run. The root path imports neither
   price, not_offered, free, no_price or unknown, `amount`, `per_month`), the rules of KB-DXYK in one place; `HOURS` is
   730. `price_answer` gives them as `rates` in the order of `records`, with `note`, `fetched_at` and `list_date`.
   `price.REFUSED` starts the reason of a listing for a service name the price API does not know.
+- `awb/tcp/web/availability.py`: `build(paths, today=None) -> dict` puts the rows of `factsflavors.build_availability`
+  into one row per service with `regions[region].offered` yes, no or open; `answer(paths, query) -> (status, data)` keeps
+  it `KEEP_SECONDS` (the snapshots are large and change once a week). Route: `reader_api.ROUTES["/api/availability"]`.
 - `tests/portalpage.py`: `run(code, answers, hash_)` runs the page's own script under node over a tiny DOM.
 
 ## The Ask API (2026-10-13)

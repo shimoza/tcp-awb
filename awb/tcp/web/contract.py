@@ -590,6 +590,25 @@ NO_PRICE_ANSWER = {**PRICE_ANSWER, "service": "dms", "region": "eu-ch2", "total"
                            "of its own in Swiss francs and a price calculator of its own. The public price list read "
                            "here holds only a few rows for eu-ch2 and no server, disk or database (checked on "
                            "2026-10-08). Ask Telekom for a Swiss price."}
+AVAILABILITY_ANSWER = {
+    "source": "service description of T Cloud Public", "revision": "2026-11-18",
+    "price_lists": {"eu-de": "2026-12-19", "eu-nl": "2026-12-19"}, "regions": ["eu-de", "eu-nl"],
+    "swiss_note": "The service description covers eu-de and eu-nl. The Swiss offer (eu-ch2) is an offer of its own and "
+                  "no public service description of it was found (checked on 2026-10-08), so nothing here says yes or no "
+                  "for it. Ask Telekom before you promise a service there.",
+    "services": [
+        {"service": "Object Storage Service", "short": "OBS", "names": ["Object Storage Service", "OBS"],
+         "words": ["bucket"], "area": "Storage", "section": "3.3.1", "offered": "yes", "status": "offered", "note": "",
+         "regions": {"eu-de": {"offered": "yes", "checked": "2026-12-19", "basis": "service description and price list",
+                               "note": "", "facts": []},
+                     "eu-nl": {"offered": "open", "checked": None, "basis": None, "facts": [],
+                               "note": "The service description lists it, but no price list and no fact proves it for "
+                                       "this region. Check it first."}}},
+        {"service": "Bare Metal Server", "short": "BMS", "names": ["Bare Metal Server", "BMS"], "words": [],
+         "area": "", "section": "", "offered": "no", "status": "not offered",
+         "note": "the documentation or the price API may still know it, which is no offer",
+         "regions": {r: {"offered": "no", "checked": "2026-11-18", "basis": "service description", "note": "",
+                         "facts": []} for r in ("eu-de", "eu-nl")}}]}
 USAGE_ANSWER = {"source": "calls to the TCP API", "recorded": True, "month": "2026-10",
                 "days": [{"day": "2026-10-15", "calls": 41, "throttled": 0, "errors": 1, "waited_seconds": 10.2,
                           "services": [{"service": "ecs", "calls": 30}, {"service": "evs", "calls": 11}]},
@@ -955,6 +974,40 @@ def _schemas_price_answer(summary: dict) -> dict:
             "list_date": string("The day of the price list the API answered from; null when it does not say.",
                                 nullable=True),
         }, description="The price records of one service, from the public price API at the moment of the request."),
+        "RegionOffer": obj({
+            "offered": string("yes or no only with a proof for this region; open: the service description lists the "
+                              "service and nothing proves it for this region.", enum=["yes", "no", "open"]),
+            "checked": string("The day of the proof; null while open.", nullable=True),
+            "basis": string("What proves it; null while open.", nullable=True,
+                            enum=["service description", "service description and price list", "facts", None]),
+            "note": string("What to know about this region, empty without anything."),
+            "facts": array(string(pattern="^%s$" % codes.KB_WIDE), "The facts behind it."),
+        }, description="One service in one region."),
+        "ServiceOffer": obj({
+            "service": string("The name in the service description."),
+            "short": string("The short name, empty without one."),
+            "names": array(string(), "Every name of the service."),
+            "words": array(string(), "Other words people use for it, for a search."),
+            "area": string("The area of the service description, for example Storage; empty for a service it does "
+                           "not list."),
+            "section": string("The section of the service description; empty for a service it does not list."),
+            "offered": string("On the platform as a whole.", enum=["yes", "no"]),
+            "status": string("The chapter: offered, optional or preview; not offered for one it does not list.",
+                             enum=["offered", "optional", "preview", "not offered"]),
+            "note": string("What to know, for example the day from which it is no longer available."),
+            "regions": obj({"eu-de": ref("RegionOffer"), "eu-nl": ref("RegionOffer")}),
+        }, description="One service of the platform."),
+        "Availability": obj({
+            "source": string(enum=["service description of T Cloud Public"]),
+            "revision": string("The date of the service description.", format="date"),
+            "price_lists": obj({"eu-de": string(format="date"), "eu-nl": string(format="date")}, required=[],
+                               description="The day of the price list read for a region; left out without one."),
+            "regions": array(string(), "The regions of the service description."),
+            "swiss_note": string("Why eu-ch2 has no answer here."),
+            "services": array(ref("ServiceOffer"), "In the order of the service description, then those it does not "
+                                                   "list."),
+        }, description="Which service is offered in which region: the lists of awb service check, with the price "
+                       "list and the facts as the proof for a region."),
         "UsageDay": obj({
             "day": string("The day.", format="date"),
             "calls": integer("Calls to the TCP API."),
@@ -2728,6 +2781,18 @@ def _reference_paths() -> dict:
                             query("grep", "A part of the id, the flavor or the name."),
                             query("region", "The region, eu-de when left out or unknown.",
                                   enum=["eu-de", "eu-nl", "eu-ch2"])],
+                state="deployed"),
+        },
+        "/api/availability": {
+            "get": operation("getAvailability", "reference", "Which service is offered in which region.", {
+                "200": answer("Every service.", ref("Availability"), {"two-services": AVAILABILITY_ANSWER}),
+                "503": refusal("A list or the knowledge base cannot be read.",
+                               "The list of the offered services cannot be read right now.", ANSWER_FAILED),
+            }, description="The services of the latest service description (rules/services.tsv and "
+                           "rules/services-not-offered.txt, the lists awb service check reads) with its date, and per "
+                           "region the proof: the weekly price list of the region and the hand-kept rows of "
+                           "rules/facts-availability.tsv whose facts still say so. No proof is open, never yes or no. "
+                           "Kept ten minutes.",
                 state="deployed"),
         },
         "/api/usage": {
