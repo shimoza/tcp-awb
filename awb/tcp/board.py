@@ -247,7 +247,7 @@ def page(board: dict) -> str:
                 e(when(board["generated_at"])), STYLE, e(when(board["generated_at"])), s["projects"],
                 len(board.get("parked") or []), s["current"],
                 s["lagging"], s["without_status"],
-                "".join('<p class="lead">%s</p>' % e(board[k]) for k in ("wipe", "build", "recheck", "packages", "imports", "imports_held") if board.get(k))
+                "".join('<p class="lead">%s</p>' % e(board[k]) for k in ("host", "wipe", "build", "recheck", "packages", "imports", "imports_held") if board.get(k))
                 + ('<p class="lead">%s</p>' % e(waits_line(board)) if waits_line(board) else ""), platform, rows,
                 "".join(sections), parked))
 

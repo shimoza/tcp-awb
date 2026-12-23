@@ -51652,8 +51652,15 @@
    "name": "the pdf and the docx carry the parted numbers",
    "run": ".venv/bin/pytest tests/test_html_cell_breaks_1223.py::test_the_pdf_and_the_docx_carry_the_parted_numbers",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_board_host_line_1223.py::test_the_page_carries_the_host_line_as_the_markdown_board_does",
+   "phase": "bughunt-2026-12-23",
+   "name": "the page carries the host line as the markdown board does",
+   "run": ".venv/bin/pytest tests/test_board_host_line_1223.py::test_the_page_carries_the_host_line_as_the_markdown_board_does",
+   "status": "pass"
   }
  ],
- "total_tests": 7379,
+ "total_tests": 7380,
  "checked": "2026-11-22"
 }
