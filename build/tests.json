@@ -53388,8 +53388,50 @@
    "name": "the real answer of the command satisfies the hook",
    "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_the_real_answer_of_the_command_satisfies_the_hook",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_settle_ended_1224.py::test_a_node_of_a_removed_cluster_is_closed_by_a_status_and_leaves_the_owner_list",
+   "phase": "lab-settle-ended-2026-12-24",
+   "name": "a node of a removed cluster is closed by a status and leaves the owner list",
+   "run": ".venv/bin/pytest tests/test_lab_settle_ended_1224.py::test_a_node_of_a_removed_cluster_is_closed_by_a_status_and_leaves_the_owner_list",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_settle_ended_1224.py::test_a_node_whose_cluster_is_not_removed_stays",
+   "phase": "lab-settle-ended-2026-12-24",
+   "name": "a node whose cluster is not removed stays",
+   "run": ".venv/bin/pytest tests/test_lab_settle_ended_1224.py::test_a_node_whose_cluster_is_not_removed_stays",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_settle_ended_1224.py::test_an_item_that_is_the_runs_own_stays_on_the_list_and_is_not_deleted",
+   "phase": "lab-settle-ended-2026-12-24",
+   "name": "an item that is the runs own stays on the list and is not deleted",
+   "run": ".venv/bin/pytest tests/test_lab_settle_ended_1224.py::test_an_item_that_is_the_runs_own_stays_on_the_list_and_is_not_deleted",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_settle_ended_1224.py::test_an_ended_run_is_read_once_a_day",
+   "phase": "lab-settle-ended-2026-12-24",
+   "name": "an ended run is read once a day",
+   "run": ".venv/bin/pytest tests/test_lab_settle_ended_1224.py::test_an_ended_run_is_read_once_a_day",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_settle_ended_1224.py::test_a_pod_goes_with_its_removed_cci_namespace_and_a_cce_object_does_not",
+   "phase": "lab-settle-ended-2026-12-24",
+   "name": "a pod goes with its removed cci namespace and a cce object does not",
+   "run": ".venv/bin/pytest tests/test_lab_settle_ended_1224.py::test_a_pod_goes_with_its_removed_cci_namespace_and_a_cce_object_does_not",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_lab_settle_ended_1224.py::test_the_mail_goes_out_when_the_key_service_does_not_answer",
+   "phase": "lab-settle-ended-2026-12-24",
+   "name": "the mail goes out when the key service does not answer",
+   "run": ".venv/bin/pytest tests/test_lab_settle_ended_1224.py::test_the_mail_goes_out_when_the_key_service_does_not_answer",
+   "status": "pass"
   }
  ],
- "total_tests": 7627,
+ "total_tests": 7633,
  "checked": "2026-11-22"
 }

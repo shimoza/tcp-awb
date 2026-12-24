@@ -49,6 +49,18 @@ MAX_RUNS = 20
 # --------------------------------------------------------------------------- the parts of the status
 
 
+def reread_lab_runs() -> bool:
+    """The daily status read of every lab run before the mail of the owner: the key service reads the old leftovers
+    again and closes what is proven gone (labadmin.reread_stale, settle_ended). Reads only; a key service that does
+    not answer never holds the mail."""
+    from awb import labclient
+
+    try:
+        return bool(labclient._request({"op": "lab_run", "action": "status", "project": None}).get("ok"))
+    except Exception:                                   # noqa: BLE001 - the list goes out either way
+        return False
+
+
 def daemons() -> dict:
     from awb import deploy
 
@@ -925,6 +937,7 @@ def main(argv: list[str] | None = None) -> int:
                 from awb import channels as ch
                 from awb.tcp import channelwatch  # noqa: F401  (fills ch.PLATFORM)
 
+                reread_lab_runs()
                 word = ownerwait.mail(send=keys.send_mail)
                 print("awb owner: mail %s" % word)
                 # the delivery check of every day and the test mail of the week (awb/channels.py)

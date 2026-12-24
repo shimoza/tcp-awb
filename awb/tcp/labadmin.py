@@ -71,6 +71,7 @@ again.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -1846,6 +1847,47 @@ def reread_stale(svc, p, project: str | None) -> list[tuple]:
         except Exception:                               # noqa: BLE001 - a tenant that cannot sign reads nothing
             continue
         marked += _mark_gone(svc, p, alias, login, items, "status read")
+    return marked
+
+
+def settle_ended(svc, p, project: str | None) -> list[tuple]:
+    """`awb lab run status`: the "not recorded" rows of an ended run are settled as its end settles them, with reads
+    alone (`_settle_unrecorded`, `_settle_cluster_objects`, `_settle_children`). The end learnt these rules after many
+    runs had ended, so a node of a gone cluster or the config of a gone identity provider stayed in `awb owner status`
+    for weeks (2026-12-24: 17 rows of three projects). The reads work on a copy: only a row they prove gone is taken
+    over; an item found as the run's own stays "not recorded", because only an end may delete it. Each run once a day,
+    never on a customer tenant. Returns the (run, n) closed."""
+    marked: list[tuple] = []
+    for run in load_runs(p):
+        last = _age(run.get("settle_read_at")) if run.get("settle_read_at") else None
+        if run.get("state") != "ended" or (project is not None and run.get("project") != project) \
+                or (last is not None and last < STALE_SECONDS) \
+                or not any(c.get("state") == "unrecorded" for c in run.get("created", [])) \
+                or _is_customer(svc, run.get("tenant")):
+            continue
+        work = copy.deepcopy(run)
+        try:
+            _t, login = _tenant(svc, run["tenant"], run["project"])
+            _settle_unrecorded(svc, work, run["tenant"], login, p)
+            _settle_cluster_objects(svc, work, run["tenant"], login)
+            _settle_children(work)
+        except Exception:                               # noqa: BLE001 - a tenant that cannot sign settles nothing
+            continue
+        gone = {c.get("n"): c for c in work.get("created", []) if c.get("state") == "removed" and c.get("n")}
+        with svc.lab.lock:
+            now = next((r for r in load_runs(p) if r.get("id") == run["id"] and r.get("state") == "ended"), None)
+            if now is None:
+                continue
+            for c in now.get("created", []):
+                if c.get("state") == "unrecorded" and c.get("n") in gone:
+                    proof = gone[c["n"]]
+                    c.update(state="removed", removed_in="status read", note=proof.get("note"),
+                             settled=proof.get("settled") or {"read": proof.get("note"), "at": _now()})
+                    c.pop("doubt", None)
+                    c.pop("error", None)
+                    marked.append((run["id"], c["n"]))
+            now["settle_read_at"] = _now()
+            save(p, now)
     return marked
 
 
@@ -3704,6 +3746,15 @@ def _end(svc, run: dict, alias: str, login: dict, p, persist: bool = True) -> di
 WENT_WITH = "went with the %s the end removed: it has no delete of its own"
 
 
+def _in_namespace(d: dict, parent: dict) -> bool:
+    """True when `d` is an object of CCI inside the namespace `parent` deletes. CCI has one set of namespaces per
+    project and region, so the name says which one; the namespaces of CCE clusters repeat and prove nothing here."""
+    child, top = _segs(d.get("path")), _segs(parent.get("path"))
+    return family(str(d.get("service") or "")) == "cci" and d.get("region") == parent.get("region") \
+        and len(top) >= 2 and top[-2] == "namespaces" and "namespaces" in child \
+        and child[child.index("namespaces") + 1:][:1] == [top[-1]] and child[-1] != top[-1]
+
+
 def _settle_children(run: dict) -> int:
     """A "not recorded" row that lies below a resource the end removed went with it (ask 2026-12-21-tcp-bqxi-2: the
     OpenID Connect config of an identity provider has no delete of its own and goes with the provider, and the end
@@ -3717,7 +3768,7 @@ def _settle_children(run: dict) -> int:
         if c.get("state") != "unrecorded" or not d.get("path"):
             continue
         parent = next((label for g, label in gone if g.get("service") == d.get("service") and g.get("path")
-                       and under(d["path"], g["path"])), None)
+                       and (under(d["path"], g["path"]) or _in_namespace(d, g))), None)
         if parent is not None:
             c["state"], c["note"] = "removed", WENT_WITH % parent
             c.pop("error", None)
@@ -4030,6 +4081,7 @@ def serve_run(svc, req: dict, uid: int, caller) -> dict:
         else:
             project = _project(svc, req, uid, caller)
         reread_stale(svc, p, project)
+        settle_ended(svc, p, project)
         rows = []
         for run in load_runs(p):
             if project is not None and run.get("project") != project:

@@ -960,6 +960,9 @@ def _publish_notes(path: Path | None, now: datetime.datetime | None, p: config.P
     return [line]
 
 
+NOT_RECORDED = "not recorded, not proven gone"
+
+
 def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
     """The lab runs that need him: open for more than two hours or ended with failed deletes (labruns.attention),
     each with its leftovers by kind and the command the project session runs; then every create kept on purpose
@@ -989,6 +992,10 @@ def lab_run_items(p: config.Paths, now: float | None = None) -> list[Item]:
             failed = sum(1 for c in left if c.get("state") in ("failed", "unrecorded", "unproven"))
             text = "lab run on %s ended with %d failed delete%s: %s" % (run["tenant"], failed,
                                                                        "" if failed == 1 else "s", kinds)
+            if failed == sum(1 for c in left if c.get("state") == "unrecorded"):
+                # no delete failed: the answer of the create named no id and no read proved the thing gone yet
+                text = "lab run on %s ended with %d create%s %s: %s" % (run["tenant"], failed,
+                                                                       "" if failed == 1 else "s", NOT_RECORDED, kinds)
         used = (run["why"] == "open" and not run.get("held") and run.get("last_ts") is not None
                 and clock - float(run["last_ts"]) < RUN_USED_HOURS * 3600)
         out.append(Item(str(run.get("project") or "?"), _short(text), WHERE_SESSION,
@@ -1462,7 +1469,8 @@ def fold(shown: list[Item], items: list[Item]) -> list[Item]:
         if n == 1:
             out[out.index(line)] = mine[0]
         elif what == "failed":
-            line.text, line.waited = "%d lab runs ended with failed deletes" % n, max(i.waited or 0.0 for i in mine)
+            what_left = "creates " + NOT_RECORDED if all(NOT_RECORDED in i.source for i in mine) else "failed deletes"
+            line.text, line.waited = "%d lab runs ended with %s" % (n, what_left), max(i.waited or 0.0 for i in mine)
             line.block = "\n".join(dict.fromkeys(i.block for i in mine if i.block))
         else:
             line.kind, line.where, line.text = "", "", "%d answers of development are late: awb dev status" % n
