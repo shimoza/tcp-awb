@@ -677,14 +677,16 @@ def _os_matches(tier: str, record_os: str) -> bool:
     return tier.replace(" ", "") in (record_os or "").lower().replace(" ", "")
 
 
-def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: int = HOURS_PER_MONTH) -> dict:
+def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: int = HOURS_PER_MONTH,
+             facts: rvtools.Facts | None = None) -> dict:
     """Price every mapped row and record the totals with awb calc. Returns {"rows", "total", "calc", "left_out",
     "total_own", "calc_own", "open"}.
 
     The OS licence follows awb/tcp/licences.py `decision`: a machine with an own licence takes the open Linux row, every
     other one the row of its OS. While it is open (and for an own Windows licence, which needs a dedicated host) the
     column without_licence shows the open Linux row beside it. `total_own` is the total when every open Linux machine
-    brings its own licence; Windows stays in the price there, since a shared machine may not run an own one."""
+    brings its own licence; Windows stays in the price there, since a shared machine may not run an own one. With
+    `facts` that rule is told only while its fact stands (the command passes them), else the licence is open."""
     region, rows = load_mapping(project)
     inv = {r["row"]: r for r in load_inventory(project)["rows"]}
     f = fetch_region(region or "eu-de")
@@ -705,7 +707,7 @@ def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: i
             continue
         src = inv.get(m["row"], {})
         tier = os_tier(src.get("os", ""))
-        licence = licences.decision(src, tier)
+        licence = licences.decision(src, tier, facts)
         linux = [r for r in by_flavor.get(m["flavor"], []) if _os_matches("open linux", r.os)]
         if licence == licences.OWN:
             tier = "open linux"
@@ -740,7 +742,9 @@ def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: i
         out.append(line)
     head = ("# estimate per month, %s, TCP %s, %s; machines only (no disks, network or licences beyond the OS); "
             "line totals rounded half up to the cent; licence: how the OS licence is taken, without_licence: the open Linux "
-            "row while that is open (own Windows licences run on a dedicated host only, which is not priced here)" % (term, region or "eu-de", f.source_line()))
+            "row while that is open%s" % (term, region or "eu-de", f.source_line(),
+                                          " (own Windows licences run on a dedicated host only, which is not priced here)"
+                                          if facts is None or licences.host_only(facts) else ""))
     lines = [head, "\t".join(ESTIMATE_FIELDS)]
     lines += ["\t".join(str(r[k]) for k in ESTIMATE_FIELDS) for r in out]
     _write(_folder(project) / (ESTIMATE % term), "\n".join(lines) + "\n")
@@ -1031,7 +1035,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.term not in price.TERMS:
                 print("awb migrate: the term must be one of %s" % ", ".join(price.TERMS), file=sys.stderr)
                 return 2
-            res = estimate(project, lambda r: price.fetch(None, r), args.term, args.hours)
+            res = estimate(project, lambda r: price.fetch(None, r), args.term, args.hours,
+                           rvtools.Facts())
             print("estimate: %d rows priced, %d left out%s" % (sum(1 for r in res["rows"] if r["status"] == "ok"),
                                                               len(res["left_out"]),
                                                               " (%s)" % ", ".join(res["left_out"]) if res["left_out"] else ""))

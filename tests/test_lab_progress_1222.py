@@ -116,7 +116,17 @@ def test_the_progress_carries_no_text_of_the_session(session, tmp_path):
     fx.assert_no_fixture_name(json.dumps(_record(svc, run)))
 
 
-def test_the_command_reports_the_progress_and_leaves_state_md_alone(svc, fake, tmp_path, monkeypatch, capsys):
+def day_of(minutes: int) -> str:
+    """The day the text carries when the time in so many minutes is on another German day than now, else nothing."""
+    from awb import when
+
+    then = when.now() + dt.timedelta(minutes=minutes)
+    return "" if then.date() == when.now().date() else then.strftime("%m-%d ")
+
+
+def test_the_command_reports_the_progress_at_any_hour_and_leaves_state_md_alone(svc, fake, tmp_path, monkeypatch, capsys):
+    """Replaces test_the_command_reports_the_progress_and_leaves_state_md_alone (2026-12-24: in the last 20 minutes of
+    a day the next check is tomorrow and its text carries the day; the old test failed then)."""
     folder = tmp_path / "projects" / PROJECT
     folder.mkdir(parents=True)
     (folder / "SCOPE.md").write_text("# %s\n\n- code: %s\n" % (PROJECT, PROJECT), encoding="utf-8")
@@ -128,9 +138,10 @@ def test_the_command_reports_the_progress_and_leaves_state_md_alone(svc, fake, t
     assert labclient.run_main(["start", "--tenant", LAB, "--note", "wait for the cluster"]) == 0
     run = (folder / "notes" / "lab-runs" / ("%s.open" % LAB)).read_text().strip()
     capsys.readouterr()
+    day = day_of(20)
     assert labclient.run_main(["progress", "3", "7", "--next", "20"]) == 0
     out = capsys.readouterr().out
-    assert re.search(r"run %s on \S+: step 3 of 7, next check \d\d:\d\d ME(S)?Z" % run, out)
+    assert re.search(r"run %s on \S+: step 3 of 7, next check %s\d\d:\d\d ME(S)?Z" % (run, day), out)
     assert _record(svc, run)["progress"]["step"] == 3
     line = labclient.progress(4, 7)                                               # the same from a script of the run
     assert re.fullmatch(r"step 4 of 7, reported \d\d:\d\d ME(S)?Z", line)
@@ -199,7 +210,9 @@ def test_the_api_contract_names_the_progress():
     assert contract.check(doc) == []
 
 
-def test_the_owner_page_shows_the_progress_under_its_run():
+def test_the_owner_page_shows_the_progress_under_its_run_at_any_hour():
+    """Replaces test_the_owner_page_shows_the_progress_under_its_run (2026-12-24: in the last 20 minutes of a day the
+    next check is tomorrow and the page writes its date; the old test failed then)."""
     from tests.test_console_grants_runs import CODE, GOOD, RUN
 
     state = json.loads(json.dumps(GOOD))
@@ -207,9 +220,10 @@ def test_the_owner_page_shows_the_progress_under_its_run():
     assert len(plain) == 1                                                        # no progress: the row alone
     soon = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
     state["lab_runs"][0]["progress"] = {"step": 3, "of": 7, "at": "2026-11-28T09:00:00Z", "next": soon}
+    day = r"\d{4}-\d\d-\d\d " if day_of(20) else ""
     rows = owner_page(state)["runs"]
     assert len(rows) == 2 and rows[0][:2] == [CODE, RUN]
-    assert re.fullmatch(r"step 3 of 7, next check \d\d:\d\d ME(S)?Z", rows[1][0])
+    assert re.fullmatch(r"step 3 of 7, next check %s\d\d:\d\d ME(S)?Z" % day, rows[1][0])
     state["lab_runs"][0]["progress"]["next"] = "2026-11-28T09:20:00Z"
     assert owner_page(state)["runs"][1][0] == "step 3 of 7, check was due 2026-11-28 10:20 MEZ"
     state["lab_runs"][0]["progress"]["next"] = None

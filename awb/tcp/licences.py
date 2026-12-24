@@ -160,6 +160,11 @@ def _linux(name: str, vendor: str, tier: str, guide: str | None, topic: Topic | 
     return Product(name, vendor, _tier(tier), own, own, proof, topics, () if topic else (Rest(ask),))
 
 
+_EDITION = Rest("Customer: which edition of Oracle Database is it?",
+                Answer(YES, "The Oracle-optimized servers of TCP take the Enterprise Edition only",
+                       (("KB-U7RP", r"Enterprise Edition with the customer's own license \(BYOL\) only"),)))
+_EDITION_RE = re.compile(r"\boracle\b[^,;/+]*\b(enterprise|standard|express|personal|EE|SE ?[12]?|XE)\b", re.I)
+"""The software column names the edition of the Oracle database, not the one of another product beside it."""
 _COUNT = r"No Oracle document gives a vCPU count for a shared ECS or for part of a Dedicated Host"
 
 PRODUCTS = {p.name: p for p in (
@@ -212,9 +217,7 @@ PRODUCTS = {p.name: p for p in (
                  YES, "one Enterprise Edition licence for every 4 vCPUs",
                  (("KB-SCPY", r"One Oracle Database Enterprise Edition licence is needed for every 4 vCPUs"),)),
                    "Telekom: how many Oracle licences do the Oracle-optimized servers need?")),
-            (Rest("Customer: which edition of Oracle Database is it?",
-                  Answer(YES, "The Oracle-optimized servers of TCP take the Enterprise Edition only",
-                         (("KB-U7RP", r"Enterprise Edition with the customer's own license \(BYOL\) only"),))),)),
+            (_EDITION,)),
 )}
 
 TIER_PRODUCT = {"windows": "Windows Server", "red hat": "Red Hat Enterprise Linux", "suse linux": "SUSE Linux Enterprise",
@@ -238,15 +241,23 @@ def statement(text: str) -> str:
     return OWN if own else IN_PRICE
 
 
-def decision(row: dict, tier: str) -> str:
-    """How the estimate takes the OS licence of a machine whose OS falls under `tier` of the price records."""
+def host_only(facts: Facts) -> bool:
+    """Whether the facts still say that an own Windows licence may not run on a shared machine."""
+    return PRODUCTS["Windows Server"].shared.read(facts)[0] == NO
+
+
+def decision(row: dict, tier: str, facts: Facts | None = None) -> str:
+    """How the estimate takes the OS licence of a machine whose OS falls under `tier` of the price records. With
+    `facts` the dedicated host of an own Windows licence is told only while its fact stands, else it is open."""
     if tier not in TIER_PRODUCT:
         return NO_LICENCE
     text = row.get("licence") or ""
     said = statement(text)
     if said == OWN and databases(row) and not _OS_RE.search(text):
         said = UNDECIDED                # his licence may be the one of the database: he is asked
-    return OWN_HOST if said == OWN and tier == "windows" else said
+    if said == OWN and tier == "windows":
+        return OWN_HOST if facts is None or host_only(facts) else UNDECIDED
+    return said
 
 
 _OS_RE = re.compile(r"windows|red ?hat|rhel|suse|sles|linux|operating system|betriebssystem|\bos\b", re.I)
@@ -291,15 +302,10 @@ def render(inv: dict, facts: Facts, tier_of, stamp: str) -> str:
         held_ids = asked.setdefault(question, [])
         held_ids += [i for i in ids if i not in held_ids]
 
+    named_edition = {r["row"] for r, _ in rows if _EDITION_RE.search(r.get("software") or "")}
+
     def of(name: str) -> list[str]:
         return [r["row"] for r, _, p in held if name in p]
-
-    host_only = PRODUCTS["Windows Server"].shared.read(facts)[0] == NO
-
-    def taken(row: dict, tier: str) -> str:
-        """The decision of the estimate; that Windows needs a dedicated host is told while its fact stands."""
-        said = decision(row, tier)
-        return UNDECIDED if said == OWN_HOST and not host_only else said
 
     for name in names:
         out += ["## %s (%s)" % (name, ", ".join(of(name))), ""]
@@ -325,13 +331,15 @@ def render(inv: dict, facts: Facts, tier_of, stamp: str) -> str:
             for q in [t.question] if t.answer.problem(facts) else [x.text(facts) for x in t.rest]:
                 ask(q, rows_)
         for x in p.questions if rows_ else ():
-            ask(x.text(facts), rows_)
+            open_rows = [i for i in rows_ if not (x is _EDITION and i in named_edition)]
+            if open_rows:
+                ask(x.text(facts), open_rows)
 
     out += ["## Machines", "", "| row | product | the customer says | OS licence in the estimate |", "|---|---|---|---|"]
     for r, t, p in held:
         if p:
             said = " ".join((r.get("licence") or "nothing").split()).replace("|", "/")
-            out.append("| %s | %s | %s | %s |" % (r["row"], ", ".join(p), said, taken(r, t) or "none needed"))
+            out.append("| %s | %s | %s | %s |" % (r["row"], ", ".join(p), said, decision(r, t, facts) or "none needed"))
     if not any(p for _, _, p in held):
         out.append("| none | | | |")
     open_ = [r["row"] for r, t, _ in held if decision(r, t) == UNDECIDED]

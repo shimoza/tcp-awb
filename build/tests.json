@@ -47734,10 +47734,10 @@
    "status": "pass"
   },
   {
-   "id": "tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_and_leaves_state_md_alone",
+   "id": "tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_at_any_hour_and_leaves_state_md_alone",
    "phase": "lab-fixes-2026-12-22",
-   "name": "the command reports the progress and leaves state md alone",
-   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_and_leaves_state_md_alone",
+   "name": "the command reports the progress at any hour and leaves state md alone",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_command_reports_the_progress_at_any_hour_and_leaves_state_md_alone",
    "status": "pass"
   },
   {
@@ -47762,10 +47762,10 @@
    "status": "pass"
   },
   {
-   "id": "tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run",
+   "id": "tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run_at_any_hour",
    "phase": "lab-fixes-2026-12-22",
-   "name": "the owner page shows the progress under its run",
-   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run",
+   "name": "the owner page shows the progress under its run at any hour",
+   "run": ".venv/bin/pytest tests/test_lab_progress_1222.py::test_the_owner_page_shows_the_progress_under_its_run_at_any_hour",
    "status": "pass"
   },
   {
@@ -53187,10 +53187,10 @@
    "status": "pass"
   },
   {
-   "id": "tests/test_migrate_licence_facts_1223.py::test_only_what_nobody_wrote_down_is_asked_of_the_right_one_and_once",
+   "id": "tests/test_migrate_licence_facts_1223.py::test_only_what_nobody_wrote_down_is_asked_and_never_an_edition_the_customer_named",
    "phase": "migrate-licence-facts-2026-12-23",
-   "name": "only what nobody wrote down is asked of the right one and once",
-   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_only_what_nobody_wrote_down_is_asked_of_the_right_one_and_once",
+   "name": "only what nobody wrote down is asked and never an edition the customer named",
+   "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_only_what_nobody_wrote_down_is_asked_and_never_an_edition_the_customer_named",
    "status": "pass"
   },
   {
@@ -53430,8 +53430,43 @@
    "name": "the mail goes out when the key service does not answer",
    "run": ".venv/bin/pytest tests/test_lab_settle_ended_1224.py::test_the_mail_goes_out_when_the_key_service_does_not_answer",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_small_faults_1224.py::test_a_mode_typed_on_a_machine_without_customer_tenants_names_the_machine",
+   "phase": "small-faults-2026-12-24",
+   "name": "a mode typed on a machine without customer tenants names the machine",
+   "run": ".venv/bin/pytest tests/test_small_faults_1224.py::test_a_mode_typed_on_a_machine_without_customer_tenants_names_the_machine",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_small_faults_1224.py::test_a_mistyped_alias_on_the_host_shows_the_customer_tenants_it_holds",
+   "phase": "small-faults-2026-12-24",
+   "name": "a mistyped alias on the host shows the customer tenants it holds",
+   "run": ".venv/bin/pytest tests/test_small_faults_1224.py::test_a_mistyped_alias_on_the_host_shows_the_customer_tenants_it_holds",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_small_faults_1224.py::test_the_estimate_tells_the_dedicated_host_only_while_its_fact_stands",
+   "phase": "small-faults-2026-12-24",
+   "name": "the estimate tells the dedicated host only while its fact stands",
+   "run": ".venv/bin/pytest tests/test_small_faults_1224.py::test_the_estimate_tells_the_dedicated_host_only_while_its_fact_stands",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_small_faults_1224.py::test_the_estimate_command_reads_the_facts",
+   "phase": "small-faults-2026-12-24",
+   "name": "the estimate command reads the facts",
+   "run": ".venv/bin/pytest tests/test_small_faults_1224.py::test_the_estimate_command_reads_the_facts",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_small_faults_1224.py::test_the_edition_of_oracle_is_asked_only_when_it_is_not_named",
+   "phase": "small-faults-2026-12-24",
+   "name": "the edition of oracle is asked only when it is not named",
+   "run": ".venv/bin/pytest tests/test_small_faults_1224.py::test_the_edition_of_oracle_is_asked_only_when_it_is_not_named",
+   "status": "pass"
   }
  ],
- "total_tests": 7633,
+ "total_tests": 7638,
  "checked": "2026-11-22"
 }

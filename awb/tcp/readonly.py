@@ -569,6 +569,17 @@ def write_kind(store, alias: str, auth: str | None = None) -> str:
     raise ReadonlyError("refused: %s has no whole write credential: %s is missing" % (alias, ", ".join(missing)))
 
 
+def not_here_line(alias: str, known) -> str:
+    """Why this machine cannot switch the mode of `alias`: its keys.conf does not hold it. The owner typed the command
+    on another machine once (2026-12-24), so the line names this one and says where the command belongs."""
+    import socket
+
+    here = "this machine is %s, and its keys.conf holds %s" % (
+        socket.gethostname(), "the customer tenants " + ", ".join(sorted(known)) if known else "no customer tenant")
+    return ("nothing changed: %s is not a customer tenant here, only those have a mode; %s. If the Workbench host is "
+            "another machine, run the command there" % (alias, here))
+
+
 def set_mode(alias: str, mode: str, note: str | None = None, *, store=None, settings_path: Path | None = None,
              today: str | None = None) -> list[str]:
     """Switch a customer tenant to write or back to readonly in keys.conf (the tenant_write line, with the day and the
@@ -585,7 +596,7 @@ def set_mode(alias: str, mode: str, note: str | None = None, *, store=None, sett
         raise ReadonlyError("a mode is write or readonly")
     settings = xchg.read_settings(settings_path)
     if alias not in of_settings(settings):
-        raise ReadonlyError("%s is not a customer tenant (awb tenant add-readonly): only those have a mode" % alias)
+        raise ReadonlyError(not_here_line(alias, of_settings(settings)))
     modes = tenantmode.of_settings(settings)
     if mode == "readonly":
         if modes.pop(alias, None) is None:

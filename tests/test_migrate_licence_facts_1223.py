@@ -91,10 +91,12 @@ def test_a_rule_of_a_vendor_is_shown_as_his_rule_with_its_fact(mig):  # noqa: F8
     assert "shared ECS: open, no Oracle document gives a count" in section(text, "Oracle Database")
 
 
-def test_only_what_nobody_wrote_down_is_asked_of_the_right_one_and_once(mig):  # noqa: F811
+def test_only_what_nobody_wrote_down_is_asked_and_never_an_edition_the_customer_named(mig):  # noqa: F811
+    """Replaces test_only_what_nobody_wrote_down_is_asked_of_the_right_one_and_once (2026-12-24: the software of R-12
+    names the Enterprise edition, so the question for it is gone; all the rest is as before)."""
     asked = questions(licences_text(mig))
     assert [q.split(":")[0] for q in asked] == ["Customer", "Telekom", "Microsoft", "Red Hat or Telekom", "SUSE", "Oracle",
-                                               "Oracle", "Customer", "Customer", "Telekom", "Telekom"]
+                                               "Oracle", "Customer", "Telekom", "Telekom"]
     outsourcer = [q for q in asked if "Authorized Outsourcer" in q]
     assert len(outsourcer) == 1 and outsourcer[0].endswith("[KB-6F4P] (R-2, R-3, R-5)")
     assert not any(q.startswith(("Microsoft: which own", "Red Hat: do the terms", "SUSE: do the terms")) for q in asked)

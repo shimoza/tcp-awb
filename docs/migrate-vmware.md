@@ -66,7 +66,8 @@ within 12 months or later, with the date. A version nobody knows stays a check.
 | nothing, or not clear | the row of the OS, the open Linux row beside it | the Windows row, the open Linux row beside it |
 
 The second total shows what the open Linux rows cost with own licences. The licence of SQL Server or an Oracle database
-is in no ECS price and so in no total.
+is in no ECS price and so in no total. That an own Windows licence needs a dedicated host is told only while its fact
+stands; without it the licence is open. The edition of an Oracle database is asked only when `Software` does not name it.
 
 ## A worked example
 
@@ -115,7 +116,6 @@ written: migration/obstacles.tsv; say in migration/discover.md what happens with
 - SUSE: is TCP an eligible public cloud for own subscriptions? The page of SUSE does not name it [KB-NUMG] (R-11)
 - Oracle: do the terms of the subscription allow its use at a cloud provider and what does the customer have to show? (R-12)
 - Oracle: how many cores count for a database on a shared ECS and on a part of a dedicated host? The answer is needed in writing (R-12)
-- Customer: which edition of Oracle Database is it? The Oracle-optimized servers of TCP take the Enterprise Edition only [KB-U7RP] (R-12)
 - Customer: do his own licences cover the operating system or the database only? (R-12)
 - Telekom: at which price row is a Linux ECS with an own licence billed? The estimate takes the open Linux row. The user guide says that the customer does not pay for the OS licence, no document names the row [KB-TIGS] (R-1)
 - Telekom: the Microsoft clause of the service description names Windows Server 2016, 2019 and 2022 only [KB-6EWX], what holds for the other versions? (R-5)
