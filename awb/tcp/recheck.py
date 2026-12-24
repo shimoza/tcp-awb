@@ -83,6 +83,7 @@ before `kb how` attaches it.
 """
 from __future__ import annotations
 
+import contextlib
 import datetime
 import json
 import os
@@ -922,6 +923,10 @@ class Recheck:
             else:
                 o.written = "not written: the inventory differs"
             self.step("6 write back %s: %s" % (o.entry.id, o.written))
+        if code == EXIT_OK and outcomes and all(refused_whole(o) for o in outcomes):
+            code = EXIT_STOPPED                       # not one call was let through: a fault of the run, no weak facts
+            said = _clean_text(str(outcomes[0].answers[0].get("error", "")), self.handles)[:ERROR_CHARS]
+            self.err("awb kb recheck-run: the key service refused every call, nothing was checked: %s" % said)
         self.result(p, outcomes, skipped, code, inv_state)
         self.history(p, outcomes, skipped, write_back)
         try:
@@ -973,6 +978,11 @@ class Recheck:
         n = {v: sum(1 for o in outcomes if o.verdict == v) for v in VERDICTS}
         self.out("recheck: %d confirmed, %d refuted, %d undecided, %d for the owner; evidence %s"
                  % (n["confirmed"], n["refuted"], n["undecided"], len(p.owner), self.rel(self.dir)))
+
+
+def refused_whole(o: Outcome) -> bool:
+    """The key service refused every call of the entry (no answer of the cloud and no timeout: `ok` is false)."""
+    return bool(o.answers) and not any(a.get("ok") for a in o.answers)
 
 
 def record_refuted(entry_id: str, day: datetime.date) -> None:
@@ -1100,7 +1110,16 @@ def run(tier: str, ids, project: str | None, tenant: str | None, *, dry_run: boo
         return EXIT_STOPPED
     job = Recheck(tier, project, tenant, folder, handles, send=send, clock=clock, sleep=sleep, now=now, where=where,
                   out=out, err=err, cap_minutes=cap_minutes)
-    return job.execute(p)
+    # The key service takes a call of the work user only from the folder of the project it names (its key token is read
+    # from the working folder), and the timer starts in the home folder: the run goes into the project folder itself.
+    try:
+        with contextlib.chdir(folder):
+            return job.execute(p)
+    except (FileNotFoundError, NotADirectoryError, PermissionError) as e:
+        if e.filename is None or Path(e.filename) != folder:
+            raise
+        err("awb kb recheck-run: the folder of %s cannot be entered" % project)
+        return EXIT_STOPPED
 
 
 TRY_DIR = "recheck-try"

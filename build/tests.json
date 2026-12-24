@@ -40734,6 +40734,20 @@
    "status": "passing"
   },
   {
+   "id": "RF1224-01",
+   "phase": "recheck-folder",
+   "name": "recheck: the timer run starts in the home folder and calls from the project folder",
+   "run": ".venv/bin/pytest tests/test_recheck.py::test_the_timer_run_starts_in_the_home_folder_and_calls_from_the_project_folder",
+   "status": "passing"
+  },
+  {
+   "id": "RF1224-02",
+   "phase": "recheck-folder",
+   "name": "recheck: a run whose every call is refused fails and says why",
+   "run": ".venv/bin/pytest tests/test_recheck.py::test_a_run_whose_every_call_is_refused_fails_and_says_why",
+   "status": "passing"
+  },
+  {
    "id": "LV1210-01",
    "phase": "lab-login-values",
    "name": "key service: its login names are masked in a JSON field, a DESCRIBE line and free text in any case",
@@ -53509,6 +53523,6 @@
    "status": "pass"
   }
  ],
- "total_tests": 7644,
+ "total_tests": 7646,
  "checked": "2026-11-22"
 }

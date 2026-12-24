@@ -155,6 +155,39 @@ def test_a_refuted_read_tier_leaves_the_entry_expired_with_the_answers(project, 
     assert state(home)[0][2:5] == ["0", "1", "0"]
 
 
+class FolderBound(Cloud):
+    """The key service as the work user meets it: a call from any other folder than the project's is refused."""
+
+    folder: Path
+
+    def __call__(self, req):
+        if Path.cwd() != self.folder:
+            return {"ok": False, "error": "a call to a test tenant runs from the folder of an active project"}
+        return super().__call__(req)
+
+
+def test_the_timer_run_starts_in_the_home_folder_and_calls_from_the_project_folder(project, tmp_path, monkeypatch):
+    e = entry("ECS flavor s9.medium.1 is offered in eu-de-01", READ_BLOCK)
+    cloud = FolderBound()
+    cloud.folder = project
+    monkeypatch.chdir(tmp_path)
+    code, lines, errors = go(cloud)
+    assert code == 0, errors
+    assert kb.get(e.id).checked == TODAY.isoformat()
+    assert Path.cwd() == tmp_path
+
+
+def test_a_run_whose_every_call_is_refused_fails_and_says_why(project, home):
+    e = entry("ECS flavor s9.medium.1 is offered in eu-de-01", READ_BLOCK)
+    cloud = FolderBound()
+    cloud.folder = Path("/nowhere")
+    code, lines, errors = go(cloud)
+    assert code == recheck.EXIT_STOPPED
+    assert len(errors) == 1 and "refused every call" in errors[0] and "folder of an active project" in errors[0]
+    assert kb.get(e.id) == e
+    assert "exit 2" in (run_dir(project) / "RESULT.md").read_text()
+
+
 @pytest.mark.parametrize("cloud, said", [
     (dict(s2="normal"), "the control does not hold"),
     (dict(status=500), "call 1 answered 500"),
