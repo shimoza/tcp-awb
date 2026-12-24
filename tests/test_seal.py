@@ -320,13 +320,17 @@ def test_the_units_declare_notify_and_reload(unit, command):
     assert "Supervising process N which is not our child" in path.read_text(encoding="utf-8")
 
 
-def test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code():
-    """Replaces test_work_settings_carry_the_hooks_with_precompact_and_deny_every_tool_the_guard_does_not_see
+def test_work_settings_carry_the_hooks_the_window_and_the_denials_and_nothing_else():
+    """Replaces test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code
+    (2026-12-24: the work user's window is part of the settings): the env holds the window of hooks.WORK_ENV and no
+    other variable, everything else as before.
+    That test replaced test_work_settings_carry_the_hooks_with_precompact_and_deny_every_tool_the_guard_does_not_see
     (Claude in Chrome, 2026-12-02): the deny list starts with the three Chrome tools that run code or move a file
     in place of mcp__*; the pre-tool hook refuses every other connector. Kept from the replaced test: PreCompact
     and every tool of the client that reaches a file, a command or work elsewhere outside the guard."""
     data = json.loads(WORK_SETTINGS.read_text(encoding="utf-8"))
-    assert set(data) == {"hooks", "permissions"}
+    assert set(data) == {"env", "hooks", "permissions"}
+    assert data["env"] == hooks.WORK_ENV and set(data["env"]) == {"CLAUDE_CODE_AUTO_COMPACT_WINDOW"}
     assert data["hooks"] == hooks.client_settings("/usr/local/bin/awb hook")["hooks"]
     assert set(data["hooks"]) == {"UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionStart",
                                   "PreCompact"}

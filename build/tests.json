@@ -33870,7 +33870,7 @@
    "id": "CHROME-1202-18",
    "phase": "ask",
    "name": "the work settings carry the hooks and deny the chrome tools that run code (successor, 2026-12-02)",
-   "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_and_deny_the_chrome_tools_that_run_code",
+   "run": ".venv/bin/pytest tests/test_seal.py::test_work_settings_carry_the_hooks_the_window_and_the_denials_and_nothing_else",
    "status": "passing"
   },
   {
