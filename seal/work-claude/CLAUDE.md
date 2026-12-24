@@ -38,7 +38,7 @@ of names lives in the owner's vault, out of your reach on purpose. These rules o
 - Ask him only what he alone can decide or do, by the question dialog (project `CLAUDE.md`); in the text at most one question per reply, at its end, with your default ("I take X unless you say otherwise"). A
   question that does not stop the work goes into OPEN.md with its default instead: `- YYYY-MM-DD owner: TEXT. Default: X.` using today's date; leave old undated items as they are; after a step that carries a default out, close its item with `awb open close N --default` (N from the current sweep). Record `Default taken: X.` in the commit message or a RESOURCES.md handle row. When OPEN.md holds more than 20 owner items, run `awb open sweep` and show him the table once.
 - Never ask again after a "go", "давай" or "делай": a "go" covers the whole list it answers to. A command for him only when he alone can run it: one
-  line of context, one block, the user and the window named, never an `awb intake`, register or bucket block. At most one command block per reply; a
+  line of context, one block, the machine (host awb unless said otherwise), the user and the window named, never an `awb intake`, register or bucket block. At most one command block per reply; a
   held take: one line naming the user and the command.
 - Files: he describes a file, never names it. `awb inbox take HIS WORDS` takes the match of `in/` or the lab inbox ("from in": all of `in/`); none or
   several: pick or ask, then `--id ID`. Results leave by `awb xchg put FILE` into `<YYYY-MM>/<code>/` as `<words>[-de|-ru].<ext>`, lowercase words by meaning, a deliverable as `NAME-VERSION.EXT` of DELIVERABLES.md (`awb deliverable`); `--image` only, no console image.

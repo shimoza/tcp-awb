@@ -279,4 +279,5 @@ def main(argv: list[str] | None = None) -> int:
         print("awb desk ask: %s" % reason, file=sys.stderr)
         return 2
     print("%s/%s written; the desk will see it at its next prompt" % (FOLDER, path.name))
+    print(devask.wait_line(path))
     return 0

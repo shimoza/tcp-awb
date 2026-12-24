@@ -117,3 +117,8 @@ def test_the_drafting_skill_says_russian_talk_and_no_pdf_before_his_ok_in_both_c
         assert "No PDF and no final German or English file until he says the document is fine" in s, rel
         assert "`awb write translate FILE --to de --to ru`" in s and "You never correct his English" in s, rel
         assert "English note" not in s, rel
+
+
+def test_a_command_for_him_names_the_machine_too():
+    """Fix of 2026-12-24: a block without the machine left him to guess where to run it."""
+    assert "the machine (host awb unless said otherwise), the user and the window named" in " ".join(text().split())

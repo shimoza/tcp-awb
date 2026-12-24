@@ -995,7 +995,8 @@ tool permission (settings, hooks, tool guard). Data movement between projects, p
 and web lookups go by `awb desk ask`; a web lookup that arrives as a dev ask is still taken.
 From a project session, run `awb dev ask "TEXT" [--blocks]`. It writes
 `<shared>/notices/dev/<YYYY-MM-DD>-<code>-<n>.md` with the project code, UTC creation time,
-text, command and error. Supply failure details with `--command "COMMAND" --error "ERROR"`;
+text, command and error. The second line it prints is a ready background wait that ends when the ask is closed
+(`awb desk ask` prints the same for its ask). Supply failure details with `--command "COMMAND" --error "ERROR"`;
 without those options the fields say `not supplied`. The command is recorded without being run.
 A failing lab call goes in with `--run RUN [--call N]`: `awb dev ask TEXT --run RUN` reads call N of the run log
 `notes/lab-runs/<run>.log` of the project (default: the last call with a status of 400 or more; a log that left git

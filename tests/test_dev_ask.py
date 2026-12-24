@@ -799,3 +799,42 @@ def test_existing_receipt_directory_is_private(world, monkeypatch, tmp_path):
     assert marks.stat().st_mode & 0o777 == 0o700
     assert (marks / path.name).stat().st_mode & 0o777 == 0o600
     assert session not in str(marks)
+
+def wait_condition(out: str) -> str:
+    """The condition of the background wait an ask prints, taken out of the line as a session copies it."""
+    import re
+
+    (line,) = [x for x in out.splitlines() if x.startswith("wait for the answer in the background: ")]
+    return re.fullmatch(r"[^:]+: until (.+); do sleep 60; done", line).group(1)
+
+
+def closed_by(condition: str) -> bool:
+    import subprocess
+
+    done = subprocess.run(["bash", "-c", condition], capture_output=True, text=True, timeout=30)
+    assert done.stderr == "" and done.returncode in (0, 1)
+    return done.returncode == 0
+
+
+def test_the_ask_prints_a_wait_that_ends_when_it_is_closed(world, capsys):
+    """Fix of 2026-12-24: a session had no way to wait for the answer and asked him. A title with the words of a closed
+    state does not end the wait."""
+    capsys.readouterr()
+    assert cli.main(["dev", "ask", 'the header says "state": "closed" too early']) == 0
+    condition = wait_condition(capsys.readouterr().out)
+    (path,) = (world[0].shared / "notices/dev").glob("*.md")
+    assert str(path) in condition and path.is_absolute()
+    assert not closed_by(condition)
+    assert cli.main(["dev", "settle", path.stem]) == 0
+    assert closed_by(condition)
+
+
+def test_the_tool_guard_lets_a_project_session_run_the_wait(world, capsys, tmp_path):
+    from awb import toolguard
+
+    home, pr = world
+    capsys.readouterr()
+    ask(world)
+    command = "until %s; do sleep 60; done" % wait_condition(capsys.readouterr().out)
+    call = {"tool_name": "Bash", "tool_input": {"command": command, "run_in_background": True}, "cwd": str(pr.path)}
+    assert toolguard.guard(call, home, home=tmp_path / "work", sealed=True) is None

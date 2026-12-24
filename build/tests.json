@@ -53626,8 +53626,36 @@
    "name": "price-hours: the migration estimate notes an announced price on its row",
    "run": ".venv/bin/pytest tests/test_pricecontract.py::test_the_migration_estimate_notes_an_announced_price_on_its_row",
    "status": "passing"
+  },
+  {
+   "id": "WL1224-01",
+   "phase": "WL1224",
+   "name": "WL1224: the ask prints a wait that ends when it is closed",
+   "run": ".venv/bin/pytest tests/test_dev_ask.py::test_the_ask_prints_a_wait_that_ends_when_it_is_closed",
+   "status": "passing"
+  },
+  {
+   "id": "WL1224-02",
+   "phase": "WL1224",
+   "name": "WL1224: the tool guard lets a project session run the wait",
+   "run": ".venv/bin/pytest tests/test_dev_ask.py::test_the_tool_guard_lets_a_project_session_run_the_wait",
+   "status": "passing"
+  },
+  {
+   "id": "WL1224-03",
+   "phase": "WL1224",
+   "name": "WL1224: the desk ask prints a wait that ends when the desk closes it",
+   "run": ".venv/bin/pytest tests/test_desk_ask.py::test_the_desk_ask_prints_a_wait_that_ends_when_the_desk_closes_it",
+   "status": "passing"
+  },
+  {
+   "id": "WL1224-04",
+   "phase": "WL1224",
+   "name": "WL1224: a command for him names the machine too",
+   "run": ".venv/bin/pytest tests/test_work_rules.py::test_a_command_for_him_names_the_machine_too",
+   "status": "passing"
   }
  ],
- "total_tests": 7661,
+ "total_tests": 7665,
  "checked": "2026-11-22"
 }

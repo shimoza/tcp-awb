@@ -177,3 +177,15 @@ def test_rules_carry_desk_ask_owner_word_and_version():
     assert "`awb desk ask" in work and "owner's word:" in work and "`awb version live COMMIT`" in work
     dev = (ROOT / "CLAUDE.md").read_text()
     assert "owner's word:" in dev and "`awb version live COMMIT`" in dev
+
+
+def test_the_desk_ask_prints_a_wait_that_ends_when_the_desk_closes_it(world, monkeypatch, capsys):
+    from tests.test_dev_ask import closed_by, wait_condition
+
+    capsys.readouterr()
+    path = ask(world)
+    condition = wait_condition(capsys.readouterr().out)
+    assert str(path) in condition and not closed_by(condition)
+    monkeypatch.setattr(config, "is_work_user", lambda: False)
+    assert cli.main(["desk", "close", path.stem, "--note", "both records are in"]) == 0
+    assert closed_by(condition)

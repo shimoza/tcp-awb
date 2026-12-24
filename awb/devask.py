@@ -15,6 +15,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import stat
 import sys
 from contextlib import contextmanager
@@ -369,6 +370,13 @@ def write(p: config.Paths, text: str, blocks: bool = False, command: str = "not 
                 events.start("ask", path.name[:-3], project=pr.code, board=p.shared / "build", now=now)
                 return path
     raise AskError("too many requests today")
+
+
+def wait_line(path: Path) -> str:
+    """The background wait of the asker, of a dev and of a desk ask: it ends when the ask is closed. The state stands
+    in the first line; a quote in the title is escaped there, so a title cannot end the wait."""
+    return ("wait for the answer in the background: until head -n 1 %s | grep -q '\"state\": \"closed\"'; "
+            "do sleep 60; done" % shlex.quote(str(path)))
 
 
 def open_asks(p: config.Paths) -> list[tuple[Path, dict]]:
@@ -818,6 +826,7 @@ def main(argv: list[str] | None = None) -> int:
         print("awb dev ask: %s" % reason, file=sys.stderr)
         return 2
     print("%s/%s written; development will see it at its next prompt" % (FOLDER, path.name))
+    print(wait_line(path))
     for line in follow_lines(config.paths(), path, args.text):
         print(line)
     return 0
