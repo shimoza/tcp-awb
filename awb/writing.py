@@ -1,6 +1,7 @@
 """The writing checker, the fact keeper of the voice pass and the voice learner.
 
     awb write check FILE [--mode mail|doc|chat] [--scope tcp|hcs] [--request REQUEST] [--fix]
+    awb write out FILE [--mode mail|doc] [--scope tcp|hcs] [--request REQUEST] [--verify]     (awb/writeout.py)
     awb write keep BEFORE AFTER [--explain]
     awb write translate FILE --to de|en|ru [--to ...] [--verify] [--explain]     (awb/translate.py)
     awb voice learn DRAFT SENT
@@ -3387,6 +3388,10 @@ def _main_write(argv: list[str]) -> int:
         from awb import translate
 
         return translate.main(argv[1:])
+    if argv and argv[0] == "out":
+        from awb import writeout
+
+        return writeout.main(argv[1:])
     ap = SafeParser(prog=prog, description="Check a text against the house style. Prints class, line and hint.")
     sub = ap.add_subparsers(dest="command", parser_class=SafeParser)
     s = sub.add_parser("check", help="check one file")
@@ -3398,6 +3403,7 @@ def _main_write(argv: list[str]) -> int:
     s.add_argument("--fix", action="store_true",
                    help="first repair the mechanical classes in the file (a comma before and/or, a dash between two "
                         "words), every number, identifier, negation, quote and code block kept; then check it")
+    sub.add_parser("out", help="the last step of a text that leaves: check, Russian copy, both files in one folder")
     sub.add_parser("translate", help="the German, English or Russian version of an accepted draft, facts kept")
     k = sub.add_parser("keep", help="the facts of a text before and after the voice pass must be the same")
     k.add_argument("before", type=Path)

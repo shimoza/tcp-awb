@@ -61,9 +61,9 @@ Each hook reads the hook JSON of the client from standard input and answers the 
                                        a tier or a request check (task GT). Exit 2 as well with
                                        one line per draft when the reply names a draft (a file under
                                        deliverables/ or a mail draft, outside input/, evidence/ and reviews/)
-                                       that this turn changed without a clean `awb write check` of it after the
-                                       change, or whose own check now blocks; a mail written into the reply
-                                       is checked by the hook itself (`_reply_mail_tells`): clean it passes,
+                                       that this turn changed without a clean `awb write check` (or
+                                       `awb write out`) of it after the change, or whose own
+                                       check now blocks; a mail written into the reply is checked by the hook itself (`_reply_mail_tells`): clean it passes,
                                        else the tells are named with their lines, and one that cannot be cut
                                        out must go into a file first; a draft in Russian is exempt. This gate
                                        fails closed: a transcript it cannot read, a missing writing check or
@@ -1541,6 +1541,9 @@ _INLINE_MAIL_RE = re.compile(
 _BASH_CHANGES_RE = re.compile(r"(?:>|\bsed\b[^|;&]*\s-i|\btee\b|\bmv\b|\bcp\b|\bperl\b|\bpython|\btruncate\b"
                               r"|write\s+translate|\bpatch\b|\bpandoc\b)")
 _CLEAN_RE = re.compile(r"(?m)^result: 0 blocking\b")
+_WRITE_OUT_RE = re.compile(r"\bwrite\s+out\b")
+_QUIET_RE = re.compile(r"\d?>&\d|(?:&|\d)?>\s*/dev/null(?![\w./-])")
+"""Redirections that change no file, left out of an `awb write out` command before it is read for a change."""
 
 
 class _Turn:
@@ -1723,21 +1726,25 @@ def _touched(turn: _Turn, rel: str, path: Path) -> int:
         if same:
             last = max(last, pos)
     for pos, cmd, _ in turn.shell:
-        if name in cmd and _BASH_CHANGES_RE.search(cmd) and "write check" not in cmd:
+        said = _QUIET_RE.sub("", cmd) if _WRITE_OUT_RE.search(cmd) else cmd
+        if name in cmd and _BASH_CHANGES_RE.search(said) and "write check" not in cmd:
             last = max(last, pos)
     return last
 
 
 def _checked_clean(turn: _Turn, rel: str, after: int, mode: str) -> bool:
-    """An `awb write check` of the draft in this turn after its last change, in its mode, with a clean result."""
+    """An `awb write check` of the draft in this turn after its last change, in its mode, with a clean result. An
+    `awb write out` runs the same check and counts when its answer names this very file as its master or source."""
     name = rel.rsplit("/", 1)[-1]
     for pos, cmd, tid in turn.shell:
-        if pos <= after or "write check" not in cmd or name not in cmd:
+        checked = "write check" in cmd
+        if pos <= after or not (checked or _WRITE_OUT_RE.search(cmd)) or name not in cmd:
             continue
         if mode == "mail" and not re.search(r"--mode[ =]mail\b", cmd):
             continue
         is_error, text = turn.results.get(tid, (True, ""))
-        if not is_error and _CLEAN_RE.search(text):
+        if not is_error and _CLEAN_RE.search(text) and (
+                checked or re.search(r"(?m)^(?:master|source): %s$" % re.escape(rel), text)):
             return True
     return False
 

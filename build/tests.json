@@ -53255,8 +53255,141 @@
    "name": "the boot test that expired stays marked",
    "run": ".venv/bin/pytest tests/test_migrate_licence_facts_1223.py::test_the_boot_test_that_expired_stays_marked",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_clean_text_ends_as_master_and_copy_with_the_whole_russian_text_printed",
+   "phase": "write-out-2026-12-24",
+   "name": "a clean text ends as master and copy with the whole russian text printed",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_clean_text_ends_as_master_and_copy_with_the_whole_russian_text_printed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_file_in_the_folder_stays_there_at_any_depth",
+   "phase": "write-out-2026-12-24",
+   "name": "a file in the folder stays there at any depth",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_file_in_the_folder_stays_there_at_any_depth",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_blocking_tell_refuses_with_its_line_and_nothing_is_placed",
+   "phase": "write-out-2026-12-24",
+   "name": "a blocking tell refuses with its line and nothing is placed",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_blocking_tell_refuses_with_its_line_and_nothing_is_placed",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_text_under_reviews_loses_its_exemption_from_source_traces",
+   "phase": "write-out-2026-12-24",
+   "name": "a text under reviews loses its exemption from source traces",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_text_under_reviews_loses_its_exemption_from_source_traces",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_russian_master_is_refused",
+   "phase": "write-out-2026-12-24",
+   "name": "a russian master is refused",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_russian_master_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_outside_a_project_it_refuses_and_a_scratch_file_goes_into_the_current_project",
+   "phase": "write-out-2026-12-24",
+   "name": "outside a project it refuses and a scratch file goes into the current project",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_outside_a_project_it_refuses_and_a_scratch_file_goes_into_the_current_project",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_file_this_command_did_not_write_is_never_replaced",
+   "phase": "write-out-2026-12-24",
+   "name": "a file this command did not write is never replaced",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_file_this_command_did_not_write_is_never_replaced",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_its_own_files_are_replaced_and_an_edit_of_either_is_kept",
+   "phase": "write-out-2026-12-24",
+   "name": "its own files are replaced and an edit of either is kept",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_its_own_files_are_replaced_and_an_edit_of_either_is_kept",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_copy_is_used_again_only_when_it_was_made_from_the_present_text",
+   "phase": "write-out-2026-12-24",
+   "name": "a copy is used again only when it was made from the present text",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_copy_is_used_again_only_when_it_was_made_from_the_present_text",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_without_a_model_the_prompt_is_written_and_verify_goes_on",
+   "phase": "write-out-2026-12-24",
+   "name": "without a model the prompt is written and verify goes on",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_without_a_model_the_prompt_is_written_and_verify_goes_on",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_verify_refuses_a_text_that_changed_since_the_prompt",
+   "phase": "write-out-2026-12-24",
+   "name": "verify refuses a text that changed since the prompt",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_verify_refuses_a_text_that_changed_since_the_prompt",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_long_text_goes_part_by_part_and_an_answer_to_an_older_text_is_dropped",
+   "phase": "write-out-2026-12-24",
+   "name": "a long text goes part by part and an answer to an older text is dropped",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_long_text_goes_part_by_part_and_an_answer_to_an_older_text_is_dropped",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_model_copy_with_a_lost_number_or_no_russian_is_refused",
+   "phase": "write-out-2026-12-24",
+   "name": "a model copy with a lost number or no russian is refused",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_model_copy_with_a_lost_number_or_no_russian_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_text_that_changes_while_the_model_works_is_refused",
+   "phase": "write-out-2026-12-24",
+   "name": "a text that changes while the model works is refused",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_text_that_changes_while_the_model_works_is_refused",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_links_are_never_written_through",
+   "phase": "write-out-2026-12-24",
+   "name": "links are never written through",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_links_are_never_written_through",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_it_opens_no_connection",
+   "phase": "write-out-2026-12-24",
+   "name": "it opens no connection",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_it_opens_no_connection",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_the_stop_hook_takes_a_clean_run_as_the_check_of_that_file",
+   "phase": "write-out-2026-12-24",
+   "name": "the stop hook takes a clean run as the check of that file",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_the_stop_hook_takes_a_clean_run_as_the_check_of_that_file",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_a_change_after_the_run_is_held",
+   "phase": "write-out-2026-12-24",
+   "name": "a change after the run is held",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_a_change_after_the_run_is_held",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_write_out_1224.py::test_the_real_answer_of_the_command_satisfies_the_hook",
+   "phase": "write-out-2026-12-24",
+   "name": "the real answer of the command satisfies the hook",
+   "run": ".venv/bin/pytest tests/test_write_out_1224.py::test_the_real_answer_of_the_command_satisfies_the_hook",
+   "status": "pass"
   }
  ],
- "total_tests": 7608,
+ "total_tests": 7627,
  "checked": "2026-11-22"
 }

@@ -52,11 +52,17 @@ missing part (<name>.<lang>.part<N>.prompt.md, the answers <name>.<lang>.part<N>
 kept there); `--verify --parts` joins the part answers into FILE.<lang>.md when all are there, deletes them and
 proves the joined file. A single paragraph over the limit stays an error: split it by hand.
 
+A Russian copy the model made for a file of a project is recorded by the hashes of its source text and of itself in
+<project>/reviews/.translate/made/ (`record_made`), so `awb write out` (awb/writeout.py) can tell a copy of the present
+text from an older or an edited one. A project without a reviews/ folder (spawn makes it) gets no record. Nor does a
+copy the session wrote (`--verify`): the comparison proves its facts, not which wording it was made from.
+
 Exit codes: 0 every language written and clean, 1 refused (source not accepted, keep or check failed), 2 a usage
 or read problem, 3 no model path or no answer of the client (the prompt file is written).
 """
 from __future__ import annotations
 
+import hashlib
 import importlib
 import json
 import os
@@ -185,6 +191,34 @@ def _project_root(path: Path) -> Path | None:
 def prompt_folder(path: Path) -> Path:
     root = _project_root(Path(path).resolve())
     return root.joinpath(*PROMPT_DIR) if root is not None else Path(path).resolve().parent
+
+
+def text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _made_file(root: Path, path: Path) -> Path:
+    rel = Path(path).relative_to(root)
+    return root.joinpath(*PROMPT_DIR, "made", rel.parent, rel.name + ".json")
+
+
+def record_made(root: Path, path: Path, source: str = "") -> None:
+    """Remember the bytes a command just wrote to `path` in the project `root` and, for a Russian copy, the hash of the
+    text it was made from."""
+    path = Path(path)
+    _write(_made_file(root, path), json.dumps({"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                                               "source": source}) + "\n")
+
+
+def made_from(root: Path, path: Path) -> str | None:
+    """The source hash of the record of `path` ("" when it has none), or None when no command recorded the file or it
+    changed since."""
+    try:
+        rec = json.loads(_made_file(root, path).read_text(encoding="utf-8"))
+        same = rec["sha256"] == hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        return str(rec["source"]) if same else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def build_prompt(text: str, source: str, lang: str) -> tuple[str, str]:
@@ -403,7 +437,7 @@ def _join_part_files(path: Path, out: Path, lang: str, chunks: list[str]) -> Res
 
 
 def _write_prompts(path: Path, out: Path, lang: str, mode: str, scope: str, system: str, chunks: list[str],
-                   got: dict[int, str]) -> Result:
+                   got: dict[int, str], again: str | None = None) -> Result:
     """The prompt of every part without an answer and the answers there are, in the prompt folder."""
     folder = prompt_folder(path)
     first = None
@@ -414,14 +448,15 @@ def _write_prompts(path: Path, out: Path, lang: str, mode: str, scope: str, syst
             _write(answer, got[k])
             continue
         prompt = folder / _part_name(out, lang, k, ".prompt.md")
-        _write(prompt, prompt_text(system, chunk, answer, _verify_cmd(path, lang, mode, scope, True)))
+        _write(prompt, prompt_text(system, chunk, answer, again or _verify_cmd(path, lang, mode, scope, True)))
         first = first or prompt
         missing += 1
     return Result(lang, "prompt", out=out, prompt=first, parts=missing)
 
 
 def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, scope: str, verify: bool,
-                  model, chunks: list[str] | None = None, explain: bool = False) -> Result:
+                  model, chunks: list[str] | None = None, explain: bool = False,
+                  again: str | None = None) -> Result:
     out = target_path(path, lang)
     many = chunks is not None and len(chunks) > 1
     if verify:
@@ -444,28 +479,29 @@ def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, 
                 try:
                     got[k] = model.ask(system, chunk, _project_root(path.resolve()) or path.resolve().parent)
                 except ClientFailed as err:
-                    failed = _write_prompts(path, out, lang, mode, scope, system, chunks, got)
+                    failed = _write_prompts(path, out, lang, mode, scope, system, chunks, got, again)
                     failed.lines = ["the client gave no %s translation of part %d of %d: %s"
                                     % (NAMES[lang], k, len(chunks), err)]
                     return failed
             else:
                 got[k] = ask_model(system, chunk, *model)
         if len(got) < len(chunks):
-            return _write_prompts(path, out, lang, mode, scope, system, chunks, got)
+            return _write_prompts(path, out, lang, mode, scope, system, chunks, got, again)
         result = join_parts(chunks, [got[k] for k in range(1, len(chunks) + 1)])
     else:
         system, user = build_prompt(source, src_lang, lang)
         folder = prompt_folder(path)
         if model is None:
             prompt = folder / ("%s.%s.prompt.md" % (out.name[: -len(".%s.md" % lang)], lang))
-            _write(prompt, prompt_text(system, user, out, _verify_cmd(path, lang, mode, scope, False)))
+            _write(prompt, prompt_text(system, user, out, again or _verify_cmd(path, lang, mode, scope, False)))
             return Result(lang, "prompt", out=out, prompt=prompt)
         if isinstance(model, ClientModel):
             try:
                 result = model.ask(system, user, _project_root(path.resolve()) or path.resolve().parent)
             except ClientFailed as err:
                 # no answer: the session translates along the prompt, as with no model path at all
-                failed = translate_one(path, source, src_lang, lang, mode, scope, verify, None, explain=explain)
+                failed = translate_one(path, source, src_lang, lang, mode, scope, verify, None, explain=explain,
+                                       again=again)
                 failed.lines = ["the client gave no %s translation: %s" % (NAMES[lang], err)]
                 return failed
         else:
@@ -485,11 +521,12 @@ def translate_one(path: Path, source: str, src_lang: str, lang: str, mode: str, 
 
 def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp", verify: bool = False,
               model=None, client_model: str | None = None, parts: bool = False,
-              explain: bool = False) -> tuple[list[Result], list[str]]:
+              explain: bool = False, again: str | None = None) -> tuple[list[Result], list[str]]:
     """(results, notes). `model` is (sender, key) of the Ask path or a ClientModel; None asks `default_sender`
     and then `default_client` (with `client_model` as its model) unless `verify` is set. `parts` splits a long
     source at its headings (`split_parts`) and translates each part on its own. `explain` adds both number lists
-    of every place whose numbers differ to the lines of a refused result. Raises TranslateError for
+    of every place whose numbers differ to the lines of a refused result. `again` is the command a prompt file names
+    in place of the one with `--verify`. Raises TranslateError for
     a usage, read or check problem and writing.Refused when the source is not accepted."""
     path = Path(path)
     langs = list(dict.fromkeys(langs))
@@ -521,8 +558,19 @@ def translate(path: Path, langs: list[str], mode: str = "doc", scope: str = "tcp
         model = model if model is not None else default_client(client_model)
         if isinstance(model, ClientModel):
             notes.append("model  %s through the client of this user" % model.model)
-    return [translate_one(path, source, src_lang, lang, mode, scope, verify, model, chunks, explain)
-            for lang in langs], notes
+    results = [translate_one(path, source, src_lang, lang, mode, scope, verify, model, chunks, explain, again)
+               for lang in langs]
+    real = path.resolve()
+    root = _project_root(real)
+    if root is not None and not verify and (root / PROMPT_DIR[0]).is_dir() \
+            and root.joinpath(*PROMPT_DIR) not in real.parents:
+        for r in results:
+            if r.state == "written" and r.lang in EXEMPT:
+                try:
+                    record_made(root, target_path(real, r.lang), text_hash(source))
+                except OSError:
+                    pass                    # the copy is there; without a record `awb write out` makes it again
+    return results, notes
 
 
 def main(argv: list[str]) -> int:

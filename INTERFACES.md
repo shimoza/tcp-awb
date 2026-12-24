@@ -836,6 +836,17 @@ def default_client(model: str | None = None) -> ClientModel | None # the client 
 def target_path(path: Path, lang: str) -> Path                     # offer.md -> offer.de.md
 ```
 
+`awb write out FILE [--mode mail|doc] [--scope tcp|hcs] [--request REQUEST] [--verify]` (`awb/writeout.py`, 2026-12-24)
+checks FILE, translates a snapshot of it in `reviews/.translate/out/` and only then writes master and Russian copy into
+`deliverables/`; it prints the Russian text, `result: 0 blocking`, `source:` (a FILE elsewhere in the project),
+`master:` and `copy:`. Exit 0 in place, 1 refused, 2 usage or read problem, 3 the prompt is written. The records of who
+wrote a file are `reviews/.translate/made/<path>.json` with `sha256` and `source`:
+
+```python
+def record_made(root: Path, path: Path, source: str = "") -> None  # awb/translate.py; source: text_hash of the master
+def made_from(root: Path, path: Path) -> str | None                # None: not recorded or changed since
+```
+
 The drafting skill (T-51, U-12) is `seal/work-claude/skills/drafting/SKILL.md`. `seal/setup.sh` installs it with
 the other client files (`CLIENT_FILES`) to `~/.claude/skills/drafting/SKILL.md` of the work user (owner root, mode
 644) and sets the immutable flag on the file and on both skill folders. `seal/verify.sh` checks the copy and the
@@ -1041,7 +1052,7 @@ Recorded here so that the next builder works against them. Each module keeps `ma
   work user): names go through the check socket. On the work side a customer code counts when an intake issued it
   (its outbox folder). `awb init` leaves an encrypted register alone.
   `draft_gate(data, root) -> list[str]` (in `hook_stop`): one line per draft the reply shows before a clean
-  `awb write check` of it in the same turn; `read_turn(transcript) -> _Turn`. A mail in the reply itself is cut out by
+  `awb write check` or `awb write out` of it in the same turn; `read_turn(transcript) -> _Turn`. A mail in the reply itself is cut out by
   `replymail.drafts(text) -> [(line, draft)] | None` and checked in process; None (not sure) asks for a file.
   `writing.without_owner_block(text)` leaves the block "For you, not part of the text" out of a mail.
 

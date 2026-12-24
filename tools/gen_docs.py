@@ -103,7 +103,7 @@ def _parsers() -> list[tuple[str, str, argparse.ArgumentParser]]:
                   "calc": [[], ["list"]],
                   "clean": [[]] + [[c] for c in CLEAN_SUBCOMMANDS],
                   "report": [[], ["--period"], ["--codes"]],
-                  "write": [[], ["translate"]],
+                  "write": [[], ["out"], ["translate"]],
                   "refresh": [[], ["apply"], ["weekly"]],
                   "check": [[], ["learn"], ["allow"], ["ignore"], ["baseline"]]}
         # never run with --help: `awb check allow --help` would put the word --help on the allow list

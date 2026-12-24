@@ -105,6 +105,8 @@ In a correction round the skill takes every fix of a message in one pass, fixes 
 whole Russian reading copy again with no change list; the review runs once at the end and the length does not grow.
 `awb voice learn DRAFT -` learns from the sent text piped in on the owner side: it is wiped like a paste first and
 the original is written nowhere.
+`awb write out` is the last step of such a text: it checks the file, makes the Russian reading copy from exactly that
+text, puts both into `deliverables/` and prints the whole Russian text with the two paths. It sends nothing.
 `awb write translate` makes the German version and his Russian reading copy from the accepted text in one step and
 proves that every number, identifier and code block is kept. In a working session the model is asked through
 the session's own client, one call per language with no tool; without an answer the command leaves a prompt file

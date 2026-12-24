@@ -93,7 +93,8 @@ flowchart LR
   and gets it signed; it never holds a key. A customer bucket whose own name carries a registered name is registered
   once by the owner (`awb register bucket`) and written everywhere as a token such as `<bucket:CUST-XXXX:backup>`:
   the service fills the real name into a call of that customer's project and writes the token in its answers.
-- **Exit check.** A deliverable is reviewed (claims, evidence, house style) before it leaves. The commit gate
+- **Exit check.** A deliverable is reviewed (claims, evidence, house style) before it leaves. `awb write out` is the last
+  step of a text: check, Russian reading copy and both files in one folder; it sends nothing. The commit gate
   (`awb gate`) refuses registered names, secrets, home paths and a local blocklist at the push of a public repository.
   The name and data check (`awb check`) works in tiers, as other scanners do: registered names, the blocklist and
   secrets block everywhere; a pattern without a register behind it (a URL, an IP address and the like) only warns in

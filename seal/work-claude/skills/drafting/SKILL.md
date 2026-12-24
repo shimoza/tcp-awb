@@ -89,7 +89,10 @@ I or we in a draft; no check or prompt changes it.
    numbers: sentence length, fragments, comma splices, verdict headings and connectors. Fix what reads
    unlike him.
 6. Cut to the budget as a separate last step. Then run steps 4 and 5 again.
-7. Show him the draft with one line on which checks ran and what is still unverified. The review record stays out
+7. A text in a file ends with `awb write out FILE --mode mail` (or `doc`). It runs the check of step 5 again, puts the
+   master and its Russian copy into `deliverables/` and prints the whole Russian text with both paths. Show him that
+   text and the paths. It sends nothing. The block for him stays out of the file.
+   Show him the draft with one line on which checks ran and what is still unverified. The review record stays out
    of the text. Below the draft, outside it, a block "For you, not part of the text" of at most five short lines: source
    and date of each price, limit or date used (page or service description with revision, link, fact id) and what could
    not be checked. For a one line answer no block, the source in half a sentence. A mail shown in the reply needs no file: the stop hook checks it itself, from its subject or
@@ -101,7 +104,7 @@ I or we in a draft; no check or prompt changes it.
 
 You talk to him in Russian always. Another language only when he asks for it in this session (his rule of
 2026-12-18). The master is the text the reader gets, English or German (German when the customer writes German). He
-reviews only its Russian copy, as an md file: `awb write translate FILE --to ru`. No PDF and no final German or
+reviews only its Russian copy, as an md file: `awb write out FILE`. No PDF and no final German or
 English file until he says the document is fine. Then make them in one step, never by rewriting:
 `awb write translate FILE --to de --to ru`. Then make the PDF. This saves
 tokens on files he would throw away. You never correct his English, his dictation slips or his punctuation.
@@ -110,7 +113,7 @@ The translate command writes `FILE.de.md` and `FILE.ru.md` next to the file. It 
 every number, identifier and code block is still there and runs `awb write check` on the German text. In a session
 it asks the model through your own client, one call per language that may take some minutes. Run it in the
 background for a long file. When the client gives no answer it writes the prompt file, says why and stops. Then translate
-along that prompt into the named file and run the same command with `--verify`.
+along that prompt into the named file and run the same command with `--verify`. `awb write out` does the same.
 The checker is built for English. In a German text the blocking rules on commitments, earlier mails,
 weakness, sales tone and the history of the draft still apply. The sentence numbers do not.
 
@@ -125,7 +128,7 @@ He corrects a draft in rounds, often one phrase at a time. Each round is one pas
    change back into the master and make the copy again. The master is never Russian. A Russian copy goes to him as an
    md file, never as a PDF, because he edits in the file.
 3. Show the whole Russian text again in the reply, from the first line to the last, unasked. Also
-   on "покажи результирующее письмо на русском". No list of changes, no
+   on "покажи результирующее письмо на русском". `awb write out FILE` checks the master and prints that text. No list of changes, no
    diff and no summary of the edit. Name the files of the master and the copy in one line under it.
 4. A small edit (a word, a phrase or a sentence) gets `awb write keep` and `awb write check` only. The facts check and
    the review run once, at the end, when he accepts the text. An edit that adds a fact, a number or a price gets
