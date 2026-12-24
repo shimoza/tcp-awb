@@ -22,7 +22,7 @@ sonnet; this week: side 2 of 6 starts, ...`) and the console shows a tile and th
 |---|---|---|
 | model of a new session | the client's default (the largest model of the plan) | sonnet (`model` of the client settings); `/model` still switches |
 | model of subagents | the session's model | sonnet (`CLAUDE_CODE_SUBAGENT_MODEL`) |
-| context window | up to 1M tokens, compaction near 400 thousand | 200 thousand (`CLAUDE_CODE_DISABLE_1M_CONTEXT`), compaction at 150 thousand (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) |
+| context window | up to 1M tokens, a project session compacts near 200 thousand (`CLAUDE_CODE_AUTO_COMPACT_WINDOW` 235 thousand in its client settings; the client compacts 33 thousand before the window) | 200 thousand (`CLAUDE_CODE_DISABLE_1M_CONTEXT`), compaction at 150 thousand (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) |
 | `awb side start` | the model the session names, sonnet without one | opus and fable only with `--heavy`, which a session passes on the owner's word; 6 starts a week |
 | lesson cards (`awb lessons distill`) | a haiku side session whenever a digest is due | the same, 3 starts a week |
 | `awb anon crosscheck` on the login | 200000 tokens a run, every night | the same model, 400000 tokens a week over all runs; a run without room does not start and says so |

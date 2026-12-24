@@ -92,5 +92,8 @@
       "ReadMcpResourceTool",
       "ReadMcpResourceDirTool"
     ]
+  },
+  "env": {
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "235k"
   }
 }

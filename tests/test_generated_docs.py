@@ -41,10 +41,13 @@ def test_commands_reference_names_every_command():
         assert "### `awb %s" % name in text, name
 
 
-def test_hook_files_are_the_client_settings_and_the_work_user_denies_the_rest():
+def test_hook_files_are_the_client_settings_and_the_work_user_has_its_denials_and_its_window():
+    """Replaces test_hook_files_are_the_client_settings_and_the_work_user_denies_the_rest (2026-12-24: the file of the
+    work user also sets the window at which a project session compacts)."""
     for name, (prefix, deny) in GEN.HOOK_FILES.items():
         data = json.loads((ROOT / name).read_text(encoding="utf-8"))
         want = hooks.client_settings(prefix)
         if deny:
             want["permissions"] = {"deny": list(hooks.DENIED_TOOLS)}
+            want["env"] = {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "235k"}
         assert data == want, name

@@ -284,6 +284,13 @@ class Unavailable(Exception):
 
 # --------------------------------------------------------------------------- client settings
 
+WORK_ENV = {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "235k"}
+"""The environment of the project sessions (seal/work-claude/settings.json). The client compacts 33 thousand tokens
+before the window, so at about 200 thousand instead of near 400: every call reads its whole context again, and that
+was two thirds of the cost of four weeks (measured 2026-12-24). Lean mode writes a smaller window into the managed
+settings, which win."""
+
+
 def client_settings(prefix: str) -> dict:
     """The `hooks` block of a client settings file: the seven hooks, each command `<prefix> <name>`; PreToolUse
     carries two entries, the knowledge base guard of the write tools and the place guard of every file tool.

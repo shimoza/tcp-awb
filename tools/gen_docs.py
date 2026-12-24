@@ -204,6 +204,7 @@ def hook_text(prefix: str, with_deny: bool) -> str:
     data = hooks.client_settings(prefix)
     if with_deny:
         data["permissions"] = {"deny": list(hooks.DENIED_TOOLS)}
+        data["env"] = dict(hooks.WORK_ENV)
     return json.dumps(data, indent=2) + "\n"
 
 

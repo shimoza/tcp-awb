@@ -1019,24 +1019,36 @@ def words(text: str) -> set[str]:
 @functools.lru_cache(maxsize=32768)
 def _words(text: str) -> frozenset[str]:
     """`words` behind a cache: a search reads every entry, and the same statements come back on every search."""
+    if _AS_WRITTEN_RE.fullmatch(text) and "xn--" not in text:
+        return plain_words(text.lower())
     return plain_words(normalize.normalize(text).text.lower())
+
+
+_AS_WRITTEN_RE = re.compile(r"[A-Za-z0-9 .,:;()/+*'\"!<>\[\]$@#|~`_-]*")
+"""A text of these characters alone is what `normalize` makes of it: none of them starts an escape, an entity, an
+encoded word or a line break. Most statements are such texts, and a search reads every one of them."""
 
 
 def plain_words(text: str) -> frozenset[str]:
     """`words` of a text that is plain and in lower case already: no hidden character is looked for."""
+    return frozenset().union(*map(_forms, set(_WORD_RE.findall(text))))
+
+
+@functools.lru_cache(maxsize=65536)
+def _forms(tok: str) -> frozenset[str]:
+    """The words one token brings: itself and its parts, each without its plural s, and their stems."""
     out: set[str] = set()
-    for tok in _WORD_RE.findall(text):
-        parts = [tok]
-        if not _JOINERS.isdisjoint(tok):
-            parts += _JOINER_RE.split(tok)
-        for w in parts:
-            if len(w) > 3 and w.isalpha() and w.endswith("s") and not w.endswith("ss"):
-                w = w[:-1]
-            if len(w) >= 2 and w not in _STOP:
-                out.add(w)
-                root = _stem(w)
-                if root and len(root) >= 3 and root not in _STOP:
-                    out.add(root)
+    parts = [tok]
+    if not _JOINERS.isdisjoint(tok):
+        parts += _JOINER_RE.split(tok)
+    for w in parts:
+        if len(w) > 3 and w.isalpha() and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        if len(w) >= 2 and w not in _STOP:
+            out.add(w)
+            root = _stem(w)
+            if root and len(root) >= 3 and root not in _STOP:
+                out.add(root)
     return frozenset(out)
 
 

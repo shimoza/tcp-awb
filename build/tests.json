@@ -53465,8 +53465,50 @@
    "name": "the edition of oracle is asked only when it is not named",
    "run": ".venv/bin/pytest tests/test_small_faults_1224.py::test_the_edition_of_oracle_is_asked_only_when_it_is_not_named",
    "status": "pass"
+  },
+  {
+   "id": "tests/test_cheaper_1224.py::test_a_project_session_compacts_earlier_and_lean_mode_earlier_still",
+   "phase": "cheaper-2026-12-24",
+   "name": "a project session compacts earlier and lean mode earlier still",
+   "run": ".venv/bin/pytest tests/test_cheaper_1224.py::test_a_project_session_compacts_earlier_and_lean_mode_earlier_still",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cheaper_1224.py::test_the_release_carries_its_bytecode_for_the_folder_it_ends_in",
+   "phase": "cheaper-2026-12-24",
+   "name": "the release carries its bytecode for the folder it ends in",
+   "run": ".venv/bin/pytest tests/test_cheaper_1224.py::test_the_release_carries_its_bytecode_for_the_folder_it_ends_in",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cheaper_1224.py::test_a_module_that_does_not_compile_stops_no_deploy",
+   "phase": "cheaper-2026-12-24",
+   "name": "a module that does not compile stops no deploy",
+   "run": ".venv/bin/pytest tests/test_cheaper_1224.py::test_a_module_that_does_not_compile_stops_no_deploy",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cheaper_1224.py::test_the_words_of_a_text_are_what_the_normalised_text_gives",
+   "phase": "cheaper-2026-12-24",
+   "name": "the words of a text are what the normalised text gives",
+   "run": ".venv/bin/pytest tests/test_cheaper_1224.py::test_the_words_of_a_text_are_what_the_normalised_text_gives",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cheaper_1224.py::test_every_character_of_the_short_way_stays_as_it_is",
+   "phase": "cheaper-2026-12-24",
+   "name": "every character of the short way stays as it is",
+   "run": ".venv/bin/pytest tests/test_cheaper_1224.py::test_every_character_of_the_short_way_stays_as_it_is",
+   "status": "pass"
+  },
+  {
+   "id": "tests/test_cheaper_1224.py::test_the_committed_facts_give_the_same_words_both_ways",
+   "phase": "cheaper-2026-12-24",
+   "name": "the committed facts give the same words both ways",
+   "run": ".venv/bin/pytest tests/test_cheaper_1224.py::test_the_committed_facts_give_the_same_words_both_ways",
+   "status": "pass"
   }
  ],
- "total_tests": 7638,
+ "total_tests": 7644,
  "checked": "2026-11-22"
 }

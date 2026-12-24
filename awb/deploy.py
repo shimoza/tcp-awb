@@ -2238,6 +2238,7 @@ class Run:
             if res.returncode != 0:
                 raise StepFailed("tar failed, %s was not created" % rel)
             check_tree(partial)
+            self.compile_code(partial, rel)
             res = self.sh(["chmod", "-R", "go-w", str(partial)])
             if res.returncode != 0:
                 raise StepFailed("chmod failed on the new release")
@@ -2250,6 +2251,20 @@ class Run:
         finally:
             if tar_file.exists():
                 tar_file.unlink()
+
+    def compile_code(self, partial: Path, rel: Path) -> None:
+        """The bytecode of the release, written once: nobody but root may write there, so without it every command and
+        every hook of a session compiles its modules again (190 against 120 ms a hook call, 2026-12-24). It names the
+        final folder. Only speed hangs on it, so a failure is told and the deploy goes on."""
+        import compileall
+
+        say("+ compile the code of %s" % short(self.target))
+        try:
+            done = compileall.compile_dir(str(partial / "awb"), quiet=2, stripdir=str(partial), prependdir=str(rel))
+        except Exception:                   # noqa: BLE001 a file system that refuses; the source runs without it
+            done = False
+        if not done:
+            say("# not every module was compiled: the release runs, only slower")
 
     def wait_build(self) -> None:
         """--wait-build: before anything changes, wait until no task unit is active, at most WAIT_BUILD_TOTAL. A
