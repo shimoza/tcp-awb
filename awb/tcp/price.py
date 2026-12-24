@@ -32,6 +32,9 @@ rows against the same records and refuses to run when it misses one of them. A s
 that Reserved is a pooled monthly contingent per billing item (KB-NPRJ) and a warning when its units equal the
 instance count of a PAYG row of the same record: the units may be set per instance. Neither changes a verdict.
 
+The service description announces new prices with their day (awb/tcp/pricecontract.py). `find` names them under the
+table; `check` takes the announced price from its day on, also while the API still serves the old one.
+
 `pool` prices Reserved for many machines that each run part time (KB-NPRJ, awb/tcp/pricepool.py): the record of one
 billing item (flavor plus OS) is fetched live and every term asked for (all six when none is given) is priced over
 the pooled hours H of a month, one value or one per month of the term, in 730 h months or the calendar months from
@@ -507,8 +510,8 @@ def _label(row: dict) -> str:
 
 
 def check_row(row: dict, fetch_region: Callable[[str], Fetch], *, today: datetime.date,
-              max_age: int = MAX_AGE_DAYS) -> RowResult:
-    """One position of a sheet against the price API."""
+              max_age: int = MAX_AGE_DAYS, announced=None) -> RowResult:
+    """One position of a sheet against the price API and, when given, the prices the service description announces."""
     res = RowResult(row.get("line", 0), _label(row), "ok")
 
     def invalid(why: str) -> RowResult:
@@ -604,8 +607,25 @@ def check_row(row: dict, fetch_region: Callable[[str], Fetch], *, today: datetim
 
     places = max(unit.places, 2)
     q = Decimal(1).scaleb(-places)
-    if api.quantize(q, ROUND_HALF_UP) != unit.value.quantize(q, ROUND_HALF_UP):
-        res.problems.append("unit price: sheet %s, API %s" % (row["unit_price"], api))
+    written_price = unit.value.quantize(q, ROUND_HALF_UP)
+    hit = announced.match(rec) if announced is not None and term == "PAYG" else None
+    if hit is not None and hit.passed(today):
+        # the service description is the contract: from its day on the announced price is the right one
+        api = hit.new
+        if hit.new.quantize(q, ROUND_HALF_UP) == written_price:
+            res.notes.append("the service description of %s gives %s from %s, the API still has %s"
+                             % (hit.revision, hit.new, hit.date, hit.old))
+        elif hit.old.quantize(q, ROUND_HALF_UP) == written_price:
+            res.problems.append("unit price: sheet %s is the outdated value of the API; the service description of %s "
+                                "gives %s from %s" % (row["unit_price"], hit.revision, hit.new, hit.date))
+        else:
+            res.problems.append("unit price: sheet %s, the service description of %s gives %s from %s (the API still "
+                                "has %s)" % (row["unit_price"], hit.revision, hit.new, hit.date, hit.old))
+    else:
+        if hit is not None:
+            res.notes.append(hit.line(today))
+        if api.quantize(q, ROUND_HALF_UP) != written_price:
+            res.problems.append("unit price: sheet %s, API %s" % (row["unit_price"], api))
 
     hourly = is_hourly(rec.unit)
     if term in RESERVED and hours is not None:
@@ -687,8 +707,9 @@ class SheetReport:
 
 
 def check_sheet(path: Path, *, fetcher: Callable[..., Fetch] = fetch, today: datetime.date | None = None,
-                max_age: int = MAX_AGE_DAYS) -> SheetReport:
-    """Every row of the sheet against the price API, one fetch per region, after the self-test passed."""
+                max_age: int = MAX_AGE_DAYS, announced=None) -> SheetReport:
+    """Every row of the sheet against the price API, one fetch per region, after the self-test passed. `announced`:
+    the prices of the service description (`contract()`), left out when None."""
     today = today or datetime.datetime.now(datetime.timezone.utc).date()
     rows, notes = read_sheet(path)
     positions = [r for r in rows if r.get("id", "").upper() != "TOTAL"]
@@ -716,8 +737,10 @@ def check_sheet(path: Path, *, fetcher: Callable[..., Fetch] = fetch, today: dat
             if failed:
                 raise PriceError("the check failed its self-test and checks nothing: %s" % "; ".join(failed))
             tested = True
-    report = SheetReport([check_row(r, fetch_region, today=today, max_age=max_age) for r in positions],
-                         fetches, notes)
+    report = SheetReport([check_row(r, fetch_region, today=today, max_age=max_age, announced=announced)
+                          for r in positions], fetches, notes)
+    if announced is not None and not announced.read:
+        report.notes.append(CONTRACT_NOT_READ)
     if not tested and all(r.verdict != "invalid" for r in report.rows):
         report.notes.append("the self-test did not run: no region answered with records")
     report.notes += pool_notes(positions, report.rows)
@@ -825,6 +848,17 @@ def _pool_module():
     import importlib
 
     return importlib.import_module("awb.tcp.pricepool")
+
+
+def contract():
+    """The announced prices of the mirrored service description (awb/tcp/pricecontract.py `Contract`), loaded by name
+    like the pool."""
+    import importlib
+
+    return importlib.import_module("awb.tcp.pricecontract").load()
+
+
+CONTRACT_NOT_READ = "service description not read: a price it announces is not named"
 
 
 def is_gpu_flavor(flavor: str) -> bool:
@@ -984,10 +1018,15 @@ def _cmd_find(args, job) -> int:
             elsewhere = bool(rows)
     head = "%s, %s, %d record(s) of %s, %d match" % (f.source_line(), args.region, len(f.records), what,
                                                      0 if elsewhere else len(rows))
+    today = datetime.date.today()
+    announced = contract() if rows else None
+    hits = [announced.match(r) for r in rows] if rows else []
     if args.json:
+        found = [dict(r.summary(), contract=h.summary(today)) if h else r.summary() for r, h in zip(rows, hits)]
         print(json.dumps({"source": f.url, "fetched_at": f.fetched_at, "cached_at": f.cached_at,
                           "region": args.region, "state": jobs.LIST if rows else jobs.EMPTY,
-                          "under_other_service": elsewhere, "records": [r.summary() for r in rows]},
+                          "under_other_service": elsewhere, "records": found,
+                          "service_description": announced.revision if announced else None},
                          ensure_ascii=False, indent=1))
         return 0 if rows else 1
     print(head)
@@ -1001,6 +1040,10 @@ def _cmd_find(args, job) -> int:
         return 1
     for line in table(rows):
         print(line)
+    for line in dict.fromkeys(h.line(today) for h in hits if h):
+        print(line)
+    if not announced.read:
+        print(CONTRACT_NOT_READ)
     print("A record does not show that the item can still be ordered (KB-XELM). Reserved rates are flat monthly "
           "values (KB-BH5O).")
     return 0
@@ -1054,7 +1097,7 @@ def _cmd_diff(args, job) -> int:
 
 def _cmd_check(args, job) -> int:
     report = check_sheet(Path(args.sheet), fetcher=lambda service, region: fetch(service, region, job=job),
-                         max_age=args.max_age)
+                         max_age=args.max_age, announced=contract())
     for line in format_report(report, Path(args.sheet).name):
         print(line)
     return report.exit_code()

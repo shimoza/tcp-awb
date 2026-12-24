@@ -194,6 +194,9 @@ DYNAMIC: dict[tuple[str, str], object] = {
     # awb price pool loads the pooled Reserved arithmetic by name: the units that import awb/tcp/price.py never reach
     # it (B-044)
     ("awb/tcp/price.py", "_pool_module"): (),
+    # awb price, awb pricebook and awb migrate read the announced prices of the service description by name: no unit
+    # that imports awb/tcp/price.py needs them
+    ("awb/tcp/price.py", "contract"): (),
     # awb wipe-learn show is the owner's command: it reads originals through the intake readers, loaded by name so
     # that the owner status, which imports awb/wipelearn.py, never reaches them; the materials service imports the
     # module itself for the wipe review of the owner console (awb/tcp/web/wipe_review.py)
@@ -277,6 +280,8 @@ COMMAND_ONLY: dict[str, str] = {
     "awb/tcp/pricebook.py": "awb pricebook build|diff, run in a working session or by the owner",
     "awb/tcp/pricepool.py": ("the pooled Reserved arithmetic of awb price pool (loaded by name) and of awb pricebook "
                              "mode: pool, run in a working session or by the owner (B-044)"),
+    "awb/tcp/pricecontract.py": ("the announced prices of the service description for awb price, awb pricebook and "
+                                 "awb migrate estimate (loaded by name), run in a working session or by the owner"),
     "awb/tcp/tenantcost.py": ("the monthly cost estimate of awb tenant cost and awb tenant snapshot (loaded by name), "
                               "run by the owner (B-048)"),
     "awb/tcp/howto.py": "awb howto draft|render, run in a working session or by the owner",

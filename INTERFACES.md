@@ -1141,8 +1141,12 @@ Recorded here so that the next builder works against them. Each module keeps `ma
   `select(records, flavor=, os_text=, grep=, ids=)`, `table(records)`, `snapshot_dir(p)`,
   `write_snapshot(p, fetch, region, replace=, today=)`, `load_snapshot(path)`, `latest_snapshot(p, region)`,
   `Change`, `Diff`, `diff(old, new)`, `read_sheet(path)`, `RowResult`, `check_row(row, fetch_region, today=,
-  max_age=)`, `selftest(records, today=)`, `SheetReport` (counts, exit_code), `check_sheet(path, fetcher=, today=,
-  max_age=)`, `format_report(report, name)`, `main(argv)`.
+  max_age=, announced=)`, `selftest(records, today=)`, `SheetReport` (counts, exit_code), `check_sheet(path, fetcher=, today=,
+  max_age=, announced=)`, `contract()` (the announced prices, loaded by name), `format_report(report, name)`, `main(argv)`.
+- `awb/tcp/pricecontract.py`: the new prices the mirrored service description announces with "from DD.MM.YYYY:".
+  `load(base=None) -> Contract(revision, rows)` with `read` and `match(record) -> Hit | None` (same name and the old
+  value of the region, pay as you go), `Hit.passed(today)`, `line(today)`, `priced_line(today)`, `summary(today)`,
+  `parse(text) -> [Announced(name, date, prices, section)]`. A row it cannot read with certainty is left out.
 - `awb/tcp/cloud.py`: `DOMAIN`, `KEYS_ENV`, `ENDPOINT_ENV`, `CloudError(message, status)`, `Response(status, data,
   text)`, `Client(keys, region="eu-de", endpoint=None, timeout=30.0, job=None)` with `request`, `get`,
   `project_id`, `expand(path)`, `list(service, path, key, query=, paging=, limit=, marker_field=, max_pages=)`,

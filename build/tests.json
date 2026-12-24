@@ -53549,8 +53549,85 @@
    "name": "price-hours: a specification that states 720 hours keeps them",
    "run": ".venv/bin/pytest tests/test_price_hours_1224.py::test_a_specification_that_states_720_hours_keeps_them",
    "status": "passing"
+  },
+  {
+   "id": "PC1224-01",
+   "phase": "price-hours",
+   "name": "price-hours: the announced rows are read with name day regions and section",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_the_announced_rows_are_read_with_name_day_regions_and_section",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-02",
+   "phase": "price-hours",
+   "name": "price-hours: the public nat rows are read as they stand",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_the_public_nat_rows_are_read_as_they_stand",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-03",
+   "phase": "price-hours",
+   "name": "price-hours: a row that is not certain is left out",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_a_row_that_is_not_certain_is_left_out",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-04",
+   "phase": "price-hours",
+   "name": "price-hours: a record matches by its name and the old value of its region only",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_a_record_matches_by_its_name_and_the_old_value_of_its_region_only",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-05",
+   "phase": "price-hours",
+   "name": "price-hours: find names the announced price under the table and in json",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_find_names_the_announced_price_under_the_table_and_in_json",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-06",
+   "phase": "price-hours",
+   "name": "price-hours: without a readable text there is one quiet line",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_without_a_readable_text_there_is_one_quiet_line",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-07",
+   "phase": "price-hours",
+   "name": "price-hours: check takes the announced price from its day on",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_check_takes_the_announced_price_from_its_day_on",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-08",
+   "phase": "price-hours",
+   "name": "price-hours: check notes a coming price and keeps the present one",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_check_notes_a_coming_price_and_keeps_the_present_one",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-09",
+   "phase": "price-hours",
+   "name": "price-hours: the check command reads the contract",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_the_check_command_reads_the_contract",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-10",
+   "phase": "price-hours",
+   "name": "price-hours: pricebook keeps the api rate and says it is outdated",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_pricebook_keeps_the_api_rate_and_says_it_is_outdated",
+   "status": "passing"
+  },
+  {
+   "id": "PC1224-11",
+   "phase": "price-hours",
+   "name": "price-hours: the migration estimate notes an announced price on its row",
+   "run": ".venv/bin/pytest tests/test_pricecontract.py::test_the_migration_estimate_notes_an_announced_price_on_its_row",
+   "status": "passing"
   }
  ],
- "total_tests": 7650,
+ "total_tests": 7661,
  "checked": "2026-11-22"
 }

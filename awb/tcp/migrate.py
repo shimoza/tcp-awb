@@ -48,7 +48,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, DecimalException
 from pathlib import Path
 from typing import Callable
@@ -653,7 +653,7 @@ def load_mapping(project: Path) -> tuple[str, list[dict]]:
 # --------------------------------------------------------------------------- the estimate
 
 ESTIMATE_FIELDS = ("row", "flavor", "os_tier", "record", "term", "unit_price", "unit", "count", "hours",
-                   "line_total", "status", "licence", "without_licence")
+                   "line_total", "status", "licence", "without_licence", "note")
 
 
 def os_tier(os_text: str) -> str:
@@ -678,9 +678,10 @@ def _os_matches(tier: str, record_os: str) -> bool:
 
 
 def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: int = HOURS_PER_MONTH,
-             facts: rvtools.Facts | None = None) -> dict:
+             facts: rvtools.Facts | None = None, announced=None) -> dict:
     """Price every mapped row and record the totals with awb calc. Returns {"rows", "total", "calc", "left_out",
-    "total_own", "calc_own", "open"}.
+    "total_own", "calc_own", "open", "notes"}. `announced`: the prices of the service description (price.contract());
+    one of them is a note on its row and in `notes`, the rate stays the one of the API.
 
     The OS licence follows awb/tcp/licences.py `decision`: a machine with an own licence takes the open Linux row, every
     other one the row of its OS. While it is open (and for an own Windows licence, which needs a dedicated host) the
@@ -694,7 +695,7 @@ def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: i
     by_flavor: dict[str, list] = {}
     for r in records:
         by_flavor.setdefault(r.flavor, []).append(r)
-    out, left_out, totals, totals_own, open_ = [], [], [], [], []
+    out, left_out, totals, totals_own, open_, notes = [], [], [], [], [], []
 
     def monthly(price_: Decimal, count: Decimal) -> Decimal:
         if term == "PAYG":
@@ -730,6 +731,10 @@ def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: i
         total = monthly(price_, count)
         line.update(record=rec.id, unit_price=calc.text(price_), unit=rec.unit,
                     line_total=calc.text(total, 2), status="ok")
+        hit = announced.match(rec) if announced is not None and term == "PAYG" else None
+        if hit is not None:
+            line["note"] = hit.priced_line(date.today())
+            notes.append("%s: %s" % (m["row"], line["note"]))
         totals.append(line["line_total"])
         totals_own.append(line["line_total"])
         if licence in (licences.UNDECIDED, licences.OWN_HOST):
@@ -749,7 +754,7 @@ def estimate(project: Path, fetch_region: Callable, term: str = "PAYG", hours: i
     lines += ["\t".join(str(r[k]) for k in ESTIMATE_FIELDS) for r in out]
     _write(_folder(project) / (ESTIMATE % term), "\n".join(lines) + "\n")
     result = {"rows": out, "left_out": left_out, "total": None, "calc": None, "total_own": None, "calc_own": None,
-              "open": open_}
+              "open": open_, "notes": notes}
     if totals:
         expr = "sum(%s)" % ", ".join(totals)
         value = calc.text(calc.evaluate(expr), 2)
@@ -1034,7 +1039,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("awb migrate: the term must be one of %s" % ", ".join(price.TERMS), file=sys.stderr)
                 return 2
             res = estimate(project, lambda r: price.fetch(None, r), args.term, args.hours,
-                           rvtools.Facts())
+                           rvtools.Facts(), announced := price.contract())
             print("estimate: %d rows priced, %d left out%s" % (sum(1 for r in res["rows"] if r["status"] == "ok"),
                                                               len(res["left_out"]),
                                                               " (%s)" % ", ".join(res["left_out"]) if res["left_out"] else ""))
@@ -1046,6 +1051,8 @@ def main(argv: list[str] | None = None) -> int:
             if res["open"]:
                 print("OS licence still open or bound to a dedicated host: %s; the file shows both prices "
                       "(awb migrate licences)" % ", ".join(res["open"]))
+            for note in res["notes"] + ([] if announced.read else [price.CONTRACT_NOT_READ]):
+                print("note: %s" % note)
             return 0
         if args.command == "done":
             problems = done(project, args.phase)

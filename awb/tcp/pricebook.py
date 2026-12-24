@@ -775,8 +775,9 @@ def find_record(line: Line, f: price.Fetch) -> price.Record:
     return rec
 
 
-def price_line(line: Line, f: price.Fetch) -> Priced:
-    """One line against the records of its region. Raises LineProblem."""
+def price_line(line: Line, f: price.Fetch, announced=None) -> Priced:
+    """One line against the records of its region. `announced`: the prices of the service description
+    (price.contract()); one of them is a note, the rate stays the one of the API. Raises LineProblem."""
     rec = find_record(line, f)
     term = line.term
     rate = rec.price(term)
@@ -799,6 +800,9 @@ def price_line(line: Line, f: price.Fetch) -> Priced:
             raise LineProblem("hours apply to an hourly rate; the unit of this record is %s" % (rec.unit or "-"))
         if rate == 0:
             notes.append("the API rate is zero")
+        hit = announced.match(rec) if announced is not None else None
+        if hit is not None:
+            notes.append(hit.priced_line(datetime.date.today()))
     if rec.tier_group:
         notes.append("tiered rate, group %s, from %s up to %s; the rate depends on the quantity"
                      % (rec.tier_group, rec.tier_from, rec.tier_up_to))
@@ -834,7 +838,7 @@ def _pool_text(lang: str, key: str, own: str, *, start, months: int, instances: 
     return ("%s %s" % (own, text)).strip()
 
 
-def pool_lines(line: Line, f: price.Fetch) -> list[Priced]:
+def pool_lines(line: Line, f: price.Fetch, announced=None) -> list[Priced]:
     """A line in mode pool as two priced lines: the Reserved units n chosen over the term (awb/tcp/pricepool.py) at
     the flat monthly rate and the Open Elastic rest hours above them. Raises LineProblem."""
     rec = find_record(line, f)
@@ -864,7 +868,7 @@ def pool_lines(line: Line, f: price.Fetch) -> list[Priced]:
                     start="", part_of=line.label, **texts["units"])
     elastic = replace(line, label=rest_label, term="PAYG", quantity=Decimal(1), hours=rest, pool=False,
                       pooled_hours=None, start="", part_of=line.label, **texts["rest"])
-    out = [price_line(units, f), price_line(elastic, f)]
+    out = [price_line(units, f, announced), price_line(elastic, f, announced)]
     out[0].notes.append("minimum order volume of %s: an open point with Telekom Sales (KB-B2JD)" % line.term)
     if p.upfront:
         out[0].notes.append("the whole upfront total of the term is invoiced at its start (KB-DXYK)")
@@ -876,7 +880,8 @@ def pool_lines(line: Line, f: price.Fetch) -> list[Priced]:
 FetchRegion = Callable[[str], price.Fetch]
 
 
-def price_spec(spec: Spec, fetch_region: FetchRegion, skip: dict | None = None) -> tuple[list[Priced], dict]:
+def price_spec(spec: Spec, fetch_region: FetchRegion, skip: dict | None = None,
+               announced=None) -> tuple[list[Priced], dict]:
     """(priced lines, {label: problem}). A label in `skip` is left out with that reason."""
     priced: list[Priced] = []
     problems: dict[str, str] = dict(skip or {})
@@ -891,7 +896,7 @@ def price_spec(spec: Spec, fetch_region: FetchRegion, skip: dict | None = None) 
             problems[line.label] = "the price API holds no records for %s" % line.region
             continue
         try:
-            priced += pool_lines(line, f) if line.pool else [price_line(line, f)]
+            priced += pool_lines(line, f, announced) if line.pool else [price_line(line, f, announced)]
         except (LineProblem, calc.CalcError, DecimalException, ValueError, OverflowError) as err:
             problems[line.label] = _public(str(err)) if isinstance(err, LineProblem) else "the line cannot be priced"
     return priced, problems
@@ -1642,7 +1647,8 @@ def _build(spec_path: Path, *, out: Path, lang: str | None, against: Path | None
             fetches[region] = fetcher(None, region)
         return fetches[region]
 
-    priced, problems = price_spec(spec, fetch_region)
+    announced = price.contract()
+    priced, problems = price_spec(spec, fetch_region, announced=announced)
     if problems:
         raise LineRefused(problems)
     used = {region: fetches[region] for region in sorted({p.line.region for p in priced})}
@@ -1685,6 +1691,8 @@ def _build(spec_path: Path, *, out: Path, lang: str | None, against: Path | None
         notes += ["%s: %s" % (p.line.label, n) for n in p.notes]
     if comparison is not None:
         notes += hours_note(comparison.changes)
+    if not announced.read:
+        notes.append(price.CONTRACT_NOT_READ)
     return Result(out, summary_path, monthly, yearly, len(priced), calc_ids, notes, comparison)
 
 

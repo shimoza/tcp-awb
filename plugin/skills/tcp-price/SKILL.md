@@ -22,6 +22,8 @@ A price is never taken from memory or from the knowledge base. It comes from the
   command prints it.
 - In an answer to him the price date and the source stand in the answer. For a text to others they go into the block
   "For you, not part of the text" below the draft.
+- The commands name a price the service description announces from a day on. From that day on give the announced
+  price, also while the API still serves the old one. Before it name both with the day.
 - A price record does not prove that the item can still be ordered. Say so when availability matters.
 
 ## Reserved for many machines

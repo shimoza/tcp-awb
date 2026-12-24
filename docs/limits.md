@@ -290,7 +290,7 @@ set up with `--alerts` on another topic is read by `awb tenant` itself).
 | L-DOC-5 | mirror `RN_MAX_PAGES`, `RN_MAX_SECONDS`, `GIT_TIMEOUT` | 200, 60 s, 600 s | awb/tcp/mirror.py:68, :70, :77 | K6: a hostile pager cannot run forever (27261b007). | The run stops. | right |
 | L-DOC-6 | dataset `GIT_TIMEOUT`, weekly unit | 120 s, 3600 s | awb/tcp/dataset.py:1903, seal/setup.sh:1940 | The publish (32d032a68, 6dc25bcef). | The publish fails. | right |
 | L-DOC-7 | platformstatus `TIMEOUT`, unit | 20 s, 90 s every 15 min | awb/tcp/platformstatus.py:41, seal/work-jobs/awb-platform-status.service:34 | B-042 (0167c7b75, 715380757). | The pull fails. | right |
-| L-DOC-8 | price `MAX_AGE_DAYS`, `MAX_PAGES` | 30 days, 100 pages | awb/tcp/price.py:78, :70 | Price snapshots (c0b8a7b49). | A snapshot is too old. | right |
+| L-DOC-8 | price `MAX_AGE_DAYS`, `MAX_PAGES` | 30 days, 100 pages | awb/tcp/price.py:81, :73 | Price snapshots (c0b8a7b49). | A snapshot is too old. | right |
 
 ## WEB
 
