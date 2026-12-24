@@ -174,7 +174,7 @@ to 2024-11-05. Its tools carry a title and read-only annotations. It has eleven 
   in the dataset and does not say which one holds
 - `tcp_price_find`: price rows of `eu-de` or `eu-nl` from the public price API, only with `--live` and a service
   short name, no credentials needed; every row carries its fetch time and the address of the price API
-- `tcp_calculate`: exact decimal arithmetic with hours as the unit (a month is 720 h, as the price calculator counts it)
+- `tcp_calculate`: exact decimal arithmetic with hours as the unit (a month is 730 h, as the price calculator counts it)
 
 The four table tools answer from the rows only. Every row comes with its facts as citation lines, its source and
 its check date, and every answer with its note. No row is `unknown`, never a guess, and a build without a table

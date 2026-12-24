@@ -1225,7 +1225,7 @@ phase), `next_phase(state)`, `done(project, name) -> list[str]` (the gate; empty
 `parse_azure_size(size) -> dict | None`, `inventory(project, file, table=None) -> dict`,
 `flavors_from_records(records) -> dict[class, list[Flavor]]`, `pick(flavors, vcpu, ram)`,
 `map_rows(inventory, classes) -> list[dict]`, `write_mapping`, `load_mapping`,
-`estimate(project, fetch_region, term="PAYG", hours=720) -> dict`, `os_tier(os_text)`. The phase files are in
+`estimate(project, fetch_region, term="PAYG", hours=730) -> dict`, `os_tier(os_text)`. The phase files are in
 `plugin/skills/azure-to-tcp/phases/`, the workers in `plugin/agents/`.
 
 ## The key service (2026-10-01, T-100)

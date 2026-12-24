@@ -226,12 +226,13 @@ def test_the_same_inventory_read_again_later_keeps_the_file_and_the_done_phase(m
     assert migrate.load_state(mig)["phases"][0]["state"] == "stale"
 
 
-def test_the_estimate_prices_by_os_and_records_its_total(mig):
+def test_the_estimate_prices_by_os_and_records_its_total_at_730_hours(mig):
+    """Replaces test_the_estimate_prices_by_os_and_records_its_total (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     _mapped(mig)
     res = migrate.estimate(mig, lambda region: FakeFetch(RECORDS), "PAYG")
     lines = by_row(res["rows"])
-    assert lines["R-1"]["line_total"] == "288.00"        # 0.20 x 720 h x 2
-    assert lines["R-8"]["os_tier"] == "windows" and lines["R-8"]["line_total"] == "216.00"
+    assert lines["R-1"]["line_total"] == "292.00"        # 0.20 x 730 h x 2
+    assert lines["R-8"]["os_tier"] == "windows" and lines["R-8"]["line_total"] == "219.00"
     assert lines["R-3"]["status"] == "no price for this OS and term"     # no Red Hat record in the fake API
     assert set(res["left_out"]) >= {"R-3", "R-4", "R-5", "R-6", "R-7"}
     rec = calc.find(mig, res["calc"])

@@ -472,7 +472,7 @@ MCP_CLIENTS = [
           "for a service of AWS or Azure), tcp_conflicts (the open conflicts: two facts that say different "
           "things, such as the documentation and a live test, the newest first), tcp_price_find (live "
           "price rows of eu-de or eu-nl, only with --live) and tcp_calculate (exact arithmetic in hours, a month "
-          "is 720 h). It reads no "
+          "is 730 h). It reads no "
           "file outside its folder, opens no connection without --live or --check-update and writes nothing."
           % (MCP_FILE, CHANGES_FILE)),
     ("p", "Four prompts, which a client shows as commands: check_requirements (a requirement list, one verdict "

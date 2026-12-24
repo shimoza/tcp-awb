@@ -55,7 +55,7 @@ from typing import Callable
 
 from awb import oserr
 from awb import calc, codes
-from awb.tcp import licences, rvtools
+from awb.tcp import licences, price, rvtools
 
 FOLDER = "migration"
 STATE = "state.json"
@@ -65,7 +65,7 @@ OBSTACLES = "obstacles.tsv"
 LICENCES = "licences.md"
 ESTIMATE = "estimate-%s.tsv"      # one per term: estimate-PAYG.tsv, estimate-R12.tsv
 SOURCES = ("azure", "vmware")
-HOURS_PER_MONTH = 720      # the public price calculator counts 720 hours a month (KB-YNDP)
+HOURS_PER_MONTH = int(price.CALCULATOR_HOURS)      # 730, as the public price calculator counts (KB-YNDP)
 MAX_ROWS = 5000
 PHASE_DIR = Path(__file__).resolve().parents[2] / "plugin" / "skills" / "azure-to-tcp" / "phases"
 
@@ -1012,7 +1012,7 @@ def main(argv: list[str] | None = None) -> int:
             print("written: %s/%s" % (FOLDER, LICENCES))
             return 0
         if args.command == "map":
-            from awb.tcp import price, relnotes
+            from awb.tcp import relnotes
 
             region = price.check_region(args.region)
             inv = load_inventory(project)
@@ -1030,8 +1030,6 @@ def main(argv: list[str] | None = None) -> int:
             print("written: %s/%s; decide every row that is not ok in migration/map-notes.md" % (FOLDER, MAPPING))
             return 0
         if args.command == "estimate":
-            from awb.tcp import price
-
             if args.term not in price.TERMS:
                 print("awb migrate: the term must be one of %s" % ", ".join(price.TERMS), file=sys.stderr)
                 return 2

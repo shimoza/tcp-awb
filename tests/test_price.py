@@ -221,11 +221,14 @@ def test_reserved_terms():
     assert monthly.verdict == "ok" and monthly.total == Decimal("90.00")
 
 
-def test_an_hourly_rate_needs_hours_and_730_hours_is_noted():
+def test_an_hourly_rate_needs_hours_and_other_hours_than_730_are_noted():
+    """Replaces test_an_hourly_rate_needs_hours_and_730_hours_is_noted (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     no_hours = check(row(hours="", total="0.17"))
     assert no_hours.verdict == "differs" and any("without hours" in p for p in no_hours.problems)
     h730 = check(row(hours="730", total="124.10"))
-    assert h730.verdict == "ok" and any("720 hours" in n for n in h730.notes)
+    assert h730.verdict == "ok" and h730.notes == []
+    h720 = check(row(hours="720", total="122.40"))              # a sheet that states its hours keeps them
+    assert h720.verdict == "ok" and any("counts 730 hours" in x for x in h720.notes)
     gb = check(row(id="TEST_EVS_SSD", unit_price="0.12", quantity="500", hours="", total="60.00"))
     assert gb.verdict == "ok"
 

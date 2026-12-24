@@ -1332,7 +1332,7 @@ def _live(ds: Dataset, service: str, region: str, terms: list[str]) -> dict | No
 # --------------------------------------------------------------------------- arithmetic
 
 HOURS = {"h": 1, "hour": 1, "hours": 1, "d": 24, "day": 24, "days": 24, "week": 168, "weeks": 168,
-         "month": 720, "months": 720}
+         "month": 730, "months": 730}       # as the public price calculator counts (KB-YNDP)
 LABELS = ("eur", "gb", "gib", "vcpu", "mbit")
 FUNCTIONS = ("sum", "min", "max", "abs", "round", "ceil", "floor", "pct")
 MAX_EXPRESSION = 2000
@@ -1342,7 +1342,7 @@ MAX_MAGNITUDE = Decimal("1e30")
 _UNIT_WORDS = "|".join(sorted([*HOURS, *LABELS], key=len, reverse=True))
 _UNIT_RE = re.compile(r"(?i)(?<![A-Za-z_])(%s)(?![A-Za-z0-9_])" % _UNIT_WORDS)
 _TIMES_RE = re.compile("(?:(?<=[\\d)])\\s*|(?<=\\w)\\s+)[x\u00d7]\\s*(?=[\\d(.])")    # 3 x 0.05, 2 vcpu x 3
-_GLUE_RE = re.compile(r"(?<=[\d)])\s*(?=\(|(?:%s)(?![a-z0-9_]))" % _UNIT_WORDS)     # 720 h, 2(3 + 1); never 1e3
+_GLUE_RE = re.compile(r"(?<=[\d)])\s*(?=\(|(?:%s)(?![a-z0-9_]))" % _UNIT_WORDS)     # 730 h, 2(3 + 1); never 1e3
 _LEAD_RE = re.compile(r"(?<![a-z0-9_])(%s)\s*(?=[\d(.])" % "|".join(LABELS))                  # EUR 5
 
 
@@ -1393,7 +1393,7 @@ def _call(name: str, args: list[Decimal]) -> Decimal:
 
 
 def units_out(expression: str) -> tuple[str, list[str]]:
-    """The expression with every unit made a factor in hours (h = 1, month = 720) and every label 1, and the units
+    """The expression with every unit made a factor in hours (h = 1, month = 730) and every label 1, and the units
     it used. "0.051 EUR/h * 3 x 1 month" becomes "0.051*eur/h*3*1*month"."""
     text = expression.replace("\u20ac", " EUR ").replace("\u00b7", "*")
     used: list[str] = []
@@ -1498,7 +1498,7 @@ def calculate(ds: Dataset, expression: str, places: int | None = None) -> dict:
     out = {"expression": expression, "result": result,
            "note": "exact decimal arithmetic, rounding half up; quote this result, never one computed in your head"}
     if hours:
-        out["hours"] = "time in hours: %s (a month is 720 h, as the TCP price calculator counts it)" % ", ".join(
+        out["hours"] = "time in hours: %s (a month is 730 h, as the TCP price calculator counts it)" % ", ".join(
             "%s = %d h" % (u, HOURS[u]) for u in hours)
     return out
 
@@ -1663,11 +1663,11 @@ TOOLS = [
      "annotations": dict(READ_ONLY, title="Calculate exactly"),
      "description": "Exact decimal arithmetic for prices and totals: + - * / ** and sum, min, max, abs, round(x, "
                     "places), ceil, floor, pct(part, whole). Units count in hours: h, d (24 h), week (168 h), month "
-                    "(720 h, as the TCP price calculator counts it); EUR, GB, GiB, vCPU and Mbit are labels. "
+                    "(730 h, as the TCP price calculator counts it); EUR, GB, GiB, vCPU and Mbit are labels. "
                     "Example: 0.051 EUR/h * 3 * 1 month. Use it for every number you compute.",
      "inputSchema": {"type": "object", "properties": {
          "expression": {"type": "string", "maxLength": MAX_EXPRESSION, "description": "the arithmetic, such as "
-                        "'0.051 EUR/h * 720 h * 3'"},
+                        "'0.051 EUR/h * 730 h * 3'"},
          "places": {"type": "integer", "minimum": 0, "maximum": 12, "description": "round the result to this many "
                     "places, half up"}},
          "required": ["expression"], "additionalProperties": False}},
@@ -1811,7 +1811,7 @@ PROMPTS = [
              "2. Get every price with tcp_price_find (the service short name and the flavor). Prices are live "
              "only: when the tool says that live prices are off, say how to switch them on and stop there, never "
              "give a price from memory.\n"
-             "3. Compute every line and the total with tcp_calculate (a month is 720 h), never in your head.\n\n"
+             "3. Compute every line and the total with tcp_calculate (a month is 730 h), never in your head.\n\n"
              "Answer with a table: part, service and flavor, amount, unit price with its fetch time, per month. "
              "Then the total per month, the assumptions you made and what is not in the sum (traffic, licences, "
              "support). Prices are net list prices of the public price API, not an offer. " + _ANSWER},

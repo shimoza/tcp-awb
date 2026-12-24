@@ -219,11 +219,12 @@ def test_no_network_without_live_and_the_price_api_with_it(built, price_api):
         c.close()
 
 
-def test_calculate_is_exact_and_counts_in_hours(client):
-    got = client.answer("tcp_calculate", expression="0.051 EUR/h * 720 h * 3")
-    assert got["result"] == "110.16"
-    assert client.answer("tcp_calculate", expression="0.051 EUR/h * 3 x 1 month")["result"] == "110.16"
-    assert "months = 720 h" in client.answer("tcp_calculate", expression="2 months")["hours"]
+def test_calculate_is_exact_and_counts_in_hours_at_730_hours(client):
+    """Replaces test_calculate_is_exact_and_counts_in_hours (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
+    got = client.answer("tcp_calculate", expression="0.051 EUR/h * 730 h * 3")
+    assert got["result"] == "111.69"
+    assert client.answer("tcp_calculate", expression="0.051 EUR/h * 3 x 1 month")["result"] == "111.69"
+    assert "months = 730 h" in client.answer("tcp_calculate", expression="2 months")["hours"]
     assert client.answer("tcp_calculate", expression="0.1 + 0.2")["result"] == "0.3"
     assert client.answer("tcp_calculate", expression="10 / 3", places=2)["result"] == "3.33"
     assert client.answer("tcp_calculate", expression="round(2.675, 2) + 1e3")["result"] == "1002.68"

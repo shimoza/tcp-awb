@@ -15,7 +15,7 @@ form has a few settings at the top and one block per line item, headed by the na
     flavor: s3.large.2
     os: Open Linux
     quantity: 4
-    hours: 720
+    hours: 730
     mode: payg
     assumption: Two zones and all day.
     assumption.de: Zwei Zonen und rund um die Uhr.
@@ -30,7 +30,7 @@ form has a few settings at the top and one block per line item, headed by the na
 Keys of a line item: service (as the service description or the price API names it), api (the name of the family in
 the price API when it differs from the service, for example ecsflex under ECS), flavor, os, id (the id of a price
 record, instead of flavor), region (eu-de, eu-nl or eu-ch2; the setting at the top is the default), quantity, hours
-(hours per month, for an hourly rate only; 720 when it is left out, as the public calculator counts), mode (payg, r12,
+(hours per month, for an hourly rate only; 730 when it is left out, as the public calculator counts), mode (payg, r12,
 r24, r36, ru12, ru24 or ru36; also written pay as you go, reserved 12, up front 12) and assumption (free text;
 assumption.de and assumption.en for a workbook in that language). A line that continues on a line starting with a
 blank belongs to the key above. A line starting with # is a comment. In JSON the same keys stand in a list `lines`
@@ -94,6 +94,7 @@ from awb import jsonlimit
 LANGS = ("en", "de")
 REGIONS = price.SNAPSHOT_REGIONS
 DEFAULT_HOURS = price.CALCULATOR_HOURS
+FORMER_DEFAULT_HOURS = Decimal(720)        # the default until 2026-12-24: a workbook of before holds it
 MAX_HOURS = Decimal(744)
 MONTHS = Decimal(12)
 MAX_LINES = 120
@@ -1149,6 +1150,26 @@ def _optional_fields(old_kind: str, new_kind: str) -> tuple:
     return ()
 
 
+def _open_hours(book: Book, fields: dict, other: dict) -> dict:
+    """The fields of a line that is not priced, with the hours it would be priced with when it gives none and the
+    line of the workbook beside it counts hours: without them a change of the default stays unseen."""
+    if book.kind == "spec" and "hours" not in fields and "hours" in other and fields.get("mode") == "PAYG":
+        return dict(fields, hours=DEFAULT_HOURS)
+    return fields
+
+
+def hours_note(changes: list) -> list[str]:
+    """One line when the hours of a line moved between the former default and the present one, else nothing."""
+    pair = {FORMER_DEFAULT_HOURS, DEFAULT_HOURS}
+    moved = [c.label for c in changes if c.name == "hours" and {c.old, c.new} == pair]
+    if not moved:
+        return []
+    return ["hours %s and %s on %d line(s): a line without hours counts %s hours a month since 2026-12-24 and counted "
+            "%s before (KB-YNDP); that part of the difference is the hours, not the price"
+            % (calc.text(FORMER_DEFAULT_HOURS), calc.text(DEFAULT_HOURS), len(moved), calc.text(DEFAULT_HOURS),
+               calc.text(FORMER_DEFAULT_HOURS))]
+
+
 def compare(old: Book, new: Book) -> Comparison:
     changes: list[Change] = []
     for key, (label, fields) in old.lines.items():
@@ -1161,6 +1182,8 @@ def compare(old: Book, new: Book) -> Comparison:
             changes.append(Change("added", label, "", None, fields))
             continue
         before = old.lines[key][1]
+        if mixed:
+            before, fields = _open_hours(old, before, fields), _open_hours(new, fields, before)
         for name in COMPARED:
             if mixed and name in ("flavor", "os"):
                 continue
@@ -1169,7 +1192,7 @@ def compare(old: Book, new: Book) -> Comparison:
                     changes.append(Change("changed", label, name, before[name], fields[name]))
             elif (name in before) != (name in fields) and name in optional:
                 changes.append(Change("changed", label, name, before.get(name), fields.get(name)))
-    notes = ["old: " + n for n in old.notes] + ["new: " + n for n in new.notes]
+    notes = ["old: " + n for n in old.notes] + ["new: " + n for n in new.notes] + hours_note(changes)
     return Comparison(changes, old.monthly, new.monthly, old.yearly, new.yearly, notes)
 
 
@@ -1660,6 +1683,8 @@ def _build(spec_path: Path, *, out: Path, lang: str | None, against: Path | None
     _publish(directory, out.parent, [(out.name, data), (summary_path.name, summary.encode("utf-8"))], versions)
     for p in priced:
         notes += ["%s: %s" % (p.line.label, n) for n in p.notes]
+    if comparison is not None:
+        notes += hours_note(comparison.changes)
     return Result(out, summary_path, monthly, yearly, len(priced), calc_ids, notes, comparison)
 
 

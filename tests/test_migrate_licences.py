@@ -81,18 +81,19 @@ def test_an_answer_whose_fact_changed_is_open_and_asked(mig):  # noqa: F811
     assert "Knowledge base: Windows Server, own licence on a shared ECS: the fact is gone or changed" in text
 
 
-def test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open(mig):  # noqa: F811
+def test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open_at_730_hours(mig):  # noqa: F811
+    """Replaces test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     read(mig, sample.write_copy(mig / "input" / "copy.md"))
     rows = migrate.map_rows(migrate.load_inventory(mig), migrate.flavors_from_records(MORE))
     migrate.write_mapping(mig, rows, "eu-de", "price API, fetched 2026-09-30 06:00 UTC")
     res = migrate.estimate(mig, lambda region: FakeFetch(MORE), "PAYG")
     lines = by_row(res["rows"])
     assert (lines["R-1"]["os_tier"], lines["R-1"]["line_total"], lines["R-1"]["without_licence"]) == \
-        ("open linux", "50.40", "")                                          # own Red Hat subscription
-    assert (lines["R-2"]["line_total"], lines["R-2"]["without_licence"]) == ("216.00", "144.00")        # open
-    assert (lines["R-3"]["licence"], lines["R-3"]["line_total"]) == (licences.OWN_HOST, "648.00")
+        ("open linux", "51.10", "")                                          # own Red Hat subscription
+    assert (lines["R-2"]["line_total"], lines["R-2"]["without_licence"]) == ("219.00", "146.00")        # open
+    assert (lines["R-3"]["licence"], lines["R-3"]["line_total"]) == (licences.OWN_HOST, "657.00")
     assert (lines["R-6"]["licence"], lines["R-6"]["without_licence"]) == (licences.IN_PRICE, "")
-    assert lines["R-4"]["licence"] == "" and lines["R-12"]["without_licence"] == "360.00"
+    assert lines["R-4"]["licence"] == "" and lines["R-12"]["without_licence"] == "365.00"
     # only the open Linux rows change in the second total: an own Windows licence cannot run on a shared machine
     linux = [lines[r] for r in ("R-11", "R-12") if lines[r]["status"] == "ok"]
     less = sum(Decimal(x["line_total"]) - Decimal(x["without_licence"]) for x in linux)

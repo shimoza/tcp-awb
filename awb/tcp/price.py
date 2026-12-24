@@ -27,7 +27,7 @@ record id, never the number of rows: the row count stayed the same through a rep
 A row with the id TOTAL carries the grand total. Every price is fetched again and every total recomputed to the
 cent. The rules come from the knowledge base and name their entries: reserved rates are flat monthly values
 (KB-T5E6, KB-BH5O), a term the API carries no rate for is an error (KB-T5E6, KB-HSTO), the public calculator
-counts 720 hours a month (KB-YNDP), the OS decides the tier. Before a sheet is checked, the check plants wrong
+counts 730 hours a month (KB-YNDP), the OS decides the tier. Before a sheet is checked, the check plants wrong
 rows against the same records and refuses to run when it misses one of them. A sheet with a reserved row gets a note
 that Reserved is a pooled monthly contingent per billing item (KB-NPRJ) and a warning when its units equal the
 instance count of a PAYG row of the same record: the units may be set per instance. Neither changes a verdict.
@@ -74,7 +74,7 @@ TERMS = ("PAYG", "R12", "R24", "R36", "RU12", "RU24", "RU36")
 RESERVED = TERMS[1:]
 FIELDS = {"PAYG": "priceAmount", "R12": "R12", "R24": "R24", "R36": "R36", "RU12": "RU12", "RU24": "RU24",
           "RU36": "RU36"}
-CALCULATOR_HOURS = Decimal(720)
+CALCULATOR_HOURS = Decimal(730)       # the hours of a month the public price calculator counts (KB-YNDP)
 MAX_AGE_DAYS = 30
 CENT = Decimal("0.01")
 SHEET_COLUMNS = ("id", "service", "flavor", "os", "region", "term", "unit_price", "quantity", "hours", "total",
@@ -613,12 +613,12 @@ def check_row(row: dict, fetch_region: Callable[[str], Fetch], *, today: datetim
     if term == "PAYG" and hourly and hours is None:
         res.problems.append("an hourly rate (unit %s) without hours" % rec.unit)
     if hours is not None and hours.value != CALCULATOR_HOURS:
-        res.notes.append("the public calculator counts 720 hours a month (KB-YNDP)")
+        res.notes.append("the public calculator counts %s hours a month (KB-YNDP)" % CALCULATOR_HOURS)
     if rec.tier_group:
         res.notes.append("tiered rate, group %s, from %s up to %s" % (rec.tier_group, rec.tier_from, rec.tier_up_to))
 
     if term == "PAYG" and not hourly and hours is not None:
-        # a monthly rate times 720 hours read "ok" when the total of the sheet held the same mistake
+        # a monthly rate times the hours read "ok" when the total of the sheet held the same mistake
         res.problems.append("hours apply to an hourly rate; the unit of this record is %s, so hours stay empty"
                             % (rec.unit or "-"))
     factor = hours.value if (hours is not None and term == "PAYG" and hourly) else Decimal(1)
@@ -644,7 +644,7 @@ def selftest(records: list[Record], *, today: datetime.date) -> list[str]:
         return ["no record with a rate to plant a row on"]
     listing = Fetch(jobs.Listing.of(records), "selftest", "selftest")
     api = pick.price("PAYG")
-    hours = "720" if is_hourly(pick.unit) else ""
+    hours = str(CALCULATOR_HOURS) if is_hourly(pick.unit) else ""
     factor = CALCULATOR_HOURS if hours else Decimal(1)
     total = (api * 2 * factor).quantize(CENT, ROUND_HALF_UP)
     base = {"id": pick.id, "region": pick.region, "term": "PAYG", "unit_price": str(api), "quantity": "2",

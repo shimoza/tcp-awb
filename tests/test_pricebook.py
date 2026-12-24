@@ -208,11 +208,12 @@ def test_a_specification_needs_a_line_and_stays_small():
 # --------------------------------------------------------------------------- the workbook
 
 
-def test_build_writes_lines_formulas_and_sources(folder, api, capsys):
+def test_build_writes_lines_formulas_and_sources_at_730_hours(folder, api, capsys):
+    """Replaces test_build_writes_lines_formulas_and_sources (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     spec = spec_file(folder, HEAD + WEB % "4" + DISKS)
     assert run(["build", spec]) == 0
     out = capsys.readouterr().out
-    assert "2 line(s)" in out and "monthly total 484.80 EUR" in out
+    assert "2 line(s)" in out and "monthly total 488.20 EUR" in out
     xlsx = folder / "est.xlsx"
     assert xlsx.is_file() and (folder / "est.md").is_file()
 
@@ -235,11 +236,11 @@ def test_build_writes_lines_formulas_and_sources(folder, api, capsys):
     assert cells["K5"] == "=$C$12"
     assert cells["C9"] == "=SUM(L5:L6)" and cells["C10"] == "=SUM(M5:M6)"
     assert cells["B9"] == "Monthly total (EUR)" and cells["B10"] == "Yearly total (EUR)"
-    assert (cells["B11"], cells["C11"], cells["C12"]) == ("Months per year", 12, 720)
+    assert (cells["B11"], cells["C11"], cells["C12"]) == ("Months per year", 12, 730)
     # the stored results are the exact ones
     values = sheet_cells(xlsx, values=True)
-    assert (values["K5"], values["L5"], values["M5"]) == (720, 244.8, 2937.6)
-    assert (values["L6"], values["M6"], values["C9"], values["C10"]) == (240, 2880, 484.8, 5817.6)
+    assert (values["K5"], values["L5"], values["M5"]) == (730, 248.2, 2978.4)
+    assert (values["L6"], values["M6"], values["C9"], values["C10"]) == (240, 2880, 488.2, 5858.4)
 
     src = sheet_cells(xlsx, "Sources")
     rows = {src["A%d" % r]: src.get("B%d" % r) for r in range(1, 40) if "A%d" % r in src}
@@ -253,7 +254,8 @@ def test_build_writes_lines_formulas_and_sources(folder, api, capsys):
     assert any(k.startswith("Served from the cache") and v == "2026-10-09 14:12:40" for k, v in rows.items())
 
 
-def test_the_price_comes_from_the_api_and_follows_it(folder, api):
+def test_the_price_comes_from_the_api_and_follows_it_at_730_hours(folder, api):
+    """Replaces test_the_price_comes_from_the_api_and_follows_it (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     spec = spec_file(folder, HEAD + WEB % "4")
     assert run(["build", spec]) == 0
     assert sheet_cells(folder / "est.xlsx")["I5"] == 0.085
@@ -262,7 +264,7 @@ def test_the_price_comes_from_the_api_and_follows_it(folder, api):
             r["priceAmount"] = "0.100000 EUR"
     assert run(["build", spec]) == 0
     cells = sheet_cells(folder / "est.xlsx", values=True)
-    assert cells["I5"] == 0.1 and cells["L5"] == 288
+    assert cells["I5"] == 0.1 and cells["L5"] == 292
     assert len(api.calls) == 2                                              # asked at each build, not remembered
 
 
@@ -296,11 +298,12 @@ def test_a_name_the_description_does_not_list_gets_a_hint(folder, api, capsys):
     assert "in `service`" in capsys.readouterr().err
 
 
-def test_a_family_of_the_api_is_priced_under_the_service(folder, api):
+def test_a_family_of_the_api_is_priced_under_the_service_at_730_hours(folder, api):
+    """Replaces test_a_family_of_the_api_is_priced_under_the_service (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     spec = spec_file(folder, HEAD + "\n[flex]\nservice: ecs\napi: ecsflex\nflavor: s3.flex.1\nquantity: 2\n")
     assert run(["build", spec]) == 0
     cells = sheet_cells(folder / "est.xlsx", values=True)
-    assert cells["C5"] == "ecs" and cells["O5"] == "TEST_FLEX_LNX" and cells["L5"] == 57.6
+    assert cells["C5"] == "ecs" and cells["O5"] == "TEST_FLEX_LNX" and cells["L5"] == 58.4
 
 
 def test_lines_the_api_cannot_price_are_refused_with_the_reason(folder, api, capsys):
@@ -410,12 +413,13 @@ def test_an_empty_region_is_refused_for_every_line(folder, api, capsys):
     assert "holds no records for eu-ch2" in capsys.readouterr().err
 
 
-def test_a_line_in_another_region_uses_that_region(folder, api):
+def test_a_line_in_another_region_uses_that_region_at_730_hours(folder, api):
+    """Replaces test_a_line_in_another_region_uses_that_region (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     body = HEAD + WEB % "1" + "\n[nl servers]\nservice: ecs\nflavor: s3.large.2\nregion: eu-nl\nquantity: 1\n"
     spec = spec_file(folder, body)
     assert run(["build", spec]) == 0
     values = sheet_cells(folder / "est.xlsx", values=True)
-    assert values["F6"] == "eu-nl" and values["O6"] == "TEST_NL_S3_LARGE_2_LNX" and values["L6"] == 64.8
+    assert values["F6"] == "eu-nl" and values["O6"] == "TEST_NL_S3_LARGE_2_LNX" and values["L6"] == 65.7
     src = sheet_cells(folder / "est.xlsx", "Sources")
     assert "eu-de, eu-nl" in src.values()
     assert sum(1 for v in src.values() if str(v).startswith("20") and v.endswith(" UTC")) == 2
@@ -424,7 +428,8 @@ def test_a_line_in_another_region_uses_that_region(folder, api):
 # --------------------------------------------------------------------------- German
 
 
-def test_german_headers_and_fixed_texts(folder, api):
+def test_german_headers_and_fixed_texts_at_730_hours(folder, api):
+    """Replaces test_german_headers_and_fixed_texts (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     spec = spec_file(folder, HEAD + WEB % "4" + DISKS)
     assert run(["build", spec, "--lang", "de"]) == 0
     xlsx = folder / "est.xlsx"
@@ -444,7 +449,7 @@ def test_german_headers_and_fixed_texts(folder, api):
     assert src["A3"] == "Angabe" and "Stand der Leistungsbeschreibung" in src.values()
     assert any(str(v).startswith("Stand der Preis-API") for v in src.values())
     md = (folder / "est.md").read_text(encoding="utf-8")
-    assert "Summen" in md and "Monatlich: 484,80 EUR" in md and "Jährlich: 5.817,60 EUR" in md
+    assert "Summen" in md and "Monatlich: 488,20 EUR" in md and "Jährlich: 5.858,40 EUR" in md
     assert "Annahmen" in md and "Rund um die Uhr in zwei Zonen." in md
 
 
@@ -503,22 +508,23 @@ def test_the_hours_and_the_rounding_follow_the_calculation_rules(folder, api):
 # --------------------------------------------------------------------------- the summary for a mail
 
 
-def test_the_summary_names_totals_three_biggest_lines_and_assumptions(folder, api):
+def test_the_summary_names_totals_three_biggest_lines_and_assumptions_at_730_hours(folder, api):
+    """Replaces test_the_summary_names_totals_three_biggest_lines_and_assumptions (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     body = (HEAD + WEB % "4" + DISKS + "\n[small]\nservice: evs\nflavor: dime.gb\nquantity: 10\n"
             "assumption: Scratch space.\n\n[tiny]\nservice: evs\nflavor: dime.gb\nquantity: 1\n")
     spec = spec_file(folder, body)
     assert run(["build", spec]) == 0
     md = (folder / "est.md").read_text(encoding="utf-8")
     assert md.startswith("# Sizing for %s\n" % fx.CUSTOMER_CODE)
-    assert "- Monthly: 485.90 EUR" in md and "- Yearly: 5,830.80 EUR" in md
+    assert "- Monthly: 489.30 EUR" in md and "- Yearly: 5,871.60 EUR" in md
     biggest = md.split("## Biggest lines")[1].split("##")[0]
     lines = [l for l in biggest.splitlines() if l.strip()]
     assert [l.split(":")[0] for l in lines] == ["1. web servers", "2. data disks", "3. small"]
-    assert "244.80 EUR per month (50.4 % of the monthly total)" in lines[0]
+    assert "248.20 EUR per month (50.7 % of the monthly total)" in lines[0]
     assumptions = md.split("## Assumptions")[1]
     assert "- web servers: Two zones and all day." in assumptions and "- small: Scratch space." in assumptions
     assert "tiny:" not in assumptions
-    assert "720 hours a month" in assumptions
+    assert "730 hours a month" in assumptions
     assert chr(0x2014) not in md
     fx.assert_no_fixture_name(md, "the summary")
 
@@ -542,15 +548,16 @@ def test_the_texts_the_command_writes_have_no_em_dash_and_no_comma_before_and_or
 # --------------------------------------------------------------------------- the totals in the project
 
 
-def test_the_totals_are_recorded_for_the_review(folder, api, capsys):
+def test_the_totals_are_recorded_for_the_review_at_730_hours(folder, api, capsys):
+    """Replaces test_the_totals_are_recorded_for_the_review (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     spec = spec_file(folder, HEAD + WEB % "4" + DISKS)
     assert run(["build", spec]) == 0
     assert "recorded  K-1, K-2" in capsys.readouterr().out
     from awb import calc
     first, second = calc.find(folder, "K-1"), calc.find(folder, "K-2")
-    assert first.result == "484.80" and first.expression == "sum(244.80, 240.00)"
-    assert second.result == "5817.60" and second.expression == "sum(244.80, 240.00) * 12"
-    assert calc.appears_in(first.value(), "The monthly total is 484.80 EUR.")
+    assert first.result == "488.20" and first.expression == "sum(248.20, 240.00)"
+    assert second.result == "5858.40" and second.expression == "sum(248.20, 240.00) * 12"
+    assert calc.appears_in(first.value(), "The monthly total is 488.20 EUR.")
     src = sheet_cells(folder / "est.xlsx", "Sources")
     assert "K-1, K-2" in src.values()
     assert "Recorded calculations: K-1, K-2." in (folder / "est.md").read_text(encoding="utf-8")
@@ -603,16 +610,17 @@ def test_a_bad_specification_writes_nothing_and_exits_two(folder, api, capsys):
 # --------------------------------------------------------------------------- the diff
 
 
-def test_diff_of_a_changed_quantity(folder, api, capsys):
+def test_diff_of_a_changed_quantity_at_730_hours(folder, api, capsys):
+    """Replaces test_diff_of_a_changed_quantity (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     old = spec_file(folder, HEAD + WEB % "2" + DISKS, "v1.txt")
     new = spec_file(folder, HEAD + WEB % "4" + DISKS, "v2.txt")
     assert run(["diff", old, new]) == 1
     out = capsys.readouterr().out
     assert "changed  web servers  quantity  2 -> 4" in out
-    assert "changed  web servers  monthly  122.40 -> 244.80  (+100.0 %)" in out
-    assert "changed  web servers  yearly  1468.80 -> 2937.60" in out
-    assert "totals   monthly  362.40 -> 484.80  (+122.40 EUR, +33.8 %)" in out
-    assert "totals   yearly  4348.80 -> 5817.60  (+1468.80 EUR, +33.8 %)" in out
+    assert "changed  web servers  monthly  124.10 -> 248.20  (+100.0 %)" in out
+    assert "changed  web servers  yearly  1489.20 -> 2978.40" in out
+    assert "totals   monthly  364.10 -> 488.20  (+124.10 EUR, +34.1 %)" in out
+    assert "totals   yearly  4369.20 -> 5858.40  (+1489.20 EUR, +34.1 %)" in out
     assert "data disks" not in out
     assert len(api.calls) == 1                                          # one snapshot serves both versions
 
@@ -624,7 +632,8 @@ def test_diff_without_a_change_exits_zero(folder, api, capsys):
     assert "no difference" in capsys.readouterr().out
 
 
-def test_diff_lists_added_and_removed_lines_and_other_fields(folder, api, capsys):
+def test_diff_lists_added_and_removed_lines_and_other_fields_at_730_hours(folder, api, capsys):
+    """Replaces test_diff_lists_added_and_removed_lines_and_other_fields (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     old = spec_file(folder, HEAD + WEB % "2" + DISKS, "v1.txt")
     new = spec_file(folder, HEAD + (WEB % "2").replace("mode: payg", "mode: r12").replace(
         "assumption: Two zones and all day.", "assumption: Three zones.") + "\n[backup disks]\nservice: evs\n"
@@ -636,7 +645,7 @@ def test_diff_lists_added_and_removed_lines_and_other_fields(folder, api, capsys
     assert "web servers  pricing mode  PAYG -> R12" in out
     assert "web servers  assumption  Two zones and all day. -> Three zones." in out
     assert "web servers  unit price  0.085 -> 45" in out
-    assert "web servers  hours  720 -> -" in out
+    assert "web servers  hours  730 -> -" in out
 
 
 def test_diff_without_prices_compares_the_settings_and_asks_no_api(folder, api, capsys):
@@ -649,30 +658,33 @@ def test_diff_without_prices_compares_the_settings_and_asks_no_api(folder, api, 
     assert api.calls == []
 
 
-def test_diff_of_two_workbooks_and_of_a_workbook_against_a_specification(folder, api, capsys):
+def test_diff_of_two_workbooks_and_of_a_workbook_against_a_specification_at_730_hours(folder, api, capsys):
+    """Replaces test_diff_of_two_workbooks_and_of_a_workbook_against_a_specification (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     v1 = spec_file(folder, HEAD + WEB % "2" + DISKS, "v1.txt")
     v2 = spec_file(folder, HEAD + WEB % "4" + DISKS, "v2.txt")
     assert run(["build", v1, "--no-record"]) == 0 and run(["build", v2, "--no-record"]) == 0
     capsys.readouterr()
     assert run(["diff", folder / "v1.xlsx", folder / "v2.xlsx"]) == 1
     out = capsys.readouterr().out
-    assert "changed  web servers  quantity  2 -> 4" in out and "totals   monthly  362.40 -> 484.80" in out
+    assert "changed  web servers  quantity  2 -> 4" in out and "totals   monthly  364.10 -> 488.20" in out
     assert run(["diff", folder / "v2.xlsx", v2]) == 0                   # the same estimate, built and specified
     assert run(["diff", folder / "v1.xlsx", v2]) == 1
     assert "quantity  2 -> 4" in capsys.readouterr().out
 
 
-def test_diff_reads_a_german_workbook_and_an_english_one_alike(folder, api, capsys):
+def test_diff_reads_a_german_workbook_and_an_english_one_alike_at_730_hours(folder, api, capsys):
+    """Replaces test_diff_reads_a_german_workbook_and_an_english_one_alike (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     v = spec_file(folder, HEAD + WEB % "2" + DISKS, "v1.txt")
     assert run(["build", v, "--lang", "de", "--out", folder / "de.xlsx", "--no-record"]) == 0
     assert run(["build", v, "--lang", "en", "--out", folder / "en.xlsx", "--no-record"]) == 0
     capsys.readouterr()
     assert run(["diff", folder / "de.xlsx", folder / "en.xlsx", "--lang", "en"]) == 1
     out = capsys.readouterr().out
-    assert "assumption" in out and "quantity" not in out and "totals   monthly  362.40 -> 362.40" in out
+    assert "assumption" in out and "quantity" not in out and "totals   monthly  364.10 -> 364.10" in out
 
 
-def test_diff_reports_a_price_that_moved_between_two_workbooks(folder, api, capsys):
+def test_diff_reports_a_price_that_moved_between_two_workbooks_at_730_hours(folder, api, capsys):
+    """Replaces test_diff_reports_a_price_that_moved_between_two_workbooks (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     spec = spec_file(folder, HEAD + WEB % "2", "v1.txt")
     assert run(["build", spec, "--out", folder / "old.xlsx", "--no-record"]) == 0
     for r in api.records:
@@ -682,7 +694,7 @@ def test_diff_reports_a_price_that_moved_between_two_workbooks(folder, api, caps
     capsys.readouterr()
     assert run(["diff", folder / "old.xlsx", folder / "new.xlsx"]) == 1
     out = capsys.readouterr().out
-    assert "unit price  0.085 -> 0.1" in out and "monthly  122.40 -> 144.00" in out
+    assert "unit price  0.085 -> 0.1" in out and "monthly  124.10 -> 146.00" in out
 
 
 def test_diff_with_the_price_api_unknown_exits_two(folder, api, capsys):
@@ -704,7 +716,8 @@ def test_diff_marks_a_line_that_cannot_be_priced_and_compares_no_totals(folder, 
 # --------------------------------------------------------------------------- build against an older version
 
 
-def test_build_against_a_workbook_adds_the_sheet_of_changes(folder, api, capsys):
+def test_build_against_a_workbook_adds_the_sheet_of_changes_at_730_hours(folder, api, capsys):
+    """Replaces test_build_against_a_workbook_adds_the_sheet_of_changes (2026-12-24: the calculator counts 730 hours, KB-YNDP)."""
     v1 = spec_file(folder, HEAD + WEB % "2" + DISKS, "v1.txt")
     v2 = spec_file(folder, HEAD + WEB % "4" + DISKS, "v2.txt")
     assert run(["build", v1, "--no-record"]) == 0
@@ -716,18 +729,18 @@ def test_build_against_a_workbook_adds_the_sheet_of_changes(folder, api, capsys)
     assert [cells["%s3" % c] for c in "ABCDE"] == ["Change", "Item", "Field", "Old", "New"]
     rows = {(cells["B%d" % r], cells["C%d" % r]): (cells["D%d" % r], cells["E%d" % r]) for r in (4, 5, 6)}
     assert rows[("web servers", "Quantity")] == (2, 4)
-    assert rows[("web servers", "Monthly (EUR)")] == (122.4, 244.8)
+    assert rows[("web servers", "Monthly (EUR)")] == (124.1, 248.2)
     assert cells["A4"] == "changed"
     top = find_row(cells, "Monthly total (EUR)")
-    assert cells["C%d" % top] == 362.4
+    assert cells["C%d" % top] == 364.1
     assert cells["D%d" % top] == "='Lines'!$C$9" and cells["E%d" % top] == "=D%d-C%d" % (top, top)
     values = sheet_cells(xlsx, "Changes", values=True)
-    assert values["D%d" % top] == 484.8 and values["E%d" % top] == 122.4
+    assert values["D%d" % top] == 488.2 and values["E%d" % top] == 124.1
     yearly = find_row(cells, "Yearly total (EUR)")
-    assert cells["D%d" % yearly] == "='Lines'!$C$10" and values["E%d" % yearly] == 1468.8
+    assert cells["D%d" % yearly] == "='Lines'!$C$10" and values["E%d" % yearly] == 1489.2
     md = (folder / "v2.md").read_text(encoding="utf-8")
     assert "## Changes against the old version" in md and "web servers, Quantity: 2 -> 4" in md
-    assert "Monthly: from 362.40 to 484.80 EUR (difference +122.40)" in md
+    assert "Monthly: from 364.10 to 488.20 EUR (difference +124.10)" in md
 
 
 def test_build_against_a_specification_and_in_german(folder, api):

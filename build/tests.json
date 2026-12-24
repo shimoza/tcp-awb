@@ -2699,7 +2699,7 @@
    "id": "MCP-8",
    "phase": "MCP",
    "name": "mcp: tcp_calculate is exact, counts in hours and answers a bad expression with isError",
-   "run": ".venv/bin/pytest tests/test_mcp.py::test_calculate_is_exact_and_counts_in_hours",
+   "run": ".venv/bin/pytest tests/test_mcp.py::test_calculate_is_exact_and_counts_in_hours_at_730_hours",
    "status": "passing"
   },
   {
@@ -52354,10 +52354,10 @@
    "status": "pass"
   },
   {
-   "id": "tests/test_migrate_licences.py::test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open",
+   "id": "tests/test_migrate_licences.py::test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open_at_730_hours",
    "phase": "migrate-vmware-2026-12-23",
    "name": "the estimate takes the row with or without the licence and shows both when open",
-   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open",
+   "run": ".venv/bin/pytest tests/test_migrate_licences.py::test_the_estimate_takes_the_row_with_or_without_the_licence_and_shows_both_when_open_at_730_hours",
    "status": "pass"
   },
   {
@@ -53521,8 +53521,36 @@
    "name": "the committed facts give the same words both ways",
    "run": ".venv/bin/pytest tests/test_cheaper_1224.py::test_the_committed_facts_give_the_same_words_both_ways",
    "status": "pass"
+  },
+  {
+   "id": "PH1224-01",
+   "phase": "price-hours",
+   "name": "price-hours: every part counts the 730 hours of the calculator",
+   "run": ".venv/bin/pytest tests/test_price_hours_1224.py::test_every_part_counts_the_730_hours_of_the_calculator",
+   "status": "passing"
+  },
+  {
+   "id": "PH1224-02",
+   "phase": "price-hours",
+   "name": "price-hours: no text says the calculator counts 720 hours",
+   "run": ".venv/bin/pytest tests/test_price_hours_1224.py::test_no_text_says_the_calculator_counts_720_hours",
+   "status": "passing"
+  },
+  {
+   "id": "PH1224-03",
+   "phase": "price-hours",
+   "name": "price-hours: a workbook of before against its specification shows the hours",
+   "run": ".venv/bin/pytest tests/test_price_hours_1224.py::test_a_workbook_of_before_against_its_specification_shows_the_hours",
+   "status": "passing"
+  },
+  {
+   "id": "PH1224-04",
+   "phase": "price-hours",
+   "name": "price-hours: a specification that states 720 hours keeps them",
+   "run": ".venv/bin/pytest tests/test_price_hours_1224.py::test_a_specification_that_states_720_hours_keeps_them",
+   "status": "passing"
   }
  ],
- "total_tests": 7646,
+ "total_tests": 7650,
  "checked": "2026-11-22"
 }
