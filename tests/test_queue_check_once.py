@@ -267,6 +267,7 @@ ALLOWED_CALLERS = frozenset((
     "awb/tcp/dataset.py", "awb/tcp/keys_exchange.py",
     "awb/tcp/owner.py",
     "awb/tcp/web/create_api.py", "awb/tcp/web/materials_api.py", "awb/tcp/xchg.py", "awb/translate.py",
+    "awb/writeout.py",
     "awb/writing.py",
 ))
 """Every module that calls the name check today. The rule (finding 12 of the review of 2026-11-18, then DMZ 4 of
