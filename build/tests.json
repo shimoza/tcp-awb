@@ -53551,6 +53551,20 @@
    "status": "passing"
   },
   {
+   "id": "PH1224-05",
+   "phase": "price-hours",
+   "name": "price-hours: a line whose unit is h/month counts the hours of the month",
+   "run": ".venv/bin/pytest tests/test_price_hours_1224.py::test_a_line_whose_unit_is_h_per_month_counts_the_hours_of_the_month",
+   "status": "passing"
+  },
+  {
+   "id": "PH1224-06",
+   "phase": "price-hours",
+   "name": "price-hours: the portal names h/month a price per hour",
+   "run": ".venv/bin/pytest tests/test_price_hours_1224.py::test_the_portal_names_h_per_month_a_price_per_hour",
+   "status": "passing"
+  },
+  {
    "id": "PC1224-01",
    "phase": "price-hours",
    "name": "price-hours: the announced rows are read with name day regions and section",
@@ -53656,6 +53670,6 @@
    "status": "passing"
   }
  ],
- "total_tests": 7665,
+ "total_tests": 7667,
  "checked": "2026-11-22"
 }

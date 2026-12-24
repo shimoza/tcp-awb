@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from awb.tcp import migrate, price, pricebook, tcp_facts_mcp
+from tests.tcp_fake import FakePriceAPI, default_records, record
 from tests.test_pricebook import DISKS, HEAD, WEB, api, folder, quiet, run, sheet_cells, spec_file  # noqa: F401
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,3 +53,30 @@ def test_a_specification_that_states_720_hours_keeps_them(folder, api, capsys): 
     assert run(["diff", folder / "est.xlsx", spec]) == 0
     run(["diff", folder / "est.xlsx", spec, "--no-prices"])
     assert "hours" not in capsys.readouterr().out
+
+
+GATEWAY = """
+[nat gateway]
+service: nat
+flavor: nat.small
+quantity: 1
+mode: payg
+assumption: One gateway for the subnet.
+"""
+
+
+def test_a_line_whose_unit_is_h_per_month_counts_the_hours_of_the_month(folder, monkeypatch, capsys):  # noqa: F811
+    """The API lists NAT in h/month and the service description prices it in Euro/hour: 0.10 is a rate per hour."""
+    rows = default_records() + [record("TEST_NAT_S", service="nat", flavor="nat.small", os="", payg="0.100000",
+                                       unit="h/month", r12="0.000000", r24="0.000000")]
+    with FakePriceAPI(rows, cached_at="2026-10-09 14:12:40") as fake:
+        monkeypatch.setenv("AWB_PRICE_API", fake.url)
+        assert run(["build", spec_file(folder, HEAD + GATEWAY), "--no-record"]) == 0
+    values = sheet_cells(folder / "est.xlsx", values=True).values()
+    assert 73 in values and 730 in values
+
+
+def test_the_portal_names_h_per_month_a_price_per_hour():
+    page = (ROOT / "awb/tcp/web/portal.html").read_text(encoding="utf-8")
+    words = page[page.index("const unitWords="):].split("\n", 1)[0]
+    assert "h:'per hour'" in words and "'h/month':'per hour'" in words

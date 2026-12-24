@@ -76,10 +76,12 @@ def test_sheet_numbers_need_a_decimal_point():
     assert price.parse_number("") is None
 
 
-def test_hourly_units():
-    for unit in ("h", "Mbit/h", "rules/h", "LCU/h/zone", "Cores/Brokers/h"):
+def test_a_rate_in_h_per_month_is_a_rate_per_hour():
+    """Replaces test_hourly_units (2026-12-24: the service description of 2026-11-18 prices NAT, HSS, DBSS, DDS, the
+    GeminiDB and TaurusDB nodes and the shared ELB in Euro/hour, the API lists the same values in h/month)."""
+    for unit in ("h", "Mbit/h", "rules/h", "LCU/h/zone", "Cores/Brokers/h", "h/month"):
         assert price.is_hourly(unit), unit
-    for unit in ("h/month", "GB hours", "GB/month", "Item/month", ""):
+    for unit in ("GB hours", "GB/month", "GB/Month", "Item/month", "month", "Requests", ""):
         assert not price.is_hourly(unit), unit
 
 

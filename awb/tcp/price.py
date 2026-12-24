@@ -96,7 +96,7 @@ _AMOUNT_RE = re.compile(r"^(-?(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)\.\d+) ([A-Z]{3})$"
 _NUMBER_RE = re.compile(r"^-?(?:\d+(?:\.(\d+))?|[1-9]\d{0,2}(?:,\d{3})+\.(\d+))$")
 _REGION_RE = re.compile(r"^[a-z]{2}-[a-z0-9]{2,10}$")
 _SERVICE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
-_HOURLY_RE = re.compile(r"(?:^|/)h(?:/zone)?$")
+_HOURLY_RE = re.compile(r"(?:^|/)h(?:/zone|/month)?$")
 _TRANSIENT = (429, 502, 503, 504)
 
 
@@ -170,7 +170,9 @@ class Record:
 
 
 def is_hourly(unit: str) -> bool:
-    """h, Mbit/h, rules/h, LCU/h/zone: a rate per hour. h/month and GB hours are not taken for hourly."""
+    """h, Mbit/h, rules/h, LCU/h/zone and h/month: a rate per hour. The service description prices every record the
+    API lists in h/month (NAT, HSS, DBSS, DDS, GeminiDB, TaurusDB, the shared ELB) in "Euro/hour". GB hours is not
+    taken for hourly: its quantity already holds the hours."""
     return bool(_HOURLY_RE.search(unit or ""))
 
 
