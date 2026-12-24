@@ -73,10 +73,8 @@ FLAVOR_SERVICES = ("ecs", "ecsflex", "ecsnoc", "memo", "lms", "gpu", "dins")
 # price service names that are ECS under another name (KB-3KHR): their records prove ECS in a region
 ECS_NAMES = ("ecsflex", "ecsnoc", "memo", "lms", "gpu")
 ECS_NAMES_FACT = "KB-3KHR"
-PRICE_CAVEAT_FACT = "KB-XELM"
 ZONE_FIELD = "cond:operation:az"
 STATUS_FIELD = "cond:operation:status"
-ZONE_STATES = ("normal", "sellout", "abandon")
 # the other words of the ECS and RDS APIs for a state, read as one of the three
 STATE_WORDS = {"normal": "normal", "sellout": "sellout", "abandon": "abandon", "obsolete": "abandon",
                "promotion": "normal", "unsupported": "abandon"}

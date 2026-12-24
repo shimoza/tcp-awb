@@ -35,8 +35,6 @@ import tempfile
 from pathlib import Path
 
 TEMPLATE = "awb_unit_failed@.service"
-ON_FAILURE = "OnFailure=awb_unit_failed@%n.service"
-"""The line every awb unit of the seal carries in its [Unit] section (seal/verify.sh proves it)."""
 STATE_DIR = Path("/var/lib/awb-unit-failed")   # StateDirectory= of the template, the owner's
 STATE_ENV = "AWB_UNIT_FAILED"                   # another folder for the tests
 STATE_FILE = "failed.json"

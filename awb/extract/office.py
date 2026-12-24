@@ -501,8 +501,6 @@ def _diagram_lines(root: ET.Element) -> list[str]:
     return lines
 
 
-_CHART_RE = r"(?:word|ppt|xl)/charts/chart(?:[eE]x)?\d*\.xml"
-_DIAGRAM_RE = r"(?:word|ppt|xl)/diagrams/data\d*\.xml"
 
 
 def _graphic_lines(ctx: _Ctx, rid: str | None, kind: str) -> list[str]:

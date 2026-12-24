@@ -420,10 +420,6 @@ _MENTION = re.compile(r"(?<![\w.@/])@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:/[A-Za-
 _ISSUE_LINK = re.compile(r"(?<![\w&/#])(?:[A-Za-z0-9-]+/[A-Za-z0-9._-]+)?#[0-9]+\b|\bGH-[0-9]+\b")
 _LINK = re.compile(r"(?:https?:)?//[^\s)\]>\"'`]+", re.I)
 _OWN_HOSTS = ("https://docs.otc.t-systems.com/", "https://github.com/%s/" % ORG)
-TRACE_KINDS = tuple(dict.fromkeys([k for k, _, _ in _TRACES] + ["mention", "issue link", "foreign link"]))
-"""Beside the traces of the tooling, what would act under the owner's account (P3-5 of the review of 2026-12-05): a
-mention pings people, an issue reference links other issues, a link or a picture of another host loads or leads
-outside the documentation."""
 
 
 def traces(title: str, body: str) -> list[str]:

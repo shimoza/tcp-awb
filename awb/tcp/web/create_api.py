@@ -26,7 +26,6 @@ from socketserver import ThreadingMixIn
 
 from awb import codes, config, intake, ledger, projects, register, vault
 
-PROJECT_SOCKET = '/run/awb-project-create.sock'
 TAKE_DEFAULT = '/api/owner/items/take-default'
 DEFAULT_INVALID = 'Invalid take-default request.'
 DEFAULT_REFUSED = 'The project or owner item is unavailable.'

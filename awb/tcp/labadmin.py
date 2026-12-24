@@ -1666,12 +1666,6 @@ def listed_targets(rows: list[dict], method: str, path: str, body) -> list[dict]
     return out
 
 
-def listed_target(rows: list[dict], method: str, path: str, body) -> str | None:
-    """The handle of the first listed live resource a delete call removes, None for any other call."""
-    found = listed_targets(rows, method, path, body)
-    return found[0]["handle"] if found else None
-
-
 def mark_listed_removed(p, run: dict, gone: list[dict]) -> None:
     """A delete of listed resources answered 2xx or 404 (task LK, tcp-6edq 2026-11-19): each goes into the run as
     removed (`listed_removed`, so the end counts it), and a kept create of an earlier run of the project on the

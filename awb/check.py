@@ -532,10 +532,6 @@ def _extracted_view(path: Path, names) -> FileView:
     return FileView(hits, tuple(parts))
 
 
-def _check_extracted(path: Path, names) -> list[dict]:
-    return _extracted_view(path, names).hits
-
-
 def code_view(text: str, hits: list[dict]) -> list[dict]:
     """`hits` of `text` (as a scan returns them, local or from the daemon) with the url and bic hits the code view of
     `patterns.code_url_kept` and `patterns.code_bic_kept` does not keep taken out. Positions point into the

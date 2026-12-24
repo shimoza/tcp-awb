@@ -101,7 +101,6 @@ MAX_SPEC_BYTES = 1_000_000
 MAX_TEXT = 500
 MAX_LABEL = 80
 MAX_BOOK_BYTES = 16 * 1024 * 1024
-SPEC_SUFFIXES = (".txt", ".json", ".spec", ".pbk")
 
 _LABEL_HEAD_RE = re.compile(r"^\[([^\[\]]+)\]\s*$")
 _KEY_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.-]{0,30})\s*:\s?(.*)$")

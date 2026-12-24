@@ -73,7 +73,6 @@ PATTERNS = "patterns"
 FILES = "files"
 ID = r"PAT-[A-Z2-7]{4}"
 ID_RE = re.compile(ID)
-ID_ANY_RE = re.compile(r"\b%s\b" % ID)
 _FILE_RE = re.compile(ID + r"\.md")
 KINDS = ("signal", "sizing-rule", "step", "lesson", "question", "objection", "script", "risk")
 CUSTOMER_KINDS = ("signal", "question", "objection", "risk")
@@ -543,10 +542,6 @@ def get(card_id: str, where=None) -> Card:
         if c.id == card_id:
             return c
     raise PatternError("there is no card %s" % card_id)
-
-
-def card_file(c: Card, where=None) -> Path | None:
-    return folder(where) / FILES / c.id / c.file if c.file else None
 
 
 def _new_id(d: Path) -> str:

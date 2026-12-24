@@ -692,8 +692,6 @@ UNDONE = ("the vault daemon is busy or refused the seal, nothing of this run sta
           "the intake again")
 
 
-STUCK = ("%s belongs to another user in a folder with the sticky bit, so this run could not replace it; nothing of "
-         "this run was written or moved. Rename it as its owner (sudo -u %s mv %s %s.old) and run the import again")
 REPORT_FAILED = ("the report %s could not be written (%s); the run was taken back, the originals are where they were, "
                  "run the import again")
 

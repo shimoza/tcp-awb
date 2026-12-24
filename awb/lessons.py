@@ -66,9 +66,6 @@ _SID_RE = re.compile(r"[^A-Za-z0-9_-]")
 _ENCODE_RE = re.compile(r"[^A-Za-z0-9]")
 """The client names the transcript folder of a session after its first folder, every other character a -."""
 
-REVERT_RE = re.compile(r"\bgit\s+(?:revert\b|reset\s+--(?:hard|keep|merge)\b|restore\b|checkout\s+(?:\S+\s+)?--\s)")
-"""A step taken back: a revert, a hard reset, a restore of files, a checkout of files. A rough text match only;
-the hooks decide with `reverts` (C-24), which reads the simple commands."""
 LESSON_RE = re.compile(r"\bawb\s+kb\s+pattern\s+(?:add\b[^\n]*--kind[= ]lesson\b|support\b)")
 """A lesson card written or this project counted for one: the answer to the question."""
 _PATTERN_RE = re.compile(r"\bawb\s+kb\s+pattern\b")

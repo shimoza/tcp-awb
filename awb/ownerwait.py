@@ -86,7 +86,6 @@ from awb import jsonlimit
 WHERE_SESSION = "project session"
 WHERE_TERMINAL = "his terminal"
 WHERE_STEERING = "steering session"
-QUEUE_REL = Path("presentations/work-profile/queue.tsv")
 TEXT_MAX = 110
 PER_PROJECT = 5               # owner items shown per project; the others are counted
 FIRST = 3                     # items `awb` with no argument prints

@@ -468,10 +468,6 @@ def sync(p: config.Paths, c: obs.Client) -> list[str]:
 # --------------------------------------------------------------------------- pull
 
 
-def _pulled_file(p: config.Paths) -> Path:
-    return p.vault / PULLED
-
-
 def pulled(p: config.Paths) -> set[tuple[str, str]]:
     with _directory(p.vault, create=True) as directory:
         try:
@@ -893,17 +889,6 @@ def html_key(key: str) -> str | None:
     """The key of the HTML page that goes beside a Markdown deliverable, None for any other file."""
     stem, dot, ext = key.rpartition(".")
     return stem + ".html" if dot and "." + ext.lower() in PAGE_SUFFIXES and "/" not in ext else None
-
-
-def _put_page(c, page: str | None, source: Path) -> None:
-    if page is None:
-        return
-    try:
-        text = source.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
-        raise BucketError("a Markdown deliverable must be UTF-8 text") from None
-    c.put_bytes(page, md_to_html(text, md_title(text, Path(source).stem.removeprefix("named-"))).encode("utf-8"),
-                "text/html")
 
 
 def get_it_line(key: str, code: str) -> str:

@@ -56,7 +56,6 @@ PACKET = "packet"
 PACKET_FILE = "packet.json"
 CHANNEL = "channel.log"
 HAND_OUTCOMES = ("confirmed-fixed", "softened")
-PACKET_PARTS = ("contract.md", "deliverable.txt", "claims.tsv", "checks.json", "summary.md")
 CLAIM_COLUMNS = tuple(c for c in review.CLAIM_FIELDS if c != "verdict")
 
 

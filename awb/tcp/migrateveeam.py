@@ -333,10 +333,6 @@ def service_read(tenant: str, project: str | None) -> Read:
 
 # --------------------------------------------------------------------------- steps 2 to 14: the run of one VM
 
-KEYED_RUN_MINUTES = 115
-"""A lab run that holds a keyed server ends by itself after this long (KEYED_RUN_SECONDS of awb/tcp/labadmin.py, S5),
-the default of every tenant: keyed_run_minutes gives the budget of one tenant. The waits of a run must fit into it
-with BUDGET_SPARE to spare."""
 
 
 def keyed_run_minutes(tenant: str) -> int:

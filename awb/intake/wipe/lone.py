@@ -341,7 +341,6 @@ def login_cues(text: str, blocked) -> list[tuple[int, int, str]]:
 
 _IDENTIFIER_RE = re.compile(r"(?<![\w.@-])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+(?![\w@-])")
 _PIECE_RE = re.compile(r"(?<![A-Za-z])([A-Za-z]{5,})(?=\d*(?:-|$))")
-MIN_PIECE_LETTERS = 5
 
 
 def identifier_pieces(text: str, blocked) -> list[tuple[int, int, str]]:

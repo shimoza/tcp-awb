@@ -608,11 +608,6 @@ def put_files(project: str, files: list[Path], *, client=None, today: date | Non
 # --------------------------------------------------------------------------- awb clean update
 
 
-def _list_count(data: bytes) -> int:
-    return sum(1 for line in data.decode("utf-8", errors="replace").splitlines()
-               if line.strip() and not line.lstrip().startswith("#"))
-
-
 def _snapshot(rules: Path, *, dir_fd: int | None = None) -> dict[str, bytes]:
     out = {}
     for name in UPDATE_FILES:

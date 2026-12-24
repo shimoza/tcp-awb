@@ -110,10 +110,6 @@ def render(bucket: str, region: str, key: str, size_mb: str) -> str:
     return SCRIPT.replace("@@CONFIG@@", json.dumps(json.dumps(cfg, sort_keys=True)))
 
 
-def userdata_b64(text: str) -> str:
-    return base64.b64encode(text.encode("utf-8")).decode("ascii")
-
-
 SCRIPT = r'''#!/usr/bin/env python3
 # awb SQL Server backup test: BACKUP TO URL into a lab bucket and RESTORE VERIFYONLY. The two references below are
 # filled with the key of the tenant by the key service before the server is made.

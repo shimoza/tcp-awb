@@ -200,9 +200,6 @@ TF_SETTINGS: dict[str, tuple[str, ...]] = {
 first credential of a run whose folder names one, the key service reads the setting with the domain token and keeps
 the answer in the run record; the end puts that value back (a recorder that was not there is deleted) and proves it
 with a read that answers the same value."""
-SETTING_NAMES = {"login-policy": "login_policy", "password-policy": "password_policy",
-                 "protect-policy": "protect_policy", "console-acl-policy": "console_acl_policy",
-                 "api-acl-policy": "api_acl_policy"}
 
 FGS_TRIGGER_TYPES = ("TIMER", "APIG", "SMN", "LTS", "OBS", "DMS", "DDS", "KAFKA", "CTS")
 """The trigger types of FunctionGraph a delete path may name."""

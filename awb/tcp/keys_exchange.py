@@ -1763,7 +1763,6 @@ def serve_web_read(ctx: Context, req: dict) -> tuple[dict, Path | None]:
 _OWNER_PROJECT = "^" + bucket_layout.MONTH + "/(" + codes.TCP_PROJECT + ")/"
 _OWNER_MONTH_RE = re.compile("^" + bucket_layout.MONTH + "/$")
 _OWNER_FOLDER_RE = re.compile(_OWNER_PROJECT)
-_OWNER_LATEST = bucket_layout.DATASET_PREFIX + "LATEST"
 _OWNER_INVENTORY_RE = re.compile("^" + re.escape(bucket_layout.INVENTORY_PREFIX)
                                  + r"(?:laptop|host|owner-bucket|lab-bucket)-[0-9]{8}-[0-9]{6}"
                                  + r"(?:-[a-z0-9][a-z0-9-]{0,31})?\.tsv$")

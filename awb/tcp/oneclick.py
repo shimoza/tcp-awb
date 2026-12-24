@@ -164,10 +164,6 @@ def store_files(alias: str, cred: dict | None = None) -> dict[str, str]:
     return {"oneclick/%s" % p: "%s/%s/%s" % (STORE_PREFIX, alias, p) for p in parts}
 
 
-def secret_values(cred) -> list[str]:
-    return [v for k, v in (cred or {}).items() if k in ("token", "client_secret") and v]
-
-
 # --------------------------------------------------------------------------- the token
 
 

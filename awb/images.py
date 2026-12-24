@@ -68,8 +68,6 @@ OFFICE_KINDS = ("docx", "xlsx", "pptx", "odt", "ods", "odp")
 PACKAGE_KINDS = ("zip", "tar")
 """Kinds of a package whose PNG and JPEG members are held, each with its path in the tree."""
 PACKAGE_PICTURE_EXTS = ("png", "jpg", "jpeg")
-STANDALONE_EXTS = ("png", "jpg", "webp")
-"""The formats of a picture file of its own that is held as a picture of the intake (ask 2026-12-17-tcp-bqxi-4)."""
 RELEASE_RECORD = ".%s-img.json"
 """The release record of the session side in input/ of the project, beside input/<file id>-img/."""
 RELEASE_RECORD_MAX = 1_000_000

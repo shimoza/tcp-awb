@@ -568,11 +568,6 @@ def _role_word(w: str) -> bool:
     return low in _ROLE_WORDS or _role_shape(low)
 
 
-def _proposed_name_shape(word: str) -> bool:
-    """A single capitalised word that is not known could be a first name (a speaker label)."""
-    return word[:1].isupper() and not _known_word(word)
-
-
 _PERSON_LABELS = (
     "name", "vorname", "nachname", "familienname", "ansprechpartner", "ansprechpartnerin", "kontakt", "contact",
     "contact person", "autor", "author", "authors", "verfasser", "ersteller", "erstellt von", "prepared by",
@@ -820,7 +815,6 @@ def _label_value_candidates(text: str, blocked) -> list[tuple[int, int, str]]:
     return out
 
 
-_TABLE_ROW_RE = re.compile(r"(?m)^[ \t]*\|(.*)\|[ \t]*$")
 _TABLE_SEP_RE = re.compile(r"^[ \t]*\|?[ \t:]*-{2,}[ \t:]*(?:\|[ \t:]*-{2,}[ \t:]*)*\|?[ \t]*$")
 
 
@@ -846,7 +840,6 @@ def _table_cells(line_start: int, body: str) -> list[tuple[int, int]]:
     return cells
 
 
-_PIPE_ROW_RE = re.compile(r"(?m)^[ \t]*\|?(?P<body>[^\n|]*(?:\|[^\n|]*)+?)\|?[ \t]*$")
 _LEGAL_ONLY_RE = re.compile(r"^(?:%s)$" % _FORM_ALT)
 
 

@@ -28,7 +28,6 @@ OUT = "out/"
 """The results folder of the old layout: written no more, still read until the move (`awb bucket relayout`)."""
 SHARED = "shared/"
 SHARED_INBOX = SHARED + "inbox/"
-SHARED_IMAGES = SHARED + "images/"
 OLD_INBOX = "inbox/"
 """The inbox of the old layout, still read until the move."""
 INBOXES = (SHARED_INBOX, OLD_INBOX)

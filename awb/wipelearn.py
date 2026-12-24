@@ -450,10 +450,6 @@ class Reports:
         return self._values[path].get(want)
 
 
-def _review_value(p: config.Paths, row: list[str], reports: Reports | None = None) -> str | None:
-    return (reports or Reports(p)).value(row)
-
-
 def _show_module():
     """awb wipe-learn show is the owner's command: its module (it reads originals of the vault through the readers of
     the intake) is loaded by name, so the owner console, which imports this module, never reaches it."""

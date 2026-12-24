@@ -542,8 +542,6 @@ DISCLAIMER = (
     'he public service description, the public price API), with respect for robots.txt and the terms of t'
     "hose sources. No customer data and no confidential information. No warranty: the provider's contract"
     ' documents are binding.')
-WHAT_FOR_WHOM = ("Checked facts about T Cloud Public (TCP) for the architects and engineers who ask an AI assistant "
-                 "about it")
 BADGE_COLOURS = {"unofficial": "c64a3d", "facts": "2f6fd1", "before": "e0b43a", "licence": "3f9d5a", "mcp": "8a63b8"}
 
 

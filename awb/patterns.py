@@ -233,10 +233,6 @@ def _domain_ok(s: str) -> bool:
     return _host_ok(s.split("/")[0])
 
 
-def _mail_ok(s: str) -> bool:
-    return True
-
-
 # --------------------------------------------------------------------------- addresses
 
 _SECTION_REF = re.compile(
