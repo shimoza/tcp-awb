@@ -825,8 +825,7 @@ def main(argv: list[str] | None = None) -> int:
         reason = str(exc) if isinstance(exc, AskError) else type(exc).__name__
         print("awb dev ask: %s" % reason, file=sys.stderr)
         return 2
-    print("%s/%s written; development will see it at its next prompt" % (FOLDER, path.name))
-    print(wait_line(path))
+    print("%s/%s written; development will see it at its next prompt; %s" % (FOLDER, path.name, wait_line(path)))
     for line in follow_lines(config.paths(), path, args.text):
         print(line)
     return 0

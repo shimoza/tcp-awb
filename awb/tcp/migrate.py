@@ -1051,7 +1051,7 @@ def main(argv: list[str] | None = None) -> int:
             if res["open"]:
                 print("OS licence still open or bound to a dedicated host: %s; the file shows both prices "
                       "(awb migrate licences)" % ", ".join(res["open"]))
-            for note in res["notes"] + ([] if announced.read else [price.CONTRACT_NOT_READ]):
+            for note in res.get("notes", []) + ([] if announced.read else [price.CONTRACT_NOT_READ]):
                 print("note: %s" % note)
             return 0
         if args.command == "done":

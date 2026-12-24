@@ -804,8 +804,8 @@ def wait_condition(out: str) -> str:
     """The condition of the background wait an ask prints, taken out of the line as a session copies it."""
     import re
 
-    (line,) = [x for x in out.splitlines() if x.startswith("wait for the answer in the background: ")]
-    return re.fullmatch(r"[^:]+: until (.+); do sleep 60; done", line).group(1)
+    (line,) = [x for x in out.splitlines() if "wait for the answer in the background: " in x]
+    return re.search(r"; wait for the answer in the background: until (.+); do sleep 60; done$", line).group(1)
 
 
 def closed_by(condition: str) -> bool:

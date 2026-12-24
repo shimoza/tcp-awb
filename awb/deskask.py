@@ -278,6 +278,5 @@ def main(argv: list[str] | None = None) -> int:
         reason = str(exc) if isinstance(exc, devask.AskError) else type(exc).__name__
         print("awb desk ask: %s" % reason, file=sys.stderr)
         return 2
-    print("%s/%s written; the desk will see it at its next prompt" % (FOLDER, path.name))
-    print(devask.wait_line(path))
+    print("%s/%s written; the desk will see it at its next prompt; %s" % (FOLDER, path.name, devask.wait_line(path)))
     return 0

@@ -22,7 +22,7 @@ PASSED, COMING = datetime.date(2026, 12, 1), datetime.date(2099, 2, 1)
 
 INVENTED = """
    Last revised: 18.11.2026
-9.1.1         Test Gateway
+9.1.1         Test gateway
                               Name                   EU-DE        EU-NL
                                                       Open         Open
                                                     Elastic in   Elastic in
@@ -37,7 +37,7 @@ INVENTED = """
                                                     01.02.2099:
                                                      0.150000
 
-9.1.2         Test Log
+9.1.2         Test log
                               Name                   charging    price EU-   price EU-
                                                      unit        DE in Euro  NL in Euro
                               Test log               GiB/month   0.050000        n.a.
@@ -57,13 +57,13 @@ LEFT_OUT = """
                                                             0.090000 0.090000
 9.2.2         Reserved only
                               Name                   EU-DE        EU-NL          EU-DE         EU-NL
-                                                      Open         Open         Reserved      Reserved
+                                                      Open         Open         reserved      reserved
                               Test node one          0.300000      n.a.         100.00          n.a.
                                                                                   from
                                                                                01.12.2026:
                                                                                   90.00
 9.2.3         Tiers
-                              Name            Tier               EU-DE        EU-NL
+                              Name            TIER               EU-DE        EU-NL
                                                                   Open         Open
                               Test domain     0 to 730           0.200000      n.a.
                                                                      from
@@ -86,7 +86,7 @@ LEFT_OUT = """
                                                          from
                                                    01.12.2026:
                                                      0.300000 0.200000
-"""
+""".replace("TIER", "Tier")                         # the head as it stands in the text
 
 # service description of 2026-11-18, section 6.5.7.1 (public)
 NAT = """
@@ -115,7 +115,7 @@ def rec(rid: str, name: str, payg: str, **kw) -> dict:
 
 def tgw_records() -> list[dict]:
     return default_records() + [
-        rec("TGW_BIG", "Test Gateway  big", "9.200000"), rec("TGW_SLOW", "Test gateway slow for lab", "0.120000"),
+        rec("TGW_BIG", "Test GATEWAY  big", "9.200000"), rec("TGW_SLOW", "Test gateway slow for lab", "0.120000"),
         rec("TGW_TINY", "Test gateway tiny", "0.010000"), rec("TGW_BIG_NL", "Test gateway big", "8.100000", region="eu-nl")]
 
 
@@ -151,9 +151,9 @@ def test_the_announced_rows_are_read_with_name_day_regions_and_section():
     assert c.revision == "2026-11-18"
     assert [(r.name, r.date, r.prices, r.section) for r in c.rows] == [
         ("Test gateway big", PASSED, {"eu-de": (D("9.20"), D("0.600000")), "eu-nl": (D("8.10"), D("0.500000"))},
-         "9.1.1 Test Gateway"),
-        ("Test gateway slow for lab", COMING, {"eu-de": (D("0.120000"), D("0.150000"))}, "9.1.1 Test Gateway"),
-        ("Test log", COMING, {"eu-de": (D("0.050000"), D("0.060000"))}, "9.1.2 Test Log")]
+         "9.1.1 Test gateway"),
+        ("Test gateway slow for lab", COMING, {"eu-de": (D("0.120000"), D("0.150000"))}, "9.1.1 Test gateway"),
+        ("Test log", COMING, {"eu-de": (D("0.050000"), D("0.060000"))}, "9.1.2 Test log")]
 
 
 def test_the_public_nat_rows_are_read_as_they_stand():
@@ -190,7 +190,7 @@ def test_a_record_matches_by_its_name_and_the_old_value_of_its_region_only():
 def test_find_names_the_announced_price_under_the_table_and_in_json(api, mirror, capsys):  # noqa: F811
     assert cli.main(["price", "find", "tgw"]) == 0
     out = capsys.readouterr().out
-    assert ("Test Gateway  big: the service description of 2026-11-18 gives 0.600000 from 2026-12-01, the API still has "
+    assert ("Test GATEWAY  big: the service description of 2026-11-18 gives 0.600000 from 2026-12-01, the API still has "
             "9.200000: take 0.600000") in out
     assert ("Test gateway slow for lab: 0.120000 until 2099-02-01, then 0.150000 (service description 2026-11-18)") in out
     assert "gateway tiny:" not in out and "not read" not in out
@@ -199,7 +199,7 @@ def test_find_names_the_announced_price_under_the_table_and_in_json(api, mirror,
     found = {r["id"]: r.get("contract") for r in data["records"]}
     assert data["service_description"] == "2026-11-18" and found["TGW_TINY"] is None
     assert found["TGW_BIG"] == {"old": "9.200000", "new": "0.600000", "from": "2026-12-01", "in_force": True,
-                                "take": "0.600000", "revision": "2026-11-18", "section": "9.1.1 Test Gateway"}
+                                "take": "0.600000", "revision": "2026-11-18", "section": "9.1.1 Test gateway"}
     assert found["TGW_SLOW"]["in_force"] is False and found["TGW_SLOW"]["take"] == "0.120000"
 
 
