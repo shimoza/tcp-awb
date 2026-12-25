@@ -146,6 +146,9 @@ customer data out of the model as far as it can:
   spread out, withholds the copy with the class `heading`, so a name the wipe missed in a heading is never silent.
   A plain blocklist line (a name between its boundaries, `\b`, `(?i:...)`) is found in a copy the way a registered
   form is: in any case, glued and spread out; the commit gate still reads your lines as you wrote them.
+  The owner console (Projects, Pictures) shows the held pictures to the owner alone: one picture per answer, no-store, kept
+  in no file, log or status; it travels through the tunnel to his browser as an original he uploads does. The materials
+  service checks and marks, the project adapter lands the picture. On the terminal
   `awb images release CUST-XXXX FILEID N... [--project CODE]` puts a released picture into `input/FILEID-img/` of the
   project and the take note says so; a PNG or JPEG member of a package is held the same way (also with --trusted) and
   lands there at its wiped path in the tree of the package; the commit gate of a project checks no content (DMZ 3), so it can be committed. A

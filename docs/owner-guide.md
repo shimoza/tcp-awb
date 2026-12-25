@@ -172,6 +172,11 @@ The first screen of the console also shows the project requests of the readers t
 something could not be read. The decisions and the project requests are read again every minute while their section
 is not on your screen.
 
+### The pictures of an import
+
+After an import with pictures open Projects, Pictures on the owner console: choose the import, look, untick what must stay
+out and press Release. All files of the import go in one press. No command is needed ([console.md](console.md)).
+
 ### What your own commands left behind
 
 A session that hands you `awb import`, `awb start`, `awb images release`, `awb register keep` or

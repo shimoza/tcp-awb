@@ -114,7 +114,9 @@ because `awb pdf` and `awb docx` print the block as code.
    not be checked. For a one line answer no block, the source in half a sentence. A mail shown in the reply needs no file: the stop hook checks it itself, from its subject or
    greeting to the closing formula. It holds the reply only for the blocking tells it names. Repair exactly those
    and give the whole answer once. A file you name is held until `awb write check` of it ran clean in the same turn.
-   A draft for the bucket needs a file (`awb xchg put FILE --mail`).
+   A letter lies in `deliverables/` of the project: he reads, copies and downloads it on the owner console (Letters and
+   reports). Tell him that place, not the bucket. A picture stands in it as `![what it shows](img/NAME.png)`, a PNG or JPEG
+   beside the letter; the console makes the HTML and the mail file with the pictures inside.
 
 ## German and Russian
 

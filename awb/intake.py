@@ -1276,11 +1276,12 @@ def _run(files: list[Path], customer: str, p: config.Paths, *, reviewed: int = 0
                     fr.picture = pictures
                     fr.parts[0].public_notes.append(
                         "a picture of its own, held on the vault side; nothing reads text out of it, the owner's look "
-                        "is its name check: awb images release %s %s --all puts it into input/%s-img/ of the project"
+                        "is its name check: the owner console (Projects, Pictures) or awb images release %s %s --all puts it into input/%s-img/ of the project"
                         % (cust, fr.file_id, fr.file_id))
                 else:
-                    fr.parts[0].public_notes.append("%d picture(s) held on the vault side, released only by awb "
-                                                    "images release after a look, then into input/%s-img/ of the "
+                    fr.parts[0].public_notes.append("%d picture(s) held on the vault side, released only after "
+                                                    "a look (owner console, Projects, Pictures, or awb images release), "
+                                                    "then into input/%s-img/ of the "
                                                     "project" % (pictures, fr.file_id))
             try:
                 _move_original(src, dst, sources[src])

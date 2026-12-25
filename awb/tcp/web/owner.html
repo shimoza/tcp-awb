@@ -159,6 +159,7 @@ body{margin:0}
 .cc .subject{padding:14px 20px 0;font-weight:600;font-size:15px}
 .cc .doc{padding:16px 20px 24px;max-width:86ch;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
 .cc .doc:empty{display:none}
+.cc .doc img{max-width:100%;height:auto;border:1px solid var(--line-soft);border-radius:8px}
 .cc .doc h1,.cc .doc h2,.cc .doc h3,.cc .doc h4,.cc .doc h5,.cc .doc h6{font-family:var(--display);font-weight:600;line-height:1.3;margin:22px 0 8px;padding:0;border:0;letter-spacing:-.005em}
 .cc .doc h1{font-size:21px}.cc .doc h2{font-size:18px}.cc .doc h3{font-size:16px}.cc .doc h4,.cc .doc h5,.cc .doc h6{font-size:15px}
 .cc .doc>:first-child{margin-top:0}
@@ -168,6 +169,18 @@ body{margin:0}
 .cc .doc .wide{overflow-x:auto;margin:0 0 14px}
 .cc .doc table{width:auto}.cc .doc th,.cc .doc td{padding:7px 12px;border:1px solid var(--line-soft);font-size:13.5px}
 .cc .doc th{font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--ink-soft)}
+/* the held pictures of an import: a grid of what he looks at, one opens over the full width */
+.cc .pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;padding:0 20px 20px}
+.cc #pic-form .acts{display:flex;flex-wrap:wrap;gap:8px}
+.cc .pics:empty{display:none}
+.cc .pics h3{grid-column:1/-1;margin:8px 0 0;padding:0}
+.cc .pics figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface)}
+.cc .pics figure.big{grid-column:1/-1}
+.cc .pics button.look{display:block;width:100%;height:150px;padding:0;border:0;border-radius:6px;background:var(--surface-sunk);cursor:zoom-in;overflow:hidden}
+.cc .pics button.look img{width:100%;height:100%;object-fit:contain;display:block}
+.cc .pics .big button.look{height:auto;cursor:zoom-out}.cc .pics .big button.look img{height:auto;max-height:none;width:auto;max-width:100%;margin:0 auto}
+.cc .pics .none{height:150px;display:grid;place-items:center;text-align:center;padding:0 10px;color:var(--ink-soft);font-size:13px;background:var(--surface-sunk);border-radius:6px}
+.cc .pics label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}.cc .pics label input{width:auto}
 .cc td input[type="text"]{font:inherit;color:var(--ink);padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:100%}
 @media (max-width:1400px){.cc .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:1180px){.cc .reader{grid-template-columns:minmax(0,1fr)}.cc .texts{max-height:46vh}.cc .pair{grid-template-columns:minmax(0,1fr)}}
@@ -264,7 +277,7 @@ body{margin:0}
 <div class="filters"><input type="search" id="texts-find" placeholder="Title or project code" aria-label="Find a text" autocomplete="off"><select id="texts-kind" aria-label="Kind"><option value="">Letters and reports</option><option value="letter">Letters</option><option value="report">Reports</option><option value="shared">Shown to every login</option></select></div>
 <ul class="texts" id="texts"><li class="empty">Loading.</li></ul><p class="note" id="texts-note" role="status"></p></section>
 <section class="panel" id="text-pane" aria-labelledby="text-title"><header><h2 id="text-title" tabindex="-1">Choose a text</h2><div class="langs" id="text-langs"></div></header>
-<div class="bar" id="text-bar" hidden><button type="button" class="btn primary" id="copy-formatted">Copy formatted</button><button type="button" class="btn" id="copy-plain">Copy as plain text</button><button type="button" class="btn" id="copy-subject">Copy subject</button><span class="hint" id="copy-note" role="status"></span></div>
+<div class="bar" id="text-bar" hidden><button type="button" class="btn primary" id="copy-formatted">Copy formatted</button><button type="button" class="btn" id="copy-plain">Copy as plain text</button><button type="button" class="btn" id="copy-subject">Copy subject</button><button type="button" class="btn" id="save-mail">Download as mail</button><button type="button" class="btn" id="save-html">Download as HTML</button><span class="hint" id="copy-note" role="status"></span></div>
 <p class="subject" id="text-subject" hidden></p><p class="note" id="text-note" role="status"></p><div class="doc" id="text-body"></div></section>
 </div>
 </section>
@@ -309,6 +322,11 @@ body{margin:0}
 <h3 id="h-m-history">In the project</h3><div class="scroll"><table aria-labelledby="h-m-history"><thead><tr><th>Id</th><th>Type</th><th>State</th><th>Imported</th></tr></thead><tbody id="m-history"></tbody></table></div>
 <p class="note" id="m-note" role="status"></p></section>
 </div>
+<section class="panel" aria-labelledby="h-pictures"><header><h2 id="h-pictures">Pictures</h2><span class="hint" id="pic-hint"></span></header>
+<p class="note muted">The pictures of an import wait for your look, because no check reads a name out of a picture. Untick what must stay out and release the rest at once. A picture leaves the host only for this page.</p>
+<form id="pic-form"><div class="row"><div><label for="pic-code">Import of</label><select id="pic-code"></select></div><div><label for="pic-project">Release into</label><select id="pic-project"></select></div></div>
+<div class="acts"><button type="button" class="btn" id="pic-show">Show the pictures</button><button type="button" class="btn primary" id="pic-release" hidden>Release</button></div></form>
+<p class="note" id="pic-note" role="status"></p><div class="pics" id="pics"></div></section>
 <section class="panel" aria-labelledby="h-project-requests"><header><h2 id="h-project-requests">Project requests</h2><span class="hint" id="rq-hint"></span></header>
 <p class="note muted">What readers of the portal asked for (a reader cannot create a project). Create fills New project with the goal of the request: choose the customer there and press Create; the requesting login may open the new code at once. Decline takes an optional short reason the reader sees, without names. Same in the terminal: awb web requests list, create ID or decline ID.</p>
 <div class="scroll"><table aria-labelledby="h-project-requests"><thead><tr><th>Id</th><th>Sent</th><th>Login</th><th>Kind</th><th>Goal and notes</th><th>State</th><th>Action</th></tr></thead><tbody id="project-requests"></tbody></table></div><p class="note" id="rq-note" role="status"></p></section>
@@ -449,7 +467,7 @@ function age(t){var ms=Date.now()-Date.parse(t||"");if(!(ms>=0)){return "-";}var
 function stateTile(parent,t){var cls=t.state==="ok"||t.state==="warn"||t.state==="bad"?t.state:"muted";tile(parent,t.label,t.value+(t.detail?" · "+t.detail:""),cls);var d=parent.children[parent.children.length-1];d.className="tile t-"+cls;}
 /* ----- one section on screen (the owner's yes of 2026-12-05): the rail chooses, the hash keeps it (#docsrep) ----- */
 var VIEWS=["home","decisions","texts","docsrep","work","names","projects","system","budget","lab","tenants","requests"];
-var ALIAS={letters:"texts",reports:"texts",asks:"work",queue:"work",wipe:"names",intake:"names",customers:"projects",materials:"projects","new":"projects",health:"system",running:"system",state:"system",grants:"lab",sent:"lab",labruns:"lab"};
+var ALIAS={letters:"texts",reports:"texts",asks:"work",queue:"work",wipe:"names",intake:"names",customers:"projects",materials:"projects",pictures:"projects","new":"projects",health:"system",running:"system",state:"system",grants:"lab",sent:"lab",labruns:"lab"};
 var TITLE={home:"Waits on you",decisions:"Decisions",texts:"Letters and reports",docsrep:"Documentation reports",work:"Open work",names:"Name review",projects:"Projects",system:"System",budget:"Budget",lab:"Lab and grants",tenants:"Tenants",requests:"Requests"};
 function viewOf(hash){
   var name=String(hash||"").replace(/^#/,"");name=ALIAS[name]||name;
@@ -485,6 +503,7 @@ function copyNodes(from,to){
   Array.prototype.forEach.call(from.childNodes,function(n){
     if(n.nodeType===3){to.appendChild(document.createTextNode(n.nodeValue));return;}
     if(n.nodeType!==1){return;}
+    if(n.tagName==="IMG"){addPicture(n,to);return;}
     if(!KEPT[n.tagName]){copyNodes(n,to);return;}
     var e=document.createElement(n.tagName.toLowerCase());copyNodes(n,e);
     if(n.tagName==="TABLE"){e.className="plain";var w=document.createElement("div");w.className="wide";w.appendChild(e);to.appendChild(w);}else{to.appendChild(e);}
@@ -518,15 +537,42 @@ function openText(row,id,moved){
   return api("/api/owner/texts/item?id="+encodeURIComponent(id)).then(function(d){
     if(seq!==TEXTS.seq){return;}
     if(d.withheld){el("text-note").textContent="Withheld: the check found something of the kind "+d.found.join(", ")+" in this text. Open the file in its project.";return;}
-    el("text-note").textContent=d.found.length?"Blanked in this text: "+d.found.join(", ")+".":"";
+    el("text-note").textContent=[d.found.length?"Blanked in this text: "+d.found.join(", ")+".":"",(d.missing||[]).length?"Pictures not shown: "+d.missing.join("; ")+".":"",d.pictures?"This text has "+d.pictures+" picture(s). If your mail program leaves them out when you paste, use Download as mail.":""].filter(Boolean).join(" ");
     copyNodes(new DOMParser().parseFromString(d.html,"text/html").body,el("text-body"));
     el("text-subject").textContent=d.subject;el("text-subject").hidden=!d.subject;el("copy-subject").hidden=!d.subject;
     TEXTS.item=d;el("text-bar").hidden=false;
   }).catch(function(e){if(seq===TEXTS.seq){el("text-note").textContent=e.message;}});
 }
+/* the one element with an address: a picture that stands in the answer itself, a PNG or JPEG and nothing else */
+var PICTURE=/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/;
+function addPicture(from,to){
+  var src=String(from.getAttribute("src")||"");if(!PICTURE.test(src)){return;}
+  var e=document.createElement("img");e.src=src;e.alt=String(from.getAttribute("alt")||"");to.appendChild(e);
+}
+function save(name,type,text){
+  var a=document.createElement("a"),url=URL.createObjectURL(new Blob([text],{type:type}));
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},10000);
+}
+function fileName(ext){
+  var t=String((TEXTS.item&&TEXTS.item.subject)||(TEXTS.open&&TEXTS.open.title)||"text").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60);
+  return (t||"text")+ext;
+}
+function saveMail(){
+  var d=TEXTS.item;if(!d){return;}
+  el("copy-note").textContent="Making the mail.";
+  return api("/api/owner/texts/mail?id="+encodeURIComponent(d.id)).then(function(m){
+    save(fileName(".eml"),"message/rfc822",m.mail);
+    el("copy-note").textContent="Mail downloaded"+(m.pictures?" with "+m.pictures+" picture(s)":"")+". Classic Outlook opens it as a new mail to send.";
+  }).catch(function(e){el("copy-note").textContent=e.message;});
+}
+function saveHtml(){
+  var d=TEXTS.item;if(!d){return;}
+  save(fileName(".html"),"text/html",'<!doctype html><html><head><meta charset="utf-8"></head><body>'+mailHtml(d.html)+"</body></html>");
+  el("copy-note").textContent="HTML page downloaded.";
+}
 function mailHtml(html){
   /* a mail program keeps only what stands at the element itself */
-  return '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+html.replace(/<table>/g,'<table style="border-collapse:collapse">').replace(/<(th|td)>/g,'<$1 style="border:1px solid #999;padding:4px 8px;text-align:left;vertical-align:top;font-size:11pt">').replace(/<(pre|code)>/g,'<$1 style="font-family:Consolas,monospace;font-size:10pt">')+"</div>";
+  return '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+html.replace(/<table[^>]*>/g,'<table style="border-collapse:collapse">').replace(/<(th|td)>/g,'<$1 style="border:1px solid #999;padding:4px 8px;text-align:left;vertical-align:top;font-size:11pt">').replace(/<(pre|code)>/g,'<$1 style="font-family:Consolas,monospace;font-size:10pt">')+"</div>";
 }
 function copied(promise,what){
   promise.then(function(){el("copy-note").textContent=what+" copied.";},function(){el("copy-note").textContent="The browser did not allow it. Select the text and copy it.";});
@@ -1120,6 +1166,83 @@ function uploadFiles(ev){
   .catch(function(e){el("m-note").textContent=done+" of "+files.length+" file(s) sent. "+e.message;})
   .then(function(){el("m-send").disabled=false;});
 }
+/* the held pictures of the intake (awb/tcp/web/picture_review.py): fetched one by one into the page when he asks,
+   released file by file; only a picture that stands on the page has a box, so nothing goes out that he did not see */
+var PICS={groups:[],seq:0,busy:false};
+function picBoxes(){return Array.prototype.filter.call(el("pics").querySelectorAll("input"),function(b){return b.checked;});}
+function picCount(){
+  var n=picBoxes().length,b=el("pic-release");
+  b.textContent="Release "+n+" into "+(el("pic-project").value||"-");b.disabled=PICS.busy||!n||!el("pic-project").value;
+}
+function picGroup(){var c=el("pic-code").value;return PICS.groups.filter(function(g){return g.customer===c;})[0];}
+function picTargets(){
+  var g=picGroup(),sel=el("pic-project");PICS.seq++;clear(sel);clear(el("pics"));el("pic-release").hidden=true;
+  (g?g.projects:[]).forEach(function(c){var o=document.createElement("option");o.value=c;o.textContent=c;sel.appendChild(o);});
+  el("pic-show").disabled=!g;
+}
+function loadPictures(){
+  return api("/api/owner/pictures").then(function(d){
+    var sel=el("pic-code"),was=sel.value;PICS.groups=d.groups||[];clear(sel);
+    el("pic-hint").textContent=PICS.groups.length?d.count+" held":"none held";
+    PICS.groups.forEach(function(g){
+      var n=0,o=document.createElement("option");g.files.forEach(function(f){n+=f.pictures.length;});
+      o.value=g.customer;o.textContent=g.customer+", "+n+" picture"+(n===1?"":"s")+", last import "+g.files[0].date;sel.appendChild(o);
+    });
+    if(PICS.groups.some(function(g){return g.customer===was;})){sel.value=was;}
+    picTargets();
+    if(d.damaged){el("pic-note").textContent=d.damaged+" file(s) with a damaged record are left out: awb images list names them.";}
+  }).catch(function(e){el("pic-hint").textContent="";el("pic-note").textContent=e.message;});
+}
+function picFigure(g,f,p){
+  var fig=document.createElement("figure"),spot=document.createElement("div"),name="Picture "+p.n;
+  spot.className="none";spot.textContent=p.shown?"Loading.":"Cannot be shown here ("+p.ext+", "+Math.ceil(p.bytes/1024)+" KB). Terminal: awb images release "+g.customer+" "+f.file+" "+p.n;
+  var cap=document.createElement("span");cap.className="meta";cap.textContent=name;fig.appendChild(spot);fig.appendChild(cap);
+  return {node:fig,load:function(){
+    return api("/api/owner/pictures/item?customer="+encodeURIComponent(g.customer)+"&file="+encodeURIComponent(f.file)+"&n="+p.n).then(function(d){
+      var look=document.createElement("button"),img=document.createElement("img"),label=document.createElement("label"),box=document.createElement("input");
+      look.type="button";look.className="look";look.setAttribute("aria-label",name+" of "+f.file+", larger or smaller");
+      look.addEventListener("click",function(){fig.className=fig.className==="big"?"":"big";});
+      box.type="checkbox";box.checked=true;box.disabled=true;box.value=f.file+" "+p.n;box.addEventListener("change",picCount);
+      return new Promise(function(done,fail){
+        img.onload=function(){box.disabled=false;done();};
+        img.onerror=function(){fail(new Error("The browser cannot show this picture. Look at it on the terminal."));};
+        img.alt=name+" of "+f.file;img.src="data:"+d.type+";base64,"+d.data;
+      }).then(function(){look.appendChild(img);label.appendChild(box);label.appendChild(document.createTextNode(name));fig.replaceChild(look,spot);fig.replaceChild(label,cap);picCount();});
+    }).catch(function(e){spot.textContent=e.message;});
+  }};
+}
+function showPictures(ev){
+  if(ev&&ev.preventDefault){ev.preventDefault();}
+  var g=picGroup();if(!g||PICS.busy){return;}
+  var seq=++PICS.seq,box=el("pics"),todo=[],done=0;clear(box);
+  g.files.forEach(function(f){
+    var h=document.createElement("h3");h.textContent=f.file+", "+f.kind+", "+f.date;box.appendChild(h);
+    f.pictures.forEach(function(p){var x=picFigure(g,f,p);box.appendChild(x.node);if(p.shown){todo.push(x);}});
+  });
+  el("pic-release").hidden=!todo.length;picCount();
+  el("pic-note").textContent=g.projects.length?"":g.customer+" has no active project: nothing can be released from here.";
+  return todo.reduce(function(chain,x){return chain.then(function(){
+    if(seq!==PICS.seq){return;}
+    el("pic-note").textContent="Loading "+(++done)+" of "+todo.length+".";return x.load();
+  });},Promise.resolve()).then(function(){
+    if(seq===PICS.seq&&todo.length&&g.projects.length){el("pic-note").textContent="Untick what must stay out, then release. Click a picture to see it larger.";}
+  });
+}
+function releasePictures(){
+  var g=picGroup(),project=el("pic-project").value,files={},order=[],sent=0,said=[];
+  if(!g||!project||PICS.busy){return;}
+  picBoxes().forEach(function(b){var x=b.value.split(" ");if(!files[x[0]]){files[x[0]]=[];order.push(x[0]);}files[x[0]].push(Number(x[1]));});
+  if(!order.length){return;}
+  PICS.busy=true;PICS.seq++;picCount();
+  return order.reduce(function(chain,f){return chain.then(function(){
+    el("pic-note").textContent="Releasing "+f+".";
+    return api("/api/owner/pictures/release",{method:"POST",body:{customer:g.customer,project:project,file:f,numbers:files[f]}})
+    .then(function(a){sent+=a.released;said=said.concat(a.warnings||[]);}).catch(function(e){said.push(f+" stays held: "+e.message);});
+  });},Promise.resolve()).then(function(){return loadPictures();}).then(function(){
+    PICS.busy=false;
+    el("pic-note").textContent=sent+" picture(s) released into input/ of "+project+"."+(said.length?" "+said.join(" "):"")+(sent?" The session of the project reads them there.":"");
+  });
+}
 /* the project requests of the readers: Create runs New project below with the goal of the request, Decline marks it */
 var rqError="";   /* the last failed reading of the list: the next good one takes it off the screen */
 var fromRequest=null;   /* {id, login, rid}: New project creates this request's project; the rid stays for a retry */
@@ -1297,13 +1420,15 @@ el("new-project").addEventListener("submit",createProject);
 el("np-goal").addEventListener("keydown",function(e){if(e.key==="Escape"){dropRequest();}});
 el("m-upload").addEventListener("submit",uploadFiles);
 el("m-project").addEventListener("change",loadHistory);
+el("pic-form").addEventListener("submit",showPictures);el("pic-show").addEventListener("click",showPictures);el("pic-code").addEventListener("change",picTargets);el("pic-project").addEventListener("change",picCount);el("pic-release").addEventListener("click",releasePictures);
 try{themeInit();}catch(e){}
 el("texts-find").addEventListener("input",renderTexts);el("texts-kind").addEventListener("change",renderTexts);
 el("copy-formatted").addEventListener("click",function(){copyText("formatted");});el("copy-plain").addEventListener("click",function(){copyText("plain");});el("copy-subject").addEventListener("click",function(){copyText("subject");});
+el("save-mail").addEventListener("click",saveMail);el("save-html").addEventListener("click",saveHtml);
 route(false);
 if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",function(){route(true);});}
 watchTables();
-loadState().then(function(){loadHealth();loadDecisions();loadOpen();loadTexts();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadRequests();loadTenants();});
+loadState().then(function(){loadHealth();loadDecisions();loadOpen();loadTexts();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadPictures();loadRequests();loadTenants();});
 setInterval(function(){
   /* the lists with buttons are read again only while their section is off screen: nothing moves under his finger */
   var here=viewOf(location.hash);loadState();loadHealth();

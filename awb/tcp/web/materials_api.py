@@ -31,6 +31,7 @@ from awb.tcp import keys
 from awb.tcp.web import crosscheck_review
 from awb.tcp.web import docs_review
 from awb.tcp.web import open_decisions, texts
+from awb.tcp.web import picture_review
 from awb.tcp.web import wipe_review
 
 SOCKET='/run/awb-materials.sock'
@@ -431,6 +432,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in wipe_review.PATHS:return self.wipe(url)
             if url.path in docs_review.PATHS:return self.docs(url)
             if url.path in crosscheck_review.PATHS:return self.cross(url)
+            if url.path in picture_review.PATHS:return self.pictures(url)
             if url.path in open_decisions.PATHS:return self.decisions(url)
             if url.path in texts.PATHS:return self.texts(url)
             if not route:raise Problem(404,'Not found.')
@@ -497,6 +499,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,review.apply(json.loads(raw)))
         except crosscheck_review.Refused as e:raise Problem(e.status,str(e)) from None
         raise Problem(405,'Method not allowed.')
+    def pictures(self,url):
+        """The held pictures of the intake (awb/tcp/web/picture_review.py), owner level only. A picture goes out in the
+        answer of /item alone and is kept nowhere; a released one goes to the project adapter."""
+        if self.headers.get('X-AWB-Level')!='owner':raise Problem(403,'Not allowed.')
+        review=getattr(self.server,'picture_review',None)
+        if review is None:
+            review=self.server.picture_review=picture_review.Review(self.server.store.p,
+                lambda code,data:local_call(PUBLISH_SOCKET,'/internal/projects/'+code+'/pictures','POST',data))
+        try:
+            if self.command=='GET' and url.path==picture_review.ROWS:return self.reply(200,review.rows())
+            if self.command=='GET' and url.path==picture_review.ITEM:
+                q=urllib.parse.parse_qs(url.query,strict_parsing=True,max_num_fields=3)
+                return self.reply(200,review.item(*((q.get(k) or [''])[0] for k in ('customer','file','n'))))
+            if self.command=='POST' and url.path==picture_review.RELEASE:
+                lengths=self.headers.get_all('Content-Length',[])
+                if len(lengths)!=1 or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type','').split(';')[0]!='application/json':raise Problem(400,'Invalid request.')
+                n=int(lengths[0])
+                if not 0<n<=picture_review.BODY_MAX:raise Problem(413,'Request is too large.')
+                raw=self.rfile.read(n)
+                if len(raw)!=n:raise Problem(400,'Incomplete request.')
+                return self.reply(200,review.release(json.loads(raw)))
+        except picture_review.Refused as e:raise Problem(e.status,str(e)) from None
+        raise Problem(405,'Method not allowed.')
     def docs(self,url):
         """The review of the drafts of awb docs report (awb/tcp/web/docs_review.py), owner level only."""
         if self.headers.get('X-AWB-Level')!='owner':raise Problem(403,'Not allowed.')
@@ -541,7 +566,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if url.path in (texts.OWNER_ROWS,texts.READER_ROWS):return self.reply(200,source.rows())
             q=urllib.parse.parse_qs(url.query,strict_parsing=True,max_num_fields=1)
-            return self.reply(200,source.item((q.get('id') or [''])[0]))
+            ident=(q.get('id') or [''])[0]
+            return self.reply(200,source.mail(ident) if url.path==texts.OWNER_MAIL else source.item(ident))
         except texts.Refused as e:raise Problem(e.status,str(e)) from None
     def received(self):
         """The bytes of an upload into a private file of the service: (extension, path). The browser sends the

@@ -936,12 +936,18 @@ OWNER_ROUTES = (
     ('GET', '/api/owner/crosscheck', 'materials_socket', False),
     ('GET', '/api/owner/crosscheck/line', 'materials_socket', True),
     ('POST', '/api/owner/crosscheck/apply', 'materials_socket', False),
+    # the held pictures of the intake (awb/tcp/web/picture_review.py): the materials service too; one picture goes out
+    # on /item alone, named by code, file id and number in the query string
+    ('GET', '/api/owner/pictures', 'materials_socket', False),
+    ('GET', '/api/owner/pictures/item', 'materials_socket', True),
+    ('POST', '/api/owner/pictures/release', 'materials_socket', False),
     # the open decisions of the build diary (awb/tcp/web/open_decisions.py): the materials service too
     ('GET', '/api/owner/open-decisions', 'materials_socket', False),
     ('POST', '/api/owner/open-decisions/take-default', 'materials_socket', False),
     # the finished reports and letters (awb/tcp/web/texts.py): the materials service too; one text is named by its id
     ('GET', '/api/owner/texts', 'materials_socket', False),
     ('GET', '/api/owner/texts/item', 'materials_socket', True),
+    ('GET', '/api/owner/texts/mail', 'materials_socket', True),
     # the review of the drafts of awb docs report (awb/tcp/web/docs_review.py): the materials service too; one draft
     # is named in the query string
     ('GET', '/api/owner/docs-reports', 'materials_socket', False),

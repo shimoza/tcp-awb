@@ -612,6 +612,19 @@ def _open_folder(parent_fd: int, name: str, gid: int = -1) -> int:
     return fd
 
 
+def land_one(folder_: Path, file_id: str, customer: str, name: str, data: bytes, day: str) -> None:
+    """One released picture of the console and its row in the release record, as the user of the project folder
+    (awb/tcp/web/create_api.py). A folder an earlier release on the terminal made is the owner's alone to write."""
+    if not _FILE_ID_RE.match(file_id) or not (_PLAIN_NAME_RE.match(name) or safe_tree_path(name)):
+        raise ImageError("not a file id or a picture name")
+    try:
+        _land_in_project(folder_, file_id, [(0, name, data)])
+        _record_in_project(folder_, file_id, customer, [(name, hashlib.sha256(data).hexdigest(), day)])
+    except PermissionError:
+        raise ImageError("input/%s-img was made by a release on the terminal: release the rest of this file there "
+                         "(awb images release %s %s --all)" % (file_id, customer, file_id)) from None
+
+
 def _share(fd: int, gid: int) -> None:
     """Give an object of this user the group `gid` and group read (and search on a folder); others stay out."""
     st = os.fstat(fd)
@@ -837,11 +850,21 @@ def accept(p: config.Paths, customer: str, file_id: str, n: int, reason: str, wo
     return "picture %d of %s accepted by its hash with the owner's word: awb images release releases it" % (n, file_id)
 
 
+def held_bytes(p: config.Paths, customer: str, file_id: str, row: dict) -> bytes:
+    """One picture of the manifest: read, checked against its hash and without its metadata."""
+    data = _data_of(p, folder(p, customer, file_id) / ("img-%03d.%s%s" % (
+        int(row["n"]), row["ext"], ".gpg" if row.get("sealed") else "")), bool(row.get("sealed")))
+    if hashlib.sha256(data).hexdigest() != row["sha256"]:
+        raise ImageError("picture %d does not match its hash in the manifest" % int(row["n"]))
+    return scrubbed(row["ext"], data)
+
+
 def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | None = None, *,
-            today: str | None = None, project: str | None = None) -> list[Path]:
+            today: str | None = None, project: str | None = None, land=None) -> list[Path]:
     """Copy the chosen pictures (all held ones when `numbers` is None) into input/<file id>-img/ of the project of the
     customer (its outbox when it has no project) and mark them released. A number that was not held is an error and
-    nothing is copied."""
+    nothing is copied. `land(project row, [(number, name, bytes)], day)` writes them and their record in place of this
+    user (the console, whose service cannot write into a project folder): when it raises, nothing is marked."""
     WARNINGS.clear()
     where = folder(p, customer, file_id)
     m = load_manifest(where)
@@ -856,13 +879,9 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
     for n in chosen:
         row = rows[n]
         name = "img-%03d.%s" % (n, row["ext"])
-        src = where / (name + (".gpg" if row.get("sealed") else ""))
         if isinstance(row.get("path"), str) and safe_tree_path(row["path"]):
             name = row["path"]          # a picture member of a package: its wiped path in the tree
-        data = _data_of(p, src, bool(row.get("sealed")))
-        if hashlib.sha256(data).hexdigest() != row["sha256"]:
-            raise ImageError("picture %d does not match its hash in the manifest" % n)
-        data = scrubbed(row["ext"], data)
+        data = held_bytes(p, customer, file_id, row)
         found = name_findings(p, row["ext"], data)
         held_by = [f for f in found if not f["weak"]]
         if held_by and not accepted(p, customer, file_id, n, row["sha256"]):
@@ -873,7 +892,12 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
     row = project_row(p, customer, project)
     target = Path(row.path) if row is not None else None
     day = today or datetime.date.today().isoformat()
-    if target is not None:
+    if land is not None:
+        if row is None:
+            raise ImageError("%s has no active or parked project: its pictures are released on the terminal" % customer)
+        land(row, ready, day)
+        written = [target / "input" / ("%s-img" % file_id) / name for _, name, _ in ready]
+    elif target is not None:
         written = _land_in_project(target, file_id, ready)
         # the hashes of what landed, for a put of a page that shows them (ask 2026-12-17-tcp-bqxi-4): the release
         # record of the session side beside the folder and the rows of the manifest for the key service
@@ -884,6 +908,7 @@ def release(p: config.Paths, customer: str, file_id: str, numbers: list[int] | N
             # the pictures landed: the release stands, only a put of a page with them still needs --internal-image
             WARNINGS.append("the release record input/%s could not be written (%s): a page with these pictures "
                             "still needs --internal-image" % (RELEASE_RECORD % file_id, type(err).__name__))
+    if target is not None:
         for n, name, data in ready:
             rows[n].update(released_sha256=hashlib.sha256(data).hexdigest(), released_path=name, project=row.code)
     else:

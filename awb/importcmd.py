@@ -744,7 +744,8 @@ def _take(p: config.Paths, code: str, files: list[Path], cust: str, *, review: b
         # a PNG, JPEG or WEBP of its own, his screenshots (ask 2026-12-17-tcp-bqxi-4): held as pictures, never a failed
         # text; his look is their name check and one command releases them
         _say("pictures of their own: %d (%s), held on the vault side; nothing reads text out of a picture, your look "
-             "is its name check; after it: awb images release %s %s --all"
+             "is its name check: look and release on the owner console (Projects, Pictures), or after the look: "
+             "awb images release %s %s --all"
              % (len(res.picture_files), ", ".join(res.picture_files), res.customer, " ".join(res.picture_files)))
     if res.gate_left:
         left = sorted({c for classes in res.gate_left.values() for c in classes})

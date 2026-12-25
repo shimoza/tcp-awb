@@ -612,8 +612,10 @@ TEXTS_ANSWER = {"rows": [{"id": "0123456789abcdef", "kind": "report", "project":
                           "shared": True, "changed": "2026-12-25T09:00:00Z",
                           "versions": [{"id": "0123456789abcdef", "lang": "original"},
                                        {"id": "fedcba9876543210", "lang": "de"}]}]}
+PICTURE_CODE = "^(%s|%s)$" % (codes.CUST, codes.TCP_PROJECT)
 TEXT_ANSWER = {"id": "0123456789abcdef", "changed": "2026-12-25T09:00:00Z", "lang": "original", "found": [],
-               "withheld": False, "subject": "", "html": "<h1>Report for December</h1>\n<p>Two projects ended.</p>"}
+               "withheld": False, "subject": "", "html": "<h1>Report for December</h1>\n<p>Two projects ended.</p>",
+               "pictures": 0, "missing": []}
 AVAILABILITY_ANSWER = {
     "source": "service description of T Cloud Public", "revision": "2026-11-18",
     "price_lists": {"eu-de": "2026-12-19", "eu-nl": "2026-12-19"}, "regions": ["eu-de", "eu-nl"],
@@ -2201,7 +2203,53 @@ def _schemas_wipe_review() -> dict:
             "found": array(string(), "The kinds the name and secret check found, never a value."),
             "withheld": boolean("true when a secret or a home path is in the text: html and subject are empty."),
             "subject": string("The subject line of a letter, else empty."),
-            "html": string("The text as HTML of a fixed set of elements without attributes; a found name is blanked."),
+            "html": string("The text as HTML of a fixed set of elements; a found name is blanked. For the owner a picture "
+                           "is an img with its PNG or JPEG as a data address, its words and its width; a reader gets "
+                           "its words alone."),
+            "pictures": integer("How many pictures the html carries.", minimum=0),
+            "missing": array(string(), "The pictures that are not shown: file name and reason."),
+        }),
+        "FinishedMail": obj({
+            "id": string(pattern=r"^[0-9a-f]{16}$"),
+            "mail": string("The mail file (.eml): subject, plain text, HTML and the pictures inside, marked X-Unsent so "
+                           "that a mail program opens it as a new mail."),
+            "pictures": integer("How many pictures it carries.", minimum=0),
+            "missing": array(string(), "The pictures left out: file name and reason."),
+        }),
+        "HeldPictures": obj({
+            "count": integer("The held pictures of all groups.", minimum=0),
+            "damaged": integer("The files whose record cannot be read; they are in no group.", minimum=0),
+            "groups": array(obj({
+                "customer": string("The code the pictures are held under: a customer or a project.",
+                                   pattern=PICTURE_CODE),
+                "projects": array(string(pattern="^%s$" % codes.TCP_PROJECT), "The active, then the parked projects they can "
+                                  "go to."),
+                "files": array(obj({
+                    "file": string("The file id of the import."), "kind": string("The kind of the file."),
+                    "date": string("The day of the import."),
+                    "pictures": array(obj({
+                        "n": integer("The number in the file.", minimum=1), "ext": string("The type."),
+                        "bytes": integer(minimum=0),
+                        "shown": boolean("false for a type or size the page cannot show: released on the terminal."),
+                    })),
+                }), "The newest import first."),
+            }), "The code of the newest import first."),
+        }),
+        "HeldPicture": obj({
+            "file": string("The file id."), "n": integer(minimum=1),
+            "type": string(enum=["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/svg+xml"]),
+            "data": string("The picture without its metadata, base64."),
+        }),
+        "PictureRelease": obj({
+            "customer": string("The code the pictures are held under.", pattern=PICTURE_CODE),
+            "project": string("The project they go to.", pattern="^%s$" % codes.TCP_PROJECT),
+            "file": string("The file id."),
+            "numbers": array(integer(minimum=1), "The pictures the owner looked at and left ticked.", maxItems=200),
+        }, closed=True),
+        "PictureReleased": obj({
+            "file": string("The file id."), "project": string(pattern="^%s$" % codes.TCP_PROJECT),
+            "released": integer(minimum=0), "folder": string("The folder in the project."),
+            "warnings": array(string(), "What the owner should know, codes and places only."),
         }),
         "DocsReviewGithub": obj({
             "helper": boolean("true when the GitHub helper of the host answers (awb/tcp/docsgithub.py)."),
@@ -3566,6 +3614,73 @@ def _owner_paths_items() -> dict:
                                "The texts cannot be checked for names right now. Nothing is shown."),
             }, parameters=[{"name": "id", "in": "query", "required": True, "description": "The id of a version.",
                             "schema": string(pattern=r"^[0-9a-f]{16}$")}], state="deployed")},
+        "/api/owner/texts/mail": {"get": operation(
+            "getFinishedMail", "owner", "One finished letter or report as a mail file.", {
+                "200": answer("The mail file as text.", ref("FinishedMail"), {"one": {
+                    "id": "0123456789abcdef", "mail": "Subject: The answer\r\nX-Unsent: 1\r\n", "pictures": 0,
+                    "missing": []}}),
+                "400": refusal("Not an id.", "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "404": refusal("No text has this id.", "This text is no longer there. Read the list again."),
+                "409": refusal("The text is withheld.", "This text is withheld: open the file in its project."),
+                "503": refusal("The name check does not answer: nothing is shown.",
+                               "The texts cannot be checked for names right now. Nothing is shown."),
+            }, description="The console sends no mail: the page saves the file and the owner opens it in his mail "
+                           "program.",
+            parameters=[{"name": "id", "in": "query", "required": True, "description": "The id of a version.",
+                         "schema": string(pattern=r"^[0-9a-f]{16}$")}], state="deployed")},
+        "/api/owner/pictures": {"get": operation(
+            "listHeldPictures", "owner", "The held pictures of the imports, by code and file.", {
+                "200": answer("Codes, file ids and numbers only.", ref("HeldPictures"), {"one": {
+                    "count": 1, "damaged": 0, "groups": [{
+                        "customer": "CUST-Q7M4", "projects": ["tcp-q7m4"], "files": [{
+                            "file": "F-AB2C", "kind": "docx", "date": "2026-12-25",
+                            "pictures": [{"n": 1, "ext": "png", "bytes": 44496, "shown": True}]}]}]}}),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "503": refusal("The vault or the project list cannot be read.", "The held pictures cannot be read."),
+            }, description="Owner host only, through the materials service (awb/tcp/web/picture_review.py).",
+            state="deployed")},
+        "/api/owner/pictures/item": {"get": operation(
+            "getHeldPicture", "owner", "One held picture, to look at.", {
+                "200": answer("Read from the vault for this answer alone.", ref("HeldPicture"), {"one": {
+                    "file": "F-AB2C", "n": 1, "type": "image/png", "data": "iVBORw0KGgo="}}),
+                "400": refusal("Not a number.", "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "404": refusal("No held picture has this place.",
+                               "This picture is not held any more. Read the list again."),
+                "422": refusal("The type or the size cannot be shown.",
+                               "A picture this page cannot show is released on the terminal after a look."),
+                "503": refusal("The vault does not answer.", "The held pictures cannot be read."),
+            }, description="Owner host only. Cache-Control no-store; the service keeps the picture in no file, log or "
+                           "status.",
+            parameters=[{"name": "customer", "in": "query", "required": True, "description": "The code.",
+                         "schema": string(pattern=PICTURE_CODE)},
+                        {"name": "file", "in": "query", "required": True, "description": "The file id.",
+                         "schema": string()},
+                        {"name": "n", "in": "query", "required": True, "description": "The number in the file.",
+                         "schema": string(pattern=r"^[0-9]{1,4}$")}], state="deployed")},
+        "/api/owner/pictures/release": {"post": operation(
+            "releaseHeldPictures", "owner", "Release the pictures of one file the owner looked at.", {
+                "200": answer("They are in input/FILEID-img/ of the project.", ref("PictureReleased"), {"one": {
+                    "file": "F-AB2C", "project": "tcp-q7m4", "released": 1, "folder": "input/F-AB2C-img/",
+                    "warnings": []}}),
+                "400": refusal("A field is missing, unknown or malformed or the adapter refuses the content.",
+                               "Invalid request.", "Invalid picture.", "Invalid picture digest or size."),
+                "403": refusal("Not through the owner host or the service does not run as the owner.", "Not allowed."),
+                "409": refusal("Not held any more, a name in the metadata, no live project or a release runs.",
+                               "This picture is not held any more. Read the list again.",
+                               "A release runs already. Wait for its result."),
+                "422": refusal("The page cannot show one of them.",
+                               "A picture this page cannot show is released on the terminal after a look."),
+                "503": refusal("The vault, the register or the project adapter does not answer.",
+                               "The held pictures cannot be read."),
+            }, description="The checks of awb images release: the hash, the metadata and the names a picture carries "
+                           "besides its pixels. The project adapter lands the pictures; when one does not land, "
+                           "nothing is marked released. Uses the owner session, exact origin, same-origin "
+                           "Sec-Fetch-Site and X-AWB-CSRF checks of publish.",
+            body=json_body("PictureRelease", {"one": {"customer": "CUST-Q7M4", "project": "tcp-q7m4",
+                                                      "file": "F-AB2C", "numbers": [1]}}), post=True,
+            state="deployed")},
         "/api/owner/docs-reports": {"get": operation(
             "listDocsReview", "owner", "The drafts of issues for the TCP documentation, each with what it is and "
             "its state.", {

@@ -6,6 +6,7 @@ Only the owner process sees names. Journals contain codes and keyed digests only
 # Moved from the web adapters of 2026-10-02 into the repository on 2026-10-04, behaviour unchanged (tests/test_web_*.py).
 
 import argparse
+import base64
 import datetime
 import hashlib
 import hmac
@@ -24,7 +25,7 @@ import unicodedata
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
-from awb import codes, config, intake, ledger, projects, register, vault
+from awb import codes, config, images, intake, ledger, projects, register, vault
 
 TAKE_DEFAULT = '/api/owner/items/take-default'
 DEFAULT_INVALID = 'Invalid take-default request.'
@@ -47,6 +48,10 @@ REPORT_SENT = ('Thank you. The report went to the owner side of this console. Wh
                'its new check date.')
 TEXT_CHECK_TEXTS = 4
 TEXT_CHECK_MAX = 2000
+
+
+PICTURE_BODY = 12 * 1024 * 1024
+"""One released picture as base64 in JSON: picture_review.SHOWN_MAX and its frame."""
 
 
 class Problem(Exception):
@@ -327,6 +332,31 @@ class ProjectStore:
         except (projects.ProjectError, devnote.NoteError, ledger.LedgerError, OSError, UnicodeError):
             return 503, {"error": DEFAULT_DOWN}, "unavailable"
 
+    def land_picture(self, code, data):
+        """One picture the owner released on the console (awb/tcp/web/picture_review.py) into input/FILEID-img/."""
+        keys = ('customer', 'file', 'name', 'day', 'sha256', 'data')
+        if not isinstance(data, dict) or set(data) != set(keys) or any(not isinstance(data[k], str) for k in keys) or \
+                not re.fullmatch(r'\d{4}-\d{2}-\d{2}', data['day']):
+            raise Problem(400, 'Invalid picture.')
+        try:
+            raw = base64.b64decode(data['data'], validate=True)
+        except ValueError:
+            raise Problem(400, 'Invalid picture.') from None
+        if not raw or hashlib.sha256(raw).hexdigest() != data['sha256']:
+            raise Problem(400, 'Invalid picture digest or size.')
+        with self.lock, projects.locked(self.p):
+            pr = next((p for p in projects.load(self.p) if p.code == code), None)
+            if not pr or pr.state not in projects.LIVE_STATES or data['customer'] not in (pr.code, pr.customer):
+                raise Problem(409, 'The project is unavailable or its customer changed.')
+            if Path(pr.path) != self.p.projects_root / code:
+                raise Problem(409, 'The registered project folder is unsupported.')
+            try:
+                images.land_one(Path(pr.path), data['file'], data['customer'], data['name'], raw, data['day'])
+            except images.ImageError as err:
+                text = str(err)
+                raise Problem(409, text[:1].upper() + text[1:] + '.') from None
+        return {'name': data['name']}
+
     def publish_material(self, code, data):
         from awb import check, gate
         if not isinstance(data, dict) or set(data) != {'id', 'customer', 'text', 'sha256'}:
@@ -467,17 +497,19 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self):
         try:
             uid = struct.unpack('3i', self.connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
-            publish = re.fullmatch(r'/internal/projects/('+codes.TCP_PROJECT+r')/materials', self.path)
+            publish = re.fullmatch(r'/internal/projects/('+codes.TCP_PROJECT+r')/(materials|pictures)', self.path)
             if self.server.mode == 'projects' and publish and self.command == 'POST' and uid == self.server.owner_uid:
                 lengths = self.headers.get_all('Content-Length', [])
                 if len(lengths) != 1 or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
                     raise Problem(400, 'Invalid working copy request.')
                 n = int(lengths[0])
-                if not 0 < n <= 2 * 1024 * 1024:
+                if not 0 < n <= (PICTURE_BODY if publish[2] == 'pictures' else 2 * 1024 * 1024):
                     raise Problem(413, 'Working copy is too large.')
                 raw = self.rfile.read(n)
                 self.drained = True
                 if len(raw) != n: raise Problem(400, 'Incomplete working copy.')
+                if publish[2] == 'pictures':
+                    return self.reply(200, self.server.store.land_picture(publish[1], json.loads(raw)))
                 return self.reply(200, self.server.store.publish_material(publish[1], json.loads(raw)))
             # F11: the web user alone; the work user's call of the customer socket is gone
             if uid != self.server.web_uid:

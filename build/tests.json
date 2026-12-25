@@ -14066,14 +14066,14 @@
   {
    "id": "b037-wl-3",
    "phase": "b037-wl",
-   "name": "WL, F5: a command, a job, a VM name and the path of a put or a get with a registered invented name are refused by the exit check, nothing opened, the refusal logged with the class and without the name (replaces test_wl_a_command_with_a_registered_name_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "WL, F5: a command, a job, a VM name and the path of a put or a get with a registered invented name are refused by the exit check, nothing opened, the refusal logged with the class and without the name (replaces test_wl_a_command_with_a_registered_name_is_refused) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_command_a_vm_name_and_a_path_with_a_registered_name_are_refused",
    "status": "passing"
   },
   {
    "id": "b037-wl-4",
    "phase": "b037-wl",
-   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "WL, F5: a command carrying what the gate calls a secret (a password assignment, a key pair) is refused by the exit check, nothing opened, no secret logged (replaces test_wl_a_command_carrying_a_secret_is_refused) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_run_text_with_a_secret_is_refused",
    "status": "passing"
   },
@@ -14157,7 +14157,7 @@
   {
    "id": "b037-wl-16",
    "phase": "b037-wl",
-   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "WL, F5: put refuses a text file of winlab-out/ with a registered name or a secret before the transport opens (replaces test_wl_put_passes_the_file_through_the_name_check_and_the_secret_check) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_put_of_a_text_file_with_a_registered_name_is_refused_before_the_transport_opens",
    "status": "passing"
   },
@@ -31664,7 +31664,7 @@
   {
    "id": "F5-exit-get-1128",
    "phase": "F5",
-   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put) (the owner's word of 2026-11-28, \"журнал и проверка\")",
+   "name": "F5: a get of a text file with a registered name and a key passes unchecked; the same file is refused by a put and the key in a command (replaces test_with_the_checks_off_a_text_file_with_a_key_passes_get_and_put) (the owner's word of 2026-11-28, \"\u0436\u0443\u0440\u043d\u0430\u043b \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\")",
    "run": ".venv/bin/pytest tests/test_winlab_exit.py::test_f5_a_get_of_a_file_with_a_registered_name_and_a_key_passes",
    "status": "passing"
   },
@@ -53871,8 +53871,99 @@
    "name": "FR1225: a calc label takes the dot of a flavor",
    "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_calc_label_takes_the_dot_of_a_flavor",
    "status": "passing"
+  },
+  {
+   "id": "CP1225-01",
+   "phase": "CP1225",
+   "name": "CP1225: the list carries codes and numbers and the project to release into",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_list_carries_codes_and_numbers_and_the_project_to_release_into",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-02",
+   "phase": "CP1225",
+   "name": "CP1225: one picture comes as it will be released",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_one_picture_comes_as_it_will_be_released",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-03",
+   "phase": "CP1225",
+   "name": "CP1225: the ticked pictures land in the project and the others stay held",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_ticked_pictures_land_in_the_project_and_the_others_stay_held",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-04",
+   "phase": "CP1225",
+   "name": "CP1225: a picture that did not land is not marked released",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_a_picture_that_did_not_land_is_not_marked_released",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-05",
+   "phase": "CP1225",
+   "name": "CP1225: a release is refused for a session a foreign project and a bad request",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_a_release_is_refused_for_a_session_a_foreign_project_and_a_bad_request",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-06",
+   "phase": "CP1225",
+   "name": "CP1225: a picture the page cannot show is not released from it",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_a_picture_the_page_cannot_show_is_not_released_from_it",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-07",
+   "phase": "CP1225",
+   "name": "CP1225: the adapter takes a picture by its hash and a plain name only",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_adapter_takes_a_picture_by_its_hash_and_a_plain_name_only",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-08",
+   "phase": "CP1225",
+   "name": "CP1225: the routes are the owners alone",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_routes_are_the_owners_alone",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-09",
+   "phase": "CP1225",
+   "name": "CP1225: a letter shows its pictures and names what it cannot show",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_a_letter_shows_its_pictures_and_names_what_it_cannot_show",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-10",
+   "phase": "CP1225",
+   "name": "CP1225: the mail file is an unsent mail with the picture inside",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_mail_file_is_an_unsent_mail_with_the_picture_inside",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-11",
+   "phase": "CP1225",
+   "name": "CP1225: the size of a picture and the words for a reader",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_size_of_a_picture_and_the_words_for_a_reader",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-12",
+   "phase": "CP1225",
+   "name": "CP1225: the page takes a picture from the answer alone",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_page_takes_a_picture_from_the_answer_alone",
+   "status": "passing"
+  },
+  {
+   "id": "CP1225-13",
+   "phase": "CP1225",
+   "name": "CP1225: the page releases what is ticked file by file",
+   "run": ".venv/bin/pytest tests/test_console_pictures_1225.py::test_the_page_releases_what_is_ticked_file_by_file",
+   "status": "passing"
   }
  ],
- "total_tests": 7696,
+ "total_tests": 7709,
  "checked": "2026-11-22"
 }

@@ -20,6 +20,7 @@ MD_CSS = ("body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:
           "white-space:pre-wrap}")
 
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+_MD_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
 _MD_HEAD_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _MD_OL_RE = re.compile(r"^(\s*)(\d{1,4})[.)]\s+(.*)$")
 _MD_UL_RE = re.compile(r"^(\s*)[-*+]\s+(.*)$")
@@ -28,10 +29,19 @@ _MD_RULE_RE = re.compile(r"^\s*([-*_])(\s*\1){2,}\s*$")
 _MD_SEP_RE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
-def md_inline(text: str) -> str:
+def md_inline(text: str, picture=None) -> str:
     """One line of markdown as escaped HTML: code first (its content stays literal), then links as text, bold and
-    italic."""
+    italic. `picture(alt, link)` gives the HTML of a picture; without it a picture is a link like any other."""
     out = []
+    if picture is not None:
+        at = 0
+        spans = [m.span() for m in re.finditer(r"`[^`]+`", text)]
+        for m in _MD_IMAGE_RE.finditer(text):
+            if any(a < m.end() and m.start() < b for a, b in spans):
+                continue                            # inside code it stays as written
+            out += [md_inline(text[at:m.start()]), picture(m.group(1), m.group(2))]
+            at = m.end()
+        return "".join(out) + md_inline(text[at:])
     for i, part in enumerate(re.split(r"`([^`]+)`", text)):
         if i % 2:
             out.append("<code>%s</code>" % html.escape(part, quote=False))
@@ -55,20 +65,20 @@ def _md_cells(line: str) -> list[str]:
     return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", s)]
 
 
-def _md_table(rows: list[str]) -> str:
+def _md_table(rows: list[str], picture=None) -> str:
     head, rows_ = _md_cells(rows[0]), [_md_cells(r) for r in rows[2:]]
     width = len(head)
     out = ["<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">", "<thead><tr>%s</tr></thead>"
-           % "".join("<th>%s</th>" % md_inline(c) for c in head), "<tbody>"]
+           % "".join("<th>%s</th>" % md_inline(c, picture) for c in head), "<tbody>"]
     for cells in rows_:
         cells = (cells + [""] * width)[:width]
-        out.append("<tr>%s</tr>" % "".join("<td>%s</td>" % md_inline(c) for c in cells))
+        out.append("<tr>%s</tr>" % "".join("<td>%s</td>" % md_inline(c, picture) for c in cells))
     out.append("</tbody></table>")
     return "\n".join(out)
 
 
-def md_body(markdown: str) -> str:
-    """The HTML of the blocks of `markdown`, without the page around it."""
+def md_body(markdown: str, picture=None) -> str:
+    """The HTML of the blocks of `markdown`, without the page around it. `picture`: see md_inline."""
     lines = markdown.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out: list[str] = []
     para: list[str] = []
@@ -76,7 +86,7 @@ def md_body(markdown: str) -> str:
 
     def flush() -> None:
         if para:
-            out.append("<p>%s</p>" % md_inline(" ".join(para)))
+            out.append("<p>%s</p>" % md_inline(" ".join(para), picture))
             para.clear()
 
     def close(to: int = 0) -> None:
@@ -106,7 +116,7 @@ def md_body(markdown: str) -> str:
             while i < len(lines) and "|" in lines[i] and lines[i].strip():
                 rows.append(lines[i].rstrip())
                 i += 1
-            out.append(_md_table(rows))
+            out.append(_md_table(rows, picture))
             continue
         h = _MD_HEAD_RE.match(line)
         ol = _MD_OL_RE.match(line)
@@ -115,7 +125,7 @@ def md_body(markdown: str) -> str:
             flush()
             close()
             n = len(h.group(1))
-            out.append("<h%d>%s</h%d>" % (n, md_inline(h.group(2)), n))
+            out.append("<h%d>%s</h%d>" % (n, md_inline(h.group(2), picture), n))
         elif _MD_RULE_RE.match(line):
             flush()
             close()
@@ -139,13 +149,13 @@ def md_body(markdown: str) -> str:
             else:
                 out.append("<%s>" % tag)
                 stack.append((tag, indent))
-            out.append("<li>%s" % md_inline(item))
+            out.append("<li>%s" % md_inline(item, picture))
         elif not line.strip():
             flush()
             if stack and not (i + 1 < len(lines) and (_MD_OL_RE.match(lines[i + 1]) or _MD_UL_RE.match(lines[i + 1]))):
                 close()
         elif stack and lines[i][:1] in " \t":
-            out.append("<br>%s" % md_inline(line.strip()))
+            out.append("<br>%s" % md_inline(line.strip(), picture))
         else:
             close()
             para.append(line.strip())

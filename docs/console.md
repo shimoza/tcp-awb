@@ -224,11 +224,22 @@ listed", which can mean free or on request. A service without prices in a region
 an error; for eu-ch2 the page says that the Swiss offer has a price list of its own. Only a price list that cannot be
 read is an error with "Try again". On a phone every price is a card with the name of each column.
 
+**Pictures** (Projects, `awb/tcp/web/picture_review.py`, owner only) shows the pictures an import holds until the owner
+looked at them. He picks the customer or project, sees every held picture, unticks what must stay out and releases the
+rest at once; they land in `input/FILEID-img/` of the project he names. The checks are those of `awb images release`: the
+hash, the metadata and the names a picture carries besides its pixels; a refusal names the file and the picture, and the
+other files go on. A type a browser does not show (emf, tiff, jp2) or a picture over 8 MB is released on the terminal. So
+is the rest of a file whose folder an earlier release on the terminal made: that folder is the owner's alone to write.
+
 **Letters and reports** (`awb/tcp/web/texts.py`, read only) shows the finished texts, so that nobody needs the bucket
 to copy a mail. The owner console has every text: the markdown files of `presentations/console/` of the repository
 (`letters/`, `reports/`, `shared/`, a folder below may carry the project code) and of `deliverables/` of every project.
 The language versions of a text (`.de.md`, `.ru.md`) stand on one row. "Copy formatted" puts the text with its tables
-into Outlook or Word, "Copy subject" takes the subject line of a letter. On the normal console every login has
+into Outlook or Word, "Copy subject" takes the subject line of a letter. The owner sees the pictures of a text: `![what it shows](img/switch.png)`
+with a PNG or JPEG in the folder of the text or below it (`awb/tcp/web/letter_pictures.py`); one that cannot be shown is
+named with the reason, for an SVG a PNG of the same name stands in. "Copy formatted" takes the pictures along, but classic
+Outlook drops them on a paste: "Download as mail" gives a mail file (.eml) with subject, tables and pictures inside, which
+opens there as a new mail. The console sends nothing. "Download as HTML" gives one page with everything in it. On the normal console every login has
 **Reports**, which shows the files of `presentations/console/shared/` alone: a letter, an internal report or a file of a
 project never appears there, and a login limited to some projects gets no reports at all. A text is checked for names
 and secrets each time it is opened: a name is blanked, a text with a secret or a home path is withheld and the page

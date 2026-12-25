@@ -108,7 +108,7 @@ one path out, the same for PNG, JPEG and WEBP files:
   picture on the vault side, as it holds a picture member of a package. The import counts them under
   `pictures held` (never as a failed or unreadable text). Its line `pictures of their own` and the intake report
   name their file ids and the one release command.
-- The release: `awb images list CUST` shows them by file id; after his look `awb images release CUST FILEID...
+- The release: on the owner console, Projects, Pictures ([console.md](console.md)), or on the terminal: `awb images list CUST` shows them by file id; after his look `awb images release CUST FILEID...
   --all` copies them into `input/FILEID-img/` of the project. His look is the name check of a picture: nothing reads
   text out of it. The release line says so. The release records the hash of each picture in
   `input/.FILEID-img.json` beside the folder and on the vault side.

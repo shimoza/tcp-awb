@@ -2797,6 +2797,8 @@ paths:
                     html: |-
                       <h1>Report for December</h1>
                       <p>Two projects ended.</p>
+                    pictures: 0
+                    missing: []
         "400":
           description: Not an id.
           content:
@@ -6677,6 +6679,8 @@ paths:
                     html: |-
                       <h1>Report for December</h1>
                       <p>Two projects ended.</p>
+                    pictures: 0
+                    missing: []
         "400":
           description: Not an id.
           content:
@@ -6747,6 +6751,529 @@ paths:
                 the-texts-cannot-be-checked:
                   value:
                     error: The texts cannot be checked for names right now. Nothing is shown.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/texts/mail:
+    get:
+      operationId: getFinishedMail
+      tags:
+        - owner
+      summary: One finished letter or report as a mail file.
+      description: "The console sends no mail: the page saves the file and the owner opens it in his mail program."
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The id of a version.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{16}$"
+      responses:
+        "200":
+          description: The mail file as text.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinishedMail"
+              examples:
+                one:
+                  value:
+                    id: "0123456789abcdef"
+                    mail: "Subject: The answer\r\nX-Unsent: 1\r\n"
+                    pictures: 0
+                    missing: []
+        "400":
+          description: Not an id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "404":
+          description: No text has this id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-text-is-no-longer:
+                  value:
+                    error: This text is no longer there. Read the list again.
+        "409":
+          description: The text is withheld.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-text-is-withheld-open:
+                  value:
+                    error: "This text is withheld: open the file in its project."
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The name check does not answer: nothing is shown."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-texts-cannot-be-checked:
+                  value:
+                    error: The texts cannot be checked for names right now. Nothing is shown.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/pictures:
+    get:
+      operationId: listHeldPictures
+      tags:
+        - owner
+      summary: The held pictures of the imports, by code and file.
+      description: Owner host only, through the materials service (awb/tcp/web/picture_review.py).
+      responses:
+        "200":
+          description: Codes, file ids and numbers only.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HeldPictures"
+              examples:
+                one:
+                  value:
+                    count: 1
+                    damaged: 0
+                    groups:
+                      - customer: CUST-Q7M4
+                        projects:
+                          - tcp-q7m4
+                        files:
+                          - file: F-AB2C
+                            kind: docx
+                            date: "2026-12-25"
+                            pictures:
+                              - "n": 1
+                                ext: png
+                                bytes: 44496
+                                shown: true
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The vault or the project list cannot be read.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-held-pictures-cannot-be:
+                  value:
+                    error: The held pictures cannot be read.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/pictures/item:
+    get:
+      operationId: getHeldPicture
+      tags:
+        - owner
+      summary: One held picture, to look at.
+      description: "Owner host only. Cache-Control no-store; the service keeps the picture in no file, log or status."
+      parameters:
+        - name: customer
+          in: query
+          required: true
+          description: The code.
+          schema:
+            type: string
+            pattern: "^(CUST-[A-Z2-7]{4}|tcp-[a-z2-7]{4})$"
+        - name: file
+          in: query
+          required: true
+          description: The file id.
+          schema:
+            type: string
+        - name: "n"
+          in: query
+          required: true
+          description: The number in the file.
+          schema:
+            type: string
+            pattern: "^[0-9]{1,4}$"
+      responses:
+        "200":
+          description: Read from the vault for this answer alone.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HeldPicture"
+              examples:
+                one:
+                  value:
+                    file: F-AB2C
+                    "n": 1
+                    type: image/png
+                    data: iVBORw0KGgo=
+        "400":
+          description: Not a number.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "404":
+          description: No held picture has this place.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-picture-is-not-held:
+                  value:
+                    error: This picture is not held any more. Read the list again.
+        "422":
+          description: The type or the size cannot be shown.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-picture-this-page-cannot:
+                  value:
+                    error: A picture this page cannot show is released on the terminal after a look.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The vault does not answer.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-held-pictures-cannot-be:
+                  value:
+                    error: The held pictures cannot be read.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/pictures/release:
+    post:
+      operationId: releaseHeldPictures
+      tags:
+        - owner
+      summary: Release the pictures of one file the owner looked at.
+      description: "The checks of awb images release: the hash, the metadata and the names a picture carries besides its pixels. The project adapter lands the pictures; when one does not land, nothing is marked released. Uses the owner session, exact origin, same-origin Sec-Fetch-Site and X-AWB-CSRF checks of publish."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PictureRelease"
+            examples:
+              one:
+                value:
+                  customer: CUST-Q7M4
+                  project: tcp-q7m4
+                  file: F-AB2C
+                  numbers:
+                    - 1
+      responses:
+        "200":
+          description: They are in input/FILEID-img/ of the project.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/PictureReleased"
+              examples:
+                one:
+                  value:
+                    file: F-AB2C
+                    project: tcp-q7m4
+                    released: 1
+                    folder: input/F-AB2C-img/
+                    warnings: []
+        "400":
+          description: A field is missing, unknown or malformed or the adapter refuses the content. The gateway refused the request.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+                invalid-picture:
+                  value:
+                    error: Invalid picture.
+                invalid-picture-digest-or-size:
+                  value:
+                    error: Invalid picture digest or size.
+            text/html:
+              schema:
+                type: string
+              examples:
+                a-single-content-length-is:
+                  value: |
+                    A single content length is required.
+                incomplete-request:
+                  value: |
+                    Incomplete request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "Not through the owner host or the service does not run as the owner. The gateway refused a request from another site. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie. The owner host refused the request: another origin, Sec-Fetch-Site other than same-origin, or no valid X-AWB-CSRF of this owner session."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-ask-on-the-awb:
+                  value: |
+                    Open Ask on the AWB site to submit a question.
+                cross-site-requests-are-not:
+                  value: |
+                    Cross-site requests are not allowed.
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+                the-owner-page-expired-reload:
+                  value: |
+                    The owner page expired. Reload it.
+        "408":
+          description: The body did not arrive in time.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-timed-out:
+                  value: |
+                    Request timed out.
+        "409":
+          description: Not held any more, a name in the metadata, no live project or a release runs.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-picture-is-not-held:
+                  value:
+                    error: This picture is not held any more. Read the list again.
+                a-release-runs-already-wait:
+                  value:
+                    error: A release runs already. Wait for its result.
+        "413":
+          description: The body is larger than 16384 bytes.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                request-is-too-large:
+                  value: |
+                    Request is too large.
+        "415":
+          description: The body has the wrong content type.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                use-the-ask-form:
+                  value: |
+                    Use the Ask form.
+        "422":
+          description: The page cannot show one of them.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                a-picture-this-page-cannot:
+                  value:
+                    error: A picture this page cannot show is released on the terminal after a look.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: The vault, the register or the project adapter does not answer.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-held-pictures-cannot-be:
+                  value:
+                    error: The held pictures cannot be read.
       x-awb-state: repository
       security:
         - owner: []
@@ -14454,7 +14981,16 @@ components:
           description: The subject line of a letter, else empty.
         html:
           type: string
-          description: "The text as HTML of a fixed set of elements without attributes; a found name is blanked."
+          description: "The text as HTML of a fixed set of elements; a found name is blanked. For the owner a picture is an img with its PNG or JPEG as a data address, its words and its width; a reader gets its words alone."
+        pictures:
+          type: integer
+          description: How many pictures the html carries.
+          minimum: 0
+        missing:
+          type: array
+          description: "The pictures that are not shown: file name and reason."
+          items:
+            type: string
       required:
         - id
         - changed
@@ -14463,6 +14999,188 @@ components:
         - withheld
         - subject
         - html
+        - pictures
+        - missing
+    FinishedMail:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+        mail:
+          type: string
+          description: "The mail file (.eml): subject, plain text, HTML and the pictures inside, marked X-Unsent so that a mail program opens it as a new mail."
+        pictures:
+          type: integer
+          description: How many pictures it carries.
+          minimum: 0
+        missing:
+          type: array
+          description: "The pictures left out: file name and reason."
+          items:
+            type: string
+      required:
+        - id
+        - mail
+        - pictures
+        - missing
+    HeldPictures:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: The held pictures of all groups.
+          minimum: 0
+        damaged:
+          type: integer
+          description: "The files whose record cannot be read; they are in no group."
+          minimum: 0
+        groups:
+          type: array
+          description: The code of the newest import first.
+          items:
+            type: object
+            properties:
+              customer:
+                type: string
+                description: "The code the pictures are held under: a customer or a project."
+                pattern: "^(CUST-[A-Z2-7]{4}|tcp-[a-z2-7]{4})$"
+              projects:
+                type: array
+                description: The active, then the parked projects they can go to.
+                items:
+                  type: string
+                  pattern: "^tcp-[a-z2-7]{4}$"
+              files:
+                type: array
+                description: The newest import first.
+                items:
+                  type: object
+                  properties:
+                    file:
+                      type: string
+                      description: The file id of the import.
+                    kind:
+                      type: string
+                      description: The kind of the file.
+                    date:
+                      type: string
+                      description: The day of the import.
+                    pictures:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          "n":
+                            type: integer
+                            description: The number in the file.
+                            minimum: 1
+                          ext:
+                            type: string
+                            description: The type.
+                          bytes:
+                            type: integer
+                            minimum: 0
+                          shown:
+                            type: boolean
+                            description: "false for a type or size the page cannot show: released on the terminal."
+                        required:
+                          - "n"
+                          - ext
+                          - bytes
+                          - shown
+                  required:
+                    - file
+                    - kind
+                    - date
+                    - pictures
+            required:
+              - customer
+              - projects
+              - files
+      required:
+        - count
+        - damaged
+        - groups
+    HeldPicture:
+      type: object
+      properties:
+        file:
+          type: string
+          description: The file id.
+        "n":
+          type: integer
+          minimum: 1
+        type:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+            - image/webp
+            - image/gif
+            - image/bmp
+            - image/svg+xml
+        data:
+          type: string
+          description: The picture without its metadata, base64.
+      required:
+        - file
+        - "n"
+        - type
+        - data
+    PictureRelease:
+      type: object
+      properties:
+        customer:
+          type: string
+          description: The code the pictures are held under.
+          pattern: "^(CUST-[A-Z2-7]{4}|tcp-[a-z2-7]{4})$"
+        project:
+          type: string
+          description: The project they go to.
+          pattern: "^tcp-[a-z2-7]{4}$"
+        file:
+          type: string
+          description: The file id.
+        numbers:
+          type: array
+          description: The pictures the owner looked at and left ticked.
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 200
+      required:
+        - customer
+        - project
+        - file
+        - numbers
+      additionalProperties: false
+    PictureReleased:
+      type: object
+      properties:
+        file:
+          type: string
+          description: The file id.
+        project:
+          type: string
+          pattern: "^tcp-[a-z2-7]{4}$"
+        released:
+          type: integer
+          minimum: 0
+        folder:
+          type: string
+          description: The folder in the project.
+        warnings:
+          type: array
+          description: What the owner should know, codes and places only.
+          items:
+            type: string
+      required:
+        - file
+        - project
+        - released
+        - folder
+        - warnings
     DocsReviewGithub:
       type: object
       description: What the host can do on GitHub. Without the helper the owner opens the filled form of the repository in his browser and records the address of his issue.

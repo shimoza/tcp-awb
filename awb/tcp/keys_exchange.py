@@ -377,8 +377,8 @@ _PUT_ID_RE = re.compile(r"^put-[0-9a-f]{12}(?:\.[a-z0-9]{1,5})?$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 HOLD_REASONS = {"intake": "the intake stopped", "withheld": "the final check withheld the copy",
                 "unreadable": "the file cannot be read as text",
-                "pictures": "a picture, held on the vault side until the owner looks at it; awb images list shows its "
-                            "file id and awb images release CUST FILEID --all puts it into input/FILEID-img/"}
+                "pictures": "a picture, held on the vault side until the owner looks at it: on the owner console under "
+                            "Projects, Pictures, or on the terminal, where awb images list shows its file id and awb images release CUST FILEID --all puts it into input/FILEID-img/"}
 
 # The readable key of a put (task BK1): <code>/from-session/<date>/<kind>/<code>-<kind>-<rest>[.<ext>], the rest
 # being <lang>-<HHMM> or the stem of --as, with -2, -3 when the key was taken in the same minute. The date and the

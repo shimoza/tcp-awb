@@ -281,7 +281,7 @@ def render_public(run: Run) -> str:
     shots = [f.file_id for f in run.files if f.picture and f.output is None]
     if shots:
         lines += ["Pictures of their own, held on the vault side (nothing reads text out of a picture, the owner's look "
-                  "is its name check): %s. After the look: awb images release %s %s --all puts them into "
+                  "is its name check): %s. Look and release on the owner console (Projects, Pictures) or after the look: awb images release %s %s --all puts them into "
                   "input/FILEID-img/ of the project." % (", ".join(shots), run.customer, " ".join(shots)), ""]
     # a font or an empty file holds no text by its nature: final, nothing to review and nothing to redo
     blank = [f.file_id for f in run.files if f.state == "no text"]
