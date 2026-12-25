@@ -2691,6 +2691,169 @@ paths:
                   value:
                     error: The answer could not be built. Try again shortly.
       x-awb-state: deployed
+  /api/reports:
+    get:
+      operationId: listReports
+      tags:
+        - reference
+      summary: The finished reports every login may read.
+      description: "Through the materials service (awb/tcp/web/texts.py), read only. Only what the desk put into presentations/console/shared: a letter, an internal report or a file of a project never appears here."
+      responses:
+        "200":
+          description: The reports of the shared folder.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinishedTexts"
+              examples:
+                one:
+                  value:
+                    rows:
+                      - id: "0123456789abcdef"
+                        kind: report
+                        project: null
+                        title: Report for December
+                        shared: true
+                        changed: "2026-12-25T09:00:00Z"
+                        versions:
+                          - id: "0123456789abcdef"
+                            lang: original
+                          - id: fedcba9876543210
+                            lang: de
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "404":
+          description: A reader whose login is limited to some projects.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                not-found:
+                  value: |
+                    Not found.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The name check does not answer: nothing is shown."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-texts-cannot-be-checked:
+                  value:
+                    error: The texts cannot be checked for names right now. Nothing is shown.
+      x-awb-state: deployed
+  /api/reports/item:
+    get:
+      operationId: getReport
+      tags:
+        - reference
+      summary: One of the shared reports.
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The id of a version.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{16}$"
+      responses:
+        "200":
+          description: The checked text.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinishedText"
+              examples:
+                one:
+                  value:
+                    id: "0123456789abcdef"
+                    changed: "2026-12-25T09:00:00Z"
+                    lang: original
+                    found: []
+                    withheld: false
+                    subject: ""
+                    html: |-
+                      <h1>Report for December</h1>
+                      <p>Two projects ended.</p>
+        "400":
+          description: Not an id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "404":
+          description: No shared report has this id, or the login is limited to some projects.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-text-is-no-longer:
+                  value:
+                    error: This text is no longer there. Read the list again.
+                not-found:
+                  value:
+                    error: Not found.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The name check does not answer: nothing is shown."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-texts-cannot-be-checked:
+                  value:
+                    error: The texts cannot be checked for names right now. Nothing is shown.
+      x-awb-state: deployed
   /api/usage:
     get:
       operationId: getApiUsage
@@ -6381,6 +6544,209 @@ paths:
                 the-answer-could-not-be:
                   value:
                     error: The answer could not be written. Nothing was sent.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/texts:
+    get:
+      operationId: listFinishedTexts
+      tags:
+        - owner
+      summary: The finished letters and reports.
+      description: "Owner host only, through the materials service (awb/tcp/web/texts.py): the markdown files of presentations/console and of deliverables/ of every project, the language versions of a text in one row."
+      responses:
+        "200":
+          description: Every text of both sources.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinishedTexts"
+              examples:
+                one:
+                  value:
+                    rows:
+                      - id: "0123456789abcdef"
+                        kind: report
+                        project: null
+                        title: Report for December
+                        shared: true
+                        changed: "2026-12-25T09:00:00Z"
+                        versions:
+                          - id: "0123456789abcdef"
+                            lang: original
+                          - id: fedcba9876543210
+                            lang: de
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The check or the project folders do not answer: nothing is shown."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-texts-cannot-be-checked:
+                  value:
+                    error: The texts cannot be checked for names right now. Nothing is shown.
+                the-project-folders-cannot-be:
+                  value:
+                    error: The project folders cannot be read.
+      x-awb-state: repository
+      security:
+        - owner: []
+      servers:
+        - url: "https://{owner_host}/"
+          description: "The owner host (D-HOST): owner_host of /etc/awb/paths.conf, one level under the zone of the site."
+          variables:
+            owner_host:
+              default: owner.example.com
+  /api/owner/texts/item:
+    get:
+      operationId: getFinishedText
+      tags:
+        - owner
+      summary: One finished letter or report.
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: The id of a version.
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{16}$"
+      responses:
+        "200":
+          description: The checked text.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FinishedText"
+              examples:
+                one:
+                  value:
+                    id: "0123456789abcdef"
+                    changed: "2026-12-25T09:00:00Z"
+                    lang: original
+                    found: []
+                    withheld: false
+                    subject: ""
+                    html: |-
+                      <h1>Report for December</h1>
+                      <p>Two projects ended.</p>
+        "400":
+          description: Not an id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                invalid-request:
+                  value:
+                    error: Invalid request.
+        "401":
+          description: No valid session. Sign in first.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                sign-in-to-open-the:
+                  value:
+                    error: Sign in to open the project data.
+        "403":
+          description: "The request did not come through the gateway's owner host. The owner host refused a request whose Sec-Fetch-Site is there and neither same-origin nor none: the main host is the same site, so its page could send the owner cookie."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                not-allowed:
+                  value:
+                    error: Not allowed.
+            text/html:
+              schema:
+                type: string
+              examples:
+                open-the-owner-page-directly:
+                  value: |
+                    Open the owner page directly.
+        "404":
+          description: No text has this id.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                this-text-is-no-longer:
+                  value:
+                    error: This text is no longer there. Read the list again.
+        "502":
+          description: The backend did not answer, or its answer was too large.
+          content:
+            text/html:
+              schema:
+                type: string
+              examples:
+                the-awb-service-is-temporarily:
+                  value: |
+                    The AWB service is temporarily unavailable.
+                the-response-was-too-large:
+                  value: |
+                    The response was too large.
+        "503":
+          description: "The name check does not answer: nothing is shown."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+              examples:
+                the-texts-cannot-be-checked:
+                  value:
+                    error: The texts cannot be checked for names right now. Nothing is shown.
       x-awb-state: repository
       security:
         - owner: []
@@ -13995,6 +14361,108 @@ components:
         - handle
         - word
         - taken
+    FinishedTextRow:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the first version, a hash of the place of the file.
+          pattern: "^[0-9a-f]{16}$"
+        kind:
+          type: string
+          description: letter or report.
+          enum:
+            - letter
+            - report
+        project:
+          type:
+            - string
+            - "null"
+          description: "The project code; null when the text names none."
+        title:
+          type: string
+          description: "The first heading or the subject; Title withheld when the check finds something in it."
+        shared:
+          type: boolean
+          description: true when every login may read it.
+        changed:
+          type: string
+          description: The last change of any version.
+        versions:
+          type: array
+          description: The original first.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: "^[0-9a-f]{16}$"
+              lang:
+                type: string
+                enum:
+                  - original
+                  - en
+                  - de
+                  - ru
+            required:
+              - id
+              - lang
+      required:
+        - id
+        - kind
+        - project
+        - title
+        - shared
+        - changed
+        - versions
+    FinishedTexts:
+      type: object
+      properties:
+        rows:
+          type: array
+          description: The newest first.
+          items:
+            "$ref": "#/components/schemas/FinishedTextRow"
+      required:
+        - rows
+    FinishedText:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+        changed:
+          type: string
+          description: The last change of the file.
+        lang:
+          type: string
+          enum:
+            - original
+            - en
+            - de
+            - ru
+        found:
+          type: array
+          description: The kinds the name and secret check found, never a value.
+          items:
+            type: string
+        withheld:
+          type: boolean
+          description: "true when a secret or a home path is in the text: html and subject are empty."
+        subject:
+          type: string
+          description: The subject line of a letter, else empty.
+        html:
+          type: string
+          description: "The text as HTML of a fixed set of elements without attributes; a found name is blanked."
+      required:
+        - id
+        - changed
+        - lang
+        - found
+        - withheld
+        - subject
+        - html
     DocsReviewGithub:
       type: object
       description: What the host can do on GitHub. Without the helper the owner opens the filled form of the repository in his browser and records the address of his issue.

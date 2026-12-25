@@ -31,7 +31,7 @@ and the release it compared with; `put` refuses a folder without that mark, with
 release. It names the command in one line. A signed put refuses an asset that differs from the review's pin.
 
 What the folder holds: README.md and PROMPT.md (how to use it, the one-line prompt), HOW-TO.pdf (the same for
-people who read PDF), facts.md (every fact on one line, grouped by topic, small enough for one chat), topics/<tag>.md
+people who read PDF), facts.md (every fact on one line, grouped by topic), topics/<tag>.md
 (one file per first tag), facts.jsonl (the export of `awb kb export` with its metadata), services.md (what the
 latest service description lists and what it does not offer), tcp-facts.mcpb (the same bytes as the
 tcp-facts-<date>.mcpb beside the folder, the release asset with a stable name), tcp_facts_mcp.py (a read-only MCP server over these files, copied from the template beside this module, under the Apache License 2.0 with its header),
@@ -539,7 +539,7 @@ MCP_CLIENTS = [
 DISCLAIMER = (
     '> **Unofficial and independent.** Not a product of, and not endorsed by, T-Systems or Deutsche Telek'
     'om; it speaks for nobody but its author. Built only from public sources (the public documentation, t'
-    'he public service description, the public price API), with respect for robots.txt and the terms of t'
+    'he public service description, the public price API) and own live checks on TCP, with respect for robots.txt and the terms of t'
     "hose sources. No customer data and no confidential information. No warranty: the provider's contract"
     ' documents are binding.')
 BADGE_COLOURS = {"unofficial": "c64a3d", "facts": "2f6fd1", "before": "e0b43a", "licence": "3f9d5a", "mcp": "8a63b8"}
@@ -685,7 +685,7 @@ def cadence(records: list[dict]) -> str:
     """The one wording of the recheck cadence, as kb.CLASSES, kb.level and the refresh requests do it (B-110): never
     "the dataset is rechecked weekly"."""
     c = kb.CLASSES
-    return ("%d of the %d facts have a weekly automated check (level V4: `%s`). Every other fact carries its own check "
+    return ("%d of the %d facts have a weekly automated check (level V4: `%s`), which takes those whose recheck is due. Every other fact carries its own check "
             "date. A fact that changes by itself (availability and stock, flavor lists, quotas) is checked again when "
             "it expires, after %d days for availability; every other fact holds until a reason appears: a release "
             "note, a changed section of the service description, a changed documentation page, a refute at its last "
@@ -727,6 +727,24 @@ def stats_text(st: dict) -> str:
     return json.dumps(st, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+HOW_IT_WORKS = ("p", """```mermaid
+flowchart LR
+  Docs["Public documentation<br/>and service description"] --> KB
+  Live["Live checks<br/>on TCP tenants"] --> KB
+  KB[("Knowledge base<br/>fact, source, check date, level")] --> Build["Build and checks<br/>no names, no secrets"]
+  Build --> Release["Release on GitHub<br/>facts, tables, changes"]
+  Release --> Server["MCP server<br/>on your machine, read-only"]
+  Release --> Files["facts.md and topics/<br/>to attach to a chat"]
+  Server --> Assistant["Your assistant<br/>answers with fact id and date"]
+  Files --> Assistant
+  Price["Public price API"] -. "only with --live" .-> Server
+  Reason["Reason to recheck<br/>source changed, contradiction,<br/>a short-lived fact expired"] --> Live
+  Reason --> Docs
+```""")
+"""How a fact is made and reaches the assistant, the one picture of the README. It carries no number, so it cannot
+fall behind (2026-12-25)."""
+
+
 def first_screen(day: str, records: list[dict], st: dict, revision: str,
                  releases: list[str] | None) -> list[tuple[str, str]]:
     """The README below its header (B-110, server 1.3): "What this proves" with the command that checks each number,
@@ -738,7 +756,8 @@ def first_screen(day: str, records: list[dict], st: dict, revision: str,
         released = "- **%d weekly releases** since %s, this one of %s: `%s`" % (len(releases), releases[0], day,
                                                                                   GH_RELEASES)
     else:
-        released = "- **weekly releases**, every Monday: `%s`" % GH_RELEASES
+        released = ("- **weekly releases**, every Monday, and one in between when something important changed: "
+                    "`%s`" % GH_RELEASES)
     ex = example_fact(records)
     return [
         ("h2", PROVES_HEADING),
@@ -758,7 +777,8 @@ def first_screen(day: str, records: list[dict], st: dict, revision: str,
               % (st["released"]["value"], CODE_LICENCE_LINE, STATS_FILE)),
         ("h2", NO_CLIENT_HEADING),
         ("p", "Attach facts.md to any assistant (ChatGPT, Claude, Gemini, Copilot or a local model) and type `%s`. "
-              "The file carries its own rules in its first lines. For one topic only, take its file from topics/."
+              "The file carries its own rules in its first lines. It is large: where a chat cuts a long file, take the "
+              "file of your topic from topics/."
               % ONE_LINER),
     ]
 
@@ -855,7 +875,8 @@ def coverage_blocks(records: list[dict], services: list[offered.Service], revisi
     if areas:
         blocks.append(("p", "%d facts state what the platform covers for a requirement area. Each opens with \"%s\" "
                             "and names the services that cover it:" % (len(areas), AREA_OPENING.strip())))
-        blocks += [("p", "- %s (%s)" % a) for a in areas]
+        due = {r["id"] for r in records if r.get("level") == "V0"}
+        blocks += [("p", "- %s (%s%s)" % (a, i, ", recheck due" if i in due else "")) for a, i in areas]
     if areas:
         example, cited = "TCP " + areas[0][0], "(%s) for this one" % areas[0][1]
     elif have:
@@ -909,14 +930,22 @@ def whats_new(previous: list[dict], records: list[dict], services: list[offered.
     return text
 
 
-def sources_text(n_docs: int, n_mirror: int) -> str:
+def customer_reads(records: list[dict]) -> int:
+    """The facts whose source line says that the live check was a read on the tenant of a customer."""
+    return sum(1 for r in records if re.search(r"(?i)\bcustomer(?:'s)?\s+tenant", r.get("source", "")))
+
+
+def sources_text(n_docs: int, n_mirror: int, n_customer: int = 0) -> str:
     """Where the facts come from: the documentation facts from the docs mirror (counted by their source line), the
-    sources never used and the tenants of the live checks."""
+    sources never used and the tenants of the live checks (`n_customer` of them on the tenant of a customer)."""
+    tenants = ("The live checks ran on the compiler's own TCP test tenants." if not n_customer else
+               "The live checks ran on the compiler's own TCP test tenants, except %d on the tenant of a customer: "
+               "the source line of each says so and names nobody." % n_customer)
     return ("%d of the %d documentation facts come from the open source repositories of the GitHub organisation %s, "
             "published under the %s. The public source of each of the others is in facts.jsonl. The documentation "
             "website is not crawled, its robots.txt disallows all robots. Sources whose terms forbid automated "
-            "analysis are not used, so the community portal and internal documentation are left out. The live checks "
-            "ran on the compiler's own TCP test tenants." % (n_mirror, n_docs, DOCS_ORG, DOCS_LICENCE))
+            "analysis are not used, so the community portal and internal documentation are left out. %s"
+            % (n_mirror, n_docs, DOCS_ORG, DOCS_LICENCE, tenants))
 
 
 def mirror_count(records: list[dict]) -> int:
@@ -926,7 +955,8 @@ def mirror_count(records: list[dict]) -> int:
 
 def _how_to_blocks(day: str, best_before: str, n_facts: int, grades: dict, n_services: int, revision: str,
                    cover: list[tuple[str, str]] = (), n_mirror: int = 0,
-                   check: list[tuple[str, str]] = (), cadence_text: str = "") -> list[tuple[str, str]]:
+                   check: list[tuple[str, str]] = (), cadence_text: str = "",
+                   n_customer: int = 0) -> list[tuple[str, str]]:
     """The how-to as (style, text) blocks: h1, h2, p, code (code:json, code:bash for the fence). PROMPT.md and
     HOW-TO.pdf are made from it."""
     return [
@@ -937,7 +967,7 @@ def _how_to_blocks(day: str, best_before: str, n_facts: int, grades: dict, n_ser
         ("p", "%d facts were tested live on a TCP tenant, %d come from the vendor documentation and %d from the "
               "service description (revision %s). No fact from hearsay, no customer, no project, "
               "no credential." % (grades.get("live", 0), grades.get("docs", 0), grades.get("contract", 0), revision)),
-        ("p", sources_text(grades.get("docs", 0), n_mirror)),
+        ("p", sources_text(grades.get("docs", 0), n_mirror, n_customer)),
         ("h2", "Three steps"),
         ("p", "1. Take facts.md (all facts, one line each). For one topic only, take its file from topics/."),
         ("p", "2. Attach the file to your assistant: ChatGPT, Claude, Gemini, Copilot or a local model. In a "
@@ -1788,7 +1818,8 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
     cover = coverage_blocks(records, orderable, revision)
     levels = level_blocks(records)
     blocks = _how_to_blocks(day, best_before, len(records), grades, len(svc), revision, cover + levels,
-                            mirror_count(records), check_blocks(sign_settings()), cadence(records))
+                            mirror_count(records), check_blocks(sign_settings()), cadence(records),
+                            customer_reads(records))
     (root / "PROMPT.md").write_text(blocks_to_markdown(blocks), encoding="utf-8")
     (root / "HOW-TO.pdf").write_bytes(pdf_bytes(blocks, "%s %s: how to use it" % (NAME, day)))
     # B-110: the first screen, then what PROMPT.md says too; no table of fact ids and no name of a file that is
@@ -1798,6 +1829,7 @@ def _write(root: Path, p: config.Paths, day: str, best_before: str, fetched: str
     (root / "README.md").write_text(blocks_to_markdown(
         readme_header(day, best_before, len(records), signed=sign_settings() is not None)
         + first_screen(day, records, st, revision, release_dates(p, day))
+        + [("h2", "How a fact gets here"), HOW_IT_WORKS]
         + [("p", "Build of %s. A later build of the same day replaces this one under the same name; the manifest "
                  "carries the build time." % built_at)]
         + blocks[1:4] + cover + levels + WARNING + MCP_CLIENTS + blocks[blocks.index(("h2", "Files")):]),

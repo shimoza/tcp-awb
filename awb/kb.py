@@ -2708,15 +2708,15 @@ confidential and needs a clearance before it leaves; an assumption (assumed) is 
 
 
 LEVELS = (
-    ("V4", "kept live", "Tested live on a TCP tenant and inside its check period.",
-     "A check block repeats the test every week by itself."),
-    ("V3", "live", "Tested live on a TCP tenant and inside its check period.",
-     "No check block yet: it is tested again when it expires."),
+    ("V4", "kept live", "Tested live on a TCP tenant, no recheck due.",
+     "A check block repeats the test by itself: the weekly run takes it when its recheck is due."),
+    ("V3", "live", "Tested live on a TCP tenant, no recheck due.",
+     "No check block yet: it is tested again when a reason appears, a fact that changes by itself when it expires."),
     ("V2", "contract", "Stated by the current service description and inside its check period.",
      "Checked again when the service description gets a new revision."),
     ("V1", "docs", "Taken from the vendor documentation and inside its check period.",
-     "Checked again when its documentation page changes or when it expires."),
-    ("V0", "recheck due", "Past its check date, or a recheck contradicted it.",
+     "Checked again when its documentation page changes."),
+    ("V0", "recheck due", "Its source changed, its check period ended or a recheck contradicted it.",
      "Use it only with its check date and say that it waits for a recheck."),
 )
 """The validation levels of a fact, highest first: (level, name, what it means, how it stays true). They follow from

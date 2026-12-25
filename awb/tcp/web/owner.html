@@ -82,7 +82,7 @@ body{margin:0}
 .cc .scroll table{min-width:640px}.cc .pair .scroll table{min-width:0}
 .cc th,.cc td{text-align:left;padding:9px 16px;border-bottom:1px solid var(--line-soft);vertical-align:top;overflow-wrap:break-word}
 .cc th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;background:var(--surface-sunk)}
-.cc tbody tr:last-child td{border-bottom:0}
+.cc table:not(.plain) tbody tr:last-child td{border-bottom:0}
 .cc td.mono{white-space:nowrap}
 .cc .mark{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap;background:var(--surface-sunk);color:var(--ink-soft)}
 .cc mark.hit{background:var(--warn-wash);color:var(--ink);font-weight:600;padding:0 2px;border-radius:3px}
@@ -143,9 +143,34 @@ body{margin:0}
 .cc .dec dt{font-size:12px;color:var(--ink-faint);line-height:21px}.cc .dec dd{margin:0}
 .cc .dec .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .cc .dec .acts .note{padding:0;margin:0}
+/* letters and reports: the list on the left, the text on the right */
+.cc .reader{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:20px;align-items:start}
+.cc .filters{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+.cc .filters input,.cc .filters select{width:100%;font:inherit;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.cc .texts{list-style:none;padding:0;margin:0;max-height:calc(100vh - 290px);min-height:240px;overflow-y:auto}
+.cc .texts button{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);padding:10px 16px;border:0;border-bottom:1px solid var(--line-soft);background:none;cursor:pointer;overflow-wrap:anywhere}
+.cc .texts button:hover{background:var(--surface-sunk)}
+.cc .texts button[aria-current="true"]{background:var(--accent-wash)}
+.cc .texts .meta{display:block;font-size:12px;color:var(--ink-soft);margin-top:2px}
+.cc .langs{display:flex;gap:4px;flex-wrap:wrap}
+.cc .langs button{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--ink-soft);cursor:pointer}
+.cc .langs button[aria-pressed="true"]{background:var(--accent-wash);color:var(--ink);font-weight:500}
+.cc #text-bar{border-top:0;border-bottom:1px solid var(--line-soft)}
+.cc .subject{padding:14px 20px 0;font-weight:600;font-size:15px}
+.cc .doc{padding:16px 20px 24px;max-width:86ch;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.cc .doc:empty{display:none}
+.cc .doc h1,.cc .doc h2,.cc .doc h3,.cc .doc h4,.cc .doc h5,.cc .doc h6{font-family:var(--display);font-weight:600;line-height:1.3;margin:22px 0 8px;padding:0;border:0;letter-spacing:-.005em}
+.cc .doc h1{font-size:21px}.cc .doc h2{font-size:18px}.cc .doc h3{font-size:16px}.cc .doc h4,.cc .doc h5,.cc .doc h6{font-size:15px}
+.cc .doc>:first-child{margin-top:0}
+.cc .doc p{margin:0 0 12px}.cc .doc ul,.cc .doc ol{margin:0 0 12px;padding-left:24px}.cc .doc li{margin:0 0 5px}
+.cc .doc pre{background:var(--surface-sunk);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:0 0 12px}
+.cc .doc code{font-family:var(--mono);font-size:13px}.cc .doc hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.cc .doc .wide{overflow-x:auto;margin:0 0 14px}
+.cc .doc table{width:auto}.cc .doc th,.cc .doc td{padding:7px 12px;border:1px solid var(--line-soft);font-size:13.5px}
+.cc .doc th{font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--ink-soft)}
 .cc td input[type="text"]{font:inherit;color:var(--ink);padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:100%}
 @media (max-width:1400px){.cc .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:1180px){.cc .pair{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1180px){.cc .reader{grid-template-columns:minmax(0,1fr)}.cc .texts{max-height:46vh}.cc .pair{grid-template-columns:minmax(0,1fr)}}
 /* phone: the rail turns into a bar on top with the sections in one row that scrolls inside itself */
 @media (max-width:820px){
 .cc .shell{grid-template-columns:minmax(0,1fr)}
@@ -167,23 +192,23 @@ body{margin:0}
 /* a table is a list of cards: every cell under the name of its column (data-th, set by the script), nothing to the
    side of the screen; the heat map alone keeps its grid */
 .cc .scroll table:not(.heat){min-width:0;display:block}
-.cc table:not(.heat) thead{display:none}
-.cc table:not(.heat) tbody{display:block}
-.cc table:not(.heat) tr{display:block;padding:10px 16px;border-bottom:1px solid var(--line-soft)}
-.cc table:not(.heat) tr:has(+tr.sub){border-bottom:0;padding-bottom:0}.cc table:not(.heat) tr.sub{padding-top:2px}
-.cc table:not(.heat) tr:last-child{border-bottom:0}
-.cc table:not(.heat) td{display:block;padding:2px 0;border:0;overflow-wrap:anywhere}
-.cc table:not(.heat) td.mono{white-space:normal}
-.cc table:not(.heat) td[data-th]{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 10px}
-.cc table:not(.heat) td[data-th]::before{content:attr(data-th);grid-row:1/span 9;font:12px/21px var(--body);color:var(--ink-faint)}
-.cc table:not(.heat) td[data-th]>*{grid-column:2;justify-self:start}
-.cc table:not(.heat) td .note{padding:0;margin:4px 0}
+.cc table:not(.heat):not(.plain) thead{display:none}
+.cc table:not(.heat):not(.plain) tbody{display:block}
+.cc table:not(.heat):not(.plain) tr{display:block;padding:10px 16px;border-bottom:1px solid var(--line-soft)}
+.cc table:not(.heat):not(.plain) tr:has(+tr.sub){border-bottom:0;padding-bottom:0}.cc table:not(.heat):not(.plain) tr.sub{padding-top:2px}
+.cc table:not(.heat):not(.plain) tr:last-child{border-bottom:0}
+.cc table:not(.heat):not(.plain) td{display:block;padding:2px 0;border:0;overflow-wrap:anywhere}
+.cc table:not(.heat):not(.plain) td.mono{white-space:normal}
+.cc table:not(.heat):not(.plain) td[data-th]{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 10px}
+.cc table:not(.heat):not(.plain) td[data-th]::before{content:attr(data-th);grid-row:1/span 9;font:12px/21px var(--body);color:var(--ink-faint)}
+.cc table:not(.heat):not(.plain) td[data-th]>*{grid-column:2;justify-self:start}
+.cc table:not(.heat):not(.plain) td .note{padding:0;margin:4px 0}
 .cc .btn,.cc td button,.cc .panel form button,.cc td input[type="text"]{min-height:44px;justify-content:center}
 .cc td button{padding:7px 13px;font-size:14px;margin:4px 0}
 .cc td input[type="checkbox"]{width:24px!important;height:24px;margin:2px 0}
 .cc .btn{white-space:normal}
 .cc .wait-list a.hint,.cc .panel>header a.hint,.cc td a{display:inline-flex;align-items:center;min-height:40px}
-.cc .panel form input,.cc .panel form select,.cc .panel form textarea,.cc td input[type="text"]{font-size:16px}
+.cc .panel form input,.cc .panel form select,.cc .panel form textarea,.cc td input[type="text"],.cc .filters input,.cc .filters select{font-size:16px;min-height:44px}.cc .langs button{min-height:40px}.cc .doc{padding:14px 16px 20px}
 }
 </style>
 </head>
@@ -195,6 +220,7 @@ body{margin:0}
 <nav aria-labelledby="h-rail"><h3 id="h-rail">Sections</h3><div class="items" id="rail">
 <a class="item" href="#home" data-view="home"><span class="dot" id="dot-home"></span><span>Waits on you</span><span class="count" id="n-home"></span></a>
 <a class="item" href="#decisions" data-view="decisions"><span class="dot" id="dot-decisions"></span><span>Decisions</span><span class="count" id="n-decisions"></span></a>
+<a class="item" href="#texts" data-view="texts"><span class="dot" id="dot-texts"></span><span>Letters and reports</span><span class="count" id="n-texts"></span></a>
 <a class="item" href="#docsrep" data-view="docsrep"><span class="dot" id="dot-docsrep"></span><span>Documentation reports</span><span class="count" id="n-docsrep"></span></a>
 <a class="item" href="#work" data-view="work"><span class="dot" id="dot-work"></span><span>Open work</span><span class="count" id="n-work"></span></a>
 <a class="item" href="#names" data-view="names"><span class="dot" id="dot-names"></span><span>Name review</span><span class="count" id="n-names"></span></a>
@@ -229,6 +255,18 @@ body{margin:0}
 <section class="panel" aria-labelledby="h-open"><header><h2 id="h-open">Of the Workbench</h2><span class="hint" id="open-hint"></span></header><ul class="dec" id="open-decisions"><li class="muted">Loading.</li></ul><p class="note bad" id="open-note" role="status"></p><p class="note muted">For another answer tell the steering session the handle and your words, for example "open-417 yes".</p></section>
 <section class="panel" aria-labelledby="h-decisions"><header><h2 id="h-decisions">Of the projects</h2><span class="hint" id="decisions-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Action</th></tr></thead><tbody id="decisions"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note" id="decisions-note" role="status"></p><p class="note">Answer several at once at the desk by the handle after the code: "q7m4-417 default, ab2c-250 yes" (awb owner answer). An answered item leaves this list.</p></section>
 <section class="panel" aria-labelledby="h-parked"><header><h2 id="h-parked">Parked</h2><span class="hint" id="parked-hint"></span></header><div class="scroll"><table><thead><tr><th>Project</th><th>Item</th><th>Waits</th></tr></thead><tbody id="parked"><tr><td colspan="3" class="muted">Loading.</td></tr></tbody></table></div><p class="note">An item that waits 21 days or longer is parked: it leaves the open list and its count. It comes back when it is touched: its text changes, you answer it or awb owner status --unpark CODE.</p></section>
+</section>
+
+<section class="view" id="v-texts" aria-labelledby="t-texts" hidden>
+<div class="head"><div><h1 id="t-texts" tabindex="-1">Letters and reports</h1><p class="sub">Finished texts to read here and copy into your mail. Names are codes: put the real name in after you paste.</p></div></div>
+<div class="reader">
+<section class="panel" aria-labelledby="h-texts"><header><h2 id="h-texts">Texts</h2><span class="hint" id="texts-count"></span></header>
+<div class="filters"><input type="search" id="texts-find" placeholder="Title or project code" aria-label="Find a text" autocomplete="off"><select id="texts-kind" aria-label="Kind"><option value="">Letters and reports</option><option value="letter">Letters</option><option value="report">Reports</option><option value="shared">Shown to every login</option></select></div>
+<ul class="texts" id="texts"><li class="empty">Loading.</li></ul><p class="note" id="texts-note" role="status"></p></section>
+<section class="panel" id="text-pane" aria-labelledby="text-title"><header><h2 id="text-title" tabindex="-1">Choose a text</h2><div class="langs" id="text-langs"></div></header>
+<div class="bar" id="text-bar" hidden><button type="button" class="btn primary" id="copy-formatted">Copy formatted</button><button type="button" class="btn" id="copy-plain">Copy as plain text</button><button type="button" class="btn" id="copy-subject">Copy subject</button><span class="hint" id="copy-note" role="status"></span></div>
+<p class="subject" id="text-subject" hidden></p><p class="note" id="text-note" role="status"></p><div class="doc" id="text-body"></div></section>
+</div>
 </section>
 
 <section class="view" id="v-docsrep" aria-labelledby="t-docsrep" hidden>
@@ -410,9 +448,9 @@ function runProgress(g){
 function age(t){var ms=Date.now()-Date.parse(t||"");if(!(ms>=0)){return "-";}var m=Math.round(ms/60000);if(m<60){return m+" min";}var h=Math.floor(m/60);if(h<48){return h+" h";}return Math.floor(h/24)+" d";}
 function stateTile(parent,t){var cls=t.state==="ok"||t.state==="warn"||t.state==="bad"?t.state:"muted";tile(parent,t.label,t.value+(t.detail?" · "+t.detail:""),cls);var d=parent.children[parent.children.length-1];d.className="tile t-"+cls;}
 /* ----- one section on screen (the owner's yes of 2026-12-05): the rail chooses, the hash keeps it (#docsrep) ----- */
-var VIEWS=["home","decisions","docsrep","work","names","projects","system","budget","lab","tenants","requests"];
-var ALIAS={asks:"work",queue:"work",wipe:"names",intake:"names",customers:"projects",materials:"projects","new":"projects",health:"system",running:"system",state:"system",grants:"lab",sent:"lab",labruns:"lab"};
-var TITLE={home:"Waits on you",decisions:"Decisions",docsrep:"Documentation reports",work:"Open work",names:"Name review",projects:"Projects",system:"System",budget:"Budget",lab:"Lab and grants",tenants:"Tenants",requests:"Requests"};
+var VIEWS=["home","decisions","texts","docsrep","work","names","projects","system","budget","lab","tenants","requests"];
+var ALIAS={letters:"texts",reports:"texts",asks:"work",queue:"work",wipe:"names",intake:"names",customers:"projects",materials:"projects","new":"projects",health:"system",running:"system",state:"system",grants:"lab",sent:"lab",labruns:"lab"};
+var TITLE={home:"Waits on you",decisions:"Decisions",texts:"Letters and reports",docsrep:"Documentation reports",work:"Open work",names:"Name review",projects:"Projects",system:"System",budget:"Budget",lab:"Lab and grants",tenants:"Tenants",requests:"Requests"};
 function viewOf(hash){
   var name=String(hash||"").replace(/^#/,"");name=ALIAS[name]||name;
   return VIEWS.indexOf(name)<0?"home":name;
@@ -437,6 +475,70 @@ function themeInit(){
   var box=el("theme"),now="system";
   [["system","System"],["light","Light"],["dark","Dark"]].forEach(function(t){var b=document.createElement("button");b.type="button";b.value=t[0];b.textContent=t[1];b.addEventListener("click",function(){setTheme(t[0]);});box.appendChild(b);});
   setTheme(now);
+}
+/* ----- letters and reports: read only, copied from here into the mail program ----- */
+var TEXTS={rows:[],open:null,item:null,seq:0};
+var LANG={original:"Original",en:"English",de:"Deutsch",ru:"Русский"};
+var KEPT={P:1,H1:1,H2:1,H3:1,H4:1,H5:1,H6:1,UL:1,OL:1,LI:1,TABLE:1,THEAD:1,TBODY:1,TR:1,TH:1,TD:1,PRE:1,CODE:1,HR:1,BR:1,STRONG:1,EM:1};
+function copyNodes(from,to){
+  /* only these elements and never an attribute: the text of a file cannot bring a script, a link or a style */
+  Array.prototype.forEach.call(from.childNodes,function(n){
+    if(n.nodeType===3){to.appendChild(document.createTextNode(n.nodeValue));return;}
+    if(n.nodeType!==1){return;}
+    if(!KEPT[n.tagName]){copyNodes(n,to);return;}
+    var e=document.createElement(n.tagName.toLowerCase());copyNodes(n,e);
+    if(n.tagName==="TABLE"){e.className="plain";var w=document.createElement("div");w.className="wide";w.appendChild(e);to.appendChild(w);}else{to.appendChild(e);}
+  });
+}
+function loadTexts(){
+  return api("/api/owner/texts").then(function(d){
+    TEXTS.rows=d.rows||[];el("texts-note").textContent="";
+    railCount("texts",TEXTS.rows.length);renderTexts();
+  }).catch(function(e){TEXTS.rows=[];railCount("texts",null);clear(el("texts"));el("texts-count").textContent="";el("texts-note").textContent=e.message;});
+}
+function renderTexts(){
+  var box=el("texts"),q=String(el("texts-find").value||"").toLowerCase().trim(),kind=el("texts-kind").value||"";
+  var rows=TEXTS.rows.filter(function(r){return (!kind||(kind==="shared"?r.shared:r.kind===kind))&&(!q||(r.title+" "+(r.project||"")).toLowerCase().indexOf(q)>=0);});
+  clear(box);el("texts-count").textContent=rows.length===TEXTS.rows.length?String(rows.length):rows.length+" of "+TEXTS.rows.length;
+  if(!rows.length){var none=document.createElement("li");none.className="empty";none.textContent=TEXTS.rows.length?"No text matches.":"No finished text yet.";box.appendChild(none);}
+  rows.forEach(function(r){
+    var li=document.createElement("li"),b=document.createElement("button"),t=document.createElement("span"),m=document.createElement("span");
+    b.type="button";t.textContent=r.title;m.className="meta";
+    m.textContent=[r.kind==="letter"?"Letter":"Report",r.project,when(r.changed),r.shared?"shown to every login":null].filter(Boolean).join(" · ");
+    b.setAttribute("aria-current",TEXTS.open&&TEXTS.open.id===r.id?"true":"false");
+    b.appendChild(t);b.appendChild(m);b.addEventListener("click",function(){openText(r,r.versions[0].id,true);});li.appendChild(b);box.appendChild(li);
+  });
+}
+function openText(row,id,moved){
+  var seq=++TEXTS.seq,langs=el("text-langs");TEXTS.open=row;TEXTS.item=null;renderTexts();
+  el("text-title").textContent=row.title;clear(langs);clear(el("text-body"));
+  el("text-bar").hidden=true;el("text-subject").hidden=true;el("copy-note").textContent="";el("text-note").textContent="Loading.";
+  if(row.versions.length>1){row.versions.forEach(function(v){var b=document.createElement("button");b.type="button";b.textContent=LANG[v.lang]||v.lang;b.setAttribute("aria-pressed",v.id===id?"true":"false");b.addEventListener("click",function(){openText(row,v.id,false);});langs.appendChild(b);});}
+  if(moved&&el("text-title").focus){el("text-title").focus();}
+  return api("/api/owner/texts/item?id="+encodeURIComponent(id)).then(function(d){
+    if(seq!==TEXTS.seq){return;}
+    if(d.withheld){el("text-note").textContent="Withheld: the check found something of the kind "+d.found.join(", ")+" in this text. Open the file in its project.";return;}
+    el("text-note").textContent=d.found.length?"Blanked in this text: "+d.found.join(", ")+".":"";
+    copyNodes(new DOMParser().parseFromString(d.html,"text/html").body,el("text-body"));
+    el("text-subject").textContent=d.subject;el("text-subject").hidden=!d.subject;el("copy-subject").hidden=!d.subject;
+    TEXTS.item=d;el("text-bar").hidden=false;
+  }).catch(function(e){if(seq===TEXTS.seq){el("text-note").textContent=e.message;}});
+}
+function mailHtml(html){
+  /* a mail program keeps only what stands at the element itself */
+  return '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+html.replace(/<table>/g,'<table style="border-collapse:collapse">').replace(/<(th|td)>/g,'<$1 style="border:1px solid #999;padding:4px 8px;text-align:left;vertical-align:top;font-size:11pt">').replace(/<(pre|code)>/g,'<$1 style="font-family:Consolas,monospace;font-size:10pt">')+"</div>";
+}
+function copied(promise,what){
+  promise.then(function(){el("copy-note").textContent=what+" copied.";},function(){el("copy-note").textContent="The browser did not allow it. Select the text and copy it.";});
+}
+function copyText(how){
+  var d=TEXTS.item;if(!d){return;}
+  var plain=el("text-body").innerText;
+  try{
+    if(how==="subject"){copied(navigator.clipboard.writeText(d.subject),"Subject");}
+    else if(how==="plain"){copied(navigator.clipboard.writeText(plain),"Text");}
+    else{copied(navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([mailHtml(d.html)],{type:"text/html"}),"text/plain":new Blob([plain],{type:"text/plain"})})]),"Text with its format");}
+  }catch(e){copied(Promise.reject(e));}
 }
 /* ----- the counters of the rail and the first screen, from the answers the sections already fetch ----- */
 var SEEN={state:null,items:null,open:null,openError:"",health:null,tenants:null,projects:null,cross:null,asked:[],error:""};
@@ -1196,14 +1298,16 @@ el("np-goal").addEventListener("keydown",function(e){if(e.key==="Escape"){dropRe
 el("m-upload").addEventListener("submit",uploadFiles);
 el("m-project").addEventListener("change",loadHistory);
 try{themeInit();}catch(e){}
+el("texts-find").addEventListener("input",renderTexts);el("texts-kind").addEventListener("change",renderTexts);
+el("copy-formatted").addEventListener("click",function(){copyText("formatted");});el("copy-plain").addEventListener("click",function(){copyText("plain");});el("copy-subject").addEventListener("click",function(){copyText("subject");});
 route(false);
 if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",function(){route(true);});}
 watchTables();
-loadState().then(function(){loadHealth();loadDecisions();loadOpen();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadRequests();loadTenants();});
+loadState().then(function(){loadHealth();loadDecisions();loadOpen();loadTexts();loadWipe();loadCross();loadIntake();loadCustomers();loadOptions();loadProjects();loadRequests();loadTenants();});
 setInterval(function(){
   /* the lists with buttons are read again only while their section is off screen: nothing moves under his finger */
   var here=viewOf(location.hash);loadState();loadHealth();
-  if(here!=="decisions"){loadDecisions();loadOpen();}if(here!=="projects"){loadRequests();}
+  if(here!=="decisions"){loadDecisions();loadOpen();}if(here!=="projects"){loadRequests();}if(here!=="texts"){loadTexts();}
 },60000);
 })();
 </script>

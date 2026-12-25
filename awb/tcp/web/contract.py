@@ -608,6 +608,12 @@ NO_PRICE_ANSWER = {**PRICE_ANSWER, "service": "dms", "region": "eu-ch2", "total"
                            "of its own in Swiss francs and a price calculator of its own. The public price list read "
                            "here holds only a few rows for eu-ch2 and no server, disk or database (checked on "
                            "2026-10-08). Ask Telekom for a Swiss price."}
+TEXTS_ANSWER = {"rows": [{"id": "0123456789abcdef", "kind": "report", "project": None, "title": "Report for December",
+                          "shared": True, "changed": "2026-12-25T09:00:00Z",
+                          "versions": [{"id": "0123456789abcdef", "lang": "original"},
+                                       {"id": "fedcba9876543210", "lang": "de"}]}]}
+TEXT_ANSWER = {"id": "0123456789abcdef", "changed": "2026-12-25T09:00:00Z", "lang": "original", "found": [],
+               "withheld": False, "subject": "", "html": "<h1>Report for December</h1>\n<p>Two projects ended.</p>"}
 AVAILABILITY_ANSWER = {
     "source": "service description of T Cloud Public", "revision": "2026-11-18",
     "price_lists": {"eu-de": "2026-12-19", "eu-nl": "2026-12-19"}, "regions": ["eu-de", "eu-nl"],
@@ -2178,6 +2184,25 @@ def _schemas_wipe_review() -> dict:
                                  "digest": string(pattern=r"^[0-9a-f]{16}$")}, closed=True),
         "OpenDecisionTaken": obj({"handle": string(), "word": string("The line of his word as it is kept."),
                                   "taken": boolean("false when it was answered before: nothing was written.")}),
+        "FinishedTextRow": obj({
+            "id": string("The id of the first version, a hash of the place of the file.", pattern=r"^[0-9a-f]{16}$"),
+            "kind": string("letter or report.", enum=["letter", "report"]),
+            "project": string("The project code; null when the text names none.", nullable=True),
+            "title": string("The first heading or the subject; Title withheld when the check finds something in it."),
+            "shared": boolean("true when every login may read it."),
+            "changed": string("The last change of any version."),
+            "versions": array(obj({"id": string(pattern=r"^[0-9a-f]{16}$"),
+                                   "lang": string(enum=["original", "en", "de", "ru"])}), "The original first."),
+        }),
+        "FinishedTexts": obj({"rows": array(ref("FinishedTextRow"), "The newest first.")}),
+        "FinishedText": obj({
+            "id": string(pattern=r"^[0-9a-f]{16}$"), "changed": string("The last change of the file."),
+            "lang": string(enum=["original", "en", "de", "ru"]),
+            "found": array(string(), "The kinds the name and secret check found, never a value."),
+            "withheld": boolean("true when a secret or a home path is in the text: html and subject are empty."),
+            "subject": string("The subject line of a letter, else empty."),
+            "html": string("The text as HTML of a fixed set of elements without attributes; a found name is blanked."),
+        }),
         "DocsReviewGithub": obj({
             "helper": boolean("true when the GitHub helper of the host answers (awb/tcp/docsgithub.py)."),
             "post": boolean("true when that helper may post; false on a host where it only reads."),
@@ -2889,6 +2914,27 @@ def _reference_paths() -> dict:
                            "Kept ten minutes.",
                 state="deployed"),
         },
+        "/api/reports": {
+            "get": operation("listReports", "reference", "The finished reports every login may read.", {
+                "200": answer("The reports of the shared folder.", ref("FinishedTexts"), {"one": TEXTS_ANSWER}),
+                "404": gateway("A reader whose login is limited to some projects.", "Not found."),
+                "503": refusal("The name check does not answer: nothing is shown.",
+                               "The texts cannot be checked for names right now. Nothing is shown."),
+            }, description="Through the materials service (awb/tcp/web/texts.py), read only. Only what the desk put "
+                           "into presentations/console/shared: a letter, an internal report or a file of a project "
+                           "never appears here.", state="deployed"),
+        },
+        "/api/reports/item": {
+            "get": operation("getReport", "reference", "One of the shared reports.", {
+                "200": answer("The checked text.", ref("FinishedText"), {"one": TEXT_ANSWER}),
+                "400": refusal("Not an id.", "Invalid request."),
+                "404": refusal("No shared report has this id, or the login is limited to some projects.",
+                               "This text is no longer there. Read the list again.", "Not found."),
+                "503": refusal("The name check does not answer: nothing is shown.",
+                               "The texts cannot be checked for names right now. Nothing is shown."),
+            }, parameters=[{"name": "id", "in": "query", "required": True, "description": "The id of a version.",
+                            "schema": string(pattern=r"^[0-9a-f]{16}$")}], state="deployed"),
+        },
         "/api/usage": {
             "get": operation("getApiUsage", "reference", "The calls to the TCP API this month, by day.", {
                 "200": answer("The days.", ref("UsageAnswer"), {"two-days": USAGE_ANSWER}),
@@ -3500,6 +3546,26 @@ def _owner_paths_items() -> dict:
                            "session applies it and settles the entry in build/OPEN.md.",
             body=json_body("OpenDecisionTake", {"first": {"handle": "open-417", "digest": "0123456789abcdef"}}),
             post=True, state="deployed")},
+        "/api/owner/texts": {"get": operation(
+            "listFinishedTexts", "owner", "The finished letters and reports.", {
+                "200": answer("Every text of both sources.", ref("FinishedTexts"), {"one": TEXTS_ANSWER}),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "503": refusal("The check or the project folders do not answer: nothing is shown.",
+                               "The texts cannot be checked for names right now. Nothing is shown.",
+                               "The project folders cannot be read."),
+            }, description="Owner host only, through the materials service (awb/tcp/web/texts.py): the markdown files "
+                           "of presentations/console and of deliverables/ of every project, the language versions of "
+                           "a text in one row.", state="deployed")},
+        "/api/owner/texts/item": {"get": operation(
+            "getFinishedText", "owner", "One finished letter or report.", {
+                "200": answer("The checked text.", ref("FinishedText"), {"one": TEXT_ANSWER}),
+                "400": refusal("Not an id.", "Invalid request."),
+                "403": refusal("The request did not come through the gateway's owner host.", "Not allowed."),
+                "404": refusal("No text has this id.", "This text is no longer there. Read the list again."),
+                "503": refusal("The name check does not answer: nothing is shown.",
+                               "The texts cannot be checked for names right now. Nothing is shown."),
+            }, parameters=[{"name": "id", "in": "query", "required": True, "description": "The id of a version.",
+                            "schema": string(pattern=r"^[0-9a-f]{16}$")}], state="deployed")},
         "/api/owner/docs-reports": {"get": operation(
             "listDocsReview", "owner", "The drafts of issues for the TCP documentation, each with what it is and "
             "its state.", {

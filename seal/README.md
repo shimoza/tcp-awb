@@ -40,7 +40,7 @@ The seal keeps the register of names away from every working session. It uses tw
   the vault daemon or the key service: a restart locks them and the console loses projects and chat.
 - The package holds (T9 step 4, RT-26): `apt-mark hold cloudflared terraform`, so the routine upgrade leaves the
   tunnel and Terraform alone; an upgrade is a deliberate step (`apt-mark unhold`, upgrade, `apt-mark hold`).
-- `work-claude/settings.json`: the client settings of the work user: the six Workbench hooks (`/usr/local/bin/awb hook
+- `work-claude/settings.json`: the client settings of the work user: the seven Workbench hooks (`/usr/local/bin/awb hook
   NAME`) and deny rules for the three Chrome tools that run code on a page or move a file (`javascript_tool`,
   `file_upload`, `upload_image`) and for every tool of the client that reads or sends a file, runs a command or
   starts work elsewhere and that the tool guard does not see (`DENIED_TOOLS` of `awb/toolguard.py`: PowerShell, LSP,

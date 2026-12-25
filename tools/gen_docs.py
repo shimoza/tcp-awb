@@ -179,12 +179,18 @@ def _walk(path: str, text: str, parser, out: list[str]) -> None:
                 _walk(path + " " + name, helps.get(name, ""), child, out)
 
 
+def _from_root(text: str) -> str:
+    """The guide lies in docs/, COMMANDS.md at the root: a link to a page beside the guide gets the folder."""
+    return re.sub(r"\]\(([\w-]+\.md)(?=[)#])",
+                  lambda m: "](docs/%s" % m[1] if (GUIDE.parent / m[1]).is_file() else m[0], text)
+
+
 def commands_text() -> str:
     out: list[str] = []
     for path, text, parser in _parsers():
         _walk(path, text, parser, out)
     reference = _invented_tenants("\n".join(out).lstrip("\n"))
-    return NOTICE + GUIDE.read_text(encoding="utf-8").rstrip("\n") + "\n" + REFERENCE_HEAD + reference.join(("\n", "\n"))
+    return NOTICE + _from_root(GUIDE.read_text(encoding="utf-8")).rstrip("\n") + "\n" + REFERENCE_HEAD + reference.join(("\n", "\n"))
 
 
 def _invented_tenants(text: str) -> str:

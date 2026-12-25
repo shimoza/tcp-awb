@@ -28,7 +28,7 @@ sessions are refused. There is no upload or model call.
 
 Today's pack is replaced on a second run. `--keep N` keeps the newest N dated directories (default 6, minimum 1)
 and leaves every other name, file and symbolic link alone. The optional owner user timer in `tools/` runs Sunday
-03:00 UTC with `Persistent=true`. See the [installation lines](docs/operations.md#local-recovery-pack); it is not
+03:00 UTC with `Persistent=true`. See the [installation lines](operations.md#local-recovery-pack); it is not
 installed automatically.
 
 ## The doors
@@ -872,7 +872,7 @@ gate, the gate over what it carries and `awb kb verify --staged`, so a file writ
 | `awb review l0 deliverables/FILE` | the level-0 check: style, names, budget, claims with evidence; a computed number (a total, a sum, a saving, 20 x 8) needs `calc:K-N` as evidence |
 | `awb migrate init --from azure\|vmware` | start a migration in the project (every `awb migrate` command takes `--project DIR` before its name for another project); `awb migrate status` and `awb migrate next` show the phases (discover, map, estimate, plan, review), the next phase file and its worker |
 | `awb migrate inventory input/FILE... [--table N]` | the machines of a CSV or a sanitised copy into `migration/inventory.json` as R-1, R-2 ...; vCPU from the Azure size name when the column is missing; `--table N` picks one table of a sanitised copy that holds several. An RVTools export (VMware) is known by its tabs, several files become one inventory, also of both sources; a tab or column it lacks is named |
-| `awb migrate obstacles` | what stands in the way of each VMware machine into `migration/obstacles.tsv`: disks, OS, UEFI, snapshots, shared and raw disks, powered off, USB, each with its reason and the fact behind it, the rest to ask or to check ([migrate-vmware.md](docs/migrate-vmware.md)) |
+| `awb migrate obstacles` | what stands in the way of each VMware machine into `migration/obstacles.tsv`: disks, OS, UEFI, snapshots, shared and raw disks, powered off, USB, each with its reason and the fact behind it, the rest to ask or to check ([migrate-vmware.md](migrate-vmware.md)) |
 | `awb migrate licences` | Windows Server, SQL Server, Red Hat, SUSE and Oracle into `migration/licences.md`: in the TCP price or the customer's own, on shared machines or a dedicated host only, what he has to show, each answer with its fact, and the questions |
 | `awb migrate map [--region eu-de]` | each machine to the nearest TCP flavor that is not smaller, from the live price API, into `migration/mapping.tsv` with a status: ok, flag, needs-input, manual, no-fit. A flavor whose end of sale or end of life stands in a release note is named with it in the note and gets the status flag; one whose end is over is taken only when nothing else fits |
 | `awb migrate estimate [--term PAYG] [--hours N]` | the price per month (730 hours unless `--hours` says other) of every mapped row by its OS, into `migration/estimate-TERM.tsv`, the total recorded by `awb calc`; an own Linux licence takes the open Linux row, while the OS licence is open both prices are shown; a row whose new price the service description announces keeps the rate of the API and names the announced price in the column `note` |

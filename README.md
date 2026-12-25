@@ -1,6 +1,6 @@
 <h1 align="center">Architect Workbench</h1>
 
-> **Unofficial and independent.** Not a product of, and not endorsed by, T-Systems or Deutsche Telekom; it speaks for nobody but its author. Built only from public sources (the public documentation, the public service description, the public price API), with respect for robots.txt and the terms of those sources. No customer data and no confidential information. No warranty: the provider's contract documents are binding.
+> **Unofficial and independent.** Not a product of, and not endorsed by, T-Systems or Deutsche Telekom; it speaks for nobody but its author. Built only from public sources (the public documentation, the public service description, the public price API) and own live checks on TCP, with respect for robots.txt and the terms of those sources. No customer data and no confidential information. No warranty: the provider's contract documents are binding.
 
 <p align="center"><b>A harness for cloud architecture work on T Cloud Public (TCP)</b></p>
 
@@ -29,19 +29,27 @@ TCP.
 
 ```mermaid
 flowchart LR
-  Material["Customer material"] --> Entry
-  Entry["Entry check<br/>awb import: registered names<br/>and secrets out, codes in"] --> Session
-  subgraph Inside ["Inside: one folder and one session per project"]
+  Material["Customer material"] --> Entry["Entry check, owner side<br/>awb import: names and secrets out,<br/>codes in"]
+  Entry --> Session
+  subgraph Work ["Work user: one folder and one session per project"]
     Session["Project session (Claude Code)<br/>seven hooks, tool guard,<br/>egress filter"]
     KB[("Knowledge base<br/>checked facts")]
     Session --> KB
   end
-  Session -- "signed calls, never a key" --> Keys["Key service<br/>tenant keys in memory"]
+  subgraph Owner ["Owner side: closed to every session"]
+    Vault[("Vault daemon<br/>register of names")]
+    Keys["Key service<br/>tenant keys in memory"]
+  end
+  Entry --> Vault
+  Session -- "is a name in this text? yes or no" --> Vault
+  Session -- "signed calls, never a key" --> Keys
   Keys --> Tenants[("TCP test tenants")]
   Session --> Exit["Exit check<br/>review of a deliverable,<br/>awb gate at the push"]
   Exit --> Out["Deliverables<br/>public repositories"]
-  KB --> Dataset["Public dataset<br/>TCP Facts, weekly"]
-  Queue["Build queue<br/>a task in a sandbox,<br/>the whole suite, then main"] --> Repo["This repository"]
+  KB --> Dataset["Public dataset and MCP server<br/>TCP Facts"]
+  Web["Console behind a sign-in<br/>projects, facts, prices,<br/>letters and reports"] --> KB
+  Web --> Out
+  Queue["Build queue<br/>a task or a branch in a sandbox,<br/>the whole suite, then main"] --> Repo["This repository"]
 ```
 
 - **Entry check.** Customer material enters a project only through one door (`awb import`). Registered names
@@ -77,11 +85,12 @@ flowchart LR
   The owner's own console screenshots (PNG, JPEG or WEBP) go into `in/` or `emails/` like any file: the intake holds
   each one as a picture on the vault side; after his look `awb images release CUST FILEID... --all` puts it into
   `input/FILEID-img/` of the project. A page that shows only such pictures is put without `--internal-image`.
-- **Inside.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
+- **Work user.** Every piece of work has its own folder with its goal, its rules and its git history. Seven hooks
   watch every prompt, every write, every file or shell call, the start and the end of a session and the compaction.
   A tool guard keeps a session inside its project and an egress filter refuses every host outside a short list.
-  The guard also takes every connector tool: a session may use Claude in Chrome only, in the one browser the owner
-  names (`browser_device` in `/etc/awb/paths.conf`, a separate Chrome profile without his sign-ins). It refuses the
+  The guard also takes every connector tool: a session may use the app's own task list and Claude in Chrome only, in
+  the one browser the owner names (`browser_device` in `/etc/awb/paths.conf`, a separate Chrome profile without his
+  sign-ins). It refuses the
   tools that run code on a page or upload a file, the consoles, sign-in, mail and account pages of
   `rules/browser-deny-hosts.txt`, and every web address or typed text that carries a name, a code, a secret or a
   home path. It reads a web address the way Chrome does (backslashes, encoded hosts, number forms of an IPv4
@@ -101,9 +110,13 @@ flowchart LR
   the internal files of a project (notes, evidence, reviews, calc, terraform, STATE.md, OPEN.md, RESOURCES.md) and
   blocks in deliverables and in what leaves. A false warning or finding gets a fingerprint with a reason
   (`awb check ignore`), never its value; a picture is read by its metadata, never by its pixels.
-- **Build queue.** The Workbench builds itself: a task runs as a separate build user in a sandbox, the whole test
-  suite runs on its commit and only a green commit reaches `main`.
-- **Public dataset.** The checked facts leave every week as the open dataset
+- **Build queue.** The Workbench builds itself: a task or a finished branch is tested as a separate build user in a sandbox,
+  the whole test suite runs on its commit and only a green commit reaches `main`.
+- **Console.** The web side behind a sign-in. A reader sees the board, the facts, live prices, the availability of a
+  service, the usage and the reports that were put there for him; a login can be limited to some projects. The owner
+  has a console of his own on a second host name with a second factor: decisions, imports, tenants, builds and every
+  finished letter and report, to read and to copy ([docs/console.md](docs/console.md)).
+- **Public dataset.** The checked facts leave about every week as the open dataset
   [TCP Facts](https://github.com/shimoza/tcp-facts) (CC BY 4.0). It is first of all the TCP Facts MCP server (one
   click in Claude Desktop, one line with `uvx` in Claude Code and any other MCP client, read-only, no key; eleven tools,
   four prompts, the topics as resources, a changelog of the facts, other names such as S3 for OBS and the facts
@@ -123,24 +136,24 @@ kind of file, STATS.json beside its facts.jsonl.
 
 | what | number | check |
 |---|---|---|
-| tests, each with its status | 4,445, none failing | `jq '.total_tests' build/tests.json` and `jq '[.tests[] \| select(.status != "passing")] \| length' build/tests.json` |
-| commits on `main` | 940 on 2026-11-27 | `gh api --paginate 'repos/shimoza/tcp-awb/commits?per_page=100' --jq length \| jq -s add` |
+| tests, each with its status | 7,683, none failing | `jq '.total_tests' build/tests.json` and `jq '[.tests[] \| select(.status != "passing")] \| length' build/tests.json` |
+| commits on `main` | 1,610 on 2026-12-25 | `gh api --paginate 'repos/shimoza/tcp-awb/commits?per_page=100' --jq length \| jq -s add` |
 | facts in the public dataset, each with its source and check date | on the first screen of each weekly release | `jq -s 'map(select(.id)) \| length' facts.jsonl` in a clone of shimoza/tcp-facts |
 | facts tested live on a TCP tenant | on the same first screen | `jq -s 'map(select(.grade == "live")) \| length' facts.jsonl` |
-| lab recipes, one live check on a test tenant each | 12 | `jq -n '[inputs] \| length' recipes/*.json` |
+| lab recipes, one live check on a test tenant each | 13 | `jq -n '[inputs] \| length' recipes/*.json` |
 | services of the service description, each offered or not | 79 (revision of 18.11.2026) | `awb service list \| head -1` |
 | hooks a session runs | 7 | `jq '[.hooks[][].hooks[]] \| length' plugin/hooks/hooks.json` |
-| weekly releases of the dataset | one every Monday | `gh release list --repo shimoza/tcp-facts --limit 1000 --json tagName --jq length` |
+| releases of the dataset | one every Monday, and one in between when something important changed | `gh release list --repo shimoza/tcp-facts --limit 1000 --json tagName --jq length` |
 
-The rest of the numbers of STATS.json of 2026-11-28, with the command that recomputes each (`jq -r 'to_entries[] | select(.value | type == "object") | "\(.key): \(.value.counted_by)"' STATS.json` lists them all):
+The rest of the numbers of STATS.json of 2026-12-25, with the command that recomputes each (`jq -r 'to_entries[] | select(.value | type == "object") | "\(.key): \(.value.counted_by)"' STATS.json` lists them all):
 
-- lines of Python in `awb/`, 127,012: `git ls-files -z -- 'awb/*.py' | xargs -0 cat | wc -l`
-- modules in `awb/`, 200: `git ls-files -- 'awb/*.py' | grep -v '/__init__.py$' | wc -l`
-- test functions, 6,474: `git grep -hE '^[[:space:]]*(async[[:space:]]+)?def test_' -- 'tests/*.py' | wc -l`; `python3 tools/stats.py --pytest` counts by collection
-- commands in the reference, 278: ``sed -n '/^## Reference of every command and option/,$p' COMMANDS.md | grep -c '^### `awb '``
+- lines of Python in `awb/`, 195,117: `git ls-files -z -- 'awb/*.py' | xargs -0 cat | wc -l`
+- modules in `awb/`, 303: `git ls-files -- 'awb/*.py' | grep -v '/__init__.py$' | wc -l`
+- test functions, 9,780: `git grep -hE '^[[:space:]]*(async[[:space:]]+)?def test_' -- 'tests/*.py' | wc -l`; `python3 tools/stats.py --pytest` counts by collection
+- commands in the reference, 409: ``sed -n '/^## Reference of every command and option/,$p' COMMANDS.md | grep -c '^### `awb '``
 - skills of the plugin, 7: `git ls-files -- 'plugin/skills/*/SKILL.md' | wc -l`
 - agents of the plugin, 2: `git ls-files -- 'plugin/agents/*.md' | wc -l`
-- commits since 2026-09-28, 985: `git rev-list --count --since=2026-09-28T00:00:00Z HEAD`
+- commits since 2026-09-28, 1,610: `git rev-list --count --since=2026-09-28T00:00:00Z HEAD`
 - build tasks done and branch checks passed and refused: `awb build list`, on the owner's host only, so not in the file of a clone
 
 ## Built with Claude Code

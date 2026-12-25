@@ -30,7 +30,7 @@ from awb import bucket_layout, codes, config, decisionanswers, handover, project
 from awb.tcp import keys
 from awb.tcp.web import crosscheck_review
 from awb.tcp.web import docs_review
-from awb.tcp.web import open_decisions
+from awb.tcp.web import open_decisions, texts
 from awb.tcp.web import wipe_review
 
 SOCKET='/run/awb-materials.sock'
@@ -432,6 +432,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in docs_review.PATHS:return self.docs(url)
             if url.path in crosscheck_review.PATHS:return self.cross(url)
             if url.path in open_decisions.PATHS:return self.decisions(url)
+            if url.path in texts.PATHS:return self.texts(url)
             if not route:raise Problem(404,'Not found.')
             code,action=route.groups()
             if self.command=='GET':
@@ -531,6 +532,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,decisions.take_default(json.loads(raw)))
         except open_decisions.Refused as e:raise Problem(e.status,str(e)) from None
         raise Problem(405,'Method not allowed.')
+    def texts(self,url):
+        """The finished reports and letters (awb/tcp/web/texts.py): the owner reads all, any other login the shared ones."""
+        owner=self.headers.get('X-AWB-Level')=='owner'
+        if url.path in texts.OWNER_TEXT_PATHS and not owner:raise Problem(403,'Not allowed.')
+        if self.command!='GET':raise Problem(405,'Method not allowed.')
+        source=texts.Texts(self.server.store.p,owner=url.path in texts.OWNER_TEXT_PATHS)
+        try:
+            if url.path in (texts.OWNER_ROWS,texts.READER_ROWS):return self.reply(200,source.rows())
+            q=urllib.parse.parse_qs(url.query,strict_parsing=True,max_num_fields=1)
+            return self.reply(200,source.item((q.get('id') or [''])[0]))
+        except texts.Refused as e:raise Problem(e.status,str(e)) from None
     def received(self):
         """The bytes of an upload into a private file of the service: (extension, path). The browser sends the
         extension alone (X-AWB-Extension), never the file name."""

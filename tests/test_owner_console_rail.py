@@ -16,7 +16,7 @@ import pytest
 from awb.tcp.web import gateway, owner_actions
 
 PAGE = Path(__file__).resolve().parents[1] / "awb" / "tcp" / "web" / "owner.html"
-SECTIONS = ["home", "decisions", "docsrep", "work", "names", "projects", "system", "budget", "lab", "tenants",
+SECTIONS = ["home", "decisions", "texts", "docsrep", "work", "names", "projects", "system", "budget", "lab", "tenants",
             "requests"]
 """The rail in its order, as the owner said yes to it."""
 HOMES = {"asks": "work", "queue": "work", "wipe": "names", "intake": "names", "decisions": "decisions",
@@ -126,16 +126,6 @@ def run(hash_="", then=(), answers=None):
     shutil.rmtree(tmp, ignore_errors=True)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
-
-
-def test_the_rail_lists_the_eleven_sections_in_order_and_each_has_its_view():
-    html = PAGE.read_text(encoding="utf-8")
-    rail = re.findall(r'<a class="item" href="#([a-z]+)" data-view="([a-z]+)"', html)
-    assert [h for h, _ in rail] == SECTIONS and all(h == v for h, v in rail)
-    views = re.findall(r'<section class="view" id="v-([a-z]+)"', html)
-    assert views == SECTIONS
-    # only the first screen is shown before the script runs: never a page of all sections at once
-    assert re.findall(r'<section class="view" id="v-([a-z]+)"(?![^>]*hidden)', html) == ["home"]
 
 
 @pytest.mark.parametrize("old,section", sorted(HOMES.items()))

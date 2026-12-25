@@ -340,6 +340,7 @@ Account = namedtuple('Account', 'salt hash rounds level totp generation projects
 LEVELS = ('reader', 'owner')
 PROJECT_CODE = re.compile(r'tcp-[a-z0-9]{4}')
 PROJECT_PATH = re.compile(r'/api/projects/(tcp-[a-z0-9]{4})(?:/|$)')     # every route of one project
+REPORT_PATHS = ('/api/reports', '/api/reports/item')     # the shared reports of awb/tcp/web/texts.py, for every login
 HEALTH_PATHS = ('/api/health',)       # Q-0026: the health strip and Now of both pages, from the console data service
 SLOT_WAIT = 3.0             # a sign-in waits this long for a free pbkdf2 slot, then answers busy (never counted)
 UNAUTHENTICATED = 64        # requests without a session at once
@@ -938,6 +939,9 @@ OWNER_ROUTES = (
     # the open decisions of the build diary (awb/tcp/web/open_decisions.py): the materials service too
     ('GET', '/api/owner/open-decisions', 'materials_socket', False),
     ('POST', '/api/owner/open-decisions/take-default', 'materials_socket', False),
+    # the finished reports and letters (awb/tcp/web/texts.py): the materials service too; one text is named by its id
+    ('GET', '/api/owner/texts', 'materials_socket', False),
+    ('GET', '/api/owner/texts/item', 'materials_socket', True),
     # the review of the drafts of awb docs report (awb/tcp/web/docs_review.py): the materials service too; one draft
     # is named in the query string
     ('GET', '/api/owner/docs-reports', 'materials_socket', False),
@@ -1819,8 +1823,9 @@ class Gateway(BaseHTTPRequestHandler):
             self.refusal = 'project'
             self.reply(404, b'Not found.\n')
             return
-        if allowed and path in HEALTH_PATHS:
-            # Q-0026: the health strip names build ids and the codes of lab windows; a limited reader gets none
+        if allowed and path in HEALTH_PATHS + REPORT_PATHS:
+            # Q-0026: the health strip names build ids and the codes of lab windows; a limited reader gets none. A
+            # shared report may speak of every project, so he gets none of them either
             self.refusal = 'project'
             self.reply(404, b'Not found.\n')
             return
@@ -1874,6 +1879,8 @@ class Gateway(BaseHTTPRequestHandler):
         if reader_pages and (path in ('/api/ask', '/api/ask/budget') or re.fullmatch(r'/api/projects/tcp-[a-z0-9]{4}/chat', path)):
             return ('tcp', s.ask_port)
         if re.fullmatch(r'/api/projects/tcp-[a-z2-7]{4}/materials(?:/(?:sources|imports|upload|M-[A-Z]{24}))?', path):
+            return ('unix', s.materials_socket)
+        if path in REPORT_PATHS:
             return ('unix', s.materials_socket)
         if path == '/api/customers' or re.fullmatch(r'/api/customer-operations/[a-f0-9]{32}', path):
             return ('unix', s.customer_socket)

@@ -224,6 +224,17 @@ listed", which can mean free or on request. A service without prices in a region
 an error; for eu-ch2 the page says that the Swiss offer has a price list of its own. Only a price list that cannot be
 read is an error with "Try again". On a phone every price is a card with the name of each column.
 
+**Letters and reports** (`awb/tcp/web/texts.py`, read only) shows the finished texts, so that nobody needs the bucket
+to copy a mail. The owner console has every text: the markdown files of `presentations/console/` of the repository
+(`letters/`, `reports/`, `shared/`, a folder below may carry the project code) and of `deliverables/` of every project.
+The language versions of a text (`.de.md`, `.ru.md`) stand on one row. "Copy formatted" puts the text with its tables
+into Outlook or Word, "Copy subject" takes the subject line of a letter. On the normal console every login has
+**Reports**, which shows the files of `presentations/console/shared/` alone: a letter, an internal report or a file of a
+project never appears there, and a login limited to some projects gets no reports at all. A text is checked for names
+and secrets each time it is opened: a name is blanked, a text with a secret or a home path is withheld and the page
+names the kind. When the check does not answer, nothing is shown. A text carries codes; the real name goes in after the
+paste. PDF and Excel files stay in the bucket.
+
 **Availability** answers "is service X offered in region Y" (`GET /api/availability`, `awb/tcp/web/availability.py`). The
 services and yes or no for the platform come from the lists `awb service check` reads: the latest service description,
 with its date. That document has no table by region, so a region says yes only with a proof: a record in the weekly

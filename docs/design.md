@@ -13,8 +13,8 @@ yes or no from the vault and a signed call from the key service, never a name an
 | the vault daemon | the register of codes and names, encrypted at rest; a session asks it whether a text carries a name and gets a yes or no |
 | the key service | holds the keys and secrets of the test tenants in memory and signs the calls a session sends; since week 42 it is also the owner's one door to the bucket (`awb bucket`, `awb import`, `awb fetch`, `awb dataset put`), so no bucket key lives in the environment |
 | the project sessions | Claude Code as the work user, one folder per project, seven hooks, a tool guard, an egress filter that refuses every host outside the list |
-| the knowledge base | checked facts with a grade and an expiry; the fact-check service checks an expired fact again on a test tenant (a check block per fact, a weekly read run, a monthly write run, a watchdog) |
-| the console | the web side behind a sign-in: the projects, the board, the tenants, the project chat and Ask; its page reads the knowledge base, the price lookup and the usage from the reader service (`/api/kb`, `/api/price`, `/api/availability`, `/api/usage`); the old read-only portal is gone |
+| the knowledge base | checked facts with a grade and an expiry; the fact-check service checks an expired fact again on a test tenant (a check block per fact, a weekly read run, a write run started by hand, a watchdog) |
+| the console | the web side behind a sign-in: the reader page (projects, board, tenants, project chat, Ask, reports) and the owner console on a host name of its own with a second factor (decisions, imports, builds, letters and reports); the page reads the knowledge base, the price lookup and the usage from the reader service (`/api/kb`, `/api/price`, `/api/availability`, `/api/usage`) |
 | the build runner and `awb pr take` | the Workbench builds itself: a task runs as the build user in sandboxed units, a pull request of a cloud session is checked in the same sandbox and taken in with one command, `sudo awb deploy` brings a release live |
 
 ```mermaid
@@ -31,24 +31,30 @@ flowchart LR
     Sessions("🤖 Project sessions<br/>hooks, tool guard, egress filter")
     KB[("📚 Knowledge base<br/>facts with check blocks")]
   end
-  subgraph WEB [" 🌐 Web side, one uid per service "]
+  subgraph WEB [" 🌐 Web side, gateway and Ask under their own users "]
     direction TB
-    Gateway("🚪 Gateway<br/>sign-in")
+    Tunnel("🛡️ Cloudflare tunnel<br/>the only way in")
+    Gateway("🚪 Gateway<br/>sign-in, reader host and owner host")
     Reader("📖 Reader service<br/>/api/kb, /api/price, /api/availability, /api/usage")
     Ask("💬 Ask and project chat")
-    Console("🖥️ Console page")
+    Console("🖥️ Console pages<br/>reader page, owner console")
+    Actions("🛠️ Owner services<br/>decisions, letters and reports, actions")
+  end
+  subgraph BUILD [" 🧪 Build side, same host, a user of its own "]
+    direction TB
+    Build("🧪 Build user<br/>task units, branch checks")
   end
   subgraph OUT [" ☁️ Outside the host "]
     direction TB
-    Build("🧪 Build user<br/>task units, branch checks")
     Cloud("☁️ Cloud sessions<br/>pull requests")
     GitHub[("🐙 GitHub")]
     Tenants[("🏢 TCP test tenants")]
+    Dataset[("📦 TCP Facts<br/>public dataset, MCP server")]
   end
   Owner --> Vault
   Owner --> Keys
   Owner --> Runner
-  Owner --> Gateway
+  Owner --> Tunnel
   Runner --> Build
   Runner --> GitHub
   Cloud --> GitHub
@@ -56,7 +62,10 @@ flowchart LR
   Sessions -- "signed calls" --> Keys
   Keys --> Tenants
   Sessions --> KB
-  Console --> Gateway
+  Tunnel --> Gateway
+  Gateway --> Console
+  Gateway -- "owner host only" --> Actions
+  KB --> Dataset
   Gateway --> Reader
   Gateway --> Ask
   Reader --> KB
@@ -68,9 +77,9 @@ flowchart LR
   classDef store fill:#ffffff,stroke:#9b7bbd,stroke-width:2px,color:#1d2330
   class Owner,Keys,Runner blue
   class Sessions green
-  class Gateway,Reader,Ask,Console yellow
+  class Tunnel,Gateway,Reader,Ask,Console,Actions yellow
   class Build,Cloud purple
-  class Vault,KB,GitHub,Tenants store
+  class Vault,KB,GitHub,Tenants,Dataset store
   style OWN fill:#eef3fb,stroke:#5a8fd6,stroke-width:2px,color:#1d2330
   style WORK fill:#eef7ea,stroke:#6aa84f,stroke-width:2px,color:#1d2330
   style WEB fill:#fff9e8,stroke:#d6a523,stroke-width:2px,color:#1d2330
