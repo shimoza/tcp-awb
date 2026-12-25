@@ -260,6 +260,18 @@ def test_yesterdays_template_becomes_todays(tmp_path):
     assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == new
 
 
+@pytest.mark.parametrize("kind", ["project", "query"])
+def test_a_letter_is_never_an_open_item_in_a_project(kind, tmp_path):
+    """His word of 2026-12-25: no line, question or reminder about a letter he sends himself."""
+    text = projects._claude("tcp-q7m4", kind, fx.CUSTOMER_CODE)
+    assert text.count(projects.LETTER_RULE) == 1 and "never an open item" in projects.LETTER_RULE
+    assert projects.LETTER_RULE in projects._claude_ask("tcp-q7m4")
+    (tmp_path / "CLAUDE.md").write_text(text.replace(" " + projects.LETTER_RULE, ""), encoding="utf-8")
+    assert rulesync.sync_project(tmp_path) == ["CLAUDE.md"]
+    assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == text
+    assert rulesync.sync_project(tmp_path) == []
+
+
 def test_the_work_rules_and_the_side_brief_say_the_same():
     rules = (ROOT / "seal" / "work-claude" / "CLAUDE.md").read_text(encoding="utf-8")
     assert "by the question dialog" in rules and "in the text at most one question per reply" in rules

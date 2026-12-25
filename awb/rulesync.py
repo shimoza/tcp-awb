@@ -38,7 +38,7 @@ from functools import wraps
 from pathlib import Path
 
 from awb import codes, config, devnote, safefile
-from awb.projects import (DELIVERABLE_RULE, FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, INQUIRY_RULE, KB_FIRST, LAB_LOGS, NO_ORIGINAL, READING_RULE, DIALOG_RULE,
+from awb.projects import (DELIVERABLE_RULE, FX_AFTER_OLD, FX_HEADING_OLD, FX_PHRASE_OLD, FX_SCRIPT_LINE, INQUIRY_RULE, KB_FIRST, LAB_LOGS, LETTER_RULE, NO_ORIGINAL, READING_RULE, DIALOG_RULE,
                           LAB_RUN_RULE, LAB_RUN_RULE_HEAD, LAB_RUN_RULE_OLD_HEAD, LAB_RUN_RULE_TEST_HEAD, LEVEL_2,
                           LEVEL_2_OLD, LEVEL_2_RUN,
                           OPEN_COMMAND_RULE, OWN_OUTPUT_RULE, OWN_OUTPUT_RULE_OLD, PROJECT_LINE, PUT_KEY_RULE,
@@ -132,6 +132,7 @@ CLAUDE_APPEND = (("- Files for him leave with `awb xchg put FILE`", "--kind WORD
                  ("- Files from him come through the bucket inboxes", "awb dev ask", SCRUB_REPORT_RULE),
                  ("- " + START_RULE, "--qtype", INQUIRY_RULE),
                  ("- " + START_RULE, RELEASE_NOTE_RULE, RELEASE_NOTE_RULE),
+                 ("- " + START_RULE, LETTER_RULE, LETTER_RULE),
                  ("- Codes only (", NO_ORIGINAL, NO_ORIGINAL),
                  ("- " + START_RULE, OPEN_COMMAND_RULE, OPEN_COMMAND_RULE))
 """(line start, marker, text): the text goes at the end of the line unless the line carries the marker. Task BK1
