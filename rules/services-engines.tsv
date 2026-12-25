@@ -1,0 +1,5 @@
+# The engines a section of the service description names for its service, revision 2026-11-18. Kept by hand: add an
+# engine only when the text of the section names it. Section number, a tab, the engines with a | between them.
+3.2.1	MySQL | PostgreSQL | SQL Server | Microsoft SQL Server | MSSQL
+3.2.2	Redis
+3.5.1	Kafka

@@ -20,6 +20,7 @@ from awb import patterns
 
 CATALOG = patterns.RULES_DIR / "services.tsv"
 NOT_OFFERED = patterns.RULES_DIR / "services-not-offered.txt"
+ENGINES = patterns.RULES_DIR / "services-engines.tsv"
 FILLER = {"and", "for", "of", "the", "a", "an"}
 
 
@@ -139,6 +140,34 @@ def _describe(s: Service, rev: str, today: str) -> str:
     return "%s: %s, %s%s" % (s.name, what[s.status], where, tail)
 
 
+def engines() -> dict[str, list[str]]:
+    """{section number: the engines its text names}: a database or message service is asked for by its engine."""
+    out = {}
+    for line in ENGINES.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            number, names = line.split("\t", 1)
+            out[number] = [n.strip() for n in names.split("|") if n.strip()]
+    return out
+
+
+def _part_of(name: str, catalog: Catalog) -> list[tuple[Service, str]]:
+    """The services whose name or short name (three letters or more) opens or closes `name`, by the longest name, each
+    with the words left over: "RDS for MySQL" is Relational Database Service and "mysql"."""
+    words = [w for w in norm(name).split() if w not in FILLER]
+    hits = []
+    for s in catalog.services:
+        for form in s.forms():
+            f = [w for w in norm(form).split() if w not in FILLER]
+            if len("".join(f)) < 3 or len(f) >= len(words):
+                continue
+            if words[:len(f)] == f:
+                hits.append((len(f), s, " ".join(words[len(f):])))
+            if words[-len(f):] == f:
+                hits.append((len(f), s, " ".join(words[:-len(f)])))
+    longest = max((n for n, _, _ in hits), default=0)
+    return [(s, rest) for n, s, rest in hits if n == longest]
+
+
 def check(name: str, catalog: Catalog | None = None, today: str | None = None) -> Verdict:
     """Offered or not, by the service description alone."""
     catalog = catalog or load()
@@ -149,6 +178,25 @@ def check(name: str, catalog: Catalog | None = None, today: str | None = None) -
         live = [s for s in found if not s.withdrawn(today)]
         return Verdict(name, bool(live), found, " | ".join(_describe(s, rev, today) for s in found))
     confirmed = any(key(name) in {key(f) for f in row} for row in catalog.not_offered)
+    if not confirmed:
+        listed = engines()
+        parts = _part_of(name, catalog)
+        named = []
+        for s, rest in parts or [(s, name) for s in catalog.services]:
+            known = listed.get(s.number, []) + (s.forms() if parts else [])
+            if s not in named and key(rest) in {key(e) for e in known}:
+                named.append(s)
+        if named:
+            live = [s for s in named if not s.withdrawn(today)]
+            return Verdict(name, bool(live), named, " | ".join(
+                "%s: part of %s" % (name, _describe(s, rev, today)) for s in named))
+        if parts:
+            rest = parts[0][1]
+            part = [s for i, (s, _) in enumerate(parts) if s not in [x for x, _ in parts[:i]]]
+            return Verdict(name, False, [], "%s: the service description of %s lists no service of this name, and the "
+                           "engines noted for the service do not include \"%s\". It lists %s. Read the section and the "
+                           "documentation before you propose it or say it is not offered."
+                           % (name, rev, rest, " | ".join(_describe(s, rev, today) for s in part)))
     return Verdict(name, False, [], "%s: not offered. The service description of %s does not list it%s. Do not "
                    "propose it." % (name, rev, "; the documentation may still describe it, which is no offer"
                                     if confirmed else ""))

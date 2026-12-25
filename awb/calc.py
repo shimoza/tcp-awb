@@ -41,7 +41,7 @@ HEADER = ("id", "time", "label", "expression", "lets", "result")
 FOLDER = "calc"
 FILE = "calc.tsv"
 ID_RE = re.compile(codes.CALC)
-LABEL_RE = re.compile(r"[a-z0-9][a-z0-9 -]{0,59}")
+LABEL_RE = re.compile(r"[a-z0-9][a-z0-9 .-]{0,59}")
 NAME_RE = re.compile(r"[a-z_][a-z0-9_]{0,31}")
 MAX_EXPRESSION = 2000
 MAX_NODES = 400
@@ -397,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
                   % (r.id, r.time, r.lets or "-", r.expression, r.result, r.label or "-"))
             return 0
         if args.label and not LABEL_RE.fullmatch(args.label):
-            print("awb calc: a label is lowercase letters, digits, spaces and hyphens, up to 60", file=sys.stderr)
+            print("awb calc: a label is lowercase letters, digits, spaces, dots and hyphens, up to 60", file=sys.stderr)
             return 2
         if args.places is not None and not 0 <= args.places <= 12:
             print("awb calc: --places takes 0 to 12", file=sys.stderr)

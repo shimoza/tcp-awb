@@ -53843,8 +53843,36 @@
    "name": "FR1225: a failed pull nobody repeats leaves the list",
    "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_failed_pull_nobody_repeats_leaves_the_list",
    "status": "passing"
+  },
+  {
+   "id": "FR1225-05",
+   "phase": "FR1225",
+   "name": "FR1225: an engine its section names is offered with its service",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_an_engine_its_section_names_is_offered_with_its_service",
+   "status": "passing"
+  },
+  {
+   "id": "FR1225-06",
+   "phase": "FR1225",
+   "name": "FR1225: a service with a word its section does not name is neither promised nor refused",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_service_with_a_word_its_section_does_not_name_is_neither_promised_nor_refused",
+   "status": "passing"
+  },
+  {
+   "id": "FR1225-07",
+   "phase": "FR1225",
+   "name": "FR1225: a name no service carries and a confirmed one stay not offered",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_name_no_service_carries_and_a_confirmed_one_stay_not_offered",
+   "status": "passing"
+  },
+  {
+   "id": "FR1225-08",
+   "phase": "FR1225",
+   "name": "FR1225: a calc label takes the dot of a flavor",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_calc_label_takes_the_dot_of_a_flavor",
+   "status": "passing"
   }
  ],
- "total_tests": 7692,
+ "total_tests": 7696,
  "checked": "2026-11-22"
 }

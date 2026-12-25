@@ -6,7 +6,9 @@ from __future__ import annotations
 import datetime
 import json
 
-from awb import config, kb, ownerwait, writing
+import pytest
+
+from awb import calc, kb, offered, ownerwait, writing
 from tests.test_doc_hosts_add import HOST, extra  # noqa: F401
 
 SAYS = "The platform is certified for ISO 27001."
@@ -60,3 +62,28 @@ def test_a_failed_pull_nobody_repeats_leaves_the_list(tmp_path, monkeypatch):
 
     assert rows("2026-12-25T11:20:00Z") == 1
     assert rows("2026-12-22T13:41:57Z") == 0
+
+
+@pytest.mark.parametrize("name, service", [
+    ("RDS for MySQL", "Relational Database Service"), ("PostgreSQL", "Relational Database Service"),
+    ("Relational Database Service for SQL Server", "Relational Database Service"),
+    ("DCS for Redis", "Distributed Cache Service"), ("DMS for Kafka", "Distributed Message Service")])
+def test_an_engine_its_section_names_is_offered_with_its_service(name, service):
+    v = offered.check(name, today="2026-12-25")
+    assert v.offered and [s.name for s in v.services] == [service] and service in v.note
+
+
+def test_a_service_with_a_word_its_section_does_not_name_is_neither_promised_nor_refused():
+    v = offered.check("RDS for Oracle", today="2026-12-25")
+    assert not v.offered and "Relational Database Service: offered" in v.note
+    assert "not offered. The service" not in v.note and "Do not propose" not in v.note
+
+
+def test_a_name_no_service_carries_and_a_confirmed_one_stay_not_offered():
+    for name in ("Quantum Ledger", "BMS", "Oracle"):
+        v = offered.check(name, today="2026-12-25")
+        assert not v.offered and "Do not propose it." in v.note
+
+
+def test_a_calc_label_takes_the_dot_of_a_flavor():
+    assert calc.LABEL_RE.fullmatch("g7v.2xlarge.8 per month") and not calc.LABEL_RE.fullmatch("../x")
