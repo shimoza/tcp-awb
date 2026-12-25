@@ -1225,6 +1225,15 @@ def billed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[
         folders = sorted(f for f in (p.shared / "tenants").iterdir() if alias.fullmatch(f.name))
     except (OSError, AttributeError, TypeError):
         return []
+    written = {}
+    for f in folders:
+        try:
+            written[f.name] = datetime.datetime.strptime(
+                jsonlimit.loads(_read_text(f / "pull-state.json", 4096))["written"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=datetime.timezone.utc)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    latest = max(written.values(), default=None)
     for f in folders:
         try:
             state = jsonlimit.loads(_read_text(f / "pull-state.json", 4096))
@@ -1235,13 +1244,8 @@ def billed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[
         except (OSError, ValueError, KeyError, TypeError):
             continue
         day = since.strftime("%Y-%m-%d")
-        try:
-            written = datetime.datetime.strptime(state["written"], "%Y-%m-%dT%H:%M:%SZ").replace(
-                tzinfo=datetime.timezone.utc)
-        except (ValueError, KeyError, TypeError):
-            written = now
-        if now - written > datetime.timedelta(days=2):
-            continue                # the hourly pull no longer asks for this tenant: its token was taken away
+        if latest and written.get(f.name) and latest - written[f.name] > datetime.timedelta(days=2):
+            continue        # the pull runs for other tenants and no longer asks for this one: its token was taken away
         if state.get("word") == "token":
             out.append(Item("billed", "the dashboard token of %s is refused since %s, no billed cost is pulled: "
                             "make a new token" % (f.name, day), WHERE_TERMINAL, source="billed token %s" % f.name))

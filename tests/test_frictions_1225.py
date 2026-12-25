@@ -61,6 +61,11 @@ def test_a_failed_pull_nobody_repeats_leaves_the_list(tmp_path, monkeypatch):
         return len(ownerwait.billed_items(P, now=now))
 
     assert rows("2026-12-25T11:20:00Z") == 1
+    assert rows("2026-12-22T13:41:57Z") == 1        # no other tenant is pulled: the job itself may have died
+    other = tmp_path / "tenants" / "test-20002"
+    other.mkdir()
+    (other / "pull-state.json").write_text(json.dumps({"state": "ok", "written": "2026-12-25T11:20:00Z"}))
+    assert rows("2026-12-25T11:20:00Z") == 1
     assert rows("2026-12-22T13:41:57Z") == 0
 
 
@@ -80,7 +85,7 @@ def test_a_service_with_a_word_its_section_does_not_name_is_neither_promised_nor
 
 
 def test_a_name_no_service_carries_and_a_confirmed_one_stay_not_offered():
-    for name in ("Quantum Ledger", "BMS", "Oracle"):
+    for name in ("Quantumledger", "BMS", "Oracle"):
         v = offered.check(name, today="2026-12-25")
         assert not v.offered and "Do not propose it." in v.note
 
