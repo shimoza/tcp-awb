@@ -10,9 +10,8 @@
 
 The API is public and needs no key, so a working session runs every command here. Every answer is one of three
 states (awb/jobs.py): records, empty (the API answered and holds none) or unknown (no usable answer, with the
-reason). Empty is no proof that an item does not exist, because the API covers part of the catalog (KB-AI2E,
-KB-RMW2). A record does not show that the item can still be ordered (KB-XELM, KB-7VPP). One platform service can
-sit under several service names: the ECS families are spread over six (KB-3KHR), so a flavor that is not found under
+reason). Empty is no proof that an item does not exist, because the API covers part of the catalog (KB-RMW2).
+A record does not show that the item can still be ordered (KB-XELM, KB-SCLG). One platform service can sit under several service names: the ECS families are spread over six (KB-3KHR), so a flavor that is not found under
 the name asked for is looked for under every name of the region before anything is called missing.
 
 `snapshot` keeps the whole listing of a region under `<shared>/prices/tcp/<region>/<date>.json` and refuses a
@@ -584,7 +583,7 @@ def check_row(row: dict, fetch_region: Callable[[str], Fetch], *, today: datetim
                                                   ", ".join("sn=" + o for o in others)))
         else:
             res.problems.append("no record in the price API for %s; the API covers part of the catalog, so check "
-                                "the service description (KB-AI2E, KB-RMW2)" % region)
+                                "the service description (KB-RMW2)" % region)
         return res
     if len(found) > 1:
         res.verdict = "ambiguous"
@@ -878,7 +877,7 @@ def pool_record(f: Fetch, flavor: str, os_text: str) -> Record:
     one flavor are two items and are never pooled together (KB-SFB4)."""
     same = select(f.records, flavor=flavor)
     if not same:
-        raise PriceError("no record of the flavor %s; the API covers part of the catalog (KB-AI2E, KB-RMW2)" % flavor)
+        raise PriceError("no record of the flavor %s; the API covers part of the catalog (KB-RMW2)" % flavor)
     cands = select(same, os_text=os_text)
     if len(cands) > 1:
         cands = [r for r in cands if r.os.strip().lower() == os_text.strip().lower()] or cands

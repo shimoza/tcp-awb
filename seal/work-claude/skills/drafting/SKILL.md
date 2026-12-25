@@ -74,6 +74,22 @@ I or we in a draft; no check or prompt changes it.
   registered in the TCP Identity and Access Management (IAM): support takes cases only from such
   addresses (service description, section 4.4). `awb write check` blocks it without that sentence.
 
+## Figures
+
+A diagram that he or a customer asks for is a picture in the document. Never leave a Mermaid or PlantUML block in it,
+because `awb pdf` and `awb docx` print the block as code.
+
+- Write one SVG file per figure next to the text and link it: `![Caption](pictures/network.svg)`. `awb pdf` draws it
+  as vectors and `awb docx` puts it into the Word file. The caption names what the figure shows.
+- Text in a figure must be easy to read on the page, which shows a figure 483 pt wide at most. Draw in a viewBox
+  1000 wide with no text below 18 (8.7 pt on the page). When it does not fit, cut words or make two figures.
+- White background, plain boxes with one pale tint per kind (network, compute, storage), dark text, one accent. No
+  logo or product icon of a vendor or a partner.
+- The names in the figure are the names in the text: same region, subnet, flavor and spelling. Write a coloured
+  state as a word too.
+- Look at the page before you show it: `pdftoppm -r 80 -png FILE.pdf page`, then read the picture. Check for text
+  over a line, text outside its box and a cut edge.
+
 ## The order of the checks: facts first, voice second
 
 1. Facts. For a deliverable in a project run `awb review init`, `awb review claims` and give every claim its

@@ -258,9 +258,11 @@ def test_a_flavor_under_another_service_name_is_found_there(home, api, capsys):
     assert cli.main(["price", "find", "ecs", "--flavor", "z9.none.1"]) == 1
 
 
-def test_missing_invalid_unknown_and_notes():
+def test_missing_invalid_unknown_and_notes_with_the_kept_fact():
+    """Replaces test_missing_invalid_unknown_and_notes (2026-12-25: the fact it named was merged into KB-RMW2, because
+    its sentence on the price API was false)."""
     missing = check(row(id="TEST_NOT_THERE"))
-    assert missing.verdict == "missing" and "KB-AI2E" in missing.problems[0]
+    assert missing.verdict == "missing" and "KB-RMW2" in missing.problems[0]
     assert check(row(unit_price="0,085")).verdict == "invalid"
     assert check(row(quantity="0")).verdict == "invalid"
     assert check(row(term="R48")).verdict == "invalid"

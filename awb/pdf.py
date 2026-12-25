@@ -23,14 +23,14 @@ Input: the Markdown the Workbench writes (headings, paragraphs, lists, fenced co
 *italic*, [text](url)) or HTML such as `awb howto render` writes (h1 to h6, p, ul, ol, li, pre, code, a, table,
 strong, em, br; any other element as its text).
 
-Figures of a Markdown file (tcp-bj3o ask 2026-11-27-5): an image `![alt](file)` in a paragraph is a figure of a PNG
-or JPEG file, its path relative to the .md, with the alt text as the caption below it. The file must lie inside the
+Figures of a Markdown file (tcp-bj3o ask 2026-11-27-5): an image `![alt](file)` in a paragraph is a figure of a PNG,
+JPEG or SVG file, its path relative to the .md, with the alt text as the caption below it. The file must lie inside the
 same project folder (or session scratch folder) as the .md; an absolute path, a path that leaves that folder, a URL,
 another kind of file or a missing file refuses the document with the path named and nothing is written (refused
 rather than left out, so no deliverable goes out with a picture silently missing). An image inside a heading, a
 list item or a table stays its alt text.
 
-Figures of an HTML page (tcp-ui5o ask 2026-11-24-2; awb/pdffig.py): an img of a PNG or JPEG file (its src relative
+Figures of an HTML page (tcp-ui5o ask 2026-11-24-2; awb/pdffig.py): an img of a PNG, JPEG or SVG file (its src relative
 to the page, inside the project or scratch folder, no linked path component and no special file; a missing, linked,
 outside or interlaced image refuses) or of a `data:image/png` or `data:image/jpeg` URI is embedded as an image object,
 an alpha channel as a soft mask, a palette or 16-bit PNG converted; an inline svg is drawn as vector paths with its
@@ -156,7 +156,8 @@ class Block:
     code block or the rows (lists of cells) of a table or grid; `marker` is the bullet or number of a list item;
     `align` the l, c or r of each grid column; `figure` the Picture or pdffig.Svg of a figure block; `color` the
     (r, g, b) of a heading; `level` of a heading its level in the source (1 to 6, the PDF draws 4 to 6 as h3);
-    `anchors` the ids of the page (href="#id") that point at this block."""
+    `anchors` the ids of the page (href="#id") that point at this block; `svg_root` the tree of an SVG figure
+    (awb docx writes it as the SVG file)."""
     kind: str
     runs: list = field(default_factory=list)
     lines: list = field(default_factory=list)
@@ -166,6 +167,7 @@ class Block:
     figure: object = None
     color: tuple | None = None
     anchors: list = field(default_factory=list)
+    svg_root: object = None
 
 
 @dataclass
@@ -1061,9 +1063,34 @@ def _root_of(path: Path, start: Path | None = None) -> Path | None:
     return max(inside, key=lambda r: len(r.parts)) if inside else None
 
 
+IMAGE_FILES = (".png", ".jpg", ".jpeg", ".svg")
+
+
+def _svg_figure(data: bytes) -> Block:
+    """The figure block of an SVG file, drawn as an inline svg is, with the rules of its own style element."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise pdffig.FigureError("an SVG file that is not UTF-8") from None
+    blocks = _parse_html(text).blocks
+    if len(blocks) != 1 or blocks[0].svg_root is None:
+        raise pdffig.FigureError("not an SVG file with one svg element")
+    return blocks[0]
+
+
+def _sized(block: Block, aw: float, ah: float) -> Block:
+    """The SVG figure at the width or the height an img gives, in points; its own size without them."""
+    fig = block.figure
+    w, h = fig.width, fig.height
+    if w > 0 and h > 0 and (aw > 0 or ah > 0):
+        fig.width = aw if aw > 0 else ah * w / h
+        fig.height = ah if ah > 0 else aw * h / w
+    return block
+
+
 class _MdImages:
-    """The image files of one Markdown document (bj3o ask 2026-11-27-5): `![alt](file)` is a figure of a PNG or
-    JPEG file, its path relative to the folder of the .md and inside the same project folder (or session scratch
+    """The image files of one Markdown document (bj3o ask 2026-11-27-5): `![alt](file)` is a figure of a PNG,
+    JPEG or SVG file, its path relative to the folder of the .md and inside the same project folder (or session scratch
     folder) as the .md. An absolute path, a path that leaves that folder, a URL, another kind of file or a missing
     file refuses the whole document (nothing written), so a deliverable never goes out with a picture silently
     missing and nothing outside the project is ever read."""
@@ -1072,6 +1099,7 @@ class _MdImages:
         self.base = Path(os.path.abspath(base))
         self.root = _root_of(self.base / "x", start)
         self.bytes = 0
+        self.skipped: dict[str, int] = {}    # what an SVG file holds that a figure cannot show
 
     def figure(self, target: str) -> Block:
         src = _image_source(target)
@@ -1085,8 +1113,8 @@ class _MdImages:
         path = Path(os.path.abspath(self.base / rel))
         if self.root is None or path == self.root or not path.is_relative_to(self.root):
             raise PdfError("refused: the image %s lies outside the project folder of the .md" % src)
-        if not rel.lower().endswith((".png", ".jpg", ".jpeg")):
-            raise PdfError("refused: the image %s is not a PNG or JPEG file (.png, .jpg, .jpeg)" % src)
+        if not rel.lower().endswith(IMAGE_FILES):
+            raise PdfError("refused: the image %s is not a PNG or JPEG file and no SVG file (.png, .jpg, .jpeg, .svg)" % src)
         try:
             data = _read_bytes(path, "image")
         except FileNotFoundError:
@@ -1097,6 +1125,11 @@ class _MdImages:
         if self.bytes > MAX_IMAGES:
             raise PdfError("the images are larger than %d bytes in all" % MAX_IMAGES)
         try:
+            if rel.lower().endswith(".svg"):
+                block = _svg_figure(data)
+                for what, n in block.figure.skipped.items():
+                    self.skipped[what] = self.skipped.get(what, 0) + n
+                return block
             img = pdffig.image(data)
         except pdffig.FigureError as err:
             raise PdfError("image %s: %s" % (src[:60], err)) from None
@@ -1113,6 +1146,9 @@ def from_markdown(text: str, base: Path | None = None, start: Path | None = None
     seen = {"images": 0, "figures": 0}
     blocks, title = _from_markdown(text, base, start, seen)
     left = seen["images"] - seen["figures"]
+    for what, n in seen.get("skipped", {}).items():
+        if skipped is not None:
+            skipped[what] = skipped.get(what, 0) + n
     if base is not None and skipped is not None and left > 0:
         skipped[IMAGES_AS_TEXT] = skipped.get(IMAGES_AS_TEXT, 0) + left
     return blocks, title
@@ -1149,6 +1185,7 @@ def _from_markdown(text: str, base: Path | None, start: Path | None, seen: dict)
                 para.append(before)
             flush()
             blocks.append(images.figure(m.group("dest")))
+            seen["skipped"] = images.skipped
             seen["figures"] += 1
             alt = " ".join(_plain_text(_runs(m.group("alt"))).split())
             if alt:
@@ -1401,6 +1438,7 @@ class _Html(HTMLParser):
     def image(self, a: dict):
         """The figure block of an img, False when it is left out (counted)."""
         src = (a.get("src") or "").strip()
+        block = None
         try:
             if src[:5].lower() == "data:":
                 m = re.match(r"data:image/(png|jpeg|jpg);base64,(.*)$", src, re.I | re.S)
@@ -1422,7 +1460,7 @@ class _Html(HTMLParser):
                 if self.base is None:
                     self.count("image file")
                     return False
-                if not rel.lower().endswith((".png", ".jpg", ".jpeg")):
+                if not rel.lower().endswith(IMAGE_FILES):
                     self.count("image of another kind")
                     return False
                 path = Path(os.path.abspath(self.base / rel))
@@ -1438,12 +1476,17 @@ class _Html(HTMLParser):
             self.image_bytes += len(data)
             if self.image_bytes > MAX_IMAGES:
                 raise PdfError("the images are larger than %d bytes in all" % MAX_IMAGES)
-            img = pdffig.image(data)
+            if src[:5].lower() != "data:" and rel.lower().endswith(".svg"):
+                block = _svg_figure(data)
+                for what, n in block.figure.skipped.items():
+                    self.count(what, n)
+            else:
+                img = pdffig.image(data)
         except pdffig.FigureError as err:
             raise PdfError("image %s: %s" % (src[:60] if not src.startswith("data:") else "data URI", err)) from None
         aw = pdffig.length(a.get("width"), 0.0, TEXT_W / pdffig.PX) * pdffig.PX if a.get("width") else 0.0
         ah = pdffig.length(a.get("height"), 0.0) * pdffig.PX if a.get("height") and "%" not in a["height"] else 0.0
-        return _picture(img, data, aw, ah)
+        return _sized(block, aw, ah) if block is not None else _picture(img, data, aw, ah)
 
     def end_svg(self) -> None:
         root = self.svg[0]
@@ -1451,7 +1494,7 @@ class _Html(HTMLParser):
         fig = pdffig.svg(root, self.css, TEXT_W)
         for what, n in fig.skipped.items():
             self.count(what, n)
-        self.push(Block("figure", figure=fig))
+        self.push(Block("figure", figure=fig, svg_root=root))
 
     def handle_endtag(self, tag: str) -> None:
         if self.cell is not None and self.svg is None and not self.skip and tag in self.CELL_BREAKS:

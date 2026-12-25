@@ -15,7 +15,7 @@ control), so a partner can switch on Track Changes and edit every line:
 - the line `<!-- toc -->` (as in the PDF) becomes a Word contents field (TOC of the levels 1 and 2 with links) whose
   stored result already lists each h1 and h2 after it, linked to its heading, so it reads right before Word updates
   it; the file asks Word to update its fields on open (the page numbers come then).
-- an img of a PNG or JPEG (the same rules as `awb pdf`: inside the project or scratch folder, no link, or a data
+- an img of a PNG, JPEG or SVG file (the same rules as `awb pdf`: inside the project or scratch folder, no link, or a data
   URI) is an inline picture with the file's own bytes, at its size, never wider than the text. An inline svg is an
   SVG picture (the page's style rules go into it) with a PNG fallback drawn by `awb pdf` and poppler's pdftoppm,
   so Word 2016 and later show the SVG and an older reader the PNG; when no PNG can be drawn (no pdftoppm), the SVG
@@ -147,11 +147,6 @@ class _DocHtml(pdf._Html):
         if self.svg is None and self.skip and self.skip[-1] == "style":
             self.css_raw.append(data)
         super().handle_data(data)
-
-    def end_svg(self) -> None:
-        root = self.svg[0]
-        super().end_svg()
-        self.blocks[-1].svg_root = root
 
 
 def parse_html(text: str, base: Path | None = None, start: Path | None = None) -> tuple[list, str, dict, str]:
@@ -553,7 +548,7 @@ class _Writer:
             self.media.append((name, data))
             blip = '<a:blip r:embed="%s"/>' % self.rel("image", name)
         else:
-            root = getattr(b, "svg_root", None)
+            root = b.svg_root
             if root is None:
                 return ""
             svg_name = "media/image%d.svg" % n
@@ -790,7 +785,7 @@ def _screen_blocks(blocks: list, title: str, author: str, css: str) -> None:
         values.extend(" ".join(map(str, row)) if isinstance(row, list) else str(row) for row in block.lines)
         values.extend(getattr(block.figure, "texts", None) or [])
         values.extend(block.anchors)
-        root = getattr(block, "svg_root", None)
+        root = block.svg_root
         if root is not None:
             values.append(svg_markup(root))
     pdf._screen("\n".join(values))

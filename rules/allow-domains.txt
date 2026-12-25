@@ -154,3 +154,16 @@ www.openssl.org
 docs.fortinet.com
 kubernetes.github.io
 dissect.readthedocs.io
+helpcenter.veeam.com
+www.veeam.com
+fedorapeople.org
+raw.githubusercontent.com
+help.oneclick-cloud.com
+arch.otc-service.com
+awslabs.github.io
+azure.github.io
+catalog.workshops.aws
+docs.aws.eu
+login.microsoftonline.com
+docs.cloud.google.com
+docs.tigera.io

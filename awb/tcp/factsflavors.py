@@ -19,7 +19,7 @@ counted (`Tables.left`). The rules, each with the fact it rests on:
   sit under several service names of the price API (KB-3KHR); only those names are read. A price record does not
   show that a flavor can be ordered (KB-XELM), so such a row says `basis: price list` and nothing about stock.
 - The state of a flavor per availability zone comes only from a captured flavor list (`cond:operation:az`, the
-  authoritative field, KB-GSI6, KB-25LL): a statement in prose is never parsed into a state. A zone of the region
+  authoritative field, KB-25LL): a statement in prose is never parsed into a state. A zone of the region
   that field does not name takes the state of the whole flavor (`cond:operation:status`), when the capture lists
   the zones of the region. The states are normal, sellout (sold out) and abandon (not offered); obsolete reads as
   abandon and promotion as normal. `az_captured` is the day of the capture the states come from. Facts that name a

@@ -295,7 +295,7 @@ writes a `.docx` of the same Markdown or HTML deliverable, with the structure of
 library only (`awb/docx.py`). It reads the file with the parser of `awb pdf` and keeps its folder and link rules (no content check). Headings are the Word styles Heading 1 to 6 (h4 to h6 keep their level, the PDF draws them as h3) in the colour of the page; numbers in the headings that
 count up without a gap become a Word numbering, so a heading a partner adds is numbered by Word. A line
 `<!-- toc -->` becomes a Word contents field that already lists the headings and is updated by Word on open (page
-numbers then). A PNG or JPEG is an inline picture with its own bytes, an inline SVG an SVG picture with a PNG
+numbers then). A PNG or JPEG is an inline picture with its own bytes, an inline SVG or a linked SVG file an SVG picture with a PNG
 fallback drawn through `awb pdf` and pdftoppm (Word 2016 and later show the SVG, older readers the PNG; without
 pdftoppm the SVG stands alone and one line says so). Captions stand centred below their figures, tables have a
 header row repeated on each page, code blocks keep their lines in the style Code, lists are real Word lists, ids

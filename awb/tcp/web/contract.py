@@ -521,7 +521,7 @@ COST_ITEMS = [
     dict(_COST_ITEM, handle="evs-1", kind="evs", state="in-use", size="40 GB SSD", attached="ecs-1", status="priced",
          monthly=4.8, unit_price="0.120000", unit="GB/month", record="TEST_EVS_SSD", project_source="server"),
     dict(_COST_ITEM, handle="eip-1", kind="eip", state="DOWN", size="5 Mbit/s", status="no price", monthly=None,
-         reason="no record of an elastic IP in the price API (it covers part of the catalog, KB-AI2E)",
+         reason="no record of an elastic IP in the price API (it covers part of the catalog, KB-RMW2)",
          remarks=["bandwidth and traffic not counted"], project="no project", project_source="none",
          note="kept by the owner: the address of a demo"),
 ]

@@ -744,7 +744,7 @@ def find_record(line: Line, f: price.Fetch) -> price.Record:
         found = [r for r in records if r.id == line.id]
         if not found:
             raise LineProblem("no record with the id %s in the price API for %s; the API covers part of the catalog "
-                              "(KB-AI2E, KB-RMW2)" % (line.id, line.region))
+                              "(KB-RMW2)" % (line.id, line.region))
         if len(found) != 1:
             raise LineProblem("several price records have this id")
         rec = found[0]
@@ -759,7 +759,7 @@ def find_record(line: Line, f: price.Fetch) -> price.Record:
                 raise LineProblem("no record under sn=%s; the flavor is listed under %s, so set api to that "
                                   "service (KB-3KHR)" % (sn, ", ".join("sn=" + o for o in others)))
             raise LineProblem("no record for service %s and flavor %s in the price API for %s; the API covers part "
-                              "of the catalog, so check the service description (KB-AI2E, KB-RMW2)"
+                              "of the catalog, so check the service description (KB-RMW2)"
                               % (sn, line.flavor, line.region))
         cands = price.select(same, os_text=line.os) if line.os else same
         if line.os and len(cands) > 1:

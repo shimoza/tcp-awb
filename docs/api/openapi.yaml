@@ -2018,7 +2018,7 @@ paths:
                           unit_price: null
                           unit: ""
                           record: ""
-                          reason: no record of an elastic IP in the price API (it covers part of the catalog, KB-AI2E)
+                          reason: no record of an elastic IP in the price API (it covers part of the catalog, KB-RMW2)
                           remarks:
                             - bandwidth and traffic not counted
                           project: no project
@@ -8035,7 +8035,7 @@ paths:
                           unit_price: null
                           unit: ""
                           record: ""
-                          reason: no record of an elastic IP in the price API (it covers part of the catalog, KB-AI2E)
+                          reason: no record of an elastic IP in the price API (it covers part of the catalog, KB-RMW2)
                           remarks:
                             - bandwidth and traffic not counted
                           project: no project

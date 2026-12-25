@@ -240,7 +240,7 @@ def isolation(read: Read, vpc_name: str = VPC, subnet_name: str = SUBNET, found:
     if subnet.get("dhcp_enable") is False:
         raise Refused("the subnet %s has DHCP off: the helper gets no address (KB-7MAW)" % subnet_name)
     if "primary_dns" in subnet and not subnet.get("primary_dns"):
-        # without the platform resolvers the helper never resolves the OBS endpoint and its boot stalls (KB-QHR6)
+        # without the platform resolvers the helper never resolves the OBS endpoint and its boot stalls (KB-MIZ3)
         raise Refused("the subnet %s names no DNS server: set primary_dns 100.125.4.25 and secondary_dns "
                       "100.125.129.199 (KB-N2BY)" % subnet_name)
     try:
@@ -363,7 +363,7 @@ PROTOCOL = ("boot.json", "phase1.json", "phase1.failed", "phase2.json", "phase2.
 MAX_DATA_DISKS = 7
 """The data disks of a target the run moves: the helper takes them as /dev/vdd to /dev/vdj."""
 DISK_TYPES = ("SAS", "SSD", "GPSSD", "ESSD")
-"""The EVS types a run may create (SATA is sold out in eu-de, KB-KPZZ; GPSSD2 needs its own IOPS fields)."""
+"""The EVS types a run may create (SATA is sold out in eu-de, KB-KYR6; GPSSD2 needs its own IOPS fields)."""
 
 
 @dataclass

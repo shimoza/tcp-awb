@@ -161,7 +161,7 @@ def _words(*texts: str) -> set[str]:
 
 def _one(cands: list[price.Record], what: str) -> tuple[price.Record | None, str]:
     if not cands:
-        return None, "no record of %s in the price API (it covers part of the catalog, KB-AI2E)" % what
+        return None, "no record of %s in the price API (it covers part of the catalog, KB-RMW2)" % what
     if len(cands) > 1:
         return None, "%d records of %s in the price API (%s)" % (len(cands), what,
                                                                  ", ".join(sorted(r.id for r in cands)[:4]))
