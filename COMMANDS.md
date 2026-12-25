@@ -2666,7 +2666,7 @@ technical traces of tools, AI or the customer in a DOCX, PPTX, XLSX or PDF (prop
 
 the hosts a page may come from (rules/allow-domains.txt and the owner-side file); `add HOST [--why TEXT]` allows one more, owner side
 - `[add HOST...]`
-- `--why TEXT`: a short reason written beside the host
+- `--why TEXT`: a short reason written beside the host; with the word host-only the host stays out of the repository on purpose
 
 ### `awb start KIND --goal GOAL [--customer new] [--tag TAG] [--review-tier 1|2|3] [--from DIR] [--trusted]`
 

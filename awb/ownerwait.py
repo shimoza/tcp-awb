@@ -881,7 +881,10 @@ def doc_host_lines() -> list[str]:
             text = f.read_text(encoding="utf-8") if f else ""
         except (OSError, UnicodeDecodeError):
             return []
-        return [x for x in (ln.split("#", 1)[0].strip().lower() for ln in text.splitlines()) if x]
+        # a host marked host-only in its comment stays out of the public repository on purpose: it names the
+        # programs of one customer
+        return [x for x in (ln.split("#", 1)[0].strip().lower() for ln in text.splitlines()
+                            if "host-only" not in ln.partition("#")[2]) if x]
 
     # Read here, not through awb.tcp.doc: the core never imports the platform package. The same two files as
     # doc.extra_hosts and doc.allowed_hosts: the file the paths.conf line doc_hosts names, rules/allow-domains.txt.
@@ -1232,6 +1235,13 @@ def billed_items(p: config.Paths, now: datetime.datetime | None = None) -> list[
         except (OSError, ValueError, KeyError, TypeError):
             continue
         day = since.strftime("%Y-%m-%d")
+        try:
+            written = datetime.datetime.strptime(state["written"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=datetime.timezone.utc)
+        except (ValueError, KeyError, TypeError):
+            written = now
+        if now - written > datetime.timedelta(days=2):
+            continue                # the hourly pull no longer asks for this tenant: its token was taken away
         if state.get("word") == "token":
             out.append(Item("billed", "the dashboard token of %s is refused since %s, no billed cost is pulled: "
                             "make a new token" % (f.name, day), WHERE_TERMINAL, source="billed token %s" % f.name))

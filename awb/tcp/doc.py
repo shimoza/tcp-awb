@@ -1361,7 +1361,8 @@ def main(argv: list[str] | None = None) -> int:
     h = sub.add_parser("hosts", help="the hosts a page may come from (rules/allow-domains.txt and the owner-side "
                                      "file); `add HOST [--why TEXT]` allows one more, owner side")
     h.add_argument("rest", nargs="*", metavar="add HOST")
-    h.add_argument("--why", metavar="TEXT", help="a short reason written beside the host")
+    h.add_argument("--why", metavar="TEXT", help="a short reason written beside the host; with the word host-only the "
+                                               "host stays out of the repository on purpose")
     h.set_defaults(func=_hosts_cmd)
     args = ap.parse_args(argv)
     if not getattr(args, "func", None):

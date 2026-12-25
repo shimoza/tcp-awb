@@ -53815,8 +53815,36 @@
    "name": "SF1225: what an svg file cannot show is named",
    "run": ".venv/bin/pytest tests/test_svg_file_figure.py::test_what_an_svg_file_cannot_show_is_named",
    "status": "passing"
+  },
+  {
+   "id": "FR1225-01",
+   "phase": "FR1225",
+   "name": "FR1225: a certification a fact names is reported with its id and no longer blocks",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_certification_a_fact_names_is_reported_with_its_id_and_no_longer_blocks",
+   "status": "passing"
+  },
+  {
+   "id": "FR1225-02",
+   "phase": "FR1225",
+   "name": "FR1225: a retired fact or one that is no certificate does not clear the claim",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_retired_fact_or_one_that_is_no_certificate_does_not_clear_the_claim",
+   "status": "passing"
+  },
+  {
+   "id": "FR1225-03",
+   "phase": "FR1225",
+   "name": "FR1225: a host marked host only is not asked for the repository",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_host_marked_host_only_is_not_asked_for_the_repository",
+   "status": "passing"
+  },
+  {
+   "id": "FR1225-04",
+   "phase": "FR1225",
+   "name": "FR1225: a failed pull nobody repeats leaves the list",
+   "run": ".venv/bin/pytest tests/test_frictions_1225.py::test_a_failed_pull_nobody_repeats_leaves_the_list",
+   "status": "passing"
   }
  ],
- "total_tests": 7688,
+ "total_tests": 7692,
  "checked": "2026-11-22"
 }

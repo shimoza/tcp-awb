@@ -1020,7 +1020,7 @@ def _hint(cls: str, label: str = "") -> str:
     if cls == "vendor-name":
         return "a vendor name in TCP prose (rules/%s): keep literal identifiers in code" % VENDORS_FILE
     if cls == "certification":
-        return 'a certification claim with "%s": state it only with a source' % label
+        return 'a certification claim with "%s": no fact of the knowledge base on TCP names it, add one (awb kb add) or leave the claim out' % label
     if cls == "closing-summary":
         return "a closing section that sums up: end with the last point or the ask"
     if cls == "indirect-question":
@@ -1616,6 +1616,32 @@ def _check_args(mode: str, scope: str) -> None:
         raise WritingError("scope must be tcp or hcs")
 
 
+_CERTIFIED_RE = re.compile(r"(?i)\bcertified\b|\bcertificates?\b|\bcertification\b|\battest(?:ed|ation)\b")
+
+
+def certification_facts() -> dict[str, str]:
+    """label of CERTIFICATIONS -> the id of a fact on TCP that names it: scope tcp, in force, not expired, no
+    negative, with the word certified, certificate or attested. A text for a customer carries no source (the class
+    source-trace), so the source of a certification claim is the knowledge base. Empty when it cannot be read: then
+    every claim blocks as before."""
+    try:
+        from awb import kb
+
+        today = date.today().isoformat()
+        out: dict[str, str] = {}
+        for e in kb.load():
+            if e.scope != "tcp" or e.is_retired or e.negative or (e.expires and e.expires < today):
+                continue
+            if not _CERTIFIED_RE.search(e.statement):
+                continue
+            for label, source in CERTIFICATIONS:
+                if label not in out and re.search(r"(?<!\w)(?:%s)(?!\w)" % source, e.statement):
+                    out[label] = e.id
+        return out
+    except Exception:
+        return {}
+
+
 def check_text(text: str, mode: str = "doc", scope: str = "tcp",
                request: str | None = None) -> tuple[list[Tell], dict]:
     """(tells, metrics) of a text. `request` is the text of the request the draft answers: with it a section
@@ -1634,7 +1660,10 @@ def check_text(text: str, mode: str = "doc", scope: str = "tcp",
 
     lined = _lined_hits(masked, mode, scope, comp)
     hits = [h for _, h in lined]
-    tells = [Tell(line, h.cls, not (mode == "chat" and h.cls in CHAT_SOFT), _hint(h.cls, h.label))
+    facts = certification_facts() if any(h.cls == "certification" for h in hits) else {}
+    tells = [Tell(line, h.cls, False, 'a certification claim with "%s": say no more than the fact %s says'
+                  % (h.label, facts[h.label])) if h.cls == "certification" and h.label in facts
+             else Tell(line, h.cls, not (mode == "chat" and h.cls in CHAT_SOFT), _hint(h.cls, h.label))
              for line, h in lined]
 
     lines, sentences = _structure(masked)
