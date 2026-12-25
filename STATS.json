@@ -9,7 +9,7 @@
  },
  "branch_checks_refused": {
   "counted_by": "awb build list | awk '$1 ~ /^C-/ && $2 ~ /^red/' | wc -l",
-  "value": 309
+  "value": 310
  },
  "build_tasks_done": {
   "counted_by": "awb build list | awk '$1 !~ /^C-/ && $2 == \"done\"' | wc -l",
@@ -21,7 +21,7 @@
  },
  "commits": {
   "counted_by": "git rev-list --count --since=2026-09-28T00:00:00Z HEAD",
-  "value": 1610
+  "value": 1611
  },
  "date": {
   "counted_by": "date -I",
@@ -29,7 +29,7 @@
  },
  "lines_awb": {
   "counted_by": "git ls-files -z -- 'awb/*.py' | xargs -0 cat | wc -l (lines of the tracked Python files of awb/, comments and blanks included)",
-  "value": 195117
+  "value": 194950
  },
  "modules": {
   "counted_by": "git ls-files -- 'awb/*.py' | grep -v '/__init__.py$' | wc -l",

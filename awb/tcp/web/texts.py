@@ -28,7 +28,7 @@ import stat
 from datetime import datetime, timezone
 from pathlib import Path
 
-from awb import bucket, check, codes, config, ownerwait, register
+from awb import check, codes, config, mdhtml, ownerwait, register
 
 READER_ROWS = "/api/reports"
 READER_ITEM = READER_ROWS + "/item"
@@ -156,7 +156,7 @@ class Texts:
                     text = _read(t.path)
                 except OSError:
                     text = ""
-                new[t.stamp] = (bucket.md_title(text, "") or _subject(text) or t.stem.replace("-", " "))[:200]
+                new[t.stamp] = (mdhtml.md_title(text, "") or _subject(text) or t.stem.replace("-", " "))[:200]
         if new:
             clean = not self._screen("\n\n".join(new.values())).found
             if len(self._titles) > 2 * MAX_FILES:
@@ -202,7 +202,7 @@ class Texts:
         if seen.text is not None:
             shown = seen.text if seen.found else text
             out["subject"] = _subject(shown)
-            out["html"] = bucket.md_body(_closing(_without_subject(shown)))
+            out["html"] = mdhtml.md_body(_closing(_without_subject(shown)))
         return out
 
 

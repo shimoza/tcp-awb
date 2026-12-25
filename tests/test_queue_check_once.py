@@ -266,7 +266,7 @@ ALLOWED_CALLERS = frozenset((
     "awb/projectfacts.py",
     "awb/tcp/dataset.py", "awb/tcp/keys_exchange.py",
     "awb/tcp/owner.py",
-    "awb/tcp/web/create_api.py", "awb/tcp/web/materials_api.py", "awb/tcp/xchg.py", "awb/translate.py",
+    "awb/tcp/web/create_api.py", "awb/tcp/web/materials_api.py", "awb/tcp/web/texts.py", "awb/tcp/xchg.py", "awb/translate.py",
     "awb/writeout.py",
     "awb/writing.py",
 ))
