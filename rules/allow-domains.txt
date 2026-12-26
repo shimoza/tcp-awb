@@ -170,5 +170,3 @@ docs.tigera.io
 s3browser.com
 www.t-systems.com
 api-enterprise-dashboard.otc-service.com
-forums.veeam.com
-community.veeam.com
