@@ -115,6 +115,100 @@ name password-policy
 name login-policy
 name protect-policy
 
+# --- RDS: the default parameter templates and the options of SQL Server, which a parameter list shows as a name
+regex Default-(?:PostgreSQL|MySQL)-[0-9]+(?:\.[0-9]+)*
+regex Default-Microsoft SQL Server-[0-9]{4}_(?:EE|SE|WEB)
+name access check cache bucket count
+name access check cache quota
+name Ad Hoc Distributed Queries
+name ADR cleaner retry timeout (min)
+name ADR Preallocation Factor
+name affinity I/O mask
+name affinity mask
+name affinity64 I/O mask
+name affinity64 mask
+name Agent XPs
+name allow filesystem enumeration
+name allow polybase export
+name allow updates
+name automatic soft-NUMA disabled
+name backup checksum default
+name backup compression default
+name blocked process threshold (s)
+name c2 audit mode
+name clr enabled
+name clr strict security
+name column encryption enclave type
+name contained database authentication
+name cost threshold for parallelism
+name cross db ownership chaining
+name cursor threshold
+name Database Mail XPs
+name default full-text language
+name default language
+name default replication language
+name default trace enabled
+name disallow results from triggers
+name EKM provider enabled
+name external scripts enabled
+name filestream access level
+name fill factor (%)
+name ft crawl bandwidth (max)
+name ft crawl bandwidth (min)
+name ft notify bandwidth (max)
+name ft notify bandwidth (min)
+name hadoop connectivity
+name in-doubt xact resolution
+name index create memory (KB)
+name lightweight pooling
+name Lock pages in memory
+name max degree of parallelism
+name max full-text crawl range
+name max text repl size (B)
+name max worker threads
+name media retention
+name min memory per query (KB)
+name min server memory (MB)
+name Minimum password length
+name nested triggers
+name network packet size (B)
+name Ole Automation Procedures
+name open objects
+name optimize for ad hoc workloads
+name PH timeout (s)
+name polybase enabled
+name polybase network encryption
+name precompute rank
+name priority boost
+name query governor cost limit
+name query wait (s)
+name recovery interval (min)
+name remote access
+name remote admin connections
+name remote data archive
+name remote login timeout (s)
+name remote proc trans
+name remote query timeout (s)
+name Replication XPs
+name scan for startup procs
+name Secure TLS
+name server trigger recursion
+name set working set size
+name show advanced options
+name SMO and DMO XPs
+name tempdb metadata memory-optimized
+name transform noise words
+name two digit year cutoff
+name user connections
+name user options
+name version high part of SQL Server
+name version low part of SQL Server
+name xp_cmdshell
+
+# --- the last step of an API path
+name batch-modification
+name batch-select-objects
+
 # --- the Workbench's own names, the exit has its own rules for them
 name awb
 name awb-project

@@ -193,3 +193,25 @@ def test_the_state_check_refuses_a_next_line_with_the_name(lab, monkeypatch, cap
     state.write_text(STATE % ("Stop %s." % NAME, "-"))
     said = status.reminder(root)
     assert "the Next: line holds the name" in said and fx.LAB_ACRONYM not in said
+
+
+def test_the_settings_of_a_database_engine_are_no_resource_names():
+    answer = {"configuration": {"name": "pg-orders-tuned"},
+              "configuration_parameters": [{"name": "made up engine option", "value": "1"}]}
+    path = "/v3/{project_id}/configurations/1"
+    assert labnames.call_names("GET", "rds", path, answer=answer) == {"pg-orders-tuned"}
+    # the same rows under the key of a resource are still read
+    assert "made up engine option" in labnames.call_names(
+        "GET", "rds", path, answer={"instances": answer["configuration_parameters"]})
+
+
+@pytest.mark.parametrize("name", ["clr enabled", "remote access", "Default-PostgreSQL-16", "batch-modification",
+                                  "batch-select-objects", "Default-Microsoft SQL Server-2022_SE"])
+def test_a_setting_a_default_template_and_an_api_step_are_free(name):
+    assert not labnames.is_resource_name(name)
+
+
+@pytest.mark.parametrize("name", ["Default-PostgreSQL-orders", "batch-modification-orders", "remote access orders",
+                                  "Default-Microsoft SQL Server-orders"])
+def test_a_name_somebody_built_on_one_of_them_is_still_found(name):
+    assert labnames.is_resource_name(name)

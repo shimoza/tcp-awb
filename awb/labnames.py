@@ -60,6 +60,8 @@ CATALOGUES = frozenset("""
 """.split())
 """A GET whose path holds one of these lists what the platform offers, not what a tenant made. A private image in a
 list of images still counts."""
+SETTING_LISTS = frozenset(("configuration_parameters",))
+"""A list of an answer whose rows are the settings of an engine (`clr enabled`) and no resources."""
 
 _PART_RE = re.compile(r"[^\W_]+")
 _HEAD_RE = re.compile(r"^## \S+ (GET|POST|PUT|PATCH|DELETE|HEAD) (\S+) (\S+)")
@@ -394,7 +396,7 @@ def _body_names(value) -> set[str]:
     and the `metadata` of a Kubernetes object. A deeper object (the flavor of a server, a container) is not read."""
     out: set[str] = set()
     _own(value, out)
-    for inner in value.values() if isinstance(value, dict) else [value]:
+    for inner in [v for k, v in value.items() if k not in SETTING_LISTS] if isinstance(value, dict) else [value]:
         for x in inner if isinstance(inner, list) else [inner]:
             _own(x, out)
             if isinstance(x, dict):
