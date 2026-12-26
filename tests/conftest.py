@@ -13,6 +13,10 @@ from pathlib import Path
 
 import pytest
 
+# the long German word list of the host is no part of the suite: the runner has none, and with it a planted name of
+# the fixtures reads as a dictionary word in the owner's shell. Before the first import, awb.intake reads it once.
+os.environ["AWB_DE_WORDS"] = ""
+
 from awb import config
 from tests import fixtures
 from tests.timeouts import (pytest_addoption, pytest_runtest_call, pytest_runtest_setup,  # noqa: F401
@@ -495,6 +499,8 @@ def invented_blocklist(tmp_path_factory, monkeypatch):
     # nor the client of whoever runs the suite: `awb write translate` finds no client unless a test plants one
     # (awb/translate.py CLIENT_ENV, an empty value means none), so no test starts a model call
     monkeypatch.setenv("AWB_TRANSLATE_CLIENT", "")
+    # nor the long German word list of the host in a child process (the line at the top of this file)
+    monkeypatch.setenv("AWB_DE_WORDS", "")
     stub = none / "bin"
     stub.mkdir(parents=True, exist_ok=True)
     (stub / "pass").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
