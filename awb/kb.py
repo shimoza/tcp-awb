@@ -1961,7 +1961,8 @@ def merge(keep_id: str, drop_id: str, *, why: str | None = None, source: str | N
           register_path: Path | None = None, today: date | None = None) -> tuple[Entry, Entry]:
     """Merge a duplicate into the entry that stays: DROP is retired with the reason `merged into KEEP` (and `why`
     when given), KEEP takes the sources, the tags and the tried texts of both, its statement, grade, class and
-    check date stay. The joined source is one line: when both sources do not fit in MAX_LINE, `source` gives the
+    check date stay and `expires` follows (`expiry`): the tried texts taken over give the fact the days of its
+    class. The joined source is one line: when both sources do not fit in MAX_LINE, `source` gives the
     line that replaces them. The checks of `amend`: both entries stand and are of one scope, every new text (the
     reason, the joined source, a tried text taken over) goes through the text checks of `add`, the tags must be
     known. Returns (KEEP, DROP) as written. Raises Refused or KBError. Nothing is written unless every check
@@ -2013,7 +2014,8 @@ def merge(keep_id: str, drop_id: str, *, why: str | None = None, source: str | N
         if len(reason) > MAX_LINE:
             raise Refused(["the reason is longer than %d characters with the words merged into %s"
                            % (MAX_LINE, keep.id)])
-        new_keep = _replace(keep, source=joined, tags=tags, tried=tried)
+        new_keep = _replace(keep, source=joined, tags=tags, tried=tried,
+                            expires=expiry(keep.checked, keep.cls, tags, keep.statement, keep.grade, tried))
         new_drop = _replace(drop, retired=today.isoformat(), why=reason)
         paths = [folder / ENTRIES / (e.id + ".md") for e in (new_keep, new_drop)]
         previous = [_read_text(p) for p in paths]

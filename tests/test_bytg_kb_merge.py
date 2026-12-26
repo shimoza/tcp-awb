@@ -140,6 +140,19 @@ def test_merge_keeps_the_tried_texts_of_both(home):
     assert kept.tried == (tried_a[0], tried_a[1], tried_b[1])
 
 
+def test_merge_gives_the_expiry_the_tried_texts_ask_for(home):
+    """A live api fact has no time expiry; the tried texts of the duplicate give it the days of its class, and the
+    file passes the check of the commit."""
+    first = "2026-12-01"
+    keep = new("The manager of a cluster answers on its floating address only", grade="live", checked=first)
+    drop = new("The manager of a cluster answers only on the floating address", grade="live", checked=first,
+               force_new=True, tried=("the address of the first node", "the address of the second node"))
+    assert keep.expires == kb.NEVER
+    kept, _ = kb.merge(keep.id, drop.id)
+    assert kept.expires == kb.expires_for(first, "api")
+    assert kb.verify_text(text_of(kb.get(keep.id)), keep.id + ".md", kb.register_of()) == []
+
+
 # --------------------------------------------------------------------------- renew and expired
 
 
